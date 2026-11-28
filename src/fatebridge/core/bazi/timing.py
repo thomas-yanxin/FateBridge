@@ -10,12 +10,12 @@ from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 from functools import lru_cache
 from itertools import combinations
-from typing import Any, Literal, Mapping, TypedDict
+from typing import Any, Literal, Mapping
 
 from dateutil.relativedelta import relativedelta
 from dateutil.tz import resolve_imaginary
 from pydantic import JsonValue
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.almanac import (
     BAZI_MONTH_START_TERMS,

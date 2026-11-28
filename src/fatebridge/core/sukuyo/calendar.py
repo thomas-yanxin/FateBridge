@@ -10,12 +10,13 @@ from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from io import BytesIO
 from pathlib import Path
-from typing import Any, Sequence, TypedDict
+from typing import Any, Sequence
 from zoneinfo import ZoneInfo
 
 import pytz
 from lunardate import LunarDate
 from pydantic_core import PydanticCustomError
+from typing_extensions import TypedDict
 
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.sukuyo.sanjiu import (

@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     errors: list[str] = []
     checked_links = 0
     for path, document in documents.items():
-        label = path.relative_to(ROOT)
+        label = path.relative_to(ROOT).as_posix()
         errors.extend(f"{label}:{error}" for error in document.errors)
         for number, target in document.links:
             url = urlsplit(target)
@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             json.loads(path.read_text(encoding="utf-8"))
         except (json.JSONDecodeError, UnicodeDecodeError) as error:
-            errors.append(f"{path.relative_to(ROOT)}: invalid JSON: {error}")
+            errors.append(f"{path.relative_to(ROOT).as_posix()}: invalid JSON: {error}")
     blocks = sum(document.json_blocks for document in documents.values())
     errors.extend(check_interpretation_schema_paths(ROOT))
     if errors:

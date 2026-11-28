@@ -14,6 +14,7 @@ from tests.support.ephemeris_case_runtime import native_ephemeris_files
 from tests.support.transports import call_calculation
 
 
+@pytest.mark.local_data
 @pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
 def test_native_extension_is_explained_without_rewriting_the_dice(
     rest: TestClient,

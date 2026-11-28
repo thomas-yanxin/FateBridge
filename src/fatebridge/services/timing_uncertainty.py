@@ -1,9 +1,9 @@
 """Explicit birth-clock ranges; sampling counts are never probabilities."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Literal, TypedDict
+from typing import Literal
 
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
 from fatebridge.core.almanac import localize_datetime

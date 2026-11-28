@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, TypedDict
+from typing import Any
 
 from pydantic import JsonValue
+from typing_extensions import TypedDict
 
 from fatebridge.core.astro.aspects import (
     _build_directional_relative_antiscia,

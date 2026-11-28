@@ -14,9 +14,10 @@ from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
 from threading import RLock
-from typing import Any, TypedDict
+from typing import Any
 
 from pydantic import JsonValue, TypeAdapter
+from typing_extensions import TypedDict
 
 from fatebridge.core.native_solar_loader import (
     NativeSolarSourceBase,

@@ -10,7 +10,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import datetime, timedelta, tzinfo
 from fractions import Fraction
-from typing import TypedDict
+
+from typing_extensions import TypedDict
 
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.predictive._common import (

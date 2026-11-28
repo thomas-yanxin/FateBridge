@@ -11,10 +11,9 @@ from datetime import datetime, timezone
 from fractions import Fraction
 from functools import lru_cache
 from importlib.resources import files
-from typing import TypedDict
 
 from pydantic import TypeAdapter
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.astro.julian_day import _datetime_from_julian_day
 from fatebridge.core.astro.tt_epoch import TTInstant

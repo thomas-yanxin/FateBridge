@@ -6,9 +6,10 @@ from bisect import bisect_right
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal, TypedDict, overload
+from typing import Literal, overload
 
 from pydantic import TypeAdapter
+from typing_extensions import TypedDict
 
 _Direction = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
 

@@ -10,8 +10,22 @@ from fatebridge.services.sanshi import calculate_qimen_analysis
     [
         ((1, 7, 15, 12), "甲午", "甲午", "上元", "00010715"),
         ((1, 1, 1, 0), "己卯", "己卯", "上元", "00010101"),
-        ((9999, 7, 15, 12), "戊辰", "甲子", "上元", "99990715"),
-        ((9999, 12, 31, 23), "戊午", "甲寅", "中元", "+0100000101"),
+        pytest.param(
+            (9999, 7, 15, 12),
+            "戊辰",
+            "甲子",
+            "上元",
+            "99990715",
+            marks=pytest.mark.local_data,
+        ),
+        pytest.param(
+            (9999, 12, 31, 23),
+            "戊午",
+            "甲寅",
+            "中元",
+            "+0100000101",
+            marks=pytest.mark.local_data,
+        ),
     ],
     ids=["lower-end", "lower-jan1-midnight", "upper-end", "upper-dec31-latezi"],
 )

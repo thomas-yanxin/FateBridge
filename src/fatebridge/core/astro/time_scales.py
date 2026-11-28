@@ -15,9 +15,10 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from functools import lru_cache
-from typing import Any, TypedDict
+from typing import Any
 
 import astronomy
+from typing_extensions import TypedDict
 
 from fatebridge.core.astro import runtime, utc_policy
 from fatebridge.core.astro.clock_observation import observe_clock, observer

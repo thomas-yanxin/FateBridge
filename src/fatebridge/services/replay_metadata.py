@@ -1,8 +1,7 @@
 """Slim deterministic execution receipts for shared tool execution."""
 
-from typing import TypedDict
-
 from pydantic import BaseModel, JsonValue
+from typing_extensions import TypedDict
 
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.core.execution_context import CallClock

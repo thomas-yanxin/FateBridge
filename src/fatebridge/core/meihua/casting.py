@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Literal, NamedTuple, TypedDict
+from typing import Any, Literal, NamedTuple
 
 from pydantic import JsonValue
 from pydantic_core import PydanticCustomError
-from typing_extensions import NotRequired
+from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.meihua.relations import meihua_stage_relations
 from fatebridge.core.meihua.texts import load_meihua_json

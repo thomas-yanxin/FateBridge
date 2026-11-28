@@ -2,9 +2,10 @@
 
 from calendar import monthrange
 from datetime import datetime
-from typing import Literal, TypedDict
+from typing import Literal
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
+from typing_extensions import TypedDict
 
 # Existing service limits, shared with the public individual-birth contract.
 # Publishing them does not extend the independently validated calendar range.
