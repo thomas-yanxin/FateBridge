@@ -183,10 +183,8 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     def run_calculation(
         tool: str,
         arguments: dict[str, object] | None = None,
-        include: Annotated[
-            list[str] | None, Field(description=INCLUDE_FLAG_DESC)
-        ] = None,
-        fields: Annotated[list[str] | None, Field(description=FIELDS_FLAG_DESC)] = None,
+        include: list[str] | None = Field(default=None, description=INCLUDE_FLAG_DESC),
+        fields: list[str] | None = Field(default=None, description=FIELDS_FLAG_DESC),
         as_of: str | None = None,
     ) -> ToolResult:
         spec = exposed_by_name.get(tool)
