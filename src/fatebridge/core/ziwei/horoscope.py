@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.core.ziwei.calendar import (
     calendar_basis,
     lunar_month_bounds_for_year,
@@ -729,6 +729,7 @@ def build_ziwei_horoscope(
         },
         "scopes": selected_scopes,
     }
+    has_window = window_start is not None or window_end is not None
     if include_decadal_list:
         result["decadal_list"] = build_decadal_list(
             palaces,
@@ -738,36 +739,96 @@ def build_ziwei_horoscope(
             window_end=window_end,
         )
     if include_yearly_list:
-        if daxian.get("status") == "computed":
-            lo_age = int(
-                _palace_by_branch(palaces, daxian["branch"])["daxian"].split("~")[0]
+        if has_window:
+            ws_yr = (
+                parse_window_bound(window_start, is_end=False).year - 1
+                if window_start is not None
+                else int(natal_lunar["year"])
             )
-            decade_start_year = int(natal_lunar["year"]) + lo_age - 1
+            we_yr = (
+                parse_window_bound(window_end, is_end=True).year + 1
+                if window_end is not None
+                else ws_yr + 11
+            )
+            start_yr = max(int(natal_lunar["year"]), ws_yr)
+            year_count = max(0, we_yr - start_yr + 1)
+            result["yearly_list"] = build_yearly_list(
+                palaces,
+                birth_lunar_year=int(natal_lunar["year"]),
+                natal_year_branch=natal_year_branch,
+                start_lunar_year=start_yr,
+                gender=canonical_gender,
+                sihua_rules=sihua_rules,
+                count=year_count,
+                window_start=window_start,
+                window_end=window_end,
+            )
         else:
-            decade_start_year = int(natal_lunar["year"])
-        result["yearly_list"] = build_yearly_list(
-            palaces,
-            birth_lunar_year=int(natal_lunar["year"]),
-            natal_year_branch=natal_year_branch,
-            start_lunar_year=decade_start_year,
-            gender=canonical_gender,
-            sihua_rules=sihua_rules,
-            count=10,
-            window_start=window_start,
-            window_end=window_end,
-        )
+            if daxian.get("status") == "computed":
+                lo_age = int(
+                    _palace_by_branch(palaces, daxian["branch"])["daxian"].split("~")[0]
+                )
+                decade_start_year = int(natal_lunar["year"]) + lo_age - 1
+            else:
+                decade_start_year = int(natal_lunar["year"])
+            result["yearly_list"] = build_yearly_list(
+                palaces,
+                birth_lunar_year=int(natal_lunar["year"]),
+                natal_year_branch=natal_year_branch,
+                start_lunar_year=decade_start_year,
+                gender=canonical_gender,
+                sihua_rules=sihua_rules,
+                count=10,
+                window_start=window_start,
+                window_end=window_end,
+            )
     if include_monthly_list:
-        result["monthly_list"] = build_monthly_list(
-            palaces,
-            target_year_stem=target_year_stem,
-            doujun_branch=doujun_branch,
-            sihua_rules=sihua_rules,
-            target_lunar_year=int(target_state.lunar_year),
-            window_start=window_start,
-            window_end=window_end,
-            rule_profile=rule_profile,
-            natal_leap_month_policy=leap_policy,
-        )
+        if has_window:
+            ws_yr = (
+                parse_window_bound(window_start, is_end=False).year - 1
+                if window_start is not None
+                else int(target_state.lunar_year)
+            )
+            we_yr = (
+                parse_window_bound(window_end, is_end=True).year + 1
+                if window_end is not None
+                else ws_yr + 2
+            )
+            monthly_rows: list[dict[str, Any]] = []
+            for lunar_yr in range(max(int(natal_lunar["year"]), ws_yr), we_yr + 1):
+                yr_start, yr_end = lunar_year_bounds(lunar_yr)
+                if not overlaps_window(yr_start, yr_end, window_start, window_end):
+                    continue
+                yr_stem, yr_branch = lunar_year_ganzhi(lunar_yr)
+                yr_doujun = compute_doujun_branch(
+                    yr_branch, natal_month, chart["hour_branch"]
+                )
+                monthly_rows.extend(
+                    build_monthly_list(
+                        palaces,
+                        target_year_stem=yr_stem,
+                        doujun_branch=yr_doujun,
+                        sihua_rules=sihua_rules,
+                        target_lunar_year=lunar_yr,
+                        window_start=window_start,
+                        window_end=window_end,
+                        rule_profile=rule_profile,
+                        natal_leap_month_policy=leap_policy,
+                    )
+                )
+            result["monthly_list"] = monthly_rows
+        else:
+            result["monthly_list"] = build_monthly_list(
+                palaces,
+                target_year_stem=target_year_stem,
+                doujun_branch=doujun_branch,
+                sihua_rules=sihua_rules,
+                target_lunar_year=int(target_state.lunar_year),
+                window_start=window_start,
+                window_end=window_end,
+                rule_profile=rule_profile,
+                natal_leap_month_policy=leap_policy,
+            )
     if "calendar_basis" in chart:
         result["calendar_basis"] = {
             "birth": chart["calendar_basis"],

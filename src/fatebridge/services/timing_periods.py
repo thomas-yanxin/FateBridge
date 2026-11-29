@@ -23,6 +23,7 @@ from fatebridge.services.birth_context import (
 )
 from fatebridge.services.timing_clock import resolve_analysis_moment
 from fatebridge.services.timing_state import (
+    build_bazi_person_info,
     calculate_analysis_age,
     resolve_local_window_bounds,
     serialize_element_effects,
@@ -30,7 +31,6 @@ from fatebridge.services.timing_state import (
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_time import datetime_fromisoformat_preserving_offset
 from fatebridge.utils.errors import ParameterError, calculation_guard
-from fatebridge.utils.formatting import format_clock_datetime
 from fatebridge.utils.timezones import parse_timezone_name
 
 
@@ -58,11 +58,40 @@ def _resolve_active_dayun_context(
     return None, "dayun", dayun_res.get("status")
 
 
-def _yearly_timeline_entry(liunian_result: dict[str, Any]) -> dict[str, Any]:
+def _yearly_timeline_entry(
+    order: int,
+    win_start: datetime,
+    win_end: datetime,
+    liunian_result: dict[str, Any],
+) -> dict[str, Any]:
+    element_effects = liunian_result["element_effects"]
     return {
+        "order": order,
+        "start": win_start.isoformat(),
+        "end": win_end.isoformat(),
         **liunian_result["liunian_info"],
-        "element_effects": serialize_element_effects(liunian_result["element_effects"]),
+        "overall_effect": element_effects["overall_effect"],
+        "element_effects": serialize_element_effects(element_effects),
     }
+
+
+def _term_iso(term: dict[str, Any] | None) -> str | None:
+    if not isinstance(term, dict):
+        return None
+    stamp = (
+        term.get("datetime_with_offset")
+        or term.get("datetime_utc")
+        or term.get("datetime")
+    )
+    if stamp is None:
+        return None
+    text = str(stamp)
+    try:
+        return datetime_fromisoformat_preserving_offset(text).isoformat(
+            timespec="seconds"
+        )
+    except ValueError:
+        return text
 
 
 def _monthly_timeline_entry(
@@ -86,8 +115,19 @@ def _monthly_timeline_entry(
         dayun_entry["layer"] = dayun_combo["layer"]
     if dayun_combo.get("status"):
         dayun_entry["status"] = dayun_combo["status"]
+    stw = liuyue_info.get("solar_term_window") or {}
+    start_term_obj = stw.get("start_term")
+    next_term_obj = stw.get("next_term")
     return {
         "order": order,
+        "start": _term_iso(start_term_obj),
+        "end": _term_iso(next_term_obj),
+        "start_term": start_term_obj.get("name")
+        if isinstance(start_term_obj, dict)
+        else None,
+        "end_term": next_term_obj.get("name")
+        if isinstance(next_term_obj, dict)
+        else None,
         "analysis_datetime": step_dt.strftime("%Y-%m-%d %H:%M"),
         "pillar": liuyue_info["pillar"],
         "stem": liuyue_info["stem"],
@@ -113,6 +153,8 @@ def _monthly_timeline_entry(
 
 def _daily_timeline_entry(
     order: int,
+    day_start: datetime,
+    day_end: datetime,
     step_dt: datetime,
     liuri_result: dict[str, Any],
 ) -> dict[str, Any]:
@@ -121,6 +163,8 @@ def _daily_timeline_entry(
     element_effects = liuri_result["element_effects"]
     return {
         "order": order,
+        "start": day_start.isoformat(),
+        "end": day_end.isoformat(),
         "date": step_dt.strftime("%Y-%m-%d"),
         "pillar": liuri_info["pillar"],
         "stem": liuri_info["stem"],
@@ -133,6 +177,7 @@ def _daily_timeline_entry(
         "overall_effect": element_effects["overall_effect"],
         "element_effects": serialize_element_effects(element_effects),
         "natal_relations": detailed["natal_relations"],
+        "shensha": detailed["shensha"],
     }
 
 
@@ -192,7 +237,6 @@ def calculate_liunian_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
     timezone_name = normalized_birth_time.timezone
 
     resolution = resolve_analysis_moment(
@@ -251,24 +295,29 @@ def calculate_liunian_analysis(
 
     result: dict[str, Any] = {
         "analysis_type": "bazi_yearly_timing",
-        "person_info": {
-            "name": person.name,
-            "target_year": liunian_info["year"],
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
         "liunian": liunian_info,
         "element_effects": serialize_element_effects(element_effects),
         "analysis_context": resolution.reference,
     }
+
+    def _year_bounds(yr: int, yr_result: dict[str, Any]) -> tuple[datetime, datetime]:
+        if year_boundary_policy == "gregorian":
+            return (
+                localize_datetime(datetime(yr, 1, 1, 0, 0, 0), timezone_name),
+                localize_datetime(
+                    datetime(yr, 12, 31, 23, 59, 59, 999999), timezone_name
+                ),
+            )
+        syw = yr_result["liunian_info"]["solar_year_window"]
+        return (
+            datetime_fromisoformat_preserving_offset(syw["start_lichun"]),
+            datetime_fromisoformat_preserving_offset(syw["end_lichun"])
+            - timedelta(microseconds=1),
+        )
+
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
             window_start,
@@ -287,28 +336,13 @@ def calculate_liunian_analysis(
                 timezone_name=timezone_name,
                 year_boundary_policy=year_boundary_policy,
             )
-            if year_boundary_policy == "gregorian":
-                win_start = localize_datetime(
-                    datetime(yr, 1, 1, 0, 0, 0), timezone_name
-                )
-                win_end = localize_datetime(
-                    datetime(yr, 12, 31, 23, 59, 59, 999999), timezone_name
-                )
-            else:
-                syw = yr_result["liunian_info"]["solar_year_window"]
-                win_start = datetime_fromisoformat_preserving_offset(
-                    syw["start_lichun"]
-                )
-                win_end = datetime_fromisoformat_preserving_offset(
-                    syw["end_lichun"]
-                ) - timedelta(microseconds=1)
+            win_start, win_end = _year_bounds(yr, yr_result)
             if overlaps_window(win_start, win_end, ws_utc, we_utc):
-                yearly_timeline.append(_yearly_timeline_entry(yr_result))
-        if len(yearly_timeline) > 20:
-            raise ParameterError(
-                "年份扫描范围最多20年",
-                [{"path": "window_end", "code": "year_range_too_large"}],
-            )
+                yearly_timeline.append(
+                    _yearly_timeline_entry(
+                        len(yearly_timeline) + 1, win_start, win_end, yr_result
+                    )
+                )
         result["yearly_timeline"] = yearly_timeline
     elif end_year is not None:
         yearly_timeline = []
@@ -323,7 +357,12 @@ def calculate_liunian_analysis(
                     timezone_name=timezone_name,
                     year_boundary_policy=year_boundary_policy,
                 )
-            yearly_timeline.append(_yearly_timeline_entry(yr_result))
+            win_start, win_end = _year_bounds(yr, yr_result)
+            yearly_timeline.append(
+                _yearly_timeline_entry(
+                    len(yearly_timeline) + 1, win_start, win_end, yr_result
+                )
+            )
         result["yearly_timeline"] = yearly_timeline
     return result
 
@@ -353,7 +392,6 @@ def calculate_liuyue_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
     timezone_name = normalized_birth_time.timezone
 
     resolution = resolve_analysis_moment(
@@ -418,19 +456,7 @@ def calculate_liuyue_analysis(
 
     result: dict[str, Any] = {
         "analysis_type": "bazi_monthly_timing",
-        "person_info": {
-            "name": person.name,
-            "analysis_date": analysis_date.strftime("%Y-%m-%d"),
-            "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
@@ -515,11 +541,6 @@ def calculate_liuyue_analysis(
             if win_s.astimezone(timezone.utc) > we_utc:
                 break
             if overlaps_window(win_s, win_e, ws_utc, we_utc):
-                if len(monthly_timeline) >= 24:
-                    raise ParameterError(
-                        "流月扫描范围最多24个月",
-                        [{"path": "window_end", "code": "month_range_too_large"}],
-                    )
                 monthly_timeline.append(_compute_month_entry(order, cursor_dt))
                 order += 1
             cursor_dt = TimingAnalysis._next_supported_analysis_anchor(
@@ -568,7 +589,6 @@ def calculate_liuri_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
     timezone_name = normalized_birth_time.timezone
 
     resolution = resolve_analysis_moment(
@@ -597,19 +617,7 @@ def calculate_liuri_analysis(
 
     result: dict[str, Any] = {
         "analysis_type": "bazi_daily_timing",
-        "person_info": {
-            "name": person.name,
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "analysis_date": analysis_date.strftime("%Y-%m-%d"),
-            "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
@@ -630,6 +638,31 @@ def calculate_liuri_analysis(
         "element_effects": serialize_element_effects(liuri_result["element_effects"]),
         "analysis_context": resolution.reference,
     }
+
+    def _day_bounds(target_day: date) -> tuple[datetime, datetime]:
+        d_start = resolve_imaginary(
+            localize_datetime(
+                datetime(target_day.year, target_day.month, target_day.day, 0, 0, 0),
+                timezone_name,
+            )
+        )
+        d_end = resolve_imaginary(
+            localize_datetime(
+                datetime(
+                    target_day.year,
+                    target_day.month,
+                    target_day.day,
+                    23,
+                    59,
+                    59,
+                    999999,
+                ),
+                timezone_name,
+            )
+        )
+        assert isinstance(d_start, datetime) and isinstance(d_end, datetime)
+        return d_start, d_end
+
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
             window_start,
@@ -638,31 +671,13 @@ def calculate_liuri_analysis(
             default_span=timedelta(days=6),
         )
         day_count = (we_local.date() - ws_local.date()).days + 1
-        if day_count > 31:
-            raise ParameterError(
-                "流日扫描范围最多31天",
-                [{"path": "window_end", "code": "daily_window_too_large"}],
-            )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         daily_timeline: list[dict[str, Any]] = []
         base_day = ws_local.date()
         for offset in range(day_count):
             cur_day: date = base_day + timedelta(days=offset)
-            day_start = resolve_imaginary(
-                localize_datetime(
-                    datetime(cur_day.year, cur_day.month, cur_day.day, 0, 0, 0),
-                    timezone_name,
-                )
-            )
-            day_end = resolve_imaginary(
-                localize_datetime(
-                    datetime(
-                        cur_day.year, cur_day.month, cur_day.day, 23, 59, 59, 999999
-                    ),
-                    timezone_name,
-                )
-            )
+            day_start, day_end = _day_bounds(cur_day)
             if not overlaps_window(day_start, day_end, ws_utc, we_utc):
                 continue
             step_dt = resolve_imaginary(
@@ -679,16 +694,24 @@ def calculate_liuri_analysis(
                 zi_hour_policy=zi_hour_policy,
             )
             daily_timeline.append(
-                _daily_timeline_entry(len(daily_timeline) + 1, step_dt, step_res)
+                _daily_timeline_entry(
+                    len(daily_timeline) + 1, day_start, day_end, step_dt, step_res
+                )
             )
         result["daily_timeline"] = daily_timeline
     elif scan_days is not None:
         base_wall = localize_datetime(analysis_date, timezone_name).replace(tzinfo=None)
-        daily_timeline = [_daily_timeline_entry(1, analysis_date, liuri_result)]
+        first_start, first_end = _day_bounds(base_wall.date())
+        daily_timeline = [
+            _daily_timeline_entry(
+                1, first_start, first_end, analysis_date, liuri_result
+            )
+        ]
         for offset in range(1, scan_days):
             step_dt = resolve_imaginary(
                 localize_datetime(base_wall + timedelta(days=offset), timezone_name)
             )
+            d_start, d_end = _day_bounds(step_dt.date())
             step_res = TimingEffectsAnalysis.analyze_liuri_effects(
                 birth_context.birth_pillars,
                 step_dt,
@@ -696,7 +719,9 @@ def calculate_liuri_analysis(
                 original_element_counts=birth_context.original_element_counts,
                 zi_hour_policy=zi_hour_policy,
             )
-            daily_timeline.append(_daily_timeline_entry(offset + 1, step_dt, step_res))
+            daily_timeline.append(
+                _daily_timeline_entry(offset + 1, d_start, d_end, step_dt, step_res)
+            )
         result["daily_timeline"] = daily_timeline
     return result
 
@@ -724,7 +749,6 @@ def calculate_liushi_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
     timezone_name = normalized_birth_time.timezone
 
     resolution = resolve_analysis_moment(
@@ -753,18 +777,7 @@ def calculate_liushi_analysis(
 
     result: dict[str, Any] = {
         "analysis_type": "bazi_hourly_timing",
-        "person_info": {
-            "name": person.name,
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": {"analysis_date_context": analysis_calendar_context},
@@ -793,11 +806,6 @@ def calculate_liushi_analysis(
         )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
-        if (we_utc - ws_utc) > timedelta(hours=72):
-            raise ParameterError(
-                "小时扫描窗口最多支持72小时",
-                [{"path": "window_end", "code": "hourly_window_too_large"}],
-            )
         zone = parse_timezone_name(timezone_name)
         cursor_utc = ws_utc.replace(minute=0, second=0, microsecond=0)
         hourly_timeline: list[dict[str, Any]] = []

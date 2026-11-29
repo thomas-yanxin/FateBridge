@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.guolao.ephemeris import MansionFrame
 from fatebridge.core.guolao.guolao import LifeDegreeMethod, build_chart
 from fatebridge.core.guolao.guolao_timing import enrich_guolao_timing
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.errors import calculation_guard
+
+
+def _fractional_year_to_utc(year_value: float) -> datetime:
+    whole_year = int(year_value)
+    frac = year_value - whole_year
+    return datetime(whole_year, 1, 1, tzinfo=timezone.utc) + timedelta(
+        days=frac * 365.2425
+    )
 
 
 @calculation_guard("果老星宗计算")
@@ -35,8 +44,10 @@ def calculate_guolao_chart(
     analysis_datetime: datetime | None = None,
     month_basis: str | None = None,
     seasonal_anchor_policy: str | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
-    """Compute a complete Guolao Xingzong chart with optional timing."""
+    """Compute a complete Guolao Xingzong chart with optional timing and window pushdown."""
     birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -79,4 +90,22 @@ def calculate_guolao_chart(
             zodiacal=selected_zodiacal,
             month_basis=month_basis,
         )
+    if window_start is not None or window_end is not None:
+        guolao_section = payload.get("guolao")
+        if isinstance(guolao_section, dict):
+            dx = guolao_section.get("dongwei_daxian")
+            if isinstance(dx, dict) and isinstance(dx.get("periods"), list):
+                dx["periods"] = [
+                    period
+                    for period in dx["periods"]
+                    if isinstance(period, dict)
+                    and period.get("start_year") is not None
+                    and period.get("end_year") is not None
+                    and overlaps_window(
+                        _fractional_year_to_utc(float(period["start_year"])),
+                        _fractional_year_to_utc(float(period["end_year"])),
+                        window_start,
+                        window_end,
+                    )
+                ]
     return payload

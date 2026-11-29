@@ -1,17 +1,25 @@
 """Request schema for Guolao Xingzong (七政四余 / 果老星宗) calculations."""
 
 from datetime import datetime
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
+    TimeWindowMixin,
 )
+from fatebridge.core.time_window import WindowPolicy
 
 
-class GuolaoChartRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest):
+class GuolaoChartRequest(
+    TimeWindowMixin, OfflineHouseValidatorMixin, FateBridgeBaseRequest
+):
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        unomit_paths=("guolao.dongwei_daxian.periods",),
+    )
     name: str | None = Field(default=None, description="姓名或备注标签，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")

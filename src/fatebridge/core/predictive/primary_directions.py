@@ -1303,13 +1303,9 @@ def build_primary_direction_chart_payload(
         "coordinate_backend": coordinate_backend,
         "exact_hits": resolved_exact_hits,
         "exact_hits_total_count": (
-            len(resolved_exact_hits)
-            if (window_start is not None or window_end is not None)
-            else (
-                exact_hits_total_count
-                if exact_hits_total_count is not None
-                else len(resolved_exact_hits)
-            )
+            exact_hits_total_count
+            if exact_hits_total_count is not None
+            else len(resolved_exact_hits)
         ),
         "bounds_overlay": bounds_overlay,
         "directed_points": directed_points,
@@ -1319,11 +1315,7 @@ def build_primary_direction_chart_payload(
         "directed_medium_coeli": directed_points.get("medium_coeli"),
         "hits": resolved_hits,
         "hits_total_count": (
-            len(resolved_hits)
-            if (window_start is not None or window_end is not None)
-            else (
-                hits_total_count if hits_total_count is not None else len(resolved_hits)
-            )
+            hits_total_count if hits_total_count is not None else len(resolved_hits)
         ),
         "asc_sign": asc_sign,
     }

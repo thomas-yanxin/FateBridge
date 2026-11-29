@@ -165,6 +165,21 @@ def _build_primary_direction_pair(
     primary_directions_payload = directions.payload
     if not build_chart:
         return primary_directions_payload, None
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        windowed_timeline = primary_directions_payload["timeline"]
+        chart_hits = windowed_timeline[:pd_window_size]
+        chart_hits_total = len(windowed_timeline)
+        windowed_exact = [
+            item for item in windowed_timeline if item.get("timing_phase") == "exact"
+        ]
+        chart_exact_hits = windowed_exact[:pd_window_size]
+        chart_exact_total = len(windowed_exact)
+    else:
+        chart_hits = primary_directions_payload["current_window"]
+        chart_hits_total = primary_directions_payload["current_window_total_count"]
+        chart_exact_hits = primary_directions_payload["exact_window"]
+        chart_exact_total = primary_directions_payload["exact_window_total_count"]
     primary_direction_chart_payload = build_primary_direction_chart_payload(
         birth_info,
         natal_subject,
@@ -186,11 +201,11 @@ def _build_primary_direction_pair(
         ],
         current_coordinate_lots=primary_directions_payload["current_coordinate_lots"],
         current_arc_degrees=directions.current_arc,
-        current_hits=primary_directions_payload["current_window"],
+        current_hits=chart_hits,
         show_pd_bounds=show_pd_bounds,
-        exact_hits=primary_directions_payload["exact_window"],
-        hits_total_count=primary_directions_payload["current_window_total_count"],
-        exact_hits_total_count=primary_directions_payload["exact_window_total_count"],
+        exact_hits=chart_exact_hits,
+        hits_total_count=chart_hits_total,
+        exact_hits_total_count=chart_exact_total,
         natal_lots=directions.natal_lots,
         context=directions.context,
         equatorial=directions.equatorial,
@@ -340,8 +355,7 @@ def _build_western_timing_tool_summary(
         current_level_1 = payload.get("current_level_1") or {}
         current_level_2 = payload.get("current_level_2") or {}
         summary = (
-            f"{prefix} 西占十年星限：L1 "
-            f"{current_level_1.get('planet_label', '未知')}"
+            f"{prefix} 西占十年星限：L1 {current_level_1.get('planet_label', '未知')}"
         )
         if current_level_2:
             summary += f"，L2 {current_level_2.get('planet_label', '未知')}"

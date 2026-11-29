@@ -61,8 +61,6 @@ def test_vedic_progression_reports_real_aspects() -> None:
 def test_vedicprog_end_to_end_is_sidereal() -> None:
     result = calculate_vedicprog(
         analysis_year=2026,
-        # Pass the inherited field the catalog forwards, to exercise the override path.
-        zodiac_type="Tropic",
         house_system="P",
         birth_year=2000,
         birth_month=12,

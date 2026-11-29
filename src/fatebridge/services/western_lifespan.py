@@ -168,7 +168,7 @@ def calculate_harmonic_chart(
     payload = build_harmonic_payload(natal_reference, harmonic=harmonic, orb=orb)
     conjunction_count = len(payload["resonant_conjunctions"])
     summary = (
-        f"{harmonic} 调波盘：检出 {conjunction_count} 组同频合相" f"（容许度 {orb}°）。"
+        f"{harmonic} 调波盘：检出 {conjunction_count} 组同频合相（容许度 {orb}°）。"
     )
     context = _analysis_context(
         label=label,
@@ -683,19 +683,14 @@ def calculate_persian_directed(
 def calculate_age_point(
     *,
     max_age_years: float = 72.0,
-    house_system: str = "P",
     zodiac_type: str = "Tropic",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
-    """生成年龄推进点盘（Huber Age Point，Koch 宫，6 年/宫，72 年回归上升）。
-
-    Huber 法以 Koch 分宫制为基准，故本工具固定使用 Koch 宫；请求里的 house_system
-    会被接收但忽略（仅为消化统一的 lifespan 请求字段）。
-    """
+    """生成年龄推进点盘（Huber Age Point，固定使用 Koch 宫，6 年/宫，72 年回归上升）。"""
     label = "年龄推进点"
-    house_system = "K"  # Huber Age Point is defined on Koch houses (override request).
+    house_system = "K"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
@@ -743,16 +738,11 @@ def calculate_vedicprog(
     orb: float = 1.5,
     max_hits: int | None = None,
     house_system: str = "P",
-    zodiac_type: str = "Tropic",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
-    """原生Lahiri恒星黄道次限，推运点与同一黄道本命点比较。
-
-    技法固定为Sidereal；兼容请求中的zodiac_type不改变该定义。
-    本命与次限都由共享原生底盘求值，不调用可降级的线性岁差近似。
-    """
+    """原生Lahiri恒星黄道次限，推运点与同一黄道本命点比较（固定使用 Sidereal）。"""
     label = "恒星推运"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type="Sidereal", **birth_kwargs

@@ -278,7 +278,6 @@ REST_POST_CASES = {
         "analysis_day": 6,
         "analysis_hour": 21,
         "analysis_minute": 55,
-        "analysis_age": 38,
     },
     "/api/bazi/timing/luck-cycles": lambda: {
         **_birth_payload(),
@@ -581,7 +580,6 @@ MCP_CASES = {
             "analysis_day": 6,
             "analysis_hour": 21,
             "analysis_minute": 55,
-            "analysis_age": 38,
         },
     ),
     "bazi_luck_cycles": (

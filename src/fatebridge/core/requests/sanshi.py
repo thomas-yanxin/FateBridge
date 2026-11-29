@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field, StrictInt, model_validator
 
@@ -18,6 +18,7 @@ from fatebridge.core.requests.birth import (
     FateBridgeRequest,
     OptionalUnknownBirthHourMixin,
 )
+from fatebridge.core.time_window import WindowPolicy
 
 ShehaiMethod = Literal["depth_first", "meng_zhong_first"]
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
@@ -187,6 +188,8 @@ class LiuRengRunyearRequest(
 ):
     """Request model for Liu Ren runyear analysis."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(max_span_years=100)
+
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     birth_timezone: str | None = Field(
@@ -267,10 +270,6 @@ class TaiyiAnalysisRequest(RequiredAnalysisClockFields, TaiyiOptions):
 class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for Jin Kou analysis."""
 
-    guiren_profile: GuirenProfile = Field(
-        default=DEFAULT_GUIREN_PROFILE,
-        description="贵神本位表：liuren_common_v1 为既有表；tanyuan_xieji_v1 按探原表。",
-    )
     is_diurnal: bool | None = Field(
         default=None,
         description="显式昼贵/夜贵：true 昼、false 夜；省略按 diurnal_mode（默认卯至申昼、酉至寅夜）。",

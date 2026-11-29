@@ -466,7 +466,15 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
     zh = win["ziwei_horoscope"]
     assert list(zh["scopes"].keys()) == ["decadal", "yearly"]
     assert [row["lunar_year"] for row in zh["yearly_list"]] == [2026, 2027]
-    assert [row["lunar_month"] for row in zh["monthly_list"]] == [1, 2, 3, 4, 5]
+    assert [(row["lunar_year"], row["lunar_month"]) for row in zh["monthly_list"]] == [
+        (2026, 11),
+        (2026, 12),
+        (2027, 1),
+        (2027, 2),
+        (2027, 3),
+        (2027, 4),
+        (2027, 5),
+    ]
     assert len(zh["decadal_list"]) == 1
     assert zh["childhood_limit"] == {
         "status": "not_active",
@@ -590,9 +598,12 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
         (row["lunar_year"], row["nominal_age"])
         for row in case_b["ziwei_horoscope"]["yearly_list"]
     ] == [(2025, 36)]
-    assert case_b["ziwei_horoscope"]["monthly_list"] == []
+    assert [
+        (row["lunar_year"], row["lunar_month"])
+        for row in case_b["ziwei_horoscope"]["monthly_list"]
+    ] == [(2025, 11), (2025, 12)]
 
-    # Pre-CNY target date 2026-01-15 (lunar 2025) with 2026-01-01..2026-03-01 window returns 2025 months 11 & 12
+    # Pre-CNY target date 2026-01-15 (lunar 2025) with 2026-01-01..2026-03-01 window returns 2025 months 11 & 12 plus 2026 month 1
     pre_cny = fatebridge.run(
         "ziwei_timing",
         **adult_base,
@@ -606,7 +617,7 @@ def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
     assert [
         (row["lunar_year"], row["lunar_month"])
         for row in pre_cny["ziwei_horoscope"]["monthly_list"]
-    ] == [(2025, 11), (2025, 12)]
+    ] == [(2025, 11), (2025, 12), (2026, 1)]
 
     # Decadal window strictly before 2025 CNY (2025-01-29) matches 2015..2024, not 2025..2034
     decadal = fatebridge.run(

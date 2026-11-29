@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
@@ -13,6 +13,11 @@ from fatebridge.core.requests.base import (
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
+from fatebridge.core.time_window import WindowPolicy
+from fatebridge.utils.house_systems import (
+    TWELVE_HOUSE_SYSTEM_NOTE,
+    normalize_zodiac_type,
+)
 
 ClassicalPlanet = Literal[
     "Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"
@@ -29,6 +34,11 @@ class AstroLifespanRequest(
 
 class AstroTimedLifespanRequest(TimeWindowMixin, AstroLifespanRequest):
     """Shared base for time-indexed western lifespan techniques supporting window filtering."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+    )
 
 
 class AstroHarmonicRequest(AstroLifespanRequest):
@@ -70,6 +80,12 @@ class AstroTriplicityRulersRequest(AstroLifespanRequest):
 class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
     """Actual postbirth ephemeris phases under the shared day/year clock."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        unomit_paths=("lunar_phase_progressions.phase_ingresses",),
+    )
+
     max_age_years: float = Field(
         default=90.0,
         gt=0,
@@ -100,6 +116,12 @@ class AstroDistributionsRequest(AstroTimedLifespanRequest):
 class AstroBalbillusRequest(AstroTimedLifespanRequest):
     """Request model for the Balbillus 129年系统 tool."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        unomit_paths=("balbillus.periods.*.subperiods",),
+    )
+
     start_planet: ClassicalPlanet = Field(
         default="Sun",
         description="Starting planet for the period chain (Sun/Moon/Mercury/Venus/Mars/Jupiter/Saturn)",
@@ -118,6 +140,12 @@ class AstroBalbillusRequest(AstroTimedLifespanRequest):
 
 class AstroKeypointsRequest(AstroTimedLifespanRequest):
     """Request model for the 数字相位推运 (120-year keypoints) tool."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        unomit_paths=("numeric_aspect_periods.activations",),
+    )
 
     release_mode: Literal["soul", "body"] = Field(
         default="soul",
@@ -149,6 +177,11 @@ class AstroYearSystem129Request(AstroTimedLifespanRequest):
 class AstroPlanetaryArcRequest(AnalysisDateFields, AstroTimedLifespanRequest):
     """Request model for the 行星弧方向 (planetary arc directions) tool."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=1826,
+    )
+
     arc_source: ClassicalPlanet | Literal["Ascendant", "Medium_Coeli"] = Field(
         default="Moon",
         description="Body whose secondary-progressed arc directs the whole chart (default Moon)",
@@ -170,6 +203,12 @@ class AstroPlanetaryArcRequest(AnalysisDateFields, AstroTimedLifespanRequest):
 class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
     """Request model for the 波斯向运 (Persian Directed) tool."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        unomit_paths=("persian_directions.hits",),
+    )
+
     max_age_years: float = Field(
         default=90.0,
         gt=0,
@@ -184,13 +223,19 @@ class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
     )
 
 
-class AstroAgePointRequest(AstroTimedLifespanRequest):
-    """Request model for the 年龄推进点 (Age Point / Huber) tool.
+class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
+    """Request model for the 年龄推进点 (Age Point / Huber) tool (fixed Koch houses)."""
 
-    Huber's Age Point is defined on Koch houses, so the tool always casts Koch
-    regardless of house_system; the inherited field is accepted but ignored.
-    """
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=72,
+        max_items=50,
+        default_span_days=1826,
+        unomit_paths=("age_point.points",),
+    )
 
+    zodiac_type: Literal["Tropic", "Sidereal"] = Field(
+        default="Tropic", description="Zodiac type: Tropic or Sidereal"
+    )
     max_age_years: float = Field(
         default=72.0,
         gt=0,
@@ -198,14 +243,32 @@ class AstroAgePointRequest(AstroTimedLifespanRequest):
         description="Upper age bound (years); one full Age Point cycle is 72 years",
     )
 
+    @field_validator("zodiac_type", mode="before")
+    @classmethod
+    def _normalize_zodiac_type(cls, value: object) -> object:
+        return normalize_zodiac_type(value)
 
-class AstroVedicProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
-    """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool.
 
-    The technique is read sidereally, so the tool always casts Sidereal regardless
-    of zodiac_type; the inherited field is accepted but ignored.
-    """
+class AstroVedicProgRequest(
+    TimeWindowMixin,
+    AnalysisDateFields,
+    AstroHouseValidatorMixin,
+    AstroBirthRequest,
+):
+    """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool (fixed Sidereal)."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=1826,
+    )
+
+    house_system: int | str = Field(
+        default="P",
+        description="House system, any convention: SE letter ('P'=Placidus, "
+        "'R'=Regiomontanus, 'W'=whole sign, 'D'=equal_mc), key ('placidus', "
+        "'equal_mc'), or integer code 0..8 (3=Placidus, 8=equal_mc)."
+        + TWELVE_HOUSE_SYSTEM_NOTE,
+    )
     orb: float = Field(
         default=1.5,
         ge=0,
@@ -222,6 +285,11 @@ class AstroVedicProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
 
 class AstroJaynesProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
     """Request model for the 赤纬推运 (Jayne declination progression) tool."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=1826,
+    )
 
     orb: float = Field(
         default=1.0, ge=0, le=5, description="Declination orb (degrees) for parallels"

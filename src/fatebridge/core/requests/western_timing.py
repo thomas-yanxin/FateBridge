@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -10,11 +10,12 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.requests.base import (
     AstroHouseValidatorMixin,
     OptionalAnalysisClockFields,
+    ReturnLocationMixin,
     TimeWindowMixin,
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
-from fatebridge.core.time_window import parse_window_bound
+from fatebridge.core.time_window import WindowPolicy, parse_window_bound
 
 TransitBodyName = Literal[
     "Sun",
@@ -54,28 +55,36 @@ class WesternTimingBaseRequest(
 ):
     """Shared base request model for western predictive timing techniques."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=1826,
+        unomit_paths=("decennials.timeline",),
+    )
+
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
         description="Fallback when quadrant houses fail at high latitudes: error (default), porphyry, or whole_sign.",
     )
 
 
-class WesternReturnTimingRequest(WesternTimingBaseRequest):
+class WesternReturnTimingRequest(ReturnLocationMixin, WesternTimingBaseRequest):
     """Request model for solar and lunar return timing techniques."""
 
-    return_longitude: float | None = Field(
-        default=None, ge=-180, le=180, description="Return chart longitude"
-    )
-    return_latitude: float | None = Field(
-        default=None, ge=-90, le=90, description="Return chart latitude"
-    )
-    return_timezone: str | None = Field(
-        default=None, description="Return chart timezone (IANA name or UTC offset)"
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=15,
+        max_items=24,
+        default_span_days=366,
     )
 
 
 class WesternFirdariaRequest(WesternTimingBaseRequest):
     """Request model for Firdaria planetary period timing."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=7305,
+        unomit_paths=("firdaria.timeline",),
+    )
 
     firdaria_night_order: Literal["nodes_at_end", "nodes_after_mars"] = Field(
         default="nodes_at_end",
@@ -97,6 +106,8 @@ class WesternFirdariaRequest(WesternTimingBaseRequest):
 
 class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
     """Shared base request model for primary directions and primary directions chart."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(max_span_years=100)
 
     pd_method: Literal[
         "placidus",
@@ -175,6 +186,36 @@ class WesternPrimaryDirectionsRequest(
 ):
     """Request model for primary directions timing."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=100,
+        unomit_paths=("primary_directions.timeline",),
+    )
+
+    @model_validator(mode="after")
+    def _validate_pd_timeline_controls(self) -> WesternPrimaryDirectionsRequest:
+        has_window = self.window_start is not None or self.window_end is not None
+        if has_window:
+            for conflict in (
+                "include_full_timelines",
+                "pd_nearby_years",
+                "pd_timeline_limit",
+            ):
+                if conflict in self.model_fields_set:
+                    raise PydanticCustomError(
+                        "conflicting_scan_controls",
+                        f"{conflict} 与 window_start/window_end 互斥，请仅指定其一",
+                        {"path": conflict},
+                    )
+        elif self.include_full_timelines:
+            for conflict in ("pd_nearby_years", "pd_timeline_limit"):
+                if conflict in self.model_fields_set:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"include_full_timelines=true 时 {conflict} 不生效，请省略",
+                        {"path": conflict},
+                    )
+        return self
+
 
 class WesternPrimaryDirectionsChartRequest(WesternPrimaryDirectionsBaseRequest):
     """Request model for primary directions chart."""
@@ -202,12 +243,29 @@ class WesternAspectHitsFields(BaseModel):
     )
 
 
-class WesternAspectTimingRequest(WesternAspectHitsFields, WesternTimingBaseRequest):
+class WesternAspectTimingRequest(
+    ReturnLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+):
     """Request model for standalone aspect-hit timing tools (solar_arc, chart_for_year)."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=1826,
+    )
 
 
 class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
     """Request model for zodiacal releasing timing with optional lot/level/window filters."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=100,
+        unomit_paths=(
+            "zodiacal_releasing.*.level_1_timeline",
+            "zodiacal_releasing.*.level_2_timeline",
+            "zodiacal_releasing.*.level_3_timeline",
+            "zodiacal_releasing.*.level_4_timeline",
+        ),
+    )
 
     lots: list[Literal["spirit", "fortune", "eros"]] | None = Field(
         default=None,
@@ -220,13 +278,44 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
         le=4,
         description=(
             "Maximum releasing level (1..4). Unwindowed defaults to 4; "
-            "windowed queries default to 2 to stay within compact budgets."
+            "windowed queries default to 2 (L3 window cap: <=5 years; L4 window cap: <=90 days)."
         ),
     )
 
+    @model_validator(mode="after")
+    def _validate_zr_level_window_caps(self) -> WesternZodiacalReleasingRequest:
+        if self.window_start is None or self.window_end is None:
+            return self
+        effective_level = self.max_level if self.max_level is not None else 2
+        span_seconds = (
+            parse_window_bound(self.window_end, is_end=True)
+            - parse_window_bound(self.window_start, is_end=False)
+        ).total_seconds()
+        if effective_level >= 4 and span_seconds > 90 * 86400:
+            raise PydanticCustomError(
+                "time_window_too_wide",
+                "zodiacal_releasing L4 (max_level=4) 时间窗口跨度不能超过 90 天",
+                {"path": "window_end", "max_span_days": 90, "max_level": 4},
+            )
+        if effective_level == 3 and span_seconds > 5 * 366 * 86400:
+            raise PydanticCustomError(
+                "time_window_too_wide",
+                "zodiacal_releasing L3 (max_level=3) 时间窗口跨度不能超过 5 年",
+                {"path": "window_end", "max_span_years": 5, "max_level": 3},
+            )
+        return self
 
-class WesternTransitRequest(WesternAspectHitsFields, WesternTimingBaseRequest):
+
+class WesternTransitRequest(
+    ReturnLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+):
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_days=366,
+        default_span_days=30,
+        exclusive_with=("scan_days",),
+    )
 
     scan_days: int | None = Field(
         default=None,
@@ -241,37 +330,54 @@ class WesternTransitRequest(WesternAspectHitsFields, WesternTimingBaseRequest):
     include_lunar_aspects: bool = Field(
         default=False,
         description=(
-            "Whether to include Moon aspect events in windowed range scans "
-            "(Moon sign/house ingresses are always included)."
+            "Whether to include Moon aspect events/hits (Moon sign/house ingresses "
+            "are always included in range scans)."
         ),
     )
     transit_bodies: list[TransitBodyName] | None = Field(
         default=None,
         min_length=1,
-        description="Optional subset of transiting planets (Sun..Pluto) to scan.",
+        description="Optional subset of transiting planets (Sun..Pluto) to evaluate.",
     )
 
     @model_validator(mode="after")
-    def _validate_transit_scan_window(self) -> "WesternTransitRequest":
-        if self.scan_days is not None and (
-            self.window_start is not None or self.window_end is not None
-        ):
+    def _validate_transit_mode_options(self) -> WesternTransitRequest:
+        is_range_mode = (
+            self.scan_days is not None
+            or self.window_start is not None
+            or self.window_end is not None
+        )
+        if not is_range_mode and "include_lunar_aspects" in self.model_fields_set:
             raise PydanticCustomError(
-                "conflicting_scan_controls",
-                "scan_days 与 window_start/window_end 互斥，请仅指定其一",
-                {"path": "scan_days"},
+                "invalid_mode_parameters",
+                "include_lunar_aspects 仅在范围扫描模式（scan_days 或 window_start/window_end）下生效；单时刻快照默认包含全部本命/行运相位",
+                {"path": "include_lunar_aspects"},
             )
-        if self.window_start is not None and self.window_end is not None:
-            span = parse_window_bound(
-                self.window_end, is_end=True
-            ) - parse_window_bound(self.window_start, is_end=False)
-            if span.total_seconds() > 366 * 86400:
-                raise PydanticCustomError(
-                    "time_window_too_wide",
-                    "transit_chart 时间窗口跨度不能超过 366 天",
-                    {"path": "window_end"},
-                )
         return self
+
+
+_RETURN_LOCATION_FIELDS = frozenset(
+    {"return_place", "return_longitude", "return_latitude", "return_timezone"}
+)
+_RETURN_LOCATION_TECHNIQUES = frozenset(
+    {"solar_return", "lunar_return", "transit", "given_year"}
+)
+_FIRDARIA_FIELDS = frozenset({"firdaria_night_order", "firdaria_year_basis"})
+_PD_SHARED_FIELDS = frozenset(
+    {
+        "pd_method",
+        "pd_time_key",
+        "pd_direction_mode",
+        "pd_type",
+        "pd_aspects",
+        "pd_max_age_years",
+        "pd_window_size",
+    }
+)
+_PD_TIMELINE_FIELDS = frozenset({"pd_nearby_years", "pd_timeline_limit"})
+_FULL_TIMELINE_TECHNIQUES = frozenset(
+    {"primary_directions", "firdaria", "decennials", "zodiacal_releasing"}
+)
 
 
 class WesternTimingRequest(
@@ -283,11 +389,98 @@ class WesternTimingRequest(
 ):
     """Request model for aggregate western predictive timing analysis."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        default_span_days=366,
+    )
+
     techniques: list[WesternTimingTechnique] | None = Field(
         default=None,
         min_length=1,
         description=(
             "Optional subset of western timing techniques to compute; "
-            "when omitted, computes all techniques."
+            "when omitted, computes all techniques. When 'transit' is included "
+            "(or techniques is omitted), time window span is capped at 366 days."
         ),
     )
+
+    @model_validator(mode="after")
+    def _validate_western_timing_guards(self) -> WesternTimingRequest:
+        effective_techniques = (
+            set(self.techniques) if self.techniques is not None else None
+        )
+        includes_transit = (
+            effective_techniques is None or "transit" in effective_techniques
+        )
+        if (
+            includes_transit
+            and self.window_start is not None
+            and self.window_end is not None
+        ):
+            span_seconds = (
+                parse_window_bound(self.window_end, is_end=True)
+                - parse_window_bound(self.window_start, is_end=False)
+            ).total_seconds()
+            if span_seconds > 366 * 86400:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    "western_timing 包含 transit 时，时间窗口跨度不能超过 366 天；长跨度查询请从 techniques 中排除 transit",
+                    {"path": "window_end", "max_span_days": 366},
+                )
+
+        if effective_techniques is None:
+            return self
+
+        fields_set = self.model_fields_set
+        if not (effective_techniques & _RETURN_LOCATION_TECHNIQUES):
+            bad = sorted(fields_set & _RETURN_LOCATION_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 solar_return / lunar_return / transit / given_year 时生效",
+                    {"path": bad[0]},
+                )
+        if "firdaria" not in effective_techniques:
+            bad = sorted(fields_set & _FIRDARIA_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 firdaria 时生效",
+                    {"path": bad[0]},
+                )
+        if not (
+            effective_techniques & {"primary_directions", "primary_direction_chart"}
+        ):
+            bad = sorted(fields_set & _PD_SHARED_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 primary_directions 或 primary_direction_chart 时生效",
+                    {"path": bad[0]},
+                )
+        if "primary_directions" not in effective_techniques:
+            bad = sorted(fields_set & _PD_TIMELINE_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 primary_directions 时生效",
+                    {"path": bad[0]},
+                )
+        if (
+            "show_pd_bounds" in fields_set
+            and "primary_direction_chart" not in effective_techniques
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "show_pd_bounds 仅在 techniques 包含 primary_direction_chart 时生效",
+                {"path": "show_pd_bounds"},
+            )
+        if "include_full_timelines" in fields_set and not (
+            effective_techniques & _FULL_TIMELINE_TECHNIQUES
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "include_full_timelines 仅在 techniques 包含 primary_directions / firdaria / decennials / zodiacal_releasing 时生效",
+                {"path": "include_full_timelines"},
+            )
+        return self

@@ -2,8 +2,7 @@
 
 from __future__ import annotations
 
-import re
-from collections.abc import Mapping
+from typing import ClassVar
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -15,45 +14,12 @@ from fatebridge.core.requests.birth import (
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
-from fatebridge.core.time_window import parse_window_bound
+from fatebridge.core.time_window import WindowPolicy
 
 _YEAR_BOUNDARY_DESCRIPTION = (
     "年柱换年口径：lichun（默认，立春换年；提供月份/日期时按立春精确时刻判断，"
     "仅传analysis_year时视为该太阳年）或 gregorian（按公历整数年份）。"
 )
-_HAS_TZ_OFFSET_RE = re.compile(r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)$")
-
-
-class BaziTimeWindowMixin(TimeWindowMixin):
-    """Reject mixed naive/date-only and offset-aware window bounds before UTC ordering."""
-
-    @model_validator(mode="before")
-    @classmethod
-    def _reject_mixed_window_timezone(cls, data: object) -> object:
-        if not isinstance(data, Mapping):
-            return data
-        ws = data.get("window_start")
-        we = data.get("window_end")
-        if not (isinstance(ws, str) and isinstance(we, str)):
-            return data
-        ws_text = ws.strip()
-        we_text = we.strip()
-        if not ws_text or not we_text:
-            return data
-        try:
-            parse_window_bound(ws_text)
-            parse_window_bound(we_text)
-        except ValueError:
-            return data
-        ws_has_tz = _HAS_TZ_OFFSET_RE.search(ws_text) is not None
-        we_has_tz = _HAS_TZ_OFFSET_RE.search(we_text) is not None
-        if ws_has_tz != we_has_tz:
-            raise PydanticCustomError(
-                "mixed_time_window_timezone",
-                "window_start 与 window_end 不能混用含时区偏移与无时区/纯日期边界；请同时省略时区或同时显式指定时区偏移",
-                {"path": "window_end"},
-            )
-        return data
 
 
 class TimingAnalysisRequest(
@@ -65,10 +31,12 @@ class TimingAnalysisRequest(
 
     analysis_year: int | None = Field(
         default=None,
-        description="完全省略全部analysis_*日期分量时，使用本次as_of或执行开始时刻的完整当地瞬间；提供任一日期分量时沿用部分日期规则：缺年/月取当前年/月，缺日取1、缺时分取0。 显式日期的不存在或重复钟时须用有效钟时或明确UTC偏移消歧。",
+        description="完全省略全部analysis_*日期分量时，使用本次as_of或执行开始时刻的完整当地瞬间；提供任一日期分量时沿用部分日期规则：缺年/月取当前年/月，缺日取1、缺时分取0。不能与analysis_age组合。 显式日期的不存在或重复钟时须用有效钟时或明确UTC偏移消歧。",
     )
     analysis_age: int | None = Field(
-        default=None, ge=0, description="Analysis age override"
+        default=None,
+        ge=0,
+        description="显式年龄参考；不能与analysis_*分析日期同时传入。",
     )
     birth_time_uncertainty_minutes: int | None = Field(
         default=None,
@@ -79,14 +47,37 @@ class TimingAnalysisRequest(
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
     )
-    include_timelines: bool = Field(
-        default=False,
-        description="是否同时返回分析年的二十四节气网格、十二节流月时间轴与节气节点时间轴。",
-    )
+
+    @model_validator(mode="after")
+    def separate_age_and_date(self) -> TimingAnalysisRequest:
+        if self.analysis_age is not None and any(
+            value is not None
+            for value in (
+                self.analysis_year,
+                self.analysis_month,
+                self.analysis_day,
+                self.analysis_hour,
+                self.analysis_minute,
+            )
+        ):
+            raise PydanticCustomError(
+                "conflicting_analysis_reference",
+                "analysis_age年龄参考不能与analysis_*分析日期同时使用",
+                {"path": "analysis_age"},
+            )
+        return self
 
 
-class DayunAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
+class DayunAnalysisRequest(
+    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+):
     """Request model for dayun analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=3652,
+        reject_mixed_timezone=True,
+    )
 
     gender: str = Field(
         description=(
@@ -131,9 +122,17 @@ class DayunAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
 
 
 class LiunianAnalysisRequest(
-    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
 ):
     """Request model for liunian analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=20,
+        max_items=20,
+        default_span_days=3652,
+        exclusive_with=("end_year",),
+        reject_mixed_timezone=True,
+    )
 
     analysis_year: int | None = Field(
         default=None,
@@ -145,7 +144,7 @@ class LiunianAnalysisRequest(
     )
     end_year: int | None = Field(
         default=None,
-        description="可选结束年份；传入时返回从起始年到end_year的多年流年时间轴（含首尾最多20年）。",
+        description="可选结束年份；传入时返回从起始年到end_year的多年流年时间轴（含首尾最多20年）。与 window_start/window_end 互斥。",
     )
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
@@ -170,9 +169,17 @@ class LiunianAnalysisRequest(
 
 
 class LiuriAnalysisRequest(
-    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
 ):
     """Request model for liuri analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_days=31,
+        max_items=31,
+        default_span_days=6,
+        exclusive_with=("scan_days",),
+        reject_mixed_timezone=True,
+    )
 
     analysis_year: int | None = Field(
         default=None,
@@ -182,14 +189,20 @@ class LiuriAnalysisRequest(
         default=None,
         ge=1,
         le=31,
-        description="可选连续扫描天数（1–31）；传入时返回从分析日起的逐日流日时间轴。",
+        description="可选连续扫描天数（1–31）；传入时返回从分析日起的逐日流日时间轴。与 window_start/window_end 互斥。",
     )
 
 
 class LiushiAnalysisRequest(
-    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
 ):
     """Request model for liushi analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_hours=72,
+        default_span_hours=24,
+        reject_mixed_timezone=True,
+    )
 
     analysis_year: int | None = Field(
         default=None,
@@ -197,16 +210,30 @@ class LiushiAnalysisRequest(
     )
 
 
-class JieqiTimelineRequest(BaziTimeWindowMixin, BaziClockRequest):
+class JieqiTimelineRequest(TimeWindowMixin, BaziClockRequest):
     """Request model for jieqi timeline analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_days=732,
+        default_span_days=365,
+        reject_mixed_timezone=True,
+    )
 
     analysis_year: int | None = Field(default=None, description="Target year")
 
 
 class LiuyueAnalysisRequest(
-    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
 ):
     """Request model for liuyue analysis."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_months=24,
+        max_items=24,
+        default_span_days=365,
+        exclusive_with=("scan_months",),
+        reject_mixed_timezone=True,
+    )
 
     analysis_year: int | None = Field(
         default=None,
@@ -219,5 +246,5 @@ class LiuyueAnalysisRequest(
         default=None,
         ge=1,
         le=24,
-        description="可选连续扫描节令月数（1–24）；传入时按十二节顺序返回连续流月时间轴。",
+        description="可选连续扫描节令月数（1–24）；传入时按十二节顺序返回连续流月时间轴。与 window_start/window_end 互斥。",
     )

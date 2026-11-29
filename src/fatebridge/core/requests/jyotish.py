@@ -1,10 +1,12 @@
 """Request schemas for standalone Jyotish (Vedic Chart & Dasha) calculations."""
 
-from typing import Literal
+from typing import ClassVar, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
+from fatebridge.core.time_window import WindowPolicy
 
 VargaDivision = Literal[2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]
 
@@ -62,6 +64,14 @@ class VedicChartRequest(FateBridgeBaseRequest):
 
 
 class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        unomit_paths=(
+            "vimshottari.mahadashas",
+            "vimshottari.mahadashas.*.subperiods",
+        ),
+    )
+
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")
@@ -109,3 +119,13 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     include_chara: bool = Field(
         default=False, description="是否附带Jaimini Chara Dasha"
     )
+
+    @model_validator(mode="after")
+    def _validate_chara_node_mode(self) -> "VimshottariDashaRequest":
+        if not self.include_chara and "node_mode" in self.model_fields_set:
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "node_mode 仅在 include_chara=true 时生效，未启用 Chara Dasha 时不能显式指定",
+                {"path": "node_mode"},
+            )
+        return self

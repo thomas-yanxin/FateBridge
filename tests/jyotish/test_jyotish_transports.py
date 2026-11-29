@@ -115,6 +115,7 @@ def test_vimshottari_configurations_across_three_real_surfaces(
         "analysis_hour": 0,
         "analysis_minute": 0,
         "year_basis": basis,
+        "include_chara": True,
         "node_mode": node_mode,
     }
     result = call_surfaces(

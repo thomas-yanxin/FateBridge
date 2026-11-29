@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     Field,
@@ -30,6 +30,7 @@ from fatebridge.core.sukuyo.texts import (
     SukuyoActivityDetail,
     validate_activity_details,
 )
+from fatebridge.core.time_window import WindowPolicy
 from fatebridge.utils.birth_input import normalize_gender
 from fatebridge.utils.civil_time import UTCCalendar, parse_civil_iso_clock
 from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE
@@ -493,6 +494,11 @@ class NumerologyBirthRequest(LocalLocationFields):
 class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
     """Request model for canping (邵子参评数 / 金锁银匙)."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=100,
+        unomit_paths=("dayun", "liunian_series"),
+    )
+
     method: Literal["gu", "ming"] = Field(
         default="gu",
         description="取法: gu（默认，卷六金锁银匙用八字日支、不用月令）；ming 为月支反向变法，非该段原典算法",
@@ -518,6 +524,11 @@ class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
 
 class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
     """Request model for heluo (河洛理数)."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=100,
+        unomit_paths=("dayun", "heluo_timing.annual_rows"),
+    )
 
     month_assignment_method: MonthAssignmentMethod = Field(
         default=DEFAULT_MONTH_ASSIGNMENT,

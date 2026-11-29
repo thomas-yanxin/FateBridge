@@ -18,7 +18,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
 from fatebridge.core.consultation_policy import POLICY_ID, restricted_intent_path
-from fatebridge.core.time_window import parse_window_bound
+from fatebridge.core.time_window import TimeWindowMixin as TimeWindowMixin
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.house_systems import (
     GAUQUELIN_UNSUPPORTED_MESSAGE,
@@ -327,59 +327,68 @@ class WesternChartSystemFields(BaseModel):
         return normalize_zodiac_type(value)
 
 
-class TimeWindowMixin(BaseModel):
-    """Shared optional inclusive time-window filter fields."""
+class ReturnLocationMixin(BaseModel):
+    """Shared atomic relocation/return location fields with place resolution."""
 
-    window_start: str | None = Field(
+    return_place: str | None = Field(
         default=None,
-        description=(
-            "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime)."
-        ),
+        description="返照/重定位地点名称（支持离线地名库自动补全 return_longitude / return_latitude / return_timezone）",
     )
-    window_end: str | None = Field(
+    return_longitude: float | None = Field(
         default=None,
-        description=(
-            "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime)."
-        ),
+        ge=-180,
+        le=180,
+        description="Return/relocation chart longitude",
     )
-
-    @field_validator("window_start", "window_end", mode="before")
-    @classmethod
-    def _validate_window_bound_syntax(cls, value: object) -> str | None:
-        if value is None:
-            return None
-        if not isinstance(value, str):
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                "时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间字符串",
-            )
-        text = value.strip()
-        if not text:
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                "时间窗口边界不能为空字符串；不需要过滤请省略或传 null",
-            )
-        try:
-            parse_window_bound(text)
-        except ValueError as exc:
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                str(exc),
-            ) from None
-        return text
+    return_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Return/relocation chart latitude",
+    )
+    return_timezone: str | None = Field(
+        default=None,
+        description="Return/relocation chart timezone (IANA name or UTC offset)",
+    )
 
     @model_validator(mode="after")
-    def _validate_window_order(self) -> "TimeWindowMixin":
-        if self.window_start is not None and self.window_end is not None:
-            if parse_window_bound(self.window_start, is_end=False) > parse_window_bound(
-                self.window_end, is_end=True
-            ):
+    def _resolve_and_validate_return_location(self) -> "ReturnLocationMixin":
+        apply_place_location(
+            self,
+            place_field="return_place",
+            lon_field="return_longitude",
+            lat_field="return_latitude",
+            tz_field="return_timezone",
+        )
+        has_any = (
+            bool((self.return_place or "").strip())
+            or self.return_longitude is not None
+            or self.return_latitude is not None
+            or self.return_timezone is not None
+        )
+        if has_any:
+            missing = [
+                name
+                for name, value in (
+                    ("return_longitude", self.return_longitude),
+                    ("return_latitude", self.return_latitude),
+                    ("return_timezone", self.return_timezone),
+                )
+                if value is None
+            ]
+            if missing:
                 raise PydanticCustomError(
-                    "invalid_time_window",
-                    "window_start 不能晚于 window_end",
-                    {"path": "window_end"},
+                    "incomplete_return_location",
+                    "返照/重定位地点必须同时具备 return_longitude、return_latitude 与 return_timezone（或提供支持的 return_place 自动补全），不能与出生地坐标/时区混用",
+                    {"path": missing[0], "missing_fields": missing},
                 )
         return self
+
+    def service_inputs(self) -> dict[str, object]:
+        parent_fn = getattr(super(), "service_inputs", None)
+        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
+        data.pop("return_place", None)
+        return data
 
 
 EarthlyBranch = Literal[

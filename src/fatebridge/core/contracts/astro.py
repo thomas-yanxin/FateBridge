@@ -66,6 +66,11 @@ class ChartPoint(PartialOutput):
 class ChartPlanet(ChartPoint):
     id: Annotated[str | None, FULL_FACT] = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
+    longitude_speed: float | None = None
+    retrograde: bool | None = None
+    stationary: bool | None = None
+    declination: float | None = Field(default=None, ge=-90, le=90)
+    out_of_bounds: bool | None = None
     house: int | None = None
     ecliptic_house_position: float | None = Field(default=None, ge=1, lt=13)
     element: str | None = None
