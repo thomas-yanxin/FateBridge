@@ -12,6 +12,16 @@
     "liuyao_evidence.timing_candidates"
   ],
   "evidence_views": {
+    "classical_and_calendar": {
+      "fields": [
+        "descriptions",
+        "calendar_context",
+        "current_hexagram.classical",
+        "changed_hexagram.classical",
+        "summary"
+      ],
+      "purpose": "查看本变卦《周易》卦辞、象曰、完整经典卦象及起卦历法上下文。"
+    },
     "focus_and_timing": {
       "fields": [
         "analysis_context",
@@ -24,6 +34,7 @@
         "liuyao_evidence.timing_candidates",
         "summary"
       ],
+      "purpose": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证",
       "when": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证"
     },
     "line_reading": {
@@ -38,7 +49,17 @@
         "liuyao_evidence",
         "summary"
       ],
+      "purpose": "读取逐爻纳支、世应、六亲六神与 zengshan_structural_v2 结构证据；focus_line/focus_kinship 为明确取用前提，日级候选不等于事件应期",
       "when": "读取逐爻纳支、世应、六亲六神与 zengshan_structural_v2 结构证据；focus_line/focus_kinship 为明确取用前提，日级候选不等于事件应期"
+    },
+    "month_model_comparison": {
+      "fields": [
+        "calendar_context",
+        "liuyao_evidence.month_model_comparison",
+        "summary"
+      ],
+      "purpose": "查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。",
+      "when": "仅在起卦日临近节气月界、存在月建口径比较时"
     },
     "structural_relations": {
       "fields": [
@@ -56,6 +77,7 @@
         "liuyao_evidence.shensha",
         "summary"
       ],
+      "purpose": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖",
       "when": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖"
     }
   },
@@ -191,11 +213,11 @@
         "anyOf": [
           {
             "enum": [
-              "父母",
-              "兄弟",
-              "子孙",
-              "妻财",
-              "官鬼"
+              "parent",
+              "sibling",
+              "offspring",
+              "wealth",
+              "official_ghost"
             ],
             "type": "string"
           },

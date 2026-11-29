@@ -195,6 +195,36 @@ class UTCClock:
         return None if self.tt is None else self.tt.as_float()
 
 
+_TT_OFFSET_DAYS_SHIFT = Fraction(4023, 125)
+
+
+@lru_cache(maxsize=4)
+def _compiled_utc_clock_policy(
+    expires_at: str,
+    raw_entries: tuple[tuple[str, int | float | str | Fraction], ...],
+) -> tuple[int, int, tuple[tuple[tuple[int, int, int], Fraction], ...]]:
+    expiry = utc_calendar(datetime.fromisoformat(expires_at))
+    parsed_entries = tuple(
+        (
+            (int(parts[0]), int(parts[1]), int(parts[2])),
+            (Fraction(tai) + _TT_OFFSET_DAYS_SHIFT) / 86400,
+        )
+        for eff_date, tai in reversed(raw_entries)
+        for parts in (eff_date.split("-"),)
+    )
+    return expiry.ordinal, expiry.microseconds_of_day, parsed_entries
+
+
+def _utc_clock_policy_for(
+    table: Any,
+) -> tuple[int, int, tuple[tuple[tuple[int, int, int], Fraction], ...]]:
+    raw_entries = tuple(
+        (entry["effective_date"], entry["tai_minus_utc_seconds"])
+        for entry in table["entries"]
+    )
+    return _compiled_utc_clock_policy(table["expires_at"], raw_entries)
+
+
 def utc_clock(moment: datetime | UTCCalendar) -> UTCClock:
     """Resolve the civil/atomic clock without selecting an Earth-rotation source.
 
@@ -206,10 +236,12 @@ def utc_clock(moment: datetime | UTCCalendar) -> UTCClock:
     hour, minute, second, microsecond = calendar.time_parts
     civil_exact = calendar.julian_day_exact()
     civil = float(civil_exact)
-    expiry = utc_calendar(datetime.fromisoformat(utc_policy.leap_table()["expires_at"]))
+    expiry_ordinal, expiry_us, parsed_entries = _utc_clock_policy_for(
+        utc_policy.leap_table()
+    )
     assumed = (calendar.ordinal, calendar.microseconds_of_day) >= (
-        expiry.ordinal,
-        expiry.microseconds_of_day,
+        expiry_ordinal,
+        expiry_us,
     )
     historical_offset = (
         historical_tai_minus_utc_exact(
@@ -220,28 +252,22 @@ def utc_clock(moment: datetime | UTCCalendar) -> UTCClock:
         if 1960 <= year < 1972
         else None
     )
-    offset: Fraction | None
+    offset_days: Fraction | None
     if historical_offset is not None:
-        offset = historical_offset
+        offset_days = (historical_offset + _TT_OFFSET_DAYS_SHIFT) / 86400
     elif year >= 1972:
-        offset = Fraction(
-            next(
-                entry["tai_minus_utc_seconds"]
-                for entry in reversed(utc_policy.leap_table()["entries"])
-                if tuple(map(int, entry["effective_date"].split("-")))
-                <= (year, month, day)
-            )
+        ymd = (year, month, day)
+        offset_days = next(
+            tai_offset_days
+            for eff_ymd, tai_offset_days in parsed_entries
+            if eff_ymd <= ymd
         )
     else:
-        offset = None
+        offset_days = None
     # Do not quantize the supplied civil microseconds before adding the
     # atomic offset. Retain this exact source point for internal consumers;
     # scalar-only native APIs receive its explicit lossy adapter.
-    tt = (
-        None
-        if offset is None
-        else TTInstant(civil_exact + (offset + Fraction("32.184")) / 86400)
-    )
+    tt = None if offset_days is None else TTInstant(civil_exact + offset_days)
     if tt is None:
         method = "no_atomic_UTC_offset"
     elif historical_offset is None:
@@ -409,22 +435,12 @@ def _compiled_utc_entries(
     return tuple(nominal_starts), tuple(parsed), max_boundary
 
 
-_LAST_UTC_ENTRIES_ID: int | None = None
-_LAST_UTC_COMPILED: Any = None
-
-
 def _utc_entries_for(entries: Sequence[Mapping[str, Any]]) -> Any:
-    global _LAST_UTC_ENTRIES_ID, _LAST_UTC_COMPILED
-    if _LAST_UTC_COMPILED is not None and id(entries) == _LAST_UTC_ENTRIES_ID:
-        return _LAST_UTC_COMPILED
     raw_entries = tuple(
         (entry["effective_date"], int(entry["tai_minus_utc_seconds"]))
         for entry in entries
     )
-    res = _compiled_utc_entries(raw_entries)
-    _LAST_UTC_ENTRIES_ID = id(entries)
-    _LAST_UTC_COMPILED = res
-    return res
+    return _compiled_utc_entries(raw_entries)
 
 
 def utc_point_from_tt(

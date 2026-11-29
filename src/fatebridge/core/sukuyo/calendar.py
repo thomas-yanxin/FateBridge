@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from bisect import bisect_right
 from copy import deepcopy
 from dataclasses import dataclass
@@ -245,7 +244,7 @@ def _select_profile(
 
     host = _calc(month, day)
     base = host["direct_mansion"]
-    assignment = None
+    assignment: dict[str, Any] = {}
     missing_part = False
     precedence_unresolved = False
     previous_context_unavailable = False
@@ -263,7 +262,7 @@ def _select_profile(
             )
             adjacent_first = omitted["direct_mansion"] if omitted else base
             first_choices = [adjacent_first]
-            precedence = None
+            precedence: dict[str, Any] = {}
             if leap:
                 before_regular = previous_lunar.get("before_regular_month")
                 if before_regular is None:
@@ -337,7 +336,7 @@ def _select_profile(
             if omitted or leap:
                 assignment = {
                     "previous_lunar": previous_lunar,
-                    "omitted_day_calculation": omitted,
+                    "omitted_day_calculation": omitted if omitted is not None else {},
                     "slots": slots,
                     "selected_day_part": day_part,
                     "leap_short_month_precedence": precedence,
@@ -958,7 +957,7 @@ def day_evidence(
         return {
             "calendar": context,
             "six_palace_reference": six_palace_reference(natal_mansion),
-            "personal_day": None,
+            "personal_day": {},
             "day_mansion": None,
             "palace_reference": palace_reference(context, textual_pada),
             "candidate_days": alternatives,

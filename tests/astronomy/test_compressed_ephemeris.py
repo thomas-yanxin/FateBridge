@@ -10,9 +10,6 @@ from fatebridge.core import compressed_ephemeris as c
 from fatebridge.core import ephemeris_runtime
 from fatebridge.core.ephemeris_installation import has_project_ephemeris_files
 from fatebridge.utils.errors import EphemerisSourceError
-from tests.support.ephemeris_case_runtime import (
-    native_ephemeris_files as native_ephemeris_files,
-)
 
 
 def _ensure_local_ephe(monkeypatch: pytest.MonkeyPatch) -> None:

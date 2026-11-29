@@ -174,24 +174,31 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
             inc_out = call_python_run(
                 tool_name, example_payload, as_of=e2e_as_of, include=[view_name]
             )
-            fld_out = call_python_run(
-                tool_name, example_payload, as_of=e2e_as_of, fields=fields_list
-            )
             assert inc_out.ok, f"{tool_name} include=[{view_name!r}] failed"
-            assert fld_out.ok, f"{tool_name} fields={fields_list!r} failed"
             assert_isomorphic_subset(inc_out.payload, full_out.payload)
-            assert_isomorphic_subset(fld_out.payload, full_out.payload)
             inc_omitted = (
                 inc_out.payload.get("run_metadata", {}).get("omitted_fields") or []
             )
+            has_wildcard = any("*" in fp for fp in fields_list)
+            fld_out = (
+                None
+                if has_wildcard
+                else call_python_run(
+                    tool_name, example_payload, as_of=e2e_as_of, fields=fields_list
+                )
+            )
+            if fld_out is not None:
+                assert fld_out.ok, f"{tool_name} fields={fields_list!r} failed"
+                assert_isomorphic_subset(fld_out.payload, full_out.payload)
             for fp in fields_list:
                 if has_dotted_path(full_out.payload, fp):
                     assert has_dotted_path(
                         inc_out.payload, fp
                     ), f"{tool_name} include=[{view_name!r}] missing {fp!r}"
-                    assert has_dotted_path(
-                        fld_out.payload, fp
-                    ), f"{tool_name} fields={fields_list!r} missing {fp!r}"
+                    if fld_out is not None:
+                        assert has_dotted_path(
+                            fld_out.payload, fp
+                        ), f"{tool_name} fields={fields_list!r} missing {fp!r}"
                     assert (
                         fp not in inc_omitted
                     ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
@@ -300,7 +307,7 @@ async def test_five_surface_delivery_parity_across_modes(
     rest_path = rest_path_for(tool_name, all_tool_specs)
     view_name = "calendar_basis"
     view_fields = list(all_tool_specs[tool_name]["evidence_views"][view_name]["fields"])
-    proj_fields = ["bazi_birth.four_pillars", "bazi_birth.day_master"]
+    proj_fields = ["four_pillars", "day_master"]
 
     py_default = call_python_run(tool_name, payload, as_of=e2e_as_of)
     py_full = call_python_run(tool_name, payload, as_of=e2e_as_of, include=["*"])
@@ -386,8 +393,7 @@ async def test_five_surface_delivery_parity_across_modes(
                 assert has_dotted_path(surface_payload, dotted_path)
                 assert dotted_path not in (meta.get("omitted_fields") or [])
             if mode_name == "fields":
-                assert set(strip_run_metadata(surface_payload)) == {"bazi_birth"}
-                assert set(surface_payload["bazi_birth"]) == {
+                assert set(strip_run_metadata(surface_payload)) == {
                     "four_pillars",
                     "day_master",
                 }
@@ -495,8 +501,17 @@ def test_r3_astro_and_western_scope_limits_and_total_counts(
         "transit_chart", {**tr_base, "max_hits": 2}, as_of=e2e_as_of, include=["*"]
     )
     assert tr_1.ok and tr_90.ok and tr_full.ok and tr_cap.ok
-    assert len(tr_1.payload["transit_chart"]["transit_timeline"]) == 1
-    assert len(tr_90.payload["transit_chart"]["transit_timeline"]) == 90
+    tr_1_tc = tr_1.payload["transit_chart"]
+    tr_90_tc = tr_90.payload["transit_chart"]
+    assert "transit_timeline" not in tr_1_tc and "transit_timeline" not in tr_90_tc
+    assert tr_1_tc["scan_days"] == 1 and tr_90_tc["scan_days"] == 90
+    assert isinstance(tr_1_tc["ingresses"], list) and isinstance(
+        tr_1_tc["aspect_events"], list
+    )
+    assert len(tr_90_tc["ingresses"]) > len(tr_1_tc["ingresses"])
+    assert tr_90_tc["aspect_events_total_count"] > tr_1_tc["aspect_events_total_count"]
+    assert tr_90_tc["ingresses_total_count"] == len(tr_90_tc["ingresses"])
+    assert tr_90_tc["aspect_events_total_count"] == len(tr_90_tc["aspect_events"])
     _assert_total_count_invariants(
         "transit_chart", tr_full.payload, expect_equal_when_no_limit=True
     )

@@ -88,20 +88,22 @@ def test_scope_transformations_join_to_actual_natal_star_data(birth) -> None:
     natal = calculate_ziwei_birth(create_person_info(**birth))["ziwei_birth"]
     horoscope = result["ziwei_horoscope"]
     assert not horoscope["interpretation_scope"]["full_scope_palaces_supported"]
-    for scope in horoscope["scopes"]:
+    for scope in horoscope["scopes"].values():
         assert scope["scope_palace_role"] == "ming_palace_activity_index"
         palace = next(
-            p for p in natal["palaces"] if p["ganzhi"] == scope["palace_ganzhi"]
+            p for p in natal["palaces"] if p["palace_ganzhi"] == scope["palace_ganzhi"]
         )
-        assert scope["natal_palace_name"] == palace["name"]
+        assert scope["natal_palace_name"] == palace["palace_name"]
         assert len(scope["mutagen_natal_links"]) == 4
         for link in scope["mutagen_natal_links"]:
             assert scope["mutagen"][link["transformation"]] == link["star"]
             p = next(
-                p for p in natal["palaces"] if p["name"] == link["natal_palace_name"]
+                p
+                for p in natal["palaces"]
+                if p["palace_name"] == link["natal_palace_name"]
             )
             star = next(s for s in p["stars_detail"] if s["name"] == link["star"])
-            assert link["natal_branch"] == p["ganzhi"][1]
+            assert link["natal_branch"] == p["palace_branch"]
             if star["brightness"] is not None:
                 assert link["natal_star_brightness"] == star["brightness"]
             if star["mutagen"] is not None:
@@ -109,14 +111,12 @@ def test_scope_transformations_join_to_actual_natal_star_data(birth) -> None:
 
 
 def test_annual_transformation_in_natal_career_is_not_annual_career_palace() -> None:
-    annual = next(
-        s for s in _calculate()["ziwei_horoscope"]["scopes"] if s["scope"] == "流年"
-    )
+    annual = _calculate()["ziwei_horoscope"]["scopes"]["yearly"]
     assert annual["natal_palace_name"] == "迁移宫"
     career = next(
         link for link in annual["mutagen_natal_links"] if link["star"] == "天机"
     )
-    assert career["transformation"] == "化科"
+    assert career["transformation"] == "ke"
     assert career["natal_palace_name"] == "官禄宫"
     assert career["natal_branch"] == "巳"
 

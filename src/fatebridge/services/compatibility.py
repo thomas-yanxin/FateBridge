@@ -15,10 +15,11 @@ from fatebridge.core.bazi.compatibility import (
     compute_directional_ten_gods,
     cross_chart_relations,
 )
+from fatebridge.core.bazi.relations import element_relation
 from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.elements import get_element_relationship
+from fatebridge.utils.data import Element
 from fatebridge.utils.errors import calculation_guard
 
 
@@ -54,7 +55,9 @@ def calculate_compatibility_analysis(
 
     p1_element = natal_charts["person1"]["day_master"]["element"]
     p2_element = natal_charts["person2"]["day_master"]["element"]
-    relation = get_element_relationship(p1_element, p2_element)
+    elem_rel = element_relation(
+        Element[str(p1_element).upper()], Element[str(p2_element).upper()]
+    )
 
     p1_sp = natal_charts["person1"]["structure_profile"]
     p2_sp = natal_charts["person2"]["structure_profile"]
@@ -95,7 +98,7 @@ def calculate_compatibility_analysis(
         "element_relationship": {
             "person1_element": p1_element,
             "person2_element": p2_element,
-            "relationship_type": relation["type"],
+            "relationship_type": elem_rel,
         },
         "nayin_comparison": analyze_nayin_compatibility(p1_pillars, p2_pillars),
         "day_pillar_synergy": analyze_day_pillar_synergy(p1_pillars, p2_pillars),

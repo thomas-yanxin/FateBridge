@@ -30,6 +30,7 @@ from fatebridge.application.response_delivery import (
 from fatebridge.application.tool_spec import BatchInputPolicy, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.core.reproducibility import policy_for
 from fatebridge.utils.civil_time import (
     parse_strict_date_text,
     parse_strict_datetime_text,
@@ -252,7 +253,7 @@ class SubjectProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = None
-    gender: Literal["male", "female", "男", "女"] | None = None
+    gender: Literal["male", "female", "unknown"] = "unknown"
     birth_year: int | None = None
     birth_month: int | None = Field(default=None, ge=1, le=12)
     birth_day: int | None = Field(default=None, ge=1, le=31)
@@ -539,9 +540,17 @@ def _map_subject_with_prefix(
         if profile.name is not None
         else (subject_key if require_name else None)
     )
+    gender_key = f"{prefix}gender"
+    gender_value: object | None = profile.gender
+    if (
+        gender_key in target_fields
+        and "gender" not in profile.model_fields_set
+        and target_fields[gender_key].default is None
+    ):
+        gender_value = None
     candidate_values: dict[str, object | None] = {
         f"{prefix}name": name_value,
-        f"{prefix}gender": profile.gender,
+        gender_key: gender_value,
         f"{prefix}birth_year": profile.birth_year,
         f"{prefix}birth_month": profile.birth_month,
         f"{prefix}birth_day": profile.birth_day,
@@ -579,6 +588,13 @@ def _map_single_subject(
         mapped: dict[str, object] = {}
         date_text = _subject_date_string(profile)
         time_text = _subject_time_string(profile)
+        gender_value: object | None = profile.gender
+        if (
+            "gender" in target_fields
+            and "gender" not in profile.model_fields_set
+            and target_fields["gender"].default is None
+        ):
+            gender_value = None
         candidate_values: dict[str, object | None] = {
             "name": profile.name,
             "date": date_text,
@@ -588,7 +604,7 @@ def _map_single_subject(
             "longitude": profile.birth_longitude,
             "latitude": profile.birth_latitude,
             "birth_utc_offset": profile.birth_utc_offset,
-            "gender": profile.gender,
+            "gender": gender_value,
             "use_true_solar_time": profile.use_true_solar_time,
         }
         if (
@@ -718,21 +734,21 @@ def _map_analysis_context(
     mapped: dict[str, object] = {}
     candidate_values: dict[str, object | None] = {}
     for prefix in policy.context_prefixes:
-        candidate_values.update(
-            {
-                f"{prefix}year": context.year,
-                f"{prefix}month": context.month,
-                f"{prefix}day": context.day,
-                f"{prefix}hour": context.hour,
-                f"{prefix}minute": context.minute,
-                f"{prefix}second": context.second,
-                f"{prefix}place": context.place,
-                f"{prefix}timezone": context.timezone,
-                f"{prefix}utc_offset": context.utc_offset,
-                f"{prefix}longitude": context.longitude,
-                f"{prefix}latitude": context.latitude,
-            }
-        )
+        prefixed_values: dict[str, object | None] = {
+            f"{prefix}year": context.year,
+            f"{prefix}month": context.month,
+            f"{prefix}day": context.day,
+            f"{prefix}hour": context.hour,
+            f"{prefix}minute": context.minute,
+            f"{prefix}second": context.second,
+            f"{prefix}place": context.place,
+            f"{prefix}timezone": context.timezone,
+            f"{prefix}longitude": context.longitude,
+            f"{prefix}latitude": context.latitude,
+        }
+        if not is_birth_date_mapped:
+            prefixed_values[f"{prefix}utc_offset"] = context.utc_offset
+        candidate_values.update(prefixed_values)
     if not is_birth_date_mapped:
         candidate_values.update(
             {
@@ -923,10 +939,22 @@ def execute_batch(
                     context=request.context,
                 )
                 tool_request = spec.request_model.model_validate(resolved_args)
-                is_cacheable = (
-                    "seed" not in spec.request_model.model_fields
-                    or "seed" in tool_request.model_fields_set
+                seed_field = (
+                    spec.reproducibility
+                    or policy_for(
+                        spec.request_model,
+                        has_time_defaults=spec.resolve_time_defaults is not None,
+                    )
+                ).random_seed_field
+                needs_generated_seed = bool(
+                    seed_field
+                    and getattr(tool_request, seed_field, None) is None
+                    and (
+                        spec.needs_random_seed is None
+                        or spec.needs_random_seed(tool_request.model_dump())
+                    )
                 )
+                is_cacheable = not needs_generated_seed
                 cache_key = (
                     spec.name,
                     tool_request.model_dump_json(),
@@ -964,6 +992,7 @@ def execute_batch(
                 delivered = deliver_response(
                     raw_result,
                     spec=spec,
+                    request=tool_request,
                     include=call.include,
                     fields=call.fields,
                 )

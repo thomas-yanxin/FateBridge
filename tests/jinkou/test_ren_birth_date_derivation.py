@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import date
 
-import pytest
-
 from fatebridge.core.metaphysics.ren_calendar import derive_birth_year_fate_from_date
 from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiuRengGodsRequest
 from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liureng_gods

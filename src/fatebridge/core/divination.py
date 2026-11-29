@@ -346,8 +346,8 @@ def build_meihua_interpretation(
         raise ValueError("weather_context须与interpretation_topic=weather一起提供")
     if interpretation_topic == "weather":
         interpretation = build_weather_interpretation(meihua, weather_context)
-        interpretation["topic_reading"] = None
-        interpretation["classical_text_reference"] = None
+        interpretation["topic_reading"] = {}
+        interpretation["classical_text_reference"] = {}
         return interpretation
     if interpretation_topic != "general":
         return build_topic_interpretation(meihua, interpretation_topic)
@@ -369,8 +369,8 @@ def build_meihua_interpretation(
 
     return {
         "interpretation_topic": "general",
-        "weather": None,
-        "topic_reading": None,
+        "weather": {},
+        "topic_reading": {},
         "line_oracles": line_oracles,
         "moving_line_oracle": moving_line_oracle,
         "traditional_stage_readings": stage_readings,

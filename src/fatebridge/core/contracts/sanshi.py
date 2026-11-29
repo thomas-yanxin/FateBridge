@@ -47,6 +47,7 @@ from fatebridge.core.contracts.liuren import (
 from fatebridge.core.contracts.qimen import Qimen
 from fatebridge.core.contracts.taiyi import Taiyi
 from fatebridge.core.metaphysics.common import (
+    BRANCH_ZH_TO_SLUG,
     GUI_REN_SEQUENCE,
     YUE_JIANG_NAMES,
     liuqin_against_day,
@@ -482,11 +483,16 @@ def _liuren(
         if isinstance(trines, list):
             for trine in trines:
                 evidence = _get(trine, "nominal_seasonal_evidence")
+                has_evidence = (
+                    bool(evidence.model_fields_set)
+                    if isinstance(evidence, BaseModel)
+                    else bool(evidence)
+                )
                 element = _get(trine, "nominal_element") or _get(
                     evidence, "nominal_element"
                 )
                 if (
-                    evidence is not None
+                    has_evidence
                     and isinstance(element, str)
                     and element
                     in (
@@ -522,9 +528,13 @@ def _liuren(
         if branch is not None:
             _same(board, "emptiness_evidence." + target, branch)
     stages = life_stage_cycle(stem) if stem is not None else None
-    if stem is not None:
+    if stem is not None and stages is not None:
         _same(board, "life_stages.day_stem", stem)
-        _same(board, "life_stages.stage_by_branch", stages)
+        _same(
+            board,
+            "life_stages.stage_by_branch",
+            {BRANCH_ZH_TO_SLUG[b]: s for b, s in stages.items()},
+        )
     if month is not None:
         _same(board, "auxiliary_stars.month_building_branch", month)
         _same(
@@ -764,7 +774,7 @@ def require_complete_ren_anchors(
         if not _year_course:
             require_complete_natal_course(jinkou_board)
             natal_child = _get(result, "jinkou", "natal_course", "course")
-            if isinstance(natal_child, Mapping):
+            if isinstance(natal_child, Mapping) and natal_child:
                 require_complete_ren_anchors(
                     key, dict(result, jinkou=natal_child), _year_course=True
                 )
@@ -793,7 +803,7 @@ def require_complete_ren_anchors(
             ):
                 raise ValueError("完整金口诀须保留京本行年资料及可空另课")
             annual_course = annual.get("course")
-            if isinstance(annual_course, Mapping):
+            if isinstance(annual_course, Mapping) and annual_course:
                 require(annual_course, ("overview.di_fen_source",))
                 child = dict(result, jinkou=annual_course)
                 require_complete_ren_anchors(key, child, _year_course=True)
@@ -837,5 +847,5 @@ class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
     qimen: Qimen | None = None
     taiyi: Taiyi | None = None
     subresults: SanshiSubresults | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     synthesis: SanshiSynthesis | None = None

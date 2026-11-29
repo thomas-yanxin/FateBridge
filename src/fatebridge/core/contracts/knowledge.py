@@ -107,36 +107,6 @@ class KnowledgeQuery(PartialOutput):
     di_branch: str | None = None
 
 
-class PlanetInfoSetting(PartialOutput):
-    showHouse: int | None = None
-    showRuler: int | None = None
-
-
-class AstroMeaningSetting(PartialOutput):
-    enabled: int | None = None
-
-
-class ExportSettingsTemplate(PartialOutput):
-    sections: list[str] | None = None
-    planetInfo: PlanetInfoSetting | None = None
-    astroMeaning: AstroMeaningSetting | None = None
-
-
-class ExportTechnique(PartialOutput):
-    key: str | None = None
-    label: str | None = None
-    astro_meaning_title: str | None = None
-    astro_meaning_checkbox: str | None = None
-    preset_sections: list[str] | None = None
-    forbidden_sections: list[str] | None = None
-    supports_planet_info: bool | None = None
-    supports_astro_meaning: bool | None = None
-    supports_hover_meaning: bool | None = None
-    planet_info_default: PlanetInfoSetting | None = None
-    astro_meaning_default: AstroMeaningSetting | None = None
-    settings_template: ExportSettingsTemplate | None = None
-
-
 class KnowledgeCatalogOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     bundle_version: int | None = None

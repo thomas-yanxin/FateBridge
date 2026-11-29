@@ -16,8 +16,10 @@ from fatebridge.core.requests.western_timing import (
 )
 from fatebridge.services.tool_catalog import CATALOG
 from fatebridge.services.western_lifespan import calculate_jaynesprog
-from fatebridge.services.western_timing import calculate_western_timing_analysis
-from fatebridge.services.western_timing_tools import calculate_timing_tool
+from fatebridge.services.western_timing import (
+    calculate_timing_tool,
+    calculate_western_timing_analysis,
+)
 from tests.support.transports import business
 
 DEMO = dict(
@@ -171,9 +173,24 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "omitted_fields" not in full["run_metadata"]
     assert delivered["analysis_context"] == full["analysis_context"]
     assert delivered["time_lords"]["firdaria"] == full["time_lords"]["firdaria"]
+    assert "月返" not in delivered["summary"]
+    assert "黄道释放" not in delivered["summary"]
+    assert "主限" not in delivered["summary"]
+    assert "太阳返照" in delivered["summary"]
+    assert "法达" in delivered["summary"]
+    assert "黄道释放" in full["summary"]
     for view_name in ("stage", "annual", "short_term", "career"):
         view_out = deliver_response(raw, spec=spec, include=[view_name])
-        assert view_out["summary"] == full["summary"]
+        assert isinstance(view_out["summary"], str) and view_out["summary"]
+        assert "黄道释放" not in view_out["summary"]
+        if view_name == "short_term":
+            assert "月返" in view_out["summary"]
+    from fatebridge.application.examples import suggested_fields
+
+    stage_proj = deliver_response(
+        raw, spec=spec, fields=suggested_fields(spec, view="stage")
+    )
+    assert "法达" in stage_proj["summary"] and "行运太阳" not in stage_proj["summary"]
 
 
 def test_western_timing_rejects_empty_or_invalid_techniques() -> None:
@@ -183,7 +200,7 @@ def test_western_timing_rejects_empty_or_invalid_techniques() -> None:
         WesternTimingRequest(**DEMO, techniques=["nonexistent_technique"])
 
 
-def test_transit_chart_scan_days_builds_timeline_and_validates_bounds(
+def test_transit_chart_scan_days_runs_range_scan_and_validates_bounds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import fatebridge.core.predictive.western_timing as wt
@@ -202,13 +219,14 @@ def test_transit_chart_scan_days_builds_timeline_and_validates_bounds(
     assert natal_calls == 1
     tc = res["transit_chart"]
     assert tc["scan_days"] == 14
-    timeline = tc["transit_timeline"]
-    assert len(timeline) == 14
-    assert timeline[0]["date"] == "2026-10-14"
-    assert timeline[13]["date"] == "2026-10-27"
-    assert timeline[0]["exact_hits"] == tc["exact_hits"]
-    for step in timeline:
-        assert "exact_hits" in step and "tight_hits" in step
+    assert "transit_timeline" not in tc
+    assert "tight_orb_limit" not in tc
+    assert tc["window_start"] == "2026-10-14T04:00:00Z"
+    assert tc["window_end"] == "2026-10-28T04:00:00Z"
+    assert isinstance(tc["ingresses"], list) and len(tc["ingresses"]) > 0
+    assert isinstance(tc["aspect_events"], list) and len(tc["aspect_events"]) > 0
+    assert tc["ingresses_total_count"] == len(tc["ingresses"])
+    assert tc["aspect_events_total_count"] == len(tc["aspect_events"])
 
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, scan_days=0)
@@ -350,6 +368,8 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
 
 
 def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
+    import json
+
     spec = next(s for s in CATALOG if s.name == "transit_chart")
     payload = {**DEMO, "scan_days": 5}
     http, protocol, code, cli = surface_calls(
@@ -361,4 +381,13 @@ def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
     assert (
         business(http.json()) == business(protocol.structured_content) == business(cli)
     )
-    assert len(http.json()["transit_chart"]["transit_timeline"]) == 5
+    tc = http.json()["transit_chart"]
+    assert "transit_timeline" not in tc
+    assert tc["scan_days"] == 5
+    assert isinstance(tc["ingresses"], list) and isinstance(tc["aspect_events"], list)
+    compact_bytes = len(
+        json.dumps(http.json(), ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert compact_bytes <= 16384

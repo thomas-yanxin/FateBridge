@@ -22,8 +22,10 @@ from fatebridge.core.requests.western_timing import (
     WesternTimingRequest,
 )
 from fatebridge.services.catalog.western_timing import SPECS
-from fatebridge.services.western_timing import calculate_western_timing_analysis
-from fatebridge.services.western_timing_tools import calculate_timing_tool
+from fatebridge.services.western_timing import (
+    calculate_timing_tool,
+    calculate_western_timing_analysis,
+)
 from tests.fixtures.transports import mcp_parameters
 from tests.support.transports import call_calculation
 

@@ -18,8 +18,14 @@ from pydantic import (
 )
 
 from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput
-from fatebridge.core.contracts.common import BranchName, Object
-from fatebridge.core.metaphysics.common import liuqin_against_day
+from fatebridge.core.contracts.common import BranchName
+from fatebridge.core.metaphysics.common import (
+    BRANCH_SLUG_TO_ZH,
+    BRANCH_ZH_TO_SLUG,
+    ELEMENT_SLUG_TO_ZH,
+    ELEMENT_ZH_TO_SLUG,
+    liuqin_against_day,
+)
 from fatebridge.core.metaphysics.hko_term_dates import published_date_reference
 from fatebridge.core.metaphysics.liureng.board import derive_selection
 from fatebridge.core.metaphysics.liureng.stars import (
@@ -64,8 +70,12 @@ from fatebridge.utils.data import (
 BRANCHES = EARTHLY_BRANCHES
 
 Branch = Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
+BranchSlug = Literal[
+    "zi", "chou", "yin", "mao", "chen", "si", "wu", "wei", "shen", "you", "xu", "hai"
+]
 AuthorityRole = Literal["太岁", "月建", "月将"]
 Element = Literal["木", "火", "土", "金", "水"]
+ElementSlug = Literal["wood", "fire", "earth", "metal", "water"]
 Power = Literal["旺", "相", "休", "囚", "死"]
 Phase = Literal["木", "火", "土", "金", "水"]
 God = Literal[
@@ -444,7 +454,7 @@ class LiurenBranchRelations(PartialOutput):
         None
     )
     month_general_branch: Branch | None = None
-    sky_by_earth: dict[Branch, Branch] | None = None
+    sky_by_earth: dict[BranchSlug, Branch] | None = None
     lesson_branches: list[LiurenLessonBranches] | None = None
     transmission_branches: (
         dict[Literal["initial", "middle", "final"], Branch] | None
@@ -509,7 +519,7 @@ def _rebuild_branch_relations(value: Mapping[str, object]) -> dict[str, object]:
         month_branch=str(cal["month"]),
         hour_branch=str(cal["hour"]),
         month_general_branch=str(value["month_general_branch"]),
-        sky_by_earth={str(k): str(v) for k, v in sky.items()},
+        sky_by_earth={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in sky.items()},
         lessons=[dict(row) for row in lessons if isinstance(row, Mapping)],
         transmissions=[str(trans[p]) for p in ("initial", "middle", "final")],
     )
@@ -544,11 +554,14 @@ def align_branch_relations(board: object, pillars: object = None) -> None:
     if isinstance(twelve, list):
         for row in twelve:
             earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
+            earth_slug = (
+                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
+            )
             if (
-                isinstance(earth, str)
-                and earth in sky
+                earth_slug is not None
+                and earth_slug in sky
                 and upper is not None
-                and sky[earth] != upper
+                and sky[earth_slug] != upper
             ):
                 raise ValueError("六壬支位关系与同时返回的天地盘不一致")
     lessons = _get(evidence, "lesson_branches")
@@ -829,7 +842,7 @@ class LiurenCrossHarmony(PartialOutput):
     day_branch: Branch | None = None
     stem_upper: Branch | None = None
     branch_upper: Branch | None = None
-    sky_by_earth: dict[Branch, Branch] | None = None
+    sky_by_earth: dict[BranchSlug, Branch] | None = None
     cross_pairs: list[CrossHarmonyPair] | None = Field(
         default=None, min_length=2, max_length=2
     )
@@ -881,7 +894,9 @@ class LiurenCrossHarmony(PartialOutput):
             pairs[0]["right_branch"] = self.day_ganzhi[1]
             pairs[1]["right_branch"] = house
             if self.sky_by_earth is not None and len(self.sky_by_earth) == 12:
-                sky: dict[str, str] = {k: v for k, v in self.sky_by_earth.items()}
+                sky: dict[str, str] = {
+                    BRANCH_SLUG_TO_ZH[k]: v for k, v in self.sky_by_earth.items()
+                }
                 expected = cross_harmony(self.day_ganzhi, sky)
         expected_pairs = expected.get("cross_pairs")
         if isinstance(expected_pairs, list):
@@ -922,11 +937,14 @@ def align_cross_harmony(board: object, day_ganzhi: str | None = None) -> None:
     if isinstance(rows, list):
         for row in rows:
             earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
+            earth_slug = (
+                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
+            )
             if (
-                isinstance(earth, str)
-                and earth in sky
+                earth_slug is not None
+                and earth_slug in sky
                 and upper is not None
-                and sky[earth] != upper
+                and sky[earth_slug] != upper
             ):
                 raise ValueError("交车合条件与本课天地盘不一致")
     effective = actual or day_ganzhi
@@ -1009,7 +1027,7 @@ class LiurenDayPlacements(PartialOutput):
     day_stem_house: Branch | None = None
     day_stem_element: Literal["木", "火", "土", "金", "水"] | None = None
     day_branch_element: Literal["木", "火", "土", "金", "水"] | None = None
-    sky_by_earth: dict[Branch, Branch] | None = None
+    sky_by_earth: dict[BranchSlug, Branch] | None = None
     placements: (
         dict[Literal["stem_over_branch", "branch_over_stem"], StrictBool] | None
     ) = None
@@ -1045,7 +1063,9 @@ class LiurenDayPlacements(PartialOutput):
                 day_branch_element=branch_element_text(self.day_ganzhi[1]),
             )
             if self.sky_by_earth is not None and len(self.sky_by_earth) == 12:
-                sky: dict[str, str] = {k: v for k, v in self.sky_by_earth.items()}
+                sky: dict[str, str] = {
+                    BRANCH_SLUG_TO_ZH[k]: v for k, v in self.sky_by_earth.items()
+                }
                 expected = day_placement_patterns(self.day_ganzhi, sky)
         compare_present_branches(self.model_dump(exclude_unset=True), expected)
         return self
@@ -1066,11 +1086,14 @@ def align_day_placements(board: object, day_ganzhi: str | None = None) -> None:
     if isinstance(twelve, list):
         for row in twelve:
             earth, upper = _get(row, "earth_branch"), _get(row, "sky_branch")
+            earth_slug = (
+                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
+            )
             if (
-                isinstance(earth, str)
-                and earth in sky
+                earth_slug is not None
+                and earth_slug in sky
                 and upper is not None
-                and sky[earth] != upper
+                and sky[earth_slug] != upper
             ):
                 raise ValueError("干支加临与同时返回的天地盘不一致")
 
@@ -1332,7 +1355,7 @@ class LiurenSeasonalEvidence(PartialOutput):
     day_ganzhi: str | None = None
     month_branch: Branch | None = None
     season_partition: Literal["春", "夏", "秋", "冬", "季月"] | None = None
-    phase_powers: dict[Element, Power] | None = None
+    phase_powers: dict[ElementSlug, Power] | None = None
     day_stem_element: Element | None = None
     day_stem_seasonal_power: Power | None = None
     empty_branches: list[Branch] | None = None
@@ -1368,9 +1391,20 @@ class LiurenSeasonalEvidence(PartialOutput):
             and partition != self.season_partition
         ):
             raise ValueError("季节分组与本次月建支不符")
-        known_powers = POWERS[partition] if partition is not None else self.phase_powers
+        known_powers: Mapping[str, str] | None = (
+            POWERS[partition]
+            if partition is not None
+            else (
+                {ELEMENT_SLUG_TO_ZH[k]: v for k, v in self.phase_powers.items()}
+                if self.phase_powers is not None
+                else None
+            )
+        )
         if self.phase_powers is not None and known_powers is not None:
-            compare_present_branches(self.phase_powers, known_powers)
+            compare_present_branches(
+                self.phase_powers,
+                {ELEMENT_ZH_TO_SLUG[k]: v for k, v in known_powers.items()},
+            )
         day_element = self.day_stem_element
         if self.day_ganzhi is not None:
             if self.day_ganzhi not in SEXAGENARY_INDEX:
@@ -1555,8 +1589,8 @@ class LiurenGodYin(PartialOutput):
     month_branch: Branch | None = None
     is_diurnal: StrictBool | None = None
     guiren_profile: Literal["liuren_common_v1", "tanyuan_xieji_v1"] | None = None
-    sky_by_earth: dict[Branch, Branch] | None = None
-    god_by_sky: dict[Branch, God] | None = None
+    sky_by_earth: dict[BranchSlug, Branch] | None = None
+    god_by_sky: dict[BranchSlug, God] | None = None
     lesson_uppers: list[Branch] | None = None
     transmission_branches: list[Branch] | None = None
     year_fate_uppers: dict[Literal["natal", "annual"], Branch | None] | None = None
@@ -1596,9 +1630,9 @@ def _god_yin_context_available(value: Mapping[str, object]) -> bool:
     return (
         all(key in value and value[key] is not None for key in _GOD_YIN_INPUTS)
         and isinstance(sky, Mapping)
-        and set(sky) == set(EARTHLY_BRANCHES)
+        and set(sky) == set(BRANCH_SLUG_TO_ZH)
         and isinstance(gods, Mapping)
-        and set(gods) == set(EARTHLY_BRANCHES)
+        and set(gods) == set(BRANCH_SLUG_TO_ZH)
         and isinstance(yf, Mapping)
         and set(yf) == {"natal", "annual"}
     )
@@ -1624,8 +1658,8 @@ def _rebuild_god_yin(value: Mapping[str, object]) -> dict[str, object]:
         month_branch=str(value["month_branch"]),
         is_diurnal=bool(value["is_diurnal"]),
         guiren_profile=guiren_profile,
-        sky_by_earth={str(k): str(v) for k, v in sky.items()},
-        god_by_sky={str(k): str(v) for k, v in gods.items()},
+        sky_by_earth={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in sky.items()},
+        god_by_sky={BRANCH_SLUG_TO_ZH[str(k)]: str(v) for k, v in gods.items()},
         lesson_uppers=[str(x) for x in lessons],
         transmission_branches=[str(x) for x in trans],
         year_fate_uppers={
@@ -1670,20 +1704,26 @@ def align_god_yin(
                 _get(row, "sky_branch"),
                 _get(row, "god"),
             )
+            earth_slug = (
+                BRANCH_ZH_TO_SLUG.get(earth) if isinstance(earth, str) else None
+            )
+            upper_slug = (
+                BRANCH_ZH_TO_SLUG.get(upper) if isinstance(upper, str) else None
+            )
             if (
                 sky
-                and isinstance(earth, str)
-                and earth in sky
+                and earth_slug is not None
+                and earth_slug in sky
                 and upper is not None
-                and sky[earth] != upper
+                and sky[earth_slug] != upper
             ):
                 raise ValueError("类神阴神与本课天地盘不一致")
             if (
                 gods
-                and isinstance(upper, str)
-                and upper in gods
+                and upper_slug is not None
+                and upper_slug in gods
                 and god is not None
-                and gods[upper] != god
+                and gods[upper_slug] != god
             ):
                 raise ValueError("类神阴神与本课天将盘不一致")
     lessons = _get(value, "lesson_uppers")
@@ -1753,7 +1793,7 @@ class LiurenLifeStages(PartialOutput):
     changsheng_branch: str | None = None
     linguan_branch: str | None = None
     tomb_branch: str | None = None
-    stage_by_branch: dict[str, LiurenLifeStage] | None = None
+    stage_by_branch: dict[BranchSlug, LiurenLifeStage] | None = None
     placements: list[LiurenLifePlacement] | None = None
     scope: str | None = None
 
@@ -2118,10 +2158,10 @@ def require_complete_nominal_seasonal(board: object) -> None:
             raise ValueError("完整三合局体须保留同次月建及三传的名义季态与可空事实")
         t_branches = trine.get("branches")
         t_elem = trine.get("nominal_element")
-        expected = (
+        expected: dict[str, object] = (
             nominal_seasonal_evidence(month, str(t_elem))
             if isinstance(t_branches, list) and set(t_branches) == branch_set
-            else None
+            else {}
         )
         if (
             "nominal_seasonal_evidence" not in trine
@@ -2192,7 +2232,7 @@ class TransmissionTrine(PartialOutput):
     @model_validator(mode="after")
     def nominal_seasonal_subject(self) -> "TransmissionTrine":
         evidence = self.nominal_seasonal_evidence
-        if evidence is not None:
+        if evidence is not None and evidence.model_fields_set:
             if self.branches_complete is False:
                 raise ValueError("三合支未齐不能给出已成名义局体的季态")
             if (
@@ -2601,7 +2641,12 @@ class Liuren(PartialOutput):
         if self.transmission_relations and self.seasonal_evidence:
             month = self.seasonal_evidence.month_branch
             for trine in self.transmission_relations.trines or []:
-                if month and trine.nominal_element and trine.nominal_seasonal_evidence:
+                if (
+                    month
+                    and trine.nominal_element
+                    and trine.nominal_seasonal_evidence
+                    and trine.nominal_seasonal_evidence.model_fields_set
+                ):
                     compare_present_relations(
                         trine.nominal_seasonal_evidence.model_dump(exclude_unset=True),
                         nominal_seasonal_evidence(month, trine.nominal_element),
@@ -2642,6 +2687,24 @@ class Liuren(PartialOutput):
         return self
 
 
+class LiurenRunyearTimelineEntry(PartialOutput):
+    lunar_year: int | None = None
+    age: int | None = None
+    start_date: str | None = None
+    end_date: str | None = None
+    status: Literal["calculated", "not_calculated"] | None = None
+    ganzhi: str | None = None
+    earth_branch: str | None = None
+    sky_branch: str | None = None
+    god: str | None = None
+    upper_dun_stem: str | None = None
+    upper_ganzhi: str | None = None
+    upper_relation: str | None = None
+    upper_xun_kong: bool | None = None
+    earth_xun_kong: bool | None = None
+    reason: str | None = None
+
+
 class Runyear(PartialOutput):
     age: int | None = None
     engine: str | None = None
@@ -2654,6 +2717,7 @@ class Runyear(PartialOutput):
     birth_lunar_year: int | None = None
     birth_civil_clock: RenCivilClockResolution | None = None
     year_fate: LiurenYearFate | None = None
+    annual_timeline: list[LiurenRunyearTimelineEntry] | None = None
     age_calendar: RenRunyearAgeCalendar | None = None
     status: str | None = None
     reason: str | None = None

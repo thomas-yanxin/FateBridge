@@ -6,11 +6,6 @@ from datetime import datetime, time
 from typing import Any
 
 from fatebridge.core.numerology.numerology_inputs import (
-    CLOCK_INPUT_POLICY_ID,
-    CLOCK_INPUT_SCOPE,
-    CLOCK_POLICY_ID,
-    DISPLAY_SCOPE,
-    ParsedBirthClock,
     birth_clock_input_record,
     parse_birth_clock,
 )

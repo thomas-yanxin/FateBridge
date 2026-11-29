@@ -36,6 +36,8 @@ from fatebridge.core.metaphysics.jinkou.board import (
 )
 from fatebridge.core.metaphysics.jinkou.patterns import (
     CALENDAR_CONTEXTS,
+    JINKOU_POSITION_TO_KEY,
+    JINKOU_STAR_POSITION_TO_KEY,
     JUE_CONTEXTS,
 )
 from fatebridge.core.metaphysics.jinkou.patterns import (
@@ -127,7 +129,9 @@ Branch = Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", 
 Stem = Literal["甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"]
 Phase = Literal["木", "火", "土", "金", "水"]
 Position = Literal["人元", "贵神", "将神", "地分"]
+PositionKey = Literal["human", "god", "general", "ground"]
 StarPosition = Literal["贵神", "将神", "地分"]
+StarPositionKey = Literal["god", "general", "ground"]
 PatternId = Literal["P52", "P53", "P56", "P57", "P58", "P59"]
 InteractionRuleId = Literal[
     "outer_battle",
@@ -296,12 +300,19 @@ class JinkouBreakPair(PartialOutput):
     left_branch: Branch | None = None
     right_branch: Branch | None = None
     source_pair_present: StrictBool | None = None
-    source_written_pair: list[Branch] | None = Field(
-        default=None, min_length=2, max_length=2
-    )
+    source_written_pair: list[Branch] | None = None
     source_order: Literal["left_then_right", "right_then_left"] | None = None
     effective_break: None = None
     effect_direction: None = None
+
+    @field_validator("source_written_pair")
+    @classmethod
+    def _check_source_written_pair_len(
+        cls, value: list[Branch] | None
+    ) -> list[Branch] | None:
+        if value is not None and len(value) not in (0, 2):
+            raise ValueError("破支原典配对须为空列表或两支")
+        return value
 
     @model_validator(mode="after")
     def present_facts_agree(self) -> JinkouBreakPair:
@@ -452,7 +463,7 @@ class JinkouBranchStars(PartialOutput):
     nominal_month: int | None = None
     season_partition: Literal["春", "夏", "秋", "冬"] | None = None
     month_profile: Literal["declared_term_month_ordinal_v1"] | None = None
-    input_branches: dict[StarPosition, Branch] | None = None
+    input_branches: dict[StarPositionKey, Branch] | None = None
     checks: list[JinkouBranchStarCheck] | None = None
     yima_anchor: Literal["month_building_branch"] | None = None
     comprehensive_effect: None = None
@@ -491,7 +502,10 @@ class JinkouBranchStars(PartialOutput):
             for c in self.checks:
                 if c.target_kind == "branch" and self.input_branches is not None:
                     for p, b in self.input_branches.items():
-                        if (p in c.matched_positions) != (b == c.target):
+                        p_zh = next(
+                            k for k, v in JINKOU_STAR_POSITION_TO_KEY.items() if v == p
+                        )
+                        if (p_zh in c.matched_positions) != (b == c.target):
                             raise ValueError("神煞匹配位置与实际本支不一致")
                 if (
                     c.target_kind == "day_ganzhi"
@@ -504,7 +518,7 @@ class JinkouBranchStars(PartialOutput):
             and self.month_building_branch is not None
             and self.day_ganzhi is not None
             and self.input_branches is not None
-            and set(self.input_branches) == set(STAR_POSITIONS)
+            and set(self.input_branches) == set(JINKOU_STAR_POSITION_TO_KEY.values())
         ):
             inputs: dict[str, str] = {
                 position: branch for position, branch in self.input_branches.items()
@@ -532,7 +546,8 @@ def align_branch_stars(board: Mapping[str, object]) -> None:
         if not isinstance(row, dict):
             continue
         p = row.get("label")
-        if p in inputs and "content" in row and inputs[p] != row["content"]:
+        p_key = JINKOU_STAR_POSITION_TO_KEY.get(p) if isinstance(p, str) else None
+        if p_key in inputs and "content" in row and inputs[p_key] != row["content"]:
             raise ValueError("京本神煞须使用同课贵神、将神、地分本支")
 
 
@@ -1691,7 +1706,7 @@ class JinkouUseSource(PartialOutput):
 
 def ganzhi_pair_facts(left: str, right: str) -> dict[str, object]:
     pair_match = _STEM_COMBINE_MAP.get(frozenset((left[0], right[0])))
-    canonical_pair, el = pair_match if pair_match is not None else (None, None)
+    canonical_pair, el = pair_match if pair_match is not None else ([], None)
     lx, rx = xun_head_for_ganzhi(left), xun_head_for_ganzhi(right)
     return {
         "left_ganzhi": left,
@@ -1756,9 +1771,7 @@ class JinkouGanzhiPairFacts(PartialOutput):
     left_ganzhi: str | None = None
     right_ganzhi: str | None = None
     stem_harmony_matched: StrictBool | None = None
-    canonical_stem_pair: list[Stem] | None = Field(
-        default=None, min_length=2, max_length=2
-    )
+    canonical_stem_pair: list[Stem] | None = None
     candidate_element: Phase | None = None
     branch_harmony_matched: StrictBool | None = None
     both_harmonies_matched: StrictBool | None = None
@@ -1767,6 +1780,15 @@ class JinkouGanzhiPairFacts(PartialOutput):
     same_ganzhi_xun: StrictBool | None = None
     transformation_confirmed: None = None
     du_he: None = None
+
+    @field_validator("canonical_stem_pair")
+    @classmethod
+    def _check_canonical_stem_pair_len(
+        cls, value: list[Stem] | None
+    ) -> list[Stem] | None:
+        if value is not None and len(value) not in (0, 2):
+            raise ValueError("天干合化配对须为空列表或两干")
+        return value
 
     @model_validator(mode="after")
     def summaries_agree(self) -> JinkouGanzhiPairFacts:
@@ -1784,11 +1806,21 @@ class JinkouGanzhiPairFacts(PartialOutput):
                 if name in expected and getattr(self, name) != expected[name]:
                     raise ValueError("配对事实须符合所列两组遁干支")
         if self.stem_harmony_matched is True:
-            for name in ("canonical_stem_pair", "candidate_element"):
-                if name in self.model_fields_set and getattr(self, name) is None:
-                    raise ValueError("已配对的天干须保留所列候选事实")
+            if "canonical_stem_pair" in self.model_fields_set and (
+                self.canonical_stem_pair is None or len(self.canonical_stem_pair) != 2
+            ):
+                raise ValueError("已配对的天干须保留所列候选事实")
+            if (
+                "candidate_element" in self.model_fields_set
+                and self.candidate_element is None
+            ):
+                raise ValueError("已配对的天干须保留所列候选事实")
         if self.stem_harmony_matched is False and (
-            self.candidate_element is not None or self.canonical_stem_pair is not None
+            self.candidate_element is not None
+            or (
+                self.canonical_stem_pair is not None
+                and len(self.canonical_stem_pair) > 0
+            )
         ):
             raise ValueError("未成天干配对不能给出该配对候选五行")
         if (
@@ -2270,7 +2302,7 @@ def expected_strength_facts(board: Mapping[str, object]) -> dict[str, object]:
     for row in canonical:
         label = row["label"]
         if isinstance(label, str):
-            row["internal_power"] = strength["powers"][label]
+            row["internal_power"] = strength["powers"][JINKOU_POSITION_TO_KEY[label]]
     needed = ("content", "seasonal_power", "xun_kong", "si_da_kong", "month_break")
     if all(all(k in r and r[k] is not None for k in needed) for r in canonical):
         for i, row in enumerate(canonical):
@@ -2358,7 +2390,10 @@ def validate_strength_evidence(
         if isinstance(powers, dict):
             for row in rows:
                 if isinstance(row, dict) and "internal_power" in row:
-                    compare_present(row["internal_power"], powers[row["label"]])
+                    compare_present(
+                        row["internal_power"],
+                        powers[JINKOU_POSITION_TO_KEY[row["label"]]],
+                    )
     for key, value in expected.items():
         if key in board:
             compare_present(board[key], value, key)
@@ -2484,7 +2519,7 @@ class JinkouInternalStrength(PartialOutput):
     candidate_positions: list[str] | None = None
     has_control: bool | None = None
     relations: list[JinkouInternalRelation] | None = None
-    powers: dict[str, str | None] | None = None
+    powers: dict[PositionKey, str | None] | None = None
     basis: str | None = None
     source_evidence: JinkouStrengthSource | None = None
     scope: str | None = None
@@ -2747,10 +2782,11 @@ def validate_natal_course(parent: Mapping[str, object]) -> None:
     child = value.get("course")
     if child is not None and not isinstance(child, dict):
         raise ValueError("本命另课课盘须为对象或未知")
+    has_child = isinstance(child, dict) and bool(child)
     if (
         "status" in value
         and "course" in value
-        and (child is not None) != (value["status"] == "calculated")
+        and has_child != (value["status"] == "calculated")
     ):
         raise ValueError("本命未知不能生成另课，明确已算不能丢失另课")
     annual = parent.get("year_fate")
@@ -2764,7 +2800,8 @@ def validate_natal_course(parent: Mapping[str, object]) -> None:
             },
         )
     boards: list[Mapping[str, object]] = [parent]
-    if isinstance(child, dict):
+    if has_child:
+        assert isinstance(child, dict)
         boards.append(child)
     for board in boards:
         raw_rel = board.get("relations")
@@ -2782,7 +2819,8 @@ def validate_natal_course(parent: Mapping[str, object]) -> None:
                     ),
                     natal["input_source"],
                 )
-    if isinstance(child, dict):
+    if has_child:
+        assert isinstance(child, dict)
         if any(k in child for k in ["year_fate", "natal_course"]):
             raise ValueError("本命另课不得递归另起年命课")
         overview = child.get("overview")
@@ -2821,7 +2859,7 @@ def require_complete_natal_course(parent: Mapping[str, object]) -> None:
         raise ValueError("完整本命另课缺少输入、来源或范围说明")
     validate_natal_course(parent)
     course = value["course"]
-    if isinstance(course, dict):
+    if isinstance(course, dict) and course:
         overview = course.get("overview")
         overview_dict = overview if isinstance(overview, dict) else {}
         if not {"di_fen", "di_fen_source"} <= overview_dict.keys():
@@ -2891,10 +2929,12 @@ class JinkouYearFate(PartialOutput):
                 != self.natal_branch
             ):
                 raise ValueError("行年层的本命支须来自明确出生年支")
+        has_course = self.course is not None and bool(self.course.model_fields_set)
         if "course" in self.model_fields_set and self.status is not None:
-            if (self.course is not None) != (self.status == "calculated"):
+            if has_course != (self.status == "calculated"):
                 raise ValueError("资料缺失不能返回已算行年课，已算行年不能丢失课盘")
-        if self.course is not None:
+        if has_course:
+            assert self.course is not None
             if (
                 self.course.overview is not None
                 and self.course.overview.di_fen is not None
@@ -2989,7 +3029,11 @@ class Jinkou(JinkouCourse):
                     )
                     if natal.input_source != expected_source:
                         raise ValueError("本命支来源须与明确输入事实一致")
-        if self.year_fate is None or self.year_fate.course is None:
+        if (
+            self.year_fate is None
+            or self.year_fate.course is None
+            or not self.year_fate.course.model_fields_set
+        ):
             return self
         child = self.year_fate.course
 

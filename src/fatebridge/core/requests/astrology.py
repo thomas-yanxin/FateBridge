@@ -74,7 +74,7 @@ class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
     """Request model for offline astrology chart generation."""
 
     gender: str | None = Field(
-        default="未知",
+        default="unknown",
         description=(
             "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让"
             "同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、"
@@ -245,7 +245,7 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
 
     davison_variant: Literal["uncorrected", "corrected", "spherical"] = Field(
         default="uncorrected",
-        description="TimeSpace/Marks variant: uncorrected, MC-axis corrected, or spherical geographic midpoint. UT1 arithmetic time mean; nondefault variants require TimeSpace or Marks.",
+        description="Davison variant for timespace/marks: uncorrected, MC-axis corrected, or spherical geographic midpoint. UT1 arithmetic time mean; nondefault variants require timespace or marks.",
     )
 
     inner_use_true_solar_time: bool = Field(
@@ -267,16 +267,15 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
     outer_birth_hour: int = Field(ge=0, le=23, description="Outer chart birth hour")
     outer_birth_longitude: float = Field(ge=-180, le=180, description="Outer longitude")
     outer_birth_latitude: float = Field(ge=-90, le=90, description="Outer latitude")
-    inner_name: str | None = Field(default="内盘", description="Inner chart name")
-    outer_name: str | None = Field(default="外盘", description="Outer chart name")
-    inner_birth_place: str | None = Field(
-        default="未提供", description="Inner birth place"
-    )
-    outer_birth_place: str | None = Field(
-        default="未提供", description="Outer birth place"
-    )
-    relative_mode: str | int | None = Field(
-        default=None, description="Relative mode selector"
+    inner_name: str | None = Field(default=None, description="Inner chart name")
+    outer_name: str | None = Field(default=None, description="Outer chart name")
+    inner_birth_place: str | None = Field(default=None, description="Inner birth place")
+    outer_birth_place: str | None = Field(default=None, description="Outer birth place")
+    relative_mode: Literal[
+        "compare", "composite", "influence", "timespace", "marks"
+    ] = Field(
+        default="compare",
+        description="Canonical relationship mode: compare, composite, influence, timespace, or marks.",
     )
     inner_birth_minute: int = Field(
         default=0, ge=0, le=59, description="Inner birth minute"
@@ -313,12 +312,11 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
     zodiac_type: Literal["Tropic", "Sidereal"] = Field(
         default="Tropic", description="Zodiac type: Tropic or Sidereal"
     )
-    relationship_focus: str | None = Field(
+    relationship_focus: Literal["general", "marriage", "romance"] | None = Field(
         default=None,
         description=(
-            "Optional relationship intent lens: marriage/婚姻 or romance/恋爱; "
-            "adds a focus block + intent-filtered synastry aspects. Default/unset "
-            "is general (no filtering)."
+            "Optional relationship intent lens: 'general' (default, no filtering), "
+            "'marriage', or 'romance'."
         ),
     )
     composite_house_method: Literal["cusp_midpoints", "mc_latitude"] = Field(

@@ -101,13 +101,13 @@ def build_otherbu_result(
     # A die encodes a sign, not an exact longitude. Never copy sky bodies into it.
     dice_chart = {
         "params": {
-            "chartKind": "symbolic_whole_sign_diagram",
-            "houseSystemResolved": "symbolic_whole_sign",
-            "engineBackend": "symbolic_rules",
-            "enginePrecision": "sign_and_house_only",
-            "diceHouse1Longitude": first_longitude,
-            "diceTargetHouse": f"House{normalized_house + 1}",
-            "longitudeMeaning": "宫首经度仅为假设整宫轮坐标；非观测宫头或真实上升点。",
+            "chart_kind": "symbolic_whole_sign_diagram",
+            "house_system_resolved": "symbolic_whole_sign",
+            "engine_backend": "symbolic_rules",
+            "engine_precision": "sign_and_house_only",
+            "dice_house1_longitude": first_longitude,
+            "dice_target_house": f"House{normalized_house + 1}",
+            "longitude_meaning": "宫首经度仅为假设整宫轮坐标；非观测宫头或真实上升点。",
         },
         "chart": {
             "ok": True,
@@ -130,8 +130,6 @@ def build_otherbu_result(
             timezone_name=timezone,
             lat=parsed_latitude,
             lon=parsed_longitude,
-            gps_lat=None,
-            gps_lon=None,
             tradition=tradition,
             hsys=hsys,
             zodiacal=zodiacal,
@@ -140,7 +138,7 @@ def build_otherbu_result(
             preserve_context_geometry=True,
             context_fortune_method=fortune_method,
         )
-        base_chart["params"]["chartKind"] = "astronomical_context_only"
+        base_chart["params"]["chart_kind"] = "astronomical_context_only"
         evidence["validation"]["calendar"] = "separate_astronomical_context_computed"
     return {
         "analysis_type": "西洋游戏 / 占星骰子",

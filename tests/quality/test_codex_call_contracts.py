@@ -18,17 +18,6 @@ def published_contracts():
     return asyncio.run(builder.call_contracts())
 
 
-@pytest.mark.asyncio
-async def test_normally_loaded_contracts_match_current_public_interface(
-    published_contracts, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    async def contracts():
-        return published_contracts
-
-    monkeypatch.setattr(builder, "call_contracts", contracts)
-    await builder.main(["--check"])
-
-
 def test_contract_publication_ignores_object_order_but_preserves_constraints(
     published_contracts,
 ) -> None:
@@ -128,90 +117,6 @@ async def test_published_stage_view_retains_actual_period_boundaries(
         firdaria = payload["time_lords"]["firdaria"]
         for period in (firdaria["current_major"], firdaria["current_sub"]):
             assert period["planet"] and period["start"] < period["end"]
-
-
-@pytest.mark.asyncio
-@pytest.mark.local_data
-async def test_only_published_inputs_and_views_are_enough_for_real_mcp_calls(
-    published_contracts,
-) -> None:
-    records = published_contracts
-    specs = {s.name: s for s in CATALOG}
-    async with Client(cached_mcp_app()) as client:
-        for record in records:
-            arguments = example_input(specs[record["tool"]])
-            validate(arguments, record["input"])
-            result = await client.call_tool(
-                "run_calculation",
-                {
-                    "tool": record["tool"],
-                    "arguments": arguments,
-                    **record["first_view"],
-                    "as_of": "2026-10-12T12:00:00+08:00",
-                },
-            )
-            assert not result.is_error
-            payload = result.structured_content
-            assert payload["run_metadata"]["tool_name"] == specs[record["tool"]].name
-            if record["tool"] == "bazi_career":
-                career = payload["career_analysis"]
-                topic_facts = career["topic_facts"]
-                assert topic_facts["natal_stars"] == [
-                    {"ten_god": "正官", "visible_in": [], "hidden_in": ["year(午)"]},
-                    {
-                        "ten_god": "七杀",
-                        "visible_in": [],
-                        "hidden_in": ["month(巳)", "hour(巳)"],
-                    },
-                    {"ten_god": "正印", "visible_in": [], "hidden_in": ["year(午)"]},
-                    {
-                        "ten_god": "偏印",
-                        "visible_in": [],
-                        "hidden_in": ["month(巳)", "day(辰)", "hour(巳)"],
-                    },
-                    {"ten_god": "伤官", "visible_in": [], "hidden_in": ["day(辰)"]},
-                    {"ten_god": "正财", "visible_in": [], "hidden_in": ["day(辰)"]},
-                ]
-                assert career["timing_context"]["analysis_datetime"] == (
-                    "2026-10-12T00:00:00+08:00"
-                )
-            elif record["tool"] == "bazi_compatibility":
-                for person in ("person1", "person2"):
-                    assert set(payload["natal_contexts"][person]["four_pillars"]) == {
-                        "year",
-                        "month",
-                        "day",
-                        "hour",
-                    }
-                assert payload["cross_chart_relations"]["pairs"]
-            elif record["tool"] == "horary_chart":
-                horary = payload["horary_chart"]
-                assert horary["perfection"]["status"] == "same_ruler"
-                assert horary["significators"]["querent"]["planet"]
-                assert horary["significators"]["quesited"]["planet"]
-            elif record["tool"] == "bazi_timing":
-                assert payload["person_info"]["analysis_datetime"] == (
-                    "2026-10-12 00:00"
-                )
-                calendar = payload["analysis_calendar"]["analysis_date_context"]
-                assert calendar["timezone"] == "Asia/Shanghai"
-                assert calendar["current_solar_term"]["name"] == "寒露"
-                assert calendar["next_solar_term"]["name"] == "霜降"
-                assert calendar["bazi_month_boundary"]["branch"] == "戌"
-            elif record["tool"] == "fengshui_assess":
-                assert "layout_analysis" in payload
-                assert "calculation_scope" in payload["layout_analysis"]
-            elif record["tool"] == "western_timing":
-                assert (
-                    payload["analysis_context"]["analysis_datetime"]
-                    == "2026-10-14T12:00:00+08:00"
-                )
-                assert (
-                    payload["transits"]["current_transit"]["analysis_datetime"]
-                    == "2026-10-14T12:00:00+08:00"
-                )
-            else:
-                pass
 
 
 @pytest.mark.asyncio

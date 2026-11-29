@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+import fatebridge
 import fatebridge.api as api
 from fatebridge.application.description import describe_spec
 from fatebridge.application.execution import execute_with_receipt
@@ -192,6 +193,8 @@ def test_discovery_has_nested_output_contracts_and_new_standalone_requests() -> 
         "vimshottari_dasha": {
             "Vimshottari",
             "DashaPeriod",
+            "Antardasha",
+            "Pratyantardasha",
             "DashaSeed",
             "DashaBirthBalance",
         },
@@ -224,3 +227,116 @@ def test_as_of_date_anchor_and_audit_timeline(monkeypatch: pytest.MonkeyPatch) -
     )
     assert len(result["vimshottari"]["timeline"]) == 9
     assert sum(len(p["antardashas"]) for p in result["vimshottari"]["timeline"]) == 81
+
+
+def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    api._reset_runtime_state_for_tests()
+    monkeypatch.setattr(
+        api,
+        "API_KEY_AUTHENTICATOR",
+        api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
+    )
+    client_http = TestClient(api.app)
+
+    for bad_divisions in ([99], [9, 9]):
+        bad_payload = {**astro_payload(), "divisions": bad_divisions}
+        sdk_res = fatebridge.run("vedic_chart", bad_payload)
+        assert sdk_res["status_code"] == 422
+        assert sdk_res["error_code"] == "validation_error"
+
+        rest_res = client_http.post(SPECS["vedic_chart"].rest_path, json=bad_payload)
+        assert rest_res.status_code == 422
+
+        async def mcp_bad(p=bad_payload):
+            async with Client(cached_mcp_app()) as client:
+                return await call_calculation(
+                    client, "vedic_chart", p, raise_on_error=False
+                )
+
+        mcp_res = asyncio.run(mcp_bad())
+        assert mcp_res.is_error
+        assert mcp_res.structured_content["status_code"] == 422
+
+    # Invalid window order and dasha_depth out of range return 422
+    for bad_vim in (
+        {**astro_payload(), "window_start": "2028-01-01", "window_end": "2025-01-01"},
+        {**astro_payload(), "dasha_depth": 7},
+    ):
+        sdk_vim = fatebridge.run("vimshottari_dasha", bad_vim)
+        assert sdk_vim["status_code"] == 422
+        rest_vim = client_http.post(SPECS["vimshottari_dasha"].rest_path, json=bad_vim)
+        assert rest_vim.status_code == 422
+
+    # Windowed depth=3 vimshottari_dasha & vedic_chart include=['d10'] parity across REST/MCP/CLI
+    vim_args = {
+        **astro_payload(),
+        "dasha_depth": 3,
+        "window_start": "2025-01-01",
+        "window_end": "2028-12-31",
+    }
+    rest_vim_ok = client_http.post(
+        SPECS["vimshottari_dasha"].rest_path,
+        json=vim_args,
+        params=[("as_of", AS_OF)],
+    )
+    assert rest_vim_ok.status_code == 200
+    rest_vim_json = rest_vim_ok.json()
+    assert any(
+        ad.get("pratyantardashas")
+        for md in rest_vim_json["vimshottari"]["timeline"]
+        for ad in md["antardashas"]
+    )
+
+    async def mcp_ok():
+        async with Client(cached_mcp_app()) as client:
+            vim_mcp = await client.call_tool(
+                "run_calculation",
+                {"tool": "vimshottari_dasha", "arguments": vim_args, "as_of": AS_OF},
+            )
+            ved_mcp = await call_calculation(
+                client,
+                "vedic_chart",
+                {**astro_payload(), "as_of": AS_OF, "include": ["d10"]},
+            )
+            return vim_mcp.structured_content, ved_mcp.structured_content
+
+    mcp_vim_json, mcp_ved_json = asyncio.run(mcp_ok())
+    assert {k: v for k, v in rest_vim_json.items() if k != "run_metadata"} == {
+        k: v for k, v in mcp_vim_json.items() if k != "run_metadata"
+    }
+
+    cli_vim_args = ["vimshottari_dasha"]
+    for name, value in vim_args.items():
+        cli_vim_args += ["--" + name.replace("_", "-"), str(value)]
+    cli_vim_args += ["--as-of", AS_OF]
+    capsys.readouterr()
+    assert run(cli_vim_args) == 0
+    cli_vim_json = json.loads(capsys.readouterr().out)
+    assert {k: v for k, v in rest_vim_json.items() if k != "run_metadata"} == {
+        k: v for k, v in cli_vim_json.items() if k != "run_metadata"
+    }
+
+    rest_ved_ok = client_http.post(
+        SPECS["vedic_chart"].rest_path,
+        json=astro_payload(),
+        params=[("as_of", AS_OF), ("include", "d10")],
+    )
+    assert rest_ved_ok.status_code == 200
+    rest_ved_json = rest_ved_ok.json()
+    assert set(rest_ved_json["vedic_chart"]["charts"].keys()) == {"D1", "D10"}
+    assert {k: v for k, v in rest_ved_json.items() if k != "run_metadata"} == {
+        k: v for k, v in mcp_ved_json.items() if k != "run_metadata"
+    }
+
+    cli_args = ["vedic_chart"]
+    for name, value in astro_payload().items():
+        cli_args += ["--" + name.replace("_", "-"), str(value)]
+    cli_args += ["--as-of", AS_OF, "--include", "d10"]
+    capsys.readouterr()
+    assert run(cli_args) == 0
+    cli_ved_json = json.loads(capsys.readouterr().out)
+    assert {k: v for k, v in rest_ved_json.items() if k != "run_metadata"} == {
+        k: v for k, v in cli_ved_json.items() if k != "run_metadata"
+    }

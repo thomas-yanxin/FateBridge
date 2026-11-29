@@ -193,18 +193,23 @@ def discover_specs(
         raise ParameterError(failure["error"], failure["issues"]) from None
 
     if (
-        query.detail == "full"
+        query.detail in {"full", "brief"}
         and query.tool is None
         and query.tools is None
         and query.family is None
         and query.q is None
     ):
+        code = (
+            "filter_required_for_full_detail"
+            if query.detail == "full"
+            else "filter_required_for_brief_detail"
+        )
         raise ParameterError(
-            "detail=full 需配合 tool、tools、family 或 q 过滤，避免全量输出超出上下文预算",
+            f"detail={query.detail} 需配合 tool、tools、family 或 q 过滤，避免全量输出超出上下文预算",
             [
                 {
                     "path": "detail",
-                    "code": "filter_required_for_full_detail",
+                    "code": code,
                     "constraints": {"require_one_of": ["tool", "tools", "family", "q"]},
                 }
             ],
@@ -243,6 +248,30 @@ def discover_specs(
             "detail": query.detail,
         }
 
+    families = dict(sorted(Counter(spec.family for spec in pool).items()))
+    counts = {
+        "rest": sum(bool(spec.rest_path) for spec in pool),
+        "mcp": sum(spec.expose_mcp for spec in pool),
+        "total": len(pool),
+    }
+    if (
+        query.detail == "summary"
+        and query.tool is None
+        and query.tools is None
+        and query.family is None
+        and query.q is None
+    ):
+        grouped: dict[str, dict[str, str]] = {}
+        for spec in selected:
+            grouped.setdefault(spec.family, {})[spec.name] = spec.summary
+        return {
+            "counts": counts,
+            "families": families,
+            "matched_count": len(selected),
+            "detail": query.detail,
+            "catalog": dict(sorted(grouped.items())),
+        }
+
     records = [describe(spec) for spec in selected]
     if query.tools is not None:
         return {
@@ -251,13 +280,8 @@ def discover_specs(
             "tools": records,
         }
 
-    families = dict(sorted(Counter(spec.family for spec in pool).items()))
     return {
-        "counts": {
-            "rest": sum(bool(spec.rest_path) for spec in pool),
-            "mcp": sum(spec.expose_mcp for spec in pool),
-            "total": len(pool),
-        },
+        "counts": counts,
         "families": families,
         "matched_count": len(selected),
         "detail": query.detail,

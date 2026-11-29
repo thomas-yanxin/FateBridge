@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta, tzinfo
 from typing import Any
 
@@ -20,6 +20,7 @@ from fatebridge.core.predictive._common import (
     sign_label,
 )
 from fatebridge.core.predictive.native_chart import NativeSubject
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 
@@ -73,8 +74,8 @@ def build_zodiacal_releasing_period(
     parent_sign: str,
     level: int,
     analysis_utc: UTCCalendar,
-    loosing_of_bond: bool = False,
-    post_loosing_of_bond: bool = False,
+    is_loosening_of_bond: bool = False,
+    is_post_loosening_of_bond: bool = False,
 ) -> dict[str, Any]:
     ruler = RULER_BY_SIGN[sign_name]
     phase = classify_releasing_phase(sign_name, fortune_sign)
@@ -96,12 +97,12 @@ def build_zodiacal_releasing_period(
         "duration_unit_label": ZR_LEVEL_UNIT_LABELS_ZH[level],
         "start": period_start,
         "end": period_end,
-        "loosing_of_bond": loosing_of_bond,
-        "post_loosing_of_bond": post_loosing_of_bond,
-        "culmination": phase["relative_sign_index"] == 10,
+        "is_loosening_of_bond": is_loosening_of_bond,
+        "is_post_loosening_of_bond": is_post_loosening_of_bond,
+        "is_culmination": phase["relative_sign_index"] == 10,
         "parent_sign": parent_sign,
         "parent_sign_label": sign_label(parent_sign),
-        "active": period_start <= analysis_utc < period_end,
+        "is_active": period_start <= analysis_utc < period_end,
         **phase,
     }
 
@@ -136,7 +137,7 @@ def build_releasing_level_preview(
             analysis_utc=analysis_utc,
         )
         periods.append(period)
-        if period["active"]:
+        if period["is_active"]:
             active_found = True
         elif active_found:
             future_slots_remaining -= 1
@@ -171,7 +172,7 @@ def build_releasing_level_within_interval(
             break
         duration_days = ZR_SIGN_PERIODS[current_sign] * ZR_LEVEL_UNIT_DAYS[level]
         next_cursor = min(period_end, cursor.shifted(timedelta(days=duration_days)))
-        loosing_of_bond = pending_loosing_of_bond
+        is_loosening_of_bond = pending_loosing_of_bond
         pending_loosing_of_bond = False
         periods.append(
             build_zodiacal_releasing_period(
@@ -182,8 +183,8 @@ def build_releasing_level_within_interval(
                 parent_sign=parent_sign,
                 level=level,
                 analysis_utc=analysis_utc,
-                loosing_of_bond=loosing_of_bond,
-                post_loosing_of_bond=loosing_used and not loosing_of_bond,
+                is_loosening_of_bond=is_loosening_of_bond,
+                is_post_loosening_of_bond=loosing_used and not is_loosening_of_bond,
             )
         )
         cursor = next_cursor
@@ -207,10 +208,11 @@ def clean_releasing_period(
     period: dict[str, Any] | None,
     *,
     display_timezone: tzinfo,
+    omit_labels: bool = False,
 ) -> dict[str, Any] | None:
     if period is None:
         return None
-    return {
+    cleaned = {
         **period,
         "start": format_local_time_or_utc(
             ZonedCalendar(period["start"], display_timezone).require_datetime()
@@ -219,15 +221,30 @@ def clean_releasing_period(
             ZonedCalendar(period["end"], display_timezone).require_datetime()
         ),
     }
+    if omit_labels:
+        for label_key in (
+            "sign_label",
+            "ruler_label",
+            "duration_unit_label",
+            "parent_sign_label",
+            "phase_label",
+        ):
+            cleaned.pop(label_key, None)
+    return cleaned
 
 
 def clean_releasing_timeline(
-    periods: list[dict[str, Any]], *, display_timezone: tzinfo
+    periods: list[dict[str, Any]],
+    *,
+    display_timezone: tzinfo,
+    omit_labels: bool = False,
 ) -> list[dict[str, Any]]:
     # clean_releasing_period only returns None for a None input; periods here are
     # always real dicts, so the filter keeps every entry and satisfies the type.
     cleaned = [
-        clean_releasing_period(period, display_timezone=display_timezone)
+        clean_releasing_period(
+            period, display_timezone=display_timezone, omit_labels=omit_labels
+        )
         for period in periods
     ]
     return [period for period in cleaned if period is not None]
@@ -246,6 +263,101 @@ def peak_signs_from_fortune(fortune_sign: str) -> list[dict[str, str]]:
     ]
 
 
+def _compact_window_period(cleaned_period: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "sign": cleaned_period["sign"],
+        "ruler": cleaned_period["ruler"],
+        "level": cleaned_period["level"],
+        "parent_sign": cleaned_period["parent_sign"],
+        "start": cleaned_period["start"],
+        "end": cleaned_period["end"],
+        "is_loosening_of_bond": cleaned_period["is_loosening_of_bond"],
+        "is_post_loosening_of_bond": cleaned_period["is_post_loosening_of_bond"],
+        "is_culmination": cleaned_period["is_culmination"],
+        "is_active": cleaned_period["is_active"],
+        "is_peak_period": cleaned_period["is_peak_period"],
+    }
+
+
+def _filter_periods_to_window(
+    periods: list[dict[str, Any]],
+    window_start: str | None,
+    window_end: str | None,
+) -> list[dict[str, Any]]:
+    return [
+        period
+        for period in periods
+        if overlaps_window(
+            period["start"].isoformat(),
+            period["end"].isoformat(),
+            window_start,
+            window_end,
+        )
+    ]
+
+
+def _build_l1_window_and_current(
+    *,
+    start_sign: str,
+    birth_utc: UTCCalendar,
+    fortune_sign: str,
+    analysis_utc: UTCCalendar,
+    window_start: str | None,
+    window_end: str | None,
+) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    we_utc = (
+        utc_calendar(parse_window_bound(window_end, is_end=True))
+        if window_end is not None
+        else None
+    )
+    ws_utc = (
+        utc_calendar(parse_window_bound(window_start, is_end=False))
+        if window_start is not None
+        else None
+    )
+    fallback_end = (
+        max(analysis_utc, ws_utc).shifted(timedelta(days=5 * 360))
+        if we_utc is None and ws_utc is not None
+        else we_utc
+    )
+    target_end = (
+        max(analysis_utc, fallback_end) if fallback_end is not None else analysis_utc
+    )
+    window_l1: list[dict[str, Any]] = []
+    current_l1: dict[str, Any] | None = None
+    current_sign = start_sign
+    cursor = birth_utc
+    for _ in range(48):
+        if cursor > target_end and current_l1 is not None:
+            break
+        if (
+            fallback_end is not None
+            and cursor > fallback_end
+            and analysis_utc < birth_utc
+        ):
+            break
+        duration_days = ZR_SIGN_PERIODS[current_sign] * ZR_LEVEL_UNIT_DAYS[1]
+        next_cursor = cursor.shifted(timedelta(days=duration_days))
+        period = build_zodiacal_releasing_period(
+            sign_name=current_sign,
+            period_start=cursor,
+            period_end=next_cursor,
+            fortune_sign=fortune_sign,
+            parent_sign=start_sign,
+            level=1,
+            analysis_utc=analysis_utc,
+        )
+        if period["is_active"]:
+            current_l1 = period
+        if overlaps_window(
+            cursor.isoformat(), next_cursor.isoformat(), window_start, window_end
+        ):
+            window_l1.append(period)
+        cursor = next_cursor
+        current_sign = next_sign(current_sign)
+    return window_l1, current_l1
+
+
 def build_zodiacal_releasing_for_lot(
     lot_key: str,
     lot_payload: dict[str, Any],
@@ -256,69 +368,179 @@ def build_zodiacal_releasing_for_lot(
     start_sign: str,
     fortune_sign: str,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    max_level: int | None = None,
 ) -> dict[str, Any]:
-    level_one_timeline = build_releasing_level_preview(
-        start_sign=start_sign,
-        period_start=birth_utc,
-        fortune_sign=fortune_sign,
-        parent_sign=start_sign,
-        level=1,
-        analysis_utc=analysis_utc,
-    )
-    current_level_1 = next(
-        (item for item in level_one_timeline if item["active"]), None
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_level = (
+        max_level if max_level is not None else (2 if is_windowed else 4)
     )
 
-    level_two_timeline: list[dict[str, Any]] = []
-    current_level_2 = None
-    if current_level_1 is not None:
-        level_two_timeline = build_releasing_level_within_interval(
-            start_sign=current_level_1["sign"],
-            period_start=current_level_1["start"],
-            period_end=current_level_1["end"],
+    if is_windowed:
+        level_one_timeline, current_level_1 = _build_l1_window_and_current(
+            start_sign=start_sign,
+            birth_utc=birth_utc,
             fortune_sign=fortune_sign,
-            parent_sign=current_level_1["sign"],
-            level=2,
+            analysis_utc=analysis_utc,
+            window_start=window_start,
+            window_end=window_end,
+        )
+        level_two_timeline: list[dict[str, Any]] = []
+        if effective_max_level >= 2:
+            for l1 in level_one_timeline:
+                sub = build_releasing_level_within_interval(
+                    start_sign=l1["sign"],
+                    period_start=l1["start"],
+                    period_end=l1["end"],
+                    fortune_sign=fortune_sign,
+                    parent_sign=l1["sign"],
+                    level=2,
+                    analysis_utc=analysis_utc,
+                )
+                level_two_timeline.extend(
+                    _filter_periods_to_window(sub, window_start, window_end)
+                )
+
+        level_three_timeline: list[dict[str, Any]] = []
+        if effective_max_level >= 3:
+            for l2 in level_two_timeline:
+                sub = build_releasing_level_within_interval(
+                    start_sign=l2["sign"],
+                    period_start=l2["start"],
+                    period_end=l2["end"],
+                    fortune_sign=fortune_sign,
+                    parent_sign=l2["sign"],
+                    level=3,
+                    analysis_utc=analysis_utc,
+                )
+                level_three_timeline.extend(
+                    _filter_periods_to_window(sub, window_start, window_end)
+                )
+
+        level_four_timeline: list[dict[str, Any]] = []
+        if effective_max_level >= 4:
+            for l3 in level_three_timeline:
+                sub = build_releasing_level_within_interval(
+                    start_sign=l3["sign"],
+                    period_start=l3["start"],
+                    period_end=l3["end"],
+                    fortune_sign=fortune_sign,
+                    parent_sign=l3["sign"],
+                    level=4,
+                    analysis_utc=analysis_utc,
+                    max_periods=64,
+                )
+                level_four_timeline.extend(
+                    _filter_periods_to_window(sub, window_start, window_end)
+                )
+
+        current_level_2 = None
+        current_level_3 = None
+        current_level_4 = None
+        if current_level_1 is not None and effective_max_level >= 2:
+            c2_list = build_releasing_level_within_interval(
+                start_sign=current_level_1["sign"],
+                period_start=current_level_1["start"],
+                period_end=current_level_1["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_1["sign"],
+                level=2,
+                analysis_utc=analysis_utc,
+            )
+            current_level_2 = next(
+                (item for item in c2_list if item["is_active"]), None
+            )
+        if current_level_2 is not None and effective_max_level >= 3:
+            c3_list = build_releasing_level_within_interval(
+                start_sign=current_level_2["sign"],
+                period_start=current_level_2["start"],
+                period_end=current_level_2["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_2["sign"],
+                level=3,
+                analysis_utc=analysis_utc,
+            )
+            current_level_3 = next(
+                (item for item in c3_list if item["is_active"]), None
+            )
+        if current_level_3 is not None and effective_max_level >= 4:
+            c4_list = build_releasing_level_within_interval(
+                start_sign=current_level_3["sign"],
+                period_start=current_level_3["start"],
+                period_end=current_level_3["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_3["sign"],
+                level=4,
+                analysis_utc=analysis_utc,
+                max_periods=64,
+            )
+            current_level_4 = next(
+                (item for item in c4_list if item["is_active"]), None
+            )
+    else:
+        level_one_timeline = build_releasing_level_preview(
+            start_sign=start_sign,
+            period_start=birth_utc,
+            fortune_sign=fortune_sign,
+            parent_sign=start_sign,
+            level=1,
             analysis_utc=analysis_utc,
         )
-        current_level_2 = next(
-            (item for item in level_two_timeline if item["active"]), None
+        current_level_1 = next(
+            (item for item in level_one_timeline if item["is_active"]), None
         )
 
-    level_three_timeline: list[dict[str, Any]] = []
-    current_level_3 = None
-    if current_level_2 is not None:
-        level_three_timeline = build_releasing_level_within_interval(
-            start_sign=current_level_2["sign"],
-            period_start=current_level_2["start"],
-            period_end=current_level_2["end"],
-            fortune_sign=fortune_sign,
-            parent_sign=current_level_2["sign"],
-            level=3,
-            analysis_utc=analysis_utc,
-        )
-        current_level_3 = next(
-            (item for item in level_three_timeline if item["active"]),
-            None,
-        )
+        level_two_timeline = []
+        current_level_2 = None
+        if current_level_1 is not None and effective_max_level >= 2:
+            level_two_timeline = build_releasing_level_within_interval(
+                start_sign=current_level_1["sign"],
+                period_start=current_level_1["start"],
+                period_end=current_level_1["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_1["sign"],
+                level=2,
+                analysis_utc=analysis_utc,
+            )
+            current_level_2 = next(
+                (item for item in level_two_timeline if item["is_active"]), None
+            )
 
-    level_four_timeline: list[dict[str, Any]] = []
-    current_level_4 = None
-    if current_level_3 is not None:
-        level_four_timeline = build_releasing_level_within_interval(
-            start_sign=current_level_3["sign"],
-            period_start=current_level_3["start"],
-            period_end=current_level_3["end"],
-            fortune_sign=fortune_sign,
-            parent_sign=current_level_3["sign"],
-            level=4,
-            analysis_utc=analysis_utc,
-            max_periods=64,
-        )
-        current_level_4 = next(
-            (item for item in level_four_timeline if item["active"]),
-            None,
-        )
+        level_three_timeline = []
+        current_level_3 = None
+        if current_level_2 is not None and effective_max_level >= 3:
+            level_three_timeline = build_releasing_level_within_interval(
+                start_sign=current_level_2["sign"],
+                period_start=current_level_2["start"],
+                period_end=current_level_2["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_2["sign"],
+                level=3,
+                analysis_utc=analysis_utc,
+            )
+            current_level_3 = next(
+                (item for item in level_three_timeline if item["is_active"]),
+                None,
+            )
+
+        level_four_timeline = []
+        current_level_4 = None
+        if current_level_3 is not None and effective_max_level >= 4:
+            level_four_timeline = build_releasing_level_within_interval(
+                start_sign=current_level_3["sign"],
+                period_start=current_level_3["start"],
+                period_end=current_level_3["end"],
+                fortune_sign=fortune_sign,
+                parent_sign=current_level_3["sign"],
+                level=4,
+                analysis_utc=analysis_utc,
+                max_periods=64,
+            )
+            current_level_4 = next(
+                (item for item in level_four_timeline if item["is_active"]),
+                None,
+            )
 
     track: dict[str, Any] = {
         "base_point": LOT_POINT_NAMES[lot_key],
@@ -332,29 +554,69 @@ def build_zodiacal_releasing_for_lot(
         "current_level_1": clean_releasing_period(
             current_level_1, display_timezone=display_timezone
         ),
-        "current_level_2": clean_releasing_period(
-            current_level_2, display_timezone=display_timezone
-        ),
-        "current_level_3": clean_releasing_period(
-            current_level_3, display_timezone=display_timezone
-        ),
-        "current_level_4": clean_releasing_period(
-            current_level_4, display_timezone=display_timezone
-        ),
     }
+    if not is_windowed:
+        if effective_max_level >= 2:
+            track["current_level_2"] = clean_releasing_period(
+                current_level_2, display_timezone=display_timezone
+            )
+        if effective_max_level >= 3:
+            track["current_level_3"] = clean_releasing_period(
+                current_level_3, display_timezone=display_timezone
+            )
+        if effective_max_level >= 4:
+            track["current_level_4"] = clean_releasing_period(
+                current_level_4, display_timezone=display_timezone
+            )
+
+    cleaned_l1 = clean_releasing_timeline(
+        level_one_timeline, display_timezone=display_timezone, omit_labels=is_windowed
+    )
+    cleaned_l2 = (
+        clean_releasing_timeline(
+            level_two_timeline,
+            display_timezone=display_timezone,
+            omit_labels=is_windowed,
+        )
+        if effective_max_level >= 2
+        else []
+    )
+    cleaned_l3 = (
+        clean_releasing_timeline(
+            level_three_timeline,
+            display_timezone=display_timezone,
+            omit_labels=is_windowed,
+        )
+        if effective_max_level >= 3
+        else []
+    )
+    cleaned_l4 = (
+        clean_releasing_timeline(
+            level_four_timeline,
+            display_timezone=display_timezone,
+            omit_labels=is_windowed,
+        )
+        if effective_max_level >= 4
+        else []
+    )
+
+    if is_windowed:
+        target_cleaned = {
+            1: cleaned_l1,
+            2: cleaned_l2,
+            3: cleaned_l3,
+            4: cleaned_l4,
+        }[effective_max_level]
+        track["window_periods"] = [_compact_window_period(p) for p in target_cleaned]
+
     if include_full_timelines:
-        track["level_1_timeline"] = clean_releasing_timeline(
-            level_one_timeline, display_timezone=display_timezone
-        )
-        track["level_2_timeline"] = clean_releasing_timeline(
-            level_two_timeline, display_timezone=display_timezone
-        )
-        track["level_3_timeline"] = clean_releasing_timeline(
-            level_three_timeline, display_timezone=display_timezone
-        )
-        track["level_4_timeline"] = clean_releasing_timeline(
-            level_four_timeline, display_timezone=display_timezone
-        )
+        track["level_1_timeline"] = cleaned_l1
+        if effective_max_level >= 2:
+            track["level_2_timeline"] = cleaned_l2
+        if effective_max_level >= 3:
+            track["level_3_timeline"] = cleaned_l3
+        if effective_max_level >= 4:
+            track["level_4_timeline"] = cleaned_l4
     return track
 
 
@@ -376,7 +638,11 @@ def _unresolved_lot_payload(lot_key: str) -> dict[str, Any]:
 
 
 def _unresolved_releasing_track(
-    lot_key: str, *, include_full_timelines: bool = True
+    lot_key: str,
+    *,
+    include_full_timelines: bool = True,
+    is_windowed: bool = False,
+    effective_max_level: int = 4,
 ) -> dict[str, Any]:
     track: dict[str, Any] = {
         "status": "underdetermined_ascendant",
@@ -387,19 +653,27 @@ def _unresolved_releasing_track(
         "lot": _unresolved_lot_payload(lot_key),
         "release_start_sign": None,
         "release_start_sign_label": None,
-        "start_sign_adjusted": None,
+        "start_sign_adjusted": False,
         "angular_reference_sign": None,
         "peak_signs": [],
         "current_level_1": None,
-        "current_level_2": None,
-        "current_level_3": None,
-        "current_level_4": None,
     }
+    if effective_max_level >= 2:
+        track["current_level_2"] = None
+    if effective_max_level >= 3:
+        track["current_level_3"] = None
+    if effective_max_level >= 4:
+        track["current_level_4"] = None
+    if is_windowed:
+        track["window_periods"] = []
     if include_full_timelines:
         track["level_1_timeline"] = []
-        track["level_2_timeline"] = []
-        track["level_3_timeline"] = []
-        track["level_4_timeline"] = []
+        if effective_max_level >= 2:
+            track["level_2_timeline"] = []
+        if effective_max_level >= 3:
+            track["level_3_timeline"] = []
+        if effective_max_level >= 4:
+            track["level_4_timeline"] = []
     return track
 
 
@@ -426,69 +700,90 @@ def build_zodiacal_releasing_payload(
     analysis_datetime: datetime,
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    lots: Sequence[str] | None = None,
+    max_level: int | None = None,
 ) -> dict[str, Any]:
+    selected_lots = (
+        tuple(dict.fromkeys(lots))
+        if lots is not None
+        else (
+            "spirit",
+            "fortune",
+            "eros",
+        )
+    )
+    lot_key_map = {
+        "spirit": "lot_of_spirit",
+        "fortune": "lot_of_fortune",
+        "eros": "lot_of_eros",
+    }
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_level = (
+        max_level if max_level is not None else (2 if is_windowed else 4)
+    )
+
     if not is_ascendant_resolved(natal_subject):
         basis = _zr_calculation_basis(None)
         basis["status"] = "underdetermined_ascendant"
-        return {
+        unresolved_payload: dict[str, Any] = {
             "status": "underdetermined_ascendant",
             "ascendant_resolved": False,
             "unavailable_reason": "lot_of_fortune_and_lot_of_spirit_require_resolved_ascendant",
             "calculation_basis": basis,
-            "spirit": _unresolved_releasing_track(
-                "lot_of_spirit", include_full_timelines=include_full_timelines
-            ),
-            "fortune": _unresolved_releasing_track(
-                "lot_of_fortune", include_full_timelines=include_full_timelines
-            ),
-            "eros": _unresolved_releasing_track(
-                "lot_of_eros", include_full_timelines=include_full_timelines
-            ),
         }
+        if window_start is not None:
+            unresolved_payload["window_start"] = window_start
+        if window_end is not None:
+            unresolved_payload["window_end"] = window_end
+        for lot_name in selected_lots:
+            unresolved_payload[lot_name] = _unresolved_releasing_track(
+                lot_key_map[lot_name],
+                include_full_timelines=include_full_timelines,
+                is_windowed=is_windowed,
+                effective_max_level=effective_max_level,
+            )
+        return unresolved_payload
 
     birth_utc = birth_info.utc_calendar
     analysis_utc = utc_calendar(analysis_datetime)
     display_timezone = parse_timezone_name(birth_info.timezone)
-    lots = (
+    resolved_lots = (
         {key: dict(value) for key, value in natal_lots.items()}
         if natal_lots is not None
         else build_lot_payloads(natal_subject)
     )
-    fortune_sign = lots["lot_of_fortune"]["sign"]
-    spirit_start_sign = lots["lot_of_spirit"]["sign"]
+    fortune_sign = resolved_lots["lot_of_fortune"]["sign"]
+    spirit_start_sign = resolved_lots["lot_of_spirit"]["sign"]
     if spirit_start_sign == fortune_sign:
         spirit_start_sign = next_sign(spirit_start_sign)
-    eros_start_sign = lots["lot_of_eros"]["sign"]
-    return {
-        "calculation_basis": _zr_calculation_basis(fortune_sign),
-        "spirit": build_zodiacal_releasing_for_lot(
-            "lot_of_spirit",
-            lots["lot_of_spirit"],
-            birth_utc=birth_utc,
-            analysis_utc=analysis_utc,
-            display_timezone=display_timezone,
-            start_sign=spirit_start_sign,
-            fortune_sign=fortune_sign,
-            include_full_timelines=include_full_timelines,
-        ),
-        "fortune": build_zodiacal_releasing_for_lot(
-            "lot_of_fortune",
-            lots["lot_of_fortune"],
-            birth_utc=birth_utc,
-            analysis_utc=analysis_utc,
-            display_timezone=display_timezone,
-            start_sign=fortune_sign,
-            fortune_sign=fortune_sign,
-            include_full_timelines=include_full_timelines,
-        ),
-        "eros": build_zodiacal_releasing_for_lot(
-            "lot_of_eros",
-            lots["lot_of_eros"],
-            birth_utc=birth_utc,
-            analysis_utc=analysis_utc,
-            display_timezone=display_timezone,
-            start_sign=eros_start_sign,
-            fortune_sign=fortune_sign,
-            include_full_timelines=include_full_timelines,
-        ),
+    eros_start_sign = resolved_lots["lot_of_eros"]["sign"]
+    start_sign_map = {
+        "spirit": spirit_start_sign,
+        "fortune": fortune_sign,
+        "eros": eros_start_sign,
     }
+    payload: dict[str, Any] = {
+        "calculation_basis": _zr_calculation_basis(fortune_sign),
+    }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    for lot_name in selected_lots:
+        lot_key = lot_key_map[lot_name]
+        payload[lot_name] = build_zodiacal_releasing_for_lot(
+            lot_key,
+            resolved_lots[lot_key],
+            birth_utc=birth_utc,
+            analysis_utc=analysis_utc,
+            display_timezone=display_timezone,
+            start_sign=start_sign_map[lot_name],
+            fortune_sign=fortune_sign,
+            include_full_timelines=include_full_timelines,
+            window_start=window_start,
+            window_end=window_end,
+            max_level=max_level,
+        )
+    return payload

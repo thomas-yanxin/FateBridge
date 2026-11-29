@@ -30,7 +30,6 @@ from fatebridge.core.liuyao.strength import (
     month_strength,
     xunkong,
 )
-from fatebridge.utils.civil_clock import LOCAL_INTERVAL_METHOD_ID as METHOD_ID
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import NominalClockLabel, UTCCalendar, ZonedCalendar
 from fatebridge.utils.errors import ParameterError
@@ -164,7 +163,7 @@ def resolve_focus(
             )
         return {
             "status": "not_requested",
-            "selected": None,
+            "selected": {},
             "candidates": [],
             "roles": [],
         }
@@ -201,7 +200,7 @@ def resolve_focus(
         "day": day_month[1:],
         "hidden": concealed,
     }
-    selected = None
+    selected: dict[str, Any] = {}
     if focus_line is not None:
         location = focus_kind or "visible"
         matching = [r for r in pool[location] if r["position"] == focus_line]
@@ -228,7 +227,7 @@ def resolve_focus(
         status = f"explicit_{focus_kind}"
     else:
         status = "unresolved"
-    if selected is not None:
+    if selected:
         if focus_kinship is not None and selected["liuqin"] != focus_kinship:
             raise ParameterError(
                 "所选用爻的六亲与focus_kinship不一致",
@@ -245,9 +244,9 @@ def resolve_focus(
     matching_changed = [r for r in changed if r["liuqin"] == focus_kinship]
     if focus_kind is not None:
         candidates = [r for r in pool[focus_kind] if r["liuqin"] == focus_kinship]
-        if selected is None and len(candidates) == 1:
+        if not selected and len(candidates) == 1:
             selected, status = candidates[0], f"unique_{focus_kind}_candidate"
-        elif selected is None:
+        elif not selected:
             status = (
                 f"multiple_{focus_kind}_candidates"
                 if candidates
@@ -255,9 +254,9 @@ def resolve_focus(
             )
     elif matching_visible:
         candidates = [*matching_visible, *matching_changed]
-        if selected is None and len(candidates) == 1:
+        if not selected and len(candidates) == 1:
             selected, status = matching_visible[0], "unique_visible_candidate"
-        elif selected is None:
+        elif not selected:
             status = (
                 "multiple_visible_and_changed_candidates"
                 if matching_changed
@@ -331,7 +330,7 @@ def timing_candidates(
             "windows": [],
             "granularity": "sexagenary_day",
         }
-    if selected is None or line is None:
+    if not selected or line is None:
         return {
             "status": "requires_unambiguous_visible_focus",
             "windows": [],

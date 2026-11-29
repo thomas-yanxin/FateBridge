@@ -17,7 +17,6 @@ from fatebridge.core.contracts.numerology import (
     CanpingSeries,
     CanpingTiming,
 )
-from fatebridge.core.numerology import solar
 from fatebridge.core.numerology.canping_result import build_canping_result
 from fatebridge.core.numerology.solar import (
     projection_boundary,

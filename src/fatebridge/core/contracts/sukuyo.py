@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pydantic import JsonValue
-
 from fatebridge.core.contracts.astro import GuolaoBoundary, GuolaoMansion, LocalChart
 from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
 from fatebridge.core.contracts.common import AnalysisContext, Object
@@ -791,7 +789,7 @@ class SuzhanOutput(ProjectedOutput):
     chart: LocalChart | None = None
     params: Object | None = None
     sukuyo: SukuyoDay | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     validation: Object | None = None
 
 

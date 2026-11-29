@@ -17,7 +17,7 @@ from fatebridge.core.almanac import (
     is_calculated_solar_term,
 )
 from fatebridge.core.astro import time_scales, utc_policy
-from fatebridge.core.bazi.calendar import BaZiCalendar, get_bazi_year
+from fatebridge.core.bazi.calendar import get_bazi_year
 from fatebridge.core.ephemeris_runtime import ephemeris_call
 from fatebridge.core.metaphysics.common import (
     YUE_JIANG_NAMES,

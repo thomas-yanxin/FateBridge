@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from fractions import Fraction
 from typing import Annotated
@@ -18,17 +18,13 @@ from fatebridge.core.fengshui.calendar import (
     year_context,
 )
 from fatebridge.core.fengshui.models import (
-    AnnualRequest,
     AssessRequest,
     BazhaiRequest,
-    CityGateRequest,
-    EnvironmentFeature,
     GeomagneticReference,
     House,
     HousePeriod,
     JinsuoRequest,
     MingguaRequest,
-    MonthlyRequest,
     Placement,
     XuankongRequest,
 )
@@ -157,8 +153,8 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
     assert "daily_stars" in out["layers"]["monthly_stars"]
     assert "hourly_stars" in out["layers"]["monthly_stars"]
     overlay = out["palace_overlay"]
-    assert set(overlay) == {"C", "NW", "W", "NE", "S", "N", "SW", "E", "SE"}
-    assert set(overlay["C"]) >= {
+    assert set(overlay) == {"c", "nw", "w", "ne", "s", "n", "sw", "e", "se"}
+    assert set(overlay["c"]) >= {
         "natal_period_star",
         "natal_mountain_star",
         "natal_facing_star",
@@ -180,12 +176,12 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     h_deg = House(facing_degrees=180)
     assert h_deg.north_reference == "magnetic"
     assert House(facing_degrees=180, north_reference="true").north_reference == "true"
-    h_mtn = House(facing_mountain="午")
-    assert h_mtn.facing_mountain == "午"
+    h_mtn = House(facing_mountain="wu")
+    assert h_mtn.facing_mountain == "wu"
     with pytest.raises(ValidationError):
-        House(facing_degrees=180, facing_mountain="午")
+        House(facing_degrees=180, facing_mountain="wu")
     with pytest.raises(ValidationError):
-        House(facing_mountain="午", sitting_trigram="离")
+        House(facing_mountain="wu", sitting_trigram="li")
 
     # Placement auto-assigns object_id in BazhaiRequest and auto-populates facing_role
     p = Placement(purpose="bed", facing_direction="E")
@@ -197,7 +193,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
 
     bz = BazhaiRequest.model_validate(
         {
-            "house": {"facing_mountain": "午"},
+            "house": {"facing_mountain": "wu"},
             "occupants": [{"birth_year": 1990, "gender": "male"}],
             "placements": [
                 {"purpose": "bed", "location_direction": "N", "facing_direction": "E"}

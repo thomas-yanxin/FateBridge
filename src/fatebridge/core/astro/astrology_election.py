@@ -24,8 +24,6 @@ from fatebridge.core.astro.geometry import (
 )
 from fatebridge.core.astro.horary_events import native_planetary_events
 from fatebridge.core.astro.horary_motion import native_lunar_contacts
-
-_ORIG_NATIVE_PLANETARY_EVENTS = native_planetary_events
 from fatebridge.core.astro.western_points import (
     planet_label,
     point_absolute_position,
@@ -33,6 +31,8 @@ from fatebridge.core.astro.western_points import (
 )
 from fatebridge.core.classical_western import combustion_state
 from fatebridge.core.planetary_event_order import ordered_contact
+
+_ORIG_NATIVE_PLANETARY_EVENTS = native_planetary_events
 
 BENEFICS = ("Venus", "Jupiter")
 MALEFICS = ("Mars", "Saturn")
@@ -308,7 +308,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
         "planetary_hour_match": planetary_hour_match,
         "factors": factors,
         "unresolved_factors": unresolved,
-        "marriage_significators": None,
+        "marriage_significators": {},
     }
     if topic_id == "marriage":
         house_code = getattr(subject, "houses_system_identifier", None)

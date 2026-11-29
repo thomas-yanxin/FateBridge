@@ -30,7 +30,7 @@
 
 - **定运输入（`period`）**：须含 `basis`（`construction_completion` \| `first_occupancy` \| `confirmed_major_renovation` \| `expert_confirmed`）、非空白 `evidence`，以及 `period_number`（1–9）、`effective_event_year`（1800–2199）或含时区 `event_at`（1801–2199）三者之一。`expert_confirmed` 须显式传入 `period_number`；`confirmed_major_renovation` 须显式确认 `qualifies_for_period_reset=true`（算法本身不鉴定建筑大修资格）。粉刷装修或查询年份跨入新运不会自动改写宅盘。
 - **交节与换运边界**：`1864` 年为一运锚点，每运 20 年、九运 180 年循环（2024–2043 为九运）。事件时刻按立春交节；落在跨运年份立春 5 秒保护区内时，`period_context.resolution_status="requires_confirmation"` 并保留 `candidate_period_intervals`，若两候选年同属一运则仍可定运并保留年份待确认注记。
-- **磁北与不确定度**：`house` 传入 `facing_degrees` 时必须 `north_reference="magnetic"`（真北输入直接校验拒绝）；`bearing_uncertainty_degrees` 限 `0°–7.5°`，按精确有理数闭区间分段枚举并按 `(mountain, chart_mode)` 去重，保留 `bearing_support.regions` 与 `mode_reasons`。多候选时 `chart=null`、`status="partial"`。
+- **磁北与不确定度**：`house` 传入 `facing_degrees` 时必须 `north_reference="magnetic"`（真北输入直接校验拒绝）；`bearing_uncertainty_degrees` 限 `0°–7.5°`，按精确有理数闭区间分段枚举并按 `(mountain, chart_mode)` 去重，保留 `bearing_support.regions` 与 `mode_reasons`。多候选时 `chart={}`、`status="partial"`。
 
 ### 2.3 下卦、兼向替星与五黄规则
 

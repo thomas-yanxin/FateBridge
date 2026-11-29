@@ -18,6 +18,7 @@ from fatebridge.core.metaphysics.liureng import (
     apply_year_fate_emptiness,
     build_liureng_board,
     build_liureng_runyear,
+    build_liureng_runyear_timeline,
     build_year_fate,
 )
 from fatebridge.core.metaphysics.ren_calendar import (
@@ -42,6 +43,7 @@ from fatebridge.core.metaphysics.taiyi import (
     civil_clock_resolution,
 )
 from fatebridge.core.qimen import build_qimen_with_options
+from fatebridge.core.requests.base import BRANCH_TO_ZH, EarthlyBranch
 from fatebridge.services.birth_context import build_unknown_hour_coverage
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import format_utc_offset
@@ -148,6 +150,8 @@ def calculate_liureng_runyear(
     shehai_method: ShehaiMethod = "depth_first",
     harm_include_terminal: bool = False,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     # 大六壬行年以「分析时刻」起课，不依赖出生四柱；
     # 出生民用时刻用于先后核对与出生农历年，不构建出生四柱。
@@ -229,6 +233,14 @@ def calculate_liureng_runyear(
         birth_lunar_year=birth_lunar_year,
         runyear_ganzhi=runyear["ganzhi"],
         runyear_reason=runyear.get("reason"),
+    )
+    runyear["annual_timeline"] = build_liureng_runyear_timeline(
+        liureng,
+        gender=person.gender or "未知",
+        birth_lunar_year=birth_lunar_year,
+        day_ganzhi="".join(seed.pillars["day"]),
+        window_start=window_start,
+        window_end=window_end,
     )
     add_year_fate_membership(liureng, runyear["year_fate"])
     apply_year_fate_emptiness(
@@ -381,8 +393,8 @@ def calculate_jinkou_analysis(
     analysis_longitude: float | None = None,
     analysis_latitude: float | None = None,
     gender: str = "未知",
-    di_fen: str | None = None,
-    natal_branch: str | None = None,
+    di_fen: EarthlyBranch | None = None,
+    natal_branch: EarthlyBranch | None = None,
     birth_year_ganzhi: str | None = None,
     year_fate_age: int | None = None,
     use_true_solar_time: bool = True,
@@ -395,6 +407,14 @@ def calculate_jinkou_analysis(
     birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     del guiren_profile
+    if di_fen is not None and di_fen not in BRANCH_TO_ZH:
+        raise ValueError(f"di_fen 须为英文地支枚举 (zi..hai)，收到: {di_fen!r}")
+    if natal_branch is not None and natal_branch not in BRANCH_TO_ZH:
+        raise ValueError(
+            f"natal_branch 须为英文地支枚举 (zi..hai)，收到: {natal_branch!r}"
+        )
+    di_fen_zh = BRANCH_TO_ZH[di_fen] if di_fen is not None else None
+    natal_branch_zh = BRANCH_TO_ZH[natal_branch] if natal_branch is not None else None
     derivation: dict[str, Any] | None = None
     if birth_date is not None:
         derivation = derive_birth_year_fate_from_date(
@@ -408,14 +428,17 @@ def calculate_jinkou_analysis(
             and birth_year_ganzhi != derivation["birth_year_ganzhi"]
         ):
             raise ValueError("birth_year_ganzhi 与按 birth_date 换算的出生年干支冲突")
-        if natal_branch is not None and natal_branch != derivation["natal_branch"]:
+        if (
+            natal_branch_zh is not None
+            and natal_branch_zh != derivation["natal_branch"]
+        ):
             raise ValueError("natal_branch 与按 birth_date 换算的本命年支冲突")
         if year_fate_age is not None and year_fate_age != derivation["year_fate_age"]:
             raise ValueError("year_fate_age 与按 birth_date 换算的行年岁序冲突")
         birth_year_ganzhi = birth_year_ganzhi or derivation["birth_year_ganzhi"]
         if year_fate_age is None:
             year_fate_age = derivation["year_fate_age"]
-    natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch, year_fate_age)
+    natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch_zh, year_fate_age)
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -438,11 +461,11 @@ def calculate_jinkou_analysis(
         seed,
         None,
         gender=gender,
-        di_fen=di_fen,
+        di_fen=di_fen_zh,
         natal_branch=natal,
         natal_branch_source=(
             "explicit_natal_branch"
-            if natal_branch is not None
+            if natal_branch_zh is not None
             else "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else None
         ),
         is_diurnal_override=is_diurnal,
@@ -454,7 +477,7 @@ def calculate_jinkou_analysis(
         seed,
         None,
         birth_year_ganzhi=birth_year_ganzhi,
-        natal_branch=natal_branch,
+        natal_branch=natal_branch_zh,
         gender=gender,
         is_diurnal=is_diurnal,
         diurnal_mode=diurnal_mode,
@@ -467,7 +490,7 @@ def calculate_jinkou_analysis(
         birth_year_ganzhi=birth_year_ganzhi,
         age=year_fate_age,
         gender=gender,
-        natal_branch=natal_branch,
+        natal_branch=natal_branch_zh,
         is_diurnal=is_diurnal,
         diurnal_mode=diurnal_mode,
         month_general_mode=month_general_mode,

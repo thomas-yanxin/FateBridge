@@ -29,14 +29,28 @@ from fatebridge.core.consultation_policy import POLICY_ID, restricted_intent_pat
 from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
+    SLUG_TO_MOUNTAIN,
+    TRIGRAM_TO_ZH,
+    ZH_TO_TRIGRAM,
     sitting_from_mountain,
     sitting_support,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
+from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.timezones import parse_timezone_name
 
 Direction = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-Trigram = Literal["坎", "艮", "震", "巽", "离", "坤", "兑", "乾"]
+_LOWER_TO_UPPER_DIR: dict[str, Direction] = {
+    "n": "N",
+    "ne": "NE",
+    "e": "E",
+    "se": "SE",
+    "s": "S",
+    "sw": "SW",
+    "w": "W",
+    "nw": "NW",
+}
+Trigram = Literal["kan", "gen", "zhen", "xun", "li", "kun", "dui", "qian"]
 NorthReference = Literal["magnetic", "true"]
 Basis = Literal["measured", "user_confirmed"]
 BazhaiRuleset = Literal["bazhai_sitting_v1"]
@@ -44,30 +58,30 @@ JinsuoRuleset = Literal["jinsuo_basic_fixed_v1"]
 AnnualRuleset = Literal["annual_zibai_lichun_v1"]
 Method = Literal["bazhai", "jinsuo", "annual_stars", "monthly_stars", "xuankong_natal"]
 Mountain = Literal[
-    "子",
-    "癸",
-    "丑",
-    "艮",
-    "寅",
-    "甲",
-    "卯",
-    "乙",
-    "辰",
-    "巽",
-    "巳",
-    "丙",
-    "午",
-    "丁",
-    "未",
-    "坤",
-    "申",
-    "庚",
-    "酉",
-    "辛",
-    "戌",
-    "乾",
-    "亥",
-    "壬",
+    "zi",
+    "gui",
+    "chou",
+    "gen",
+    "yin",
+    "jia",
+    "mao",
+    "yi",
+    "chen",
+    "xun",
+    "si",
+    "bing",
+    "wu",
+    "ding",
+    "wei",
+    "kun",
+    "shen",
+    "geng",
+    "you",
+    "xin",
+    "xu",
+    "qian",
+    "hai",
+    "ren",
 ]
 Year = int
 
@@ -380,23 +394,14 @@ class MingguaRequest(TimeInput):
         default=None, ge=1800, le=2199, description="已确认换年后的有效生年"
     )
     birth_at: datetime | None = Field(default=None, description="含时区的 ISO 出生时刻")
-    gender: Literal["male", "female", "男", "女"] | None = Field(
-        default=None,
-        description="传统男女起算法（male/female 或 男/女）；未知时返回两个候选",
+    gender: Literal["male", "female", "unknown"] = Field(
+        default="unknown",
+        description="传统男女起算法（male/female/unknown）；unknown 时标为 partial 并返回两个候选",
     )
     year_boundary: Literal["lichun", "january_1"] = Field(
         default="lichun", description="命卦换年约定"
     )
     ruleset_id: BazhaiRuleset = "bazhai_sitting_v1"
-
-    @field_validator("gender", mode="before")
-    @classmethod
-    def _normalize_minggua_gender(cls, value: object) -> object:
-        if value == "男":
-            return "male"
-        if value == "女":
-            return "female"
-        return value
 
     @model_validator(mode="after")
     def validate_birth(self) -> "MingguaRequest":
@@ -491,24 +496,31 @@ class House(FengshuiInput):
         return self
 
     def check_sitting_trigram(self, radius: float) -> None:
-        if self.facing_degrees is not None and self.sitting_trigram is not None:
+        sitting_zh = (
+            TRIGRAM_TO_ZH[self.sitting_trigram]
+            if self.sitting_trigram is not None
+            else None
+        )
+        if self.facing_degrees is not None and sitting_zh is not None:
             assert self.north_reference is not None
             supported = sitting_support(
                 self.facing_degrees, radius, self.north_reference
             )
-            if self.sitting_trigram not in {c["sitting_trigram"] for c in supported}:
+            if sitting_zh not in {c["sitting_trigram"] for c in supported}:
                 raise PydanticCustomError(
                     "sitting_trigram_mismatch",
                     "宅向推导的坐山与 sitting_trigram 不一致",
                     {"path": "sitting_trigram"},
                 )
-        if self.facing_mountain is not None and self.sitting_trigram is not None:
-            derived = sitting_from_mountain(self.facing_mountain)["trigram"]
-            if self.sitting_trigram != derived:
+        if self.facing_mountain is not None and sitting_zh is not None:
+            derived = sitting_from_mountain(SLUG_TO_MOUNTAIN[self.facing_mountain])[
+                "trigram"
+            ]
+            if sitting_zh != derived:
                 raise PydanticCustomError(
                     "sitting_trigram_mismatch",
                     "facing_mountain 推导的坐山与 sitting_trigram 不一致",
-                    {"path": "sitting_trigram", "expected": derived},
+                    {"path": "sitting_trigram", "expected": ZH_TO_TRIGRAM[derived]},
                 )
 
 
@@ -721,19 +733,20 @@ class EnvironmentFeature(FengshuiInput):
                 {"path": "direction"},
             )
         if self.mountain is not None:
-            m_dir = MOUNTAIN_BY_NAME[self.mountain]["direction"]
-            if self.direction is not None and self.direction != m_dir:
+            m_dir = MOUNTAIN_BY_NAME[SLUG_TO_MOUNTAIN[self.mountain]]["direction"]
+            m_dir_upper = _LOWER_TO_UPPER_DIR[m_dir]
+            if self.direction is not None and self.direction.lower() != m_dir:
                 raise PydanticCustomError(
                     "direction_mountain_mismatch",
                     "mountain {mountain} 属 {expected} 宫，与 direction={actual} 冲突",
                     {
                         "path": "direction",
                         "mountain": self.mountain,
-                        "expected": m_dir,
+                        "expected": m_dir_upper,
                         "actual": self.direction,
                     },
                 )
-            self.direction = m_dir
+            self.direction = m_dir_upper
         return self
 
 
@@ -765,7 +778,56 @@ class JinsuoRequest(FengshuiInput):
         return self
 
 
-class AnnualRequest(TimeInput):
+class _FengshuiWindowInput(TimeInput):
+    window_start: str | None = Field(
+        default=None,
+        description="Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+    )
+    window_end: str | None = Field(
+        default=None,
+        description="Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+    )
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _validate_window_bound_syntax(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间字符串",
+            )
+        text = value.strip()
+        if not text:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界不能为空字符串；不需要过滤请省略或传 null",
+            )
+        try:
+            parse_window_bound(text)
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                str(exc),
+            ) from None
+        return text
+
+    @model_validator(mode="after")
+    def _validate_window_order(self) -> "_FengshuiWindowInput":
+        if self.window_start is not None and self.window_end is not None:
+            if parse_window_bound(self.window_start, is_end=False) > parse_window_bound(
+                self.window_end, is_end=True
+            ):
+                raise PydanticCustomError(
+                    "invalid_time_window",
+                    "window_start 不能晚于 window_end",
+                    {"path": "window_end"},
+                )
+        return self
+
+
+class AnnualRequest(_FengshuiWindowInput):
     effective_year: Year | None = Field(default=None, ge=1800, le=2199)
     query_at: datetime | None = None
     ruleset_id: AnnualRuleset = "annual_zibai_lichun_v1"
@@ -791,10 +853,35 @@ class AnnualRequest(TimeInput):
                     "query_at 支持 1801–2199 年",
                     {"path": "query_at"},
                 )
+        if self.effective_year is None and self.query_at is None:
+            if (self.window_start is None) != (self.window_end is None):
+                missing_bound = (
+                    "window_end" if self.window_start is not None else "window_start"
+                )
+                raise PydanticCustomError(
+                    "incomplete_time_window",
+                    "流年范围扫描须同时提供 window_start 和 window_end",
+                    {"path": missing_bound},
+                )
+            if self.window_start is not None and self.window_end is not None:
+                ws = parse_window_bound(self.window_start, is_end=False)
+                we = parse_window_bound(self.window_end, is_end=True)
+                if we.year < 1800 or ws.year > 2199:
+                    raise PydanticCustomError(
+                        "time_window_out_of_range",
+                        "流年范围扫描支持 1800–2199 年",
+                        {"path": "window_start"},
+                    )
+                if we.year - ws.year > 50:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "流年范围扫描窗口跨度不能超过 50 年",
+                        {"path": "window_end"},
+                    )
         return self
 
 
-class MonthlyRequest(TimeInput):
+class MonthlyRequest(_FengshuiWindowInput):
     query_at: datetime | None = Field(
         default=None, description="含时区的查询时刻；按十二节换月、同时计算日/时紫白"
     )
@@ -842,6 +929,32 @@ class MonthlyRequest(TimeInput):
                     "query_at支持1801–2199年",
                     {"path": "query_at"},
                 )
+        if self.query_at is None and self.effective_solar_year is None:
+            if (self.window_start is None) != (self.window_end is None):
+                missing_bound = (
+                    "window_end" if self.window_start is not None else "window_start"
+                )
+                raise PydanticCustomError(
+                    "incomplete_time_window",
+                    "流月范围扫描须同时提供 window_start 和 window_end",
+                    {"path": missing_bound},
+                )
+            if self.window_start is not None and self.window_end is not None:
+                ws = parse_window_bound(self.window_start, is_end=False)
+                we = parse_window_bound(self.window_end, is_end=True)
+                if we.year < 1800 or ws.year > 2199:
+                    raise PydanticCustomError(
+                        "time_window_out_of_range",
+                        "流月范围扫描支持 1800–2199 年",
+                        {"path": "window_start"},
+                    )
+                span_months = (we.year - ws.year) * 12 + (we.month - ws.month) + 1
+                if span_months > 36:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "流月范围扫描窗口跨度不能超过 36 个月",
+                        {"path": "window_end"},
+                    )
         return self
 
 

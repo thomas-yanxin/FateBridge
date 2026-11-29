@@ -14,6 +14,11 @@ from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.fengshui.calendar import lichun_resolution, year_context
 from fatebridge.core.fengshui.directions import (
+    ELEMENT_TO_EN,
+    EN_ELEMENT_CONTROLS,
+    EN_ELEMENT_GENERATES,
+    SLUG_TO_MOUNTAIN,
+    TRIGRAM_TO_ZH,
     FacingBandResult,
     MountainEntry,
     classify_facing_band,
@@ -31,14 +36,13 @@ from fatebridge.core.fengshui.models import (
     XuankongInterpretationRequest,
     XuankongRequest,
 )
-from fatebridge.core.hexagram_relations import ELEMENT_CONTROLS, ELEMENT_GENERATES
 from fatebridge.utils.timezones import parse_timezone_name
 
-_OUTER_DIRECTIONS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+_OUTER_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
 _OPPOSITE = {d: _OUTER_DIRECTIONS[(i + 4) % 8] for i, d in enumerate(_OUTER_DIRECTIONS)}
 _PARENTAL_GROUPS = ((1, 4, 7), (2, 5, 8), (3, 6, 9))
-_LI_TRINE = ("S", "E", "NW")
-_KAN_TRINE = ("N", "SE", "W")
+_LI_TRINE = ("s", "e", "nw")
+_KAN_TRINE = ("n", "se", "w")
 _CONSECUTIVE_TRIPLES = frozenset(
     frozenset((wrap9(a), wrap9(a + 1), wrap9(a + 2))) for a in range(1, 10)
 )
@@ -234,7 +238,7 @@ class OppositeComparison(TypedDict):
 class TrineRobbery(TypedDict):
     directions: list[str]
     palace_triples: dict[str, list[int]]
-    matched_group: list[int] | None
+    matched_group: list[int]
     roles_span_group: bool
     matched: bool
 
@@ -552,16 +556,34 @@ class NatalInterpretationResult(TypedDict):
 class XuankongNatalResult(TypedDict):
     status: Literal["partial", "complete"]
     subject_id: str
-    period_context: PeriodContext | None
+    period_context: PeriodContext | dict[str, object]
     orientation_context: dict[str, object]
-    chart: XuankongChart | None
+    chart: XuankongChart | dict[str, object]
     candidates: list[XuankongChart]
     missing_inputs: list[str]
     city_gate_analysis: NotRequired[CityGateAnalysis]
     interpretation: NotRequired[NatalInterpretationResult]
 
 
-_XUANKONG_BUNDLE_ADAPTER = TypeAdapter(XuankongBundle)
+class _RawMountainEntry(TypedDict):
+    name: str
+    center_degrees: int
+    direction: str
+    yuan: str
+    polarity: str
+
+
+class _RawXuankongBundle(TypedDict):
+    bundle_version: str
+    ruleset: XuankongRuleset
+    mountains: list[_RawMountainEntry]
+    star_home_mountains: dict[str, dict[str, str]]
+    replacement_stars: dict[str, int]
+    central_half_width_degrees: float
+    replacement_catalog: dict[str, ReplacementCatalogEntry]
+
+
+_XUANKONG_BUNDLE_ADAPTER = TypeAdapter(_RawXuankongBundle)
 _CITY_GATE_BUNDLE_ADAPTER = TypeAdapter(CityGateBundle)
 _INTERP_BUNDLE_ADAPTER = TypeAdapter(InterpBundle)
 _LINGZHENG_BUNDLE_ADAPTER = TypeAdapter(LingzhengBundle)
@@ -573,7 +595,30 @@ _HOST_GUEST_BUNDLE_ADAPTER = TypeAdapter(HostGuestBundle)
 @lru_cache(maxsize=1)
 def _bundle() -> XuankongBundle:
     path = Path(__file__).parents[2] / "data" / "fengshui" / "xuankong-v1.json"
-    bundle = _XUANKONG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _XUANKONG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    _dir_map: dict[str, Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]] = {
+        "n": "n",
+        "ne": "ne",
+        "e": "e",
+        "se": "se",
+        "s": "s",
+        "sw": "sw",
+        "w": "w",
+        "nw": "nw",
+    }
+    bundle: XuankongBundle = {
+        **raw,
+        "mountains": [
+            {
+                "name": m["name"],
+                "center_degrees": m["center_degrees"],
+                "direction": _dir_map[m["direction"].lower()],
+                "yuan": m["yuan"],
+                "polarity": m["polarity"],
+            }
+            for m in raw["mountains"]
+        ],
+    }
     validate_replacement_catalog(bundle)
     return bundle
 
@@ -589,13 +634,28 @@ def _interp_bundle() -> InterpBundle:
     path = (
         Path(__file__).parents[2] / "data" / "fengshui" / "natal-interpretation-v1.json"
     )
-    return _INTERP_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _INTERP_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return {
+        **raw,
+        "star_elements": {k: ELEMENT_TO_EN[v] for k, v in raw["star_elements"].items()},
+    }
 
 
 @lru_cache(maxsize=1)
 def _lingzheng_bundle() -> LingzhengBundle:
     path = Path(__file__).parents[2] / "data" / "fengshui" / "fixed-lingzheng-v1.json"
-    return _LINGZHENG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _LINGZHENG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return {
+        **raw,
+        "five_period_hosting": {
+            k: {
+                **v,
+                "zheng_direction": v["zheng_direction"].lower(),
+                "ling_direction": v["ling_direction"].lower(),
+            }
+            for k, v in raw["five_period_hosting"].items()
+        },
+    }
 
 
 @lru_cache(maxsize=1)
@@ -609,13 +669,26 @@ def _geometry_bundle() -> MutualGeometryBundle:
     path = (
         Path(__file__).parents[2] / "data" / "fengshui" / "wang-mutual-geometry-v1.json"
     )
-    return _GEOMETRY_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _GEOMETRY_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return {
+        **raw,
+        "earlier_heaven": {k.lower(): v for k, v in raw["earlier_heaven"].items()},
+        "later_heaven": {k.lower(): v for k, v in raw["later_heaven"].items()},
+    }
 
 
 @lru_cache(maxsize=1)
 def _host_guest_bundle() -> HostGuestBundle:
     path = Path(__file__).parents[2] / "data" / "fengshui" / "host-guest-v1.json"
-    return _HOST_GUEST_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _HOST_GUEST_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return {
+        **raw,
+        "star_elements": {k: ELEMENT_TO_EN[v] for k, v in raw["star_elements"].items()},
+        "fixed_earth_numbers": {
+            k.lower(): v for k, v in raw["fixed_earth_numbers"].items()
+        },
+        "sector_mountains": {k.lower(): v for k, v in raw["sector_mountains"].items()},
+    }
 
 
 def validate_replacement_catalog(bundle: XuankongBundle) -> None:
@@ -898,7 +971,7 @@ def _opposite_comparison(chart: ChartMatrixInput) -> OppositeComparison:
         opp = _OPPOSITE[d]
         if chart["mountain_chart"][d] + chart["facing_chart"][opp] == 10:
             sum_to_ten_dirs.append(d)
-    cm, cf = chart["mountain_chart"]["C"], chart["facing_chart"]["C"]
+    cm, cf = chart["mountain_chart"]["c"], chart["facing_chart"]["c"]
     return {
         "sum_to_ten_directions": sum_to_ten_dirs,
         "all_eight_sum_to_ten": len(sum_to_ten_dirs) == 8,
@@ -932,7 +1005,7 @@ def _trine_robbery(
     return {
         "directions": list(directions),
         "palace_triples": {d: triples[d] for d in directions},
-        "matched_group": same_group,
+        "matched_group": same_group if same_group is not None else [],
         "roles_span_group": roles_span,
         "matched": same_group is not None and roles_span,
     }
@@ -941,7 +1014,7 @@ def _trine_robbery(
 def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
     directions_map = raw_rule_data("directions")
     ground = {d: p["palace_number"] for d, p in directions_map.items()}
-    ground["C"] = 5
+    ground["c"] = 5
     flight_path = chart["flight_path"]
 
     triples = {
@@ -975,7 +1048,7 @@ def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
         ground_roles[role] = {
             "same_ground_directions": [d for d in flight_path if vals[d] == ground[d]],
             "opposite_ground_directions": [
-                d for d in flight_path if d != "C" and vals[d] == 10 - ground[d]
+                d for d in flight_path if d != "c" and vals[d] == 10 - ground[d]
             ],
             "whole_ground_repeat": all(vals[d] == ground[d] for d in flight_path),
             "whole_ground_reverse": all(vals[d] == 10 - ground[d] for d in flight_path),
@@ -1045,7 +1118,7 @@ def natal_structure(
         natal_period,
     )
     ruqiu = _lingxing_ruqiu(
-        chart["mountain_chart"]["C"], chart["facing_chart"]["C"], natal_period
+        chart["mountain_chart"]["c"], chart["facing_chart"]["c"], natal_period
     )
     if eval_period != natal_period:
         eval_distribution = _period_distribution(
@@ -1056,7 +1129,7 @@ def natal_structure(
             eval_period,
         )
         eval_ruqiu = _lingxing_ruqiu(
-            chart["mountain_chart"]["C"], chart["facing_chart"]["C"], eval_period
+            chart["mountain_chart"]["c"], chart["facing_chart"]["c"], eval_period
         )
     else:
         eval_distribution = distribution
@@ -1221,7 +1294,7 @@ def analyze_city_gate(
             "candidates": [],
             "missing_inputs": ["city_gate.reference_period_number"],
             "unmatched_observations": [
-                {"mountain": o.mountain, "evidence": o.evidence}
+                {"mountain": SLUG_TO_MOUNTAIN[o.mountain], "evidence": o.evidence}
                 for o in config.observations
             ],
         }
@@ -1232,7 +1305,7 @@ def analyze_city_gate(
     by_name = {m["name"]: m for m in mountains}
     base = {d: wrap9(period + i) for i, d in enumerate(path)}
     observations: dict[str, CityGateObservation] = {
-        o.mountain: o for o in config.observations
+        SLUG_TO_MOUNTAIN[o.mountain]: o for o in config.observations
     }
     ambiguous = len(orientations) > 1
     candidates: list[CityGateCandidate] = []
@@ -1415,18 +1488,22 @@ def _classify_timeliness(number: int, current: int | None) -> TimelinessClassifi
     }
 
 
+def _natal_charts(natal: XuankongNatalResult) -> list[XuankongChart]:
+    natal_chart = natal["chart"]
+    if isinstance(natal_chart, Mapping) and "palaces" in natal_chart:
+        return [natal_chart]  # type: ignore[list-item]
+    return natal["candidates"]
+
+
 def _analyze_fixed_lingzheng(
     config: FixedLingzhengRequest, current: int | None, natal: XuankongNatalResult
 ) -> FixedLingzhengAnalysis:
     directions = raw_rule_data("directions")
     by_number = {p["palace_number"]: d for d, p in directions.items()}
     observations: dict[str, LingzhengObservation] = {
-        o.direction: o for o in config.observations
+        o.direction.lower(): o for o in config.observations
     }
-    natal_chart = natal["chart"]
-    charts: list[XuankongChart] = (
-        [natal_chart] if natal_chart is not None else natal["candidates"]
-    )
+    charts = _natal_charts(natal)
     variants: list[LingzhengVariant] = []
     missing: list[str] = []
     if not charts:
@@ -1552,11 +1629,11 @@ def _host_guest_relation(
     h, g = elements[str(host_num)], elements[str(guest_num)]
     if h == g:
         op = "same_element"
-    elif ELEMENT_GENERATES[g] == h:
+    elif EN_ELEMENT_GENERATES[g] == h:
         op = "guest_generates_host"
-    elif ELEMENT_CONTROLS[g] == h:
+    elif EN_ELEMENT_CONTROLS[g] == h:
         op = "guest_controls_host"
-    elif ELEMENT_GENERATES[h] == g:
+    elif EN_ELEMENT_GENERATES[h] == g:
         op = "host_generates_guest"
     else:
         op = "host_controls_guest"
@@ -1567,10 +1644,7 @@ def _analyze_host_guest(natal: XuankongNatalResult) -> HostGuestAnalysis:
     data = _host_guest_bundle()
     elements = data["star_elements"]
     earth = data["fixed_earth_numbers"]
-    natal_chart = natal["chart"]
-    charts: list[XuankongChart] = (
-        [natal_chart] if natal_chart is not None else natal["candidates"]
-    )
+    charts = _natal_charts(natal)
     candidates: list[HostGuestCandidate] = []
     for chart in charts:
         axes: dict[str, HostGuestAxisAnalysis] = {}
@@ -1637,11 +1711,11 @@ def _analyze_host_guest(natal: XuankongNatalResult) -> HostGuestAnalysis:
 def _ordered_relationship(mountain: str, facing: str) -> str:
     if mountain == facing:
         return "same_element"
-    if ELEMENT_GENERATES[mountain] == facing:
+    if EN_ELEMENT_GENERATES[mountain] == facing:
         return "mountain_generates_facing"
-    if ELEMENT_GENERATES[facing] == mountain:
+    if EN_ELEMENT_GENERATES[facing] == mountain:
         return "facing_generates_mountain"
-    if ELEMENT_CONTROLS[mountain] == facing:
+    if EN_ELEMENT_CONTROLS[mountain] == facing:
         return "mountain_controls_facing"
     return "facing_controls_mountain"
 
@@ -1654,12 +1728,9 @@ def analyze_natal_interpretation(
     current = config.current_period_number
     author_profile = config.timeliness_ruleset_id is not None
     observations: dict[str, ExternalFormObservation] = {
-        o.direction: o for o in config.external_forms
+        o.direction.lower(): o for o in config.external_forms
     }
-    natal_chart = natal["chart"]
-    charts: list[XuankongChart] = (
-        [natal_chart] if natal_chart is not None else natal["candidates"]
-    )
+    charts = _natal_charts(natal)
     ambiguous = len(charts) > 1
     missing: list[str] = []
     if current is None:
@@ -1687,7 +1758,7 @@ def analyze_natal_interpretation(
                 obs = observations.get(direction)
                 observed: bool | None = getattr(obs, field) if obs is not None else None
                 image = obs is not None and obs.observation_basis == "image_observed"
-                if direction == "C":
+                if direction == "c":
                     st = "not_applicable_center"
                 elif current is None:
                     st = "needs_current_period"
@@ -1766,7 +1837,8 @@ def analyze_natal_interpretation(
                 missing.append(f"placements.{placement.object_id}.location_direction")
                 continue
             role = "mountain" if placement.purpose == "bed" else "facing"
-            pal = palaces[placement.location_direction]
+            loc_dir = placement.location_direction.lower()
+            pal = palaces[loc_dir]
             ext_cond = pal["external_form_analysis"][
                 "mountain" if role == "mountain" else "water"
             ]
@@ -1779,7 +1851,7 @@ def analyze_natal_interpretation(
                 {
                     "object_id": placement.object_id,
                     "purpose": placement.purpose,
-                    "direction": placement.location_direction,
+                    "direction": loc_dir,
                     "selected_star_role": role,
                     "selected_star_number": selected_star_number,
                     "status": ext_cond["status"],
@@ -1810,7 +1882,7 @@ def analyze_natal_interpretation(
                 current,
             )
             cand_entry["eval_lingxing_ruqiu"] = _lingxing_ruqiu(
-                mountain_map["C"], facing_map["C"], current
+                mountain_map["c"], facing_map["c"], current
             )
         candidates.append(cand_entry)
 
@@ -1861,6 +1933,16 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         if house is not None and house.facing_degrees is not None
         else None
     )
+    confirmed_sitting_zh = (
+        TRIGRAM_TO_ZH[house.sitting_trigram]
+        if house is not None and house.sitting_trigram is not None
+        else None
+    )
+    facing_mountain_zh = (
+        SLUG_TO_MOUNTAIN[house.facing_mountain]
+        if house is not None and house.facing_mountain is not None
+        else None
+    )
     orientation_ctx: dict[str, object] = {
         "facing_degrees": (
             house.facing_degrees % 360
@@ -1869,20 +1951,20 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         ),
         "north_reference": house.north_reference if house else None,
         "uncertainty_degrees": req.effective_bearing_uncertainty,
-        "confirmed_sitting_trigram": house.sitting_trigram if house else None,
+        "confirmed_sitting_trigram": confirmed_sitting_zh,
         "facing_subband": band["facing_subband"] if band else None,
         "adjacent_mountain": band["adjacent_mountain"] if band else None,
         "kongwang": band["kongwang"] if band else None,
         "kongwang_seam_degrees": band["kongwang_seam_degrees"] if band else None,
     }
-    if house is not None and house.facing_mountain is not None:
-        orientation_ctx["facing_mountain"] = house.facing_mountain
+    if facing_mountain_zh is not None:
+        orientation_ctx["facing_mountain"] = facing_mountain_zh
     result: XuankongNatalResult = {
         "status": "partial",
         "subject_id": house.object_id if house is not None else "house",
-        "period_context": period,
+        "period_context": period if period is not None else {},
         "orientation_context": orientation_ctx,
-        "chart": None,
+        "chart": {},
         "candidates": [],
         "missing_inputs": missing,
     }
@@ -1897,9 +1979,9 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
                 index, _, _ = selector
                 facing, sitting = mountains[index], mountains[(index + 12) % 24]
                 if (
-                    house.sitting_trigram is not None
+                    confirmed_sitting_zh is not None
                     and directions_map[sitting["direction"]]["trigram"]
-                    != house.sitting_trigram
+                    != confirmed_sitting_zh
                 ):
                     continue
                 if index not in orientations:
@@ -1910,9 +1992,9 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
                         "bearing_regions": [],
                     }
                 orientations[index]["bearing_regions"].append(region)
-        elif house is not None and house.facing_mountain is not None:
+        elif facing_mountain_zh is not None:
             mountains = _bundle()["mountains"]
-            m_idx = [m["name"] for m in mountains].index(house.facing_mountain)
+            m_idx = [m["name"] for m in mountains].index(facing_mountain_zh)
             facing, sitting = mountains[m_idx], mountains[(m_idx + 12) % 24]
             orientations[m_idx] = {
                 "orientation_candidate_id": f"city-gate-facing:{facing['name']}",
@@ -1927,14 +2009,14 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         if (
             house is not None
             and house.facing_degrees is None
-            and house.facing_mountain is not None
+            and facing_mountain_zh is not None
             and period is not None
             and period["resolution_status"] == "resolved"
         ):
             period_num = period["number"]
             assert period_num is not None
             mountains = _bundle()["mountains"]
-            m_idx = [m["name"] for m in mountains].index(house.facing_mountain)
+            m_idx = [m["name"] for m in mountains].index(facing_mountain_zh)
             result["candidates"] = [
                 _chart(
                     period_num,
@@ -1968,13 +2050,13 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
             if selector[2] not in bearing_support["mode_reasons"]:
                 bearing_support["mode_reasons"].append(selector[2])
     candidates = list(supported.values())
-    if house.sitting_trigram is not None:
+    if confirmed_sitting_zh is not None:
         directions_map = raw_rule_data("directions")
         candidates = [
             c
             for c in candidates
             if directions_map[c["sitting"]["direction"]]["trigram"]
-            == house.sitting_trigram
+            == confirmed_sitting_zh
         ]
     if len(candidates) == 1:
         result["status"] = "complete"

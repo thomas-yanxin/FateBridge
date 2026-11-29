@@ -29,7 +29,6 @@ from fatebridge.core.liuyao.najia import (
     compute_shensha,
 )
 from fatebridge.core.liuyao.strength import (
-    SOURCES,
     build_fanfu_evidence,
     build_moving_focus_guidance,
     detect_sixyao_patterns,
@@ -88,8 +87,8 @@ def _hexagram_desc_payload(code: str) -> dict[str, Any]:
     return {
         "code": code,
         "name": detail.get("name"),
-        "卦辞": detail["classical"]["guaci"],
-        "象曰": detail["classical"]["daxiang"],
+        "guaci": detail["classical"]["guaci"],
+        "daxiang": detail["classical"]["daxiang"],
         "raw": detail,
     }
 
@@ -232,8 +231,8 @@ def build_sixyao_result(
     current_payload = _hexagram_desc_payload(current_code)
     changed_payload = _hexagram_desc_payload(changed_hexagram_binary_code)
     descriptions = {
-        current_code: current_payload,
-        changed_hexagram_binary_code: changed_payload,
+        "current": current_payload,
+        "changed": changed_payload,
     }
 
     day_ganzhi = context.get("nongli", {}).get("day_ganzhi") or ""

@@ -92,14 +92,14 @@ def _build_person(
     default_true_solar: bool = False,
 ) -> PersonInfo:
     person_arguments = {
-        "name": data.get(f"{prefix}name", "未提供"),
+        "name": data.get(f"{prefix}name") or "未提供",
         "birth_year": data.get(f"{prefix}birth_year"),
         "birth_month": data.get(f"{prefix}birth_month"),
         "birth_day": data.get(f"{prefix}birth_day"),
         "birth_hour": data.get(f"{prefix}birth_hour"),
         "birth_time_unknown": bool(data.get(f"{prefix}birth_time_unknown", False)),
-        "gender": data.get(f"{prefix}gender", "未知"),
-        "birth_place": data.get(f"{prefix}birth_place", "未提供"),
+        "gender": data.get(f"{prefix}gender") or "unknown",
+        "birth_place": data.get(f"{prefix}birth_place") or "未提供",
         "birth_timezone": data.get(f"{prefix}birth_timezone"),
         "birth_utc_offset": data.get(f"{prefix}birth_utc_offset"),
         "birth_longitude": data.get(f"{prefix}birth_longitude"),

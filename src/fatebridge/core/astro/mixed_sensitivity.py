@@ -138,7 +138,10 @@ def mixed_pair_sensitivity(
     all_values += [v for row in coordinates for v in row.values()]
     all_values += [v for v in arcs if v is not None]
     denominator = max(v.denominator for v in all_values)
-    ticks = lambda v: v.numerator * (denominator // v.denominator)
+
+    def ticks(v: Fraction) -> int:
+        return v.numerator * (denominator // v.denominator)
+
     n = {key: ticks(v) for key, v in nominal.items()}
     sampled = [{key: ticks(v) for key, v in row.items()} for row in coordinates]
     sampled_arcs = [ticks(v) if v is not None else None for v in arcs]
@@ -176,7 +179,10 @@ def mixed_pair_sensitivity(
                 for period in (90, 45):
                     turn = period * 2 * denominator
                     half = turn // 2
-                    residual = lambda v: (v + half) % turn - half
+
+                    def residual(v: int) -> int:
+                        return (v + half) % turn - half
+
                     nominal_hit = abs(residual(base + numerator * nominal_arc)) <= bound
                     present, unknown, backend_hits, known_orbs = [], [], [], []
                     evaluated = 0

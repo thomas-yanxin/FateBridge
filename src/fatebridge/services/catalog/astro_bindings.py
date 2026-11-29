@@ -45,7 +45,7 @@ def bind_relationship_chart(
     arguments: dict[str, ServiceInput] = request.model_dump()
 
     def party(prefix: str) -> dict[str, ServiceInput]:
-        return {
+        payload = {
             field: arguments[f"{prefix}_{field}"]
             for field in (
                 "name",
@@ -61,6 +61,9 @@ def bind_relationship_chart(
                 "use_true_solar_time",
             )
         }
+        if not payload["name"]:
+            payload["name"] = "内盘" if prefix == "inner" else "外盘"
+        return payload
 
     return BoundServiceCall(
         resolve_service(calculate_relative_chart_analysis),

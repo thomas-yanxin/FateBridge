@@ -17,8 +17,7 @@ from fatebridge.services.divination import (
 )
 from fatebridge.utils.civil_time import normalize_date_text as _normalize_date_text
 from fatebridge.utils.civil_time import normalize_time_text as _normalize_time_text
-from tests.fixtures.transports import mcp_payload
-from tests.support.transports import SPECS, business, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 
 def _expected_offline_engine() -> tuple[str, str]:
@@ -44,10 +43,10 @@ def _house_id_for_longitude(houses, longitude):
 
 def _local_golden_projection():
     tongshefa_result = calculate_tongshefa_analysis(
-        taiyin="巽",
-        taiyang="坤",
-        shaoyang="震",
-        shaoyin="震",
+        taiyin="xun",
+        taiyang="kun",
+        shaoyang="zhen",
+        shaoyin="zhen",
     )
     sixyao_result = calculate_sixyao_analysis(
         date="2028-04-06",
@@ -95,8 +94,8 @@ def _local_golden_projection():
 
     return {
         "tongshefa": {
-            "baseLeft": tongshefa_result["tongshefa"]["baseLeft"]["name"],
-            "baseRight": tongshefa_result["tongshefa"]["baseRight"]["name"],
+            "base_left": tongshefa_result["tongshefa"]["base_left"]["name"],
+            "base_right": tongshefa_result["tongshefa"]["base_right"]["name"],
             "main_relation": tongshefa_result["tongshefa"]["main_relation"],
             "summary": tongshefa_result["summary"],
         },
@@ -108,13 +107,13 @@ def _local_golden_projection():
             "changed_name": sixyao_result["changed_hexagram"]["name"],
         },
         "suzhan": {
-            "chartVariant": suzhan_result["params"]["chartVariant"],
-            "houseOrientation": suzhan_result["params"]["houseOrientation"],
+            "chart_variant": suzhan_result["params"]["chart_variant"],
+            "house_orientation": suzhan_result["params"]["house_orientation"],
             "house1": suzhan_result["chart"]["houses"][0],
-            "hasUranus": any(
+            "has_uranus": any(
                 item["id"] == "Uranus" for item in suzhan_result["chart"]["objects"]
             ),
-            "su28Count": sum(
+            "su28_count": sum(
                 1 for item in suzhan_result["chart"]["objects"] if "su28" in item
             ),
         },
@@ -122,8 +121,8 @@ def _local_golden_projection():
             "planet": otherbu_result["planet"],
             "sign": otherbu_result["sign"],
             "house": otherbu_result["house"],
-            "diceHouse1Longitude": otherbu_result["dice_chart"]["params"][
-                "diceHouse1Longitude"
+            "dice_house1_longitude": otherbu_result["dice_chart"]["params"][
+                "dice_house1_longitude"
             ],
             "sun": otherbu_sun,
         },
@@ -158,7 +157,8 @@ def test_calculate_gua_lookup_supports_hexagram_and_trigram_queries() -> None:
 
     assert hexagram_result["analysis_type"] == "卦象查询"
     assert hexagram_result["queries"] == ["111111"]
-    hexagram_entry = hexagram_result["results"]["111111"]
+    hexagram_entry = hexagram_result["results"][0]
+    assert hexagram_entry["matched_query"] == "111111"
     assert hexagram_entry["lookup_type"] == "hexagram"
     assert hexagram_entry["name"] == "乾为天"
     assert hexagram_entry["lines"] == [1] * 6
@@ -166,7 +166,8 @@ def test_calculate_gua_lookup_supports_hexagram_and_trigram_queries() -> None:
     assert hexagram_entry["classical"]["source_url"]
 
     assert trigram_result["queries"] == ["111"]
-    trigram_entry = trigram_result["results"]["111"]
+    trigram_entry = trigram_result["results"][0]
+    assert trigram_entry["matched_query"] == "111"
     assert trigram_entry["lookup_type"] == "trigram"
     assert trigram_entry["name"] == "乾"
     assert trigram_entry["lines"] == [1, 1, 1]
@@ -177,9 +178,9 @@ def test_calculate_gua_lookup_returns_batch_results() -> None:
     result = calculate_gua_lookup(queries=["111111", "111"])
 
     assert result["queries"] == ["111111", "111"]
-    assert result["results"]["111111"]["name"] == "乾为天"
-    assert result["results"]["111"]["name"] == "乾"
-    assert result["results"]["111111"]["classical"]["guaci"]
+    assert result["results"][0]["name"] == "乾为天"
+    assert result["results"][1]["name"] == "乾"
+    assert result["results"][0]["classical"]["guaci"]
 
 
 def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
@@ -227,21 +228,21 @@ def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
 
 def test_calculate_tongshefa_analysis_returns_expected_local_structure() -> None:
     result = calculate_tongshefa_analysis(
-        taiyin="巽",
-        taiyang="坤",
-        shaoyang="震",
-        shaoyin="震",
+        taiyin="xun",
+        taiyang="kun",
+        shaoyang="zhen",
+        shaoyin="zhen",
     )
 
     model = result["tongshefa"]
 
     assert result["analysis_type"] == "统摄法分析"
-    assert model["baseLeft"]["name"] == "风雷益"
-    assert model["baseRight"]["name"] == "地雷复"
-    assert model["mutualLeft"]["name"] == "山地剥"
-    assert model["mutualRight"]["name"] == "坤为地"
-    assert model["oppositeLeft"]["name"] == "雷风恒"
-    assert model["oppositeRight"]["name"] == "天风姤"
+    assert model["base_left"]["name"] == "风雷益"
+    assert model["base_right"]["name"] == "地雷复"
+    assert model["mutual_left"]["name"] == "山地剥"
+    assert model["mutual_right"]["name"] == "坤为地"
+    assert model["opposite_left"]["name"] == "雷风恒"
+    assert model["opposite_right"]["name"] == "天风姤"
     assert model["main_relation"] == "思克实"
 
 
@@ -436,8 +437,8 @@ def test_calculate_suzhan_analysis_returns_chart_and_snapshot() -> None:
 
     assert result["analysis_type"] == "宿占 / 宿盘"
     assert result["chart"]["ok"] is True
-    assert result["params"]["birthLatitude"] == 31.2167
-    assert result["params"]["birthLongitude"] == 121.4667
+    assert result["params"]["birth_latitude"] == 31.2167
+    assert result["params"]["birth_longitude"] == 121.4667
     assert len(result["chart"]["houses"]) == 12
     assert any(item["id"] == "Sun" for item in result["chart"]["objects"])
     assert any(item["id"] == "Pars Fortuna" for item in result["chart"]["objects"])
@@ -494,8 +495,8 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
     )
     assert local_sun["lon"] == source["longitude"]
     assert "su28" not in local_sun
-    assert local_chart["params"]["enginePrecision"] == expected_precision
-    assert local_chart["params"]["engineBackend"] == expected_backend
+    assert local_chart["params"]["engine_precision"] == expected_precision
+    assert local_chart["params"]["engine_backend"] == expected_backend
 
     payload = dict(
         date="2028-04-06",
@@ -505,7 +506,7 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
         longitude="121e28",
     )
     spec = SPECS["suzhan"]
-    fields = ["params.su28Method", "chart", "astronomy"]
+    fields = ["params.su28_method", "chart", "astronomy"]
     response, protocol, code, cli = surface_calls(
         spec,
         payload,
@@ -521,7 +522,7 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
         == business(protocol.structured_content)
         == public_payload(
             {
-                "params": {"su28Method": suzhan_result["params"]["su28Method"]},
+                "params": {"su28_method": suzhan_result["params"]["su28_method"]},
                 "chart": suzhan_result["chart"],
                 "astronomy": suzhan_result["astronomy"],
             }
@@ -539,8 +540,8 @@ def test_calculate_suzhan_analysis_exposes_runtime_engine_metadata() -> None:
     )
     expected_precision, expected_backend = _expected_offline_engine()
 
-    assert result["params"]["enginePrecision"] == expected_precision
-    assert result["params"]["engineBackend"] == expected_backend
+    assert result["params"]["engine_precision"] == expected_precision
+    assert result["params"]["engine_backend"] == expected_backend
 
 
 def test_calculate_suzhan_analysis_applies_chart_modes_to_offline_output() -> None:
@@ -632,11 +633,11 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
         if item["id"] == "Sun"
     )
 
-    assert tropical_equal_result["params"]["houseSystemResolved"] == "equal_mc"
-    assert tropical_equal_result["params"]["zodiacMode"] == "tropical"
-    assert sidereal_whole_result["params"]["houseSystemResolved"] == "whole_sign"
-    assert sidereal_whole_result["params"]["zodiacMode"] == "sidereal"
-    assert sidereal_whole_result["params"]["zodiacLabelZh"] == "恒星黄道，岁差:Lahiri"
+    assert tropical_equal_result["params"]["house_system_resolved"] == "equal_mc"
+    assert tropical_equal_result["params"]["zodiac_mode"] == "tropical"
+    assert sidereal_whole_result["params"]["house_system_resolved"] == "whole_sign"
+    assert sidereal_whole_result["params"]["zodiac_mode"] == "sidereal"
+    assert sidereal_whole_result["params"]["zodiac_label_zh"] == "恒星黄道，岁差:Lahiri"
     assert sidereal_whole_result["params"]["ayanamsha"] > 0
     assert (
         tropical_equal_result["chart"]["houses"][0]["lon"]
@@ -685,8 +686,8 @@ def test_calculate_suzhan_analysis_supports_extended_offline_house_systems() -> 
         for index, house in enumerate(sripati_houses)
     ]
 
-    assert placidus_result["params"]["houseSystemResolved"] == "placidus"
-    assert sripati_result["params"]["houseSystemResolved"] == "sripati"
+    assert placidus_result["params"]["house_system_resolved"] == "placidus"
+    assert sripati_result["params"]["house_system_resolved"] == "sripati"
     assert any(span != 30.0 for span in placidus_spans)
     assert any(span != 30.0 for span in sripati_spans)
     assert (
@@ -800,14 +801,17 @@ def test_calculate_otherbu_analysis_supports_offline_house_system_and_zodiacal_m
         if item["id"] == "Sun"
     )
 
-    assert tropical_equal_result["chart"]["params"]["houseSystemResolved"] == "equal_mc"
-    assert tropical_equal_result["chart"]["params"]["zodiacMode"] == "tropical"
     assert (
-        sidereal_whole_result["chart"]["params"]["houseSystemResolved"] == "whole_sign"
+        tropical_equal_result["chart"]["params"]["house_system_resolved"] == "equal_mc"
     )
-    assert sidereal_whole_result["chart"]["params"]["zodiacMode"] == "sidereal"
+    assert tropical_equal_result["chart"]["params"]["zodiac_mode"] == "tropical"
     assert (
-        sidereal_whole_result["chart"]["params"]["zodiacLabelZh"]
+        sidereal_whole_result["chart"]["params"]["house_system_resolved"]
+        == "whole_sign"
+    )
+    assert sidereal_whole_result["chart"]["params"]["zodiac_mode"] == "sidereal"
+    assert (
+        sidereal_whole_result["chart"]["params"]["zodiac_label_zh"]
         == "恒星黄道，岁差:Lahiri"
     )
     assert sidereal_whole_result["chart"]["params"]["ayanamsha"] > 0
@@ -832,10 +836,10 @@ def test_calculate_otherbu_analysis_exposes_runtime_engine_metadata() -> None:
     )
     expected_precision, expected_backend = _expected_offline_engine()
 
-    assert result["chart"]["params"]["enginePrecision"] == expected_precision
-    assert result["chart"]["params"]["engineBackend"] == expected_backend
-    assert result["dice_chart"]["params"]["enginePrecision"] == "sign_and_house_only"
-    assert result["dice_chart"]["params"]["engineBackend"] == "symbolic_rules"
+    assert result["chart"]["params"]["engine_precision"] == expected_precision
+    assert result["chart"]["params"]["engine_backend"] == expected_backend
+    assert result["dice_chart"]["params"]["engine_precision"] == "sign_and_house_only"
+    assert result["dice_chart"]["params"]["engine_backend"] == "symbolic_rules"
 
 
 def test_calculate_otherbu_analysis_supports_extended_offline_house_systems() -> None:
@@ -885,8 +889,8 @@ def test_calculate_otherbu_analysis_supports_extended_offline_house_systems() ->
         for index, house in enumerate(sripati_houses)
     ]
 
-    assert placidus_result["chart"]["params"]["houseSystemResolved"] == "placidus"
-    assert sripati_result["chart"]["params"]["houseSystemResolved"] == "sripati"
+    assert placidus_result["chart"]["params"]["house_system_resolved"] == "placidus"
+    assert sripati_result["chart"]["params"]["house_system_resolved"] == "sripati"
     assert any(span != 30.0 for span in placidus_spans)
     assert any(span != 30.0 for span in sripati_spans)
     assert (
@@ -1071,8 +1075,8 @@ def test_calculate_sanshiunited_analysis_supports_true_solar_time() -> None:
 def test_local_offline_golden_samples_match_current_contract() -> None:
     assert _local_golden_projection() == {
         "tongshefa": {
-            "baseLeft": "风雷益",
-            "baseRight": "地雷复",
+            "base_left": "风雷益",
+            "base_right": "地雷复",
             "main_relation": "思克实",
             "summary": "已运行本地统摄法算法。本卦：左风雷益，右地雷复。主关系：思克实。",
         },
@@ -1084,22 +1088,22 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "changed_name": "山水蒙",
         },
         "suzhan": {
-            "chartVariant": "guolao_chart",
-            "houseOrientation": "reverse",
+            "chart_variant": "guolao_chart",
+            "house_orientation": "reverse",
             "house1": {
                 "id": "House1",
                 "lon": 60.0,
                 "sign": "Gemini",
                 "sign_zh": "双子座",
             },
-            "hasUranus": False,
-            "su28Count": 0,
+            "has_uranus": False,
+            "su28_count": 0,
         },
         "otherbu": {
             "planet": "Sun",
             "sign": "Aries",
             "house": 6,
-            "diceHouse1Longitude": 180.0,
+            "dice_house1_longitude": 180.0,
             "sun": {
                 "id": "Sun",
                 "house": "House7",
@@ -1174,8 +1178,8 @@ def test_meihua_uses_distinct_cuo_and_zong_fields(lunar_day, hour_branch) -> Non
     assert meihua["cuo_hexagram"]["lines"] == [1 - bit for bit in base_lines]
     assert meihua["zong_hexagram"]["lines"] == list(reversed(base_lines))
     assert "opposite_hexagram" not in meihua
-    interpretation = build_meihua_interpretation(meihua)
-    cuo_name = meihua["cuo_hexagram"]["name"]
+    assert build_meihua_interpretation(meihua)
+    assert meihua["cuo_hexagram"]["name"]
 
 
 def test_normalize_date_text_zero_pads_single_digits() -> None:

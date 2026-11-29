@@ -41,10 +41,9 @@ uv run --extra dev fatebridge doctor
 ```bash
 fatebridge bazi_birth_chart \
   --birth-year 1990 --birth-month 5 --birth-day 15 \
-  --birth-hour 10 --birth-minute 30 --gender 男 \
+  --birth-hour 10 --birth-minute 30 --gender male \
   --birth-place 北京 --birth-timezone Asia/Shanghai \
-  --fields bazi_birth.day_master.stem bazi_birth.day_master.element \
-    bazi_birth.day_master.polarity
+  --fields day_master.stem day_master.element day_master.polarity
 ```
 
 退出码为 `0` 即成功，输出包含日主（`庚 / 金 / 阳`）与 `run_metadata`。三端默认返回核心层（被省略的可选重型路径记入 `run_metadata.omitted_fields`）；需要无损完整结果与方法依据时传 `--include "*"`（或按需传路径/`evidence_views` 名称，且不与 `--fields` 并用）。发现其他工具和请求定义：
@@ -81,7 +80,7 @@ curl http://localhost:8010/metrics
 curl -X POST http://localhost:8010/api/bazi/birth-chart \
   -H "Content-Type: application/json" \
   -d '{
-    "name": "张三", "gender": "男",
+    "name": "张三", "gender": "male",
     "birth_year": 1990, "birth_month": 5, "birth_day": 15,
     "birth_hour": 10, "birth_minute": 30,
     "birth_timezone": "Asia/Shanghai", "birth_place": "北京",

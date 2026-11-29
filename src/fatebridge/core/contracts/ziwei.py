@@ -8,7 +8,6 @@ from pydantic import Field
 
 from fatebridge.core.contracts.base import (
     FULL_FACT,
-    OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
@@ -19,6 +18,7 @@ from fatebridge.core.contracts.common import (
     PersonInfo,
 )
 from fatebridge.core.receipt_models import RunMetadata
+from fatebridge.core.ziwei.tables import ZiweiScopeName
 
 
 class ZiweiMinuteSensitivity(PartialOutput):
@@ -119,6 +119,11 @@ class ZiweiStructuralEvidence(PartialOutput):
     opposite_stars_relocated: bool | None = None
 
 
+class ZiweiBrightnessAlias(PartialOutput):
+    alias: str
+    target: str
+
+
 class ZiweiBrightnessTableReceipt(PartialOutput):
     id: str | None = None
     source_kind: str | None = None
@@ -126,7 +131,7 @@ class ZiweiBrightnessTableReceipt(PartialOutput):
     version: str | None = None
     branch_order: list[str] | None = None
     grade_scale: list[str] | None = None
-    aliases: dict[str, str] | None = None
+    aliases: list[ZiweiBrightnessAlias] | None = None
     blank_meaning: str | None = None
 
 
@@ -203,23 +208,9 @@ class ZiweiChartMasters(PartialOutput):
     body: ZiweiChartMaster | None = None
 
 
-class ZiweiFlowingStar(PartialOutput):
-    star: str | None = None
-    scope: str | None = None
-    branch: str | None = None
-    scope_palace_name: str | None = None
-    natal_palace_name: str | None = None
+class ZiweiAnnualSansha(PartialOutput):
     rule_id: str | None = None
-    stem: str | None = None
-    basis_branch: str | None = None
-    system_id: str | None = None
-    year_branch: str | None = None
-    source: str | None = None
-
-
-class ZiweiAnnualThreeSha(PartialOutput):
-    rule_id: str | None = None
-    scope: str | None = None
+    scope: Literal["yearly"] | None = None
     year_branch: str | None = None
     names_as_written: list[str] | None = None
     branches: list[str] | None = None
@@ -237,8 +228,9 @@ class ZiweiVoidSystems(PartialOutput):
 
 
 class ZiweiPalace(PartialOutput):
-    name: Annotated[str | None, FULL_FACT] = None
-    ganzhi: Annotated[str | None, FULL_FACT] = None
+    palace_name: Annotated[str | None, FULL_FACT] = None
+    palace_branch: Annotated[str | None, FULL_FACT] = None
+    palace_ganzhi: Annotated[str | None, FULL_FACT] = None
     is_original_palace: bool | None = None
     daxian: str | None = None
     daxian_period: int | None = None
@@ -250,9 +242,11 @@ class ZiweiPalace(PartialOutput):
 
 
 class ZiweiReadingPalace(PartialOutput):
-    name: str | None = None
-    ganzhi: str | None = None
-    stars: list[ZiweiStar] | None = None
+    palace_name: str | None = None
+    palace_branch: str | None = None
+    palace_ganzhi: str | None = None
+    stars: list[str] | None = None
+    stars_detail: list[ZiweiStar] | None = None
     major_stars: list[str] | None = None
     sanfang_sizheng_branches: list[str] | None = None
     changsheng12: str | None = None
@@ -299,7 +293,7 @@ class ZiweiPalaceSihuaOrigin(PartialOutput):
 
 
 class ZiweiPalaceSihuaGroup(PartialOutput):
-    transformation: Literal["化禄", "化权", "化科", "化忌"]
+    transformation: Literal["lu", "quan", "ke", "ji"]
     target_star: str
     target_occurrences: list[ZiweiPalaceSihuaOccurrence]
     origins: list[ZiweiPalaceSihuaOrigin] = Field(min_length=1)
@@ -312,8 +306,9 @@ class ZiweiPalaceSihuaRelations(PartialOutput):
 
 
 class ZiweiFlyingMatrixRow(PartialOutput):
-    palace: str | None = None
-    ganzhi: str | None = None
+    palace_name: str | None = None
+    palace_branch: str | None = None
+    palace_ganzhi: str | None = None
     is_original_palace: bool | None = None
     transforms: dict[str, str] | None = None
     outward_self: list[str] | None = None
@@ -332,7 +327,9 @@ class ZiweiFlyingSihua(PartialOutput):
 class ZiweiPatternRecord(PartialOutput):
     id: str | None = None
     name: str | None = None
-    category: str | None = None
+    category: Literal["prosperity", "special", "inauspicious", "structural"] | None = (
+        None
+    )
     matched: bool | None = None
     conditions: dict[str, bool] | None = None
     borrowed_opposite_palace: str | None = None
@@ -373,7 +370,7 @@ class ZiweiBirth(PartialOutput):
         default=None,
         min_length=12,
         max_length=12,
-        json_schema_extra={"x-fatebridge-full-result-unique-by": "name"},
+        json_schema_extra={"x-fatebridge-full-result-unique-by": "palace_name"},
     )
     sihua: dict[str, str] | None = None
     time_algorithm: str | None = None
@@ -392,13 +389,6 @@ class ZiweiMutagenNatalLink(PartialOutput):
     natal_star_brightness: str | None = None
     natal_mutagen: str | None = None
     scope_palace_name: str | None = None
-
-
-class ZiweiScopePalace(PartialOutput):
-    scope_palace_name: str | None = None
-    branch: str | None = None
-    natal_palace_name: str | None = None
-    natal_palace_ganzhi: str | None = None
 
 
 class ZiweiFlowingStarBasis(PartialOutput):
@@ -420,7 +410,7 @@ class ZiweiFlowingStarBasis(PartialOutput):
 
 
 class ZiweiScope(PartialOutput):
-    scope: str | None = None
+    scope: ZiweiScopeName | None = None
     status: str | None = None
     first_age: int | None = None
     unavailable_reason: str | None = None
@@ -432,11 +422,11 @@ class ZiweiScope(PartialOutput):
     natal_palace_name: str | None = None
     mutagen: dict[str, str] | None = None
     mutagen_natal_links: list[ZiweiMutagenNatalLink] | None = None
-    palace_map: dict[str, str] | list[ZiweiScopePalace] | None = None
+    palace_map: dict[str, str] | None = None
     stem_origin: str | None = None
     flowing_star_basis: ZiweiFlowingStarBasis | None = None
-    flowing_stars: dict[str, str] | list[ZiweiFlowingStar] | None = None
-    annual_three_sha: ZiweiAnnualThreeSha | None = None
+    flowing_stars: dict[str, str] | None = None
+    annual_sansha: ZiweiAnnualSansha | None = None
 
 
 class ZiweiInterpretationScope(PartialOutput):
@@ -457,7 +447,7 @@ class ZiweiChildhoodLimit(PartialOutput):
     stem: str | None = None
     mutagen: dict[str, str] | None = None
     mutagen_natal_links: list[ZiweiMutagenNatalLink] | None = None
-    palace_map: dict[str, str] | list[ZiweiScopePalace] | None = None
+    palace_map: dict[str, str] | None = None
 
 
 class ZiweiNominalAgeCalendar(PartialOutput):
@@ -493,6 +483,39 @@ class ZiweiHoroscopeNatalPrerequisites(PartialOutput):
     wuxing_ju: WuxingJu | None = None
 
 
+class ZiweiDecadalItem(PartialOutput):
+    period: int | None = None
+    age_range: str | None = None
+    start_year: int | None = None
+    end_year: int | None = None
+    palace_name: str | None = None
+    palace_branch: str | None = None
+    stem: str | None = None
+    palace_ganzhi: str | None = None
+    mutagen: dict[str, str] | None = None
+
+
+class ZiweiYearlyItem(PartialOutput):
+    lunar_year: int | None = None
+    nominal_age: int | None = None
+    year_ganzhi: str | None = None
+    palace_name: str | None = None
+    palace_branch: str | None = None
+    palace_ganzhi: str | None = None
+    xiaoxian_branch: str | None = None
+    mutagen: dict[str, str] | None = None
+
+
+class ZiweiMonthlyItem(PartialOutput):
+    lunar_year: int | None = None
+    lunar_month: int | None = None
+    month_ganzhi: str | None = None
+    palace_name: str | None = None
+    palace_branch: str | None = None
+    palace_ganzhi: str | None = None
+    mutagen: dict[str, str] | None = None
+
+
 class ZiweiHoroscope(PartialOutput):
     annual_cycles: Annotated[ZiweiYearBranchCycles | None, FULL_FACT] = None
     natal_prerequisites: ZiweiHoroscopeNatalPrerequisites | None = None
@@ -507,10 +530,10 @@ class ZiweiHoroscope(PartialOutput):
     nominal_age_calendar: ZiweiNominalAgeCalendar | None = None
     childhood_limit: ZiweiChildhoodLimit | None = None
     interpretation_scope: ZiweiInterpretationScope | None = None
-    scopes: list[ZiweiScope] | None = None
-    decadal_list: list[dict[str, OpenJsonValue]] | None = None
-    yearly_list: list[dict[str, OpenJsonValue]] | None = None
-    monthly_list: list[dict[str, OpenJsonValue]] | None = None
+    scopes: dict[ZiweiScopeName, ZiweiScope] | None = None
+    decadal_list: list[ZiweiDecadalItem] | None = None
+    yearly_list: list[ZiweiYearlyItem] | None = None
+    monthly_list: list[ZiweiMonthlyItem] | None = None
 
 
 class ZiweiFocusedRules(PartialOutput):

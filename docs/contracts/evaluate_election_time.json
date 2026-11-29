@@ -70,6 +70,13 @@
       ],
       "purpose": "核对已确认的午夜／正午起算小时标签：原历法日期、原小时与进位后的标准钟面分别读取，再看实际TT／UT1；不推断原图口径，不当作时区修正或实际持续时长。"
     },
+    "lunar_motion": {
+      "fields": [
+        "election.moon.motion_basis",
+        "summary"
+      ],
+      "purpose": "查看择日盘月亮出宫前实测接触轨迹"
+    },
     "physical_epoch": {
       "description": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。",
       "fields": [
@@ -77,7 +84,8 @@
         "clock_conversion",
         "election.calculation_basis.julian_day_tt",
         "election.calculation_basis.julian_day_ut1"
-      ]
+      ],
+      "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
     },
     "ut1_input": {
       "fields": [

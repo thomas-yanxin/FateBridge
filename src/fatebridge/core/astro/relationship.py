@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
 from pydantic import JsonValue
@@ -23,12 +22,8 @@ from fatebridge.core.astro.profiles import (
     _resolve_relative_zodiacal_mode,
 )
 from fatebridge.core.astro.reference import (
-    RELATIONSHIP_FOCUS_ALIASES,
     RELATIONSHIP_FOCUS_DEFS,
-    RELATIVE_MODE_EXACT_ALIASES,
-    RELATIVE_MODE_FALLBACK_ALIASES,
     RELATIVE_MODE_LABELS_ZH,
-    RELATIVE_MODE_NUMERIC_MAP,
 )
 from fatebridge.core.astro.relationship_charts import (
     _build_marks_chart,
@@ -38,13 +33,6 @@ from fatebridge.core.astro.relationship_charts import (
     _composite_chart,
 )
 from fatebridge.core.astro.relationship_geometry import DAVISON_VARIANTS, davison_birth
-
-
-@dataclass(frozen=True, kw_only=True)
-class RelativeModeSelection:
-    selector: int | str
-    resolution: str
-    mode: str
 
 
 class RelationshipFocusFacts(TypedDict):
@@ -57,46 +45,13 @@ class RelationshipFocusFacts(TypedDict):
     focused_aspect_count: int
 
 
-def _normalize_relative_mode(value: int | str | None) -> RelativeModeSelection:
-    mode_selector = 0 if value is None or value == "" else value
-    normalized: str | None = None
-    resolution = "default"
-
-    if isinstance(mode_selector, int) and mode_selector in RELATIVE_MODE_NUMERIC_MAP:
-        normalized = RELATIVE_MODE_NUMERIC_MAP[mode_selector]
-        resolution = "numeric"
-    elif isinstance(mode_selector, str):
-        stripped = mode_selector.strip()
-        if stripped.isdigit():
-            numeric_value = int(stripped)
-            normalized = RELATIVE_MODE_NUMERIC_MAP.get(numeric_value)
-            if normalized is not None:
-                resolution = "numeric_string"
-        if normalized is None:
-            normalized = RELATIVE_MODE_EXACT_ALIASES.get(stripped)
-            if normalized is not None:
-                resolution = "exact_alias"
-        lowered = stripped.lower()
-        if normalized is None:
-            normalized = RELATIVE_MODE_FALLBACK_ALIASES.get(stripped)
-            if normalized is not None:
-                resolution = "fallback_alias"
-        if normalized is None:
-            normalized = RELATIVE_MODE_FALLBACK_ALIASES.get(lowered)
-            if normalized is not None:
-                resolution = "fallback_alias_casefold"
-
-    if normalized is None:
-        if mode_selector not in (None, "", 0, "0"):
-            raise ValueError(
-                "relative_mode 无效，请使用 Compare、Synastry、Composite，"
-                "或使用 0/1/2 数值别名。"
-            )
-        normalized = "compare"
-        resolution = "default_compare_fallback"
-
-    return RelativeModeSelection(
-        selector=mode_selector, resolution=resolution, mode=normalized
+def _normalize_relative_mode(value: str | None) -> str:
+    if value is None:
+        return "compare"
+    if isinstance(value, str) and value in RELATIVE_MODE_LABELS_ZH:
+        return value
+    raise ValueError(
+        "relative_mode must be one of: compare, composite, influence, timespace, marks"
     )
 
 
@@ -104,16 +59,15 @@ def relationship_focus_block(
     focus: str | None, synastry_aspects: list[dict[str, JsonValue]]
 ) -> RelationshipFocusFacts:
     """Retain contacts involving either of the selected focus's significators."""
-    normalized = (
-        "general"
-        if focus is None
-        else RELATIONSHIP_FOCUS_ALIASES.get(str(focus).strip().casefold())
-    )
-    if normalized is None:
+    if focus is None:
+        normalized = "general"
+    elif focus in ("general", "marriage", "romance"):
+        normalized = focus
+    else:
         raise ValueError(
-            "relationship_focus 无效，请使用 marriage/婚姻、romance/恋爱或 general/泛"
+            "relationship_focus must be 'general', 'marriage', or 'romance'"
         )
-    elif normalized == "general":
+    if normalized == "general":
         return {
             "focus": "general",
             "focus_label_zh": "泛",
@@ -123,30 +77,29 @@ def relationship_focus_block(
             "focused_synastry_aspects": [],
             "focused_aspect_count": 0,
         }
-    else:
-        focus_definition = RELATIONSHIP_FOCUS_DEFS[normalized]
-        significators = set(focus_definition["bodies"])
-        focused_aspects = [
-            aspect
-            for aspect in synastry_aspects
-            if aspect.get("inner") in significators
-            or aspect.get("outer") in significators
-        ]
-        return {
-            "focus": normalized,
-            "focus_label_zh": focus_definition["label_zh"],
-            "emphasis_houses": list(focus_definition["houses"]),
-            "emphasis_bodies": list(focus_definition["bodies"]),
-            "note": focus_definition["note"],
-            "focused_synastry_aspects": focused_aspects,
-            "focused_aspect_count": len(focused_aspects),
-        }
+    focus_definition = RELATIONSHIP_FOCUS_DEFS[normalized]
+    significators = set(focus_definition["bodies"])
+    focused_aspects = [
+        aspect
+        for aspect in synastry_aspects
+        if aspect.get("source") in significators
+        or aspect.get("target") in significators
+    ]
+    return {
+        "focus": normalized,
+        "focus_label_zh": focus_definition["label_zh"],
+        "emphasis_houses": list(focus_definition["houses"]),
+        "emphasis_bodies": list(focus_definition["bodies"]),
+        "note": focus_definition["note"],
+        "focused_synastry_aspects": focused_aspects,
+        "focused_aspect_count": len(focused_aspects),
+    }
 
 
 def build_relative_payload(
     inner_birth: AstroBirthInfo,
     outer_birth: AstroBirthInfo,
-    relative_mode: int | str | None = None,
+    relative_mode: str | None = None,
     hsys: int = 3,
     zodiacal: int = 0,
     relationship_focus: str | None = None,
@@ -157,7 +110,7 @@ def build_relative_payload(
     """Calculate both natal charts and the selected relationship layer."""
     require_resolved_birth_timezone(inner_birth.timezone_source)
     require_resolved_birth_timezone(outer_birth.timezone_source)
-    mode_selection = _normalize_relative_mode(relative_mode)
+    normalized_mode = _normalize_relative_mode(relative_mode)
     relative_house_system = _resolve_relative_house_system(hsys)
     zodiacal_info = _resolve_relative_zodiacal_mode(zodiacal)
     inner_chart = _build_relative_base_chart(
@@ -179,13 +132,12 @@ def build_relative_payload(
         outer_chart["planets"], inner_chart["planets"]
     )
     synastry_aspects = _flatten_directional_relative_aspects(
-        inner_to_outer_aspects, source_key="inner", target_key="outer"
+        inner_to_outer_aspects, source_key="source", target_key="target"
     )
     synastry_aspects = sorted(
         synastry_aspects,
-        key=lambda item: (item["orb"], item["inner"], item["outer"]),
+        key=lambda item: (item["orb"], item["source"], item["target"]),
     )
-    normalized_mode = mode_selection.mode
     if davison_variant not in DAVISON_VARIANTS:
         raise ValueError("davison_variant必须为uncorrected、corrected或spherical")
     if (
@@ -315,8 +267,6 @@ def build_relative_payload(
 
     relationship_profile: dict[str, Any] = {
         "chart_type": "relative",
-        "relative_mode_input": mode_selection.selector,
-        "relative_mode_resolution": mode_selection.resolution,
         "relative_mode_normalized": normalized_mode,
         "relative_mode_label_zh": RELATIVE_MODE_LABELS_ZH[normalized_mode],
         "hsys": hsys,
@@ -361,7 +311,7 @@ def build_relative_payload(
         "marks_charts": marks_charts,
         "inner": inner_influence,
         "outer": outer_influence,
-        "summary": summary,
+        "summary": " ".join(summary),
     }
     if normalized_mode == "composite" and primary_chart.get("planets"):
         payload["composite_to_inner_aspects"] = _build_directional_relative_aspects(

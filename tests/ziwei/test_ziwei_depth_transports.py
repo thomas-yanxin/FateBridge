@@ -2,15 +2,22 @@
 
 import asyncio
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+import fatebridge
 import fatebridge.api as api
-from fatebridge.application.examples import example_input, suggested_fields
+from fatebridge.application.examples import (
+    evidence_views,
+    example_input,
+    suggested_fields,
+)
 from fatebridge.cli import run
 from fatebridge.core.response_models import output_model_for
+from fatebridge.core.ziwei.tables import FLOWING_STAR_ZH_TO_EN
 from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.tool_catalog import CATALOG
 from tests.support.transports import call_calculation
@@ -125,9 +132,9 @@ def test_profiles_and_evidence_match_all_public_surfaces(
         horoscope = result["ziwei_horoscope"]
         assert horoscope["ruleset"]["id"] == profile
         assert horoscope["doujun_branch"]
-        annual = next(s for s in horoscope["scopes"] if s["scope"] == "流年")
+        annual = horoscope["scopes"]["yearly"]
         assert len(annual["palace_map"]) == 12
-        expected = {
+        expected_zh = {
             "禄存",
             "擎羊",
             "陀罗",
@@ -141,7 +148,8 @@ def test_profiles_and_evidence_match_all_public_surfaces(
             "年解",
         }
         if profile == "quanshu_v2_excerpt":
-            expected |= {"天德", "月德", "丧门", "吊客", "白虎", "官府"}
+            expected_zh |= {"天德", "月德", "丧门", "吊客", "白虎", "官府"}
+        expected = {FLOWING_STAR_ZH_TO_EN[s] for s in expected_zh}
         assert set(annual["flowing_stars"].keys()) == expected
         link = next(x for x in annual["mutagen_natal_links"] if x["star"] == "天机")
         assert link["natal_palace_name"] == "官禄宫"
@@ -155,7 +163,7 @@ def test_profiles_and_evidence_match_all_public_surfaces(
         assert birth["calendar_cycles"]["status"] == "computed"
         assert all(p["changsheng12"] and p["boshi12"] for p in birth["palaces"])
     else:
-        assert result["focused_rules"]["sihua"]["化科"] == (
+        assert result["focused_rules"]["sihua"]["ke"] == (
             "左辅" if profile == "iztro_2_5_8" else "天府"
         )
 
@@ -212,16 +220,44 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert timing_resp.status_code == 200
     assert len(timing_resp.content) <= 10240
     timing_json = timing_resp.json()
+    assert "birth_context" not in timing_json
+    assert (
+        "ziwei_horoscope.scopes.*.palace_map"
+        in timing_json["run_metadata"]["omitted_fields"]
+    )
     assert (
         "ziwei_horoscope.scopes.*.flowing_stars"
         in timing_json["run_metadata"]["omitted_fields"]
     )
+    assert (
+        "ziwei_horoscope.scopes.*.mutagen_natal_links"
+        in timing_json["run_metadata"]["omitted_fields"]
+    )
     timing_body = timing_json["ziwei_horoscope"]
-    for scope in timing_body["scopes"]:
+    assert "ruleset" not in timing_body
+    for scope in timing_body["scopes"].values():
         if scope.get("status") not in {"not_started", "unavailable"}:
             assert scope["natal_palace_name"]
             assert scope["palace_ganzhi"]
-            assert scope["mutagen_natal_links"]
+            assert "palace_map" not in scope
+
+    timing_pmap = client.post(
+        "/api/ziwei/timing",
+        json={**BIRTH, **TARGET},
+        params=[("include", "palace_map")],
+    )
+    assert timing_pmap.status_code == 200
+    pmap_json = timing_pmap.json()
+    assert (
+        "ziwei_horoscope.scopes.*.palace_map"
+        not in pmap_json["run_metadata"]["omitted_fields"]
+    )
+    for scope in pmap_json["ziwei_horoscope"]["scopes"].values():
+        if scope.get("status") not in {"not_started", "unavailable"}:
+            assert len(scope["palace_map"]) == 12
+    timing_views = evidence_views(by_name["ziwei_timing"])
+    assert timing_views is not None and "palace_map" in timing_views
+    assert all("*" not in f for f in timing_views["palace_map"]["fields"])
 
     timing_full = client.post(
         "/api/ziwei/timing", json={**BIRTH, **TARGET}, params=[("include", "*")]
@@ -245,9 +281,9 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
         "ziwei_horoscope.scopes.*.flowing_stars"
         not in stars_json["run_metadata"]["omitted_fields"]
     )
-    for scope in stars_json["ziwei_horoscope"]["scopes"]:
+    for scope in stars_json["ziwei_horoscope"]["scopes"].values():
         if scope.get("status") not in {"not_started", "unavailable"}:
-            if scope["scope"] != "小限":
+            if scope["scope"] != "minor_limit":
                 assert scope["flowing_stars"]
 
     output_model_for("ziwei_birth_chart").model_validate(birth_json)
@@ -333,17 +369,15 @@ def test_unknown_gender_only_withholds_direction_dependent_mcp_scopes() -> None:
                 },
             )
             assert not result.is_error
-            scopes = {
-                scope["scope"]: scope
-                for scope in result.structured_content["ziwei_horoscope"]["scopes"]
-            }
-            for scope_name in ("大限", "小限"):
+            scopes = result.structured_content["ziwei_horoscope"]["scopes"]
+            for scope_name in ("decadal", "minor_limit"):
                 assert scopes[scope_name]["status"] == "unavailable"
                 assert scopes[scope_name]["unavailable_reason"] == (
                     "gender_required_for_direction"
                 )
-                assert scopes[scope_name]["palace_map"] == []
-            for scope_name in ("流年", "流月", "流日", "流时"):
+                assert scopes[scope_name]["palace_map"] == {}
+                assert scopes[scope_name]["mutagen"] == {}
+            for scope_name in ("yearly", "monthly", "daily", "hourly"):
                 assert len(scopes[scope_name]["palace_map"]) == 12
                 assert len(scopes[scope_name]["mutagen_natal_links"]) == 4
 
@@ -376,10 +410,15 @@ def test_published_natal_reading_fits_default_mcp_budget_without_losing_stars(
             assert sum(len(p["stars"]) for p in reading["palaces"]) == (
                 67 if profile == "quanshu_v2_excerpt" else 66
             )
+            assert all(
+                isinstance(s, str) for p in reading["palaces"] for s in p["stars"]
+            )
             assert reading["distinct_star_count"] == 66
             assert (
                 sum(
-                    "mutagen" in star for p in reading["palaces"] for star in p["stars"]
+                    "mutagen" in star
+                    for p in reading["palaces"]
+                    for star in p["stars_detail"]
                 )
                 == 4
             )
@@ -389,3 +428,203 @@ def test_published_natal_reading_fits_default_mcp_budget_without_losing_stars(
             )
 
     asyncio.run(call())
+
+
+def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
+    chinese_re = re.compile(r"[\u4e00-\u9fff]")
+    camel_re = re.compile(r"[a-z][A-Z]")
+
+    def bad_keys(node: object, path: str = "") -> list[str]:
+        found: list[str] = []
+        if isinstance(node, dict):
+            for k, v in node.items():
+                p = f"{path}.{k}" if path else str(k)
+                if chinese_re.search(str(k)) or camel_re.search(str(k)):
+                    found.append(p)
+                found.extend(bad_keys(v, p))
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                found.extend(bad_keys(item, f"{path}[{idx}]"))
+        return found
+
+    # 1. Scope filter + TimeWindowMixin filtering + byte budget
+    win = fatebridge.run(
+        "ziwei_timing",
+        **BIRTH,
+        **TARGET,
+        scopes=["decadal", "yearly"],
+        include_decadal_list=True,
+        include_yearly_list=True,
+        include_monthly_list=True,
+        window_start="2027-01-01",
+        window_end="2027-06-30",
+    )
+    assert (
+        len(json.dumps(win, separators=(",", ":"), ensure_ascii=False).encode())
+        <= 10240
+    )
+    zh = win["ziwei_horoscope"]
+    assert list(zh["scopes"].keys()) == ["decadal", "yearly"]
+    assert [row["lunar_year"] for row in zh["yearly_list"]] == [2026, 2027]
+    assert [row["lunar_month"] for row in zh["monthly_list"]] == [1, 2, 3, 4, 5]
+    assert len(zh["decadal_list"]) == 1
+    assert zh["childhood_limit"] == {
+        "status": "not_active",
+        "nominal_age": zh["nominal_age"],
+        "first_daxian_age": 3,
+    }
+    for row in [*zh["decadal_list"], *zh["yearly_list"], *zh["monthly_list"]]:
+        assert {"palace_name", "palace_branch", "palace_ganzhi"}.issubset(row.keys())
+
+    # 2. Infant pre-decade palace_map omitted by default, {} when included, and unwindowed infant <= 10240 B
+    infant = fatebridge.run(
+        "ziwei_timing",
+        **{**BIRTH, "gender": "unknown"},
+        analysis_year=1992,
+        analysis_month=10,
+        analysis_day=1,
+        analysis_hour=12,
+        include_yearly_list=True,
+    )
+    inf_h = infant["ziwei_horoscope"]
+    assert "palace_map" not in inf_h["scopes"]["decadal"]
+    assert inf_h["scopes"]["decadal"]["mutagen"] == {}
+    assert all("xiaoxian_branch" not in row for row in inf_h["yearly_list"])
+    infant_pmap = fatebridge.run(
+        "ziwei_timing",
+        **{**BIRTH, "gender": "unknown"},
+        analysis_year=1992,
+        analysis_month=10,
+        analysis_day=1,
+        analysis_hour=12,
+        include=["palace_map"],
+    )
+    assert infant_pmap["ziwei_horoscope"]["scopes"]["decadal"]["palace_map"] == {}
+
+    infant_2024 = fatebridge.run(
+        "ziwei_timing",
+        birth_year=2024,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        analysis_year=2026,
+        include_yearly_list=True,
+        include_monthly_list=True,
+    )
+    assert (
+        len(json.dumps(infant_2024, separators=(",", ":"), ensure_ascii=False).encode())
+        <= 10240
+    )
+    assert (
+        "ziwei_horoscope.childhood_limit.palace_map"
+        in infant_2024["run_metadata"]["omitted_fields"]
+    )
+
+    # 3. Zero Chinese / camelCase keys across include=['*'] on all 3 ZiWei tools + brightness sources
+    for tool_name, kwargs in [
+        (
+            "ziwei_birth_chart",
+            {**BIRTH, "brightness_source": "ziwei_doushu_qs", "include": ["*"]},
+        ),
+        ("ziwei_birth_chart", {**BIRTH, "gender": "unknown", "include": ["*"]}),
+        (
+            "ziwei_timing",
+            {**BIRTH, **TARGET, "rule_profile": "quanshu_v2_excerpt", "include": ["*"]},
+        ),
+        ("ziwei_rules", {"year_stem": "geng", "include": ["*"]}),
+        ("ziwei_rules", {"include": ["*"]}),
+    ]:
+        full = fatebridge.run(tool_name, **kwargs)
+        assert bad_keys(full) == []
+    assert fatebridge.run("ziwei_rules")["focused_rules"] == {}
+    assert (
+        fatebridge.run("ziwei_rules", year_stem="geng")["focused_rules"]["year_stem"]
+        == "庚"
+    )
+
+    # 4. Chinese scope enum rejected with 422
+    bad_scope = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, scopes=["大限"])
+    assert bad_scope.get("error_code") == "validation_error"
+
+
+def test_ziwei_timing_lunar_window_cases_a_and_b() -> None:
+    adult_base = dict(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        gender="female",
+        birth_timezone="Asia/Shanghai",
+    )
+
+    # Case A: analysis_year=2026 without month/day + May 2026 window resolves lunar year 2026 months 3 & 4
+    case_a = fatebridge.run(
+        "ziwei_timing",
+        **adult_base,
+        analysis_year=2026,
+        include_monthly_list=True,
+        window_start="2026-05-01",
+        window_end="2026-05-31",
+    )
+    assert [
+        (row["lunar_year"], row["lunar_month"])
+        for row in case_a["ziwei_horoscope"]["monthly_list"]
+    ] == [(2026, 3), (2026, 4)]
+
+    # Case B: explicit 2026-05-15 with pre-CNY 2026-01-01..2026-02-15 window (lunar year 2025)
+    case_b = fatebridge.run(
+        "ziwei_timing",
+        **adult_base,
+        analysis_year=2026,
+        analysis_month=5,
+        analysis_day=15,
+        include_yearly_list=True,
+        include_monthly_list=True,
+        window_start="2026-01-01",
+        window_end="2026-02-15",
+    )
+    assert [
+        (row["lunar_year"], row["nominal_age"])
+        for row in case_b["ziwei_horoscope"]["yearly_list"]
+    ] == [(2025, 36)]
+    assert case_b["ziwei_horoscope"]["monthly_list"] == []
+
+    # Pre-CNY target date 2026-01-15 (lunar 2025) with 2026-01-01..2026-03-01 window returns 2025 months 11 & 12
+    pre_cny = fatebridge.run(
+        "ziwei_timing",
+        **adult_base,
+        analysis_year=2026,
+        analysis_month=1,
+        analysis_day=15,
+        include_monthly_list=True,
+        window_start="2026-01-01",
+        window_end="2026-03-01",
+    )
+    assert [
+        (row["lunar_year"], row["lunar_month"])
+        for row in pre_cny["ziwei_horoscope"]["monthly_list"]
+    ] == [(2025, 11), (2025, 12)]
+
+    # Decadal window strictly before 2025 CNY (2025-01-29) matches 2015..2024, not 2025..2034
+    decadal = fatebridge.run(
+        "ziwei_timing",
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        analysis_year=2026,
+        analysis_month=5,
+        analysis_day=15,
+        include_decadal_list=True,
+        window_start="2025-01-01",
+        window_end="2025-01-28",
+    )
+    assert [
+        (row["start_year"], row["end_year"])
+        for row in decadal["ziwei_horoscope"]["decadal_list"]
+    ] == [(2015, 2024)]

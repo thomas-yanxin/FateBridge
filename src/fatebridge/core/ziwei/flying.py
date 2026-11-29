@@ -14,11 +14,11 @@ def find_laiyin_gong(
 ) -> dict[str, str]:
     """Return 来因宫: the palace whose stem == natal year stem, excluding 子/丑."""
     for palace in palaces:
-        ganzhi = str(palace["ganzhi"])
+        ganzhi = str(palace["palace_ganzhi"])
         if ganzhi[0] == year_stem and ganzhi[1] not in ("子", "丑"):
             return {
-                "name": str(palace["name"]),
-                "branch": ganzhi[1],
+                "name": str(palace["palace_name"]),
+                "branch": str(palace["palace_branch"]),
                 "ganzhi": ganzhi,
             }
     raise ValueError(f"未找到年干 {year_stem} 对应的来因宫")
@@ -32,27 +32,29 @@ def build_flying_sihua(
     sihua_rule: str,
 ) -> dict[str, Any]:
     """Compute compact 12-palace flying SiHua matrix, 离心/向心自化, 忌冲, and 禄转忌/忌转忌."""
-    by_branch = {p["ganzhi"][1]: p for p in palaces}
+    by_branch = {p["palace_branch"]: p for p in palaces}
     star_locations: dict[str, list[tuple[str, str]]] = {}
     for palace in palaces:
-        branch = palace["ganzhi"][1]
+        branch = palace["palace_branch"]
         for star in palace["stars_detail"]:
-            star_locations.setdefault(star["name"], []).append((palace["name"], branch))
+            star_locations.setdefault(star["name"], []).append(
+                (palace["palace_name"], branch)
+            )
 
     def opposite_branch(branch: str) -> str:
         idx = ZIWEI_BRANCH_SEQUENCE.index(branch)
         return ZIWEI_BRANCH_SEQUENCE[(idx + 6) % 12]
 
-    inward_received: dict[str, list[str]] = {p["name"]: [] for p in palaces}
+    inward_received: dict[str, list[str]] = {p["palace_name"]: [] for p in palaces}
     raw_rows: dict[str, dict[str, Any]] = {}
     first_targets: dict[str, dict[str, tuple[str | None, str | None, str | None]]] = {}
 
     for palace in palaces:
-        src_name = palace["name"]
-        src_gz = palace["ganzhi"]
-        src_stem, src_branch = src_gz[0], src_gz[1]
+        src_name = palace["palace_name"]
+        src_gz = palace["palace_ganzhi"]
+        src_stem, src_branch = src_gz[0], palace["palace_branch"]
         opp_branch = opposite_branch(src_branch)
-        opp_name = by_branch[opp_branch]["name"]
+        opp_name = by_branch[opp_branch]["palace_name"]
         transforms: dict[str, str] = {}
         outward_self: list[str] = []
         ji_clash: str | None = None
@@ -64,22 +66,23 @@ def build_flying_sihua(
             if locs:
                 tgt_name, tgt_branch = locs[0]
                 clash_branch = opposite_branch(tgt_branch)
-                clash_name = by_branch[clash_branch]["name"]
+                clash_name = by_branch[clash_branch]["palace_name"]
                 if any(b == src_branch for _, b in locs):
                     outward_self.append(tr)
                 if any(b == opp_branch for _, b in locs):
                     inward_received[opp_name].append(f"{src_name}:{tr}({target_star})")
                 transforms[tr] = f"{target_star}->{tgt_name}"
                 first_targets[src_name][tr] = (target_star, tgt_name, clash_name)
-                if tr == "化忌":
+                if tr == "ji":
                     ji_clash = f"{tgt_name}({tgt_branch})冲{clash_name}({clash_branch})"
             else:
                 transforms[tr] = f"{target_star}->未落盘"
                 first_targets[src_name][tr] = (target_star, None, None)
 
         row_entry: dict[str, Any] = {
-            "palace": src_name,
-            "ganzhi": src_gz,
+            "palace_name": src_name,
+            "palace_branch": src_branch,
+            "palace_ganzhi": src_gz,
             "transforms": transforms,
             "ji_clash": ji_clash,
         }
@@ -91,16 +94,16 @@ def build_flying_sihua(
 
     matrix: list[dict[str, Any]] = []
     for palace in palaces:
-        src_name = palace["name"]
+        src_name = palace["palace_name"]
         row = raw_rows[src_name]
         if inward_received[src_name]:
             row["inward_self"] = inward_received[src_name]
-        for chain_key, first_tr in (("lu_to_ji", "化禄"), ("ji_to_ji", "化忌")):
+        for chain_key, first_tr in (("lu_to_ji", "lu"), ("ji_to_ji", "ji")):
             _, via_palace, _ = first_targets[src_name][first_tr]
             if via_palace is None:
                 row[chain_key] = None
             else:
-                ji_star, tgt_palace, clash_palace = first_targets[via_palace]["化忌"]
+                ji_star, tgt_palace, clash_palace = first_targets[via_palace]["ji"]
                 row[chain_key] = (
                     f"{via_palace}->{ji_star}@{tgt_palace}(冲{clash_palace})"
                     if tgt_palace

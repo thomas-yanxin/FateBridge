@@ -108,6 +108,14 @@
       ],
       "purpose": "核对当前四化与指定明刊本的异文及本命星位影响；compared_position不是实际新增四化，比较不等于套用另一本完整规则。"
     },
+    "flying_sihua": {
+      "fields": [
+        "analysis_context",
+        "ziwei_birth.sihua",
+        "ziwei_birth.flying_sihua"
+      ],
+      "purpose": "展开飞星四化矩阵、来因宫、离心/向心自化与禄转忌/忌转忌。"
+    },
     "ming_symbolism": {
       "fields": [
         "analysis_context",
@@ -292,7 +300,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Birth place (optional)",
         "title": "Birth Place"
       },
@@ -363,8 +371,8 @@
             "type": "null"
           }
         ],
-        "default": "未知",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。",
+        "default": "unknown",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Gender"
       },
       "name": {
@@ -376,7 +384,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
         "title": "Name"
       },

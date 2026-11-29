@@ -210,8 +210,16 @@ def test_invalid_http_detail_uses_safe_validation_error(
         )
     }
     assert calc_params == {"include", "fields", "as_of"}
-    tools_resp = rest.get("/api/tools", params={"detail": "brief"})
+    tools_resp = rest.get(
+        "/api/tools", params={"family": "divination", "detail": "brief"}
+    )
     assert tools_resp.status_code == 200
+    unfiltered_tools_resp = rest.get("/api/tools", params={"detail": "brief"})
+    assert unfiltered_tools_resp.status_code == 422
+    assert (
+        unfiltered_tools_resp.json()["issues"][0]["code"]
+        == "filter_required_for_brief_detail"
+    )
 
     unexpected_resp = rest.post(
         "/api/divination/gua",

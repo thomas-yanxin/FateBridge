@@ -132,9 +132,9 @@ CLI 虚构计算可用 PowerShell 续行符执行，反引号后不要留空格�
 ```powershell
 uv run --extra dev fatebridge bazi_birth_chart `
   --birth-year 1990 --birth-month 5 --birth-day 15 `
-  --birth-hour 10 --birth-minute 30 --gender 男 `
+  --birth-hour 10 --birth-minute 30 --gender male `
   --birth-place 北京 --birth-timezone Asia/Shanghai `
-  --fields bazi_birth.day_master
+  --fields day_master
 ```
 
 路径必须替换为本次安装的真实路径；`PYTHONUTF8=1` 使子进程使用 UTF-8。
@@ -184,10 +184,10 @@ async def main():
                 "tool": "bazi_birth_chart",
                 "arguments": {
                     "birth_year": 1990, "birth_month": 5, "birth_day": 15,
-                    "birth_hour": 10, "birth_minute": 30, "gender": "男",
+                    "birth_hour": 10, "birth_minute": 30, "gender": "male",
                     "birth_place": "北京", "birth_timezone": "Asia/Shanghai",
                 },
-                "fields": ["bazi_birth.day_master"],
+                "fields": ["day_master"],
             },
             raise_on_error=False,
         )

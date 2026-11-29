@@ -123,6 +123,18 @@ class ShenshaEntry(PartialOutput):
     positions: list[int] | None = None
 
 
+class ShenshaTable(PartialOutput):
+    tianyi_guiren: ShenshaEntry | None = None
+    yima: ShenshaEntry | None = None
+    taohua: ShenshaEntry | None = None
+    lushen: ShenshaEntry | None = None
+    yangren: ShenshaEntry | None = None
+    jiangxing: ShenshaEntry | None = None
+    jiesha: ShenshaEntry | None = None
+    mouxing: ShenshaEntry | None = None
+    huagai: ShenshaEntry | None = None
+
+
 class MovingFocusGuidance(PartialOutput):
     moving_count: int | None = None
     moving_positions: list[int] | None = None
@@ -179,7 +191,7 @@ class LiuyaoEvidence(PartialOutput):
     fanfu: FanfuEvidence | None = None
     hidden_spirits: list[HiddenSpirit] | None = None
     hidden_policy: str | None = None
-    shensha: dict[str, ShenshaEntry] | None = None
+    shensha: ShenshaTable | None = None
     three_harmony: list[dict[str, OpenJsonValue]] | None = None
     moving_focus_guidance: MovingFocusGuidance | None = None
     focus: dict[str, OpenJsonValue] | None = None
@@ -251,9 +263,14 @@ class SixyaoHexagramInfo(PartialOutput):
 class SixyaoDescription(PartialOutput):
     code: str | None = None
     name: str | None = None
-    卦辞: str | None = None
-    象曰: str | None = None
+    guaci: str | None = None
+    daxiang: str | None = None
     raw: Hexagram | None = None
+
+
+class SixyaoDescriptions(PartialOutput):
+    current: SixyaoDescription | None = None
+    changed: SixyaoDescription | None = None
 
 
 class SixyaoFlags(PartialOutput):
@@ -264,12 +281,12 @@ class SixyaoFlags(PartialOutput):
 
 
 class Tongshefa(PartialOutput):
-    baseLeft: Hexagram | None = None
-    baseRight: Hexagram | None = None
-    mutualLeft: Hexagram | None = None
-    mutualRight: Hexagram | None = None
-    oppositeLeft: Hexagram | None = None
-    oppositeRight: Hexagram | None = None
+    base_left: Hexagram | None = None
+    base_right: Hexagram | None = None
+    mutual_left: Hexagram | None = None
+    mutual_right: Hexagram | None = None
+    opposite_left: Hexagram | None = None
+    opposite_right: Hexagram | None = None
     relation: str | None = None
     main_relation: str | None = None
     lower_relation: str | None = None
@@ -286,7 +303,7 @@ class GuaLookupOutput(ProjectedOutput):
     analysis_type: str | None = None
     lookup_mode: str | None = None
     queries: list[str] | None = None
-    results: dict[str, GuaLookupResult] | None = None
+    results: list[GuaLookupResult] | None = None
     summary: str | None = None
 
 
@@ -298,14 +315,14 @@ class MeihuaTimeCastOutput(ProjectedOutput):
     four_pillars: FourPillars | None = None
     interpretation: Object | None = None
     meihua: Meihua | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
 
 
 class CombineFourGuaOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     tongshefa: Tongshefa | None = None
 
 
@@ -319,7 +336,7 @@ class LiuyaoOutput(ProjectedOutput):
     changed_hexagram: Hexagram | None = None
     current_code: str | None = None
     current_hexagram: Hexagram | None = None
-    descriptions: dict[str, SixyaoDescription] | None = None
+    descriptions: SixyaoDescriptions | None = None
     hexagram_info: SixyaoHexagramInfo | None = None
     lines: list[SixyaoLine] | None = None
     liuyao_evidence: LiuyaoEvidence | None = None
@@ -328,4 +345,4 @@ class LiuyaoOutput(ProjectedOutput):
     pattern_flags: SixyaoFlags | None = None
     patterns: Object | list[JsonValue] | None = None
     question: JsonValue | str | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None

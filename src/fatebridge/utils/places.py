@@ -37,15 +37,9 @@ def resolve_coordinates(
     *,
     lat: object = None,
     lon: object = None,
-    gps_lat: float | None = None,
-    gps_lon: float | None = None,
 ) -> tuple[float, float]:
-    latitude = parse_geo_coordinate(
-        gps_lat if gps_lat is not None else lat, axis="latitude"
-    )
-    longitude = parse_geo_coordinate(
-        gps_lon if gps_lon is not None else lon, axis="longitude"
-    )
+    latitude = parse_geo_coordinate(lat, axis="latitude")
+    longitude = parse_geo_coordinate(lon, axis="longitude")
     return (
         DEFAULT_COORDINATE_LATITUDE if latitude is None else latitude,
         DEFAULT_COORDINATE_LONGITUDE if longitude is None else longitude,

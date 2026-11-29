@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -225,10 +224,9 @@ def test_health_is_cultural_and_has_no_disease_or_treatment_recommendations() ->
     spec = resolve_spec(CATALOG, "bazi_health")
     assert spec is not None
     request = spec.request_model.model_validate(MCP_CASES["bazi_health"][1]())
-    result = invoke_validated_service(spec, request)["health_analysis"]
-    facts = result["topic_facts"]
-    assert facts["element_distribution"]
-    assert facts["seasonal_climate"]
+    result = invoke_validated_service(spec, request)
+    assert result["element_distribution"]
+    assert result["structure_profile"]["seasonal_climate"]
     assert "disease_risks" not in result
     assert "regimen" not in result
     text = json.dumps(result, ensure_ascii=False)
@@ -243,32 +241,24 @@ def test_health_is_cultural_and_has_no_disease_or_treatment_recommendations() ->
         assert claim not in text
 
 
-def test_health_output_contract_rejects_reintroduced_clinical_claims() -> None:
-    from jsonschema import Draft202012Validator
+def test_health_output_contract_excludes_clinical_claim_fields() -> None:
+    from fatebridge.core.contracts.bazi import BaziHealthOutput
 
-    from fatebridge.core.contracts.bazi import DimensionOutput
-
-    schema = Draft202012Validator(DimensionOutput.model_json_schema())
-    for invalid in (
-        {"disease_risks": {"enabled": False, "risks": []}},
-        {"disease_risks": {"enabled": True}},
-        {"disease_risks": {"risks": ["疾病风险高"]}},
-        {"regimen": {"advice": ["按喜用服药"]}},
-    ):
-        with pytest.raises(ValidationError):
-            DimensionOutput.model_validate(invalid)
-        assert not schema.is_valid(invalid)
+    schema_props = BaziHealthOutput.model_json_schema().get("properties", {})
+    for forbidden_field in ("disease_risks", "regimen"):
+        assert forbidden_field not in BaziHealthOutput.model_fields
+        assert forbidden_field not in schema_props
 
 
 def test_parent_child_rules_do_not_recommend_reproduction_or_predict_count() -> None:
     spec = resolve_spec(CATALOG, "bazi_children")
     assert spec is not None
     request = spec.request_model.model_validate(
-        {**MCP_CASES["bazi_children"][1](), "gender": "女"}
+        {**MCP_CASES["bazi_children"][1](), "gender": "female"}
     )
-    result = invoke_validated_service(spec, request)["children_analysis"]
+    result = invoke_validated_service(spec, request)
     facts = result["topic_facts"]
-    assert facts["four_pillars"]["hour"]
+    assert result["four_pillars"]["hour"]
     assert [star["ten_god"] for star in facts["natal_stars"]] == ["伤官"]
     assert "count_hint" not in result
     text = json.dumps(result, ensure_ascii=False)

@@ -54,8 +54,8 @@ def test_cli_runs_bazi_dimension(capsys: pytest.CaptureFixture[str]) -> None:
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
-    assert payload["analysis_type"] == "八字正缘桃花分析"
-    assert "romance_analysis" in payload
+    assert payload["analysis_type"] == "bazi_romance"
+    assert "topic_facts" in payload
     assert isinstance(payload.get("run_metadata"), dict)
 
 
@@ -85,8 +85,8 @@ def test_cli_fields_projection_trims_payload(
     payload = json.loads(out)
     assert code == 0
     assert set(payload) <= {"analysis_type", "run_metadata"}
-    assert payload["analysis_type"] == "八字正缘桃花分析"
-    assert "romance_analysis" not in payload
+    assert payload["analysis_type"] == "bazi_romance"
+    assert "topic_facts" not in payload
 
 
 def test_cli_fields_dotted_subpath_prunes_block(
@@ -106,15 +106,14 @@ def test_cli_fields_dotted_subpath_prunes_block(
             "--gender",
             "male",
             "--fields",
-            "bazi_birth.day_master",
+            "day_master",
         ]
     )
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
-    assert set(payload) <= {"bazi_birth", "run_metadata"}
-    assert set(payload["bazi_birth"]) == {"day_master"}
-    assert "element" in payload["bazi_birth"]["day_master"]
+    assert set(payload) <= {"day_master", "run_metadata"}
+    assert "element" in payload["day_master"]
     assert isinstance(payload.get("run_metadata"), dict)
 
 
@@ -179,9 +178,14 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
         "liuren_chart",
         "jinkou",
     ]
-    assert "required_fields" in brief_payload["tools"][0]
-    assert "fields" in brief_payload["tools"][0]
-    assert "input_schema" not in brief_payload["tools"][0]
+    first_brief = brief_payload["tools"][0]
+    assert "input" in first_brief
+    assert "output_shape" in first_brief
+    assert "required_fields" not in first_brief
+    assert "fields" not in first_brief
+    assert "cli_example" not in first_brief
+    assert "example_input" not in first_brief
+    assert "input_schema" not in first_brief
 
     assert run(["discover", "--tools", "qimen,liuren_chart", "--detail", "brief"]) == 0
     csv_payload = json.loads(capsys.readouterr().out)
@@ -438,11 +442,10 @@ def test_request_file_supplies_required_and_optional_fields(
     code = run(["bazi_birth_chart", "--request-file", subject, "--include", "*"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
-    chart = payload["bazi_birth"]
-    assert chart["person_info"]["name"] == "测试甲"
-    assert chart["person_info"]["gender"] == "女"  # optional field not shadowed
-    assert chart["time_algorithm"] == "真太阳时"
-    hour = chart["four_pillars"]["hour"]
+    assert payload["person_info"]["name"] == "测试甲"
+    assert payload["person_info"]["gender"] == "female"  # optional field not shadowed
+    assert payload["time_algorithm"] == "true_solar_time"
+    hour = payload["four_pillars"]["hour"]
     assert hour["stem"] + hour["branch"] == "庚辰"
 
 
@@ -464,7 +467,7 @@ def test_cli_flag_overrides_request_file(
     code = run(["bazi_birth_chart", "--request-file", subject, "--birth-year", "1990"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
-    year = payload["bazi_birth"]["four_pillars"]["year"]
+    year = payload["four_pillars"]["year"]
     assert year["stem"] + year["branch"] == "庚午"  # 1990, not 1988 (戊辰)
 
 
@@ -674,13 +677,13 @@ def test_cli_default_supports_runtime_projection(
                 "--as-of",
                 as_of,
                 "--fields",
-                "bazi_birth.day_master",
+                "day_master",
             ]
         )
         == 0
     )
     projected = json.loads(capsys.readouterr().out)
-    assert set(projected["bazi_birth"]) == {"day_master"}
+    assert set(projected) == {"day_master", "run_metadata"}
 
     assert (
         run(
@@ -691,14 +694,14 @@ def test_cli_default_supports_runtime_projection(
                 "--as-of",
                 as_of,
                 "--fields",
-                "bazi_birth",
-                "bazi_birth.ten_gods",
+                "four_pillars",
+                "ten_gods",
             ]
         )
         == 0
     )
-    expanded = json.loads(capsys.readouterr().out)["bazi_birth"]
-    assert expanded["four_pillars"] == standalone["bazi_birth"]["four_pillars"]
+    expanded = json.loads(capsys.readouterr().out)
+    assert expanded["four_pillars"] == standalone["four_pillars"]
     assert expanded["ten_gods"]
 
     assert (
@@ -708,14 +711,14 @@ def test_cli_default_supports_runtime_projection(
                 "--request-file",
                 subject,
                 "--fields",
-                "bazi_birth.missing",
+                "missing",
             ]
         )
         == 1
     )
     err = json.loads(capsys.readouterr().out)
     assert len(err["issues"]) == 1
-    assert err["issues"][0]["path"] == "bazi_birth.missing"
+    assert err["issues"][0]["path"] == "missing"
     assert err["issues"][0]["code"] == "unknown_projection_path"
     assert err["issues"][0]["constraints"]["available"]
 

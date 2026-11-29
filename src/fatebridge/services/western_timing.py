@@ -4,6 +4,7 @@ FateBridge western predictive timing services.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 from fatebridge.core.predictive._common import (
@@ -12,8 +13,9 @@ from fatebridge.core.predictive._common import (
 )
 from fatebridge.core.predictive.firdaria import validate_calendar_firdaria_inputs
 from fatebridge.core.predictive.western_timing import (
-    build_western_timing_module_payload,
+    STANDALONE_TOOL_ANALYSIS_TYPES,
     build_western_timing_payload,
+    build_western_timing_tool_payload,
 )
 from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.house_systems import normalize_house_system
@@ -59,6 +61,8 @@ def calculate_western_timing_analysis(
     max_hits: int | None = None,
     techniques: list[str] | None = None,
     include_full_timelines: bool = False,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Build a western astrology predictive package with returns, progressions,
@@ -114,13 +118,14 @@ def calculate_western_timing_analysis(
         max_hits=max_hits,
         techniques=techniques,
         include_full_timelines=include_full_timelines,
+        window_start=window_start,
+        window_end=window_end,
     )
 
 
-@calculation_guard("西占推运与返照分析")
-def calculate_western_timing_module_analysis(
+def _run_timing_tool(
+    tool_name: str,
     *,
-    technique: str,
     birth_year: int,
     birth_month: int,
     birth_day: int,
@@ -158,8 +163,13 @@ def calculate_western_timing_module_analysis(
     max_hits: int | None = None,
     scan_days: int | None = None,
     include_full_timelines: bool = False,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    lots: Sequence[str] | None = None,
+    max_level: int | None = None,
+    include_lunar_aspects: bool = False,
+    transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    """Build a single western timing technique payload for standalone tools."""
     house_system = normalize_house_system(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_year,
@@ -181,11 +191,11 @@ def calculate_western_timing_module_analysis(
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
     )
-    if technique == "firdaria" and firdaria_year_basis == "calendar_anniversary":
+    if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
         validate_calendar_firdaria_inputs(birth_info, analysis_datetime)
-    return build_western_timing_module_payload(
+    return build_western_timing_tool_payload(
         birth_info,
-        technique=technique,
+        tool_name=tool_name,
         analysis_datetime=analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
@@ -209,4 +219,18 @@ def calculate_western_timing_module_analysis(
         max_hits=max_hits,
         scan_days=scan_days,
         include_full_timelines=include_full_timelines,
+        window_start=window_start,
+        window_end=window_end,
+        lots=lots,
+        max_level=max_level,
+        include_lunar_aspects=include_lunar_aspects,
+        transit_bodies=transit_bodies,
     )
+
+
+def calculate_timing_tool(
+    tool_name: str,
+    **kwargs: Any,
+) -> dict[str, Any]:
+    analysis_type = STANDALONE_TOOL_ANALYSIS_TYPES[tool_name]
+    return calculation_guard(analysis_type)(_run_timing_tool)(tool_name, **kwargs)

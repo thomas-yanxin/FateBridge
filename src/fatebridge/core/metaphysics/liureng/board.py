@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.batch_cache import batch_cached, metaphysics_seed_key
 from fatebridge.core.metaphysics.common import (
+    BRANCH_SLUG_TO_ZH,
     GUI_REN_SEQUENCE,
     MetaphysicsSeed,
     liuqin_against_day,
@@ -45,6 +46,7 @@ from fatebridge.core.metaphysics.ren_gods import (
     GuirenProfile,
     noble_start,
 )
+from fatebridge.utils.birth_input import normalize_gender_en
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
@@ -173,7 +175,10 @@ def derive_selection(
     """One domain derivation for the producer and output consistency checks."""
     day_stem, day_branch = day_ganzhi[0], day_ganzhi[1]
     day_element = stem_element_text(day_stem)
-    day_stages = build_life_stages(day_stem, sky_to_earth)["stage_by_branch"]
+    day_stages = {
+        BRANCH_SLUG_TO_ZH[k]: v
+        for k, v in build_life_stages(day_stem, sky_to_earth)["stage_by_branch"].items()
+    }
     day_stem_house = DAY_STEM_HOUSE[day_stem]
     lesson_1_lower = day_stem_house
     lesson_1_upper = sky_to_earth[lesson_1_lower]
@@ -357,7 +362,9 @@ def build_liureng_board(
     guiren_reverse = layout["is_reverse"]
     guiren_map = layout["god_by_sky"]
     life_stages = build_life_stages(day_stem, sky_to_earth)
-    day_stages = life_stages["stage_by_branch"]
+    day_stages = {
+        BRANCH_SLUG_TO_ZH[k]: v for k, v in life_stages["stage_by_branch"].items()
+    }
 
     selection = derive_selection(
         day_ganzhi,
@@ -539,7 +546,7 @@ def build_liureng_board(
             "month_general_basis": general_info["basis"],
             "month_general_mode": month_general_mode,
             "lunar_display": lunar.get("display"),
-            "questioner_gender": gender,
+            "questioner_gender": normalize_gender_en(gender),
             "is_diurnal": is_day,
             "diurnal_mode": diurnal_mode,
             "diurnal_evidence": diurnal,

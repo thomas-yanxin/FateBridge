@@ -35,24 +35,30 @@ load_runtime_env()
 
 # isort: split
 
-from fatebridge import __version__ as APP_VERSION
-from fatebridge.application.discovery import (
+from fatebridge import __version__ as APP_VERSION  # noqa: E402
+from fatebridge.application.discovery import (  # noqa: E402
     DiscoveryDetail,
     ToolSurface,
     discover_specs,
 )
-from fatebridge.application.execution import execute_with_receipt, run_tool
-from fatebridge.application.tool_spec import ServiceResult, ToolSpec
-from fatebridge.services.tool_catalog import all_catalog, rest_specs
-from fatebridge.transports.http_runtime import (
+from fatebridge.application.execution import (  # noqa: E402
+    execute_with_receipt,
+    run_tool,
+)
+from fatebridge.application.tool_spec import ServiceResult, ToolSpec  # noqa: E402
+from fatebridge.services.tool_catalog import all_catalog, rest_specs  # noqa: E402
+from fatebridge.transports.http_runtime import (  # noqa: E402
     API_KEY_EXEMPT_PATHS,
     READINESS_METRICS_MEDIA_TYPE,
     ApiKeyAuthenticator,
     RuntimeMetrics,
     build_readiness_payload,
 )
-from fatebridge.transports.rest import register_batch_route, register_rest
-from fatebridge.utils.errors import (
+from fatebridge.transports.rest import (  # noqa: E402
+    register_batch_route,
+    register_rest,
+)
+from fatebridge.utils.errors import (  # noqa: E402
     ErrorEnvelope,
     ParameterError,
     handle_calculation_error,

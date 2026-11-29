@@ -152,15 +152,15 @@ def _detriment_signs(planet: str) -> set:
 
 def essential_dignities(
     planet: str, sign: str, degree_in_sign: float, is_day: bool | None
-) -> dict[str, Any] | None:
+) -> dict[str, Any]:
     """Full classical essential-dignity picture for a traditional planet.
 
     Returns the dignities held (rulership/exaltation/triplicity/bound/face) and
     debilities (detriment/fall), a Lilly score, and the bound/triplicity/face
-    lords of the placement. None for non-traditional bodies (outers/nodes).
+    lords of the placement. {} for non-traditional bodies (outers/nodes).
     """
     if planet not in TRADITIONAL_PLANETS:
-        return None
+        return {}
 
     held: list[str] = []
     if sign in DOMICILE_RULERS.get(planet, ()):
@@ -905,7 +905,7 @@ def build_classical_patterns(
         pid: {"bonified_by": [], "maltreated_by": []} for pid in ids
     }
     for aspect in aspects:
-        a, b = aspect.get("planet_a"), aspect.get("planet_b")
+        a, b = aspect.get("source"), aspect.get("target")
         for source, target in ((a, b), (b, a)):
             if target not in bonification:
                 continue
@@ -919,7 +919,7 @@ def build_classical_patterns(
     pair_angle: dict[frozenset, float] = {}
     aspect_motion: list[dict[str, Any]] = []
     for aspect in aspects:
-        a, b = aspect.get("planet_a"), aspect.get("planet_b")
+        a, b = aspect.get("source"), aspect.get("target")
         angle = ASPECT_ANGLES.get(str(aspect.get("aspect") or ""))
         if (
             isinstance(a, str)
@@ -933,8 +933,8 @@ def build_classical_patterns(
             speed_a, speed_b = speeds.get(a), speeds.get(b)
             aspect_motion.append(
                 {
-                    "planet_a": a,
-                    "planet_b": b,
+                    "source": a,
+                    "target": b,
                     "aspect": aspect["aspect"],
                     "exact_angle": angle,
                     "separation": float(separation),

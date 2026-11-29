@@ -1,21 +1,21 @@
 {
   "call_guidance": {
     "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用birth_clock视图读取。",
-    "body_relations": "judge.deTi按年柱纳音与先后天实际上下体、两互体分列五行关系，完整present=null。第51页generating_qi必须同时满足无元气且卦体生纳音；第87页双向相生另列，不能反向覆盖。金人、土人口径及完整得体、合理仍待核。",
-    "body_structure": "body_structure视图按逐阶段实际六爻返回渐卦段的八条结构记录，区分三爻倒序、上下互体、全卦倒序及抽第三爻移顶。八条含六个三爻体及两个六爻卦，不是八个互体；literal_case_match为false时只是明确算子推演，不能称该卦原例已核。五命干支字表不自动选柱或用年纳音替代。此层不替换deTi或后天换卦，不直接裁定葉否。",
+    "body_relations": "judge.de_ti按年柱纳音与先后天实际上下体、两互体分列五行关系，完整present=null。第51页generating_qi必须同时满足无元气且卦体生纳音；第87页双向相生另列，不能反向覆盖。金人、土人口径及完整得体、合理仍待核。",
+    "body_structure": "body_structure视图按逐阶段实际六爻返回渐卦段的八条结构记录，区分三爻倒序、上下互体、全卦倒序及抽第三爻移顶。八条含六个三爻体及两个六爻卦，不是八个互体；literal_case_match为false时只是明确算子推演，不能称该卦原例已核。五命干支字表不自动选柱或用年纳音替代。此层不替换de_ti或后天换卦，不直接裁定葉否。",
     "clock_basis": "岁运heluo_timing.year_context绑定实际cycle_year与出生年柱（birth_ganzhi、expected_ganzhi、matches、basis），不能拿公历出生年或另一干支年替代。卷一寅申巳亥各九刻、其余八刻及365日源序属原典相对推演背景，时支循环原点与分制未由所核段确立；物理钟面与公历日期桥接仍未完成，不可把岁运序号换成实际日卦日期或预测应期。",
     "evidence": "按实际chart元堂读取numerology_evidence的轨迹、条文、来源和未决规则；judge.xie仅基础命中，不能选定葉者或不葉者分支。",
     "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
-    "line_conditions": "judge.line_conditions逐先后天实际元堂计算二五位、众宗及主本阴元堂阳应爻有援式。source_youyuan分别给出同阶段实际应位、阴阳和clause_match；按主本阴爻读法，不以偶数爻位代替，别本阴位字面保留。yuanTang.youYing仅先天通用阴阳相异，反向相应不能称该原句命中；未中不推出无援、现实孤立或十体总评。position_preference_order不是评分，position_polarity_match在阴月未定时不以至点半年补定义。",
-    "month_affinity": "judge.deTime仅卦属月匹配；64卦总论目校含63项明确属月，无妄本月仍未确认。judge.month_affinity区分离散月份、跨年区间、季节、及时和失时；month_label_match仅月号，附加条件未决时即使月号未中也保持match=null。十三条原句的natal_najia_clause分别列月号和同一先／后天阶段出生年干支的正纳／借用位置；不可借另一阶段或deSheng合并布尔替代。及字连接范围与解卦例外未决，两项事实均不裁成整条吉凶。",
-    "najia": "judge.najia逐阶段（xian/hou）列出实际六爻（lines[*].pos/trigram/direct/borrowed）、出生年干支命中位置（matches[*].pos/kind）及是否得生（present、judge.deSheng）。仅8个纯卦与13条卦解已核，其余51卦未逐卦核，64卦384位置的软件比对不是384个原典命例；不以纳甲命中断完整得势。",
+    "line_conditions": "judge.line_conditions逐先后天实际元堂计算二五位、众宗及主本阴元堂阳应爻有援式。source_youyuan分别给出同阶段实际应位、阴阳和clause_match；按主本阴爻读法，不以偶数爻位代替，别本阴位字面保留。yuan_tang.you_ying仅先天通用阴阳相异，反向相应不能称该原句命中；未中不推出无援、现实孤立或十体总评。position_preference_order不是评分，position_polarity_match在阴月未定时不以至点半年补定义。",
+    "month_affinity": "judge.de_time仅卦属月匹配；64卦总论目校含63项明确属月，无妄本月仍未确认。judge.month_affinity区分离散月份、跨年区间、季节、及时和失时；month_label_match仅月号，附加条件未决时即使月号未中也保持match=null。十三条原句的natal_najia_clause分别列月号和同一先／后天阶段出生年干支的正纳／借用位置；不可借另一阶段或de_sheng合并布尔替代。及字连接范围与解卦例外未决，两项事实均不裁成整条吉凶。",
+    "najia": "judge.najia逐阶段（xian/hou）列出实际六爻（lines[*].pos/trigram/direct/borrowed）、出生年干支命中位置（matches[*].pos/kind）及是否得生（present、judge.de_sheng）。仅8个纯卦与13条卦解已核，其余51卦未逐卦核，64卦384位置的软件比对不是384个原典命例；不以纳甲命中断完整得势。",
     "pillar_links": "pillar_links视图核numerology_evidence.pillar_links的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
     "qi_phases": "judge.qi_phases分别给出先后天正反元气、化工的transitions（xian_present/hou_present/change）；旧聚合字段仅为并集。反化工春分至夏至按所核两版本同时保留离、巽。土用约定、乙亥例乾化工冲突与气虚制化仍待核；命中不自动裁定葉否或现实吉凶。按出生年干支核对正反候选并逐阶段计算无正而有反前提，正反同时出现不匹配该式；不能借另一阶段的元气补本阶段。",
     "seasonal_numbers": "judge.seasonal_numbers分别给出正数比较、至弱太过、十一数式及六个时令窗口。重叠全部保留；numeric_band_match只判断绝对数段，得中为null未量化，不能把25/30或不在窗口推成综合吉凶。",
     "text_collation": "乾坤屯蒙需讼师比小畜履六十条注文单次目校，commentary_sections按原文分段但applicability=null；旧文另存inherited_detail。不能借judge.xie选葉否或把歲運段用作本命断语；龍妾、掌無權、正即、無舊、女人為女人等本印本文字保留，初读撤回不计作继承错录。",
     "timing": "heluo_timing按影印页规则给出流年、月卦与日卦定式；analysis_year为年标签，month_index/day_index为原典序号，不能当公历年月日或精确应期；不指定年时不自动取当前年。",
     "validation": "原典部分核验、语料未全量校勘；周易参照不替代河洛注文。",
-    "yuantang": "用yuantang视图核对chart.yuantang_derivation的实际性别、时组、逐位序列、至点半年和换卦。half_year.candidate_values仅比较阴阳令敏感性，实际选择以half_year.value为准；不能据候选改算出生盘。half_year.value或heLi为null时不补成阴令或异类。公开日期工具按出生绝对瞬间确定半年，不用整个子月或午月猜。"
+    "yuantang": "用yuantang视图核对chart.yuantang_derivation的实际性别、时组、逐位序列、至点半年和换卦。half_year.candidate_values仅比较阴阳令敏感性，实际选择以half_year.value为准；不能据候选改算出生盘。half_year.value或he_li为null时不补成阴令或异类。公开日期工具按出生绝对瞬间确定半年，不用整个子月或午月猜。"
   },
   "default_omit": [
     "dayun",
@@ -28,14 +28,21 @@
     "judge.najia",
     "judge.line_conditions",
     "judge.nayin_fortune",
-    "judge.deTi",
+    "judge.de_ti",
     "judge.qi_phases",
     "judge.seasonal_numbers",
     "judge.body_structure",
-    "judge.deSheng",
-    "judge.deTime"
+    "judge.de_sheng",
+    "judge.de_time"
   ],
   "evidence_views": {
+    "annual_timeline": {
+      "fields": [
+        "heluo_timing.annual_rows",
+        "summary"
+      ],
+      "purpose": "查看逐年流年卦序（支持 window_start / window_end 区间过滤）。"
+    },
     "birth_clock": {
       "fields": [
         "analysis_context",
@@ -47,7 +54,7 @@
     "body_relations": {
       "fields": [
         "four_pillars",
-        "judge.deTi"
+        "judge.de_ti"
       ],
       "purpose": "核对年纳音、实际上下及互体的有向五行关系、无元气前提；完整得体仍未决。"
     },
@@ -63,27 +70,29 @@
       "description": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。",
       "fields": [
         "heluo_timing.year_context"
-      ]
+      ],
+      "purpose": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。"
     },
     "jiehou": {
       "description": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。",
       "fields": [
         "jiehou_evidence",
         "solar_term"
-      ]
+      ],
+      "purpose": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。"
     },
     "line_conditions": {
       "fields": [
         "chart.xian",
         "chart.hou",
         "judge.line_conditions",
-        "judge.yuanTang"
+        "judge.yuan_tang"
       ],
       "purpose": "按实际先后天元堂核二五位、众宗及主本阴元堂阳应爻有援式，保留同阶段应位和阴阳事实；不把通用相应、偶数爻位或未中原句合成十体总评。"
     },
     "month_affinity": {
       "fields": [
-        "judge.deTime",
+        "judge.de_time",
         "judge.month_affinity"
       ],
       "purpose": "区分卦属本月与原文另述跨月窗口，核对原页、边界月和完整判断尚未完成的范围。"
@@ -91,7 +100,7 @@
     "najia": {
       "fields": [
         "four_pillars.year",
-        "judge.deSheng",
+        "judge.de_sheng",
         "judge.najia"
       ],
       "purpose": "逐阶段核对年命正纳与借用的实际位置（pos/trigram/direct/borrowed）、命中爻位及年干支是否得生；其余未核卦条与完整得势仍未决。"
@@ -143,7 +152,8 @@
         "chart.hou",
         "judge.qi_phases",
         "solar_term"
-      ]
+      ],
+      "purpose": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。"
     },
     "selected_texts": {
       "fields": [
@@ -161,10 +171,10 @@
         "chart.gender",
         "chart.xian",
         "chart.hou",
-        "chart.yangLing",
-        "chart.yangLingBasis",
+        "chart.yang_ling",
+        "chart.yang_ling_basis",
         "chart.yuantang_derivation",
-        "judge.yuanTang"
+        "judge.yuan_tang"
       ],
       "purpose": "核对实际元堂配时、阴阳令来源、两半年的敏感性及后天换卦；反事实不是两个出生盘。"
     }
@@ -327,6 +337,32 @@
         "description": "Apply true solar time correction (needs longitude); default on — 数算 derives from the BaZi pillars",
         "title": "Use True Solar Time",
         "type": "boolean"
+      },
+      "window_end": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window End"
+      },
+      "window_start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window Start"
       }
     },
     "required": [

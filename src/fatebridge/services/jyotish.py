@@ -13,13 +13,13 @@ from fatebridge.core.jyotish.dasha import (
     DashaGrid,
     ashtottari_dasha,
     chara_dasha,
+    summarize_vimshottari_payload,
     vimshottari,
     yogini_dasha,
 )
 from fatebridge.core.jyotish.ephemeris import moon_longitude as calc_moon_longitude
 from fatebridge.core.jyotish.ephemeris import positions
 from fatebridge.core.jyotish.jyotish import build_india
-from fatebridge.core.jyotish.vargas import LABELS
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
@@ -96,7 +96,7 @@ def calculate_vedic_chart(
         },
         "vedic_chart": india,
         "summary": (
-            f"印占本命（{ayanamsa}）：上升{asc['sign_zh']}，月宿{india['moon_nakshatra']}；已计算{', '.join(india['charts'])}。"
+            f"印占本命（{ayanamsa}）：上升{asc['sign_zh']}，月宿{india['moon_nakshatra']}；已包含分盘 {', '.join(india['charts'])}。"
         ),
     }
 
@@ -139,6 +139,8 @@ def calculate_vimshottari(
     include_yogini: bool = False,
     include_ashtottari: bool = False,
     include_chara: bool = False,
+    window_start: str | None = None,
+    window_end: str | None = None,
     birth_time_uncertainty_minutes: float | None = None,
     house_system: int | str | None = None,
     zodiac_type: str | None = None,
@@ -201,14 +203,12 @@ def calculate_vimshottari(
             ephemeris_policy=ephemeris_policy,
         )
         moon_lon = pos["longitudes"]["Moon"]
-        ayanamsha_val = float(pos["ayanamsha"])
     else:
         pos = None
         moon_info = calc_moon_longitude(
             birth, ayanamsa=ayanamsa, ephemeris_policy=ephemeris_policy
         )
         moon_lon = moon_info["moon_longitude"]
-        ayanamsha_val = float(moon_info["ayanamsha"])
 
     result = vimshottari(
         birth.utc_calendar,
@@ -216,6 +216,8 @@ def calculate_vimshottari(
         analysis,
         year_basis=year_basis,
         dasha_depth=dasha_depth,
+        window_start=window_start,
+        window_end=window_end,
     )
     grid = DashaGrid(analysis, year_basis, None, dasha_depth)
     grid.observe_moon(0.0, moon_lon)
@@ -237,21 +239,24 @@ def calculate_vimshottari(
             "birth_place": birth.birth_place,
         },
         "vimshottari": result,
-        "summary": f"按名义生时，目标时刻为{LABELS[result['current_major']['lord']]}主运／{LABELS[result['current_sub']['lord']]}次运（{year_basis}）。",
     }
-    if dasha_depth > 2:
-        chain = "／".join(
-            f"{row['abbreviation']}={LABELS[row['lord']]}"
-            for row in result["subdivisions"]["current_levels"]
-        )
-        output["summary"] = f"按名义生时，目标时刻运主链为{chain}（{year_basis}）。"
     if include_yogini:
         output["yogini"] = yogini_dasha(
-            birth.utc_calendar, moon_lon, analysis, year_basis=year_basis
+            birth.utc_calendar,
+            moon_lon,
+            analysis,
+            year_basis=year_basis,
+            window_start=window_start,
+            window_end=window_end,
         )
     if include_ashtottari:
         output["ashtottari"] = ashtottari_dasha(
-            birth.utc_calendar, moon_lon, analysis, year_basis=year_basis
+            birth.utc_calendar,
+            moon_lon,
+            analysis,
+            year_basis=year_basis,
+            window_start=window_start,
+            window_end=window_end,
         )
     if include_chara and pos is not None:
         output["chara"] = chara_dasha(
@@ -260,5 +265,8 @@ def calculate_vimshottari(
             pos["ascendant"],
             analysis,
             year_basis=year_basis,
+            window_start=window_start,
+            window_end=window_end,
         )
+    output["summary"] = summarize_vimshottari_payload(output)
     return output

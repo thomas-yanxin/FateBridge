@@ -9,15 +9,15 @@ from fastmcp import Client
 
 from fatebridge.cli import run
 from fatebridge.mcp_server import create_mcp_app
-from tests.fixtures.astrodice_transports import SPEC, rest
-from tests.support.ephemeris_case_runtime import native_ephemeris_files
+from tests.fixtures.astrodice_transports import SPEC
+from tests.fixtures.astrodice_transports import rest as rest  # noqa: F401
 from tests.support.transports import call_calculation
 
 
 @pytest.mark.local_data
 @pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
 def test_native_extension_is_explained_without_rewriting_the_dice(
-    rest: TestClient,
+    rest: TestClient,  # noqa: F811
     capsys: pytest.CaptureFixture[str],
     zodiac_type: str,
     native_ephemeris_files,
@@ -77,3 +77,53 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
         assert policy["source_model_regularity"]["axis_continuity_certified"] is False
         result.pop("run_metadata")
     assert values[0] == values[1] == values[2]
+
+
+def test_astrodice_service_snake_case_params_empty_values_and_view() -> None:
+    import re
+
+    from fatebridge.application.execution import run_tool
+
+    snake_re = re.compile(r"^[a-z][a-z0-9_]*$")
+    no_sky_args = {"planet": "Jupiter", "sign": "Virgo", "house": 5}
+    full_no_sky = run_tool(SPEC, no_sky_args, include=["*"]).payload
+    assert full_no_sky["chart"] == {}
+    assert (
+        full_no_sky["symbolic_details"]["planet_sect_condition"][
+            "assignments_by_solar_phase"
+        ]
+        == {}
+    )
+    for k in full_no_sky["dice_chart"]["params"]:
+        assert snake_re.match(k), k
+
+    outside_seven = run_tool(
+        SPEC, {"planet": "Uranus", "sign": "Aries", "house": 0}, include=["*"]
+    ).payload
+    assert all(
+        row["basis_signs"] == []
+        for row in outside_seven["symbolic_details"]["sign_condition"][
+            "condition_evidence"
+        ]
+    )
+
+    diagram_view = run_tool(SPEC, no_sky_args, include=["dice_diagram"]).payload
+    assert "dice_chart" in diagram_view
+
+    with_sky = run_tool(
+        SPEC,
+        {
+            "planet": "Mercury",
+            "sign": "Virgo",
+            "house": 5,
+            "date": "2024-05-20",
+            "time": "14:30:00",
+            "timezone": "+08:00",
+            "latitude": "31n13",
+            "longitude": "121e28",
+        },
+        include=["astronomical_context"],
+    ).payload
+    for k in with_sky["chart"]["params"]:
+        assert snake_re.match(k), k
+    assert "pars_fortuna" in with_sky["chart"]["params"]["auxiliary_point_sources"]

@@ -28,7 +28,7 @@ from fatebridge.core.predictive.returns import _longitude_tt
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.timezones import parse_timezone_name
 from tests.support.horizon_reference import horizon_vector_reference
-from tests.support.transports import SPECS, business, native, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 
 @pytest.mark.parametrize(

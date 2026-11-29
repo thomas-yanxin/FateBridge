@@ -12,12 +12,6 @@ import math
 from fractions import Fraction
 from typing import Any, Sequence
 
-erfa: Any = None
-try:
-    import erfa  # type: ignore[import-untyped,no-redef]
-except ImportError:
-    pass
-
 from pydantic import JsonValue
 
 from fatebridge.core.astro import runtime
@@ -36,6 +30,12 @@ from fatebridge.core.astro.reference import PHYSICAL_BODIES, PLANET_SWISSEPH_IDS
 from fatebridge.core.astro.reference_points import ephemeris_reference_points
 from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
 from fatebridge.utils.errors import EphemerisSourceError
+
+erfa: Any = None
+try:
+    import erfa  # type: ignore[import-untyped,no-redef]
+except ImportError:
+    pass
 
 METHOD_ID = "finite_source_opaque_solar_apparent_positions_v1"
 FRAME = "IAU2006/2000A_true_ecliptic_of_date"

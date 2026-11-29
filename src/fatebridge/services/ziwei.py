@@ -2,10 +2,14 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
+from collections.abc import Sequence
+from datetime import date, timedelta
 from typing import Any
 
 from fatebridge.core.almanac import GAN
 from fatebridge.core.execution_context import current_datetime
+from fatebridge.core.time_window import parse_window_bound
 from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
@@ -25,13 +29,58 @@ from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_PROFILE,
     DEFAULT_ZIWEI_SCHOOL,
     DEFAULT_ZIWEI_YEAR_DIVIDE,
+    STEM_EN_TO_ZH,
     ZiweiBrightnessSource,
     ZiweiNatalLeapMonthPolicy,
+    ZiweiScopeName,
 )
-from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_input import PersonInfo, normalize_gender_en
+from fatebridge.utils.civil_time import (
+    ZonedCalendar,
+    parse_strict_date_text,
+    utc_calendar,
+)
 from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.formatting import format_birth_datetime_display
 from fatebridge.utils.timezones import parse_timezone_name
+
+
+def _parse_window_local_date(value: str, timezone_name: str, *, is_end: bool) -> date:
+    text = value.strip()
+    if len(text) == 10 and text[4] == "-" and text[7] == "-":
+        return parse_strict_date_text(text)
+    dt = parse_window_bound(value, is_end=is_end)
+    zone = parse_timezone_name(timezone_name)
+    return ZonedCalendar(utc_calendar(dt), zone).require_datetime().date()
+
+
+def _window_anchor_date(
+    *,
+    year: int,
+    month: int | None,
+    window_start: str | None,
+    window_end: str | None,
+    timezone_name: str,
+) -> date | None:
+    if window_start is None and window_end is None:
+        return None
+    span_start = date(year, month, 1) if month is not None else date(year, 1, 1)
+    span_end = (
+        date(year, month, monthrange(year, month)[1])
+        if month is not None
+        else date(year, 12, 31)
+    )
+    if window_start is not None:
+        ws_date = _parse_window_local_date(window_start, timezone_name, is_end=False)
+        if ws_date > span_start:
+            span_start = ws_date
+    if window_end is not None:
+        we_date = _parse_window_local_date(window_end, timezone_name, is_end=True)
+        if we_date < span_end:
+            span_end = we_date
+    if span_start > span_end:
+        return None
+    return span_start + timedelta(days=(span_end - span_start).days // 2)
 
 
 def _resolve_ziwei_analysis_clock(
@@ -42,6 +91,8 @@ def _resolve_ziwei_analysis_clock(
     analysis_hour: int | None,
     analysis_minute: int | None,
     analysis_timezone: str,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> tuple[tuple[int, int, int, int, int], dict[str, Any]]:
     fields = (
         "analysis_year",
@@ -88,6 +139,21 @@ def _resolve_ziwei_analysis_clock(
         )
     else:
         clock_values = (None, None, None, None, None)
+    anchor: date | None = None
+    if analysis_day is None and "analysis_day" not in defaulted:
+        anchor_year = (
+            analysis_year
+            if analysis_year is not None
+            else (clock_values[0] if clock_values[0] is not None else None)
+        )
+        if anchor_year is not None:
+            anchor = _window_anchor_date(
+                year=anchor_year,
+                month=analysis_month,
+                window_start=window_start,
+                window_end=window_end,
+                timezone_name=analysis_timezone,
+            )
     fixed: dict[str, int] = {}
     resolved: list[int] = []
     for name, clock_val in zip(fields, clock_values):
@@ -97,7 +163,12 @@ def _resolve_ziwei_analysis_clock(
                 assert clock_val is not None
                 val = clock_val
             else:
-                val = 1 if name in ("analysis_month", "analysis_day") else 0
+                if name == "analysis_month":
+                    val = anchor.month if anchor is not None else 1
+                elif name == "analysis_day":
+                    val = anchor.day if anchor is not None else 1
+                else:
+                    val = 0
                 fixed[name] = val
         resolved.append(val)
     basis = (
@@ -152,7 +223,7 @@ def calculate_ziwei_birth(
             "normalized_birth_datetime": format_birth_datetime_display(
                 seed.clock, include_minutes=True
             ),
-            "gender": person.gender or "未知",
+            "gender": normalize_gender_en(person.gender),
             "birth_place": person.birth_place or "未提供",
             "birth_timezone": seed.timezone,
             "birth_longitude": seed.longitude,
@@ -189,6 +260,9 @@ def calculate_ziwei_horoscope(
     horoscope_divide: str = DEFAULT_ZIWEI_HOROSCOPE_DIVIDE,
     age_divide: str = DEFAULT_ZIWEI_AGE_DIVIDE,
     nominal_age_basis: str = "birth_civil_timezone",
+    scopes: Sequence[ZiweiScopeName] | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
     include_decadal_list: bool = False,
     include_yearly_list: bool = False,
     include_monthly_list: bool = False,
@@ -206,6 +280,8 @@ def calculate_ziwei_horoscope(
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
         analysis_timezone=analysis_timezone,
+        window_start=window_start,
+        window_end=window_end,
     )
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     chart = build_ziwei_chart(
@@ -239,6 +315,9 @@ def calculate_ziwei_horoscope(
         day_divide=day_divide,
         horoscope_divide=horoscope_divide,
         age_divide=age_divide,
+        scopes=scopes,
+        window_start=window_start,
+        window_end=window_end,
         include_decadal_list=include_decadal_list,
         include_yearly_list=include_yearly_list,
         include_monthly_list=include_monthly_list,
@@ -253,7 +332,7 @@ def calculate_ziwei_horoscope(
             "normalized_birth_datetime": format_birth_datetime_display(
                 seed.clock, include_minutes=True
             ),
-            "gender": person.gender or "未知",
+            "gender": normalize_gender_en(person.gender),
             "birth_place": person.birth_place or "未提供",
             "birth_timezone": seed.timezone,
             "birth_longitude": seed.longitude,
@@ -294,8 +373,10 @@ def calculate_ziwei_rules(
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
     year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
 ) -> dict[str, Any]:
-    if year_stem is not None and year_stem not in set(GAN):
-        raise ValueError("year_stem 必须是单个天干")
+    if year_stem is not None:
+        canonical_stem = STEM_EN_TO_ZH.get(year_stem, year_stem)
+        if canonical_stem not in set(GAN):
+            raise ValueError("year_stem 必须是单个天干（甲..癸 或 jia..gui）")
     payload = build_ziwei_rules(
         year_stem,
         school=school,

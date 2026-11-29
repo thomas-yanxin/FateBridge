@@ -501,7 +501,17 @@ with tempfile.TemporaryDirectory() as empty_dir:
 @pytest.mark.asyncio
 async def test_mcp_families_scoping_and_subprocess_cli_boundaries() -> None:
     async with Client(cached_mcp_app(families="knowledge")) as scoped_client:
-        disc = await call_mcp_tool(scoped_client, "discover_tools", {"detail": "brief"})
+        unfiltered_brief = await call_mcp_tool(
+            scoped_client, "discover_tools", {"detail": "brief"}
+        )
+        assert not unfiltered_brief.ok and unfiltered_brief.status_code == 422
+        assert (
+            extract_error_issues(unfiltered_brief.payload)[0]["code"]
+            == "filter_required_for_brief_detail"
+        )
+        disc = await call_mcp_tool(
+            scoped_client, "discover_tools", {"family": "knowledge", "detail": "brief"}
+        )
         assert disc.ok
         assert {item["tool"] for item in disc.payload["tools"]} == {
             "knowledge_catalog",

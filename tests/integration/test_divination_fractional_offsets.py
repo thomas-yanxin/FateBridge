@@ -11,7 +11,7 @@ from fatebridge.core.metaphysics.seed import (
 )
 from fatebridge.utils.civil_clock import parse_local_datetime
 from fatebridge.utils.civil_time import parse_iso_datetime, utc_calendar
-from tests.support.transports import SPECS, business, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 CASES = [
     (

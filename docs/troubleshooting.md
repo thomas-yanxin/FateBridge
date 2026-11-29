@@ -85,7 +85,7 @@ curl http://localhost:8011/health
 
 - **地点未命中或真太阳时报错**：内置地名解析使用离线静态目录（见[离线城市目录](place-catalog.md)），不做联网地理编码。中式模型默认真太阳时 `true`：缺省且无经度时回退钟表时间并附提示；显式传 `true` 且无经度返回 `400`。补传可解析城市或 `birth_longitude` 与 IANA 时区，并在 `person_info.time_adjustment` 核对校正详情。
 - **太阳时与民用时间差异**：经度、均时差与夏令时调整记录在 `person_info.normalized_birth_datetime`；年/月柱、节气交接与起运仍按实际民用时刻判断，不因真太阳时跨节气而提前换柱。
-- **关系盘与推运时分默认值**：`relationship_chart` 三端统一使用 `inner_birth_*` 与 `outer_birth_*`（`synastry` 对应 `influence`，比较盘为 `compare`）。西占推运省略 `analysis_hour` / `analysis_minute` 时沿用出生时分，需精确到某时请显式传参（零点传 `0`）。
+- **关系盘与推运时分默认值**：`relationship_chart` 三端统一使用 `inner_birth_*` 与 `outer_birth_*`（`relative_mode` 仅接受 `compare`、`composite`、`influence`、`timespace`、`marks`，影响盘传 `influence`、比较盘传 `compare`，不接受 `synastry` 等别名）。西占推运省略 `analysis_hour` / `analysis_minute` 时沿用出生时分，需精确到某时请显式传参（零点传 `0`）。
 
 ## 占星与星历排查
 

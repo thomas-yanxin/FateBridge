@@ -12,6 +12,11 @@ from fatebridge.core.fengshui.calendar import (
     year_context,
 )
 from fatebridge.core.fengshui.directions import (
+    ELEMENT_TO_EN,
+    EN_ELEMENT_CONTROLS,
+    EN_ELEMENT_GENERATES,
+    SLUG_TO_MOUNTAIN,
+    TRIGRAM_TO_ZH,
     raw_rule_data,
     sitting_from_facing,
     sitting_from_mountain,
@@ -19,7 +24,6 @@ from fatebridge.core.fengshui.directions import (
     wrap9,
 )
 from fatebridge.core.fengshui.models import BazhaiRequest, House, MingguaRequest
-from fatebridge.core.hexagram_relations import ELEMENT_CONTROLS, ELEMENT_GENERATES
 
 _FLIPS = (3, 2, 1, 2, 3, 2, 1)
 _MASKS = (0, 4, 6, 7, 5, 1, 3, 2)
@@ -48,11 +52,11 @@ def palace_star_relationship(
 ) -> dict[str, Any]:
     if palace_element == star_element:
         code, label = "same_element", "宫星比和"
-    elif ELEMENT_GENERATES[palace_element] == star_element:
+    elif EN_ELEMENT_GENERATES[palace_element] == star_element:
         code, label = "palace_generates_star", "宫生星"
-    elif ELEMENT_GENERATES[star_element] == palace_element:
+    elif EN_ELEMENT_GENERATES[star_element] == palace_element:
         code, label = "star_generates_palace", "星生宫"
-    elif ELEMENT_CONTROLS[palace_element] == star_element:
+    elif EN_ELEMENT_CONTROLS[palace_element] == star_element:
         code, label = "palace_controls_star", "宫克星"
     else:
         code, label = "star_controls_palace", "星克宫"
@@ -97,7 +101,7 @@ def sectors(base: str, subject_id: str, basis: str) -> dict[str, Any]:
             "star": star,
             "changed_line_mask": mask,
             "operation_count": step,
-            "palace_star_relation": rel["traditional_label"],
+            "palace_star_relation": rel["relationship"],
         }
     return result
 
@@ -108,15 +112,15 @@ def _trigram_pair_relation(
     """Compute YouNian star and five-element relation between two SanYao trigrams."""
     stars = raw_rule_data("bazhai_stars")
     star = stars[str(_TRIGRAM_BITS[from_trigram] ^ _TRIGRAM_BITS[to_trigram])]
-    from_elem = BAGUA_BY_NAME[from_trigram]["element"]
-    to_elem = BAGUA_BY_NAME[to_trigram]["element"]
+    from_elem = ELEMENT_TO_EN[BAGUA_BY_NAME[from_trigram]["element"]]
+    to_elem = ELEMENT_TO_EN[BAGUA_BY_NAME[to_trigram]["element"]]
     if from_elem == to_elem:
         elem_rel, elem_label = "same_element", f"{from_role}{to_role}比和"
-    elif ELEMENT_GENERATES[from_elem] == to_elem:
+    elif EN_ELEMENT_GENERATES[from_elem] == to_elem:
         elem_rel, elem_label = "first_generates_second", f"{from_role}生{to_role}"
-    elif ELEMENT_GENERATES[to_elem] == from_elem:
+    elif EN_ELEMENT_GENERATES[to_elem] == from_elem:
         elem_rel, elem_label = "second_generates_first", f"{to_role}生{from_role}"
-    elif ELEMENT_CONTROLS[from_elem] == to_elem:
+    elif EN_ELEMENT_CONTROLS[from_elem] == to_elem:
         elem_rel, elem_label = "first_controls_second", f"{from_role}克{to_role}"
     else:
         elem_rel, elem_label = "second_controls_first", f"{to_role}克{from_role}"
@@ -142,12 +146,13 @@ def yangzhai_sanyao(
     for p in placements:
         if p.location_direction is None:
             continue
+        loc = p.location_direction.lower()
         if p.purpose == "door" and "door" not in role_dirs:
-            role_dirs["door"] = p.location_direction
+            role_dirs["door"] = loc
         elif p.purpose == "bed" and "master_room" not in role_dirs:
-            role_dirs["master_room"] = p.location_direction
+            role_dirs["master_room"] = loc
         elif p.purpose == "stove" and "stove" not in role_dirs:
-            role_dirs["stove"] = p.location_direction
+            role_dirs["stove"] = loc
 
     if not role_dirs:
         return None
@@ -156,7 +161,7 @@ def yangzhai_sanyao(
     if house_sitting_trigram is not None:
         nodes["house_sitting"] = {
             "trigram": house_sitting_trigram,
-            "element": BAGUA_BY_NAME[house_sitting_trigram]["element"],
+            "element": ELEMENT_TO_EN[BAGUA_BY_NAME[house_sitting_trigram]["element"]],
             "group": "east" if house_sitting_trigram in _EAST_TRIGRAMS else "west",
         }
     for role, direction in role_dirs.items():
@@ -267,13 +272,14 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
             required_year_input = "birth_at_on_year_boundary"
     if year is None:
         missing.append(f"occupants.{subject_id}.{required_year_input}")
-    if req.gender is None:
+    known_gender = req.gender if req.gender in ("male", "female") else None
+    if known_gender is None:
         missing.append(f"occupants.{subject_id}.gender")
 
     candidates: list[dict[str, Any]] = []
     if year is not None:
         directions = raw_rule_data("directions")
-        for convention in [req.gender] if req.gender else ["male", "female"]:
+        for convention in [known_gender] if known_gender else ["male", "female"]:
             raw = wrap9(
                 1 - (year - 1864) if convention == "male" else 5 + (year - 1864)
             )
@@ -321,11 +327,14 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
     orientation = None
     missing: list[str] = []
     declared_house, radius, origin = _house_inputs(req)
-    directions = raw_rule_data("directions")
 
     if declared_house is not None:
         data = declared_house.model_dump(exclude={"bearing_uncertainty_degrees"})
-        sitting = data["sitting_trigram"]
+        sitting = (
+            TRIGRAM_TO_ZH[data["sitting_trigram"]]
+            if data["sitting_trigram"] is not None
+            else None
+        )
         if data["facing_degrees"] is not None:
             bearing = sitting_from_facing(
                 data["facing_degrees"], data["north_reference"]
@@ -373,7 +382,9 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
                 sitting = bearing["trigram"]
                 data["sitting_bearing"] = bearing
         elif data.get("facing_mountain") is not None:
-            mountain_bearing = sitting_from_mountain(data["facing_mountain"])
+            mountain_bearing = sitting_from_mountain(
+                SLUG_TO_MOUNTAIN[data["facing_mountain"]]
+            )
             sitting = mountain_bearing["trigram"]
             data["sitting_bearing"] = mountain_bearing
         if sitting is not None and not house_candidates:
@@ -433,6 +444,7 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
             ):
                 if direction is None:
                     continue
+                direction_key = direction.lower()
                 finding: dict[str, Any] = {
                     "subject_id": subject_id,
                     "subject_kind": basis,
@@ -446,9 +458,9 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
                         if aspect == "facing" and placement.facing_role
                         else {}
                     ),
-                    "direction": direction,
+                    "direction": direction_key,
                     **placement_application(
-                        chart[direction], placement.purpose, aspect
+                        chart[direction_key], placement.purpose, aspect
                     ),
                 }
                 if cand_only:
@@ -467,7 +479,7 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
     )
     return {
         "status": "partial" if missing else "complete",
-        "house": house,
+        "house": house if house is not None else {},
         **(
             {
                 "house_candidates": house_candidates,

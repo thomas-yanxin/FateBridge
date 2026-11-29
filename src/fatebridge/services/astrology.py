@@ -201,11 +201,12 @@ def calculate_core_chart_analysis(
         max_aspects=max_aspects,
         extra_bodies=extra_bodies,
     )
-    result["summary"] = [
+    summary_parts = [
         f"{chart_variant}：{len(result['planets'])} 个星体与虚点，"
         f"{len(result['houses'])} 个宫位，{len(result['aspects'])} 条相位。",
         *_chart_calculation_notes(result),
     ]
+    result["summary"] = " ".join(summary_parts)
     if chart_variant == "chart13":
         enrich_specialty_sensitivity(
             result,

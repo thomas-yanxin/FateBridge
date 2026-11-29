@@ -72,7 +72,7 @@ def test_new_year_eve_chart_and_flows_share_the_placement_date(
 
     lunar_display = birth["analysis_context"]["lunar_display"]
     assert lunar_display.endswith("初一" if policy == "forward" else "三十")
-    assert horoscope["scopes"][2]["stem"] == year_stem
+    assert horoscope["scopes"]["yearly"]["stem"] == year_stem
     age = horoscope["nominal_age_calendar"]
     assert age["birth_placement_lunar_year"] == lunar["year"]
     assert age["target_lunar_year"] == lunar["year"]
@@ -113,12 +113,12 @@ def test_forward_day_divide_rolls_target_nominal_age_and_xiaoxian_together() -> 
         analysis_timezone="Asia/Shanghai",
         day_divide="forward",
     )["ziwei_horoscope"]
-    liunian = next(s for s in h["scopes"] if s["scope"] == "流年")
+    liunian = h["scopes"]["yearly"]
     assert liunian["palace_ganzhi"].endswith("辰")
     assert liunian["stem"] == "甲"
     assert h["nominal_age"] == 35
     # 小限 at age 35 for 午年男 (start 辰 + 34 % 12 = +10 -> 寅)
-    xiaoxian = next(s for s in h["scopes"] if s["scope"] == "小限")
+    xiaoxian = h["scopes"]["minor_limit"]
     assert xiaoxian["branch"] == "寅"
 
 
@@ -139,10 +139,16 @@ def test_unknown_gender_still_reports_a_knowable_pre_decade_status() -> None:
     person = create_person_info(**{**EVE_BIRTH, "gender": "未知"})
     h = calculate_ziwei_horoscope(person, **EVE_TARGET)["ziwei_horoscope"]
     assert h["nominal_age"] == 1
-    decade, small_limit, *independent = h["scopes"]
+    decade = h["scopes"]["decadal"]
+    small_limit = h["scopes"]["minor_limit"]
+    independent = [h["scopes"][k] for k in ("yearly", "monthly", "daily", "hourly")]
     assert decade["status"] == "not_started"
-    assert decade["branch"] is decade["mutagen"] is None
+    assert decade["branch"] is None
+    assert decade["mutagen"] == {}
+    assert decade["palace_map"] == {}
     assert small_limit["status"] == "unavailable"
+    assert small_limit["mutagen"] == {}
+    assert small_limit["palace_map"] == {}
     assert all(len(scope["palace_map"]) == 12 for scope in independent)
 
 
@@ -233,7 +239,7 @@ def test_target_civil_year_is_distinct_from_birth_zone_age_clock() -> None:
             receipt["civil_date_lunar_date"] == receipt["placement_lunar_date"] == CNY
         )
         assert receipt["reference_lunar_date"] == CNY_EVE
-        assert h["scopes"][2]["stem"] == "甲"
+        assert h["scopes"]["yearly"]["stem"] == "甲"
         age = h["nominal_age_calendar"]
         assert age["target_civil_lunar_year"] == 2024
         assert age["target_datetime"] == "2024-02-09 23:30:00+08:00"

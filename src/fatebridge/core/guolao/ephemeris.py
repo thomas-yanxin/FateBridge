@@ -118,7 +118,7 @@ def positions(
             % 360.0,
             "latitude": -extra["罗"]["latitude"],
             "model": "opposite_mean_lunar_node",
-            "derived_from": "罗",
+            "derived_from": "luo_hou",
             "derivation_source_longitude": extra["罗"]["longitude"],
             "derivation_source_right_ascension": extra["罗"]["right_ascension"],
         }

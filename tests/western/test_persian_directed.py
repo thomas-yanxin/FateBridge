@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 from decimal import Decimal, localcontext
 
 from fatebridge.core.astro.astrology_lifespan import build_persian_directed_payload

@@ -9,7 +9,7 @@
     "clock": "calendar_day保留入月日、上下卷日名（upper_name/lower_name）与一般日类（classifications）；当前不按民用0/12点或西方24行星时计算原典平明八时段，原文自称万不失一不是实证验收。",
     "clock_text_position": "0398注15、0399注16及邻注0398注14关于248字特殊日段与93字平明八时段的位置互指属大正藏校记背景，不改变当前主表、事项或钟时计算；古代日界、桧尾半日及闰月补配优先级仍未建立。",
     "clothing": "activity=clothing区分裁缝tailoring_garments、制作making_garments、修理repairing_garments、穿着wearing_garments和穿新衣wearing_new_garments；裁缝可归制作，新衣穿着可归穿着，反向不推。royal_wearer仅为明确王者身份，衣事不代表购衣。",
-    "complete_day_branches": "同run引用核验要求sukuyo.candidate_days；无跨日期分支时不生成该键，有分支时必须完整保留各日证据。公开suzhan可省略time或给null，直接保留未知时刻日期集合；chart与astronomy为null且validation.calculation_layers说明未计算，不填示例或默认钟时。已知钟时须同时明确完整经纬度才计算星图，不填默认地点。",
+    "complete_day_branches": "同run引用核验要求sukuyo.candidate_days；无跨日期分支时不生成该键，有分支时必须完整保留各日证据。公开suzhan可省略time或给null，直接保留未知时刻日期集合；chart与astronomy为空字典{}且validation.calculation_layers说明未计算，不填示例或默认钟时。已知钟时须同时明确完整经纬度才计算星图，不填默认地点。",
     "conditional_mansion_days": "单一参考历日仍有未定宿时读取sukuyo.calendar.profile_calculation（含candidate_su27s、candidate_set_complete_under_declared_reconstructions、short_month_assignment），跨日期分支读取sukuyo.candidate_days（各子项保留自身calendar与证据）。主宿与顶层事项不由候选回填；候选完整性false不改为已穷尽，钟时不自动判半。",
     "conjunction": "conjunction_doctrine仅按历日宿名给出六、十二、九宿的文献分组（status=classified_name_reference或candidate_only）；不得称已修正月亮宿界、角距或过宿钟时。",
     "detail_hierarchy": "activity_details保留已确认事实，effective_activity_details和detail_inferences明示行为子类归入父类；购入金宝/牲畜、田地购入/出售及骑乘学习可归入买/卖/技能。分类不推出路程、付款方式、现金流或开始时间。",
@@ -33,7 +33,7 @@
     "taibai_direction_reference": "taibai_direction_reference按实际入月日查T1299下卷太白八方／地下／天上表，使用calendar.lunar_day（返回location、horizontal_direction、realm、row_id），不能以公历日、tithi、桧尾补配宿序或实测金星替代。明本校记删去初十／二十／三十天上行，缺文不等于无太白或已获行动允许；其他行正南等措辞按原字保留。",
     "textual_half": "Hinoo短月补配的first_half/second_half必须明确给定；已知民用钟时不自动转换。闰月与补配规则次序未明时保留现代重建候选，不擅取唯一。",
     "travel_directions": "directional_travel交付下卷行动禁闭法的日宿/方向证言；northbound_journey、eastbound_journey、southbound_journey、westbound_journey只填已确认方向，不由GPS、出生地、目的地或角度推定。纵吉时亦不可行的原注不能被吉时抵销；壁宿南行在逐宿章与此章有相反证言，须同时呈现。明本吉/凶等校记不能覆盖当前所选大正主文，互字未定不猜成氐。宫序仅本段标签，不是上卷足表宫序或个人本命宫。",
-    "unknown_time": "time省略/null只计算现有历法与事项证据；params.calculationMode=calendar_date_only，birthTimeImputed=false，chart/astronomy=null。analysis_context保留所选历法、时区与输入；经纬度、宫制和盘式选项没有用于日历层。读取calendar、candidate_days及profile_calculation，不把一个已列候选当已确定。",
+    "unknown_time": "time省略/null只计算现有历法与事项证据；params.calculation_mode=calendar_date_only，params.birth_time_imputed=false，chart={}，astronomy={}。analysis_context保留所选历法、时区与输入；经纬度、宫制和盘式选项没有用于日历层。读取calendar、candidate_days及profile_calculation，不把一个已列候选当已确定。",
     "verse_abbreviation": "保留T1299下卷0393c26原典“一夜”指十一夜的背景考证（散文与偈颂仅字面简省差别）；在未计算实际分时前，所有时段限制仍须保留。"
   },
   "default_omit": [
@@ -73,6 +73,7 @@
         "sukuyo.day_mansion",
         "sukuyo.nature"
       ],
+      "purpose": "按事项核对三九、宿性、七曜宜忌及原典冲突。",
       "when": "按事项核对三九、宿性、七曜宜忌及原典冲突。"
     },
     "astronomy": {
@@ -81,6 +82,7 @@
         "params",
         "validation"
       ],
+      "purpose": "核对当日视赤经、不等宽宿界与现代距星来源，不能用于农历本命宿。",
       "when": "核对当日视赤经、不等宽宿界与现代距星来源，不能用于农历本命宿。"
     },
     "calendar": {
@@ -102,6 +104,7 @@
         "validation",
         "summary"
       ],
+      "purpose": "钟时未知时读取完整历法、日期／宿候选和事项证据；核对天文与宫位的未计算状态。",
       "when": "钟时未知时读取完整历法、日期／宿候选和事项证据；核对天文与宫位的未计算状态。"
     },
     "clothing": {

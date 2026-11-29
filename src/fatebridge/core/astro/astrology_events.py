@@ -28,11 +28,7 @@ from fatebridge.core.ephemeris_runtime import (
     _ensure_thread_ephemeris_path,
 )
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
-from fatebridge.core.ephemeris_runtime import (
-    lock_ephemeris_configuration,
-    native_ephemeris_errors,
-    swe,
-)
+from fatebridge.core.ephemeris_runtime import native_ephemeris_errors, swe
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError
@@ -438,7 +434,6 @@ def _longitude_crossings(
             raise EphemerisSourceError("model_changed")
         return value
 
-    swe_calc = swe_mod.calc if swe_mod is not None else None
     lock_ctx = EPHEMERIS_LOCK if fast_direct else _NULL_LOCK
     with lock_ctx:
         if fast_direct:
@@ -808,6 +803,24 @@ def find_cardinal_ingress_utc(year: int, term: str) -> datetime:
     return resolve_cardinal_ingress(year, term).require_utc_datetime()
 
 
+def _return_step_days(period_days: float) -> float:
+    if period_days <= 100.0:
+        return min(1.0, max(1e-3, period_days / 4.0))
+    if period_days <= 1000.0:
+        return 5.0
+    if period_days <= 5000.0:
+        return 50.0
+    if period_days <= 12000.0:
+        return 100.0
+    if period_days <= 25000.0:
+        return 150.0
+    if period_days <= 40000.0:
+        return 280.0
+    if period_days <= 70000.0:
+        return 360.0
+    return 560.0
+
+
 def resolve_planet_returns(
     planet_id: int,
     natal_longitude: float,
@@ -852,22 +865,7 @@ def resolve_planet_returns(
         if past or future
         else None
     )
-    if period_days <= 100.0:
-        step_days = min(1.0, max(1e-3, period_days / 4.0))
-    elif period_days <= 1000.0:
-        step_days = 5.0
-    elif period_days <= 5000.0:
-        step_days = 50.0
-    elif period_days <= 12000.0:
-        step_days = 100.0
-    elif period_days <= 25000.0:
-        step_days = 150.0
-    elif period_days <= 40000.0:
-        step_days = 280.0
-    elif period_days <= 70000.0:
-        step_days = 360.0
-    else:
-        step_days = 560.0
+    step_days = _return_step_days(period_days)
     selected: list[tuple[LongitudeCrossing, ...]] = []
     observed_identity: dict[str, object] | None = None
     for direction, count in ((-1, past), (1, future)):
@@ -909,6 +907,61 @@ def resolve_planet_returns(
     return ResolvedPlanetReturns(selected[0], selected[1], observed_identity)
 
 
+def resolve_planet_returns_in_window(
+    planet_id: int,
+    natal_longitude: float,
+    *,
+    period_days: float,
+    start_utc: datetime | UTCCalendar,
+    end_utc: datetime | UTCCalendar,
+    sidereal: bool = False,
+    natal_motion: MotionSample | None = None,
+    not_before_utc: datetime | UTCCalendar | None = None,
+    not_before_tt: float | None = None,
+    max_returns: int | None = None,
+) -> tuple[LongitudeCrossing, ...]:
+    """Return all exact longitude crossings within [start_utc, end_utc] in chronological order."""
+    _require_swe()
+    if not math.isfinite(period_days) or period_days <= 0.0:
+        raise ValueError("period_days must be finite and positive")
+    start_jd = _julian_day(start_utc)
+    end_jd = _julian_day(end_utc)
+    min_past_jd: float | None = (
+        not_before_tt
+        if not_before_tt is not None
+        else (_julian_day(not_before_utc) if not_before_utc is not None else None)
+    )
+    if min_past_jd is not None:
+        floor_jd = min_past_jd + 1.0 / 1440.0
+        start_jd = max(start_jd, floor_jd)
+    if start_jd >= end_jd:
+        return ()
+    expected_source = _motion_source(
+        natal_motion
+        if natal_motion is not None
+        else _planet_motion(start_jd, planet_id, sidereal=sidereal, collect_files=True)
+    )
+    step_days = _return_step_days(period_days)
+    found: list[LongitudeCrossing] = []
+    for crossing in _longitude_crossings(
+        planet_id,
+        natal_longitude,
+        start_jd,
+        end_jd,
+        step_days,
+        sidereal=sidereal,
+        expected_source=expected_source,
+    ):
+        if min_past_jd is not None and crossing.tt.days <= Fraction(
+            min_past_jd
+        ) + Fraction(1, 1440):
+            continue
+        found.append(crossing)
+        if max_returns is not None and len(found) >= max_returns:
+            break
+    return tuple(found)
+
+
 def find_planet_returns(
     planet_id: int,
     natal_longitude: float,
@@ -946,6 +999,7 @@ __all__ = [
     "resolve_longitude_crossing",
     "resolve_cardinal_ingress",
     "resolve_planet_returns",
+    "resolve_planet_returns_in_window",
     "find_longitude_crossing_utc",
     "find_cardinal_ingress_utc",
     "find_planet_returns",

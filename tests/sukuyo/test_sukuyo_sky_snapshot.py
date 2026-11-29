@@ -10,7 +10,7 @@ import pytest
 
 from fatebridge.core import ephemeris_runtime
 from fatebridge.core.astro import runtime
-from fatebridge.core.guolao import guolao
+from fatebridge.core.guolao import ephemeris
 
 pytestmark = pytest.mark.skipif(runtime.swe is None, reason="Swiss Ephemeris required")
 
@@ -21,8 +21,8 @@ def catalogue(tmp_path, monkeypatch):
     target = tmp_path / "catalogue"
     target.mkdir()
     for name in ("sefstars.txt", "sources.json"):
-        shutil.copyfile(guolao.DATA / name, target / name)
-    monkeypatch.setattr(guolao, "DATA", target)
+        shutil.copyfile(ephemeris.DATA / name, target / name)
+    monkeypatch.setattr(ephemeris, "DATA", target)
     monkeypatch.setattr(ephemeris_runtime, "_configured_path", str(tmp_path / "no-se1"))
     monkeypatch.delenv("SE_EPHE_PATH", raising=False)
     monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)

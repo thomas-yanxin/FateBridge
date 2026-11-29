@@ -3,7 +3,7 @@
   "subjects": {
     "demo": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -16,7 +16,7 @@
     },
     "western_timing_demo": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -38,14 +38,14 @@
       "date": "1990-06-15",
       "time": "09:33:00",
       "timezone": "Asia/Shanghai",
-      "gender": "男",
+      "gender": "male",
       "use_true_solar_time": false
     },
     "canping": {
       "date": "1990-06-15",
       "time": "09:33:00",
       "timezone": "Asia/Shanghai",
-      "gender": "男",
+      "gender": "male",
       "method": "gu",
       "use_true_solar_time": false
     },
@@ -82,7 +82,7 @@
     "bazi_romance": "demo",
     "ziwei_birth_chart": "demo",
     "ziwei_rules": {
-      "year_stem": "庚",
+      "year_stem": "geng",
       "rule_profile": "quanshu_v2_excerpt"
     },
     "astrology_chart": "demo",
@@ -93,7 +93,7 @@
     "hamburg_midpoint_chart": "demo",
     "bazi_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -109,7 +109,7 @@
     },
     "bazi_yearly_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -171,7 +171,7 @@
     "fengshui_directions": {},
     "bazi_compatibility": {
       "person1_name": "演示甲",
-      "person1_gender": "男",
+      "person1_gender": "male",
       "person1_birth_year": 1990,
       "person1_birth_month": 5,
       "person1_birth_day": 15,
@@ -181,7 +181,7 @@
       "person1_birth_place": "北京",
       "person1_birth_longitude": 116.4074,
       "person2_name": "演示乙",
-      "person2_gender": "女",
+      "person2_gender": "female",
       "person2_birth_year": 1992,
       "person2_birth_month": 3,
       "person2_birth_day": 2,
@@ -347,7 +347,7 @@
     },
     "western_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -365,7 +365,7 @@
     },
     "ziwei_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -382,7 +382,7 @@
     },
     "firdaria": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -400,7 +400,7 @@
     },
     "vimshottari_dasha": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -440,7 +440,7 @@
     },
     "liuren_yearly_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -466,7 +466,7 @@
       "analysis_minute": 18,
       "analysis_timezone": "Asia/Shanghai",
       "use_true_solar_time": false,
-      "di_fen": "酉"
+      "di_fen": "you"
     },
     "human_design": {
       "birth_year": 1990,
@@ -481,7 +481,7 @@
         "method": "sound_groups",
         "first_count": 1,
         "second_count": 5,
-        "hour_branch": "酉"
+        "hour_branch": "you"
       },
       "question": "虚构听声起卦示例"
     },
@@ -517,14 +517,14 @@
     "mundane_ingress_chart": {
       "name": "虚构演示：春分入宫",
       "year": 2026,
-      "ingress_term": "春分",
+      "ingress_term": "vernal_equinox",
       "longitude": 116.4074,
       "latitude": 39.9042,
       "timezone_name": "Asia/Shanghai"
     },
     "planetary_returns": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -564,7 +564,7 @@
     },
     "bazi_luck_cycles": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -578,7 +578,7 @@
     },
     "bazi_monthly_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -593,7 +593,7 @@
     },
     "bazi_daily_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -609,7 +609,7 @@
     },
     "bazi_hourly_timing": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -627,7 +627,7 @@
     },
     "solar_term_timeline": {
       "name": "演示甲",
-      "gender": "男",
+      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -649,10 +649,10 @@
       "time_alg": 1
     },
     "combine_four_gua": {
-      "taiyin": "乾",
-      "taiyang": "离",
-      "shaoyang": "震",
-      "shaoyin": "坎"
+      "taiyin": "qian",
+      "taiyang": "li",
+      "shaoyang": "zhen",
+      "shaoyin": "kan"
     },
     "fengshui_monthly_stars": {
       "effective_solar_year": 2026,
@@ -750,13 +750,13 @@
       "structure_profile.classical_adjudication"
     ],
     "bazi_birth_chart": [
-      "bazi_birth.four_pillars",
-      "bazi_birth.day_master"
+      "four_pillars",
+      "day_master"
     ],
     "bazi_career": [
-      "career_analysis.topic_facts",
-      "career_analysis.timing_context",
-      "career_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_timing": [
       "person_info.analysis_datetime",
@@ -930,9 +930,9 @@
       "citation"
     ],
     "bazi_wealth": [
-      "wealth_analysis.topic_facts",
-      "wealth_analysis.timing_context",
-      "wealth_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "relationship_chart": [
       "relationship_profile",
@@ -1017,39 +1017,39 @@
       "firdaria.current_sub"
     ],
     "bazi_health": [
-      "health_analysis.topic_facts",
-      "health_analysis.timing_context",
-      "health_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_marriage": [
-      "marriage_analysis.topic_facts",
-      "marriage_analysis.timing_context",
-      "marriage_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_romance": [
-      "romance_analysis.topic_facts",
-      "romance_analysis.timing_context",
-      "romance_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_education": [
-      "education_analysis.topic_facts",
-      "education_analysis.timing_context",
-      "education_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_personality": [
-      "personality_analysis.topic_facts",
-      "personality_analysis.timing_context",
-      "personality_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_relatives": [
-      "relatives_analysis.topic_facts",
-      "relatives_analysis.timing_context",
-      "relatives_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "bazi_children": [
-      "children_analysis.topic_facts",
-      "children_analysis.timing_context",
-      "children_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ],
     "vedic_chart": [
       "summary",
@@ -1258,23 +1258,23 @@
       "seasonal_evidence_scope": "探原季节五态用本次月建支，不用月将支。当前季月整月配置分别计算支神、天将固有五行和地盘五态，日干五态不替代它们。真空／半空只列支神本空与季节状态的条件，天空天将及坐空不替换本空；季末十八日异法、扶助冲剋及角色例外后的有效真半未裁，不把原文效力折扣说成成功率。金口诀本课与附带六壬分开，不能借本层代替金口诀日下五态或综合取用。",
       "branch_stars_scope": "京本PDF118–120所选七项神煞只给历法目标与三位本支事实。驿马条用月建支，天赦比完整日干支；不借六壬日马、月将或贵神落宫替代。",
       "god_yin_scope": "类神阴神按实际天将所乘支再查上神，天乙依所选昼夜表互取；与四课第二、四课的阴神称谓分层。年命上神缺项保留未知，季节本空事实不替代有效空亡及日辰德合相生，综合类神可用性仍未裁。金口诀附带六壬盘的本层不替代金口诀四位取用。",
-      "natal_course_scope": "jinkou.natal_course以已确认本命支另起完整四位课；未给本命支及明确出生年干支则course=null。它不是出生时刻命盘，不需要猜生时、性别或岁序；本命支作派生地分，主课原地分保留，日干、占时、月将、昼夜选择不改。不因重复提问自动换将或换日，也不宣称原典全书或预测有效。"
+      "natal_course_scope": "jinkou.natal_course以已确认本命支另起完整四位课；未给本命支及明确出生年干支则course={}。它不是出生时刻命盘，不需要猜生时、性别或岁序；本命支作派生地分，主课原地分保留，日干、占时、月将、昼夜选择不改。不因重复提问自动换将或换日，也不宣称原典全书或预测有效。"
     },
     "heluo": {
-      "line_conditions": "judge.line_conditions逐先后天实际元堂计算二五位、众宗及主本阴元堂阳应爻有援式。source_youyuan分别给出同阶段实际应位、阴阳和clause_match；按主本阴爻读法，不以偶数爻位代替，别本阴位字面保留。yuanTang.youYing仅先天通用阴阳相异，反向相应不能称该原句命中；未中不推出无援、现实孤立或十体总评。position_preference_order不是评分，position_polarity_match在阴月未定时不以至点半年补定义。",
+      "line_conditions": "judge.line_conditions逐先后天实际元堂计算二五位、众宗及主本阴元堂阳应爻有援式。source_youyuan分别给出同阶段实际应位、阴阳和clause_match；按主本阴爻读法，不以偶数爻位代替，别本阴位字面保留。yuan_tang.you_ying仅先天通用阴阳相异，反向相应不能称该原句命中；未中不推出无援、现实孤立或十体总评。position_preference_order不是评分，position_polarity_match在阴月未定时不以至点半年补定义。",
       "evidence": "按实际chart元堂读取numerology_evidence的轨迹、条文、来源和未决规则；judge.xie仅基础命中，不能选定葉者或不葉者分支。",
       "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
       "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用birth_clock视图读取。",
-      "body_structure": "body_structure视图按逐阶段实际六爻返回渐卦段的八条结构记录，区分三爻倒序、上下互体、全卦倒序及抽第三爻移顶。八条含六个三爻体及两个六爻卦，不是八个互体；literal_case_match为false时只是明确算子推演，不能称该卦原例已核。五命干支字表不自动选柱或用年纳音替代。此层不替换deTi或后天换卦，不直接裁定葉否。",
-      "body_relations": "judge.deTi按年柱纳音与先后天实际上下体、两互体分列五行关系，完整present=null。第51页generating_qi必须同时满足无元气且卦体生纳音；第87页双向相生另列，不能反向覆盖。金人、土人口径及完整得体、合理仍待核。",
+      "body_structure": "body_structure视图按逐阶段实际六爻返回渐卦段的八条结构记录，区分三爻倒序、上下互体、全卦倒序及抽第三爻移顶。八条含六个三爻体及两个六爻卦，不是八个互体；literal_case_match为false时只是明确算子推演，不能称该卦原例已核。五命干支字表不自动选柱或用年纳音替代。此层不替换de_ti或后天换卦，不直接裁定葉否。",
+      "body_relations": "judge.de_ti按年柱纳音与先后天实际上下体、两互体分列五行关系，完整present=null。第51页generating_qi必须同时满足无元气且卦体生纳音；第87页双向相生另列，不能反向覆盖。金人、土人口径及完整得体、合理仍待核。",
       "qi_phases": "judge.qi_phases分别给出先后天正反元气、化工的transitions（xian_present/hou_present/change）；旧聚合字段仅为并集。反化工春分至夏至按所核两版本同时保留离、巽。土用约定、乙亥例乾化工冲突与气虚制化仍待核；命中不自动裁定葉否或现实吉凶。按出生年干支核对正反候选并逐阶段计算无正而有反前提，正反同时出现不匹配该式；不能借另一阶段的元气补本阶段。",
-      "najia": "judge.najia逐阶段（xian/hou）列出实际六爻（lines[*].pos/trigram/direct/borrowed）、出生年干支命中位置（matches[*].pos/kind）及是否得生（present、judge.deSheng）。仅8个纯卦与13条卦解已核，其余51卦未逐卦核，64卦384位置的软件比对不是384个原典命例；不以纳甲命中断完整得势。",
-      "month_affinity": "judge.deTime仅卦属月匹配；64卦总论目校含63项明确属月，无妄本月仍未确认。judge.month_affinity区分离散月份、跨年区间、季节、及时和失时；month_label_match仅月号，附加条件未决时即使月号未中也保持match=null。十三条原句的natal_najia_clause分别列月号和同一先／后天阶段出生年干支的正纳／借用位置；不可借另一阶段或deSheng合并布尔替代。及字连接范围与解卦例外未决，两项事实均不裁成整条吉凶。",
+      "najia": "judge.najia逐阶段（xian/hou）列出实际六爻（lines[*].pos/trigram/direct/borrowed）、出生年干支命中位置（matches[*].pos/kind）及是否得生（present、judge.de_sheng）。仅8个纯卦与13条卦解已核，其余51卦未逐卦核，64卦384位置的软件比对不是384个原典命例；不以纳甲命中断完整得势。",
+      "month_affinity": "judge.de_time仅卦属月匹配；64卦总论目校含63项明确属月，无妄本月仍未确认。judge.month_affinity区分离散月份、跨年区间、季节、及时和失时；month_label_match仅月号，附加条件未决时即使月号未中也保持match=null。十三条原句的natal_najia_clause分别列月号和同一先／后天阶段出生年干支的正纳／借用位置；不可借另一阶段或de_sheng合并布尔替代。及字连接范围与解卦例外未决，两项事实均不裁成整条吉凶。",
       "seasonal_numbers": "judge.seasonal_numbers分别给出正数比较、至弱太过、十一数式及六个时令窗口。重叠全部保留；numeric_band_match只判断绝对数段，得中为null未量化，不能把25/30或不在窗口推成综合吉凶。",
       "timing": "heluo_timing按影印页规则给出流年、月卦与日卦定式；analysis_year为年标签，month_index/day_index为原典序号，不能当公历年月日或精确应期；不指定年时不自动取当前年。",
       "validation": "原典部分核验、语料未全量校勘；周易参照不替代河洛注文。",
       "text_collation": "乾坤屯蒙需讼师比小畜履六十条注文单次目校，commentary_sections按原文分段但applicability=null；旧文另存inherited_detail。不能借judge.xie选葉否或把歲運段用作本命断语；龍妾、掌無權、正即、無舊、女人為女人等本印本文字保留，初读撤回不计作继承错录。",
-      "yuantang": "用yuantang视图核对chart.yuantang_derivation的实际性别、时组、逐位序列、至点半年和换卦。half_year.candidate_values仅比较阴阳令敏感性，实际选择以half_year.value为准；不能据候选改算出生盘。half_year.value或heLi为null时不补成阴令或异类。公开日期工具按出生绝对瞬间确定半年，不用整个子月或午月猜。",
+      "yuantang": "用yuantang视图核对chart.yuantang_derivation的实际性别、时组、逐位序列、至点半年和换卦。half_year.candidate_values仅比较阴阳令敏感性，实际选择以half_year.value为准；不能据候选改算出生盘。half_year.value或he_li为null时不补成阴令或异类。公开日期工具按出生绝对瞬间确定半年，不用整个子月或午月猜。",
       "pillar_links": "pillar_links视图核numerology_evidence.pillar_links的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
       "clock_basis": "岁运heluo_timing.year_context绑定实际cycle_year与出生年柱（birth_ganzhi、expected_ganzhi、matches、basis），不能拿公历出生年或另一干支年替代。卷一寅申巳亥各九刻、其余八刻及365日源序属原典相对推演背景，时支循环原点与分制未由所核段确立；物理钟面与公历日期桥接仍未完成，不可把岁运序号换成实际日卦日期或预测应期。"
     },
@@ -1282,18 +1282,18 @@
       "method": "默认gu用真实日支，ming为显式月支变法；二者规则来源与结果分别说明。",
       "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
       "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用birth_clock视图读取。",
-      "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算，legacy为未核旧命宫排法。配运先读timing_policy视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，旧法保留年龄标签和取文；first_period仅为已映射日期首运摘要，旧法为null，两者均非查询当段。",
+      "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算。配运先读timing_policy视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，first_period仅为已映射日期首运摘要，两者均非查询当段。",
       "evidence": "按年纳音部、顺逆编号与实际男女或岁运条文解释，缺条和缺字只表示语料缺口。",
       "validation": "本命起数有限核对通过不代表起运大运体系已全部核对。",
-      "text_selection": "按benming或实际查询当段verses的selectionShun/selectionNi读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
+      "text_selection": "按benming或实际查询当段verses的selection_shun/selection_ni读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
       "pillar_links": "pillar_links视图核numerology_evidence.pillar_links的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。"
     },
     "taiyi": {
       "scope": "calculation_mode支持year/month/day/hour，默认year。月计按所选节月起元，日计按金钥匙冬至前甲子积日，时计按所选至点或完整积时配置；核对实际calendar_rules及配置，现代天文与钟面适配不等于完整古历复原。玄命未实现。",
       "evidence": "按本次taiyi.calendar_rules确认岁首，再读取core_board、patterns、taiyi.ruleset；未命中空间关系不能推成吉凶，原典分歧不隐去。",
       "annual_cycles": "年计long_cycles分别用卷五积年：三基285011、五福/大游13331、小游/四神等3361，均锚724年；直符原表与正文不一致时同时展示，不用八将积数或现代地区替换原典分野。",
-      "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月计以实际门盘合取；时计三门未评估/null不能改成满足。即使两层满足也不推出实际成败。",
-      "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计的门盘/定计仍未算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门，但三门主体未决仍为null。各配置不按结果择优，不借奇门门盘补齐。",
+      "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
+      "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计（jinjing_hour_solstice_v1）按王法240门盘与定计计算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门（中五宫等未评估情形三门conditions_satisfied仍为null）。各配置不按结果择优，不借奇门门盘补齐。",
       "hour_profiles": "hour_profile仅用于hour；默认jinjing_hour_solstice_v1是现代至点置一。key_hour_winter_jiazi_v1按金钥匙冬至前甲子连续积时，calendar_rules.hour_origin保存同盘日期、完整积时和现代23时子初约定。合参放在taiyi_options。不可把只求太乙宫的甲己捷数代替完整积时，也不宣称古历复原。",
       "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计专用daily_calendar/daily_essences视图需先设day，保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
       "historical_dates": "输入日期统一为推算公历；儒略历日期须先明确转换。核对实际calendar_rules及积数，固定现代时区及代表钟面须明示，不代表完整古历、全盘原典符合或应验，不能把未知古例时地补造成事实。",
@@ -1310,8 +1310,8 @@
       "options": "taiyi_options只接受calculation_mode=year/month/day/hour及对应year_profile/month_profile/hour_profile；阴阳遁和布盘方向由实际计法与日期计算。",
       "interpretation": "三式共用输入与历法，不能当三份独立证据；未定义统一事件规则，不输出综合胜率。",
       "sources": "首读source_profiles保留实际规则版本、作者、原典链接及未决条数；完整未决内容按source_path回原盘对应ruleset配置读取，摘要不表示已全书验收。",
-      "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月计以实际门盘合取；时计三门未评估/null不能改成满足。即使两层满足也不推出实际成败。",
-      "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计的门盘/定计仍未算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门，但三门主体未决仍为null。各配置不按结果择优，不借奇门门盘补齐。",
+      "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
+      "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计（jinjing_hour_solstice_v1）按王法240门盘与定计计算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门（中五宫等未评估情形三门conditions_satisfied仍为null）。各配置不按结果择优，不借奇门门盘补齐。",
       "hour_profiles": "hour_profile仅用于hour；默认jinjing_hour_solstice_v1是现代至点置一。key_hour_winter_jiazi_v1按金钥匙冬至前甲子连续积时，calendar_rules.hour_origin保存同盘日期、完整积时和现代23时子初约定。合参放在taiyi_options。不可把只求太乙宫的甲己捷数代替完整积时，也不宣称古历复原。",
       "qimen_stem_scope": "合参首读保留日/时取用、甲日是否自动替代和来源。岁干、月朔、时干支入墓细节仍在同盘qimen.stem_context，按主题续读；首读未选这些字段不等于格局不存在。",
       "qimen_profiles": "首读保留已选八神、九星旺相、三奇入墓配置的id、书名、来源及异文说明；具体顺序、旺相映射和未采用候选按同次qimen.rule_profiles续读。配置说明不能代替实际宫位事实，未读取不视为不存在。",
@@ -1327,8 +1327,8 @@
     },
     "interpret_astrology_dice": {
       "input": "planet/sign/house必须是本次实际骰面；实际第N宫传house=N-1。中文、英文和符号可直接传入；缺项追问，不猜测或抽取替代结果。",
-      "context": "仅骰面解读省略date/time/timezone/经纬度；若请求独立天象背景，完整传入实际资料。tradition/house_system/zodiac_type仅作用于天象背景，不改变骰面。天象背景按astronomical_context视图选择fields。保留ephemerisReferencePoints中的系统质心、本体中心、近似及未确认参考点，不将质心写成本体中心。",
-      "interpretation": "以symbolic_details和chart为依据，保留method_id与来源说明。区分自定位与未给出的其他定位星；喜乐宫是宫号关系，不是星座尊贵。diceChart为假设整宫示意，无真实度数、相位或ASC/MC；不得从天象背景补写骰面定位星、互容或应期。",
+      "context": "仅骰面解读省略date/time/timezone/经纬度；若请求独立天象背景，完整传入实际资料。tradition/house_system/zodiac_type仅作用于天象背景，不改变骰面。天象背景按astronomical_context视图选择fields。保留ephemeris_reference_points中的系统质心、本体中心、近似及未确认参考点，不将质心写成本体中心。",
+      "interpretation": "以symbolic_details和chart为依据，保留method_id与来源说明。区分自定位与未给出的其他定位星；喜乐宫是宫号关系，不是星座尊贵。dice_chart为假设整宫示意，无真实度数、相位或ASC/MC；不得从天象背景补写骰面定位星、互容或应期。",
       "validation": "星座条件按所引原典核对七曜，外行星和交点保留各自的条件状态。",
       "longitude_motion": "天象背景的十个物理天体按实际热带或Lahiri黄道读取chart.params.chart_profile.apparent_position_policy与chart.chart.objects[].motion。保留motion内的longitude_speed、direction、reference_frame、basis、source_model及（若有）native_longitude_speed、method_id与修正分项；Moshier完整视位置求导不改变解析轨道，未收敛明确不应用。Lahiri包含所选零点的运动，不能复制热带速度。"
     },
@@ -1345,14 +1345,14 @@
     },
     "ziwei_timing": {
       "projection": "默认不传 include/fields 即返回六层摘要，省略各层 palace_map 与 mutagen_natal_links（见 run_metadata.omitted_fields）；需要完整输出时传入 include=[\"*\"]，或通过 include/fields 按需展开所需路径。",
-      "scopes": "专题需要完整宫位映射和四化连接时，用fields=[\"ziwei_horoscope.scopes\"]整体投影，取得六层后按scope取所需项。摘要调用省略每层palace_map及mutagen_natal_links；同次分页仅能补读已选结果。投影路径不使用层名或数字索引。",
-      "identity": "analysis_context是目标时刻，birth_context是出生回执；scopes[*].natal_palace_name表示运限命宫所临本命宫。其他本层功能宫读取scopes[*].palace_map（dict[str, str]，映射 <scope_palace_name> -> \"<branch>:<natal_palace_name>\"）；mutagen_natal_links分别标记natal_palace_name与scope_palace_name，不混淆为同一功能宫。仅功能名旋宫，未包含全部流曜、飞宫体系或事件结论。",
+      "scopes": "专题需要完整宫位映射和四化连接时，ziwei_horoscope.scopes 为按英文层名（decadal/minor_limit/yearly/monthly/daily/hourly）组织的字典，可用 fields=[\"ziwei_horoscope.scopes\"] 整体投影，或直接按层名投影如 fields=[\"ziwei_horoscope.scopes.yearly\"]。摘要调用省略每层 palace_map 及 mutagen_natal_links；同次分页仅能补读已选结果，投影路径不使用中文层名或数字索引。",
+      "identity": "analysis_context是目标时刻，birth_context是出生回执；scopes.<scope>.natal_palace_name表示运限命宫所临本命宫。其他本层功能宫读取scopes.<scope>.palace_map（dict[str, str]，键为英文宫位名如 life/career/wealth，映射为 \"<branch>:<natal_palace_name>\"）；mutagen_natal_links分别标记natal_palace_name与scope_palace_name，不混淆为同一功能宫。仅功能名旋宫，未包含全部流曜、飞宫体系或事件结论。",
       "target_clock": "analysis_minute默认0，analysis_timezone默认Asia/Shanghai，与出生时区独立；目标时刻采用钟表时间。分钟输入不证明分钟级预测。",
       "rules": "本命和运限使用同一rule_profile；iztro_2_5_8保留命宫起限软件规则，quanshu_v2_excerpt选择闰月、四化、亮度、长生、旬空双支、部分流年星，并采用邻宫起大限和火铃年支定点读法。source_rules视图读取ziwei_horoscope.ruleset与calendar_rules；动态四化复用选表仍是软件约定。",
       "flowing_stars": "用flowing_stars视图读取已起大限、流年、流月、流日、流时的魁钺昌曲禄羊陀马鸾喜；流年另有年解，摘录配置另列天德、月德、丧门、吊客、白虎、官府。小限和未起或不可定大限省略流曜字段。flowing_star_basis给本层定位所用干支，流月用有效农历月柱，斗君落宫另见doujun_branch。位置公式按iztro 2.5.8同干支核对，历法或起限口径不同时需分别比较。用scope、system_id、rule_id和两种宫名区分同名星。",
       "childhood": "childhood视图单列明文一至六岁童限及实际本命星曜。岁序仍按已披露软件规则；后续岁序未唯一解释时留空，不把本命mutagen当童限四化，也不拿童限证明起大限前替代关系。",
       "time_input": "time_input视图读取ziwei_horoscope.calendar_basis.{birth,target}.time_input、civil_datetime与civil_clock，给出原校时过程、时区来源和地点精度。默认缺经度降级、省级代表点或仅按经度假设时区均按实际条件说明；不能把没有计算的均时差当0，也不把派生秒数当出生资料秒精度。",
-      "pre_decade": "大限status=not_started表示按所选五行局起岁尚未开始；宫位、宫干、四化为null，palace_map及mutagen_natal_links为空。六层索引保留但该层未计算，不把童限或其本命星曜当大限／童限四化。其他五层照实际结果解释；岁首仍未获原典认证。",
+      "pre_decade": "大限status=not_started表示按所选五行局起岁尚未开始；宫位、宫干为null，四化（mutagen）与palace_map为空字典{}，mutagen_natal_links为空列表[]。六层索引保留但该层未计算，不把童限或其本命星曜当大限／童限四化。其他五层照实际结果解释；岁首仍未获原典认证。",
       "sihua_source": "sihua_source=rule_profile沿用基础配置；仅在明确指定明刊四化时选naj_ming_v1。三工具同选项，ruleset.sihua_source与ruleset.sihua_rule标记实际选用口径。庚日武同相会实际改本命标记及各层按干查表；不因此更改安星、亮度、岁序，也不认证古典运限复用或整书。",
       "civil_offset": "birth_utc_offset与analysis_utc_offset分别核对出生和目标命名时区，并选择重复钟时；先后按UTC瞬间比较。偏移选择与nominal_age_calendar分别记录，不能把太阳标签当成另一实际瞬间。",
       "limit_subperiods": "limit_subperiods或limit_subperiod_details视图首次按需展开ziwei_horoscope.scopes、childhood_limit与nominal_age_calendar；视图名不是参数。大限区间与起岁依既有虚岁与实际所临十岁区间，未到起岁保持status=not_started，不变更四化、星位或给出事件断言。",
@@ -1368,18 +1368,17 @@
     "bazi_health": {
       "scope": "仅盘内文化分类与传统对应，不是中医体质辨识、辨证或医学评估。",
       "scope_limits": "只解释盘内分类、传统对应与关系变化，不推疾病风险，不据喜用开调理处方。",
-      "depth": "通过 health_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。health_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "relationship_chart": {
       "views": "首次按已选 relative_mode 取 evidence_views 对应 fields；suggested_fields 是未选专用视图时的安全联合，不要求每次读取全部分支。核对实际 relationship_profile.relative_mode_normalized/primary_layer。",
-      "mode_aliases": "Comp→compare；Composite→composite；Synastry→influence；TimeSpace→timespace；Marks→marks；数值0..4依次对应这五种规范模式。",
       "delivery": "按需通过 include 或 fields 展开或投影所需分支（默认省略部分次级比对路径见 run_metadata.omitted_fields）；完整JSON使用 include=[\"*\"]。",
       "marks": "Marks主层为marks_chart_pair，分别读marks_charts.inner/outer；chart仅为内方别名。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。"
     },
     "bazi_career": {
-      "evidence": "首轮按问题选 target_year、depth 或 markers（或默认全取 topic_facts 与 timing_context）。按 topic_facts.natal_stars 透藏星位、dominant_structure、structure_detail 与 markers 取证。",
+      "evidence": "首轮按问题选 target_year、depth 或 markers（或默认全取 topic_facts 与 timing_context）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues）取证。",
       "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；交节当日涉及钟时时，用 bazi_timing 核对实际目标时刻。",
-      "depth": "通过 career_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、markers 及 timing_layers 运年触点；career_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
       "interpretation": "结合已知工作经历、职责和目标解释；需要传统定义时查询 knowledge_catalog 和 knowledge_read。行业映射和实践建议由 Agent 结合语境提出。"
     },
     "knowledge_read": {
@@ -1427,26 +1426,26 @@
       "strength": "本命力量与时标细节可另调用vedic_chart工具读取vedic_chart.strengths.sthana_bala与vedic_chart.profile.time_scale_context，不把位置强度直接写成事件概率。"
     },
     "bazi_wealth": {
-      "depth": "通过 wealth_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。wealth_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-      "relations": "刑冲合害与库支冲合按 wealth_analysis.topic_facts.palace_relations、natal_groups 及 timing_layers 的 natal_relations/palace_hits 实际触点核对，不自动把库支或六冲写成开库进财。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
+      "relations": "刑冲合害与库支冲合按 topic_facts.palace_relations、natal_groups 及 timing_layers 的 natal_relations/palace_hits 实际触点核对，不自动把库支或六冲写成开库进财。"
     },
     "bazi_marriage": {
-      "depth": "通过 marriage_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。marriage_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "bazi_romance": {
-      "depth": "通过 romance_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。romance_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "bazi_education": {
-      "depth": "通过 education_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。education_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "bazi_personality": {
-      "depth": "通过 personality_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。personality_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "bazi_relatives": {
-      "depth": "通过 relatives_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。relatives_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "bazi_children": {
-      "depth": "通过 children_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、element_distribution/element_seasonal_phase、natal_stars、markers、palace_relations、natal_groups 及 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。children_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
+      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "hamburg_midpoint_chart": {
       "native_layer": "midpoint_analysis uses unrounded 22-factor geometry and a shared UTC/TT/UT1 policy. Sensitive-point equations double the midpoint period and orb; folded-only occupancy does not activate the direct source example.",
@@ -1508,7 +1507,7 @@
       "interpretation": "引用同run计算字段与版本、原典位置；未知或partial不补造宿名、距离、概率或结论。",
       "calendar_profile": "默认t1299_fullmoon27直接采用T1299下卷十五日望宿逆顺法及生日加十三的含首位算法，两法互核；NAOJ朔日表仅作独立交叉核验。",
       "textual_half": "Hinoo短月补配的first_half/second_half必须明确给定；已知民用钟时不自动转换。闰月与补配规则次序未明时保留现代重建候选，不擅取唯一。",
-      "candidates": "candidate_relation_analysis为已列候选的条件组合，未代入primary；完整性标志限于所声明重建口径，排列不是排名。主关系为null时不得从某一行挑选确定相性。",
+      "candidates": "candidate_relation_analysis为已列候选的条件组合，未代入primary；完整性标志限于所声明重建口径，排列不是排名。主关系未定（pair=null，person1_to_person2与person2_to_person1为空字典{}）时不得从某一行挑选确定相性。",
       "palace_reference": "palace_reference仅按历日宿名查T1299上卷27宿四足/十二宫九足表；textual_pada是显式查表条件，不表示已排得出生足位。宫序不等星图House，太阳/太阴分不等昼夜生盘；不得据此断本命宫、现代月亮黄经或合成宫位相性。",
       "date_uncertainty": "未知出生时刻不补0点或中午。出生时区日期由date_support完整映射到所选UTC+08或UTC+09参考历日，calendar_candidates逐支保留农历、闰月/Hinoo候选，candidate_relation_analysis列日期来源。不能把某一候选或区间长度当主结果/概率；被整天跳过的当地日期应核对。完整候选若同宿，可只确定宿和关系，唯一历日和出生时刻仍未定；范围外分支使候选不穷尽。",
       "source_capture": "来源文件在内部校验；公开结果保留profile_calculation.mansion_method_id、profile_calculation.ruleset_id及short_month_assignment。Hinoo（calendar_profile=hinoo_t1299_host27）在T1299宿主表上应用T2465闰月复用与小月缺日补配；半日钟时映射与闰月／小月规则优先级仍未定，不称完整校勘或古历复原。",
@@ -1549,14 +1548,14 @@
       "taibai_direction_reference": "taibai_direction_reference按实际入月日查T1299下卷太白八方／地下／天上表，使用calendar.lunar_day（返回location、horizontal_direction、realm、row_id），不能以公历日、tithi、桧尾补配宿序或实测金星替代。明本校记删去初十／二十／三十天上行，缺文不等于无太白或已获行动允许；其他行正南等措辞按原字保留。",
       "historical_day_ganzhi": "NAOJ历史参考以固定UTC+09午夜计日；不代表八字日柱、古代地方日界或平明已验收，不能推广成全部历史颁历认证。",
       "clothing": "activity=clothing区分裁缝tailoring_garments、制作making_garments、修理repairing_garments、穿着wearing_garments和穿新衣wearing_new_garments；裁缝可归制作，新衣穿着可归穿着，反向不推。royal_wearer仅为明确王者身份，衣事不代表购衣。",
-      "complete_day_branches": "同run引用核验要求sukuyo.candidate_days；无跨日期分支时不生成该键，有分支时必须完整保留各日证据。公开suzhan可省略time或给null，直接保留未知时刻日期集合；chart与astronomy为null且validation.calculation_layers说明未计算，不填示例或默认钟时。已知钟时须同时明确完整经纬度才计算星图，不填默认地点。",
+      "complete_day_branches": "同run引用核验要求sukuyo.candidate_days；无跨日期分支时不生成该键，有分支时必须完整保留各日证据。公开suzhan可省略time或给null，直接保留未知时刻日期集合；chart与astronomy为空字典{}且validation.calculation_layers说明未计算，不填示例或默认钟时。已知钟时须同时明确完整经纬度才计算星图，不填默认地点。",
       "documentary_layers": "善通寺109-5与840年八日曜序属相关文献背景，不覆盖calendar_day.classifications或事项；未释旁注不补入，实物年代及T2465见证身份未核定。",
       "clock_text_position": "0398注15、0399注16及邻注0398注14关于248字特殊日段与93字平明八时段的位置互指属大正藏校记背景，不改变当前主表、事项或钟时计算；古代日界、桧尾半日及闰月补配优先级仍未建立。",
       "historical_clock_arithmetic": "相马等NAOJ 2019研究中的具注历刻分换算（50刻/日等）属历史文献算术背景，不是本次日期的时刻复原或T1299原典，不用于混算或推出桧尾半日。",
       "shogonji_month_headers": "庄严寺抄本37个月首残注属历史考证背景，当前运行时不输出逐日朱注对比字段；不拿未输出的月首异文改写T1299计算结果或认证古代日界。",
       "shogonji_daily_annotations": "庄严寺抄本与暦林問答集等历史异文属背景参考，当前运行时不输出逐日旁注对比字段；不以未输出的旁注异文替代T1299主表计算。",
       "conditional_mansion_days": "单一参考历日仍有未定宿时读取sukuyo.calendar.profile_calculation（含candidate_su27s、candidate_set_complete_under_declared_reconstructions、short_month_assignment），跨日期分支读取sukuyo.candidate_days（各子项保留自身calendar与证据）。主宿与顶层事项不由候选回填；候选完整性false不改为已穷尽，钟时不自动判半。",
-      "unknown_time": "time省略/null只计算现有历法与事项证据；params.calculationMode=calendar_date_only，birthTimeImputed=false，chart/astronomy=null。analysis_context保留所选历法、时区与输入；经纬度、宫制和盘式选项没有用于日历层。读取calendar、candidate_days及profile_calculation，不把一个已列候选当已确定。"
+      "unknown_time": "time省略/null只计算现有历法与事项证据；params.calculation_mode=calendar_date_only，params.birth_time_imputed=false，chart={}，astronomy={}。analysis_context保留所选历法、时区与输入；经纬度、宫制和盘式选项没有用于日历层。读取calendar、candidate_days及profile_calculation，不把一个已列候选当已确定。"
     },
     "meihua_time_cast": {
       "casting": "只支持年月日時取数；输入公历钟时，按指定时区查中国农历。不得把八字立春年柱代替农历年支。",
@@ -1569,7 +1568,7 @@
       "solar_date_reference": "读取meihua.calendar_policy.solar_term_date_reference：对当前／下一节气和月令起终共4个锚点（compared_record_count）按固定UTC+08比较官方日标签，events保留不一致事件及实际时刻、模型、source和fact_path。date_disagreement_count按同年同名事件去重，不能把重复记录当独立验证；publisher_named_event_count是固定说明点名，日期相同不认证精度。",
       "topic_chapters": "显式选planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling并使用topic字段卡。原四章20条与新增出行/谒见10条分别保留规则集；travel另列原体旺气及各辅助生体偏好，多字阈值及舟陆等句的角色范围未裁定，不补方位或出行指令。",
       "internal_control": "读取 meihua.stage_relations 与 interpretation.traditional_stage_readings（或 internal_control 字段卡）：原体加初用、体互、用互、变用共五个分析角色，分别给出本卦与互变各卦对原体的五行生克关系与 fact_path，不递归抵消、计票、加权或合成成败。",
-      "strength_reading": "读取 meihua.seasonal_strength（或 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为 null，不写中性或自填旺衰，也不累加成分数。",
+      "strength_reading": "读取 meihua.seasonal_strength（或 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为空字典{}，不写中性或自填旺衰，也不累加成分数。",
       "weather_prior_context": "prior_condition可用neither_prolonged表达久雨与久晴两个前期条件均已确认不成立；null或省略仍未知，不为消除pending_context而填neither。它只使四项前期条件条款not_met，不补季节、多字阈值或唯一预报。一天无雨不证明久晴，缺测或间歇天气也不自动证明两者均不成立；公开月度回顾资料不证明起卦当时已可得。",
       "civil_clock": "analysis_utc_offset可与analysis_timezone联合核对，格式±HH:MM或±HH:MM:SS；保留命名地区时区，不换成固定偏移。未给偏移仍拒绝重复钟时，不存在的钟时、整日跳过和错误偏移不能救回。读analysis_context.civil_utc_offset/civil_instant_utc及meihua.calendar_policy.civil_clock_resolution，核对fold、UTC和实际pytz/IANA版本。",
       "wealth_supplement": "interpretation_topic=wealth 时读取 interpretation.topic_reading（求財占第十的 body、use、relation、clause_id、quote、reading），并结合 interpretation.traditional_stage_readings 与 meihua.stage_relations/seasonal_strength 解读。",
@@ -1615,7 +1614,7 @@
       "topic_chapters": "显式选planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling并使用topic字段卡。原四章20条与新增出行/谒见10条分别保留规则集；travel另列原体旺气及各辅助生体偏好，多字阈值及舟陆等句的角色范围未裁定，不补方位或出行指令。",
       "internal_control": "读取 meihua.stage_relations 与 interpretation.traditional_stage_readings（多取爻候选另见 interpretation.casting_readings，或使用 internal_control 字段卡）：原体加初用、体互、用互、变用共五个分析角色，分别给出本卦与互变各卦对原体的五行生克关系与 fact_path，不递归抵消、计票、加权或合成成败。",
       "added_count": "lunar_time_added_count要求已确认year_branch/lunar_month/lunar_day/hour_branch/added_count。年支数+月+日+加数为上卦原数，再加原时支一次得到下卦及动爻原数；不从姓氏猜现代笔画，不从年支补公历年或验证月长、闰标志，不把农历十二月当丑节月。所选影印27除6余三为爻并得丰变震，固定转录另写为初爻，异文保留。田6、王4、韓21只是这则原文给出的数值，不作通用笔画词典。",
-      "strength_reading": "读取 meihua.seasonal_strength（多取爻候选另见 interpretation.casting_readings，或使用 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为 null，不写中性或自填旺衰，也不累加成分数。",
+      "strength_reading": "读取 meihua.seasonal_strength（多取爻候选另见 interpretation.casting_readings，或使用 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为空字典{}，不写中性或自填旺衰，也不累加成分数。",
       "weather_prior_context": "prior_condition可用neither_prolonged表达久雨与久晴两个前期条件均已确认不成立；null或省略仍未知，不为消除pending_context而填neither。它只使四项前期条件条款not_met，不补季节、多字阈值或唯一预报。一天无雨不证明久晴，缺测或间歇天气也不自动证明两者均不成立；公开月度回顾资料不证明起卦当时已可得。",
       "text_count": "1.4.0字数法把text_basis与line_sum_basis分开。默认fixed_transcription_2690596仍为11至100、原字数取爻；影印本百餘字须显式nlc1925_selected_span，超过100标为software_extension_exact_textual_extent_unadjudicated，1百万仅为软件保护上限，不证原书范围。",
       "text_tones": "1.5.0四声法保留seed.text_tone_basis及两处证据范围。1/2/3/4指所报平上去入，不是现代拼音调号；历史音系不唯一，所选原例动静取去声，不被另一韵书归上声静默改写。tone_reference可声明system_name/source/reading_scope，encoding仅ping_shang_qu_ru；缺项未知，声明仍未独立核验。",
@@ -1722,7 +1721,8 @@
           "layers.xuankong_natal.candidates",
           "layers.xuankong_natal.missing_inputs"
         ],
-        "scope": "普通宅盘首读。保留实际定运、定向、全部已算候选及待补输入。边界向逐候选交付；唯一候选可交付单盘。无已算盘时保留已确认的事实和缺项。"
+        "scope": "普通宅盘首读。保留实际定运、定向、全部已算候选及待补输入。边界向逐候选交付；唯一候选可交付单盘。无已算盘时保留已确认的事实和缺项。",
+        "purpose": "普通宅盘首读。保留实际定运、定向、全部已算候选及待补输入。边界向逐候选交付；唯一候选可交付单盘。无已算盘时保留已确认的事实和缺项。"
       },
       "natal_patterns": {
         "fields": [
@@ -1734,7 +1734,8 @@
           "layers.xuankong_natal.candidates",
           "layers.xuankong_natal.missing_inputs"
         ],
-        "scope": "用 candidate_id 关联每盘 structure 与原典数字对照。保留格局适用条件、差异及未裁定范围。缺定运或定向时对照可为 not_computed。"
+        "scope": "用 candidate_id 关联每盘 structure 与原典数字对照。保留格局适用条件、差异及未裁定范围。缺定运或定向时对照可为 not_computed。",
+        "purpose": "用 candidate_id 关联每盘 structure 与原典数字对照。保留格局适用条件、差异及未裁定范围。缺定运或定向时对照可为 not_computed。"
       },
       "natal_interpretation": {
         "when": "传入 interpretation 参数（如 {\"current_period_number\": 9}）时",
@@ -1744,76 +1745,77 @@
           "layers.xuankong_natal.interpretation",
           "layers.xuankong_natal.missing_inputs"
         ],
-        "scope": "仅在传入 interpretation 时使用。逐候选读五行、当令及外局条件，保留未知、待确认与规则未覆盖的解释。"
+        "scope": "仅在传入 interpretation 时使用。逐候选读五行、当令及外局条件，保留未知、待确认与规则未覆盖的解释。",
+        "purpose": "传入 interpretation 参数（如 {\"current_period_number\": 9}）时"
       }
     },
     "heluo": {
       "line_conditions": {
-        "purpose": "按实际先后天元堂核二五位、众宗及主本阴元堂阳应爻有援式，保留同阶段应位和阴阳事实；不把通用相应、偶数爻位或未中原句合成十体总评。",
         "fields": [
           "chart.xian",
           "chart.hou",
           "judge.line_conditions",
-          "judge.yuanTang"
-        ]
+          "judge.yuan_tang"
+        ],
+        "purpose": "按实际先后天元堂核二五位、众宗及主本阴元堂阳应爻有援式，保留同阶段应位和阴阳事实；不把通用相应、偶数爻位或未中原句合成十体总评。"
       },
       "birth_clock": {
-        "purpose": "核对实际民用／太阳钟面、经度来源及是否使用，不补默认出生地点。",
         "fields": [
           "analysis_context",
           "four_pillars",
           "numerology_evidence.birth_clock"
-        ]
+        ],
+        "purpose": "核对实际民用／太阳钟面、经度来源及是否使用，不补默认出生地点。"
       },
       "qi_phases": {
-        "description": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。",
         "fields": [
           "chart.xian",
           "chart.hou",
           "judge.qi_phases",
           "solar_term"
-        ]
+        ],
+        "purpose": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。",
+        "description": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。"
       },
       "body_relations": {
-        "purpose": "核对年纳音、实际上下及互体的有向五行关系、无元气前提；完整得体仍未决。",
         "fields": [
           "four_pillars",
-          "judge.deTi"
-        ]
+          "judge.de_ti"
+        ],
+        "purpose": "核对年纳音、实际上下及互体的有向五行关系、无元气前提；完整得体仍未决。"
       },
       "body_structure": {
-        "purpose": "核对渐卦原例的混合爻数结构、原爻位映射及逐阶段推演来源，避免把八条结构误当八个互体。",
         "fields": [
           "chart.xian",
           "chart.hou",
           "judge.body_structure"
-        ]
+        ],
+        "purpose": "核对渐卦原例的混合爻数结构、原爻位映射及逐阶段推演来源，避免把八条结构误当八个互体。"
       },
       "najia": {
-        "purpose": "逐阶段核对年命正纳与借用的实际位置（pos/trigram/direct/borrowed）、命中爻位及年干支是否得生；其余未核卦条与完整得势仍未决。",
         "fields": [
           "four_pillars.year",
-          "judge.deSheng",
+          "judge.de_sheng",
           "judge.najia"
-        ]
+        ],
+        "purpose": "逐阶段核对年命正纳与借用的实际位置（pos/trigram/direct/borrowed）、命中爻位及年干支是否得生；其余未核卦条与完整得势仍未决。"
       },
       "month_affinity": {
-        "purpose": "区分卦属本月与原文另述跨月窗口，核对原页、边界月和完整判断尚未完成的范围。",
         "fields": [
-          "judge.deTime",
+          "judge.de_time",
           "judge.month_affinity"
-        ]
+        ],
+        "purpose": "区分卦属本月与原文另述跨月窗口，核对原页、边界月和完整判断尚未完成的范围。"
       },
       "number_conditions": {
-        "purpose": "核对原典十一数式、六个时令窗口及重叠；绝对数段与时令条件分开读取，不据此裁定综合葉否。",
         "fields": [
           "chart.tian",
           "chart.di",
           "judge.seasonal_numbers"
-        ]
+        ],
+        "purpose": "核对原典十一数式、六个时令窗口及重叠；绝对数段与时令条件分开读取，不据此裁定综合葉否。"
       },
       "natal": {
-        "purpose": "先后天卦、元堂、实际条文及计算和原典限制。",
         "fields": [
           "analysis_context",
           "four_pillars",
@@ -1821,10 +1823,10 @@
           "solar_term",
           "judge",
           "numerology_evidence"
-        ]
+        ],
+        "purpose": "先后天卦、元堂、实际条文及计算和原典限制。"
       },
       "periods": {
-        "purpose": "指定年标签后的实际岁运卦爻与条文，保留日期桥接未决项；全量卦序仅在明确需要时展开。",
         "fields": [
           "chart",
           "dayun",
@@ -1834,50 +1836,60 @@
           "heluo_timing.selected_day",
           "heluo_timing.selected_texts",
           "numerology_evidence"
-        ]
+        ],
+        "purpose": "指定年标签后的实际岁运卦爻与条文，保留日期桥接未决项；全量卦序仅在明确需要时展开。"
       },
       "selected_texts": {
-        "purpose": "读取本次实际先后天元堂的底本注文、条件段落、异文与独立来源状态；不自动裁定葉否。 同时保留本次归一输入与实际计算钟面，供核验所用资料。 卷三诗诀另列底本、爻组与首数；象曰不借诗诀认证，多首诗按原次序全列。",
         "fields": [
           "analysis_context",
           "numerology_evidence.birth_clock",
           "chart.xian",
           "chart.hou",
           "numerology_evidence.selected_texts"
-        ]
+        ],
+        "purpose": "读取本次实际先后天元堂的底本注文、条件段落、异文与独立来源状态；不自动裁定葉否。 同时保留本次归一输入与实际计算钟面，供核验所用资料。 卷三诗诀另列底本、爻组与首数；象曰不借诗诀认证，多首诗按原次序全列。"
       },
       "yuantang": {
-        "purpose": "核对实际元堂配时、阴阳令来源、两半年的敏感性及后天换卦；反事实不是两个出生盘。",
         "fields": [
           "four_pillars",
           "chart.gender",
           "chart.xian",
           "chart.hou",
-          "chart.yangLing",
-          "chart.yangLingBasis",
+          "chart.yang_ling",
+          "chart.yang_ling_basis",
           "chart.yuantang_derivation",
-          "judge.yuanTang"
-        ]
+          "judge.yuan_tang"
+        ],
+        "purpose": "核对实际元堂配时、阴阳令来源、两半年的敏感性及后天换卦；反事实不是两个出生盘。"
       },
       "pillar_links": {
-        "purpose": "核对实际四柱的起月起时原句、基准干与顺行支序；保留历法边界验收范围。",
         "fields": [
           "four_pillars",
           "numerology_evidence.pillar_links",
           "numerology_evidence.birth_clock"
-        ]
+        ],
+        "purpose": "核对实际四柱的起月起时原句、基准干与顺行支序；保留历法边界验收范围。"
       },
       "clock_basis": {
-        "description": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。",
         "fields": [
           "heluo_timing.year_context"
-        ]
+        ],
+        "purpose": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。",
+        "description": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。"
       },
       "jiehou": {
-        "description": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。",
         "fields": [
           "jiehou_evidence",
           "solar_term"
+        ],
+        "purpose": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。",
+        "description": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。"
+      },
+      "annual_timeline": {
+        "purpose": "查看逐年流年卦序（支持 window_start / window_end 区间过滤）。",
+        "fields": [
+          "heluo_timing.annual_rows",
+          "summary"
         ]
       }
     },
@@ -1938,7 +1950,6 @@
         ]
       },
       "timing_policy": {
-        "purpose": "首轮配运取证：同次出生钟面、实际方法、具名原句／现代日期映射、首运及所查询段；全运或121个立春按需另取。first_row保留同次dayun[0]的编号／栏目与条文；旧命宫法first_period仍为null，首行只有年龄标签，不补日期。",
         "fields": [
           "analysis_context",
           "four_pillars",
@@ -1948,6 +1959,14 @@
           "canping_timing.profile_id",
           "canping_timing.schedule_basis",
           "canping_timing.selected"
+        ],
+        "purpose": "首轮配运取证：同次出生钟面、实际方法、具名原句／现代日期映射、首运及所查询段；全运或121个立春按需另取。"
+      },
+      "annual_series": {
+        "purpose": "查看逐岁流年参评数序列（支持 window_start / window_end 区间过滤）。",
+        "fields": [
+          "liunian_series",
+          "summary"
         ]
       }
     },
@@ -2280,7 +2299,6 @@
         ]
       },
       "taiyi_gates": {
-        "purpose": "核所选王希明门法的240单位直门、实际八门及三门条件；时计天正时实未复原则明确未计算。",
         "fields": [
           "taiyi.calendar_summary",
           "taiyi.gates.status",
@@ -2291,8 +2309,10 @@
           "taiyi.gates.ruleset",
           "taiyi.condition_assessment.three_gates",
           "taiyi.condition_assessment.menju_jiangfa",
-          "taiyi.condition_assessment.summary"
-        ]
+          "taiyi.condition_assessment.summary",
+          "taiyi.gates"
+        ],
+        "purpose": "核所选王希明门法的240单位直门、实际八门及三门条件；时计天正时实未复原则明确未计算。"
       },
       "taiyi_gate_comparison": {
         "purpose": "比较李法太乙/主/客/定计大将常开四盘摘要及金钥匙定计目加临盘；原始门行按source_path续读，不静默择优或覆盖所选王法。",
@@ -2475,6 +2495,54 @@
           "liuren.cross_harmony",
           "liuren.ruleset"
         ]
+      },
+      "qimen_board": {
+        "purpose": "查看奇门九宫盘、局数依据、结构格局与暗干映射。",
+        "fields": [
+          "qimen.ju_text",
+          "qimen.ju_decision",
+          "qimen.palaces",
+          "qimen.structure",
+          "qimen.assessment",
+          "qimen.fushi_hexagram",
+          "qimen.hidden_stems_palace_map",
+          "qimen.calendar_policy"
+        ]
+      },
+      "liuren_board": {
+        "purpose": "查看六壬十二神盘、四课、十二长生、神煞及历法与合冲证据。",
+        "fields": [
+          "liuren.overview",
+          "liuren.classification",
+          "liuren.four_lessons",
+          "liuren.three_transmissions",
+          "liuren.twelve_board",
+          "liuren.life_stages",
+          "liuren.auxiliary_stars",
+          "liuren.month_building_element",
+          "liuren.transmission_relations",
+          "liuren.transmission_progression",
+          "liuren.branch_relations",
+          "liuren.emptiness_evidence",
+          "liuren.god_yin",
+          "liuren.seasonal_evidence",
+          "liuren.calendar_policy"
+        ]
+      },
+      "taiyi_palace_marks": {
+        "purpose": "查看太乙十六宫标记、中宫与额外宫位标记。",
+        "fields": [
+          "taiyi.palace_marks",
+          "taiyi.center_marks",
+          "taiyi.extra_palace_marks"
+        ]
+      },
+      "subresults": {
+        "purpose": "查看奇门、大六壬与太乙原始子排盘结果载荷。",
+        "fields": [
+          "subresults",
+          "summary"
+        ]
       }
     },
     "interpret_astrology_dice": {
@@ -2511,6 +2579,13 @@
           "analysis_context",
           "validation"
         ]
+      },
+      "dice_diagram": {
+        "purpose": "查看星骰整宫示意盘（仅符号示意，无真实度数与相位）。",
+        "fields": [
+          "dice_chart",
+          "summary"
+        ]
       }
     },
     "bazi_timing": {
@@ -2520,7 +2595,8 @@
           "person_info.analysis_datetime",
           "calendar_context.birth_time_input",
           "dayun"
-        ]
+        ],
+        "purpose": "用户确认名义出生参考的正负UTC经过分钟范围时，传birth_time_uncertainty_minutes并读取完整候选与事件未决层；无分钟样本的事件候选不能忽略，计数不是概率，None不是精确生时"
       },
       "interactions": {
         "when": "核对原局、大运至流时之间的结构关系；关系成立不代表合化或吉凶，按所问时间层筛选",
@@ -2529,33 +2605,40 @@
           "dayun",
           "liunian",
           "liuyue",
-          "interaction_analysis"
-        ]
+          "interaction_analysis",
+          "liuri",
+          "liushi"
+        ],
+        "purpose": "核对原局、大运至流时之间的结构关系；关系成立不代表合化或吉凶，按所问时间层筛选"
       },
       "dayun_timeline": {
         "when": "查看交运边界与十二步大运时间轴；analysis_age仅作显式年龄参考，默认按目标时刻选运",
         "fields": [
           "person_info.analysis_datetime",
           "dayun"
-        ]
+        ],
+        "purpose": "查看交运边界与十二步大运时间轴；analysis_age仅作显式年龄参考，默认按目标时刻选运"
       },
       "carriers": {
         "when": "核对大运至流时的同柱干支生克、本柱真实藏根及原局外援；喜支才核盖头、喜干才核截脚压力，不据候选裁定喜忌、合化、救应或吉凶。",
         "fields": [
           "person_info.analysis_datetime"
-        ]
+        ],
+        "purpose": "核对大运至流时的同柱干支生克、本柱真实藏根及原局外援；喜支才核盖头、喜干才核截脚压力，不据候选裁定喜忌、合化、救应或吉凶。"
       },
       "carriers_detail": {
         "when": "逐项核对本柱藏根和原局外援及原典来源；完整明细若分页，读取同一run，不另算补齐。",
         "fields": [
           "person_info.analysis_datetime"
-        ]
+        ],
+        "purpose": "逐项核对本柱藏根和原局外援及原典来源；完整明细若分页，读取同一run，不另算补齐。"
       },
       "analysis_clock": {
         "fields": [
           "analysis_context"
         ],
-        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
+        "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
       },
       "roots": {
         "when": "核对日主在时运支的原典根类、真实藏干及同次冲合刑触点；月令仍属原局，阴长生参考不补根，未见根不直接判弱，关系触点不等于有效损益。",
@@ -2563,7 +2646,8 @@
           "person_info.analysis_datetime",
           "interaction_analysis.nodes",
           "interaction_analysis.relations"
-        ]
+        ],
+        "purpose": "核对日主在时运支的原典根类、真实藏干及同次冲合刑触点；月令仍属原局，阴长生参考不补根，未见根不直接判弱，关系触点不等于有效损益。"
       },
       "stem_roots": {
         "when": "核对运干在四个原局支的根类及关系触点；共享根位不能重复相加为预算，不据原局根存在宣称已算行运后旺衰。",
@@ -2571,7 +2655,8 @@
           "person_info.analysis_datetime",
           "interaction_analysis.nodes",
           "interaction_analysis.relations"
-        ]
+        ],
+        "purpose": "核对运干在四个原局支的根类及关系触点；共享根位不能重复相加为预算，不据原局根存在宣称已算行运后旺衰。"
       },
       "root_effects": {
         "when": "核对时间支冲刑及唯一大运干五合对原局既有预算的限定投影、来源、同次参数与阻塞关系；其它时间粒度的干合未定量，残存原局数值档不能解释为完整行运后旺衰。",
@@ -2579,6 +2664,21 @@
           "person_info.analysis_datetime",
           "interaction_analysis.nodes",
           "interaction_analysis.relations"
+        ],
+        "purpose": "核对时间支冲刑及唯一大运干五合对原局既有预算的限定投影、来源、同次参数与阻塞关系；其它时间粒度的干合未定量，残存原局数值档不能解释为完整行运后旺衰。"
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "element_effects": {
+        "purpose": "展开各时运层叠加后的五行占比变化细节。",
+        "fields": [
+          "combined_effects",
+          "dayun",
+          "liunian"
         ]
       }
     },
@@ -2593,7 +2693,8 @@
           "synastry_aspects",
           "in_to_out_aspects",
           "out_to_in_aspects"
-        ]
+        ],
+        "purpose": "比较双方跨盘互动；按 A→B 与 B→A 分开读"
       },
       "composite": {
         "when": "用户指定组合盘，解释合成关系结构",
@@ -2603,10 +2704,11 @@
           "relationship_profile",
           "summary",
           "chart"
-        ]
+        ],
+        "purpose": "用户指定组合盘，解释合成关系结构"
       },
       "influence": {
-        "when": "用户指定影响盘／Synastry，分别读双方视角；inner/outer不是各自本命",
+        "when": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命",
         "relative_mode": "influence",
         "primary_layer": "influence_chart_pair",
         "fields": [
@@ -2620,7 +2722,8 @@
           "outer.chart.angles",
           "outer.chart.houses",
           "outer.chart.planets"
-        ]
+        ],
+        "purpose": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命"
       },
       "timespace": {
         "when": "用户指定时空中点盘",
@@ -2630,7 +2733,8 @@
           "relationship_profile",
           "summary",
           "chart"
-        ]
+        ],
+        "purpose": "用户指定时空中点盘"
       },
       "marks": {
         "when": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名",
@@ -2640,7 +2744,8 @@
           "relationship_profile",
           "summary",
           "marks_charts"
-        ]
+        ],
+        "purpose": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名"
       },
       "relationship_detail": {
         "when": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘",
@@ -2652,12 +2757,12 @@
           "out_to_in_antiscia",
           "in_to_out_contra_antiscia",
           "out_to_in_contra_antiscia"
-        ]
+        ],
+        "purpose": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘"
       }
     },
     "qimen": {
       "directional": {
-        "when": "读相关宫位与方位；局号不能代替九宫",
         "fields": [
           "analysis_context",
           "four_pillars",
@@ -2677,14 +2782,24 @@
           "qimen.source_disagreements",
           "qimen.assessment",
           "qimen.engine"
-        ]
+        ],
+        "purpose": "读相关宫位与方位；局号不能代替九宫"
       },
       "stem_candidates": {
-        "when": "核对伏干、飞干、岁格或月朔格：候选的共同结果与仍有分歧的宫位分别读取，不把候选当正式格局",
         "fields": [
           "four_pillars",
           "qimen.stem_context",
           "qimen.source_disagreements"
+        ],
+        "purpose": "核对伏干、飞干、岁格或月朔格：候选的共同结果与仍有分歧的宫位分别读取，不把候选当正式格局"
+      },
+      "hidden_stems": {
+        "purpose": "九宫暗干分布、定局依据与伏使卦象。",
+        "fields": [
+          "four_pillars",
+          "qimen.hidden_stems_palace_map",
+          "qimen.ju_decision",
+          "qimen.fushi_hexagram"
         ]
       }
     },
@@ -2701,7 +2816,8 @@
           "hexagram_info",
           "liuyao_evidence",
           "summary"
-        ]
+        ],
+        "purpose": "读取逐爻纳支、世应、六亲六神与 zengshan_structural_v2 结构证据；focus_line/focus_kinship 为明确取用前提，日级候选不等于事件应期"
       },
       "focus_and_timing": {
         "when": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证",
@@ -2715,7 +2831,8 @@
           "liuyao_evidence.moving_focus_guidance",
           "liuyao_evidence.timing_candidates",
           "summary"
-        ]
+        ],
+        "purpose": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证"
       },
       "structural_relations": {
         "when": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖",
@@ -2733,6 +2850,26 @@
           "liuyao_evidence.fanfu",
           "liuyao_evidence.shensha",
           "summary"
+        ],
+        "purpose": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖"
+      },
+      "classical_and_calendar": {
+        "purpose": "查看本变卦《周易》卦辞、象曰、完整经典卦象及起卦历法上下文。",
+        "fields": [
+          "descriptions",
+          "calendar_context",
+          "current_hexagram.classical",
+          "changed_hexagram.classical",
+          "summary"
+        ]
+      },
+      "month_model_comparison": {
+        "purpose": "查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。",
+        "when": "仅在起卦日临近节气月界、存在月建口径比较时",
+        "fields": [
+          "calendar_context",
+          "liuyao_evidence.month_model_comparison",
+          "summary"
         ]
       }
     },
@@ -2745,7 +2882,8 @@
           "time_lords.firdaria.sect",
           "time_lords.firdaria.current_major",
           "time_lords.firdaria.current_sub"
-        ]
+        ],
+        "purpose": "人生阶段，读法达主运／分运及真实起止；窄查法达可直接用 firdaria"
       },
       "annual": {
         "when": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线",
@@ -2768,7 +2906,8 @@
           "returns.solar_return.calculation_basis.ephemeris_model",
           "returns.solar_return.calculation_basis.time_scale",
           "returns.solar_return.calculation_basis.future_leap_seconds_assumed_unchanged"
-        ]
+        ],
+        "purpose": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线"
       },
       "short_term": {
         "when": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中",
@@ -2781,7 +2920,8 @@
           "transits.current_transit.hits",
           "transits.current_transit.exact_hits",
           "returns.lunar_return"
-        ]
+        ],
+        "purpose": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中"
       },
       "career": {
         "when": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。",
@@ -2810,7 +2950,8 @@
           "transits.current_transit.house_emphasis",
           "transits.current_transit.hits",
           "transits.current_transit.exact_hits"
-        ]
+        ],
+        "purpose": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。"
       }
     },
     "astrology_chart": {
@@ -2827,7 +2968,8 @@
           "classical.lots",
           "classical.syzygy",
           "classical.almuten_figuris"
-        ]
+        ],
+        "purpose": "用户明确问古典日夜、尊贵、定位链、宫位力主、传统点或朔望条件；按相关主题读取，不自动扩成人生报告"
       },
       "ptolemy": {
         "when": "指定 Ptolemy／Robbins 1940 原典子集，核对章节、实际计算关系及 III.10 昼夜同式福点；不扩展为全文认证",
@@ -2836,7 +2978,8 @@
           "chart_profile",
           "classical.sect",
           "classical.ptolemy"
-        ]
+        ],
+        "purpose": "指定 Ptolemy／Robbins 1940 原典子集，核对章节、实际计算关系及 III.10 昼夜同式福点；不扩展为全文认证"
       },
       "fixed_stars": {
         "when": "用户明确问恒星与本命星体／角度联系；读取实际命中与容许度，不将恒星标签当命定事件；核对同黄道、TT与星表来源，读取原典程度限定，未计算不等于无合相。",
@@ -2846,7 +2989,8 @@
           "planets",
           "angles",
           "fixed_stars"
-        ]
+        ],
+        "purpose": "用户明确问恒星与本命星体／角度联系；读取实际命中与容许度，不将恒星标签当命定事件；核对同黄道、TT与星表来源，读取原典程度限定，未计算不等于无合相。"
       },
       "planetary_hours": {
         "when": "用户明确问本命所处行星时；这是出生时段归属，不是未来行星时择时服务",
@@ -2854,7 +2998,8 @@
           "person_info",
           "chart_profile",
           "planetary_hours"
-        ]
+        ],
+        "purpose": "用户明确问本命所处行星时；这是出生时段归属，不是未来行星时择时服务"
       },
       "aspect_motion": {
         "when": "用户询问入相／出相、精确成相或光的传递／聚集；核对当前黄经与相对速度，精确、同速和速度未知分别保留。",
@@ -2876,56 +3021,99 @@
           "classical.planets"
         ],
         "purpose": "Named Lilly solar definitions only: 17 arcminutes, same-sign 8.5-degree combustion, 17-degree beams. Keep the contradictory printed ten-degree example and explicit boundary convention unresolved; no whole-page or event-validity certification."
+      },
+      "houses_and_dignity": {
+        "fields": [
+          "person_info",
+          "chart_profile",
+          "angles",
+          "houses",
+          "planets"
+        ],
+        "purpose": "展开被默认省略的十二宫宫头与行星本质尊贵（dignity）"
       }
     },
     "bazi_career": {
       "target_year": {
         "when": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。",
         "fields": [
-          "career_analysis.timing_context",
-          "career_analysis.topic_facts.four_pillars",
-          "career_analysis.topic_facts.day_master",
-          "career_analysis.topic_facts.dominant_structure",
-          "career_analysis.topic_facts.favorable_elements",
-          "career_analysis.topic_facts.natal_stars",
-          "career_analysis.topic_facts.timing_layers"
-        ]
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile.dominant_structure",
+          "favorable_elements",
+          "topic_facts.natal_stars",
+          "topic_facts.timing_layers"
+        ],
+        "purpose": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。"
       },
       "depth": {
         "when": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。",
         "fields": [
-          "career_analysis.timing_context",
-          "career_analysis.topic_facts.four_pillars",
-          "career_analysis.topic_facts.day_master",
-          "career_analysis.topic_facts.dominant_structure",
-          "career_analysis.topic_facts.structure_detail",
-          "career_analysis.topic_facts.seasonal_climate",
-          "career_analysis.topic_facts.favorable_elements",
-          "career_analysis.topic_facts.avoid_elements",
-          "career_analysis.topic_facts.natal_stars",
-          "career_analysis.topic_facts.markers",
-          "career_analysis.topic_facts.palace_relations",
-          "career_analysis.topic_facts.natal_groups",
-          "career_analysis.topic_facts.timing_layers"
-        ]
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile.dominant_structure",
+          "structure_profile.seasonal_climate",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts.natal_stars",
+          "topic_facts.markers",
+          "topic_facts.palace_relations",
+          "topic_facts.natal_groups",
+          "topic_facts.timing_layers"
+        ],
+        "purpose": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。"
       },
       "markers": {
         "when": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。",
         "fields": [
-          "career_analysis.topic_facts.four_pillars",
-          "career_analysis.topic_facts.markers",
-          "career_analysis.timing_context.dayun_pillar",
-          "career_analysis.timing_context.liunian_pillar"
-        ]
+          "four_pillars",
+          "topic_facts.markers",
+          "timing_context.dayun_pillar",
+          "timing_context.liunian_pillar"
+        ],
+        "purpose": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。"
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "career_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
+        ]
       }
     },
     "vedic_chart": {
+      "d9": {
+        "fields": [
+          "vedic_chart.charts.D9"
+        ],
+        "purpose": "展开九分盘（D9 Navamsha）"
+      },
+      "d10": {
+        "fields": [
+          "vedic_chart.charts.D10"
+        ],
+        "purpose": "展开十分盘（D10 Dashamsha）"
+      },
+      "houses": {
+        "fields": [
+          "vedic_chart.charts.D1.houses",
+          "vedic_chart.charts.D1.graha_aspects"
+        ],
+        "purpose": "展开 D1 十二宫宫主与行星相位"
+      },
+      "strengths": {
+        "fields": [
+          "vedic_chart.strengths"
+        ],
+        "purpose": "展开六力与宫位力（Shadbala/Bhava）"
+      },
       "natal": {
         "fields": [
           "summary",
@@ -2960,6 +3148,59 @@
           "vedic_chart.upagrahas"
         ],
         "purpose": "分盘、Bhava Chalit 与 Arudha/Upagraha"
+      },
+      "ashtakavarga": {
+        "fields": [
+          "vedic_chart.ashtakavarga"
+        ],
+        "purpose": "展开八分表（Ashtakavarga 与 Pinda）"
+      },
+      "nakshatras": {
+        "fields": [
+          "vedic_chart.nakshatras"
+        ],
+        "purpose": "展开全盘星体二十七宿（Nakshatra / Pada）"
+      },
+      "bhava_chalit": {
+        "fields": [
+          "vedic_chart.bhava_chalit"
+        ],
+        "purpose": "展开宫位偏移盘（Bhava Chalit）"
+      },
+      "d2": {
+        "fields": [
+          "vedic_chart.charts.D2"
+        ],
+        "when": "需在 divisions 参数中包含 2",
+        "purpose": "展开二分盘（D2 Hora）"
+      },
+      "d3": {
+        "fields": [
+          "vedic_chart.charts.D3"
+        ],
+        "when": "需在 divisions 参数中包含 3",
+        "purpose": "展开三分盘（D3 Drekkana）"
+      },
+      "d4": {
+        "fields": [
+          "vedic_chart.charts.D4"
+        ],
+        "when": "需在 divisions 参数中包含 4",
+        "purpose": "展开四分盘（D4 Chaturthamsha）"
+      },
+      "d7": {
+        "fields": [
+          "vedic_chart.charts.D7"
+        ],
+        "when": "需在 divisions 参数中包含 7",
+        "purpose": "展开七分盘（D7 Saptamsha）"
+      },
+      "d12": {
+        "fields": [
+          "vedic_chart.charts.D12"
+        ],
+        "when": "需在 divisions 参数中包含 12",
+        "purpose": "展开十二分盘（D12 Dwadashamsha）"
       }
     },
     "vimshottari_dasha": {
@@ -2987,213 +3228,344 @@
           "summary"
         ],
         "purpose": "完整120年大运/子运时间轴"
+      },
+      "subdivisions": {
+        "when": "dasha_depth >= 3",
+        "fields": [
+          "analysis_context",
+          "vimshottari.current_major",
+          "vimshottari.current_sub",
+          "vimshottari.subdivisions",
+          "summary"
+        ],
+        "purpose": "展开 3–6 层递归运主链与同层九星分期"
+      },
+      "birth_time_sensitivity": {
+        "fields": [
+          "vimshottari.seed",
+          "vimshottari.birth_time_sensitivity",
+          "summary"
+        ],
+        "purpose": "展开月宿交界与出生时间敏感度摘要"
       }
     },
     "bazi_wealth": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "wealth_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "wealth_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "wealth_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "wealth_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_marriage": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "marriage_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "marriage_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "marriage_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "marriage_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_romance": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "romance_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "romance_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "romance_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "romance_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_education": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "education_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "education_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "education_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "education_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_personality": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "personality_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "personality_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "personality_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "personality_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_relatives": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "relatives_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "relatives_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "relatives_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "relatives_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_children": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "children_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "children_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "children_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "children_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
     "bazi_health": {
       "depth": {
-        "when": "核对星位、根气、格局前提与目标日期大运流年触点；保留不满足和未裁定条件。",
+        "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
         "fields": [
-          "health_analysis.timing_context"
+          "timing_context",
+          "four_pillars",
+          "day_master",
+          "structure_profile",
+          "favorable_elements",
+          "avoid_elements",
+          "topic_facts"
         ]
       },
       "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
         "fields": [
-          "health_analysis.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "carriers": {
         "when": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。",
         "fields": [
-          "health_analysis.timing_context.analysis_datetime"
-        ]
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "同一目标日期核对大运与流年的本柱承载和原局外援，喜干与喜支分别读条件；未知性别时不补造大运，不以承载条件判断吉凶或合化。"
       },
       "hidden_carriers_timing": {
         "when": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。",
         "fields": [
-          "health_analysis.timing_context.analysis_datetime"
+          "timing_context.analysis_datetime"
+        ],
+        "purpose": "在同一目标时点逐项核对运年柱的真实藏干生克；与公共hidden_target_reference合读来源、方法和效力边界，不能从盖头候选推成全支或实际根损。"
+      },
+      "patterns": {
+        "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
         ]
       }
     },
@@ -3440,6 +3812,23 @@
           "guolao.validation"
         ],
         "purpose": "显式analysis_datetime的小限逆数及当时十一曜研究位置；未给目标则not_requested，不据此生成完整流年或现实事件概率"
+      },
+      "dongwei": {
+        "fields": [
+          "guolao.dongwei_daxian",
+          "guolao.life_palace"
+        ],
+        "purpose": "展开106年洞微大限起限童限与十二宫限段明细"
+      },
+      "reference_chart": {
+        "fields": [
+          "person_info",
+          "chart_profile",
+          "angles",
+          "houses",
+          "planets"
+        ],
+        "purpose": "展开参考西方黄道宫位、四角与行星坐标（非果老功能宫）"
       }
     },
     "sukuyo_compatibility": {
@@ -3527,7 +3916,8 @@
           "astronomy",
           "params",
           "validation"
-        ]
+        ],
+        "purpose": "核对当日视赤经、不等宽宿界与现代距星来源，不能用于农历本命宿。"
       },
       "activity": {
         "when": "按事项核对三九、宿性、七曜宜忌及原典冲突。",
@@ -3549,7 +3939,8 @@
           "sukuyo.taibai_direction_reference",
           "sukuyo.day_mansion",
           "sukuyo.nature"
-        ]
+        ],
+        "purpose": "按事项核对三九、宿性、七曜宜忌及原典冲突。"
       },
       "profiles": {
         "purpose": "核对望宿两法及可选桧尾补配、半日和规则次序候选",
@@ -3686,7 +4077,8 @@
           "astronomy",
           "validation",
           "summary"
-        ]
+        ],
+        "purpose": "钟时未知时读取完整历法、日期／宿候选和事项证据；核对天文与宫位的未计算状态。"
       }
     },
     "meihua_time_cast": {
@@ -3712,7 +4104,6 @@
         ]
       },
       "rules_and_calendar": {
-        "purpose": "核对原文修订、历法约定与实际取数过程；不另起卦",
         "fields": [
           "analysis_context",
           "calendar_context.lunar_calendar",
@@ -3723,8 +4114,10 @@
           "interpretation.topic_reading",
           "interpretation.classical_text_reference",
           "interpretation.traditional_stage_readings",
-          "interpretation.external_omens"
-        ]
+          "interpretation.external_omens",
+          "calendar_context"
+        ],
+        "purpose": "核对原文修订、历法约定与实际取数过程；不另起卦"
       },
       "solar_date_reference": {
         "purpose": "核对实际交节时刻与固定UTC+08公布日期，包含月令起终锚点；保留差异与未比较项",
@@ -3758,7 +4151,7 @@
         ]
       },
       "topic": {
-        "purpose": "核对所选文明书局本八章的初始体用条款及出行偏好、失物方位类象、行人初用参照、异文与各实际取数候选；不以通用吉凶取代章句",
+        "purpose": "核对所选文明书局本八章的初始体用条款及出行偏好、失物方位类象、行人初用参照与异文；不以通用吉凶取代章句",
         "when": "interpretation_topic为planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler之一",
         "fields": [
           "analysis_context",
@@ -3768,22 +4161,18 @@
           "meihua.calendar_policy",
           "meihua.stage_relations",
           "meihua.seasonal_strength",
-          "interpretation.casting_readings",
-          "interpretation.casting_comparison",
           "summary",
           "interpretation.external_omens",
           "interpretation.day_qi"
         ]
       },
       "topic_details": {
-        "purpose": "完整所选题篇条款、异文及实际候选的原体用/互变/季令与爻辞参照",
+        "purpose": "完整所选题篇条款、异文及原体用/互变/季令与爻辞参照",
         "when": "显式题篇分支需要完整细节时；沿用同run参数或 include",
         "fields": [
           "analysis_context",
           "meihua",
           "interpretation.topic_reading",
-          "interpretation.casting_readings",
-          "interpretation.casting_comparison",
           "summary",
           "interpretation.external_omens",
           "interpretation.day_qi"
@@ -3798,14 +4187,16 @@
           "meihua.stage_relations",
           "meihua.seasonal_strength",
           "summary"
-        ]
+        ],
+        "purpose": "查看梅花体用生克、旺衰阶段及本互变卦核心依据。"
       },
       "strength": {
         "fields": [
           "meihua.stage_relations",
           "meihua.seasonal_strength",
           "summary"
-        ]
+        ],
+        "purpose": "查看梅花体用阶段生克与月令旺衰对照。"
       },
       "strength_details": {
         "fields": [
@@ -3813,7 +4204,8 @@
           "interpretation.topic_reading",
           "summary",
           "interpretation.external_omens"
-        ]
+        ],
+        "purpose": "查看梅花完整卦象、主题解读与外应细节。"
       },
       "civil_clock": {
         "purpose": "核对地区时区、明确偏移、实际UTC和交节比较同一时刻",
@@ -3828,15 +4220,13 @@
         ]
       },
       "wealth": {
-        "purpose": "核对所选求财初始条款与补充句关系成分、各候选及制约，保留并存关系",
+        "purpose": "核对所选求财初始条款与补充句关系成分及制约，保留并存关系",
         "when": "interpretation_topic=wealth；不按问题文字自动切换",
         "fields": [
           "meihua.seed",
           "meihua.stage_relations",
           "meihua.seasonal_strength",
           "interpretation.topic_reading",
-          "interpretation.casting_readings",
-          "interpretation.casting_comparison",
           "summary",
           "interpretation.external_omens"
         ]
@@ -3859,7 +4249,8 @@
           "meihua.seed",
           "meihua.body_trigram",
           "summary"
-        ]
+        ],
+        "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
       },
       "stage_emphasis_details": {
         "description": "所报原文问事情境、内卦紧次及迟速／生克条件",
@@ -3867,7 +4258,8 @@
           "analysis_context",
           "meihua",
           "summary"
-        ]
+        ],
+        "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
       },
       "motion": {
         "description": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局",
@@ -3877,7 +4269,8 @@
           "interpretation.motion_context",
           "interpretation.external_omens",
           "summary"
-        ]
+        ],
+        "purpose": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局"
       },
       "quiet": {
         "purpose": "静占已报条件与未知状态、内卦资料范围；不把未采集解释为无外应",
@@ -3940,7 +4333,8 @@
           "meihua.changed_hexagram.upper",
           "meihua.changed_hexagram.lower",
           "summary"
-        ]
+        ],
+        "purpose": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期"
       },
       "trigram_symbols": {
         "purpose": "核对本次原体与初用、体互、用互、变用的卦名、五行生克关系及季令旺衰，保留各角色 fact_path；不能推定现实人物、姓氏、方位、灾祸、诊疗或应期。",
@@ -3978,6 +4372,19 @@
           "meihua.ruleset.version",
           "interpretation.interpretation_topic",
           "interpretation.classical_text_reference",
+          "summary"
+        ]
+      },
+      "line_oracles": {
+        "purpose": "查看各爻假想变卦、实际动爻经文参照与传统体用解读。",
+        "when": "interpretation_topic=general时查看各爻假想变卦、实际动爻经文参照与传统体用解读",
+        "fields": [
+          "meihua.base_hexagram.name",
+          "meihua.changed_hexagram.name",
+          "interpretation.line_oracles",
+          "interpretation.moving_line_oracle",
+          "interpretation.traditional_stage_readings",
+          "interpretation.traditional_judgement",
           "summary"
         ]
       }
@@ -4202,6 +4609,15 @@
           "liuren.cross_harmony",
           "liuren.ruleset"
         ]
+      },
+      "annual_timeline": {
+        "purpose": "按 window_start / window_end 过滤的逐年行年时间轴（含公历起止日、农历年、虚岁与落盘上神）。",
+        "fields": [
+          "four_pillars",
+          "runyear.annual_timeline",
+          "runyear.age_calendar",
+          "runyear.rule_id"
+        ]
       }
     },
     "jinkou": {
@@ -4244,30 +4660,12 @@
           "jinkou.ruleset"
         ]
       },
-      "liuren_branch_relations": {
-        "purpose": "只核对附带大六壬盘的支位并存条件；不将探原大六壬规则替换金口诀本课四位规则。",
-        "fields": [
-          "four_pillars"
-        ]
-      },
-      "liuren_transmission_progression": {
-        "purpose": "探原PDF110–111三传连茹／间断：sequence_direction只指支序；raw_branch_empty_conditional_*仅在支神本空适用假设下释读，不把坐空或天将天空替代本空。effective_direction和comprehensive_judgement仍未裁定，不从进退字样推成败、概率或应期。",
-        "fields": [
-          "four_pillars"
-        ]
-      },
       "published_term_dates": {
         "purpose": "逐项读取实际solar_term_dependencies中的published_date_reference：按固定UTC+08对照香港天文台1901—2100逐日表，日期相符只表示同一天，不认证交气秒数或全部历法。date_mismatch保留两日期，不能称官方一致或移动交界凑表；outside_published_range是无资料，不能说相符或不符。与分析时区、真太阳钟、历史时间约定及未来闰秒假设分列，金口诀仍按同次四位解释。",
         "fields": [
           "analysis_context",
           "four_pillars",
           "jinkou.calendar_policy"
-        ]
-      },
-      "liuren_seasonal_evidence": {
-        "purpose": "探原季节五态用本次月建支，不用月将支。当前季月整月配置分别计算支神、天将固有五行和地盘五态，日干五态不替代它们。真空／半空只列支神本空与季节状态的条件，天空天将及坐空不替换本空；季末十八日异法、扶助冲剋及角色例外后的有效真半未裁，不把原文效力折扣说成成功率。金口诀本课与附带六壬分开，不能借本层代替金口诀日下五态或综合取用。",
-        "fields": [
-          "four_pillars"
         ]
       },
       "branch_stars": {
@@ -4298,18 +4696,6 @@
           "jinkou.ruleset"
         ],
         "purpose": "京本次客法所选本命另课：只用已确认本命支或明确出生年支作派生地分，复用本次日时月将与昼夜选择，保留原主课；与行年课分列，不以派生方位冒充观测，不判现实应验。"
-      },
-      "liuren_day_placement_patterns": {
-        "purpose": "探原干加支／支加干的十条生克比和条件，按日干本五行与日支计算；归合、求合缺加临时排除，加临成立但合式未裁时仍未知。附带六壬盘不替代金口诀本课规则，不据课名推断他人意图或现实成败。",
-        "fields": [
-          "four_pillars"
-        ]
-      },
-      "liuren_cross_harmony": {
-        "purpose": "核对干上神与日支、支上神与日干寄宫的两边六合，以及五个干支同宫日的排除条件；按所选原文列实际支位和来源。",
-        "fields": [
-          "four_pillars"
-        ]
       }
     },
     "human_design": {
@@ -4710,52 +5096,77 @@
           "ziwei_birth.calendar_basis.civil_date_lunar_date",
           "ziwei_birth.calendar_basis.reference_lunar_date"
         ]
+      },
+      "flying_sihua": {
+        "purpose": "展开飞星四化矩阵、来因宫、离心/向心自化与禄转忌/忌转忌。",
+        "fields": [
+          "analysis_context",
+          "ziwei_birth.sihua",
+          "ziwei_birth.flying_sihua"
+        ]
       }
     },
     "bazi_birth_chart": {
       "roots": {
         "fields": [
-          "bazi_birth.day_master",
-          "bazi_birth.person_info.time_adjustment"
+          "day_master",
+          "person_info.time_adjustment"
         ],
         "purpose": "对照原典根类、工程旺衰与实际时间归一；根类及阴长生参考不等于全局已判强"
       },
       "calendar_basis": {
+        "purpose": "复核出生历法与分析日历法、节气来源及星历模型。",
         "fields": [
-          "bazi_birth.calendar_context"
-        ],
-        "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+          "calendar_context"
+        ]
       },
       "root_effects": {
         "when": "核对四墓土冲动、参与藏干的实际减损与最终根量；不把土根保留推成开库或成格",
         "fields": [
-          "bazi_birth.four_pillars",
-          "bazi_birth.day_master.strength"
-        ]
+          "four_pillars",
+          "day_master.strength"
+        ],
+        "purpose": "核对四墓土冲动、参与藏干的实际减损与最终根量；不把土根保留推成开库或成格"
       },
       "root_qualification": {
         "when": "核对原典重根、本气根和实际受损后的结构资格；数值原判与结构覆盖分别读取，不把根类当作全局原典旺衰裁定。",
         "fields": [
-          "bazi_birth.four_pillars",
-          "bazi_birth.day_master.strength"
-        ]
+          "four_pillars",
+          "day_master.strength"
+        ],
+        "purpose": "核对原典重根、本气根和实际受损后的结构资格；数值原判与结构覆盖分别读取，不把根类当作全局原典旺衰裁定。"
       },
       "surviving_roots": {
         "when": "首轮核对合、冲、刑作用后的完整真实藏干预算；详细关系和透干回执按需另读，身印全局轻重仍未裁定。",
         "fields": [
-          "bazi_birth.four_pillars"
-        ]
+          "four_pillars"
+        ],
+        "purpose": "首轮核对合、冲、刑作用后的完整真实藏干预算；详细关系和透干回执按需另读，身印全局轻重仍未裁定。"
       },
       "force_adjudication": {
         "label": "工程旺衰与原典力量分开核对",
         "fields": [
-          "bazi_birth.day_master.engineering_index",
-          "bazi_birth.day_master.classical_adjudication",
-          "bazi_birth.favorable_elements",
-          "bazi_birth.favorable_elements_status",
-          "bazi_birth.structure_profile.assessment_status"
+          "day_master.engineering_index",
+          "day_master.classical_adjudication",
+          "favorable_elements",
+          "favorable_elements_status",
+          "structure_profile.assessment_status"
         ],
         "purpose": "保留未校准工程档及独立的原典未决；物理根位不证明有效根力，空来源喜用不作否定结论。"
+      },
+      "patterns": {
+        "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
+        ]
+      },
+      "shensha": {
+        "purpose": "查看全部神煞条目、已触发神煞及三垣胎息神煞。",
+        "fields": [
+          "shensha",
+          "shensha_triggered",
+          "three_origins_shensha"
+        ]
       }
     },
     "bazi_overview": {
@@ -4771,20 +5182,23 @@
         "fields": [
           "four_pillars",
           "day_master.strength"
-        ]
+        ],
+        "purpose": "核对四墓土冲动、参与藏干的实际减损与最终根量；不把土根保留推成开库或成格"
       },
       "root_qualification": {
         "when": "核对原典重根、本气根和实际受损后的结构资格；数值原判与结构覆盖分别读取，不把根类当作全局原典旺衰裁定。",
         "fields": [
           "four_pillars",
           "day_master.strength"
-        ]
+        ],
+        "purpose": "核对原典重根、本气根和实际受损后的结构资格；数值原判与结构覆盖分别读取，不把根类当作全局原典旺衰裁定。"
       },
       "surviving_roots": {
         "when": "首轮核对合、冲、刑作用后的完整真实藏干预算；详细关系和透干回执按需另读，身印全局轻重仍未裁定。",
         "fields": [
           "four_pillars"
-        ]
+        ],
+        "purpose": "首轮核对合、冲、刑作用后的完整真实藏干预算；详细关系和透干回执按需另读，身印全局轻重仍未裁定。"
       },
       "force_adjudication": {
         "label": "工程旺衰与原典力量分开核对",
@@ -4796,6 +5210,18 @@
           "structure_profile.assessment_status"
         ],
         "purpose": "保留未校准工程档及独立的原典未决；物理根位不证明有效根力，空来源喜用不作否定结论。"
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "patterns": {
+        "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+        "fields": [
+          "patterns"
+        ]
       }
     },
     "meihua_cast": {
@@ -4896,14 +5322,16 @@
           "meihua.stage_relations",
           "meihua.seasonal_strength",
           "summary"
-        ]
+        ],
+        "purpose": "查看梅花体用生克、旺衰阶段及本互变卦核心依据。"
       },
       "strength": {
         "fields": [
           "meihua.stage_relations",
           "meihua.seasonal_strength",
           "summary"
-        ]
+        ],
+        "purpose": "查看梅花体用阶段生克与月令旺衰对照。"
       },
       "strength_details": {
         "fields": [
@@ -4912,7 +5340,8 @@
           "summary",
           "interpretation.casting_readings",
           "interpretation.external_omens"
-        ]
+        ],
+        "purpose": "查看梅花完整卦象、主题解读与外应细节。"
       },
       "text_count": {
         "purpose": "核对字数依据、软件扩展范围、计数候选与各自实际读法",
@@ -4972,7 +5401,8 @@
           "meihua.body_trigram",
           "interpretation.casting_readings",
           "summary"
-        ]
+        ],
+        "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
       },
       "stage_emphasis_details": {
         "description": "所报原文问事情境、内卦紧次及迟速／生克条件",
@@ -4981,7 +5411,8 @@
           "meihua",
           "interpretation.casting_readings",
           "summary"
-        ]
+        ],
+        "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
       },
       "motion": {
         "description": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局",
@@ -4992,7 +5423,8 @@
           "interpretation.external_omens",
           "interpretation.casting_readings",
           "summary"
-        ]
+        ],
+        "purpose": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局"
       },
       "observation_source": {
         "description": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向",
@@ -5007,7 +5439,8 @@
           "meihua.use_trigram",
           "meihua.stage_relations",
           "summary"
-        ]
+        ],
+        "purpose": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向"
       },
       "quiet": {
         "purpose": "静占已报条件与未知状态、内卦资料范围；不把未采集解释为无外应",
@@ -5076,7 +5509,8 @@
           "meihua.changed_hexagram.upper",
           "meihua.changed_hexagram.lower",
           "summary"
-        ]
+        ],
+        "purpose": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期"
       },
       "trigram_symbols": {
         "purpose": "核对本次原体与初用、体互、用互、变用的卦名、五行生克关系及季令旺衰，保留各角色 fact_path；不能推定现实人物、姓氏、方位、灾祸、诊疗或应期。",
@@ -5111,9 +5545,43 @@
           "interpretation.classical_text_reference",
           "summary"
         ]
+      },
+      "line_oracles": {
+        "purpose": "查看各爻假想变卦、实际动爻经文参照与传统体用解读。",
+        "when": "interpretation_topic=general时查看各爻假想变卦、实际动爻经文参照与传统体用解读",
+        "fields": [
+          "meihua.base_hexagram.name",
+          "meihua.changed_hexagram.name",
+          "interpretation.line_oracles",
+          "interpretation.moving_line_oracle",
+          "interpretation.traditional_stage_readings",
+          "interpretation.traditional_judgement",
+          "summary"
+        ]
       }
     },
     "ziwei_timing": {
+      "scope_details": {
+        "purpose": "展开出生上下文、规则配置、运限作用域说明及六层完整四化连线、流曜与宫位映射。",
+        "fields": [
+          "birth_context",
+          "ziwei_horoscope.ruleset",
+          "ziwei_horoscope.interpretation_scope",
+          "ziwei_horoscope.scopes"
+        ]
+      },
+      "palace_map": {
+        "purpose": "展开各层运限（大限、小限、流年、流月、流日、流时）与童限的十二宫飞星宫位映射。",
+        "fields": [
+          "ziwei_horoscope.scopes.decadal.palace_map",
+          "ziwei_horoscope.scopes.minor_limit.palace_map",
+          "ziwei_horoscope.scopes.yearly.palace_map",
+          "ziwei_horoscope.scopes.monthly.palace_map",
+          "ziwei_horoscope.scopes.daily.palace_map",
+          "ziwei_horoscope.scopes.hourly.palace_map",
+          "ziwei_horoscope.childhood_limit"
+        ]
+      },
       "year_branch_cycles": {
         "purpose": "按目标排盘农历年支读取流年岁前与将前十二神的完整地支序列、各自起点及软件来源。与既有流年附星、运限宫位名称分开。",
         "fields": [
@@ -5294,7 +5762,8 @@
           "planets",
           "angles",
           "fixed_stars"
-        ]
+        ],
+        "purpose": "用户明确问恒星与本命星体／角度联系；读取实际命中与容许度，不将恒星标签当命定事件；核对同黄道、TT与星表来源，读取原典程度限定，未计算不等于无合相。"
       },
       "aspect_motion": {
         "when": "用户询问入相／出相、精确成相或光的传递／聚集；核对当前黄经与相对速度，精确、同速和速度未知分别保留。",
@@ -5316,6 +5785,16 @@
           "classical.planets"
         ],
         "purpose": "Named Lilly solar definitions only: 17 arcminutes, same-sign 8.5-degree combustion, 17-degree beams. Keep the contradictory printed ten-degree example and explicit boundary convention unresolved; no whole-page or event-validity certification."
+      },
+      "classical_detail": {
+        "fields": [
+          "person_info",
+          "chart_profile",
+          "classical",
+          "planets",
+          "houses"
+        ],
+        "purpose": "展开古典希腊星体详表、定位星链、Almuten Figuris 计分明细、托勒密层与孕前朔望"
       }
     },
     "horary_chart": {
@@ -5505,7 +5984,8 @@
           "clock_conversion",
           "horary_chart.calculation_basis.julian_day_tt",
           "horary_chart.calculation_basis.julian_day_ut1"
-        ]
+        ],
+        "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
       },
       "ut1_input": {
         "purpose": "核对明确选择的模型或IERS20 C04 UT1来源、固定覆盖期、源文件名称与版本、插值区间与未应用修正；盘面与地平计算仍要求覆盖内UT1；地心TT黄经事件不外推UT1即可跨边界搜索，未取得瞬时观测误差。",
@@ -5515,6 +5995,21 @@
           "horary_chart.calculation_basis.julian_day_tt",
           "horary_chart.calculation_basis.julian_day_ut1"
         ]
+      },
+      "chart_almuten": {
+        "fields": [
+          "horary_chart.chart_almuten",
+          "horary_chart.ephemeris_source_identity",
+          "summary"
+        ],
+        "purpose": "查看全盘三分主星积分 (Almuten Figuris) 与星历源标识"
+      },
+      "backend_convention": {
+        "fields": [
+          "horary_chart.backend_convention",
+          "summary"
+        ],
+        "purpose": "查看极区/未定上升卜卦盘保留的原始制宫数值参考树"
       }
     },
     "ziwei_rules": {
@@ -5592,7 +6087,8 @@
           "clock_conversion",
           "election.calculation_basis.julian_day_tt",
           "election.calculation_basis.julian_day_ut1"
-        ]
+        ],
+        "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
       },
       "ut1_input": {
         "purpose": "核对明确选择的模型或IERS20 C04 UT1来源、固定覆盖期、源文件名称与版本、插值区间与未应用修正；盘面与地平计算仍要求覆盖内UT1；地心TT黄经事件不外推UT1即可跨边界搜索，未取得瞬时观测误差。",
@@ -5602,6 +6098,13 @@
           "election.calculation_basis.julian_day_tt",
           "election.calculation_basis.julian_day_ut1"
         ]
+      },
+      "lunar_motion": {
+        "fields": [
+          "election.moon.motion_basis",
+          "summary"
+        ],
+        "purpose": "查看择日盘月亮出宫前实测接触轨迹"
       }
     },
     "bazi_luck_cycles": {
@@ -5611,13 +6114,27 @@
           "calendar_context.birth_time_input",
           "dayun"
         ],
-        "when": "用户已确认出生参考的正负UTC经过分钟范围；读取全部分钟及事件候选、原始分量省略事实与未决层。事件探针不是观测频率，包络未认证连续极值。"
+        "when": "用户已确认出生参考的正负UTC经过分钟范围；读取全部分钟及事件候选、原始分量省略事实与未决层。事件探针不是观测频率，包络未认证连续极值。",
+        "purpose": "用户已确认出生参考的正负UTC经过分钟范围；读取全部分钟及事件候选、原始分量省略事实与未决层。事件探针不是观测频率，包络未认证连续极值。"
       },
       "analysis_clock": {
         "fields": [
           "analysis_context"
         ],
-        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
+        "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+      },
+      "timing_context": {
+        "purpose": "展开完整大运起运交节、童限倒计时与时间轴边界。",
+        "fields": [
+          "timing_context"
+        ]
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
       }
     },
     "bazi_monthly_timing": {
@@ -5625,7 +6142,26 @@
         "fields": [
           "analysis_context"
         ],
-        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
+        "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "analysis_calendar": {
+        "purpose": "展开分析日历法、节气主点与比较口径细节。",
+        "fields": [
+          "analysis_calendar"
+        ]
+      },
+      "solar_term_precision": {
+        "purpose": "展开当月节气窗口主点与比较口径细节。",
+        "fields": [
+          "liuyue.solar_term_window"
+        ]
       }
     },
     "bazi_daily_timing": {
@@ -5633,7 +6169,20 @@
         "fields": [
           "analysis_context"
         ],
-        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
+        "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "analysis_calendar": {
+        "purpose": "展开分析日历法、节气主点与比较口径细节。",
+        "fields": [
+          "analysis_calendar"
+        ]
       }
     },
     "bazi_hourly_timing": {
@@ -5641,7 +6190,20 @@
         "fields": [
           "analysis_context"
         ],
-        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+        "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
+        "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
+      },
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "analysis_calendar": {
+        "purpose": "展开分析日历法、节气主点与比较口径细节。",
+        "fields": [
+          "analysis_calendar"
+        ]
       }
     },
     "compare_bazi_sources": {
@@ -5689,7 +6251,8 @@
           "source",
           "provenance"
         ],
-        "scope": "Reference catalogue by explicit domain, or mixed domains with separate source identities. keys_sample is a declared sample, not the complete key space or reviewed coverage."
+        "scope": "Reference catalogue by explicit domain, or mixed domains with separate source identities. keys_sample is a declared sample, not the complete key space or reviewed coverage.",
+        "purpose": "Reference catalogue by explicit domain, or mixed domains with separate source identities. keys_sample is a declared sample, not the complete key space or reviewed coverage."
       }
     },
     "knowledge_read": {
@@ -5707,7 +6270,8 @@
           "reference_only",
           "reference_details"
         ],
-        "scope": "Only domain=human_design: complete384line locator/polarity index; actual registry coverage separates pending local paraphrases, uncurated meanings and independent semantic acceptance. Preserve source conditions and unknown personal applicability. Source facts are not personal fixing states. Keep same-run calculation evidence separate; no complete original-source or publisher-master certificate."
+        "scope": "Only domain=human_design: complete384line locator/polarity index; actual registry coverage separates pending local paraphrases, uncurated meanings and independent semantic acceptance. Preserve source conditions and unknown personal applicability. Source facts are not personal fixing states. Keep same-run calculation evidence separate; no complete original-source or publisher-master certificate.",
+        "purpose": "仅当 domain=\"human_design\" 时"
       },
       "numerology_reference": {
         "when": "仅当 domain=\"heluo\" 或 domain=\"canping\" 时",
@@ -5723,7 +6287,17 @@
           "reference_only",
           "reference_details"
         ],
-        "scope": "For domain=heluo/canping only. Preserve original source identity, actual column and part-specific review status. Reference roles do not select personal applicability or dated periods. Full source objects remain in reference_details.record; pass include=[\"*\"] or include=[\"reference_details\"] for a complete export."
+        "scope": "For domain=heluo/canping only. Preserve original source identity, actual column and part-specific review status. Reference roles do not select personal applicability or dated periods. Full source objects remain in reference_details.record; pass include=[\"*\"] or include=[\"reference_details\"] for a complete export.",
+        "purpose": "仅当 domain=\"heluo\" 或 domain=\"canping\" 时"
+      },
+      "provenance": {
+        "purpose": "查看当前条目完整来源与校勘依据（适用于所有知识域）。",
+        "fields": [
+          "domain",
+          "category",
+          "key",
+          "provenance"
+        ]
       }
     },
     "fengshui_assess": {
@@ -5751,6 +6325,684 @@
           "layers.xuankong_natal.missing_inputs"
         ],
         "purpose": "玄空宅盘格局与挨星盘面"
+      },
+      "layout_details": {
+        "purpose": "布局调整候选方位、五行生克关系与吉凶分歧",
+        "fields": [
+          "status",
+          "layout_analysis",
+          "conflicts"
+        ]
+      },
+      "bazhai_details": {
+        "purpose": "八宅宅盘八方星宫、住户命卦盘及摆位明细",
+        "fields": [
+          "status",
+          "layers.bazhai"
+        ]
+      },
+      "jinsuo_details": {
+        "purpose": "金锁玉关二十四山偏好表与逐项特征判定",
+        "fields": [
+          "status",
+          "layers.jinsuo"
+        ]
+      },
+      "annual_stars_details": {
+        "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻",
+        "fields": [
+          "status",
+          "layers.annual_stars"
+        ]
+      },
+      "monthly_stars_details": {
+        "when": "传入 query_at 或 monthly 且 methods 包含 monthly_stars 时",
+        "purpose": "流月、日、时九宫紫白盘面与交节时刻详情",
+        "fields": [
+          "status",
+          "layers.monthly_stars"
+        ]
+      },
+      "natal_interpretation": {
+        "when": "传入 xuankong.interpretation 且 methods 包含 xuankong_natal 时",
+        "purpose": "玄空有限解释与各候选九宫当令",
+        "fields": [
+          "status",
+          "layers.xuankong_natal.status",
+          "layers.xuankong_natal.interpretation",
+          "layers.xuankong_natal.missing_inputs"
+        ]
+      }
+    },
+    "bazi_compatibility": {
+      "natal_details": {
+        "purpose": "展开双方完整日主强弱与十二长生细节。",
+        "fields": [
+          "natal_contexts.person1.day_master",
+          "natal_contexts.person2.day_master"
+        ]
+      },
+      "calendar_basis": {
+        "purpose": "展开双方出生历法、节气与真太阳时上下文。",
+        "fields": [
+          "natal_contexts.person1.calendar_context",
+          "natal_contexts.person2.calendar_context"
+        ]
+      },
+      "directional_ten_gods": {
+        "purpose": "展开双方双向透藏十神映射。",
+        "fields": [
+          "directional_ten_gods"
+        ]
+      },
+      "directional_punishments": {
+        "purpose": "展开跨盘三刑与子卯刑方向细节。",
+        "fields": [
+          "cross_chart_relations.directional_punishments"
+        ]
+      }
+    },
+    "bazi_yearly_timing": {
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      }
+    },
+    "solar_term_timeline": {
+      "calendar_basis": {
+        "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "target_year_jieqi": {
+        "purpose": "展开目标年份二十四节气完整网格。",
+        "fields": [
+          "target_year_jieqi"
+        ]
+      },
+      "solar_terms": {
+        "purpose": "展开节气时间轴中各节气主点与流月流日干支细节。",
+        "fields": [
+          "jieqi_timeline"
+        ]
+      },
+      "analysis_clock": {
+        "purpose": "核对目标分析年份及执行时钟上下文。",
+        "fields": [
+          "analysis_context"
+        ]
+      }
+    },
+    "solar_terms_for_year": {
+      "solar_term_precision": {
+        "purpose": "展开全年节气数值主点与比较口径细节。",
+        "fields": [
+          "jieqi_year"
+        ]
+      }
+    },
+    "lunar_calendar_time": {
+      "calendar_basis": {
+        "purpose": "展开完整历法上下文与节气支撑详情。",
+        "fields": [
+          "calendar_context"
+        ]
+      },
+      "meihua": {
+        "purpose": "展开同次农历时间关联的梅花数理信息。",
+        "fields": [
+          "lunar_calendar.meihua"
+        ]
+      },
+      "solar_term_precision": {
+        "purpose": "展开前后节气数值主点与比较口径细节。",
+        "fields": [
+          "lunar_calendar.previous_jieqi",
+          "lunar_calendar.next_jieqi"
+        ]
+      }
+    },
+    "solar_return": {
+      "natal_reference": {
+        "purpose": "太阳返照对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      },
+      "calculation_basis": {
+        "purpose": "太阳返照历表求解明细",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "solar_return.calculation_basis"
+        ]
+      }
+    },
+    "lunar_return": {
+      "natal_reference": {
+        "purpose": "月亮返照对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      },
+      "calculation_basis": {
+        "purpose": "月亮返照历表求解明细",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "lunar_return.calculation_basis"
+        ]
+      }
+    },
+    "transit_chart": {
+      "transit_reference": {
+        "purpose": "行运星体全量落点",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "transit_chart.transit_reference"
+        ]
+      },
+      "natal_reference": {
+        "purpose": "本命星体参考落点",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference",
+          "transit_chart.natal_reference"
+        ]
+      }
+    },
+    "solar_arc": {
+      "directed_points": {
+        "purpose": "太阳弧推进核心星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "solar_arc.sun",
+          "solar_arc.moon",
+          "solar_arc.ascendant",
+          "solar_arc.medium_coeli"
+        ]
+      },
+      "natal_reference": {
+        "purpose": "太阳弧对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      }
+    },
+    "chart_for_year": {
+      "natal_reference": {
+        "purpose": "指定年盘对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      }
+    },
+    "profection": {
+      "natal_reference": {
+        "purpose": "年小限对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      }
+    },
+    "primary_directions": {
+      "timeline": {
+        "purpose": "主限法完整时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "primary_directions.timeline"
+        ]
+      },
+      "windows": {
+        "purpose": "主限前后窗口事件",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "primary_directions.past_window",
+          "primary_directions.future_window"
+        ]
+      },
+      "coordinates": {
+        "purpose": "主限球面赤道坐标明细",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "primary_directions.coordinate_diagnostics",
+          "primary_directions.coordinate_points",
+          "primary_directions.coordinate_lots",
+          "primary_directions.current_coordinate_points",
+          "primary_directions.current_coordinate_lots"
+        ]
+      }
+    },
+    "primary_directions_chart": {
+      "bounds_overlay": {
+        "purpose": "主限推进界主星与换座",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "primary_directions_chart.bounds_overlay",
+          "primary_directions_chart.sign_changes"
+        ]
+      },
+      "coordinates": {
+        "purpose": "主限法盘坐标与落点明细",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "primary_directions_chart.coordinate_diagnostics",
+          "primary_directions_chart.natal_coordinate_points",
+          "primary_directions_chart.natal_coordinate_lots",
+          "primary_directions_chart.directed_coordinate_points",
+          "primary_directions_chart.directed_coordinate_lots"
+        ]
+      }
+    },
+    "zodiacal_releasing": {
+      "level_1_timeline": {
+        "purpose": "黄道释放L1大运时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "zodiacal_releasing.*.level_1_timeline"
+        ]
+      },
+      "level_2_timeline": {
+        "purpose": "黄道释放L1与L2层级时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "zodiacal_releasing.*.level_1_timeline",
+          "zodiacal_releasing.*.level_2_timeline"
+        ]
+      },
+      "level_3_timeline": {
+        "purpose": "黄道释放L3子运时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "zodiacal_releasing.*.level_3_timeline"
+        ]
+      },
+      "peak_signs": {
+        "purpose": "福点角宫高峰星座",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "zodiacal_releasing.*.peak_signs"
+        ]
+      }
+    },
+    "firdaria": {
+      "timeline": {
+        "purpose": "法达星限完整大运与子运时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "firdaria.timeline"
+        ]
+      },
+      "natal_reference": {
+        "purpose": "法达对照本命星位",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "natal_reference"
+        ]
+      }
+    },
+    "decennials": {
+      "timeline": {
+        "purpose": "十年星限L1时间线",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "decennials.timeline"
+        ]
+      },
+      "sublevels": {
+        "purpose": "十年星限当前层级子运",
+        "fields": [
+          "analysis_context",
+          "summary",
+          "decennials.current_level_1.sublevel",
+          "decennials.current_level_2.sublevel",
+          "decennials.current_level_3.sublevel"
+        ]
+      }
+    },
+    "harmonic_chart": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      }
+    },
+    "planetary_ages": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      }
+    },
+    "triplicity_ruler_periods": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      }
+    },
+    "lunar_phase_progressions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "phase_ingresses": {
+        "fields": [
+          "lunar_phase_progressions.phase_ingresses",
+          "lunar_phase_progressions.phase_ingress_count",
+          "summary"
+        ],
+        "purpose": "展开全生命周期或窗口期次限月相转换时间轴"
+      },
+      "ephemeris_source": {
+        "fields": [
+          "lunar_phase_progressions.physical_ephemeris_source",
+          "summary"
+        ],
+        "purpose": "查看次限月相求解的星历源与文件指纹"
+      }
+    },
+    "bounds_directions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      }
+    },
+    "balbillus_periods": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "subperiods": {
+        "fields": [
+          "balbillus.periods",
+          "summary"
+        ],
+        "purpose": "展开 Balbillus 主限下含子限的完整周期链"
+      },
+      "reduction_model": {
+        "fields": [
+          "balbillus.reduction_model",
+          "summary"
+        ],
+        "purpose": "查看 Balbillus 旺距削减公式与文献校勘依据"
+      }
+    },
+    "numeric_aspect_periods": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "activations": {
+        "fields": [
+          "numeric_aspect_periods.activations",
+          "numeric_aspect_periods.activation_count",
+          "summary"
+        ],
+        "purpose": "展开 120 年数字相位推运逐年激活明细"
+      }
+    },
+    "planetary_periods_129_years": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      }
+    },
+    "planetary_arc_directions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "positions": {
+        "fields": [
+          "planetary_arc.positions",
+          "summary"
+        ],
+        "purpose": "查看行星弧推进后的全部点位黄经坐标"
+      },
+      "hits": {
+        "fields": [
+          "planetary_arc.hits",
+          "planetary_arc.hits_total_count",
+          "summary"
+        ],
+        "purpose": "查看当前分析日期的行星弧对本命相位列表"
+      }
+    },
+    "persian_directions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "hits": {
+        "fields": [
+          "persian_directions.hits",
+          "persian_directions.hit_count",
+          "persian_directions.hits_total_count",
+          "summary"
+        ],
+        "purpose": "展开波斯向运应期命中时间表"
+      }
+    },
+    "age_point": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "points": {
+        "fields": [
+          "age_point.points",
+          "age_point.point_count",
+          "summary"
+        ],
+        "purpose": "展开 Huber 年龄推进点逐年宫位与度数轨迹"
+      }
+    },
+    "sidereal_progressions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "positions": {
+        "fields": [
+          "sidereal_progressions.positions",
+          "summary"
+        ],
+        "purpose": "查看恒星二次推运各星体黄道坐标"
+      },
+      "hits": {
+        "fields": [
+          "sidereal_progressions.hits",
+          "sidereal_progressions.hits_total_count",
+          "summary"
+        ],
+        "purpose": "查看当前分析日期的恒星推运对本命相位列表"
+      }
+    },
+    "declination_progressions": {
+      "natal_reference": {
+        "fields": [
+          "natal_reference",
+          "summary"
+        ],
+        "purpose": "查看本命参照盘与四轴/行星坐标"
+      },
+      "parallels": {
+        "fields": [
+          "declination_progressions.parallels",
+          "declination_progressions.parallels_total_count",
+          "summary"
+        ],
+        "purpose": "查看当前分析日期的赤纬平行与反平行列表"
+      }
+    },
+    "mundane_ingress_chart": {
+      "ephemeris_source": {
+        "fields": [
+          "mundane_ingress_chart.calculation_basis.physical_ephemeris_source",
+          "summary"
+        ],
+        "purpose": "查看世俗入宫盘太阳入宫计算星历源与文件指纹"
+      }
+    },
+    "fengshui_minggua": {
+      "time_context": {
+        "purpose": "出生换年历法与节气边界时序依据",
+        "fields": [
+          "status",
+          "layers.minggua.time_context",
+          "layers.minggua.missing_inputs"
+        ]
+      }
+    },
+    "fengshui_bazhai": {
+      "house_details": {
+        "purpose": "宅坐山方位细节、二十四山兼向与八宫宅盘",
+        "fields": [
+          "status",
+          "layers.bazhai.house",
+          "layers.bazhai.yangzhai_sanyao"
+        ]
+      },
+      "occupant_sectors": {
+        "purpose": "各住户命卦八方星宫生克详情",
+        "fields": [
+          "status",
+          "layers.bazhai.occupants"
+        ]
+      },
+      "conflicts": {
+        "purpose": "宅盘与住户、住户之间八方吉凶分歧对照",
+        "fields": [
+          "status",
+          "conflicts"
+        ]
+      }
+    },
+    "fengshui_jinsuo": {
+      "twenty_four_mountains": {
+        "purpose": "金锁玉关二十四山砂水偏好完整对照表",
+        "fields": [
+          "status",
+          "layers.jinsuo.twenty_four_mountains",
+          "layers.jinsuo.feature_findings"
+        ]
+      }
+    },
+    "fengshui_annual_stars": {
+      "flight_timing": {
+        "purpose": "飞星入中顺飞轨迹与立春交节时刻详情",
+        "fields": [
+          "status",
+          "layers.annual_stars.time_context",
+          "layers.annual_stars.flight_path"
+        ]
+      },
+      "window_periods": {
+        "when": "传入 window_start 或 window_end 扫描多年时",
+        "purpose": "时间窗口内逐年紫白九宫盘面",
+        "fields": [
+          "status",
+          "layers.annual_stars.periods"
+        ]
+      }
+    },
+    "fengshui_monthly_stars": {
+      "flight_timing": {
+        "purpose": "月紫白飞星轨迹与十二节交节时刻详情",
+        "fields": [
+          "status",
+          "layers.monthly_stars.time_context",
+          "layers.monthly_stars.flight_path"
+        ]
+      },
+      "daily_hourly_palaces": {
+        "when": "传入 query_at 且 include_daily_hourly=True 时",
+        "purpose": "日紫白与时紫白九宫完整飞星盘面",
+        "fields": [
+          "status",
+          "layers.monthly_stars.daily_stars",
+          "layers.monthly_stars.hourly_stars"
+        ]
+      },
+      "window_periods": {
+        "when": "传入 window_start 或 window_end 扫描多月时",
+        "purpose": "时间窗口内逐月紫白九宫盘面",
+        "fields": [
+          "status",
+          "layers.monthly_stars.periods"
+        ]
+      }
+    },
+    "ipip_big_five": {
+      "provenance": {
+        "fields": [
+          "mode",
+          "scale_id",
+          "provenance"
+        ],
+        "purpose": "IPIP-50 量表出处、计分规则与缺失项策略"
       }
     }
   }

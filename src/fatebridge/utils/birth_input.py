@@ -43,6 +43,18 @@ def normalize_gender(gender: object) -> Literal["男", "女", "未知"]:
     return "未知"
 
 
+GENDER_ZH_TO_EN: dict[str, Literal["male", "female", "unknown"]] = {
+    "男": "male",
+    "女": "female",
+    "未知": "unknown",
+}
+
+
+def normalize_gender_en(gender: object) -> Literal["male", "female", "unknown"]:
+    """Normalize gender input to canonical English enum: 'male' / 'female' / 'unknown'."""
+    return GENDER_ZH_TO_EN[normalize_gender(gender)]
+
+
 class _BirthClockComponents(TypedDict, total=False):
     birth_minute: int
     birth_second: int
@@ -74,7 +86,7 @@ class PersonInfo(BaseModel):
         strict=True,
         description="已知出生秒数；None表示未提供，不认证出生记录精度",
     )
-    gender: str | None = Field(default="未知", description="性别（可选）")
+    gender: str | None = Field(default="unknown", description="性别（可选）")
     birth_place: str | None = Field(default="未提供", description="出生地（可选）")
     birth_timezone: str | None = Field(
         default=None, description="出生时区（IANA 名称或 UTC 偏移）"
@@ -144,7 +156,7 @@ def create_person_info(
     birth_day: int,
     birth_hour: int | None = None,
     name: str | None = "未提供",
-    gender: str | None = "未知",
+    gender: str | None = "unknown",
     birth_place: str | None = "未提供",
     *,
     birth_time_unknown: bool = False,

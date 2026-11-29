@@ -4,8 +4,6 @@ import asyncio
 import json
 import math
 from datetime import datetime
-from fractions import Fraction
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,10 +11,7 @@ from fastmcp import Client
 
 import fatebridge.api as api
 from fatebridge.cli import run
-from fatebridge.core import astro_models
-from fatebridge.core.astro import earth_attitude, runtime
-from fatebridge.core.astro.birth import build_astro_birth_info
-from fatebridge.core.guolao import guolao
+from fatebridge.core.astro import runtime
 from fatebridge.services.guolao import calculate_guolao_chart
 from fatebridge.services.tool_catalog import CATALOG
 from tests.fixtures.surface_payloads import astro_payload

@@ -10,7 +10,9 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
     AstroHouseValidatorMixin,
+    CardinalIngress,
     FateBridgeBaseRequest,
+    TimeWindowMixin,
     WesternChartSystemFields,
     apply_place_location,
 )
@@ -25,9 +27,9 @@ class AstroMundaneRequest(
 
     name: str | None = Field(default=None, description="Optional chart name")
     year: int = Field(description="Civil year of the ingress, e.g. 2026")
-    ingress_term: Literal["春分", "夏至", "秋分", "冬至"] = Field(
-        default="春分",
-        description="Cardinal ingress: 春分 (spring equinox) / 夏至 / 秋分 / 冬至",
+    ingress_term: CardinalIngress = Field(
+        default="vernal_equinox",
+        description="Cardinal ingress: vernal_equinox (春分) / summer_solstice (夏至) / autumnal_equinox (秋分) / winter_solstice (冬至)",
     )
     longitude: float | None = Field(
         default=None,
@@ -65,7 +67,9 @@ class AstroMundaneRequest(
         return self.model_dump(exclude={"place"})
 
 
-class AstroExtraReturnsRequest(AnalysisDateFields, AstroLifespanRequest):
+class AstroExtraReturnsRequest(
+    TimeWindowMixin, AnalysisDateFields, AstroLifespanRequest
+):
     """Request model for the 多重回归 (Saturn/Jupiter/node returns) tool."""
 
 

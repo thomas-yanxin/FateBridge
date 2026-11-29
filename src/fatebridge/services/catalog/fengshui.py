@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_request, service_ref
-from fatebridge.application.tool_spec import BatchInputPolicy, ServiceResult, ToolSpec
+from fatebridge.application.tool_spec import (
+    BatchInputPolicy,
+    EvidenceView,
+    EvidenceViews,
+    ServiceResult,
+    ToolSpec,
+)
 from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 if TYPE_CHECKING:
@@ -40,6 +47,297 @@ _XUANKONG_NATAL_OMIT: tuple[str, ...] = (
     "layers.xuankong_natal.candidates.*.structure.combination_of_ten",
     "layers.xuankong_natal.interpretation.candidates.*.palaces",
 )
+
+
+def _build_fengshui_summary(
+    delivered: ServiceResult, _request: BaseModel | None
+) -> str:
+    parts: list[str] = []
+    layers = delivered.get("layers")
+    if isinstance(layers, Mapping):
+        for name, layer in layers.items():
+            if not isinstance(layer, Mapping):
+                continue
+            layer_status = layer.get("status")
+            periods = layer.get("periods")
+            if isinstance(layer_status, str):
+                label = f"{name}: {layer_status}"
+                if isinstance(periods, list):
+                    label = f"{label} ({len(periods)} periods)"
+                parts.append(label)
+            else:
+                parts.append(str(name))
+    layout = delivered.get("layout_analysis")
+    if isinstance(layout, Mapping):
+        layout_status = layout.get("status")
+        parts.append(
+            f"layout: {layout_status}" if isinstance(layout_status, str) else "layout"
+        )
+    xuankong = layers.get("xuankong_natal") if isinstance(layers, Mapping) else None
+    if isinstance(xuankong, Mapping):
+        city_gate = xuankong.get("city_gate_analysis")
+        if isinstance(city_gate, Mapping):
+            cg_status = city_gate.get("status")
+            parts.append(
+                f"city_gate: {cg_status}" if isinstance(cg_status, str) else "city_gate"
+            )
+    if parts:
+        return "；".join(parts)
+    status = delivered.get("status")
+    return f"status: {status}" if isinstance(status, str) else "fengshui"
+
+
+def _merge_views(
+    existing: EvidenceViews | None,
+    additions: EvidenceViews,
+    *,
+    fallback_purposes: Mapping[str, str] | None = None,
+) -> EvidenceViews:
+    merged: EvidenceViews = {}
+    if existing:
+        for name, view in existing.items():
+            copy_view: EvidenceView = {
+                **view,
+                "fields": list(view["fields"]),
+            }
+            if not copy_view.get("purpose"):
+                if fallback_purposes and name in fallback_purposes:
+                    copy_view["purpose"] = fallback_purposes[name]
+                elif isinstance(copy_view.get("scope"), str):
+                    copy_view["purpose"] = copy_view["scope"].split("。", 1)[0]
+            merged[name] = copy_view
+    for name, view in additions.items():
+        if name not in merged:
+            merged[name] = {**view, "fields": list(view["fields"])}
+    return merged
+
+
+def _minggua_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "time_context": {
+                "purpose": "出生换年历法与节气边界时序依据",
+                "fields": [
+                    "status",
+                    "layers.minggua.time_context",
+                    "layers.minggua.missing_inputs",
+                ],
+            }
+        },
+    )
+
+
+def _bazhai_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "house_details": {
+                "purpose": "宅坐山方位细节、二十四山兼向与八宫宅盘",
+                "fields": [
+                    "status",
+                    "layers.bazhai.house",
+                    "layers.bazhai.yangzhai_sanyao",
+                ],
+            },
+            "occupant_sectors": {
+                "purpose": "各住户命卦八方星宫生克详情",
+                "fields": ["status", "layers.bazhai.occupants"],
+            },
+            "conflicts": {
+                "purpose": "宅盘与住户、住户之间八方吉凶分歧对照",
+                "fields": ["status", "conflicts"],
+            },
+        },
+    )
+
+
+def _jinsuo_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "twenty_four_mountains": {
+                "purpose": "金锁玉关二十四山砂水偏好完整对照表",
+                "fields": [
+                    "status",
+                    "layers.jinsuo.twenty_four_mountains",
+                    "layers.jinsuo.feature_findings",
+                ],
+            }
+        },
+    )
+
+
+def _annual_stars_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "flight_timing": {
+                "purpose": "飞星入中顺飞轨迹与立春交节时刻详情",
+                "fields": [
+                    "status",
+                    "layers.annual_stars.time_context",
+                    "layers.annual_stars.flight_path",
+                ],
+            },
+            "window_periods": {
+                "when": "传入 window_start 或 window_end 扫描多年时",
+                "purpose": "时间窗口内逐年紫白九宫盘面",
+                "fields": ["status", "layers.annual_stars.periods"],
+            },
+        },
+    )
+
+
+def _monthly_stars_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "flight_timing": {
+                "purpose": "月紫白飞星轨迹与十二节交节时刻详情",
+                "fields": [
+                    "status",
+                    "layers.monthly_stars.time_context",
+                    "layers.monthly_stars.flight_path",
+                ],
+            },
+            "daily_hourly_palaces": {
+                "when": "传入 query_at 且 include_daily_hourly=True 时",
+                "purpose": "日紫白与时紫白九宫完整飞星盘面",
+                "fields": [
+                    "status",
+                    "layers.monthly_stars.daily_stars",
+                    "layers.monthly_stars.hourly_stars",
+                ],
+            },
+            "window_periods": {
+                "when": "传入 window_start 或 window_end 扫描多月时",
+                "purpose": "时间窗口内逐月紫白九宫盘面",
+                "fields": ["status", "layers.monthly_stars.periods"],
+            },
+        },
+    )
+
+
+def _xuankong_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "natal_candidates": {
+                "purpose": "玄空宅盘定运、朝向与全部候选盘",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.period_context",
+                    "layers.xuankong_natal.orientation_context",
+                    "layers.xuankong_natal.candidates",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+            "natal_patterns": {
+                "purpose": "玄空宅盘格局与原典数字对照",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.period_context",
+                    "layers.xuankong_natal.orientation_context",
+                    "layers.xuankong_natal.chart",
+                    "layers.xuankong_natal.candidates",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+            "natal_interpretation": {
+                "when": '传入 interpretation 参数（如 {"current_period_number": 9}）时',
+                "purpose": "玄空有限解释与各候选九宫当令",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.interpretation",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+        },
+        fallback_purposes={
+            "natal_candidates": "玄空宅盘定运、朝向与全部候选盘",
+            "natal_patterns": "玄空宅盘格局与原典数字对照",
+            "natal_interpretation": "玄空有限解释与各候选九宫当令",
+        },
+    )
+
+
+def _assess_views(existing: EvidenceViews | None) -> EvidenceViews:
+    return _merge_views(
+        existing,
+        {
+            "layout_details": {
+                "purpose": "布局调整候选方位、五行生克关系与吉凶分歧",
+                "fields": ["status", "layout_analysis", "conflicts"],
+            },
+            "bazhai_details": {
+                "purpose": "八宅宅盘八方星宫、住户命卦盘及摆位明细",
+                "fields": ["status", "layers.bazhai"],
+            },
+            "jinsuo_details": {
+                "purpose": "金锁玉关二十四山偏好表与逐项特征判定",
+                "fields": ["status", "layers.jinsuo"],
+            },
+            "annual_stars_details": {
+                "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻",
+                "fields": ["status", "layers.annual_stars"],
+            },
+            "monthly_stars_details": {
+                "when": "传入 query_at 或 monthly 且 methods 包含 monthly_stars 时",
+                "purpose": "流月、日、时九宫紫白盘面与交节时刻详情",
+                "fields": ["status", "layers.monthly_stars"],
+            },
+            "natal_candidates": {
+                "when": "传入 built_year 且 methods 包含 xuankong_natal 时",
+                "purpose": "玄空宅盘候选星盘与定运朝向依据",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.period_context",
+                    "layers.xuankong_natal.orientation_context",
+                    "layers.xuankong_natal.candidates",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+            "natal_patterns": {
+                "when": "传入 built_year 且 methods 包含 xuankong_natal 时",
+                "purpose": "玄空宅盘格局与挨星盘面",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.period_context",
+                    "layers.xuankong_natal.orientation_context",
+                    "layers.xuankong_natal.chart",
+                    "layers.xuankong_natal.candidates",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+            "natal_interpretation": {
+                "when": "传入 xuankong.interpretation 且 methods 包含 xuankong_natal 时",
+                "purpose": "玄空有限解释与各候选九宫当令",
+                "fields": [
+                    "status",
+                    "layers.xuankong_natal.status",
+                    "layers.xuankong_natal.interpretation",
+                    "layers.xuankong_natal.missing_inputs",
+                ],
+            },
+        },
+    )
+
+
+_EVIDENCE_VIEWS_BUILDERS = {
+    "minggua": _minggua_views,
+    "bazhai": _bazhai_views,
+    "jinsuo": _jinsuo_views,
+    "annual_stars": _annual_stars_views,
+    "monthly_stars": _monthly_stars_views,
+    "xuankong_house_chart": _xuankong_views,
+    "assess": _assess_views,
+}
 
 
 def _build_fengshui_specs() -> list[ToolSpec]:
@@ -179,6 +477,8 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 rest_path="/api/fengshui/" + public_name.replace("_", "-"),
                 cli_request_file=True,
                 default_omit=default_omit,
+                evidence_views_builder=_EVIDENCE_VIEWS_BUILDERS.get(public_name),
+                summary_builder=_build_fengshui_summary,
                 reproducibility=ReproducibilityPolicy(),
                 approximate_record=detect_fengshui_approximate,
                 batch_policy=batch_policy,

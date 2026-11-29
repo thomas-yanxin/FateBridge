@@ -36,12 +36,12 @@ class HexagramPayload(TypedDict):
 
 class TongSheFaComparison(TypedDict):
     selected: dict[str, str]
-    baseLeft: HexagramPayload
-    baseRight: HexagramPayload
-    mutualLeft: HexagramPayload
-    mutualRight: HexagramPayload
-    oppositeLeft: HexagramPayload
-    oppositeRight: HexagramPayload
+    base_left: HexagramPayload
+    base_right: HexagramPayload
+    mutual_left: HexagramPayload
+    mutual_right: HexagramPayload
+    opposite_left: HexagramPayload
+    opposite_right: HexagramPayload
     left_elem: str
     right_elem: str
     lower_left_elem: str
@@ -154,12 +154,12 @@ def build_tongshefa_result(
 
     model: TongSheFaComparison = {
         "selected": selected,
-        "baseLeft": base_left,
-        "baseRight": base_right,
-        "mutualLeft": mutual_left,
-        "mutualRight": mutual_right,
-        "oppositeLeft": opposite_left,
-        "oppositeRight": opposite_right,
+        "base_left": base_left,
+        "base_right": base_right,
+        "mutual_left": mutual_left,
+        "mutual_right": mutual_right,
+        "opposite_left": opposite_left,
+        "opposite_right": opposite_right,
         "left_elem": left_element,
         "right_elem": right_element,
         "lower_left_elem": lower_left_element,

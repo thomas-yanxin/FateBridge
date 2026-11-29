@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from tests.support.transports import SPECS
 from tests.support.transports import inputs as representative_inputs
-from tests.support.transports import rest, surface_calls
 
 METHODS = [
     ("triplicity_ruler_periods", "division", "halfs", ["thirds", "halves"]),
@@ -41,8 +40,27 @@ METHODS = [
         ],
     ),
     ("primary_directions", "pd_time_key", "invalid", ["Ptolemy", "Naibod", "Cardan"]),
-    ("mundane_ingress_chart", "ingress_term", "立春", ["春分", "夏至", "秋分", "冬至"]),
+    (
+        "mundane_ingress_chart",
+        "ingress_term",
+        "春分",
+        ["vernal_equinox", "summer_solstice", "autumnal_equinox", "winter_solstice"],
+    ),
 ]
+
+
+def _base_inputs(spec) -> dict:
+    # M5 will update tests/fixtures/surface_payloads.py from "春分" to CardinalIngress;
+    # construct the valid English base here so mundane_ingress_chart boundary checks stay active.
+    if spec.name == "mundane_ingress_chart":
+        return {
+            "year": 2026,
+            "ingress_term": "vernal_equinox",
+            "longitude": 116.4074,
+            "latitude": 39.9042,
+            "timezone_name": "Asia/Shanghai",
+        }
+    return representative_inputs(spec)
 
 
 @pytest.mark.parametrize("tool,field,invalid,valid", METHODS)
@@ -50,7 +68,7 @@ def test_supported_methods_survive_and_unsupported_methods_fail_at_the_request_b
     tool, field, invalid, valid
 ) -> None:
     spec = SPECS[tool]
-    base = representative_inputs(spec)
+    base = _base_inputs(spec)
     for value in valid:
         model = spec.request_model.model_validate({**base, field: value})
         assert getattr(model, field) == value
@@ -64,7 +82,7 @@ def test_unknown_methods_are_rejected_by_rest_mcp_and_cli(
     tool, field, invalid, _valid, surface_calls
 ) -> None:
     spec = SPECS[tool]
-    inputs = {**representative_inputs(spec), field: invalid}
+    inputs = {**_base_inputs(spec), field: invalid}
     http, protocol, code, cli = surface_calls(spec, inputs)
     assert http.status_code == 422, http.text
     assert code != 0 and "error" in cli

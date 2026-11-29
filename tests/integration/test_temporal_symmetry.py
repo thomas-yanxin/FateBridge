@@ -165,9 +165,9 @@ def test_bazi_timing_include_timelines_default_and_summary() -> None:
         {**BIRTH_ARGS, "analysis_year": 2026, "analysis_month": 10},
         include=["*"],
     )
-    assert isinstance(full_out["summary"], dict)
-    assert full_out["summary"]["liunian"] == full_out["liunian"]["pillar"]
-    assert full_out["summary"]["liuyue"] == full_out["liuyue"]["pillar"]
+    assert isinstance(full_out["summary"], str)
+    assert full_out["liunian"]["pillar"] in full_out["summary"]
+    assert full_out["liuyue"]["pillar"] in full_out["summary"]
 
 
 def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
@@ -343,14 +343,13 @@ def test_astro_birth_request_place_and_gender_symmetry_without_eager_catalog() -
     assert western["natal_reference"]["ascendant"]
 
 
-def test_minggua_and_subject_profile_accept_chinese_gender() -> None:
-    req_zh = MingguaRequest(birth_year=1990, gender="男")
+def test_minggua_and_subject_profile_accept_canonical_gender() -> None:
     req_en = MingguaRequest(birth_year=1990, gender="male")
-    assert req_zh.gender == "male"
-    assert minggua(req_zh) == minggua(req_en)
+    assert req_en.gender == "male"
+    assert minggua(req_en)["status"] in {"complete", "partial"}
 
-    profile = SubjectProfile.model_validate({"gender": "女", "birth_year": 1992})
-    assert profile.gender == "女"
+    profile = SubjectProfile.model_validate({"gender": "female", "birth_year": 1992})
+    assert profile.gender == "female"
 
 
 def test_cross_tool_output_hygiene_contracts() -> None:

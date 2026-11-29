@@ -47,6 +47,65 @@
     "vedic_chart.birth_time_sensitivity"
   ],
   "evidence_views": {
+    "ashtakavarga": {
+      "fields": [
+        "vedic_chart.ashtakavarga"
+      ],
+      "purpose": "展开八分表（Ashtakavarga 与 Pinda）"
+    },
+    "bhava_chalit": {
+      "fields": [
+        "vedic_chart.bhava_chalit"
+      ],
+      "purpose": "展开宫位偏移盘（Bhava Chalit）"
+    },
+    "d10": {
+      "fields": [
+        "vedic_chart.charts.D10"
+      ],
+      "purpose": "展开十分盘（D10 Dashamsha）"
+    },
+    "d12": {
+      "fields": [
+        "vedic_chart.charts.D12"
+      ],
+      "purpose": "展开十二分盘（D12 Dwadashamsha）",
+      "when": "需在 divisions 参数中包含 12"
+    },
+    "d2": {
+      "fields": [
+        "vedic_chart.charts.D2"
+      ],
+      "purpose": "展开二分盘（D2 Hora）",
+      "when": "需在 divisions 参数中包含 2"
+    },
+    "d3": {
+      "fields": [
+        "vedic_chart.charts.D3"
+      ],
+      "purpose": "展开三分盘（D3 Drekkana）",
+      "when": "需在 divisions 参数中包含 3"
+    },
+    "d4": {
+      "fields": [
+        "vedic_chart.charts.D4"
+      ],
+      "purpose": "展开四分盘（D4 Chaturthamsha）",
+      "when": "需在 divisions 参数中包含 4"
+    },
+    "d7": {
+      "fields": [
+        "vedic_chart.charts.D7"
+      ],
+      "purpose": "展开七分盘（D7 Saptamsha）",
+      "when": "需在 divisions 参数中包含 7"
+    },
+    "d9": {
+      "fields": [
+        "vedic_chart.charts.D9"
+      ],
+      "purpose": "展开九分盘（D9 Navamsha）"
+    },
     "divisions": {
       "fields": [
         "vedic_chart.charts",
@@ -55,6 +114,19 @@
         "vedic_chart.upagrahas"
       ],
       "purpose": "分盘、Bhava Chalit 与 Arudha/Upagraha"
+    },
+    "houses": {
+      "fields": [
+        "vedic_chart.charts.D1.houses",
+        "vedic_chart.charts.D1.graha_aspects"
+      ],
+      "purpose": "展开 D1 十二宫宫主与行星相位"
+    },
+    "nakshatras": {
+      "fields": [
+        "vedic_chart.nakshatras"
+      ],
+      "purpose": "展开全盘星体二十七宿（Nakshatra / Pada）"
     },
     "natal": {
       "fields": [
@@ -81,6 +153,12 @@
         "vedic_chart.yogas"
       ],
       "purpose": "六力(Shadbala)、宫力(Bhava Bala)与八分表明细"
+    },
+    "strengths": {
+      "fields": [
+        "vedic_chart.strengths"
+      ],
+      "purpose": "展开六力与宫位力（Shadbala/Bhava）"
     }
   },
   "first_view": {
@@ -240,6 +318,23 @@
         "anyOf": [
           {
             "items": {
+              "enum": [
+                2,
+                3,
+                4,
+                7,
+                9,
+                10,
+                12,
+                16,
+                20,
+                24,
+                27,
+                30,
+                40,
+                45,
+                60
+              ],
               "type": "integer"
             },
             "type": "array"

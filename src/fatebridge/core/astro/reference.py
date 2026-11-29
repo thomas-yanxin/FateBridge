@@ -21,7 +21,7 @@ PHYSICAL_BODIES = (
 
 
 # 本质尊贵 (essential dignity)。仅古典七曜有庙旺落陷之分；天王 / 海王 / 冥王及
-# 交点等无古典本质尊贵，dignity 记为 None。
+# 交点等无古典本质尊贵，dignity 记为 {}。
 # 入庙(domicile)：行星所主之宫；入旺(exaltation)：曜升之宫；
 # 落陷(detriment)：庙之对宫；失势(fall)：旺之对宫。
 DIGNITY_LABELS_ZH = {
@@ -254,42 +254,6 @@ RELATIVE_HOUSE_SYSTEM_SPECS: dict[int, dict[str, Any]] = {
 }
 
 
-RELATIVE_MODE_NUMERIC_MAP = {
-    0: "compare",
-    1: "composite",
-    2: "influence",
-    3: "timespace",
-    4: "marks",
-}
-
-
-RELATIVE_MODE_EXACT_ALIASES = {
-    "Comp": "compare",
-    "Composite": "composite",
-    "Synastry": "influence",
-    "TimeSpace": "timespace",
-    "Marks": "marks",
-}
-
-
-RELATIVE_MODE_FALLBACK_ALIASES = {
-    "compare": "compare",
-    "comparison": "compare",
-    "comp": "compare",
-    "比较盘": "compare",
-    "组合盘": "composite",
-    "composite": "composite",
-    "influence": "influence",
-    "synastry": "influence",
-    "影响盘": "influence",
-    "timespace": "timespace",
-    "time space": "timespace",
-    "时空中点盘": "timespace",
-    "marks": "marks",
-    "马克斯盘": "marks",
-}
-
-
 CORE_CHART_DEFAULT_HOUSE_SYSTEMS = {
     # Placidus is the de-facto default of modern Western (tropical) astrology
     # software, so the natal chart matches what users see elsewhere.  chart13's
@@ -348,22 +312,4 @@ RELATIONSHIP_FOCUS_DEFS: dict[str, dict[str, Any]] = {
         "bodies": ["Sun", "Moon", "Venus", "Mars"],
         "note": "恋爱取向：重点观察第5宫（恋爱宫）与日/月/金星/火星之间的 synastry 相位。",
     },
-}
-
-
-RELATIONSHIP_FOCUS_ALIASES = {
-    "marriage": "marriage",
-    "marry": "marriage",
-    "婚姻": "marriage",
-    "结婚": "marriage",
-    "romance": "romance",
-    "romantic": "romance",
-    "dating": "romance",
-    "love": "romance",
-    "恋爱": "romance",
-    "戀愛": "romance",
-    "general": "general",
-    "泛": "general",
-    "none": "general",
-    "": "general",
 }

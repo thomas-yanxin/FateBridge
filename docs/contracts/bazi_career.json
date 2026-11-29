@@ -1,65 +1,74 @@
 {
   "call_guidance": {
-    "depth": "通过 career_analysis.topic_facts 读取 four_pillars、day_master、favorable_elements/avoid_elements、dominant_structure、structure_detail（含 formation_status、obstructions、rescues）、seasonal_climate、markers 及 timing_layers 运年触点；career_analysis.timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-    "evidence": "首轮按问题选 target_year、depth 或 markers（或默认全取 topic_facts 与 timing_context）。按 topic_facts.natal_stars 透藏星位、dominant_structure、structure_detail 与 markers 取证。",
+    "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
+    "evidence": "首轮按问题选 target_year、depth 或 markers（或默认全取 topic_facts 与 timing_context）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues）取证。",
     "interpretation": "结合已知工作经历、职责和目标解释；需要传统定义时查询 knowledge_catalog 和 knowledge_read。行业映射和实践建议由 Agent 结合语境提出。",
     "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；交节当日涉及钟时时，用 bazi_timing 核对实际目标时刻。"
   },
   "default_omit": [
-    "career_analysis.calendar_context"
+    "calendar_context",
+    "patterns"
   ],
   "evidence_views": {
     "calendar_basis": {
       "fields": [
-        "career_analysis.calendar_context"
+        "calendar_context"
       ],
-      "when": "复核同次出生历法、节气来源与实际星历模型；提供者状态不等于天文精度或原典认证。"
+      "purpose": "复核同次出生历法、节气来源与实际星历模型。"
     },
     "depth": {
       "fields": [
-        "career_analysis.timing_context",
-        "career_analysis.topic_facts.four_pillars",
-        "career_analysis.topic_facts.day_master",
-        "career_analysis.topic_facts.dominant_structure",
-        "career_analysis.topic_facts.structure_detail",
-        "career_analysis.topic_facts.seasonal_climate",
-        "career_analysis.topic_facts.favorable_elements",
-        "career_analysis.topic_facts.avoid_elements",
-        "career_analysis.topic_facts.natal_stars",
-        "career_analysis.topic_facts.markers",
-        "career_analysis.topic_facts.palace_relations",
-        "career_analysis.topic_facts.natal_groups",
-        "career_analysis.topic_facts.timing_layers"
+        "timing_context",
+        "four_pillars",
+        "day_master",
+        "structure_profile.dominant_structure",
+        "structure_profile.seasonal_climate",
+        "favorable_elements",
+        "avoid_elements",
+        "topic_facts.natal_stars",
+        "topic_facts.markers",
+        "topic_facts.palace_relations",
+        "topic_facts.natal_groups",
+        "topic_facts.timing_layers"
       ],
+      "purpose": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。",
       "when": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。"
     },
     "markers": {
       "fields": [
-        "career_analysis.topic_facts.four_pillars",
-        "career_analysis.topic_facts.markers",
-        "career_analysis.timing_context.dayun_pillar",
-        "career_analysis.timing_context.liunian_pillar"
+        "four_pillars",
+        "topic_facts.markers",
+        "timing_context.dayun_pillar",
+        "timing_context.liunian_pillar"
       ],
+      "purpose": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。",
       "when": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。"
+    },
+    "patterns": {
+      "fields": [
+        "patterns"
+      ],
+      "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。"
     },
     "target_year": {
       "fields": [
-        "career_analysis.timing_context",
-        "career_analysis.topic_facts.four_pillars",
-        "career_analysis.topic_facts.day_master",
-        "career_analysis.topic_facts.dominant_structure",
-        "career_analysis.topic_facts.favorable_elements",
-        "career_analysis.topic_facts.natal_stars",
-        "career_analysis.topic_facts.timing_layers"
+        "timing_context",
+        "four_pillars",
+        "day_master",
+        "structure_profile.dominant_structure",
+        "favorable_elements",
+        "topic_facts.natal_stars",
+        "topic_facts.timing_layers"
       ],
+      "purpose": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。",
       "when": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。"
     }
   },
   "first_view": {
     "fields": [
-      "career_analysis.topic_facts",
-      "career_analysis.timing_context",
-      "career_analysis.calendar_context"
+      "topic_facts",
+      "timing_context",
+      "calendar_context"
     ]
   },
   "input": {
@@ -162,7 +171,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Birth place (optional)",
         "title": "Birth Place"
       },
@@ -262,8 +271,8 @@
             "type": "null"
           }
         ],
-        "default": "未知",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。",
+        "default": "unknown",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Gender"
       },
       "liunian_pillar": {
@@ -291,7 +300,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
         "title": "Name"
       },

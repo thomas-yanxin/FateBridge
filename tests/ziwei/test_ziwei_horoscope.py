@@ -10,7 +10,7 @@ from fatebridge.core.ziwei.chart import build_ziwei_chart, build_ziwei_horoscope
 from fatebridge.core.ziwei.tables import ZIWEI_SIHUA_RULES
 from fatebridge.utils.birth_input import create_person_info
 
-SCOPES = ["大限", "小限", "流年", "流月", "流日", "流时"]
+SCOPES = ["decadal", "minor_limit", "yearly", "monthly", "daily", "hourly"]
 BIRTH = dict(birth_year=1994, birth_month=8, birth_day=23, birth_hour=14, gender="男")
 TARGET = dict(year=2026, month=6, day=19, hour=14)
 
@@ -41,11 +41,12 @@ def test_horoscope_has_six_scopes_with_expected_shape() -> None:
     assert h["engine"] == "fatebridge-offline"
     assert h["nominal_age"] == 2026 - 1994 + 1
     assert h["doujun_branch"]
-    got = {s["scope"]: s for s in h["scopes"]}
-    assert set(got) == set(SCOPES)
-    for s in h["scopes"]:
+    got = h["scopes"]
+    assert list(got.keys()) == SCOPES
+    for scope_key, s in got.items():
+        assert s["scope"] == scope_key
         assert 0 <= s["branch_index"] <= 11
-        assert set(s["mutagen"].keys()) == {"化禄", "化权", "化科", "化忌"}
+        assert set(s["mutagen"].keys()) == {"lu", "quan", "ke", "ji"}
 
 
 def test_liunian_branch_matches_year_pillar_and_mutagen_from_year_stem() -> None:
@@ -54,7 +55,7 @@ def test_liunian_branch_matches_year_pillar_and_mutagen_from_year_stem() -> None
     )
     year_stem, year_branch = target_seed.pillars["year"]
     h = _horoscope_for(BIRTH, TARGET)
-    liunian = next(s for s in h["scopes"] if s["scope"] == "流年")
+    liunian = h["scopes"]["yearly"]
     assert liunian["branch"] == year_branch
     assert liunian["stem"] == year_stem
     assert liunian["mutagen"] == dict(ZIWEI_SIHUA_RULES[year_stem])
@@ -69,7 +70,7 @@ def test_annual_cycles_follow_the_target_lunar_year_at_late_zi(
 ) -> None:
     target = dict(year=2027, month=2, day=5, hour=23)
     h = _horoscope_for(BIRTH, target, day_divide=day_divide)
-    annual = next(s for s in h["scopes"] if s["scope"] == "流年")
+    annual = h["scopes"]["yearly"]
     assert (annual["stem"], annual["branch"]) == (stem, year_branch)
     assert h["annual_cycles"]["year_branch"] == year_branch
     assert h["annual_cycles"]["suiqian"]["positions"][0] == {
@@ -87,8 +88,8 @@ def test_daxian_palace_age_range_contains_nominal_age() -> None:
     natal_seed = build_ziwei_person_seed(person)
     chart = build_ziwei_chart(natal_seed, "男")
     h = _horoscope_for(BIRTH, TARGET)
-    daxian = next(s for s in h["scopes"] if s["scope"] == "大限")
-    palace = next(p for p in chart["palaces"] if p["ganzhi"][1] == daxian["branch"])
+    daxian = h["scopes"]["decadal"]
+    palace = next(p for p in chart["palaces"] if p["palace_branch"] == daxian["branch"])
     lo, hi = (int(x) for x in palace["daxian"].split("~"))
     assert lo <= h["nominal_age"] <= hi
 
@@ -102,7 +103,7 @@ def test_active_childhood_limit_and_batch_horizons() -> None:
         assert cl["status"] == "active"
         assert cl["nominal_age"] == offset + 1
         assert cl["natal_palace_name"] == palace_name
-        assert set(cl["mutagen"]) == {"化禄", "化权", "化科", "化忌"}
+        assert set(cl["mutagen"]) == {"lu", "quan", "ke", "ji"}
         assert len(cl["mutagen_natal_links"]) == 4
 
     h_batch = _horoscope_for(

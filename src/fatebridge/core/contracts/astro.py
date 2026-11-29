@@ -111,8 +111,8 @@ class ChartHouse(PartialOutput):
 
 
 class ChartAspect(PartialOutput):
-    planet_a: str | None = None
-    planet_b: str | None = None
+    source: str | None = None
+    target: str | None = None
     aspect: str | None = None
     orb: float | None = Field(default=None, ge=0, le=180)
     exact_angle: float | None = Field(default=None, ge=0, le=180)
@@ -722,7 +722,7 @@ class SiderealOriginMotion(PartialOutput):
     native_divisor_days: float | None = None
     positions_unchanged: bool | None = None
     complete_origin_derivative_certified: bool | None = None
-    physical_TT_clock_mapping_certified: bool | None = None
+    physical_tt_clock_mapping_certified: bool | None = None
     scope: str | None = None
     status: str | None = None
     reason: str | None = None
@@ -978,8 +978,8 @@ class PtolemyFortune(PartialOutput):
 
 
 class PtolemySignRelationship(PartialOutput):
-    planet_a: str | None = None
-    planet_b: str | None = None
+    source: str | None = None
+    target: str | None = None
     sign_a: str | None = None
     sign_b: str | None = None
     separation_signs: int | None = None
@@ -1202,8 +1202,8 @@ class PtolemyLatitudeCondition(PartialOutput):
 
 class AspectMotion(PartialOutput):
     ptolemy_latitude_condition: PtolemyLatitudeCondition | None = None
-    planet_a: str | None = None
-    planet_b: str | None = None
+    source: str | None = None
+    target: str | None = None
     aspect: str | None = None
     exact_angle: float | None = None
     separation: float | None = None
@@ -1282,7 +1282,7 @@ class GuolaoBody(PartialOutput):
     declination: float | None = None
     zodiac_longitude: float | None = None
     model: str | None = None
-    derived_from: Literal["罗"] | None = None
+    derived_from: Literal["luo_hou"] | None = None
     derivation_source_longitude: float | None = None
     derivation_source_right_ascension: float | None = None
     palace_branch: str | None = None
@@ -1291,7 +1291,7 @@ class GuolaoBody(PartialOutput):
     in_own_palace: bool | None = None
     in_own_mansion: bool | None = None
     natal_functional_palace: str | None = None
-    hua_yao: str | None = None
+    hua_yao: list[str] | None = None
     role_vs_life_lord: str | None = None
     role_vs_degree_lord: str | None = None
 
@@ -1327,12 +1327,20 @@ class GuolaoBodyPalace(PartialOutput):
     basis: str | None = None
 
 
+class GuolaoLordRelations(PartialOutput):
+    wood: str | None = None
+    fire: str | None = None
+    earth: str | None = None
+    metal: str | None = None
+    water: str | None = None
+
+
 class GuolaoPalace(PartialOutput):
     palace: str | None = None
     branch: str | None = None
     lord: str | None = None
     lord_sign_index: int | None = None
-    lord_relations: dict[str, str] | None = None
+    lord_relations: GuolaoLordRelations | None = None
     gods_in_palace: list[str] | None = None
 
 
@@ -1560,6 +1568,11 @@ class GuolaoValidation(PartialOutput):
     limitations: list[str] | None = None
 
 
+class GuolaoGodAliases(PartialOutput):
+    tian_gui: str | None = None
+    yu_gui: str | None = None
+
+
 class GuolaoGodPositions(PartialOutput):
     native_year_comparison: dict[str, OpenJsonValue] | None = None
     year_stem: str | None = None
@@ -1567,7 +1580,7 @@ class GuolaoGodPositions(PartialOutput):
     month_branch: str | None = None
     year_boundary_basis: str | None = None
     branches: dict[str, str] | None = None
-    aliases: dict[str, str] | None = None
+    aliases: GuolaoGodAliases | None = None
     selected_noble: str | None = None
     selected_noble_branch: str | None = None
     source_id: str | None = None
@@ -1699,6 +1712,60 @@ class GuolaoTiming(PartialOutput):
     limitations: list[str] | None = None
 
 
+class GuolaoHuaYaoByTransformation(PartialOutput):
+    tian_lu: str | None = None
+    tian_an: str | None = None
+    tian_fu: str | None = None
+    tian_hao: str | None = None
+    tian_yin: str | None = None
+    tian_gui: str | None = None
+    tian_xing: str | None = None
+    tian_yin_seal: str | None = None
+    tian_qiu: str | None = None
+    tian_quan: str | None = None
+
+
+class GuolaoHuaYaoByBody(PartialOutput):
+    mars: str | None = None
+    yue_bei: str | None = None
+    jupiter: str | None = None
+    venus: str | None = None
+    saturn: str | None = None
+    moon: str | None = None
+    mercury: str | None = None
+    zi_qi: str | None = None
+    ji_du: str | None = None
+    luo_hou: str | None = None
+
+
+class GuolaoHuaYao(PartialOutput):
+    year_stem: str | None = None
+    by_transformation: GuolaoHuaYaoByTransformation | None = None
+    by_body: GuolaoHuaYaoByBody | None = None
+
+
+class GuolaoEnYongNanChouTable(PartialOutput):
+    en: str | None = None
+    yong: str | None = None
+    nan: str | None = None
+    chou: str | None = None
+    tong: str | None = None
+
+
+class GuolaoEnYongNanChou(PartialOutput):
+    life_palace_lord: str | None = None
+    life_degree_lord: str | None = None
+    by_life_palace: GuolaoEnYongNanChouTable | None = None
+    by_life_degree: GuolaoEnYongNanChouTable | None = None
+
+
+class GuolaoSiYuSignIndex(PartialOutput):
+    yue_bei: int | None = None
+    luo_hou: int | None = None
+    ji_du: int | None = None
+    zi_qi: int | None = None
+
+
 class GuolaoResearch(PartialOutput):
     moira_rule_evaluation: GuolaoMoiraEvaluation | None = None
     moira_source_provider: GuolaoMoiraSourceProvider | None = None
@@ -1707,14 +1774,14 @@ class GuolaoResearch(PartialOutput):
     weekday_ruler: str | None = None
     planetary_mansions: list[GuolaoMansion] | None = None
     moon_mansion: str | None = None
-    si_yu_sign_index: dict[str, int] | None = None
+    si_yu_sign_index: GuolaoSiYuSignIndex | None = None
     god_sign_index: dict[str, int] | None = None
     moira_patterns: list[MoiraPattern] | None = None
     bodies: list[GuolaoBody] | None = None
     life_palace: GuolaoLifePalace | None = None
     body_palace: GuolaoBodyPalace | None = None
-    hua_yao: dict[str, OpenJsonValue] | None = None
-    en_yong_nan_chou: dict[str, OpenJsonValue] | None = None
+    hua_yao: GuolaoHuaYao | None = None
+    en_yong_nan_chou: GuolaoEnYongNanChou | None = None
     dongwei_daxian: dict[str, OpenJsonValue] | None = None
     palaces: list[GuolaoPalace] | None = None
     conditions: GuolaoConditions | None = None
@@ -1731,7 +1798,7 @@ class Guolao(GuolaoResearch):
     lunar_mansion_system: str | None = None
     moon_mansion: str | None = None
     planetary_mansions: list[GuolaoMansion] | None = None
-    si_yu_sign_index: dict[str, int] | None = None
+    si_yu_sign_index: GuolaoSiYuSignIndex | None = None
     weekday_ruler: str | None = None
 
 
@@ -1750,8 +1817,6 @@ class Midpoint(PartialOutput):
     degree_in_sign: float | None = None
     id_a: str | None = None
     id_b: str | None = None
-    idA: str | None = None
-    idB: str | None = None
     longitude: float | None = None
     sign: str | None = None
     sign_zh: str | None = None
@@ -1766,14 +1831,14 @@ class MidpointAspect(PartialOutput):
 
 class RelativeMidpointHit(PartialOutput):
     aspect: str | None = None
-    delta: float | None = None
+    orb: float | None = None
     midpoint: Midpoint | None = None
 
 
 class RelativeContact(PartialOutput):
     aspect: str | None = None
-    delta: float | None = None
-    id: str | None = None
+    orb: float | None = None
+    target: str | None = None
 
 
 class DirectionalContacts(PartialOutput):
@@ -1782,16 +1847,17 @@ class DirectionalContacts(PartialOutput):
 
 
 class RelativeAntiscia(PartialOutput):
-    idA: str | None = None
-    idB: str | None = None
-    delta: float | None = None
+    source: str | None = None
+    target: str | None = None
+    aspect: Literal["antiscia", "contra_antiscia"] | None = None
+    orb: float | None = None
 
 
 class SynastryAspect(PartialOutput):
     aspect: str | None = None
-    inner: str | None = None
+    source: str | None = None
     orb: float | None = None
-    outer: str | None = None
+    target: str | None = None
 
 
 class BirthClockConversion(PartialOutput):
@@ -1896,13 +1962,13 @@ class Chart(PartialOutput):
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planets: list[ChartPlanet] | None = None
-    summary: list[str] | None = None
+    summary: str | None = None
 
 
 class InnerOuter(PartialOutput):
     chart: Chart | None = None
     chart_profile: ChartProfile | None = None
-    summary: list[str] | None = None
+    summary: str | None = None
 
 
 class RelationshipFocus(PartialOutput):
@@ -1929,10 +1995,8 @@ class RelationshipProfile(PartialOutput):
     hsys: int | None = None
     mode_status: str | None = None
     primary_layer: str | None = None
-    relative_mode_input: str | int | None = None
     relative_mode_label_zh: str | None = None
     relative_mode_normalized: str | None = None
-    relative_mode_resolution: str | None = None
     zodiac_label_zh: str | None = None
     zodiac_mode: str | None = None
     zodiacal: int | None = None
@@ -2130,15 +2194,15 @@ class DiceMotionPolicy(PartialOutput):
 
 class DiceSkyParams(PartialOutput):
     chart_profile: ChartProfile | None = None
-    birthLatitude: float | None = None
-    birthLongitude: float | None = None
-    coordinatePolicy: str | None = None
-    housePositionMethod: str | None = None
-    housePositionProjection: HousePositionProjection | None = None
-    lunarNodeModel: str | None = None
-    fortuneDefinition: FortuneDefinition | None = None
-    ephemerisReferencePoints: EphemerisReferencePoints | None = None
-    motionPolicy: DiceMotionPolicy | None = None
+    birth_latitude: float | None = None
+    birth_longitude: float | None = None
+    coordinate_policy: str | None = None
+    house_position_method: str | None = None
+    house_position_projection: HousePositionProjection | None = None
+    lunar_node_model: str | None = None
+    fortune_definition: FortuneDefinition | None = None
+    ephemeris_reference_points: EphemerisReferencePoints | None = None
+    motion_policy: DiceMotionPolicy | None = None
 
 
 class DiceLongitudeMotion(PartialOutput):
@@ -2200,7 +2264,7 @@ class AstrologyChartOutput(ProjectedOutput):
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
     planets: PlanetsField = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
 
 
 class ThirteenSectorChartOutput(ProjectedOutput):
@@ -2219,7 +2283,7 @@ class ThirteenSectorChartOutput(ProjectedOutput):
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
     planets: PlanetsField = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     thirteen_sectors: list[ThirteenSector] | None = None
     sector_profile: SectorProfile | None = None
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
@@ -2242,7 +2306,7 @@ class HellenisticChartOutput(ProjectedOutput):
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
     planets: PlanetsField = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
 
 
 class GuolaoChartOutput(ProjectedOutput):
@@ -2253,13 +2317,12 @@ class GuolaoChartOutput(ProjectedOutput):
     houses: list[ChartHouse] | None = None
     person_info: ChartPerson | None = None
     planets: PlanetsField = None
-    summary: Object | list[JsonValue] | str | None = None
 
 
 class VedicChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     person_info: ChartPerson | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     vedic_chart: India | None = None
 
 
@@ -2269,7 +2332,7 @@ class VimshottariDashaOutput(ProjectedOutput):
     ashtottari: Object | None = None
     chara: Object | None = None
     person_info: ChartPerson | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     vimshottari: Vimshottari | None = None
     yogini: Object | None = None
 
@@ -2282,14 +2345,14 @@ class HamburgMidpointChartOutput(ProjectedOutput):
     midpoint_aspects: list[MidpointAspect] | None = None
     midpoints: list[Midpoint] | None = None
     midpoint_analysis: MidpointAnalysis | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
 
 
 class RelationshipChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     chart: Chart | None = None
-    composite_to_inner_aspects: list[JsonValue] | None = None
-    composite_to_outer_aspects: list[JsonValue] | None = None
+    composite_to_inner_aspects: list[DirectionalContacts] | None = None
+    composite_to_outer_aspects: list[DirectionalContacts] | None = None
     in_to_out_antiscia: list[RelativeAntiscia] | None = None
     in_to_out_aspects: list[DirectionalContacts] | None = None
     in_to_out_contra_antiscia: list[RelativeAntiscia] | None = None
@@ -2304,7 +2367,7 @@ class RelationshipChartOutput(ProjectedOutput):
     outer: InnerOuter | None = None
     outer_chart: Chart | None = None
     relationship_profile: RelationshipProfile | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     synastry_aspects: list[SynastryAspect] | None = None
 
 
@@ -2319,6 +2382,6 @@ class InterpretAstrologyDiceOutput(ProjectedOutput):
     planet: str | None = None
     question: JsonValue | str | None = None
     sign: str | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
     symbolic_details: DiceDetails | None = None
     validation: DiceValidation | None = None

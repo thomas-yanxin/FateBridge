@@ -4,14 +4,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fatebridge.core.almanac import get_bazi_year
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed,
     build_metaphysics_analysis_context,
 )
 from fatebridge.core.numerology.canping import calculate as _canping_calculate
 from fatebridge.core.numerology.canping import canping_evidence
-from fatebridge.core.numerology.canping import liunian_series as _canping_liunian_series
 from fatebridge.core.numerology.numerology_inputs import (
     attach_birth_clock,
     attach_pillar_links,
@@ -26,11 +24,10 @@ from fatebridge.core.numerology.numerology_inputs import (
 from fatebridge.core.numerology.timing import (
     APPENDIX,
     CONTINUOUS,
-    LEGACY,
     build_canping_timing,
     build_schedule_basis,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.civil_time import normalize_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.formatting import create_pillar_dict
@@ -56,19 +53,15 @@ def build_canping_result(
     dayun_method: str = APPENDIX,
     analysis_datetime: str | None = None,
     use_true_solar_time: bool = False,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Resolve the birth clock before evaluating the selected Canping schedule."""
     normalized_gender = normalize_gender(gender)
     if not isinstance(gender, str) or normalized_gender not in {"男", "女"}:
         raise ValueError("参评男女条文与配运方向需要明确gender为男或女，不能默认性别。")
-    if dayun_method not in {APPENDIX, CONTINUOUS, LEGACY}:
-        raise ValueError(
-            "dayun_method仅支持bazi_appendix_v1、bazi_continuous_v1、legacy_minggong_v1。"
-        )
-    if dayun_method == LEGACY and analysis_datetime is not None:
-        raise ValueError(
-            "legacy命宫顺排没有已核实的日期映射，不支持analysis_datetime。"
-        )
+    if dayun_method not in {APPENDIX, CONTINUOUS}:
+        raise ValueError("dayun_method仅支持bazi_appendix_v1或bazi_continuous_v1。")
     normalized_method = _normalize_canping_method(method)
     parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
     parsed_longitude, longitude_source = resolve_numerology_longitude(
@@ -83,7 +76,7 @@ def build_canping_result(
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
-        "gender": normalized_gender,
+        "gender": normalize_gender_en(normalized_gender),
         "method": normalized_method,
         "dayun_method": dayun_method,
         "analysis_datetime": analysis_datetime,
@@ -104,8 +97,6 @@ def build_canping_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
-        gps_lat=None,
-        gps_lon=None,
         use_true_solar_time=use_true_solar_time,
     )
     year_stem, year_branch = seed.pillars["year"]
@@ -123,45 +114,23 @@ def build_canping_result(
         hour_branch=hour_branch,
         gender=normalized_gender,
         method=normalized_method,
-        include_luck=dayun_method == LEGACY,
+        include_luck=False,
         compact_verses=True,
     )
-    timing: dict[str, Any]
-    if dayun_method == LEGACY:
-        birth_year = get_bazi_year(seed.input_datetime, seed.timezone)
-        series = _canping_liunian_series(
-            year_gz=year_gz,
-            month_branch=month_branch,
-            day_branch=day_branch,
-            hour_branch=hour_branch,
-            gender=normalized_gender,
-            method=normalized_method,
-            birth_year=birth_year,
-        )
-        series.update(
-            birth_pillar_year=birth_year,
-            year_boundary="lichun_year_labels_only",
-            age_policy="nominal_age_by_lichun_year_labels; no_actual_boundaries",
-        )
-        timing = {
-            "profile_id": LEGACY,
-            "source_status": "inherited_schedule_not_classically_verified",
-            "calendar_scope": "year_labels_only; no_actual_boundaries",
-            "selected": None,
-        }
-    else:
-        timing, periods, series = build_canping_timing(
-            birth=seed.input_datetime,
-            zone=seed.timezone,
-            gender=normalized_gender,
-            month_pillar=seed.pillars["month"],
-            calculation=result,
-            method=dayun_method,
-            analysis_datetime=analysis_datetime,
-        )
-        result.update(
-            dayun=periods, mingGong=None, qiyunAge=None, dayunPolicy=dayun_method
-        )
+    timing, periods, series = build_canping_timing(
+        birth=seed.input_datetime,
+        zone=seed.timezone,
+        gender=normalized_gender,
+        month_pillar=seed.pillars["month"],
+        calculation=result,
+        method=dayun_method,
+        analysis_datetime=analysis_datetime,
+        window_start=window_start,
+        window_end=window_end,
+    )
+    result.update(
+        dayun=periods, ming_gong=None, qiyun_age=None, dayun_policy=dayun_method
+    )
     result["timing"] = timing
     analysis_context = {
         **input_normalized,
@@ -177,9 +146,6 @@ def build_canping_result(
     )
     basis = build_schedule_basis(dayun_method, timing, clock)
     timing["schedule_basis"] = basis
-    if dayun_method == LEGACY:
-        timing["first_row"] = dict(result["dayun"][0])
-        timing["first_period"] = None
     evidence = canping_evidence(result)
     attach_birth_clock(evidence, clock)
     attach_pillar_links(evidence, pillar_links)
@@ -190,9 +156,9 @@ def build_canping_result(
         "analysis_context": analysis_context,
         "four_pillars": four_pillars,
         "element": result["element"],
-        "part_name": result["partName"],
-        "day_palace_branch": result["dayPalaceBranch"],
-        "ming_gong": result["mingGong"],
+        "part_name": result["part_name"],
+        "day_palace_branch": result["day_palace_branch"],
+        "ming_gong": result["ming_gong"],
         "benming": result["benming"],
         "dayun": result["dayun"],
         "liunian_series": series,

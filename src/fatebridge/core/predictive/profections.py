@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
@@ -21,6 +21,7 @@ from fatebridge.core.predictive._common import (
     sign_label,
 )
 from fatebridge.core.predictive.native_chart import NativeSubject
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 
@@ -63,6 +64,8 @@ def build_annual_profection_payload(
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     anniversary = resolve_last_birthday(birth_info, analysis_datetime=analysis_datetime)
     analysis_datetime = anniversary.analysis_datetime
@@ -100,27 +103,97 @@ def build_annual_profection_payload(
         "monthly_sign": None,
         "monthly_sign_label": None,
     }
-    if not is_ascendant_resolved(natal_subject):
+    asc_resolved = is_ascendant_resolved(natal_subject)
+    asc_index: int | None = None
+    if not asc_resolved:
         payload.update(
             status="underdetermined_ascendant",
             ascendant_resolved=False,
             unavailable_reason="ascendant_required_for_profection_sign_and_lord",
         )
-        return payload
+    else:
+        asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
+        asc_index = SIGNS.index(asc_sign)
+        activated_sign = SIGNS[(asc_index + activated_house - 1) % 12]
+        lord = RULER_BY_SIGN[activated_sign]
+        monthly_sign = SIGNS[(asc_index + monthly_house - 1) % 12]
+        payload.update(
+            activated_sign=activated_sign,
+            activated_sign_label=sign_label(activated_sign),
+            lord=lord,
+            lord_label=planet_label(lord),
+            monthly_sign=monthly_sign,
+            monthly_sign_label=sign_label(monthly_sign),
+        )
 
-    asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
-    asc_index = SIGNS.index(asc_sign)
-    activated_sign = SIGNS[(asc_index + activated_house - 1) % 12]
-    lord = RULER_BY_SIGN[activated_sign]
-    monthly_sign = SIGNS[(asc_index + monthly_house - 1) % 12]
-    payload.update(
-        activated_sign=activated_sign,
-        activated_sign_label=sign_label(activated_sign),
-        lord=lord,
-        lord_label=planet_label(lord),
-        monthly_sign=monthly_sign,
-        monthly_sign_label=sign_label(monthly_sign),
-    )
+    if window_start is not None or window_end is not None:
+        zone = parse_timezone_name(birth_info.timezone)
+        ws_utc = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else birth_info.utc_calendar
+        )
+        we_utc = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else utc_calendar(analysis_datetime).shifted(timedelta(days=5 * 365))
+        )
+        ws_local = ZonedCalendar(ws_utc, zone).require_datetime()
+        we_local = ZonedCalendar(we_utc, zone).require_datetime()
+        birth_year = birth_info.local_datetime.year
+        start_nom = max(birth_year, ws_local.year - 1)
+        end_nom = min(birth_year + 150, we_local.year + 1)
+        profections: list[dict[str, Any]] = []
+        for nom_year in range(start_nom, end_nom + 1):
+            y_start = (
+                birth_info.local_datetime
+                if nom_year == birth_year
+                else resolve_local_birthday_anniversary(
+                    birth_info.local_datetime,
+                    nom_year,
+                    tzinfo=zone,
+                    clock_policy="compatible",
+                )
+            )
+            y_end = resolve_local_birthday_anniversary(
+                birth_info.local_datetime,
+                nom_year + 1,
+                tzinfo=zone,
+                clock_policy="compatible",
+            )
+            if not overlaps_window(
+                y_start.isoformat(), y_end.isoformat(), window_start, window_end
+            ):
+                continue
+            y_age = nom_year - birth_year
+            y_house = (y_age % 12) + 1
+            row: dict[str, Any] = {
+                "age_years": y_age,
+                "year_start": y_start.isoformat(),
+                "year_end": y_end.isoformat(),
+                "activated_house": y_house,
+                "activated_sign": None,
+                "activated_sign_label": None,
+                "lord": None,
+                "lord_label": None,
+            }
+            if asc_index is not None:
+                y_sign = SIGNS[(asc_index + y_house - 1) % 12]
+                y_lord = RULER_BY_SIGN[y_sign]
+                row.update(
+                    activated_sign=y_sign,
+                    activated_sign_label=sign_label(y_sign),
+                    lord=y_lord,
+                    lord_label=planet_label(y_lord),
+                )
+            profections.append(row)
+            if len(profections) >= 20:
+                break
+        payload["profections"] = profections
+        if window_start is not None:
+            payload["window_start"] = window_start
+        if window_end is not None:
+            payload["window_end"] = window_end
     return payload
 
 
@@ -180,6 +253,8 @@ def build_given_year_payload(
     max_hits: int | None = None,
     analysis_subject: NativeSubject | None = None,
     transit_hits: list[dict[str, Any]] | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     zone = parse_timezone_name(return_timezone)
     year_start_iso = annual_profection.get("year_start")
@@ -219,17 +294,87 @@ def build_given_year_payload(
     )
     natal_asc_resolved = is_ascendant_resolved(natal_subject)
     given_year_asc_resolved = is_ascendant_resolved(given_year_subject)
-    monthly_profections = build_monthly_profections_payload(
-        annual_house=annual_profection["activated_house"],
-        asc_sign=(
-            normalize_sign_name(natal_subject.ascendant.sign)
-            if natal_asc_resolved
-            else None
-        ),
-        year_start=last_birthday,
-        year_end=year_end,
-        analysis_datetime=analysis_local,
+    asc_sign_name = (
+        normalize_sign_name(natal_subject.ascendant.sign)
+        if natal_asc_resolved
+        else None
     )
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        birth_zone = parse_timezone_name(birth_info.timezone)
+        ws_utc = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else birth_info.utc_calendar
+        )
+        we_utc = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else year_end_utc
+        )
+        ws_local = ZonedCalendar(ws_utc, birth_zone).require_datetime()
+        we_local = ZonedCalendar(we_utc, birth_zone).require_datetime()
+        birth_year = birth_info.local_datetime.year
+        start_nom = max(birth_year, ws_local.year - 1)
+        end_nom = min(birth_year + 150, we_local.year + 1)
+        monthly_profections: list[dict[str, Any]] = []
+        years_scanned = 0
+        for nom_year in range(start_nom, end_nom + 1):
+            y_start_birth = (
+                birth_info.local_datetime
+                if nom_year == birth_year
+                else resolve_local_birthday_anniversary(
+                    birth_info.local_datetime,
+                    nom_year,
+                    tzinfo=birth_zone,
+                    clock_policy="compatible",
+                )
+            )
+            y_end_birth = resolve_local_birthday_anniversary(
+                birth_info.local_datetime,
+                nom_year + 1,
+                tzinfo=birth_zone,
+                clock_policy="compatible",
+            )
+            if not overlaps_window(
+                y_start_birth.isoformat(),
+                y_end_birth.isoformat(),
+                window_start,
+                window_end,
+            ):
+                continue
+            years_scanned += 1
+            if years_scanned > 10:
+                break
+            y_house = ((nom_year - birth_year) % 12) + 1
+            y_start_disp = ZonedCalendar(
+                utc_calendar(y_start_birth), zone
+            ).require_datetime()
+            y_end_disp = ZonedCalendar(
+                utc_calendar(y_end_birth), zone
+            ).require_datetime()
+            year_months = build_monthly_profections_payload(
+                annual_house=y_house,
+                asc_sign=asc_sign_name,
+                year_start=y_start_disp,
+                year_end=y_end_disp,
+                analysis_datetime=analysis_local,
+            )
+            monthly_profections.extend(
+                entry
+                for entry in year_months
+                if overlaps_window(
+                    entry["start"], entry["end"], window_start, window_end
+                )
+            )
+    else:
+        monthly_profections = build_monthly_profections_payload(
+            annual_house=annual_profection["activated_house"],
+            asc_sign=asc_sign_name,
+            year_start=last_birthday,
+            year_end=year_end,
+            analysis_datetime=analysis_local,
+        )
     if transit_hits is not None:
         hits = [
             hit
@@ -273,4 +418,8 @@ def build_given_year_payload(
             ascendant_resolved=given_year_asc_resolved,
             unavailable_reason="ascendant_required_for_profection_signs_and_ascendant_hits",
         )
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     return payload

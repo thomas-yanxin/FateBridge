@@ -28,14 +28,14 @@ ALL_12_CAST_METHODS = [
         "method": "sound_groups",
         "first_count": 11,
         "second_count": 1,
-        "hour_branch": "子",
+        "hour_branch": "zi",
     },
-    {"method": "object_count", "count": 9, "hour_branch": "酉"},
+    {"method": "object_count", "count": 9, "hour_branch": "you"},
     {
         "method": "observed_trigrams",
-        "upper_trigram": "离",
-        "lower_trigram": "兑",
-        "hour_branch": "辰",
+        "upper_trigram": "li",
+        "lower_trigram": "dui",
+        "hour_branch": "chen",
     },
     {
         "method": "observed_categories",
@@ -44,10 +44,10 @@ ALL_12_CAST_METHODS = [
         "single_subject_confirmed": True,
         "direction": "southeast",
         "direction_role": "toward",
-        "hour_branch": "卯",
+        "hour_branch": "mao",
     },
     {"method": "length_zhang_chi", "zhang": 1, "chi": 8, "cun": 3},
-    {"method": "length_chi_cun", "chi": 1, "cun": 8, "fen": 3, "hour_branch": "卯"},
+    {"method": "length_chi_cun", "chi": 1, "cun": 8, "fen": 3, "hour_branch": "mao"},
     {"method": "text_tones", "tones": [1, 4, 3, 3, 1, 1]},
     {"method": "text_strokes", "strokes": [6, 8]},
     {
@@ -60,10 +60,10 @@ ALL_12_CAST_METHODS = [
     {"method": "text_count", "character_count": 11},
     {
         "method": "lunar_time_added_count",
-        "year_branch": "子",
+        "year_branch": "zi",
         "lunar_month": 12,
         "lunar_day": 30,
-        "hour_branch": "午",
+        "hour_branch": "wu",
         "added_count": 7,
     },
 ]
@@ -158,7 +158,8 @@ def test_trigram_wanwu_lookup() -> None:
 
 def test_gua_lookup_king_wen_1_to_64_and_relations() -> None:
     res = calculate_gua_lookup(queries=["1", "64", "#11", "第13卦"])
-    q1 = res["results"]["1"]
+    q1 = res["results"][0]
+    assert q1["matched_query"] == "1"
     assert q1["name"] == "乾为天"
     assert q1["mutual_hexagram"]["name"] == "乾为天"
     assert q1["cuo_hexagram"]["name"] == "坤为地"
@@ -170,13 +171,14 @@ def test_gua_lookup_king_wen_1_to_64_and_relations() -> None:
         "shi_line": 6,
         "ying_line": 3,
     }
-    q64 = res["results"]["64"]
+    q64 = res["results"][1]
+    assert q64["matched_query"] == "64"
     assert q64["name"] == "火水未济"
     assert q64["cuo_hexagram"]["name"] == "水火既济"
     assert q64["zong_hexagram"]["name"] == "水火既济"
     assert q64["bagong"]["palace"] == "离"
-    assert res["results"]["#11"]["name"] == "地天泰"
-    assert res["results"]["第13卦"]["name"] == "天火同人"
+    assert res["results"][2]["name"] == "地天泰"
+    assert res["results"][3]["name"] == "天火同人"
 
     with pytest.raises(ValueError):
         lookup_gua("0")
@@ -188,7 +190,12 @@ def test_gua_lookup_king_wen_1_to_64_and_relations() -> None:
 def test_tongshefa_lower_mutual_opposite_relations_and_transports(
     surface_calls,
 ) -> None:
-    payload = {"taiyin": "巽", "taiyang": "坤", "shaoyang": "震", "shaoyin": "震"}
+    payload = {
+        "taiyin": "xun",
+        "taiyang": "kun",
+        "shaoyang": "zhen",
+        "shaoyin": "zhen",
+    }
     res = calculate_tongshefa_analysis(**payload)
     model = res["tongshefa"]
     assert model["main_relation"] == "思克实"
@@ -203,3 +210,59 @@ def test_tongshefa_lower_mutual_opposite_relations_and_transports(
     )
     assert http.status_code == 200 and code == 0 and not mcp.is_error
     assert business(http.json()) == business(cli) == business(mcp.structured_content)
+
+
+def test_meihua_post_prune_summary_weather_keys_and_line_oracles_view() -> None:
+    from fatebridge.application.execution import run_tool
+
+    time_spec = SPECS["meihua_time_cast"]
+    time_args = {
+        "analysis_year": 2024,
+        "analysis_month": 5,
+        "analysis_day": 20,
+        "analysis_hour": 14,
+        "analysis_minute": 30,
+        "analysis_timezone": "Asia/Shanghai",
+    }
+    default_time = run_tool(time_spec, time_args).payload
+    assert "moving_line_oracle" not in default_time["interpretation"]
+    assert "traditional_judgement" not in default_time["interpretation"]
+    assert "经文参照：" not in default_time["summary"]
+    assert "传统体用解读：" not in default_time["summary"]
+    assert "钟时计算参考" not in default_time["summary"]
+
+    full_time = run_tool(time_spec, time_args, include=["*"]).payload
+    assert "经文参照：" in full_time["summary"]
+    assert "传统体用解读：" in full_time["summary"]
+
+    view_time = run_tool(time_spec, time_args, include=["line_oracles"]).payload
+    assert "line_oracles" in view_time["interpretation"]
+    assert "moving_line_oracle" in view_time["interpretation"]
+
+    summary_only = run_tool(time_spec, time_args, fields=["summary"]).payload
+    assert summary_only["summary"] == "梅花易数结果已按所选字段返回。"
+
+    weather_out = run_tool(
+        SPECS["meihua_cast"],
+        {
+            "casting": {
+                "method": "existing",
+                "hexagram_code": "010111",
+                "moving_line": 4,
+            },
+            "interpretation_topic": "weather",
+        },
+        include=["*"],
+    ).payload
+    assert set(weather_out["interpretation"]["weather"]["trigram_counts"]) == {
+        "qian",
+        "dui",
+        "li",
+        "zhen",
+        "xun",
+        "kan",
+        "gen",
+        "kun",
+    }
+    assert weather_out["interpretation"]["topic_reading"] == {}
+    assert weather_out["interpretation"]["casting_readings"] == []

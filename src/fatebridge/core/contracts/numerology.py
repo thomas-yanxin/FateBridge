@@ -28,11 +28,9 @@ from fatebridge.core.heluo.judgment import _structure_name as _name
 from fatebridge.core.heluo.judgment import nominal_hou_day, term_assignment
 from fatebridge.core.heluo.texts import _gua_tables, gua_lines, yao_name
 from fatebridge.core.heluo.timing import CYCLE as HELUO_CYCLE
-from fatebridge.core.numerology.numerology_clock_input import (
-    CLOCK_INPUT_SCOPE,
-    clock_input_representation,
-)
+from fatebridge.core.numerology.numerology_clock_input import clock_input_representation
 from fatebridge.core.numerology.numerology_inputs import (
+    CLOCK_INPUT_SCOPE,
     CYCLE,
     GAN,
     LINK_GROUPS,
@@ -43,7 +41,6 @@ from fatebridge.core.numerology.numerology_inputs import (
 )
 from fatebridge.core.numerology.timing import (
     APPLIED,
-    LEGACY,
     SUMMARIES,
     clause_role,
     clock_policy_for_rules,
@@ -89,7 +86,7 @@ KnownTrue = Annotated[Literal[True], BeforeValidator(_exact_bool)]
 KnownFalse = Annotated[Literal[False], BeforeValidator(_exact_bool)]
 _KnownTrue = Annotated[Literal[True], BeforeValidator(_exact_true)]
 _KnownFalse = Annotated[Literal[False], BeforeValidator(_exact_false)]
-_Profile = Literal["bazi_appendix_v1", "bazi_continuous_v1", "legacy_minggong_v1"]
+_Profile = Literal["bazi_appendix_v1", "bazi_continuous_v1"]
 _ClockPolicy = Literal[
     "explicit_fixed_offset_assumption; no_regional_future_rules",
     "pinned_regional_rules; subject_to_future_legislation",
@@ -294,14 +291,14 @@ class CanpingSolarContext(PartialOutput):
 
 
 class CanpingVerses(PartialOutput):
-    statusShun: str | None = None
-    statusNi: str | None = None
-    numNi: int | None = None
-    numShun: int | None = None
-    textNi: str | None = None
-    textShun: str | None = None
-    selectionShun: CanpingTextSelection | None = None
-    selectionNi: CanpingTextSelection | None = None
+    status_shun: str | None = None
+    status_ni: str | None = None
+    num_ni: int | None = None
+    num_shun: int | None = None
+    text_ni: str | None = None
+    text_shun: str | None = None
+    selection_shun: CanpingTextSelection | None = None
+    selection_ni: CanpingTextSelection | None = None
     pair_resolution: CanpingPairResolution | None = None
 
 
@@ -309,20 +306,20 @@ class CanpingRow(CanpingInterval):
     year_start_boundary: CanpingSolarBoundary | None = None
     year_end_boundary: CanpingSolarBoundary | None = None
     age: int | None = None
-    ageEnd: int | None = None
-    ageStart: int | None = None
+    age_end: int | None = None
+    age_start: int | None = None
     branch: str | None = None
     index: int | None = None
     ni: int | None = None
-    numNi: int | None = None
-    numShun: int | None = None
+    num_ni: int | None = None
+    num_shun: int | None = None
     shun: int | None = None
-    ziRound: int | None = None
+    zi_round: int | None = None
     verses: CanpingVerses | None = None
-    dayunBranch: str | None = None
-    dayunRange: str | None = None
+    dayun_branch: str | None = None
+    dayun_range: str | None = None
     ganzhi: str | None = None
-    taisuiBranch: str | None = None
+    taisui_branch: str | None = None
     year: int | None = None
     at: str | None = None
     start_age: float | None = None
@@ -339,10 +336,10 @@ class CanpingRow(CanpingInterval):
             value is not None
             for value in (
                 self.dayun_index,
-                self.dayunBranch,
+                self.dayun_branch,
                 self.dayun_pillar,
-                self.numNi,
-                self.numShun,
+                self.num_ni,
+                self.num_shun,
                 self.verses,
             )
         ):
@@ -392,12 +389,10 @@ class CanpingReadingContext(PartialOutput):
     @model_validator(mode="after")
     def coherent_reading_context(self) -> "CanpingReadingContext":
         if self.profile_id is not None:
-            if self.date_mapping_statement is not None and (
-                self.profile_id == LEGACY
-                or (
-                    self.future_clock_policy is not None
-                    and self.timezone_spec is not None
-                )
+            if (
+                self.date_mapping_statement is not None
+                and self.future_clock_policy is not None
+                and self.timezone_spec is not None
             ):
                 expected = date_mapping_statement(
                     self.profile_id, self.future_clock_policy, self.timezone_spec
@@ -515,12 +510,8 @@ class CanpingScheduleBasis(PartialOutput):
                     raise ValueError("阅读上下文与同次配运回执不符。")
 
         if self.profile_id is not None:
-            if (
-                self.has_actual_date_mapping is not None
-                and self.has_actual_date_mapping
-                != (self.profile_id != "legacy_minggong_v1")
-            ):
-                raise ValueError("旧命宫排法没有已核实际日期映射。")
+            if self.has_actual_date_mapping is False:
+                raise ValueError("所选配运政策必须具有已核实际日期映射。")
             if (
                 self.applied_clause_ids is not None
                 and self.applied_clause_ids != APPLIED[self.profile_id]
@@ -545,12 +536,14 @@ class CanpingSeries(PartialOutput):
     solar_context: CanpingSolarContext | None = None
     dayun: list[CanpingRow] | None = None
     element: str | None = None
-    partName: str | None = None
-    qiyunAge: int | None = None
+    part_name: str | None = None
+    qiyun_age: int | None = None
     rows: list[CanpingRow] | None = None
     year_boundary: str | None = None
     birth_pillar_year: int | None = None
     age_policy: str | None = None
+    window_start: str | None = None
+    window_end: str | None = None
 
     @model_validator(mode="after")
     def coherent_annual_points(self) -> "CanpingSeries":
@@ -560,10 +553,14 @@ class CanpingSeries(PartialOutput):
                 if row.year != previous_year + 1:
                     raise ValueError("配运年序年份不连续。")
             previous_year = row.year
+        is_windowed = self.window_start is not None or self.window_end is not None
         context = self.solar_context
         if context is not None:
             if self.rows is not None and context.horizon_years is not None:
-                if len(self.rows) != context.horizon_years:
+                if is_windowed:
+                    if len(self.rows) > context.horizon_years:
+                        raise ValueError("区间过滤年序行数超出声明的范围。")
+                elif len(self.rows) != context.horizon_years:
                     raise ValueError("实际年序行数与声明的范围不一致。")
             if (
                 self.birth_pillar_year is not None
@@ -576,7 +573,10 @@ class CanpingSeries(PartialOutput):
             and self.rows[0].year is not None
             and self.birth_pillar_year is not None
         ):
-            if self.rows[0].year != self.birth_pillar_year:
+            if is_windowed:
+                if self.rows[0].year < self.birth_pillar_year:
+                    raise ValueError("区间过滤年序首行早于实际出生干支年。")
+            elif self.rows[0].year != self.birth_pillar_year:
                 raise ValueError("年序首行不是实际出生干支年。")
         return self
 
@@ -584,7 +584,7 @@ class CanpingSeries(PartialOutput):
 class CanpingTiming(PartialOutput):
     comparison_policy: Literal["retained_nominal_civil_point_v1"] | None = None
     solar_year_context: CanpingSolarContext | None = None
-    profile_id: str | None = None
+    profile_id: _Profile | None = None
     method_id: str | None = None
     birth_at: str | None = None
     timezone: str | None = None
@@ -611,12 +611,9 @@ class CanpingTiming(PartialOutput):
     @model_validator(mode="after")
     def coherent_schedule_source_map(self) -> "CanpingTiming":
         basis = self.schedule_basis
-        known_profile = self.profile_id or (basis.profile_id if basis else None)
         known_start = self.start_at or (basis.actual_start_at if basis else None)
         if self.first_row is not None:
-            if known_profile == "legacy_minggong_v1" or (
-                basis is not None and basis.has_actual_date_mapping is False
-            ):
+            if basis is not None and basis.has_actual_date_mapping is False:
                 for key in (
                     "start_at",
                     "end_at",
@@ -627,7 +624,7 @@ class CanpingTiming(PartialOutput):
                 ):
                     if getattr(self.first_row, key) is not None:
                         raise ValueError(
-                            "旧法首行仅为年龄标签，不能补实际日期或查询身份。"
+                            "未核实际日期映射的首行不能补实际日期或查询身份。"
                         )
             if self.first_period is not None:
 
@@ -681,8 +678,7 @@ class CanpingTiming(PartialOutput):
                     actual = getattr(self, key)
                     recorded = basis.calendar_mapping.get(key)
                     if (
-                        known_profile != "legacy_minggong_v1"
-                        and actual is not None
+                        actual is not None
                         and recorded is not None
                         and actual != recorded
                     ):
@@ -694,12 +690,12 @@ class CanpingTiming(PartialOutput):
             and self.first_period.start_at != known_start
         ):
             raise ValueError("首运摘要与实际起运时刻不一致。")
-        if self.first_period is not None and (
-            known_profile == "legacy_minggong_v1"
-            or basis is not None
+        if (
+            self.first_period is not None
+            and basis is not None
             and basis.has_actual_date_mapping is False
         ):
-            raise ValueError("旧命宫排法不能补成已核日期首运。")
+            raise ValueError("未核实际日期映射的方案不能补成已核日期首运。")
         return self
 
 
@@ -1395,7 +1391,7 @@ class HeluoYuantangDerivation(PartialOutput):
     source_url: str | None = None
     source_pdf_pages: list[int] | None = None
     review_status: str | None = None
-    gender: Literal["男", "女"] | None = None
+    gender: Literal["male", "female"] | None = None
     half_year: HeluoHalfYearResolution | None = None
     placement: HeluoYuantangPlacement | None = None
     houtian_transform: dict[str, JsonValue] | None = None
@@ -1859,33 +1855,33 @@ class HeluoSelectedYuantang(PartialOutput):
     pos: Literal[1, 2, 3, 4, 5, 6] | None = None
     yang: bool | None = None
     position_polarity_match: bool | None = None
-    youYing: bool | None = None
-    youYing_policy: str | None = None
-    heLi: bool | None = None
-    heLi_policy: str | None = None
+    you_ying: bool | None = None
+    you_ying_policy: str | None = None
+    he_li: bool | None = None
+    he_li_policy: str | None = None
 
 
 class HeluoJudge(PartialOutput):
     assessment_status: str | None = None
     xie_policy: str | None = None
-    deSheng_policy: str | None = None
-    deTime_policy: str | None = None
-    deTi_policy: str | None = None
+    de_sheng_policy: str | None = None
+    de_time_policy: str | None = None
+    de_ti_policy: str | None = None
     najia: list[HeluoNajiaAssessment] | None = None
-    deSheng: bool | None = None
-    deTime: bool | None = None
+    de_sheng: bool | None = None
+    de_time: bool | None = None
     month_affinity: HeluoMonthAffinity | None = None
     xie: bool | None = None
     yuan: dict[str, JsonValue] | None = None
-    fanYuan: dict[str, JsonValue] | None = None
-    fanYuan_policy: str | None = None
+    fan_yuan: dict[str, JsonValue] | None = None
+    fan_yuan_policy: str | None = None
     huagong: dict[str, JsonValue] | None = None
     fanhua: dict[str, JsonValue] | None = None
     qi_phases: HeluoPhaseQi | None = None
-    deTi: HeluoBodyEvidence | None = None
-    erShu: dict[str, JsonValue] | None = None
+    de_ti: HeluoBodyEvidence | None = None
+    er_shu: dict[str, JsonValue] | None = None
     seasonal_numbers: HeluoSeasonalNumbers | None = None
-    yuanTang: HeluoSelectedYuantang | None = None
+    yuan_tang: HeluoSelectedYuantang | None = None
     line_conditions: HeluoLineConditions | None = None
     body_structure: HeluoBodyStructure | None = None
 
@@ -2100,34 +2096,37 @@ class HeluoHexagram(PartialOutput):
 
 
 class HeluoChart(PartialOutput):
-    cycleYear: int | None = None
-    yuanCycle: str | None = None
-    yangLingBasis: str | None = None
+    cycle_year: int | None = None
+    yuan_cycle: str | None = None
+    yang_ling_basis: str | None = None
     yuantang_derivation: HeluoYuantangDerivation | None = None
     di: int | None = None
-    diGua: str | None = None
-    diNum: int | None = None
+    di_gua: str | None = None
+    di_num: int | None = None
     gender: str | None = None
-    hourZhi: str | None = None
+    hour_zhi: str | None = None
     tian: int | None = None
-    tianGua: str | None = None
-    tianNum: int | None = None
-    tianTop: bool | None = None
-    yangGan: bool | None = None
-    yangLing: bool | None = None
-    yangMing: bool | None = None
+    tian_gua: str | None = None
+    tian_num: int | None = None
+    tian_top: bool | None = None
+    yang_gan: bool | None = None
+    yang_ling: bool | None = None
+    yang_ming: bool | None = None
     hou: HeluoHexagram | None = None
     xian: HeluoHexagram | None = None
 
 
 class HeluoPeriod(PartialOutput):
-    ageEnd: int | None = None
-    ageStart: int | None = None
+    age_end: int | None = None
+    age_start: int | None = None
+    changed_gua: str | None = None
     gua: str | None = None
     lines: list[int] | None = None
+    phase: str | None = None
     pos: int | None = None
     yang: bool | None = None
-    yearStart: int | None = None
+    year_end: int | None = None
+    year_start: int | None = None
     years: int | None = None
 
 
@@ -2135,8 +2134,8 @@ class HeluoDayun(PartialOutput):
     all: list[HeluoPeriod] | None = None
     hou: list[HeluoPeriod] | None = None
     xian: list[HeluoPeriod] | None = None
-    endAge: int | None = None
-    xianEndAge: int | None = None
+    end_age: int | None = None
+    xian_end_age: int | None = None
 
 
 class NumerologyRuleset(PartialOutput):
@@ -2477,7 +2476,7 @@ class CanpingOutput(ProjectedOutput):
     ming_gong: str | None = None
     numerology_evidence: NumerologyEvidence | None = None
     part_name: str | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None
 
 
 class HeluoOutput(ProjectedOutput):
@@ -2493,4 +2492,4 @@ class HeluoOutput(ProjectedOutput):
     judge: HeluoJudge | None = None
     numerology_evidence: NumerologyEvidence | None = None
     solar_term: HeluoSolarTermEvidence | None = None
-    summary: Object | list[JsonValue] | str | None = None
+    summary: str | None = None

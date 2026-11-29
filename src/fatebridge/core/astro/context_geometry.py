@@ -209,8 +209,8 @@ def build_context_geometry(
         },
         "fortune_definition": fortune_definition,
         "auxiliary_point_sources": {
-            "South Node": "opposite_unrounded_core_north_node",
-            "Pars Fortuna": (
+            "south_node": "opposite_unrounded_core_north_node",
+            "pars_fortuna": (
                 "core.ptolemy.fortune_longitude; Robbins 1940 III.10"
                 if fortune_method == "ptolemy_iii10"
                 else "core.classical_western.LOTS.fortune/compute_lot; unrounded zodiac coordinates and core horizon sect"

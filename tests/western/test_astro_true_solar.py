@@ -19,7 +19,6 @@ from fatebridge.utils.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
 )
-from tests.support.ephemeris_case_runtime import native_ephemeris_files_module
 
 pytestmark = pytest.mark.usefixtures("native_ephemeris_files_module")
 

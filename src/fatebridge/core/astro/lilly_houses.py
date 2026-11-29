@@ -131,18 +131,6 @@ def dwelling_clause(
         for i, p in enumerate(event_paths.get("paths", []))
         if p["mode"] == "translation" and p["actors"] == [quesited, "Moon", querent]
     ]
-    if in_first is False:
-        reading = "所问主星实际不在第一宫，第126–127页这一居宫条款的前提未满足；其他路径须分别核对。"
-    elif in_first is None:
-        reading = (
-            "所问主星实际落宫未知，不能用它主掌的宫位代替落宫，居宫条款尚不能核定。"
-        )
-    elif lunar_sequence is True:
-        reading = "所问主星实际落第一宫；在声明的事件窗口内，月亮上一接触来自所问主星、下一接触指向问者主星，当前对应黄经一端出相、一端入相。这些必要子条件支持该条传统解读，完整传光、阻碍与成事判断仍待核验。"
-    elif lunar_sequence is False:
-        reading = "所问主星实际落第一宫，但声明窗口内的月亮传递子条件未满足；Lilly明确不接受仅凭居宫断成，其他路径须另查。"
-    else:
-        reading = "所问主星实际落第一宫，月亮传递子条件仍未知；不能把缺失历史、边界歧义或角色重合当作传光成立，也不能仅凭居宫断成。"
     return {
         "rule_id": "lilly_1647_p126_127_dwelling_necessary_conditions_v1",
         "source_pages": [126, 127],

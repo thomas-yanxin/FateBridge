@@ -18,7 +18,7 @@ from fatebridge.core.metaphysics.ren_calendar import (
     liuren_annotation_note,
     xun_dun_stems,
 )
-from fatebridge.core.metaphysics.ren_gods import GuirenProfile, noble_start
+from fatebridge.core.metaphysics.ren_gods import noble_start
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
@@ -27,7 +27,6 @@ from fatebridge.utils.data import (
     SEXAGENARY_INDEX,
     branch_element_text,
     kongwang_for_ganzhi,
-    rotate_sequence,
     stem_element_text,
     xun_head_for_ganzhi,
 )
@@ -184,7 +183,7 @@ def select_transmissions(
     earth = {upper: lower for lower, upper in sky.items()}
     yang = HEAVENLY_STEMS.index(day_stem) % 2 == 0
     stem_element = stem_element_text(day_stem)
-    gan_upper, _, zhi_upper, zhi_yin = (l["upper_branch"] for l in lessons)
+    gan_upper, _, zhi_upper, zhi_yin = (lesson["upper_branch"] for lesson in lessons)
     is_fuyin = zhi_upper == day_branch
     is_fanyin = zhi_upper == _shift(day_branch, 6)
 
@@ -199,7 +198,9 @@ def select_transmissions(
         cands: list[dict[str, Any]],
     ) -> tuple[list[dict[str, Any]], str | None]:
         for group, detail in (("寅巳申亥", "见机"), ("子卯午酉", "察微")):
-            match = [l for l in cands if earth[l["upper_branch"]] in group]
+            match = [
+                lesson for lesson in cands if earth[lesson["upper_branch"]] in group
+            ]
             if len(match) == 1:
                 return match, detail
             if match:
@@ -215,14 +216,14 @@ def select_transmissions(
         ]
         depths = [(lesson, walk["harm_count"]) for lesson, walk in zip(cands, walks)]
         deepest = max(value for _, value in depths)
-        matched = [l for l, value in depths if value == deepest]
+        matched = [lesson for lesson, value in depths if value == deepest]
         return matched, ("涉害" if len(matched) == 1 else None)
 
     def choose(candidates: list[dict[str, Any]]) -> tuple[dict[str, Any], str]:
         candidates = _unique(candidates)
         if len(candidates) == 1:
             return candidates[0], "贼克"
-        preferred = [l for l in candidates if same_polarity(l)]
+        preferred = [lesson for lesson in candidates if same_polarity(lesson)]
         if len(preferred) == 1:
             return preferred[0], "比用"
         candidates = preferred or candidates
@@ -244,15 +245,19 @@ def select_transmissions(
 
         # 返吟复等 (缀瑕): on 戊辰/戊戌 shift=6, L1=亥/戊(巳) and L2=巳/亥 tie on 孟 and harm=4;
         # 《大六壬720课》/《指南》/《粹言》 select L2=巳 (['巳','亥','巳']).
-        if is_fanyin and {l["index"] for l in candidates} == {1, 2}:
-            selected = next(l for l in candidates if l["index"] == 2)
+        if is_fanyin and {lesson["index"] for lesson in candidates} == {1, 2}:
+            selected = next(lesson for lesson in candidates if lesson["index"] == 2)
         else:
             order = lessons[:2] + lessons[2:] if yang else lessons[2:] + lessons[:2]
-            selected = next(l for l in order if l in candidates)
+            selected = next(lesson for lesson in order if lesson in candidates)
         return selected, "复等"
 
-    thieves = _unique([l for l in lessons if l["upper_lower_relation"] == "下贼上"])
-    killers = _unique([l for l in lessons if l["upper_lower_relation"] == "上克下"])
+    thieves = _unique(
+        [lesson for lesson in lessons if lesson["upper_lower_relation"] == "下贼上"]
+    )
+    killers = _unique(
+        [lesson for lesson in lessons if lesson["upper_lower_relation"] == "上克下"]
+    )
     candidates = thieves or killers
 
     if is_fuyin:
@@ -303,16 +308,16 @@ def select_transmissions(
     is_bazhuan = day_stem + day_branch in {"甲寅", "庚申", "丁未", "己未"}
     if not is_bazhuan:
         remote = [
-            l
-            for l in lessons[1:]
-            if _controls(branch_element_text(l["upper_branch"]), stem_element)
+            lesson
+            for lesson in lessons[1:]
+            if _controls(branch_element_text(lesson["upper_branch"]), stem_element)
         ]
         detail = "蒿矢"
         if not remote:
             remote = [
-                l
-                for l in lessons[1:]
-                if _controls(stem_element, branch_element_text(l["upper_branch"]))
+                lesson
+                for lesson in lessons[1:]
+                if _controls(stem_element, branch_element_text(lesson["upper_branch"]))
             ]
             detail = "弹射"
         if remote:
@@ -326,7 +331,7 @@ def select_transmissions(
                 selected_lesson["index"],
             )
 
-    count = len({l["upper_branch"] for l in lessons})
+    count = len({lesson["upper_branch"] for lesson in lessons})
     if count == 4:
         if yang:
             return "昴星", "虎视", "昴星虎视", [sky["酉"], zhi_upper, gan_upper], None
@@ -459,7 +464,7 @@ def classify_transmission_pattern(
         extra_names.append("初中空")
     if (
         len(lessons) == 4
-        and len({l["upper_branch"] for l in lessons}) <= 2
+        and len({lesson["upper_branch"] for lesson in lessons}) <= 2
         and style == "别责"
     ):
         extra_names.append("芜淫")
@@ -480,7 +485,7 @@ def classify_transmission_pattern(
         "closing_punishment": closing_punishment if style == "伏吟" else None,
         "selected_lesson": selected_lesson,
         "basis": reason,
-        "source_note": note,
+        "source_note": note or {},
     }
 
 
@@ -740,7 +745,7 @@ def transmission_relations(
             )
         )
     a, b, c = rows
-    upper = {int(l["index"]): l["upper_branch"] for l in lessons}
+    upper = {int(lesson["index"]): lesson["upper_branch"] for lesson in lessons}
     if set(upper) != {1, 2, 3, 4} or len(lessons) != 4:
         raise ValueError("三传关系需要完整且不重复的四课")
     branches = [r["branch"] for r in rows]
@@ -778,7 +783,7 @@ def transmission_relations(
         )
         if month_branch is not None:
             trines[-1]["nominal_seasonal_evidence"] = (
-                nominal_seasonal_evidence(month_branch, element) if complete else None
+                nominal_seasonal_evidence(month_branch, element) if complete else {}
             )
     return dict(
         ruleset_id="liuren_tanyuan_transmission_relations_v1",

@@ -18,6 +18,7 @@ from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
 from fatebridge.core.consultation_policy import POLICY_ID, restricted_intent_path
+from fatebridge.core.time_window import parse_window_bound
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.house_systems import (
     GAUQUELIN_UNSUPPORTED_MESSAGE,
@@ -324,3 +325,122 @@ class WesternChartSystemFields(BaseModel):
     @classmethod
     def _normalize_zodiac_type(cls, value: object) -> object:
         return normalize_zodiac_type(value)
+
+
+class TimeWindowMixin(BaseModel):
+    """Shared optional inclusive time-window filter fields."""
+
+    window_start: str | None = Field(
+        default=None,
+        description=(
+            "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime)."
+        ),
+    )
+    window_end: str | None = Field(
+        default=None,
+        description=(
+            "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime)."
+        ),
+    )
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _validate_window_bound_syntax(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间字符串",
+            )
+        text = value.strip()
+        if not text:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界不能为空字符串；不需要过滤请省略或传 null",
+            )
+        try:
+            parse_window_bound(text)
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                str(exc),
+            ) from None
+        return text
+
+    @model_validator(mode="after")
+    def _validate_window_order(self) -> "TimeWindowMixin":
+        if self.window_start is not None and self.window_end is not None:
+            if parse_window_bound(self.window_start, is_end=False) > parse_window_bound(
+                self.window_end, is_end=True
+            ):
+                raise PydanticCustomError(
+                    "invalid_time_window",
+                    "window_start 不能晚于 window_end",
+                    {"path": "window_end"},
+                )
+        return self
+
+
+EarthlyBranch = Literal[
+    "zi",
+    "chou",
+    "yin",
+    "mao",
+    "chen",
+    "si",
+    "wu",
+    "wei",
+    "shen",
+    "you",
+    "xu",
+    "hai",
+]
+BRANCH_TO_ZH: dict[EarthlyBranch, str] = {
+    "zi": "子",
+    "chou": "丑",
+    "yin": "寅",
+    "mao": "卯",
+    "chen": "辰",
+    "si": "巳",
+    "wu": "午",
+    "wei": "未",
+    "shen": "申",
+    "you": "酉",
+    "xu": "戌",
+    "hai": "亥",
+}
+
+TrigramSlug = Literal["qian", "dui", "li", "zhen", "xun", "kan", "gen", "kun"]
+TRIGRAM_TO_ZH: dict[TrigramSlug, str] = {
+    "qian": "乾",
+    "dui": "兑",
+    "li": "离",
+    "zhen": "震",
+    "xun": "巽",
+    "kan": "坎",
+    "gen": "艮",
+    "kun": "坤",
+}
+
+LiuqinKinship = Literal["parent", "sibling", "offspring", "wealth", "official_ghost"]
+LIUQIN_TO_ZH: dict[LiuqinKinship, str] = {
+    "parent": "父母",
+    "sibling": "兄弟",
+    "offspring": "子孙",
+    "wealth": "妻财",
+    "official_ghost": "官鬼",
+}
+
+CardinalIngress = Literal[
+    "vernal_equinox",
+    "summer_solstice",
+    "autumnal_equinox",
+    "winter_solstice",
+]
+CARDINAL_INGRESS_TO_ZH: dict[CardinalIngress, str] = {
+    "vernal_equinox": "春分",
+    "summer_solstice": "夏至",
+    "autumnal_equinox": "秋分",
+    "winter_solstice": "冬至",
+}

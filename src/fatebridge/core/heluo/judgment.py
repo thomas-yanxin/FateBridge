@@ -18,7 +18,6 @@ from fatebridge.core.almanac import (
     require_calculated_solar_term,
 )
 from fatebridge.core.heluo.chart import (
-    YUANTANG_RULESET_ID,
     _san_cai,
     _ying,
     assess_nayin_relation,
@@ -26,7 +25,6 @@ from fatebridge.core.heluo.chart import (
 )
 from fatebridge.core.heluo.texts import (
     GAN,
-    TRIGRAM_BITS,
     ZHI,
     _gua_tables,
     _trigram_of,
@@ -632,7 +630,7 @@ def phase_qi_evidence(
     *,
     year_ganzhi: str,
 ) -> dict[str, Any]:
-    opposition = opposition_evidence(year_ganzhi, bodies, yuan, fan_yuan)
+    opposition_evidence(year_ganzhi, bodies, yuan, fan_yuan)
     targets = {
         "yuan_tian": [yuan["tian"]],
         "yuan_di": [yuan["di"]],
@@ -1423,10 +1421,10 @@ def judge(
     er_shu = {
         "tian": chart["tian"],
         "di": chart["di"],
-        "tianState": (
+        "tian_state": (
             "有余" if chart["tian"] > 25 else ("不足" if chart["tian"] < 25 else "正数")
         ),
-        "diState": (
+        "di_state": (
             "有余" if chart["di"] > 30 else ("不足" if chart["di"] < 30 else "正数")
         ),
     }
@@ -1440,9 +1438,11 @@ def judge(
         "position_polarity_match": line_evidence["phases"][0][
             "position_polarity_match"
         ],
-        "youYing": chart["xian"]["lines"][ying_pos - 1]
+        "you_ying": chart["xian"]["lines"][ying_pos - 1]
         != chart["xian"]["lines"][y_pos - 1],
-        "heLi": chart["yangLing"] == y_yang if chart["yangLing"] is not None else None,
+        "he_li": (
+            chart["yang_ling"] == y_yang if chart["yang_ling"] is not None else None
+        ),
     }
     sovereign = chart.get("sovereign_hexagram")
     nayin_fortune = {
@@ -1467,16 +1467,16 @@ def judge(
         "assessment_status": "partial",
         "najia": najia,
         "yuan": yuan,
-        "fanYuan": fan_yuan,
+        "fan_yuan": fan_yuan,
         "huagong": huagong,
         "fanhua": fanhua,
         "qi_phases": qi_phases,
-        "deSheng": de_shi,
-        "deTime": de_time,
+        "de_sheng": de_shi,
+        "de_time": de_time,
         "month_affinity": month_evidence,
-        "deTi": de_ti,
+        "de_ti": de_ti,
         "xie": xie,
-        "erShu": er_shu,
+        "er_shu": er_shu,
         "seasonal_numbers": seasonal_number_evidence(
             chart["tian"],
             chart["di"],
@@ -1493,7 +1493,7 @@ def judge(
             .get("boundary_context", {})
             .get("context_timezone", "+00:00"),
         ),
-        "yuanTang": yuan_tang_info,
+        "yuan_tang": yuan_tang_info,
         "line_conditions": line_evidence,
         "body_structure": body_structure(chart),
         "sovereign_hexagram": sovereign,

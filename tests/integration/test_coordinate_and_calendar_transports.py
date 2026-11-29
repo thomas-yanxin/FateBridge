@@ -2,7 +2,6 @@
 
 import asyncio
 import json
-from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -13,6 +12,8 @@ from fatebridge.application.description import resolve_spec
 from fatebridge.cli import run
 from fatebridge.mcp_server import app as mcp_app
 from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.utils.coordinates import parse_geo_coordinate
+from fatebridge.utils.places import resolve_coordinates as _resolve_coordinates
 from tests.support.output_facts import canonical_json
 from tests.support.transports import (
     AS_OF,
@@ -24,6 +25,53 @@ from tests.support.transports import (
 )
 
 __all__ = ["rest", "surface_calls"]
+
+
+def test_decimal_and_direction_coordinates() -> None:
+    cases = [
+        (0, "longitude", 0),
+        (0, "latitude", 0),
+        ("121e30", "longitude", 121.5),
+        ("31s15", "latitude", -31.25),
+        ("-180", "longitude", -180),
+        ("90N0", "latitude", 90),
+        ("31n59.999999999999999", "latitude", 32),
+        ("1.0000000000000001n0.000000000000006", "latitude", 1.0000000000000002),
+        (None, "latitude", None),
+        ("", "longitude", None),
+    ]
+    for value, axis, expected in cases:
+        assert parse_geo_coordinate(value, axis=axis) == expected
+
+
+def test_invalid_coordinates_never_fall_back_to_a_default() -> None:
+    cases = [
+        ("31N90", "latitude"),
+        ("190", "longitude"),
+        ("90.000000000000001", "latitude"),
+        ("180E0.000000000000001", "longitude"),
+        (-91, "latitude"),
+        (float("nan"), "longitude"),
+        (float("inf"), "latitude"),
+        ("31E13", "latitude"),
+        ("121N28", "longitude"),
+        ("bad", "longitude"),
+        ("-31N0", "latitude"),
+        (True, "latitude"),
+    ]
+    for value, axis in cases:
+        with pytest.raises(ValueError):
+            parse_geo_coordinate(value, axis=axis)
+
+
+@pytest.mark.parametrize("latitude,longitude", [(0, 0), (0, 32.5), (51.5, 0)])
+def test_zero_coordinates_are_preserved(
+    latitude: float | int, longitude: float | int
+) -> None:
+    assert _resolve_coordinates(lat=latitude, lon=longitude) == (
+        latitude,
+        longitude,
+    )
 
 
 def invoke(tool, inputs, monkeypatch, capsys, *, include=("*",)):
@@ -99,12 +147,12 @@ def test_zero_gps_coordinates_drive_the_actual_chart_on_every_transport(
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     for output in outputs:
         assert (
-            output["params"]["birthLatitude"]
+            output["params"]["birth_latitude"]
             == output["analysis_context"]["latitude"]
             == 0
         )
         assert (
-            output["params"]["birthLongitude"]
+            output["params"]["birth_longitude"]
             == output["analysis_context"]["longitude"]
             == 0
         )
@@ -155,7 +203,7 @@ def test_timed_suzhan_accepts_mixed_explicit_coordinate_sources(
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     assert outputs[0]["chart"] == outputs[1]["chart"] == outputs[2]["chart"]
     assert all(
-        output["params"]["birthLatitude"] == output["params"]["birthLongitude"] == 0
+        output["params"]["birth_latitude"] == output["params"]["birth_longitude"] == 0
         for output in outputs
     )
 
@@ -174,10 +222,10 @@ def test_timed_suzhan_keeps_calendar_clock_without_coordinates(
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     for output in outputs:
-        assert output["chart"] is output["astronomy"] is None
-        assert output["params"]["calculationMode"] == "calendar_with_clock"
-        assert output["params"]["birthTimeImputed"] is False
-        assert output["params"]["coordinatesApplied"] is False
+        assert output["chart"] == {} and output["astronomy"] == {}
+        assert output["params"]["calculation_mode"] == "calendar_with_clock"
+        assert output["params"]["birth_time_imputed"] is False
+        assert output["params"]["coordinates_applied"] is False
 
 
 @pytest.mark.parametrize(
@@ -194,10 +242,10 @@ def test_untimed_suzhan_keeps_date_only_mode_without_coordinates(
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     for output in outputs:
-        assert output["chart"] is output["astronomy"] is None
-        assert output["params"]["calculationMode"] == "calendar_date_only"
-        assert output["params"]["birthTimeImputed"] is False
-        assert output["params"]["coordinatesApplied"] is False
+        assert output["chart"] == {} and output["astronomy"] == {}
+        assert output["params"]["calculation_mode"] == "calendar_date_only"
+        assert output["params"]["birth_time_imputed"] is False
+        assert output["params"]["coordinates_applied"] is False
 
 
 @pytest.mark.parametrize(
@@ -401,10 +449,10 @@ def test_default_solar_term_year_preserves_requested_filter(surface_calls) -> No
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     http = response.json()
     assert business(http) == business(cli) == business(protocol.structured_content)
-    assert [term["name"] for term in http["selected_jieqi"]] == ["春分", "冬至"]
-    assert all(term["datetime_with_offset"] for term in http["selected_jieqi"])
+    assert [term["name"] for term in http["jieqi_year"]] == ["春分", "冬至"]
+    assert all(term["datetime_with_offset"] for term in http["jieqi_year"])
     assert http["warnings"] == ["未识别的节气名称：未知节气"]
-    assert "jieqi_year" not in http and "result_delivery" not in http
+    assert "selected_jieqi" not in http and "result_delivery" not in http
 
 
 def test_birth_strength_uses_one_assessment_on_every_transport(
@@ -417,7 +465,7 @@ def test_birth_strength_uses_one_assessment_on_every_transport(
             "birth_month": 5,
             "birth_day": 15,
             "birth_hour": 10,
-            "gender": "男",
+            "gender": "male",
             "use_true_solar_time": False,
         },
         monkeypatch,
@@ -425,18 +473,18 @@ def test_birth_strength_uses_one_assessment_on_every_transport(
         include=["*"],
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
-    births = [output["bazi_birth"] for output in outputs]
+    births = [business(output) for output in outputs]
     assert births[0] == births[1] == births[2]
     for birth in births:
         assert "element_distribution_adjusted" not in birth
         assert "element_relations" not in birth
         adjudication = birth["day_master"]["classical_adjudication"]
         assert adjudication["status"] == "adjudicated"
-        assert adjudication["body_strength"] == "中和"
+        assert adjudication["body_strength"] == "balanced"
         assert birth["element_seasonal_phase"] == {
-            "木": "休",
-            "火": "旺",
-            "土": "相",
-            "金": "死",
-            "水": "囚",
+            "wood": "resting",
+            "fire": "prosperous",
+            "earth": "prime",
+            "metal": "dead",
+            "water": "imprisoned",
         }

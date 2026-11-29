@@ -24,31 +24,55 @@ The techniques:
 
 Builders receive method-specific inputs and return plain dict payloads.
 Envelope assembly and snapshot rendering live in the service layer, mirroring
-western_timing_tools — this module stays computation-only.
+western_timing — this module stays computation-only.
 """
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import math
+from bisect import bisect_left, bisect_right
+from contextlib import ExitStack
+from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from typing import Any
 
+from fatebridge.core import astro_models, ephemeris_runtime
+from fatebridge.core.astro import earth_attitude as earth_attitude_mod
+from fatebridge.core.astro import runtime, terrestrial_observer
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import ELEMENT_BY_SIGN, SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.clock_observation import observer
+from fatebridge.core.astro.earth_attitude import earth_attitude as _ORIG_EARTH_ATTITUDE
+from fatebridge.core.astro.earth_attitude import house_earth_attitude_params
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
-from fatebridge.core.astro.geometry import Angle, angle_fraction, longitude_float
-from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.geometry import (
+    Angle,
+    angle_fraction,
+    longitude_float,
+    native_lahiri_ayanamsha,
+    normalize_angle,
+)
+from fatebridge.core.astro.house_axes import canonical_house_geometry
+from fatebridge.core.astro.iers_ut1 import active_ut1
+from fatebridge.core.astro.native_chart import NativeSubject, build_native_subject
 from fatebridge.core.astro.physical_sources import (
     PhysicalEphemerisTrace,
     PhysicalSourceCohort,
 )
+from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
+from fatebridge.core.astro.terrestrial_observer import house_site as _ORIG_HOUSE_SITE
 from fatebridge.core.astro.time_scales import (
+    SECONDARY_PROGRESSION_YEAR_KEY,
     ephemeris_time,
     secondary_progression_clock_options,
+    utc_clock,
     utc_point_from_tt,
 )
+from fatebridge.core.astro.tt_epoch import TTInstant
+from fatebridge.core.astro.ut1_epoch import UT1Instant
 from fatebridge.core.astro.western_points import (
+    ASPECT_DEGREES,
     TIMING_POINT_NAMES,
     collect_aspect_hits,
     longitude_to_point_dict,
@@ -58,9 +82,110 @@ from fatebridge.core.astro.western_points import (
     sign_label,
     source_arc_positions,
 )
+from fatebridge.core.ephemeris_runtime import (
+    EPHEMERIS_LOCK,
+    _ensure_thread_ephemeris_path,
+)
+from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path
+from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.lunar_phase_events import phase_crossings_tt
-from fatebridge.utils.civil_time import nominal_calendar_bracket
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.utils.civil_time import (
+    UTCCalendar,
+    ZonedCalendar,
+    nominal_calendar_bracket,
+    utc_calendar,
+)
+from fatebridge.utils.timezones import parse_timezone_name
+
+TROPICAL_YEAR_DAYS = 365.2425
+
+
+def _as_utc(moment: datetime) -> datetime:
+    return (
+        moment.replace(tzinfo=timezone.utc)
+        if moment.tzinfo is None
+        else moment.astimezone(timezone.utc)
+    )
+
+
+def _age_date_str(
+    birth_datetime: datetime,
+    age_years: float,
+    *,
+    year_days: float = TROPICAL_YEAR_DAYS,
+) -> str:
+    return (birth_datetime + timedelta(days=float(age_years) * year_days)).strftime(
+        "%Y-%m-%d"
+    )
+
+
+def _resolve_age_cap(
+    max_age_years: float,
+    birth_datetime: datetime | None,
+    window_start: str | None,
+    window_end: str | None,
+    *,
+    year_days: float = TROPICAL_YEAR_DAYS,
+) -> tuple[float, bool]:
+    if birth_datetime is None:
+        return float(max_age_years), False
+    birth_utc = _as_utc(birth_datetime)
+    if window_end is not None:
+        we_utc = parse_window_bound(window_end, is_end=True)
+        if we_utc < birth_utc:
+            return 0.0, True
+        win_end_age = (we_utc - birth_utc).total_seconds() / (86400.0 * year_days)
+        return min(200.0, max(float(max_age_years), win_end_age + 0.5)), False
+    if window_start is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        ws_age = max(0.0, (ws_utc - birth_utc).total_seconds() / (86400.0 * year_days))
+        return min(200.0, max(float(max_age_years), ws_age + 15.0)), False
+    return float(max_age_years), False
+
+
+def _resolve_window_utc_bounds(
+    birth_info: AstroBirthInfo,
+    window_start: str | None,
+    window_end: str | None,
+) -> tuple[datetime, datetime] | None:
+    if window_start is not None and window_end is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = parse_window_bound(window_end, is_end=True)
+    elif window_start is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = ws_utc + timedelta(days=5 * 365)
+    else:
+        assert window_end is not None
+        we_utc = parse_window_bound(window_end, is_end=True)
+        ws_utc = we_utc - timedelta(days=5 * 365)
+    birth_dt = birth_info.utc_calendar.as_datetime() or _as_utc(
+        birth_info.local_datetime
+    )
+    if we_utc < birth_dt:
+        return None
+    if ws_utc < birth_dt:
+        ws_utc = birth_dt
+    return ws_utc, we_utc
+
+
+def _progressed_utc_at(
+    birth_info: AstroBirthInfo, analysis_datetime: datetime
+) -> UTCCalendar:
+    birth_utc = birth_info.utc_calendar
+    delta = utc_calendar(analysis_datetime).elapsed_since(birth_utc)
+    elapsed_microseconds = (
+        delta.days * 86400 + delta.seconds
+    ) * 1_000_000 + delta.microseconds
+    return birth_utc.shifted(
+        timedelta(
+            microseconds=round(
+                Fraction(elapsed_microseconds) / SECONDARY_PROGRESSION_YEAR_KEY
+            )
+        )
+    )
+
 
 # Fixed classical tables.
 
@@ -421,13 +546,28 @@ def build_lunation_phase_payload(
     natal_subject: NativeSubject,
     *,
     max_age_years: float,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Solve actual postbirth Sun–Moon crossings, then map raw UTC nominal days
     since birth to symbolic years. No universal synodic rate or cycle is used.
     """
+    is_windowed = window_start is not None or window_end is not None
+    birth_utc_dt = birth_info.utc_calendar.as_datetime() or _as_utc(
+        birth_info.local_datetime
+    )
+    effective_max_age, pre_birth_window = _resolve_age_cap(
+        max_age_years,
+        birth_utc_dt,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+    )
+    if is_windowed and window_end is not None and not pre_birth_window:
+        effective_max_age = min(200.0, effective_max_age + 0.5)
+
     birth_day = birth_info.utc_calendar.julian_day_exact()
-    max_age = Fraction(max_age_years)
+    max_age = Fraction(effective_max_age)
     # This is only a search enclosure. Membership below uses the original
     # exact nominal cap, never this calendar rounding or a formatting cap.
     cap_calendar = nominal_calendar_bracket(birth_day + max_age)[1]
@@ -520,9 +660,19 @@ def build_lunation_phase_payload(
     natal_elongation = phase_at(natal_subject.tt.as_float())
     natal_key, natal_label = _phase_for_elongation(natal_elongation)
     timeline: list[dict[str, Any]] = []
-    if use_fast_lunation:
-        with _EPHEM_LOCK:
-            _ensure_ephem_path()
+    if not pre_birth_window:
+        if use_fast_lunation:
+            with _EPHEM_LOCK:
+                _ensure_ephem_path()
+                crossings = phase_crossings_tt(
+                    natal_subject.tt,
+                    cap_tt,
+                    phase_at,
+                    step_degrees=45,
+                    include_end=True,
+                    phase_float_at=phase_float_at,
+                )
+        else:
             crossings = phase_crossings_tt(
                 natal_subject.tt,
                 cap_tt,
@@ -531,39 +681,36 @@ def build_lunation_phase_payload(
                 include_end=True,
                 phase_float_at=phase_float_at,
             )
-    else:
-        crossings = phase_crossings_tt(
-            natal_subject.tt,
-            cap_tt,
-            phase_at,
-            step_degrees=45,
-            include_end=True,
-            phase_float_at=phase_float_at,
-        )
-    for crossing in crossings:
-        civil = utc_point_from_tt(crossing.tt)
-        age = civil.day - birth_day
-        if not 0 < age <= max_age:
-            continue
-        key, label, _start_degree = LUNAR_PHASES[crossing.target_elongation // 45]
-        timeline.append(
-            {
-                "phase": key,
-                "phase_label": label,
-                "ingress_age_years": float(round(age, 3)),
-                "elongation_degree": float(crossing.target_elongation),
-                "progressed_julian_day_tt": crossing.tt.as_float(),
-                "progressed_utc_point": civil.to_record(),
-                "progressed_datetime_utc": civil.as_calendar().isoformat(),
-                "source_root_bracket_tt": [
-                    crossing.lower_tt.as_float(),
-                    crossing.upper_tt.as_float(),
-                ],
-                "residual_degrees": float(crossing.residual),
-            }
-        )
+        for crossing in crossings:
+            civil = utc_point_from_tt(crossing.tt)
+            age = civil.day - birth_day
+            if not 0 < age <= max_age:
+                continue
+            event_date = _age_date_str(birth_info.local_datetime, float(age))
+            if is_windowed and not overlaps_window(
+                event_date, event_date, window_start, window_end
+            ):
+                continue
+            key, label, _start_degree = LUNAR_PHASES[crossing.target_elongation // 45]
+            timeline.append(
+                {
+                    "phase": key,
+                    "phase_label": label,
+                    "ingress_age_years": float(round(age, 3)),
+                    "event_date": event_date,
+                    "elongation_degree": float(crossing.target_elongation),
+                    "progressed_julian_day_tt": crossing.tt.as_float(),
+                    "progressed_utc_point": civil.to_record(),
+                    "progressed_datetime_utc": civil.as_calendar().isoformat(),
+                    "source_root_bracket_tt": [
+                        crossing.lower_tt.as_float(),
+                        crossing.upper_tt.as_float(),
+                    ],
+                    "residual_degrees": float(crossing.residual),
+                }
+            )
 
-    return {
+    payload: dict[str, Any] = {
         "system": "progressed_lunation_phase",
         "system_label": "次限月相推运",
         "method_id": "fatebridge_secondary_ephemeris_lunation_v1",
@@ -584,6 +731,11 @@ def build_lunation_phase_payload(
         "phase_ingresses": timeline,
         "phase_ingress_count": len(timeline),
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 5. 界推运 / 分配法 (distributions through the Egyptian bounds).
@@ -624,6 +776,9 @@ def build_distributions_payload(
     *,
     time_key: str,
     max_age_years: float,
+    birth_datetime: datetime | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Direct the Ascendant through the Egyptian bounds at the chosen time_key
@@ -631,11 +786,12 @@ def build_distributions_payload(
     distributor is that bound's lord; natal bodies the directed Ascendant
     conjoins inside a period are recorded as participants (partners).
     """
+    is_windowed = window_start is not None or window_end is not None
     rate = DISTRIBUTION_TIME_KEY_RATES.get(time_key, 1.0)
     asc_point = natal_reference.get("ascendant", {})
     asc_raw = asc_point.get("absolute_degree")
     if asc_raw is None or not is_ascendant_resolved(natal_reference):
-        return {
+        payload: dict[str, Any] = {
             "system": "distributions_through_bounds",
             "system_label": "界推运（上升历经埃及界限）",
             "status": "underdetermined_ascendant",
@@ -649,35 +805,45 @@ def build_distributions_payload(
             "max_age_years": max_age_years,
             "periods": [],
         }
+        if window_start is not None:
+            payload["window_start"] = window_start
+        if window_end is not None:
+            payload["window_end"] = window_end
+        return payload
 
+    effective_max_age, pre_birth = _resolve_age_cap(
+        max_age_years,
+        birth_datetime,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+    )
     asc_longitude = float(asc_raw)
-    span_degrees = max_age_years * rate
-    longitudes = _natal_longitudes(natal_reference)
-
     periods: list[dict[str, Any]] = []
-    for segment in _bound_segments_from(asc_longitude, span_degrees):
-        bound = segment["bound"]
-        start_age = segment["enter_arc"] / rate
-        end_age = segment["exit_arc"] / rate
+    if not pre_birth:
+        span_degrees = effective_max_age * rate
+        longitudes = _natal_longitudes(natal_reference)
+        for segment in _bound_segments_from(asc_longitude, span_degrees):
+            bound = segment["bound"]
+            start_age = segment["enter_arc"] / rate
+            end_age = segment["exit_arc"] / rate
 
-        participants: list[dict[str, Any]] = []
-        for point_name, natal_lon in longitudes.items():
-            if point_name in ("Ascendant", "Medium_Coeli"):
-                continue
-            # Arc from the Ascendant to this body, measured forward.
-            contact_arc = (Fraction(natal_lon) - Fraction(asc_longitude)) % 360
-            if segment["enter_arc"] <= contact_arc < segment["exit_arc"]:
-                participants.append(
-                    {
-                        "planet": point_name,
-                        "planet_label": planet_label(point_name),
-                        "contact_age_years": round(contact_arc / rate, 3),
-                    }
-                )
-        participants.sort(key=lambda item: item["contact_age_years"])
+            participants: list[dict[str, Any]] = []
+            for point_name, natal_lon in longitudes.items():
+                if point_name in ("Ascendant", "Medium_Coeli"):
+                    continue
+                # Arc from the Ascendant to this body, measured forward.
+                contact_arc = (Fraction(natal_lon) - Fraction(asc_longitude)) % 360
+                if segment["enter_arc"] <= contact_arc < segment["exit_arc"]:
+                    participants.append(
+                        {
+                            "planet": point_name,
+                            "planet_label": planet_label(point_name),
+                            "contact_age_years": round(contact_arc / rate, 3),
+                        }
+                    )
+            participants.sort(key=lambda item: item["contact_age_years"])
 
-        periods.append(
-            {
+            period_row: dict[str, Any] = {
                 "distributor": bound["bound_lord"],
                 "distributor_label": bound["bound_lord_label"],
                 "sign": segment["sign"],
@@ -688,9 +854,21 @@ def build_distributions_payload(
                 "end_age_years": round(end_age, 3),
                 "participants": participants,
             }
-        )
+            if birth_datetime is not None:
+                period_row["start_date"] = _age_date_str(
+                    birth_datetime, float(start_age)
+                )
+                period_row["end_date"] = _age_date_str(birth_datetime, float(end_age))
+                if is_windowed and not overlaps_window(
+                    period_row["start_date"],
+                    period_row["end_date"],
+                    window_start,
+                    window_end,
+                ):
+                    continue
+            periods.append(period_row)
 
-    return {
+    payload = {
         "system": "distributions_through_bounds",
         "system_label": "界推运（上升历经埃及界限）",
         "direction_model": "zodiacal",
@@ -701,6 +879,11 @@ def build_distributions_payload(
         "max_age_years": max_age_years,
         "periods": periods,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 6. Balbillus 129年系统 (旺距削减主限).
@@ -781,6 +964,9 @@ def build_balbillus_payload(
     start_planet: str = "Sun",
     mode: str = "nearest",
     max_age_years: float = 120.0,
+    birth_datetime: datetime | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Build the selected Balbillus time-lord reading. Reduce each small year by
@@ -791,6 +977,14 @@ def build_balbillus_payload(
         mode = "nearest"
     if start_planet not in BALBILLUS_SMALL_YEARS:
         start_planet = "Sun"
+
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_age, pre_birth = _resolve_age_cap(
+        max_age_years,
+        birth_datetime,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+    )
 
     longitudes: dict[str, float | None] = {
         p: (
@@ -805,7 +999,7 @@ def build_balbillus_payload(
     periods: list[dict[str, Any]] = []
     cursor = 0.0
     guard = 0
-    while cursor < max_age_years and guard < 200:
+    while not pre_birth and cursor < effective_max_age and guard < 200:
         planet = order[guard % len(order)]
         duration = _balbillus_period_years(planet, longitudes[planet], mode)
         if duration <= 0:
@@ -819,28 +1013,51 @@ def build_balbillus_payload(
         sub_cursor = cursor
         for sub_planet in sub_order:
             sub_duration = duration * BALBILLUS_SMALL_YEARS[sub_planet] / 129.0
-            sub_periods.append(
-                {
-                    "planet": sub_planet,
-                    "planet_label": planet_label(sub_planet),
-                    "start_age_years": round(sub_cursor, 4),
-                    "duration_years": round(sub_duration, 4),
-                }
-            )
-            sub_cursor += sub_duration
-        periods.append(
-            {
-                "planet": planet,
-                "planet_label": planet_label(planet),
-                "start_age_years": round(cursor, 4),
-                "duration_years": round(duration, 4),
-                "sub_periods": sub_periods,
+            sub_row: dict[str, Any] = {
+                "planet": sub_planet,
+                "planet_label": planet_label(sub_planet),
+                "start_age_years": round(sub_cursor, 4),
+                "duration_years": round(sub_duration, 4),
             }
-        )
+            if birth_datetime is not None:
+                sub_row["start_date"] = _age_date_str(birth_datetime, sub_cursor)
+                sub_row["end_date"] = _age_date_str(
+                    birth_datetime, sub_cursor + sub_duration
+                )
+            if not (
+                is_windowed
+                and birth_datetime is not None
+                and not overlaps_window(
+                    sub_row["start_date"], sub_row["end_date"], window_start, window_end
+                )
+            ):
+                sub_periods.append(sub_row)
+            sub_cursor += sub_duration
+        period_row: dict[str, Any] = {
+            "planet": planet,
+            "planet_label": planet_label(planet),
+            "start_age_years": round(cursor, 4),
+            "duration_years": round(duration, 4),
+            "sub_periods": sub_periods,
+        }
+        if birth_datetime is not None:
+            period_row["start_date"] = _age_date_str(birth_datetime, cursor)
+            period_row["end_date"] = _age_date_str(birth_datetime, parent_end)
+        if not (
+            is_windowed
+            and birth_datetime is not None
+            and not overlaps_window(
+                period_row["start_date"],
+                period_row["end_date"],
+                window_start,
+                window_end,
+            )
+        ):
+            periods.append(period_row)
         cursor = parent_end
         guard += 1
 
-    return {
+    payload: dict[str, Any] = {
         "system": "balbillus_129",
         "system_label": "Balbillus 129年系统（旺距削减主限）",
         "start_planet": start_planet,
@@ -870,6 +1087,11 @@ def build_balbillus_payload(
         "zodiacal_order": order,
         "periods": periods,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 7. 数字相位推运 (120年关键点 / keypoints).
@@ -904,6 +1126,9 @@ def build_keypoints_payload(
     *,
     release_mode: str = "soul",
     max_age_years: int = 120,
+    birth_datetime: datetime | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Build the 120-year keypoints timeline. Each planet carries a position-number
@@ -914,6 +1139,7 @@ def build_keypoints_payload(
     if release_mode not in KEYPOINTS_RELEASE_MODES:
         release_mode = "soul"
     max_age = max(1, min(120, int(max_age_years)))
+    is_windowed = window_start is not None or window_end is not None
 
     release_key = "ascendant" if release_mode == "body" else "moon"
     release_point = natal_reference.get(release_key, {})
@@ -921,7 +1147,7 @@ def build_keypoints_payload(
     if release_mode == "body" and (
         release_longitude is None or not is_ascendant_resolved(natal_reference)
     ):
-        return {
+        err_payload: dict[str, Any] = {
             "system": "keypoints_120",
             "system_label": "数字相位推运（120年关键点）",
             "status": "underdetermined_ascendant",
@@ -934,8 +1160,13 @@ def build_keypoints_payload(
             "activations": [],
             "activation_count": 0,
         }
+        if window_start is not None:
+            err_payload["window_start"] = window_start
+        if window_end is not None:
+            err_payload["window_end"] = window_end
+        return err_payload
     if release_longitude is None:
-        return {
+        unavail_payload: dict[str, Any] = {
             "system": "keypoints_120",
             "system_label": "数字相位推运（120年关键点）",
             "status": "unavailable",
@@ -947,6 +1178,11 @@ def build_keypoints_payload(
             "activations": [],
             "activation_count": 0,
         }
+        if window_start is not None:
+            unavail_payload["window_start"] = window_start
+        if window_end is not None:
+            unavail_payload["window_end"] = window_end
+        return unavail_payload
 
     release_sign = int(_wrap360(float(release_longitude)) // 30)
     positions: list[dict[str, Any]] = []
@@ -983,35 +1219,40 @@ def build_keypoints_payload(
         ]
         if not position_active and not period_active:
             continue
-        activations.append(
-            {
-                "age": age,
-                "house": ((age - 1) % 12) + 1,
-                "factors": _factor_pairs(age),
-                "position_active": position_active,
-                "period_active": period_active,
-            }
-        )
+        row: dict[str, Any] = {
+            "age": age,
+            "house": ((age - 1) % 12) + 1,
+            "factors": _factor_pairs(age),
+            "position_active": position_active,
+            "period_active": period_active,
+        }
+        if birth_datetime is not None:
+            row["date"] = _age_date_str(birth_datetime, float(age))
+            if is_windowed and not overlaps_window(
+                row["date"], row["date"], window_start, window_end
+            ):
+                continue
+        activations.append(row)
 
-    return {
+    total_activations = len(activations)
+    selected_activations = activations[:35] if is_windowed else activations
+    payload: dict[str, Any] = {
         "system": "keypoints_120",
         "system_label": "数字相位推运（120年关键点）",
         "release_mode": release_mode,
         "release_mode_label": KEYPOINTS_RELEASE_MODES[release_mode],
         "release_sign_index": release_sign,
         "positions": positions,
-        "activations": activations,
-        "activation_count": len(activations),
+        "activations": selected_activations,
+        "activation_count": len(selected_activations),
     }
-
-
-# 8. 129年系统 (yearsystem129).
-# Shares Balbillus' seven "small years" (Σ = 129) but, unlike Balbillus, each
-# planet rules its FULL small-year — there is no exaltation-distance reduction.
-# The period order reuses Balbillus' verified zodiacal sequence (planets by natal
-# longitude, rotated to a start planet). Horosa computes this in its closed
-# backend with an ordering convention we cannot cross-check, so the sequence is
-# labelled ``sequence_model="zodiacal"`` rather than claimed as bit-parity.
+    if is_windowed:
+        payload["activations_total_count"] = total_activations
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 def build_yearsystem129_payload(
@@ -1019,6 +1260,9 @@ def build_yearsystem129_payload(
     *,
     start_planet: str = "Sun",
     max_age_years: float = 129.0,
+    birth_datetime: datetime | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     Build the 129-year system: seven planets each rule their full small-year, in
@@ -1026,6 +1270,13 @@ def build_yearsystem129_payload(
     """
     if start_planet not in BALBILLUS_SMALL_YEARS:
         start_planet = "Sun"
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_age, pre_birth = _resolve_age_cap(
+        max_age_years,
+        birth_datetime,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+    )
     longitudes: dict[str, float | None] = {
         p: (
             float(natal_reference[p.lower()]["absolute_degree"])
@@ -1039,22 +1290,34 @@ def build_yearsystem129_payload(
     periods: list[dict[str, Any]] = []
     cursor = 0.0
     guard = 0
-    while cursor < max_age_years and guard < 200:
+    while not pre_birth and cursor < effective_max_age and guard < 200:
         planet = order[guard % len(order)]
         duration = float(BALBILLUS_SMALL_YEARS[planet])
-        periods.append(
-            {
-                "planet": planet,
-                "planet_label": planet_label(planet),
-                "small_year": BALBILLUS_SMALL_YEARS[planet],
-                "start_age_years": round(cursor, 4),
-                "duration_years": duration,
-            }
-        )
+        period_row: dict[str, Any] = {
+            "planet": planet,
+            "planet_label": planet_label(planet),
+            "small_year": BALBILLUS_SMALL_YEARS[planet],
+            "start_age_years": round(cursor, 4),
+            "duration_years": duration,
+        }
+        if birth_datetime is not None:
+            period_row["start_date"] = _age_date_str(birth_datetime, cursor)
+            period_row["end_date"] = _age_date_str(birth_datetime, cursor + duration)
+        if not (
+            is_windowed
+            and birth_datetime is not None
+            and not overlaps_window(
+                period_row["start_date"],
+                period_row["end_date"],
+                window_start,
+                window_end,
+            )
+        ):
+            periods.append(period_row)
         cursor += duration
         guard += 1
 
-    return {
+    payload: dict[str, Any] = {
         "system": "yearsystem129",
         "system_label": "129年系统（七星小年轮值）",
         "sequence_model": "zodiacal",
@@ -1066,6 +1329,11 @@ def build_yearsystem129_payload(
         "zodiacal_order": order,
         "periods": periods,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 9. 行星弧方向 (planetaryarc).
@@ -1137,6 +1405,8 @@ def build_persian_directed_payload(
     birth_datetime: datetime | None = None,
     max_age_years: float = 90.0,
     limit: int | None = 120,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     波斯向运 / Persian Directed (symbolic 1°/year).
@@ -1151,50 +1421,77 @@ def build_persian_directed_payload(
     does NOT include 星阙's enriched bodies (asteroids / midpoints / Arabic lots / 四余),
     so the table is a clean subset of 星阙's, not a row-for-row match on a live chart.
     """
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_age, pre_birth = _resolve_age_cap(
+        max_age_years,
+        birth_datetime,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+        year_days=PERSIAN_TROPICAL_YEAR_DAYS,
+    )
+
     by_id = {name: Fraction(lon) % 360 for name, lon in natal_longitudes.items()}
     targets = list(by_id.items())
     for index, cusp in enumerate(house_cusps):
         targets.append((f"{index + 1}宫头", Fraction(cusp) % 360))
 
-    hits = []
-    for promittor in PERSIAN_MOVERS:
-        mover_lon = by_id.get(promittor)
-        if mover_lon is None:
-            continue
-        for target_id, target_lon in targets:
-            if target_id == promittor:
+    hits: list[tuple[Fraction, dict[str, Any]]] = []
+    if not pre_birth:
+        for promittor in PERSIAN_MOVERS:
+            mover_lon = by_id.get(promittor)
+            if mover_lon is None:
                 continue
-            for aspect in PERSIAN_ASPECTS:
-                for sign in (1, -1):
-                    if aspect in (0, 180) and sign == -1:
-                        continue
-                    contact = (target_lon + sign * aspect) % 360
-                    arc = (contact - mover_lon) % 360
-                    age = arc / Fraction(PERSIAN_RATE_DEG_PER_YEAR)
-                    if not 0 < age <= max_age_years:
-                        continue
-                    date = ""
-                    if birth_datetime is not None:
-                        date = (
-                            birth_datetime
-                            + timedelta(days=float(age) * PERSIAN_TROPICAL_YEAR_DAYS)
-                        ).strftime("%Y-%m-%d")
-                    hits.append(
-                        (
-                            age,
-                            {
-                                "age": round(float(age) * 100) / 100,
-                                "promittor": promittor,
-                                "promittor_label": planet_label(promittor),
-                                "aspect": aspect,
-                                "significator": target_id,
-                                "date": date,
-                            },
+            for target_id, target_lon in targets:
+                if target_id == promittor:
+                    continue
+                for aspect in PERSIAN_ASPECTS:
+                    for sign in (1, -1):
+                        if aspect in (0, 180) and sign == -1:
+                            continue
+                        contact = (target_lon + sign * aspect) % 360
+                        arc = (contact - mover_lon) % 360
+                        age = arc / Fraction(PERSIAN_RATE_DEG_PER_YEAR)
+                        if not 0 < age <= effective_max_age:
+                            continue
+                        date = ""
+                        if birth_datetime is not None:
+                            date = (
+                                birth_datetime
+                                + timedelta(
+                                    days=float(age) * PERSIAN_TROPICAL_YEAR_DAYS
+                                )
+                            ).strftime("%Y-%m-%d")
+                        hits.append(
+                            (
+                                age,
+                                {
+                                    "age": round(float(age) * 100) / 100,
+                                    "promittor": promittor,
+                                    "promittor_label": planet_label(promittor),
+                                    "aspect": aspect,
+                                    "significator": target_id,
+                                    "date": date,
+                                },
+                            )
                         )
-                    )
     hits.sort(key=lambda hit: hit[0])
-    selected = [row for _, row in (hits[:limit] if limit is not None else hits)]
-    return {
+    if is_windowed and birth_datetime is not None:
+        hits = [
+            (age, row)
+            for age, row in hits
+            if row["date"]
+            and overlaps_window(row["date"], row["date"], window_start, window_end)
+        ]
+    effective_limit = (
+        min(limit, 80)
+        if (is_windowed and limit is not None)
+        else (80 if is_windowed else limit)
+    )
+    selected = [
+        row
+        for _, row in (hits[:effective_limit] if effective_limit is not None else hits)
+    ]
+    payload: dict[str, Any] = {
         "system": "persian_directed",
         "system_label": "波斯向运",
         "rate_deg_per_year": PERSIAN_RATE_DEG_PER_YEAR,
@@ -1203,6 +1500,11 @@ def build_persian_directed_payload(
         "hits_total_count": len(hits),
         "hits": selected,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 11. 年龄推进点 (Age Point / Huber).
@@ -1237,6 +1539,9 @@ def build_age_point_payload(
     koch_cusps: list[float],
     *,
     max_age_years: float = 72.0,
+    birth_datetime: datetime | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     年龄推进点 / Age Point (Huber).
@@ -1253,41 +1558,50 @@ def build_age_point_payload(
     age at which the point conjoins each natal body; points is the per-year
     timeline (position + house), tagged with any conjunction landing that year.
     """
+    is_windowed = window_start is not None or window_end is not None
+    effective_max_age, pre_birth = _resolve_age_cap(
+        max_age_years,
+        birth_datetime,
+        window_start if is_windowed else None,
+        window_end if is_windowed else None,
+    )
+
     cusps = koch_cusps
     years_per_house = Fraction(AGE_POINT_YEARS_PER_HOUSE)
     cycle_years = Fraction(AGE_POINT_CYCLE_YEARS)
 
     # Exact conjunction ages: where the swept point crosses each natal longitude.
     contacts: list[tuple[Fraction, str, float]] = []
-    for body, longitude in natal_longitudes.items():
-        house_index, fraction = _house_containing(longitude, cusps)
-        base_age = (house_index + fraction) * years_per_house
-        cycle = 0
-        while base_age + cycle * cycle_years <= max_age_years:
-            contact_age = base_age + cycle * cycle_years
-            if contact_age > 0:
-                contacts.append((contact_age, body, round(longitude % 360.0, 4)))
-            cycle += 1
-    contacts.sort(key=lambda contact: contact[0])
+    if not pre_birth:
+        for body, longitude in natal_longitudes.items():
+            house_index, fraction = _house_containing(longitude, cusps)
+            base_age = (house_index + fraction) * years_per_house
+            cycle = 0
+            while base_age + cycle * cycle_years <= effective_max_age:
+                contact_age = base_age + cycle * cycle_years
+                if contact_age > 0:
+                    contacts.append((contact_age, body, round(longitude % 360.0, 4)))
+                cycle += 1
+        contacts.sort(key=lambda contact: contact[0])
 
     # Per-year timeline: position + house, tagged with a conjunction landing that year.
     points: list[dict[str, Any]] = []
-    for age in range(int(max_age_years) + 1):
-        cycle_pos = age % AGE_POINT_CYCLE_YEARS
-        house_index = int(cycle_pos // AGE_POINT_YEARS_PER_HOUSE)
-        within = (Fraction(age) % cycle_years - house_index * years_per_house) / (
-            years_per_house
-        )
-        start = Fraction(cusps[house_index]) % 360
-        arc = (Fraction(cusps[(house_index + 1) % 12]) - start) % 360
-        longitude = longitude_float((start + within * arc) % 360)
-        point = longitude_to_point_dict("AgePoint", longitude)
-        aspect_to = next(
-            (body for exact_age, body, _ in contacts if round(exact_age) == age),
-            None,
-        )
-        points.append(
-            {
+    if not pre_birth:
+        for age in range(int(effective_max_age) + 1):
+            cycle_pos = age % AGE_POINT_CYCLE_YEARS
+            house_index = int(cycle_pos // AGE_POINT_YEARS_PER_HOUSE)
+            within = (
+                Fraction(age) % cycle_years - house_index * years_per_house
+            ) / years_per_house
+            start = Fraction(cusps[house_index]) % 360
+            arc = (Fraction(cusps[(house_index + 1) % 12]) - start) % 360
+            longitude = longitude_float((start + within * arc) % 360)
+            point = longitude_to_point_dict("AgePoint", longitude)
+            aspect_to = next(
+                (body for exact_age, body, _ in contacts if round(exact_age) == age),
+                None,
+            )
+            point_row: dict[str, Any] = {
                 "age": age,
                 "longitude": point["absolute_degree"],
                 "sign": point["sign"],
@@ -1297,26 +1611,47 @@ def build_age_point_payload(
                 "aspect_to": aspect_to,
                 "aspect_to_label": planet_label(aspect_to) if aspect_to else None,
             }
-        )
+            if birth_datetime is not None:
+                point_row["date"] = _age_date_str(birth_datetime, float(age))
+                if is_windowed and not overlaps_window(
+                    point_row["date"], point_row["date"], window_start, window_end
+                ):
+                    continue
+            points.append(point_row)
+    if is_windowed and len(points) > 50:
+        points = points[:50]
 
-    return {
+    formatted_contacts: list[dict[str, Any]] = []
+    for contact_age, body, longitude in contacts:
+        contact_row: dict[str, Any] = {
+            "age": round(float(contact_age), 2),
+            "body": body,
+            "body_label": planet_label(body),
+            "longitude": longitude,
+        }
+        if birth_datetime is not None:
+            contact_row["date"] = _age_date_str(birth_datetime, float(contact_age))
+            if is_windowed and not overlaps_window(
+                contact_row["date"], contact_row["date"], window_start, window_end
+            ):
+                continue
+        formatted_contacts.append(contact_row)
+
+    payload: dict[str, Any] = {
         "system": "age_point",
         "system_label": "年龄推进点",
         "years_per_house": AGE_POINT_YEARS_PER_HOUSE,
         "cycle_years": AGE_POINT_CYCLE_YEARS,
         "max_age_years": max_age_years,
-        "contacts": [
-            {
-                "age": round(float(age), 2),
-                "body": body,
-                "body_label": planet_label(body),
-                "longitude": longitude,
-            }
-            for age, body, longitude in contacts
-        ],
+        "contacts": formatted_contacts,
         "points": points,
         "point_count": len(points),
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
+    return payload
 
 
 # 12. 恒星推运 (Vedic sidereal secondary progression).
@@ -1371,6 +1706,7 @@ def build_jaynes_declination_payload(
     natal_declinations: dict[str, float],
     *,
     orb: float = 1.0,
+    max_hits: int | None = None,
 ) -> dict[str, Any]:
     """
     赤纬推运 / Charles Jayne declination progression.
@@ -1408,12 +1744,578 @@ def build_jaynes_declination_payload(
     parallels.sort(key=lambda item: item["orb"])
     for parallel in parallels:
         parallel["orb"] = round(float(parallel["orb"]), 4)
+    parallels_total_count = len(parallels)
+    selected_parallels = parallels[:max_hits] if max_hits is not None else parallels
     return {
         "system": "jaynes_declination",
         "system_label": "赤纬推运",
         "orb": orb,
-        "parallels": parallels,
+        "parallels": selected_parallels,
+        "parallels_total_count": parallels_total_count,
     }
+
+
+def _can_use_fast_swe_angles(latitude: float) -> bool:
+    return (
+        abs(latitude) <= 66.4
+        and runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
+        and ephemeris_runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
+        and astro_models.earth_attitude is _ORIG_EARTH_ATTITUDE
+        and earth_attitude_mod.earth_attitude is _ORIG_EARTH_ATTITUDE
+        and astro_models.house_site is _ORIG_HOUSE_SITE
+        and terrestrial_observer.house_site is _ORIG_HOUSE_SITE
+        and configured_jpl_file() is None
+        and active_ut1.get() is None
+        and observer.get() is None
+        and runtime.swe is not None
+    )
+
+
+def _fast_swe_angle_longitude_locked(
+    prog_utc: UTCCalendar,
+    *,
+    body: str,
+    latitude: float,
+    longitude: float,
+    zodiac_type: str,
+) -> float:
+    swe = runtime.swe
+    assert swe is not None
+    clk = utc_clock(prog_utc)
+    ut1_inst: UT1Instant
+    tt_inst: TTInstant
+    if clk.tt is not None:
+        tt_inst = clk.tt
+        tt_f = tt_inst.as_float()
+        ut1 = clk.civil_jd
+        flg = swe.FLG_SWIEPH
+        for _ in range(4):
+            delta = swe.deltat_ex(ut1, flg)
+            ut1 = tt_f - delta
+        if isinstance(ut1, bool) or not math.isfinite(ut1):
+            raise ValueError("UT1 point must be finite and numeric")
+        ut1_inst = UT1Instant.from_float(float(ut1))
+    else:
+        times = ephemeris_time(prog_utc)
+        ut1_inst = times.ut1
+        if times.tt is None:
+            raise ModuleNotFoundError(
+                "Swiss Ephemeris is required for progression scan"
+            )
+        tt_inst = times.tt
+        tt_f = tt_inst.as_float()
+    house_gast, house_obliquity, house_longitude_origin = house_earth_attitude_params(
+        swe, ut1_inst, julian_day_tt=tt_inst
+    )
+    if abs(latitude) + house_obliquity >= 89.99:
+        cusps, angles = _ORIG_EPHEMERIS_CALL(
+            "houses_ex",
+            ut1_inst,
+            latitude,
+            longitude,
+            b"E",
+            _julian_day_tt=tt_inst,
+        )
+        _, angles, _ = canonical_house_geometry(
+            julian_day_ut1=ut1_inst,
+            latitude=latitude,
+            longitude=longitude,
+            house_code=b"E",
+            native_cusps=cusps,
+            native_angles=angles,
+            julian_day_tt=tt_inst,
+        )
+        lon = float(angles[0] if body == "Ascendant" else angles[1])
+    else:
+        armc = (house_gast + longitude) % 360
+        _, angle_values = swe.houses_armc(
+            armc,
+            latitude,
+            house_obliquity,
+            b"E",
+            0.0,
+        )
+        raw_angle = angle_values[0] if body == "Ascendant" else angle_values[1]
+        lon = (
+            float((Fraction(raw_angle) + Fraction(house_longitude_origin)) % 360) % 360
+        )
+    if zodiac_type == "Sidereal":
+        swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
+        flags, ayan = swe.get_ayanamsa_ex(tt_f, swe.FLG_SWIEPH)
+        if flags < 0 or not math.isfinite(ayan):
+            raise RuntimeError("Native Lahiri ayanamsha unavailable")
+        lon -= float(ayan)
+    return normalize_angle(lon)
+
+
+def _fast_swe_angle_longitude(
+    prog_utc: UTCCalendar,
+    *,
+    body: str,
+    latitude: float,
+    longitude: float,
+    zodiac_type: str,
+) -> float:
+    with EPHEMERIS_LOCK:
+        _ensure_thread_ephemeris_path()
+        return _fast_swe_angle_longitude_locked(
+            prog_utc,
+            body=body,
+            latitude=latitude,
+            longitude=longitude,
+            zodiac_type=zodiac_type,
+        )
+
+
+def _progressed_body_longitude_at(
+    birth_info: AstroBirthInfo,
+    body: str,
+    moment_utc: datetime,
+    *,
+    house_system: str,
+    zodiac_type: str,
+) -> float:
+    prog_utc = _progressed_utc_at(birth_info, moment_utc)
+    if body in PLANET_SWISSEPH_IDS:
+        jd_prog = ephemeris_time(prog_utc).jd_tt
+        if jd_prog is None:
+            raise ModuleNotFoundError(
+                "Swiss Ephemeris is required for progression scan"
+            )
+        state_res = _swisseph_planet_state(
+            body, julian_day_tt=jd_prog, include_declination=False
+        )
+        if state_res is None:
+            raise ValueError(f"Progression ephemeris failed for {body}")
+        lon = float(state_res[0]["longitude"]) % 360.0
+        if zodiac_type == "Sidereal":
+            lon = (lon - native_lahiri_ayanamsha(julian_day_tt=jd_prog)) % 360.0
+        return lon
+    if body in ("Ascendant", "Medium_Coeli"):
+        if _can_use_fast_swe_angles(birth_info.latitude):
+            return _fast_swe_angle_longitude(
+                prog_utc,
+                body=body,
+                latitude=birth_info.latitude,
+                longitude=birth_info.longitude,
+                zodiac_type=zodiac_type,
+            )
+        prog_local = ZonedCalendar(
+            prog_utc, parse_timezone_name(birth_info.timezone)
+        ).require_datetime()
+        subj = build_native_subject(
+            name=birth_info.name,
+            local_datetime=prog_local,
+            longitude=birth_info.longitude,
+            latitude=birth_info.latitude,
+            timezone_name=birth_info.timezone,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+        )
+        raw_pos = (
+            subj.ascendant.abs_pos if body == "Ascendant" else subj.medium_coeli.abs_pos
+        )
+        return float(raw_pos) % 360.0
+    raise ValueError(f"Unsupported progressed body: {body}")
+
+
+def scan_planetary_arc_events(
+    birth_info: AstroBirthInfo,
+    natal_subject: NativeSubject,
+    *,
+    natal_longitudes: dict[str, float],
+    arc_source: str,
+    window_start: str | None,
+    window_end: str | None,
+    max_hits: int | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    bounds = _resolve_window_utc_bounds(birth_info, window_start, window_end)
+    if bounds is None or arc_source not in natal_longitudes:
+        return [], 0
+    ws_utc, we_utc = bounds
+    total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
+    total_days = total_seconds / 86400.0
+    if arc_source == "Ascendant":
+        if abs(birth_info.latitude) > 63.0:
+            step_days = 1.5
+        elif abs(birth_info.latitude) > 60.0:
+            step_days = 4.0
+        else:
+            step_days = 8.0
+    elif arc_source == "Medium_Coeli":
+        step_days = 4.0 if abs(birth_info.latitude) > 60.0 else 8.0
+    elif arc_source == "Moon":
+        step_days = 30.0
+    else:
+        step_days = 60.0
+    steps = max(1, min(50_000, int(math.ceil(total_days / step_days))))
+    ts = [
+        ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
+    ]
+    natal_src_lon = natal_longitudes[arc_source]
+    house_sys = natal_subject.houses_system_identifier
+    zodiac = natal_subject.zodiac_type
+    use_fast_swe = arc_source in (
+        "Ascendant",
+        "Medium_Coeli",
+    ) and _can_use_fast_swe_angles(birth_info.latitude)
+    target_specs: list[tuple[float, str, float, str, str, str, float]] = []
+    for source_name, source_lon in natal_longitudes.items():
+        for target_name, target_lon in natal_longitudes.items():
+            for aspect_key, aspect_label_text, aspect_deg in ASPECT_DEGREES:
+                angles = (
+                    [(target_lon + aspect_deg) % 360.0]
+                    if aspect_deg in (0.0, 180.0)
+                    else [
+                        (target_lon + aspect_deg) % 360.0,
+                        (target_lon - aspect_deg) % 360.0,
+                    ]
+                )
+                for tgt in angles:
+                    target_arc = (tgt - source_lon) % 360.0
+                    target_specs.append(
+                        (
+                            target_arc,
+                            source_name,
+                            source_lon,
+                            target_name,
+                            aspect_key,
+                            aspect_label_text,
+                            tgt,
+                        )
+                    )
+    target_specs.sort(key=lambda item: item[0])
+    target_keys = [item[0] for item in target_specs]
+
+    cap = min(max_hits, 40) if max_hits is not None else 40
+    events: list[dict[str, Any]] = []
+    total = 0
+    margin = 1e-7
+    can_subdivide = arc_source == "Ascendant" and abs(birth_info.latitude) <= 66.4
+
+    with ExitStack() as stack:
+        if use_fast_swe:
+            stack.enter_context(EPHEMERIS_LOCK)
+            _ensure_thread_ephemeris_path()
+            lat = birth_info.latitude
+            lon = birth_info.longitude
+
+            def _arc_at(moment_utc: datetime) -> float:
+                return (
+                    _fast_swe_angle_longitude_locked(
+                        _progressed_utc_at(birth_info, moment_utc),
+                        body=arc_source,
+                        latitude=lat,
+                        longitude=lon,
+                        zodiac_type=zodiac,
+                    )
+                    - natal_src_lon
+                ) % 360.0
+
+        else:
+
+            def _arc_at(moment_utc: datetime) -> float:
+                return (
+                    _progressed_body_longitude_at(
+                        birth_info,
+                        arc_source,
+                        moment_utc,
+                        house_system=house_sys,
+                        zodiac_type=zodiac,
+                    )
+                    - natal_src_lon
+                ) % 360.0
+
+        arcs = [_arc_at(t) for t in ts]
+
+        def _scan_interval(
+            t0: datetime,
+            t1: datetime,
+            a0: float,
+            a1: float,
+            is_first: bool,
+            depth: int = 0,
+        ) -> None:
+            nonlocal total
+            delta = math.remainder(a1 - a0, 360.0)
+            if abs(delta) >= 45.0 and can_subdivide and depth < 4:
+                tm = t0 + (t1 - t0) / 2
+                am = _arc_at(tm)
+                _scan_interval(t0, tm, a0, am, is_first, depth + 1)
+                _scan_interval(tm, t1, am, a1, False, depth + 1)
+                return
+            if abs(delta) >= 90.0:
+                return
+            lo_arc = a0 if delta >= 0.0 else a0 + delta
+            hi_arc = a0 + delta if delta >= 0.0 else a0
+            lo_deg = (lo_arc - margin) % 360.0
+            hi_deg = (hi_arc + margin) % 360.0
+            if lo_deg <= hi_deg:
+                candidates = target_specs[
+                    bisect_left(target_keys, lo_deg) : bisect_right(target_keys, hi_deg)
+                ]
+            else:
+                candidates = (
+                    target_specs[bisect_left(target_keys, lo_deg) :]
+                    + target_specs[: bisect_right(target_keys, hi_deg)]
+                )
+            step_events: list[dict[str, Any]] = []
+            need_bisect = len(events) < cap
+            for (
+                _target_arc,
+                source_name,
+                source_lon,
+                target_name,
+                aspect_key,
+                aspect_label_text,
+                tgt,
+            ) in candidates:
+                r0 = math.remainder((source_lon + a0) - tgt, 360.0)
+                r1 = math.remainder((source_lon + a1) - tgt, 360.0)
+                if abs(r1 - r0) >= 90.0:
+                    continue
+                if not ((r0 == 0.0 and is_first) or (r0 * r1 < 0.0) or (r1 == 0.0)):
+                    continue
+                total += 1
+                if not need_bisect:
+                    continue
+                lo, hi = t0, t1
+                f_lo = r0
+                for _ in range(24):
+                    mid = lo + (hi - lo) / 2
+                    arc_m = _arc_at(mid)
+                    f_mid = math.remainder((source_lon + arc_m) - tgt, 360.0)
+                    if f_mid == 0.0:
+                        lo = hi = mid
+                        break
+                    if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
+                        lo, f_lo = mid, f_mid
+                    else:
+                        hi = mid
+                t_peak = lo + (hi - lo) / 2
+                arc_p = _arc_at(t_peak)
+                step_events.append(
+                    {
+                        "source": source_name,
+                        "source_label": planet_label(source_name),
+                        "target": target_name,
+                        "target_label": planet_label(target_name),
+                        "aspect": aspect_key,
+                        "aspect_label": aspect_label_text,
+                        "orb": 0.0,
+                        "arc_degrees": round(arc_p, 4),
+                        "peak_at": t_peak.replace(microsecond=0).strftime(
+                            "%Y-%m-%dT%H:%M:%SZ"
+                        ),
+                    }
+                )
+            if step_events:
+                step_events.sort(key=lambda item: item["peak_at"])
+                events.extend(step_events)
+
+        for i in range(steps):
+            _scan_interval(ts[i], ts[i + 1], arcs[i], arcs[i + 1], i == 0)
+    events.sort(key=lambda item: item["peak_at"])
+    return events[:cap], total
+
+
+def scan_sidereal_progression_events(
+    birth_info: AstroBirthInfo,
+    *,
+    natal_longitudes: dict[str, float],
+    window_start: str | None,
+    window_end: str | None,
+    max_hits: int | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    bounds = _resolve_window_utc_bounds(birth_info, window_start, window_end)
+    if bounds is None:
+        return [], 0
+    ws_utc, we_utc = bounds
+    total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
+    steps = min(120, max(1, int(math.ceil((total_seconds / 86400.0) / 30.0))))
+    ts = [
+        ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
+    ]
+    prog_bodies = [b for b in PERSIAN_MOVERS if b in natal_longitudes]
+    series: dict[str, list[float]] = {b: [] for b in prog_bodies}
+    for t in ts:
+        prog_utc = _progressed_utc_at(birth_info, t)
+        jd_prog = ephemeris_time(prog_utc).jd_tt
+        if jd_prog is None:
+            raise ModuleNotFoundError("Swiss Ephemeris is required for sidereal scan")
+        ayan = native_lahiri_ayanamsha(julian_day_tt=jd_prog)
+        for b in prog_bodies:
+            state_res = _swisseph_planet_state(
+                b, julian_day_tt=jd_prog, include_declination=False
+            )
+            if state_res is None:
+                raise ValueError(f"Sidereal progression ephemeris failed for {b}")
+            series[b].append((float(state_res[0]["longitude"]) - ayan) % 360.0)
+
+    def _sidereal_at(body: str, moment_utc: datetime) -> float:
+        prog_utc = _progressed_utc_at(birth_info, moment_utc)
+        jd_prog = ephemeris_time(prog_utc).jd_tt
+        assert jd_prog is not None
+        state_res = _swisseph_planet_state(
+            body, julian_day_tt=jd_prog, include_declination=False
+        )
+        assert state_res is not None
+        return (
+            float(state_res[0]["longitude"])
+            - native_lahiri_ayanamsha(julian_day_tt=jd_prog)
+        ) % 360.0
+
+    events: list[dict[str, Any]] = []
+    for source_name in prog_bodies:
+        lons = series[source_name]
+        for target_name, target_lon in natal_longitudes.items():
+            for aspect_key, aspect_label_text, aspect_deg in ASPECT_DEGREES:
+                angles = (
+                    [(target_lon + aspect_deg) % 360.0]
+                    if aspect_deg in (0.0, 180.0)
+                    else [
+                        (target_lon + aspect_deg) % 360.0,
+                        (target_lon - aspect_deg) % 360.0,
+                    ]
+                )
+                for tgt in angles:
+                    res = [math.remainder(lon - tgt, 360.0) for lon in lons]
+                    for i in range(steps):
+                        r0, r1 = res[i], res[i + 1]
+                        if abs(r1 - r0) >= 90.0:
+                            continue
+                        if (r0 == 0.0 and i == 0) or (r0 * r1 < 0.0) or (r1 == 0.0):
+                            lo, hi = ts[i], ts[i + 1]
+                            f_lo = r0
+                            for _ in range(24):
+                                mid = lo + (hi - lo) / 2
+                                lon_m = _sidereal_at(source_name, mid)
+                                f_mid = math.remainder(lon_m - tgt, 360.0)
+                                if f_mid == 0.0:
+                                    lo = hi = mid
+                                    break
+                                if (f_lo < 0.0 and f_mid < 0.0) or (
+                                    f_lo > 0.0 and f_mid > 0.0
+                                ):
+                                    lo, f_lo = mid, f_mid
+                                else:
+                                    hi = mid
+                            t_peak = lo + (hi - lo) / 2
+                            events.append(
+                                {
+                                    "source": source_name,
+                                    "source_label": planet_label(source_name),
+                                    "target": target_name,
+                                    "target_label": planet_label(target_name),
+                                    "aspect": aspect_key,
+                                    "aspect_label": aspect_label_text,
+                                    "orb": 0.0,
+                                    "peak_at": t_peak.replace(microsecond=0).strftime(
+                                        "%Y-%m-%dT%H:%M:%SZ"
+                                    ),
+                                }
+                            )
+    events.sort(key=lambda item: item["peak_at"])
+    total = len(events)
+    cap = min(max_hits, 40) if max_hits is not None else 40
+    return events[:cap], total
+
+
+def scan_declination_parallel_events(
+    birth_info: AstroBirthInfo,
+    *,
+    natal_declinations: dict[str, float],
+    bodies: list[str],
+    window_start: str | None,
+    window_end: str | None,
+    max_hits: int | None = None,
+) -> tuple[list[dict[str, Any]], int]:
+    bounds = _resolve_window_utc_bounds(birth_info, window_start, window_end)
+    if bounds is None:
+        return [], 0
+    ws_utc, we_utc = bounds
+    total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
+    steps = min(120, max(1, int(math.ceil((total_seconds / 86400.0) / 30.0))))
+    ts = [
+        ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
+    ]
+    tracked = [b for b in bodies if b in natal_declinations]
+    series: dict[str, list[float]] = {b: [] for b in tracked}
+    for t in ts:
+        prog_utc = _progressed_utc_at(birth_info, t)
+        jd_prog = ephemeris_time(prog_utc).jd_tt
+        if jd_prog is None:
+            raise ModuleNotFoundError(
+                "Swiss Ephemeris is required for declination scan"
+            )
+        for b in tracked:
+            state_res = _swisseph_planet_state(
+                b, julian_day_tt=jd_prog, include_declination=True
+            )
+            if state_res is None or state_res[0].get("declination") is None:
+                raise ValueError(f"Declination ephemeris failed for {b}")
+            series[b].append(float(state_res[0]["declination"]))
+
+    def _decl_at(body: str, moment_utc: datetime) -> float:
+        prog_utc = _progressed_utc_at(birth_info, moment_utc)
+        jd_prog = ephemeris_time(prog_utc).jd_tt
+        assert jd_prog is not None
+        state_res = _swisseph_planet_state(
+            body, julian_day_tt=jd_prog, include_declination=True
+        )
+        assert state_res is not None and state_res[0].get("declination") is not None
+        return float(state_res[0]["declination"])
+
+    events: list[dict[str, Any]] = []
+    for prog_body in tracked:
+        decls = series[prog_body]
+        for natal_body, natal_decl in natal_declinations.items():
+            checks: list[tuple[str, float]] = [("parallel", natal_decl)]
+            if natal_decl != 0.0:
+                checks.append(("contraparallel", -natal_decl))
+            for kind, target_decl in checks:
+                res = [d - target_decl for d in decls]
+                for i in range(steps):
+                    r0, r1 = res[i], res[i + 1]
+                    if (r0 == 0.0 and i == 0) or (r0 * r1 < 0.0) or (r1 == 0.0):
+                        lo, hi = ts[i], ts[i + 1]
+                        f_lo = r0
+                        for _ in range(24):
+                            mid = lo + (hi - lo) / 2
+                            f_mid = _decl_at(prog_body, mid) - target_decl
+                            if f_mid == 0.0:
+                                lo = hi = mid
+                                break
+                            if (f_lo < 0.0 and f_mid < 0.0) or (
+                                f_lo > 0.0 and f_mid > 0.0
+                            ):
+                                lo, f_lo = mid, f_mid
+                            else:
+                                hi = mid
+                        t_peak = lo + (hi - lo) / 2
+                        prog_peak = _decl_at(prog_body, t_peak)
+                        events.append(
+                            {
+                                "progressed": prog_body,
+                                "progressed_label": planet_label(prog_body),
+                                "natal": natal_body,
+                                "natal_label": planet_label(natal_body),
+                                "kind": kind,
+                                "kind_label": (
+                                    "平行" if kind == "parallel" else "反平行"
+                                ),
+                                "progressed_declination": round(prog_peak, 4),
+                                "natal_declination": round(natal_decl, 4),
+                                "orb": 0.0,
+                                "peak_at": t_peak.replace(microsecond=0).strftime(
+                                    "%Y-%m-%dT%H:%M:%SZ"
+                                ),
+                            }
+                        )
+    events.sort(key=lambda item: item["peak_at"])
+    total = len(events)
+    cap = min(max_hits, 40) if max_hits is not None else 40
+    return events[:cap], total
 
 
 __all__ = [
@@ -1430,6 +2332,9 @@ __all__ = [
     "build_age_point_payload",
     "build_vedic_progression_payload",
     "build_jaynes_declination_payload",
+    "scan_planetary_arc_events",
+    "scan_sidereal_progression_events",
+    "scan_declination_parallel_events",
     "AGE_POINT_YEARS_PER_HOUSE",
     "AGE_POINT_CYCLE_YEARS",
     "PERSIAN_MOVERS",

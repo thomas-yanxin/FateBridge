@@ -33,7 +33,7 @@ from fatebridge.services.western_lifespan import (
     calculate_triplicity_rulers,
     calculate_yearsystem129,
 )
-from fatebridge.services.western_timing_tools import calculate_timing_tool
+from fatebridge.services.western_timing import calculate_timing_tool
 from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 from tests.support.transports import AS_OF, SPECS, business
 
@@ -455,3 +455,306 @@ def test_small_year_preview_is_half_open_on_all_surfaces(
     assert periods[0]["duration_years"] == 19
     if expected_count == 2:
         assert periods[1]["start_age_years"] == 19
+
+
+def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
+    import json
+
+    from fatebridge.application.examples import evidence_views
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.execution_context import ExecutionOptions
+
+    opts = ExecutionOptions(as_of=AS_OF)
+    w_start, w_end = "2025-01-01", "2030-12-31"
+    windowed_args = {**BIRTH, "window_start": w_start, "window_end": w_end}
+
+    # All 10 time-indexed lifespan tools accept window_start/window_end, deliver <= 16 KB,
+    # and un-omit filtered sub-arrays via default_omit_resolver where applicable.
+    windowed_expectations = [
+        ("lunar_phase_progressions", "lunar_phase_progressions", "phase_ingresses"),
+        ("bounds_directions", "bounds_directions", "periods"),
+        ("balbillus_periods", "balbillus", "periods"),
+        ("numeric_aspect_periods", "numeric_aspect_periods", "activations"),
+        ("planetary_periods_129_years", "planetary_periods_129_years", "periods"),
+        ("planetary_arc_directions", "planetary_arc", "arc_events"),
+        ("persian_directions", "persian_directions", "hits"),
+        ("age_point", "age_point", "points"),
+        ("sidereal_progressions", "sidereal_progressions", "progression_events"),
+        ("declination_progressions", "declination_progressions", "parallel_events"),
+    ]
+    for tool_name, payload_key, timeline_key in windowed_expectations:
+        spec = SPECS[tool_name]
+        req = spec.request_model.model_validate(windowed_args)
+        raw = execute_with_receipt(spec, req, options=opts)
+        delivered = deliver_response(raw, spec=spec, request=req)
+        size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
+        assert size <= 16384, f"{tool_name} windowed size {size} > 16384"
+        inner = delivered[payload_key]
+        assert inner["window_start"] == w_start
+        assert inner["window_end"] == w_end
+        assert isinstance(
+            inner[timeline_key], list
+        ), f"{tool_name}.{timeline_key} missing"
+        assert inner[timeline_key], f"{tool_name}.{timeline_key} unexpectedly empty"
+        if tool_name == "balbillus_periods":
+            assert "subperiods" in inner["periods"][0]
+            for sp in inner["periods"][0]["subperiods"]:
+                assert sp["end_date"] >= w_start and sp["start_date"] <= w_end
+        elif tool_name == "persian_directions":
+            # BIRTH (1995) in 2025-2030 is ages 29.5..35.6; verify window filter ran BEFORE limit=120
+            for row in inner["hits"]:
+                assert w_start <= row["date"] <= w_end
+            assert inner["hit_count"] == len(inner["hits"])
+        elif tool_name in {
+            "planetary_arc_directions",
+            "sidereal_progressions",
+            "declination_progressions",
+        }:
+            for row in inner[timeline_key]:
+                assert w_start <= row["peak_at"][:10] <= w_end
+
+    # Pre-birth window returns empty [] cleanly (never None).
+    pre_birth_args = {**BIRTH, "window_start": "1950-01-01", "window_end": "1960-01-01"}
+    for tool_name, payload_key, timeline_key in windowed_expectations:
+        spec = SPECS[tool_name]
+        req = spec.request_model.model_validate(pre_birth_args)
+        raw = execute_with_receipt(spec, req, options=opts)
+        delivered = deliver_response(raw, spec=spec, request=req)
+        assert delivered[payload_key][timeline_key] == []
+
+    # Every western_lifespan tool publishes evidence_views including natal_reference.
+    for tool_name in (
+        "harmonic_chart",
+        "lunar_phase_progressions",
+        "balbillus_periods",
+        "numeric_aspect_periods",
+        "persian_directions",
+        "age_point",
+    ):
+        views = evidence_views(SPECS[tool_name]) or {}
+        assert "natal_reference" in views
+
+
+def test_planetary_arc_angles_fast_and_complete_over_50_years() -> None:
+    import time
+    from datetime import datetime, timezone
+
+    from fatebridge.core.astro.astrology_lifespan import _progressed_utc_at
+    from fatebridge.core.astro.ephemeris import fast_swe_call
+    from fatebridge.core.astro.time_scales import ephemeris_time
+    from fatebridge.core.astro.western_points import ASPECT_DEGREES
+    from fatebridge.services.western_lifespan import (
+        _prepare_chart,
+        extract_reference_longitudes,
+    )
+
+    birth = {
+        "birth_year": 1990,
+        "birth_month": 6,
+        "birth_day": 15,
+        "birth_hour": 14,
+        "birth_minute": 30,
+        "birth_longitude": 116.4074,
+        "birth_latitude": 39.9042,
+        "birth_timezone": "+08:00",
+    }
+    birth_info, natal_subject, _, _ = _prepare_chart(
+        **birth, house_system="P", zodiac_type="Tropic"
+    )
+    natal_lons = extract_reference_longitudes(natal_subject)
+    aspect_deg = {k: d for k, _, d in ASPECT_DEGREES}
+
+    for src in ("Ascendant", "Medium_Coeli"):
+        t0 = time.process_time()
+        res_1yr = calculate_planetary_arc(
+            **birth,
+            arc_source=src,
+            window_start="2025-01-01",
+            window_end="2025-12-31",
+        )["planetary_arc"]
+        elapsed_1yr = time.process_time() - t0
+        assert elapsed_1yr < 2.0
+        assert len(res_1yr["arc_events"]) == 40
+        assert res_1yr["arc_events_total_count"] > 600
+
+        # Verify swisseph angular precision < 0.001° on all 40 returned crossings.
+        for ev in res_1yr["arc_events"]:
+            t_peak = datetime.strptime(ev["peak_at"], "%Y-%m-%dT%H:%M:%SZ").replace(
+                tzinfo=timezone.utc
+            )
+            times = ephemeris_time(_progressed_utc_at(birth_info, t_peak))
+            _, angles = fast_swe_call("houses_ex", times.ut1, 39.9042, 116.4074, b"E")
+            prog_src = float(angles[0] if src == "Ascendant" else angles[1]) % 360.0
+            arc = (prog_src - natal_lons[src]) % 360.0
+            directed = (natal_lons[ev["source"]] + arc) % 360.0
+            sep = abs(math.remainder(directed - natal_lons[ev["target"]], 360.0))
+            assert abs(sep - aspect_deg[ev["aspect"]]) < 0.001
+
+        t0 = time.process_time()
+        res_50yr = calculate_planetary_arc(
+            **birth,
+            arc_source=src,
+            window_start="2000-01-01",
+            window_end="2050-12-31",
+        )["planetary_arc"]
+        elapsed_50yr = time.process_time() - t0
+        assert elapsed_50yr < 2.0
+        assert len(res_50yr["arc_events"]) == 40
+        assert res_50yr["arc_events_total_count"] > 30000
+
+
+def test_open_ended_window_start_beyond_default_max_age_returns_items() -> None:
+    import json
+
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.execution_context import ExecutionOptions
+
+    opts = ExecutionOptions(as_of=AS_OF)
+    open_start = "2085-01-01"
+    for tool_name, payload_key, list_key in (
+        ("lunar_phase_progressions", "lunar_phase_progressions", "phase_ingresses"),
+        ("bounds_directions", "bounds_directions", "periods"),
+        ("persian_directions", "persian_directions", "hits"),
+        ("age_point", "age_point", "points"),
+        ("balbillus_periods", "balbillus", "periods"),
+        ("planetary_periods_129_years", "planetary_periods_129_years", "periods"),
+    ):
+        spec = SPECS[tool_name]
+        req = spec.request_model.model_validate({**BIRTH, "window_start": open_start})
+        raw = execute_with_receipt(spec, req, options=opts)
+        delivered = deliver_response(raw, spec=spec, request=req)
+        size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
+        assert size <= 16384, f"{tool_name} open-ended size {size} > 16384"
+        assert delivered[payload_key][list_key], f"{tool_name}.{list_key} empty"
+
+
+@pytest.mark.parametrize("latitude", (65.8, 66.1))
+def test_planetary_arc_near_arctic_ascendant_50_years_fast_and_complete(
+    latitude: float,
+) -> None:
+    import time
+
+    birth = {
+        "birth_year": 1990,
+        "birth_month": 6,
+        "birth_day": 15,
+        "birth_hour": 14,
+        "birth_minute": 30,
+        "birth_longitude": 25.0,
+        "birth_latitude": latitude,
+        "birth_timezone": "+02:00",
+    }
+    t0 = time.process_time()
+    res = calculate_planetary_arc(
+        **birth,
+        arc_source="Ascendant",
+        window_start="2000-01-01",
+        window_end="2050-12-31",
+    )["planetary_arc"]
+    elapsed = time.process_time() - t0
+    assert elapsed < 2.0, f"lat={latitude} Asc 50yr took {elapsed:.3f}s"
+    assert len(res["arc_events"]) == 40
+    assert res["arc_events_total_count"] >= 32000
+
+
+def test_planetary_arc_fast_path_matches_fallback_across_epochs_and_latitudes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import fatebridge.core.astro.astrology_lifespan as al
+    from fatebridge.services.western_lifespan import (
+        _prepare_chart,
+        extract_reference_longitudes,
+    )
+
+    cases = [
+        (
+            {
+                "birth_year": 1950,
+                "birth_month": 1,
+                "birth_day": 1,
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_longitude": 116.4074,
+                "birth_latitude": 39.9042,
+                "birth_timezone": "+08:00",
+            },
+            "Tropic",
+            "Ascendant",
+            "1965-01-01",
+            "1965-01-03",
+        ),
+        (
+            {
+                "birth_year": 1971,
+                "birth_month": 12,
+                "birth_day": 20,
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_longitude": 116.4074,
+                "birth_latitude": 39.9042,
+                "birth_timezone": "+08:00",
+            },
+            "Tropic",
+            "Ascendant",
+            "1972-01-08",
+            "1972-01-10",
+        ),
+        (
+            {
+                "birth_year": 1971,
+                "birth_month": 12,
+                "birth_day": 20,
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_longitude": 116.4074,
+                "birth_latitude": 39.9042,
+                "birth_timezone": "+08:00",
+            },
+            "Sidereal",
+            "Medium_Coeli",
+            "1972-01-19",
+            "1972-01-21",
+        ),
+        (
+            {
+                "birth_year": 1990,
+                "birth_month": 6,
+                "birth_day": 15,
+                "birth_hour": 14,
+                "birth_minute": 30,
+                "birth_longitude": 25.0,
+                "birth_latitude": -66.4,
+                "birth_timezone": "+02:00",
+            },
+            "Sidereal",
+            "Ascendant",
+            "2000-01-31",
+            "2000-02-02",
+        ),
+    ]
+    for birth, zodiac, src, ws, we in cases:
+        bi, ns, _, _ = _prepare_chart(**birth, house_system="P", zodiac_type=zodiac)
+        lons = extract_reference_longitudes(ns)
+        fast_ev, fast_tot = al.scan_planetary_arc_events(
+            bi,
+            ns,
+            natal_longitudes=lons,
+            arc_source=src,
+            window_start=ws,
+            window_end=we,
+        )
+        with monkeypatch.context() as mp:
+            mp.setattr(al, "_can_use_fast_swe_angles", lambda _lat: False)
+            slow_ev, slow_tot = al.scan_planetary_arc_events(
+                bi,
+                ns,
+                natal_longitudes=lons,
+                arc_source=src,
+                window_start=ws,
+                window_end=we,
+            )
+        assert fast_tot > 0
+        assert fast_tot == slow_tot
+        assert fast_ev == slow_ev

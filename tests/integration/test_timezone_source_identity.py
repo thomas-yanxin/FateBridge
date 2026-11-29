@@ -1,6 +1,5 @@
 """Loaded TZif rules cannot be relabelled with a later file's identity."""
 
-import hashlib
 from datetime import datetime, timezone
 from io import BytesIO
 

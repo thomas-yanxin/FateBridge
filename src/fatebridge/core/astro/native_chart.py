@@ -34,12 +34,9 @@ from fatebridge.core.astro.physical_sources import (
 )
 from fatebridge.core.astro.profiles import physical_ephemeris_summary
 from fatebridge.core.astro.reference import PLANET_SEQUENCE
-from fatebridge.core.astro.rotation_policy import earth_rotation_policy
-from fatebridge.core.astro.solar_position import apparent_position_policy
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.astro.utc_policy import utc_definition_evidence
 from fatebridge.core.ephemeris_runtime import (
     configured_ephemeris_path,
     ephemeris_call,

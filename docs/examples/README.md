@@ -27,4 +27,30 @@ uv run --extra dev fatebridge liuyao --request-file docs/examples/liuyao-conditi
 
 REST 可通过 `--data-binary @docs/examples/fengshui-home.json` 发送到对应 `POST` 路由（例如 `http://localhost:8010/api/fengshui/assess`）；MCP 直接将 JSON 文件解析为 `run_calculation` 的 `arguments` 对象参数。命令行参数详情可通过 `fatebridge discover <tool>` 查看。
 
+## 批处理（`batch`）可运行示例
+
+多工具或多主体共享出生与分析上下文时，将以下 JSON 保存后执行 `fatebridge batch --request-file <file>.json`（或发送至 `POST /api/batch` / MCP `run_batch`）：
+
+```json
+{
+  "subjects": {
+    "p1": {
+      "gender": "male",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "timezone": "Asia/Shanghai",
+      "birth_place": "北京"
+    }
+  },
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "calls": [
+    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+  ]
+}
+```
+
 核对响应时先检查协议状态与顶层错误包络，再查看各层 `status`、`coverage` 与 `run_metadata.omitted_fields`；`partial` 表示对应层范围受限但已有部分事实可解释。需要无损完整输出载荷时请省略 `--fields` 并传入 `include=["*"]`（CLI `--include "*"`），参见[输出控制与结果读取](../agent-guide.md#输出控制与结果读取)。

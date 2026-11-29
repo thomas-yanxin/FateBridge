@@ -1,11 +1,11 @@
 {
   "call_guidance": {
-    "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月计以实际门盘合取；时计三门未评估/null不能改成满足。即使两层满足也不推出实际成败。",
+    "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
     "count_sources": "核count_sources视图时分开当前二目/算数、所选原表字面、书影校读和源位置重算。三者不互相覆盖；两算相符不认证目位或全盘相符，原表差异仍未裁定。适用于年/月/日/时计循环核心。",
     "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计专用daily_calendar/daily_essences视图需先设day，保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
     "elemental_relations": "读取elemental_relations视图以核二目纳音所选十六神五行片段。天目/地目按原文语境与文昌主、始击客对应，不套六十甲子日柱纳音；空间关和五将合取不由本项覆盖。",
     "enclosures": "提挟读取enclosures（合参taiyi_enclosures）：李法太乙与一将夹正宫、同方大小二将短弧夹太乙或对方目将分层。间神按原位读取，不并八门扇区，几何命中不认证完整挟闭。实际格局记录在taiyi.patterns、pattern_summary与condition_assessment；完整挟闭、四郭固杜未评估，未命中不代替不存在，不套用现实胜负断语。",
-    "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计的门盘/定计仍未算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门，但三门主体未决仍为null。各配置不按结果择优，不借奇门门盘补齐。",
+    "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计（jinjing_hour_solstice_v1）按王法240门盘与定计计算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门（中五宫等未评估情形三门conditions_satisfied仍为null）。各配置不按结果择优，不借奇门门盘补齐。",
     "god_yin_scope": "类神阴神按实际天将所乘支再查上神，天乙依所选昼夜表互取；与四课第二、四课的阴神称谓分层。年命上神缺项保留未知，季节本空事实不替代有效空亡及日辰德合相生，综合类神可用性仍未裁。金口诀附带六壬盘的本层不替代金口诀四位取用。",
     "historical_dates": "输入日期统一为推算公历；儒略历日期须先明确转换。核对实际calendar_rules及积数，固定现代时区及代表钟面须明示，不代表完整古历、全盘原典符合或应验，不能把未知古例时地补造成事实。",
     "historical_year": "year_profile仅用于year：jinjing_year_historical_table_v1选381—385晋历主表；jinjing_year_qiliang_table_v1选501—505齐梁史历表，保留502闰四月及未决闰五月／六月候选。两者各62个月1831日、范围外拒绝；默认现代农历保持，不自动按日期选配置。",
@@ -105,6 +105,26 @@
       ],
       "purpose": "先明确year_profile=jinjing_year_historical_table_v1（381—385晋历）或jinjing_year_qiliang_table_v1（501—505齐梁史历，含502闰标分歧）；合参置taiyi_options。仅year可用，保留实际日期、来源及范围，不认证完整古历或其他两术古历。"
     },
+    "liuren_board": {
+      "fields": [
+        "liuren.overview",
+        "liuren.classification",
+        "liuren.four_lessons",
+        "liuren.three_transmissions",
+        "liuren.twelve_board",
+        "liuren.life_stages",
+        "liuren.auxiliary_stars",
+        "liuren.month_building_element",
+        "liuren.transmission_relations",
+        "liuren.transmission_progression",
+        "liuren.branch_relations",
+        "liuren.emptiness_evidence",
+        "liuren.god_yin",
+        "liuren.seasonal_evidence",
+        "liuren.calendar_policy"
+      ],
+      "purpose": "查看六壬十二神盘、四课、十二长生、神煞及历法与合冲证据。"
+    },
     "liuren_cross_harmony": {
       "fields": [
         "four_pillars",
@@ -164,6 +184,19 @@
       ],
       "purpose": "查五将同方位的奇门星门神；六壬四正直接对应，四维并列同方位两支实际神将且不选寄支，中五不寄宫。"
     },
+    "qimen_board": {
+      "fields": [
+        "qimen.ju_text",
+        "qimen.ju_decision",
+        "qimen.palaces",
+        "qimen.structure",
+        "qimen.assessment",
+        "qimen.fushi_hexagram",
+        "qimen.hidden_stems_palace_map",
+        "qimen.calendar_policy"
+      ],
+      "purpose": "查看奇门九宫盘、局数依据、结构格局与暗干映射。"
+    },
     "scoped_evidence": {
       "fields": [
         "analysis_context",
@@ -201,6 +234,13 @@
         "taiyi.ruleset.classical_acceptance_passed"
       ],
       "purpose": "仅月/日/时计：核本次换节/换遁与冬至起元的实际节气对象、轨道模型和TT点。provider不能替代model，完整文件数据与UTC前物理精度不据本字段认证。"
+    },
+    "subresults": {
+      "fields": [
+        "subresults",
+        "summary"
+      ],
+      "purpose": "查看奇门、大六壬与太乙原始子排盘结果载荷。"
     },
     "taiyi_conditions": {
       "fields": [
@@ -296,7 +336,8 @@
         "taiyi.gates.ruleset",
         "taiyi.condition_assessment.three_gates",
         "taiyi.condition_assessment.menju_jiangfa",
-        "taiyi.condition_assessment.summary"
+        "taiyi.condition_assessment.summary",
+        "taiyi.gates"
       ],
       "purpose": "核所选王希明门法的240单位直门、实际八门及三门条件；时计天正时实未复原则明确未计算。"
     },
@@ -307,6 +348,14 @@
         "synthesis.time_scopes"
       ],
       "purpose": "核六主体实际对宫，中五无环向；主方格/对原名并列，保留阳53附带外迫不符。几何事实不代替五将合取或原典名称统一验收。"
+    },
+    "taiyi_palace_marks": {
+      "fields": [
+        "taiyi.palace_marks",
+        "taiyi.center_marks",
+        "taiyi.extra_palace_marks"
+      ],
+      "purpose": "查看太乙十六宫标记、中宫与额外宫位标记。"
     },
     "taiyi_shiji_derivation": {
       "fields": [
@@ -435,6 +484,14 @@
             ],
             "title": "Lodging Policy",
             "type": "string"
+          },
+          "palace_shift": {
+            "default": 0,
+            "description": "宫位偏移（当前仅支持 0）。",
+            "maximum": 0,
+            "minimum": 0,
+            "title": "Palace Shift",
+            "type": "integer"
           },
           "season_profile": {
             "default": "yanyi_vol1_verse",

@@ -85,35 +85,120 @@ ZIWEI_PALACE_SEQUENCE = (
     "兄弟宫",
 )
 
-SIHUA_ORDER = ("化禄", "化权", "化科", "化忌")
-MUTAGEN_SUFFIXES: tuple[str, ...] = SIHUA_ORDER
+SIHUA_ORDER = ("lu", "quan", "ke", "ji")
+MUTAGEN_ZH_TO_KEY: dict[str, str] = {
+    "化禄": "lu",
+    "化权": "quan",
+    "化科": "ke",
+    "化忌": "ji",
+}
+MUTAGEN_KEY_TO_ZH: dict[str, str] = {
+    value: key for key, value in MUTAGEN_ZH_TO_KEY.items()
+}
+MUTAGEN_SUFFIXES: tuple[str, ...] = ("化禄", "化权", "化科", "化忌")
+
+ZiweiScopeName = Literal[
+    "decadal", "minor_limit", "yearly", "monthly", "daily", "hourly"
+]
+ZIWEI_SCOPE_ORDER: tuple[ZiweiScopeName, ...] = (
+    "decadal",
+    "minor_limit",
+    "yearly",
+    "monthly",
+    "daily",
+    "hourly",
+)
+
+PALACE_ZH_TO_EN: dict[str, str] = {
+    "命宫": "life",
+    "父母宫": "parents",
+    "福德宫": "fortune",
+    "田宅宫": "property",
+    "官禄宫": "career",
+    "仆役宫": "friends",
+    "迁移宫": "travel",
+    "疾厄宫": "health",
+    "财帛宫": "wealth",
+    "子女宫": "children",
+    "夫妻宫": "spouse",
+    "兄弟宫": "siblings",
+}
+
+STEM_ZH_TO_EN: dict[str, str] = {
+    "甲": "jia",
+    "乙": "yi",
+    "丙": "bing",
+    "丁": "ding",
+    "戊": "wu",
+    "己": "ji",
+    "庚": "geng",
+    "辛": "xin",
+    "壬": "ren",
+    "癸": "gui",
+}
+STEM_EN_TO_ZH: dict[str, str] = {value: key for key, value in STEM_ZH_TO_EN.items()}
+
+BRANCH_ZH_TO_EN: dict[str, str] = {
+    "子": "zi",
+    "丑": "chou",
+    "寅": "yin",
+    "卯": "mao",
+    "辰": "chen",
+    "巳": "si",
+    "午": "wu",
+    "未": "wei",
+    "申": "shen",
+    "酉": "you",
+    "戌": "xu",
+    "亥": "hai",
+}
+
+FLOWING_STAR_ZH_TO_EN: dict[str, str] = {
+    "禄存": "lucun",
+    "擎羊": "qingyang",
+    "陀罗": "tuoluo",
+    "天魁": "tiankui",
+    "天钺": "tianyue",
+    "文昌": "wenchang",
+    "文曲": "wenqu",
+    "天马": "tianma",
+    "红鸾": "hongluan",
+    "天喜": "tianxi",
+    "年解": "nianjie",
+    "天德": "tiande",
+    "月德": "yuede",
+    "丧门": "sangmen",
+    "吊客": "diaoke",
+    "白虎": "baihu",
+    "官府": "guanfu",
+}
 
 # Default 10-stem SiHua table (iztro 2.5.8 / 钦天四化)
 ZIWEI_SIHUA_RULES: dict[str, dict[str, str]] = {
-    "甲": {"化禄": "廉贞", "化权": "破军", "化科": "武曲", "化忌": "太阳"},
-    "乙": {"化禄": "天机", "化权": "天梁", "化科": "紫微", "化忌": "太阴"},
-    "丙": {"化禄": "天同", "化权": "天机", "化科": "文昌", "化忌": "廉贞"},
-    "丁": {"化禄": "太阴", "化权": "天同", "化科": "天机", "化忌": "巨门"},
-    "戊": {"化禄": "贪狼", "化权": "太阴", "化科": "右弼", "化忌": "天机"},
-    "己": {"化禄": "武曲", "化权": "贪狼", "化科": "天梁", "化忌": "文曲"},
-    "庚": {"化禄": "太阳", "化权": "武曲", "化科": "太阴", "化忌": "天同"},
-    "辛": {"化禄": "巨门", "化权": "太阳", "化科": "文曲", "化忌": "文昌"},
-    "壬": {"化禄": "天梁", "化权": "紫微", "化科": "左辅", "化忌": "武曲"},
-    "癸": {"化禄": "破军", "化权": "巨门", "化科": "太阴", "化忌": "贪狼"},
+    "甲": {"lu": "廉贞", "quan": "破军", "ke": "武曲", "ji": "太阳"},
+    "乙": {"lu": "天机", "quan": "天梁", "ke": "紫微", "ji": "太阴"},
+    "丙": {"lu": "天同", "quan": "天机", "ke": "文昌", "ji": "廉贞"},
+    "丁": {"lu": "太阴", "quan": "天同", "ke": "天机", "ji": "巨门"},
+    "戊": {"lu": "贪狼", "quan": "太阴", "ke": "右弼", "ji": "天机"},
+    "己": {"lu": "武曲", "quan": "贪狼", "ke": "天梁", "ji": "文曲"},
+    "庚": {"lu": "太阳", "quan": "武曲", "ke": "太阴", "ji": "天同"},
+    "辛": {"lu": "巨门", "quan": "太阳", "ke": "文曲", "ji": "文昌"},
+    "壬": {"lu": "天梁", "quan": "紫微", "ke": "左辅", "ji": "武曲"},
+    "癸": {"lu": "破军", "quan": "巨门", "ke": "太阴", "ji": "贪狼"},
 }
 
 SIHUA_VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "iztro_2_5_8": {},
     "qintian": {},
     "quanshu_v2": {
-        "壬": {"化禄": "天梁", "化权": "紫微", "化科": "天府", "化忌": "武曲"},
+        "壬": {"lu": "天梁", "quan": "紫微", "ke": "天府", "ji": "武曲"},
     },
     "naj_ming_v1": {
-        "庚": {"化禄": "太阳", "化权": "武曲", "化科": "天同", "化忌": "天相"},
-        "壬": {"化禄": "天梁", "化权": "紫微", "化科": "天府", "化忌": "武曲"},
+        "庚": {"lu": "太阳", "quan": "武曲", "ke": "天同", "ji": "天相"},
+        "壬": {"lu": "天梁", "quan": "紫微", "ke": "天府", "ji": "武曲"},
     },
     "feixing_liang": {
-        "庚": {"化禄": "太阳", "化权": "武曲", "化科": "天府", "化忌": "天相"},
+        "庚": {"lu": "太阳", "quan": "武曲", "ke": "天府", "ji": "天相"},
     },
 }
 
@@ -310,6 +395,11 @@ def resolved_sihua_rule_id(
     return "iztro_2_5_8"
 
 
+class _BrightnessAlias(TypedDict):
+    alias: str
+    target: str
+
+
 class _BrightnessMetadata(TypedDict):
     id: str
     source_kind: str
@@ -317,7 +407,7 @@ class _BrightnessMetadata(TypedDict):
     version: str
     branch_order: list[str]
     grade_scale: list[str]
-    aliases: dict[str, str]
+    aliases: list[_BrightnessAlias]
     blank_meaning: str
 
 
@@ -331,13 +421,14 @@ class ZiweiBrightnessTable:
     _metadata: _BrightnessMetadata
     _branch_index: dict[str, int]
     _rows: dict[str, list[str | None]]
+    _aliases: dict[str, str]
 
     @property
     def id(self) -> str:
         return self._metadata["id"]
 
     def lookup(self, star: str, branch: str) -> str | None:
-        row = self._rows.get(self._metadata["aliases"].get(star, star))
+        row = self._rows.get(self._aliases.get(star, star))
         index = self._branch_index.get(branch)
         return row[index] if row is not None and index is not None else None
 
@@ -348,7 +439,10 @@ class ZiweiBrightnessTable:
                 **self._metadata,
                 "branch_order": list(self._metadata["branch_order"]),
                 "grade_scale": list(self._metadata["grade_scale"]),
-                "aliases": dict(self._metadata["aliases"]),
+                "aliases": [
+                    {"alias": entry["alias"], "target": entry["target"]}
+                    for entry in self._metadata["aliases"]
+                ],
             },
         }
 
@@ -426,6 +520,10 @@ def _brightness_table(table_id: str) -> ZiweiBrightnessTable:
         len(row) != len(branches) for row in rows.values()
     ):
         raise ValueError(f"紫微庙旺表地支序或行宽错误：{table_id}")
+    alias_entries: list[_BrightnessAlias] = [
+        {"alias": alias_key, "target": target_name}
+        for alias_key, target_name in aliases.items()
+    ]
     return ZiweiBrightnessTable(
         _metadata={
             "id": table_id,
@@ -434,11 +532,12 @@ def _brightness_table(table_id: str) -> ZiweiBrightnessTable:
             "version": version,
             "branch_order": branches,
             "grade_scale": list(grades),
-            "aliases": aliases,
+            "aliases": alias_entries,
             "blank_meaning": "no_grade_recorded_for_star_and_branch_in_selected_table",
         },
         _branch_index={branch: index for index, branch in enumerate(branches)},
         _rows=rows,
+        _aliases=dict(aliases),
     )
 
 
@@ -470,7 +569,7 @@ def split_star_mutagen(star_label: str) -> tuple[str, str | None]:
     """Separate a star name from its optional transformation suffix."""
     for suffix in MUTAGEN_SUFFIXES:
         if star_label.endswith(suffix):
-            return star_label[: -len(suffix)], suffix
+            return star_label[: -len(suffix)], MUTAGEN_ZH_TO_KEY[suffix]
     return star_label, None
 
 

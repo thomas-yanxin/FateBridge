@@ -186,12 +186,15 @@ def test_native_pattern_trace_and_classical_features(
     assert len(g["hua_yao"]["by_transformation"]) == 10
     assert len(g["dongwei_daxian"]["periods"]) == 12
     assert set(g["en_yong_nan_chou"]["by_life_palace"]) == {
-        "恩",
-        "用",
-        "难",
-        "仇",
-        "同",
+        "en",
+        "yong",
+        "nan",
+        "chou",
+        "tong",
     }
+    assert g["conditions"]["season"] in {"spring", "summer", "autumn", "winter"}
+    assert all(isinstance(b["hua_yao"], list) for b in g["bodies"])
+    assert all(p["dignity"] == {} for p in r["planets"])
     assert "rule_trace" not in g
     assert "rulesets" not in g
     assert all(
@@ -226,16 +229,34 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     assert g["body_palace"]["palace_lord"] == "土"
     assert g["god_positions"]["year_stem"] == "庚"
     assert g["god_positions"]["year_branch"] == "午"
-    assert g["god_positions"]["branches"]["天贵"] == "丑"
-    assert g["god_positions"]["branches"]["玉贵"] == "未"
-    assert g["god_positions"]["branches"]["岁驾"] == "午"
-    assert g["hua_yao"]["by_transformation"]["天禄"] == "水"
+    assert g["god_positions"]["branches"]["tian_gui"] == "丑"
+    assert g["god_positions"]["branches"]["yu_gui"] == "未"
+    assert g["god_positions"]["branches"]["sui_jia"] == "午"
+    assert g["hua_yao"]["by_transformation"]["tian_lu"] == "mercury"
+    assert bodies["日"]["hua_yao"] == []
+    assert bodies["水"]["hua_yao"] == ["tian_lu"]
+    assert bodies["计"]["derived_from"] == "luo_hou"
     assert g["timing"]["small_limit"]["branch"] == "巳"
     assert g["timing"]["small_limit"]["natal_functional_palace"] == "命"
     assert 311.0 < bodies["罗"]["longitude"] < 311.7
     assert 131.0 < bodies["计"]["longitude"] < 131.7
     assert 231.0 < bodies["孛"]["longitude"] < 231.9
     assert 64.5 < bodies["炁"]["longitude"] < 65.2
+
+    import re
+
+    def assert_snake_case_keys(obj: object, path: str = "") -> None:
+        if isinstance(obj, dict):
+            for key, value in obj.items():
+                assert re.match(
+                    r"^[a-z][a-z0-9_]*$", key
+                ), f"Non-snake_case key: {path}.{key}"
+                assert_snake_case_keys(value, f"{path}.{key}")
+        elif isinstance(obj, list):
+            for idx, item in enumerate(obj):
+                assert_snake_case_keys(item, f"{path}[{idx}]")
+
+    assert_snake_case_keys(result)
 
     shoushi = calculate_guolao_chart(
         birth_year=1990,

@@ -106,7 +106,7 @@ def test_null_half_is_not_invented_from_model_independent_support(hinoo) -> None
     other = deepcopy(resolved)
     other["calendar_date"] = "1341-05-25"
     other["calendar_day_part"] = None
-    other["profile_calculation"]["short_month_assignment"] = None
+    other["profile_calculation"]["short_month_assignment"] = {}
     analysis = candidate_relation_analysis(resolved, other)
     supports = analysis["shared_reconstruction_analysis"]["resolved_support"]
     assert len(supports) == 2

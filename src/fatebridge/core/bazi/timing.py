@@ -42,6 +42,8 @@ from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.bazi.relations import (
     BRANCH_BREAKS,
     BRANCH_HIDDEN_COMBINATIONS,
+    ELEMENT_TO_EN,
+    ZH_ELEMENT_TO_EN,
     collect_target_branch_relations,
 )
 from fatebridge.core.bazi.shensha import timing_shensha
@@ -310,7 +312,7 @@ def calculate_xiaoyun_pillar(
         "branch": branch,
         "pillar": f"{stem}{branch}",
         "nayin": get_nayin(stem, branch),
-        "direction": "顺行" if forward else "逆行",
+        "direction": "forward" if forward else "backward",
     }
 
 
@@ -353,8 +355,8 @@ def _calculate_liuyue_cached(
         "stem": liuyue_stem,
         "branch": liuyue_branch,
         "pillar": f"{liuyue_stem}{liuyue_branch}",
-        "element": stem_element.value,
-        "polarity": stem_polarity.value,
+        "element": ELEMENT_TO_EN[stem_element],
+        "polarity": stem_polarity.name.lower(),
         "nayin": get_nayin(liuyue_stem, liuyue_branch),
         "solar_term_window": {
             "start_term": month_context["start_term"],
@@ -387,8 +389,8 @@ def _calculate_liushi_cached(
         "stem": liushi_stem,
         "branch": liushi_branch,
         "pillar": f"{liushi_stem}{liushi_branch}",
-        "element": stem_element.value,
-        "polarity": stem_polarity.value,
+        "element": ELEMENT_TO_EN[stem_element],
+        "polarity": stem_polarity.name.lower(),
         "nayin": get_nayin(liushi_stem, liushi_branch),
         "shichen": liushi_branch,
     }
@@ -423,7 +425,15 @@ def _calculate_liuri_cached(
     )
     stem_element, stem_polarity = STEM_ELEMENTS[liuri_stem]
     month_context = get_bazi_month_context(local_target_date, timezone_name)
-    weekday_names = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"]
+    weekday_names = [
+        "monday",
+        "tuesday",
+        "wednesday",
+        "thursday",
+        "friday",
+        "saturday",
+        "sunday",
+    ]
     return {
         "year": local_target_date.year,
         "month": local_target_date.month,
@@ -435,8 +445,8 @@ def _calculate_liuri_cached(
         "stem": liuri_stem,
         "branch": liuri_branch,
         "pillar": f"{liuri_stem}{liuri_branch}",
-        "element": stem_element.value,
-        "polarity": stem_polarity.value,
+        "element": ELEMENT_TO_EN[stem_element],
+        "polarity": stem_polarity.name.lower(),
         "nayin": get_nayin(liuri_stem, liuri_branch),
         "weekday": weekday_names[local_target_date.weekday()],
         "solar_term_window": {
@@ -621,7 +631,7 @@ class TimingAnalysis:
             "stem": liunian_stem,
             "branch": liunian_branch,
             "pillar": f"{liunian_stem}{liunian_branch}",
-            "element": stem_element.value,
+            "element": ELEMENT_TO_EN[stem_element],
             "nayin": get_nayin(liunian_stem, liunian_branch),
             "year_boundary_policy": year_boundary_policy,
             "year_boundary_basis": boundary_basis,
@@ -875,10 +885,10 @@ class TimingAnalysis:
         if day_stem is None:
             day_stem = birth_pillars["day"][0]
         stem_shishen = get_shishen(day_stem, liuyue_info["stem"])
-        branch_relations = collect_target_branch_relations(
+        natal_relations = collect_target_branch_relations(
             liuyue_info["branch"],
             birth_pillars,
-            "流月",
+            "liuyue",
             target_stem=liuyue_info["stem"],
         )
         return {
@@ -890,7 +900,7 @@ class TimingAnalysis:
                     for h in BRANCH_HIDDEN_STEMS[liuyue_info["branch"]]
                 ],
             },
-            "branch_relations": branch_relations,
+            "natal_relations": natal_relations,
             "shensha": timing_shensha(
                 birth_pillars, liuyue_info["stem"], liuyue_info["branch"]
             ),
@@ -912,10 +922,10 @@ class TimingAnalysis:
         if day_stem is None:
             day_stem = birth_pillars["day"][0]
         stem_shishen = get_shishen(day_stem, liuri_info["stem"])
-        branch_relations = collect_target_branch_relations(
+        natal_relations = collect_target_branch_relations(
             liuri_info["branch"],
             birth_pillars,
-            "流日",
+            "liuri",
             target_stem=liuri_info["stem"],
         )
         return {
@@ -927,7 +937,7 @@ class TimingAnalysis:
                     for h in BRANCH_HIDDEN_STEMS[liuri_info["branch"]]
                 ],
             },
-            "branch_relations": branch_relations,
+            "natal_relations": natal_relations,
             "shensha": timing_shensha(
                 birth_pillars, liuri_info["stem"], liuri_info["branch"]
             ),
@@ -951,10 +961,10 @@ class TimingAnalysis:
         if day_stem is None:
             day_stem = birth_pillars["day"][0]
         stem_shishen = get_shishen(day_stem, liushi_info["stem"])
-        branch_relations = collect_target_branch_relations(
+        natal_relations = collect_target_branch_relations(
             liushi_info["branch"],
             birth_pillars,
-            "流时",
+            "liushi",
             target_stem=liushi_info["stem"],
         )
         return {
@@ -966,7 +976,7 @@ class TimingAnalysis:
                     for h in BRANCH_HIDDEN_STEMS[liushi_info["branch"]]
                 ],
             },
-            "branch_relations": branch_relations,
+            "natal_relations": natal_relations,
             "shensha": timing_shensha(
                 birth_pillars, liushi_info["stem"], liushi_info["branch"]
             ),
@@ -1084,7 +1094,12 @@ def analyze_timing_interactions(
                 and branches <= set(group)
                 and TRIPLE_COMBINATION_PEAK[group] in branches
             ):
-                emit("half_combination", pair, group=group, bureau=bureau)
+                emit(
+                    "half_combination",
+                    pair,
+                    group=group,
+                    bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
+                )
         if left["pillar"] == right["pillar"]:
             emit("pillar_repeat", pair, traditional_label="伏吟")
             if {left["id"], right["id"]} == {"timing.dayun", "timing.liunian"}:
@@ -1098,7 +1113,12 @@ def analyze_timing_interactions(
         ):
             for group, bureau in groups.items():
                 if group_branches == set(group):
-                    emit(kind, group_nodes, group=group, bureau=bureau)
+                    emit(
+                        kind,
+                        group_nodes,
+                        group=group,
+                        bureau=ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
+                    )
         for pgroup in BRANCH_THREE_PUNISHMENTS:
             if len(pgroup) == 3 and group_branches == set(pgroup):
                 emit(

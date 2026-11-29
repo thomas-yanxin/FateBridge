@@ -9,6 +9,7 @@ from pydantic import Field
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
     AstroHouseValidatorMixin,
+    TimeWindowMixin,
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
@@ -24,6 +25,10 @@ class AstroLifespanRequest(
     AstroBirthRequest,
 ):
     """Shared base for western *lifespan* techniques cast from a single natal chart."""
+
+
+class AstroTimedLifespanRequest(TimeWindowMixin, AstroLifespanRequest):
+    """Shared base for time-indexed western lifespan techniques supporting window filtering."""
 
 
 class AstroHarmonicRequest(AstroLifespanRequest):
@@ -62,7 +67,7 @@ class AstroTriplicityRulersRequest(AstroLifespanRequest):
     )
 
 
-class AstroLunationPhaseRequest(AstroLifespanRequest):
+class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
     """Actual postbirth ephemeris phases under the shared day/year clock."""
 
     max_age_years: float = Field(
@@ -77,7 +82,7 @@ class AstroLunationPhaseRequest(AstroLifespanRequest):
     )
 
 
-class AstroDistributionsRequest(AstroLifespanRequest):
+class AstroDistributionsRequest(AstroTimedLifespanRequest):
     """Request model for the 界推运 / 分配法 (distributions) tool."""
 
     time_key: Literal["Ptolemy", "Naibod"] = Field(
@@ -92,7 +97,7 @@ class AstroDistributionsRequest(AstroLifespanRequest):
     )
 
 
-class AstroBalbillusRequest(AstroLifespanRequest):
+class AstroBalbillusRequest(AstroTimedLifespanRequest):
     """Request model for the Balbillus 129年系统 tool."""
 
     start_planet: ClassicalPlanet = Field(
@@ -111,7 +116,7 @@ class AstroBalbillusRequest(AstroLifespanRequest):
     )
 
 
-class AstroKeypointsRequest(AstroLifespanRequest):
+class AstroKeypointsRequest(AstroTimedLifespanRequest):
     """Request model for the 数字相位推运 (120-year keypoints) tool."""
 
     release_mode: Literal["soul", "body"] = Field(
@@ -126,7 +131,7 @@ class AstroKeypointsRequest(AstroLifespanRequest):
     )
 
 
-class AstroYearSystem129Request(AstroLifespanRequest):
+class AstroYearSystem129Request(AstroTimedLifespanRequest):
     """Request model for the 129年系统 tool."""
 
     start_planet: ClassicalPlanet = Field(
@@ -141,7 +146,7 @@ class AstroYearSystem129Request(AstroLifespanRequest):
     )
 
 
-class AstroPlanetaryArcRequest(AnalysisDateFields, AstroLifespanRequest):
+class AstroPlanetaryArcRequest(AnalysisDateFields, AstroTimedLifespanRequest):
     """Request model for the 行星弧方向 (planetary arc directions) tool."""
 
     arc_source: ClassicalPlanet | Literal["Ascendant", "Medium_Coeli"] = Field(
@@ -162,7 +167,7 @@ class AstroPlanetaryArcRequest(AnalysisDateFields, AstroLifespanRequest):
     )
 
 
-class AstroPersianDirectedRequest(AstroLifespanRequest):
+class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
     """Request model for the 波斯向运 (Persian Directed) tool."""
 
     max_age_years: float = Field(
@@ -179,7 +184,7 @@ class AstroPersianDirectedRequest(AstroLifespanRequest):
     )
 
 
-class AstroAgePointRequest(AstroLifespanRequest):
+class AstroAgePointRequest(AstroTimedLifespanRequest):
     """Request model for the 年龄推进点 (Age Point / Huber) tool.
 
     Huber's Age Point is defined on Koch houses, so the tool always casts Koch
@@ -194,7 +199,7 @@ class AstroAgePointRequest(AstroLifespanRequest):
     )
 
 
-class AstroVedicProgRequest(AnalysisDateFields, AstroLifespanRequest):
+class AstroVedicProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
     """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool.
 
     The technique is read sidereally, so the tool always casts Sidereal regardless
@@ -215,7 +220,7 @@ class AstroVedicProgRequest(AnalysisDateFields, AstroLifespanRequest):
     )
 
 
-class AstroJaynesProgRequest(AnalysisDateFields, AstroLifespanRequest):
+class AstroJaynesProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
     """Request model for the 赤纬推运 (Jayne declination progression) tool."""
 
     orb: float = Field(

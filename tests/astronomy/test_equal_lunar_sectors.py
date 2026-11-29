@@ -9,7 +9,6 @@ from decimal import Decimal, localcontext
 
 import pytest
 
-from fatebridge.core.astro import chart as core_chart
 from fatebridge.core.astro.geometry import _nakshatra, _su28
 from fatebridge.core.astro.reference import NAKSHATRAS, SU28
 from fatebridge.core.jyotish import jyotish

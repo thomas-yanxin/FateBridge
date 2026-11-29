@@ -2,21 +2,58 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
+
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
-from fatebridge.core.requests.base import OptionalAnalysisClockFields
+from fatebridge.core.requests.base import OptionalAnalysisClockFields, TimeWindowMixin
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
+from fatebridge.core.time_window import parse_window_bound
 
 _YEAR_BOUNDARY_DESCRIPTION = (
     "年柱换年口径：lichun（默认，立春换年；提供月份/日期时按立春精确时刻判断，"
     "仅传analysis_year时视为该太阳年）或 gregorian（按公历整数年份）。"
 )
+_HAS_TZ_OFFSET_RE = re.compile(r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)$")
+
+
+class BaziTimeWindowMixin(TimeWindowMixin):
+    """Reject mixed naive/date-only and offset-aware window bounds before UTC ordering."""
+
+    @model_validator(mode="before")
+    @classmethod
+    def _reject_mixed_window_timezone(cls, data: object) -> object:
+        if not isinstance(data, Mapping):
+            return data
+        ws = data.get("window_start")
+        we = data.get("window_end")
+        if not (isinstance(ws, str) and isinstance(we, str)):
+            return data
+        ws_text = ws.strip()
+        we_text = we.strip()
+        if not ws_text or not we_text:
+            return data
+        try:
+            parse_window_bound(ws_text)
+            parse_window_bound(we_text)
+        except ValueError:
+            return data
+        ws_has_tz = _HAS_TZ_OFFSET_RE.search(ws_text) is not None
+        we_has_tz = _HAS_TZ_OFFSET_RE.search(we_text) is not None
+        if ws_has_tz != we_has_tz:
+            raise PydanticCustomError(
+                "mixed_time_window_timezone",
+                "window_start 与 window_end 不能混用含时区偏移与无时区/纯日期边界；请同时省略时区或同时显式指定时区偏移",
+                {"path": "window_end"},
+            )
+        return data
 
 
 class TimingAnalysisRequest(
@@ -93,7 +130,9 @@ class DayunAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
         return self
 
 
-class LiunianAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
+class LiunianAnalysisRequest(
+    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+):
     """Request model for liunian analysis."""
 
     analysis_year: int | None = Field(
@@ -130,7 +169,9 @@ class LiunianAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
         return self
 
 
-class LiuriAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
+class LiuriAnalysisRequest(
+    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+):
     """Request model for liuri analysis."""
 
     analysis_year: int | None = Field(
@@ -145,7 +186,9 @@ class LiuriAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
     )
 
 
-class LiushiAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
+class LiushiAnalysisRequest(
+    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+):
     """Request model for liushi analysis."""
 
     analysis_year: int | None = Field(
@@ -154,13 +197,15 @@ class LiushiAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
     )
 
 
-class JieqiTimelineRequest(BaziClockRequest):
+class JieqiTimelineRequest(BaziTimeWindowMixin, BaziClockRequest):
     """Request model for jieqi timeline analysis."""
 
     analysis_year: int | None = Field(default=None, description="Target year")
 
 
-class LiuyueAnalysisRequest(OptionalAnalysisClockFields, BaziClockRequest):
+class LiuyueAnalysisRequest(
+    BaziTimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+):
     """Request model for liuyue analysis."""
 
     analysis_year: int | None = Field(

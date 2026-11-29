@@ -8,6 +8,7 @@ from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.qimen.board import (
     DEFAULT_GOD_PROFILE,
     GOD_PROFILES,
+    QIMEN_PALACE_KEY_BY_INDEX,
     QimenLeaders,
     compute_horse_star,
 )
@@ -15,9 +16,7 @@ from fatebridge.utils.data import (
     BRANCH_ELEMENTS,
     ELEMENT_CONTROLS,
     ELEMENT_GENERATES,
-    SEXAGENARY_INDEX,
     STEM_ELEMENTS,
-    xun_head_for_ganzhi,
 )
 from fatebridge.utils.timezones import timezone_rules_metadata
 
@@ -527,7 +526,8 @@ def enrich_qimen_evidence(
 
     board["void_palaces"] = {"hour": hour_void_palaces, "day": day_void_palaces}
     board["hidden_stems_palace_map"] = {
-        p["name"]: p["hidden_stem"] for p in board["palaces"]
+        QIMEN_PALACE_KEY_BY_INDEX[p["index"]]: p["hidden_stem"]
+        for p in board["palaces"]
     }
 
     # Global structure checks (伏吟, 反吟, 五不遇时, 天显时格)

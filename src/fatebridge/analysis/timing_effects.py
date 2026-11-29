@@ -13,7 +13,11 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import ZiHourPolicy
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
-from fatebridge.core.bazi.relations import collect_target_branch_relations
+from fatebridge.core.bazi.relations import (
+    ELEMENT_TO_EN,
+    collect_pillar_pair_interactions,
+    collect_target_branch_relations,
+)
 from fatebridge.core.bazi.shensha import timing_shensha
 from fatebridge.core.bazi.strength import count_elements
 from fatebridge.core.bazi.timing import (
@@ -33,7 +37,7 @@ class ElementShareChange(TypedDict):
     original: float
     new: float
     change: float
-    change_type: Literal["占比上升", "占比下降", "占比不变"]
+    change_type: Literal["increased", "decreased", "unchanged"]
 
 
 class ElementShareCountingBasis(TypedDict):
@@ -78,7 +82,7 @@ def analyze_element_strength_changes(
     new_distribution: dict[str, float] = {}
     element_changes: dict[str, ElementShareChange] = {}
     for element in Element:
-        element_name = element.value
+        element_name = ELEMENT_TO_EN[element]
         original_share = (
             100 * original_counts[element] / original_total if original_total else 0
         )
@@ -93,7 +97,9 @@ def analyze_element_strength_changes(
             "new": new_distribution[element_name],
             "change": float(change),
             "change_type": (
-                "占比上升" if change > 0 else "占比下降" if change < 0 else "占比不变"
+                "increased"
+                if change > 0
+                else "decreased" if change < 0 else "unchanged"
             ),
         }
 
@@ -108,9 +114,9 @@ def analyze_element_strength_changes(
         "new_distribution": new_distribution,
         "element_changes": element_changes,
         "overall_effect": (
-            "五行结构占比发生变化"
+            "element_shares_changed"
             if any(change["change"] for change in element_changes.values())
-            else "五行结构占比不变"
+            else "element_shares_unchanged"
         ),
     }
 
@@ -206,7 +212,7 @@ class TimingEffectsAnalysis:
             xiaoyun["natal_relations"] = collect_target_branch_relations(
                 xiaoyun["branch"],
                 birth_pillars,
-                "小运",
+                "xiaoyun",
                 target_stem=xiaoyun["stem"],
             )
             xiaoyun["shensha"] = timing_shensha(
@@ -271,7 +277,7 @@ class TimingEffectsAnalysis:
                 "natal_relations": collect_target_branch_relations(
                     current_dayun["branch"],
                     birth_pillars,
-                    "大运",
+                    "dayun",
                     target_stem=current_dayun["stem"],
                 ),
                 "shensha": timing_shensha(
@@ -287,7 +293,9 @@ class TimingEffectsAnalysis:
                 "dayun_age": round(dayun_age, 2),
                 "years_in_period": round(years_in_period, 2),
                 "selection_basis": selection_basis,
-                "direction": "顺行" if start_info["forward_direction"] else "逆行",
+                "direction": (
+                    "forward" if start_info["forward_direction"] else "backward"
+                ),
                 "reference_term": start_info["reference_term"],
             },
             "element_effects": element_effects,
@@ -321,7 +329,7 @@ class TimingEffectsAnalysis:
         liunian_info["natal_relations"] = collect_target_branch_relations(
             liunian_info["branch"],
             birth_pillars,
-            "流年",
+            "liunian",
             target_stem=liunian_info["stem"],
         )
         liunian_info["shensha"] = timing_shensha(
@@ -466,6 +474,9 @@ class TimingEffectsAnalysis:
         liunian_analysis: dict[str, Any] | None = None,
         original_element_counts: dict[Element, float] | None = None,
         year_boundary_policy: YearBoundaryPolicy = "lichun",
+        dayun_pillar: tuple[str, str] | None = None,
+        dayun_layer: Literal["dayun", "xiaoyun"] = "dayun",
+        dayun_status: str | None = None,
     ) -> dict[str, Any]:
         liuyue_analysis = TimingEffectsAnalysis.analyze_liuyue_effects(
             birth_pillars,
@@ -481,6 +492,8 @@ class TimingEffectsAnalysis:
             "liuyue_analysis": liuyue_analysis,
             "combination_effects": {},
         }
+        liuyue_s = liuyue_analysis["liuyue_info"]["stem"]
+        liuyue_b = liuyue_analysis["liuyue_info"]["branch"]
         if include_liunian:
             if liunian_analysis is None:
                 liunian_analysis = TimingEffectsAnalysis.analyze_liunian_effects(
@@ -493,34 +506,28 @@ class TimingEffectsAnalysis:
                     year_boundary_policy=year_boundary_policy,
                 )
             result["liunian_analysis"] = liunian_analysis
-            liuyue_b = liuyue_analysis["liuyue_info"]["branch"]
-            liunian_b = liunian_analysis["liunian_info"]["branch"]
-            liuyue_s = liuyue_analysis["liuyue_info"]["stem"]
             liunian_s = liunian_analysis["liunian_info"]["stem"]
-            rels = collect_target_branch_relations(
-                liuyue_b,
-                {
-                    "year": (liunian_s, liunian_b),
-                    "month": (liunian_s, liunian_b),
-                    "day": (liunian_s, liunian_b),
-                    "hour": (liunian_s, liunian_b),
-                },
-                "流月",
-                target_stem=liuyue_s,
-            )
-            # Filter deduplicated relations against the single liunian pillar
-            seen = set()
-            pair_rels = []
-            for r in rels:
-                if r.get("with_pillar") not in (None, "year"):
-                    continue
-                key = (r["type"], r.get("with_branch"), r.get("group"))
-                if key not in seen:
-                    seen.add(key)
-                    pair_rels.append(r)
+            liunian_b = liunian_analysis["liunian_info"]["branch"]
             result["combination_effects"]["liuyue_liunian"] = {
                 "liuyue_pillar": liuyue_analysis["liuyue_info"]["pillar"],
                 "liunian_pillar": liunian_analysis["liunian_info"]["pillar"],
-                "relations": pair_rels,
+                "relations": collect_pillar_pair_interactions(
+                    (liuyue_s, liuyue_b), (liunian_s, liunian_b)
+                ),
+            }
+        if dayun_pillar is not None:
+            result["combination_effects"]["liuyue_dayun"] = {
+                "layer": dayun_layer,
+                "pillar": f"{dayun_pillar[0]}{dayun_pillar[1]}",
+                "liuyue_pillar": liuyue_analysis["liuyue_info"]["pillar"],
+                "relations": collect_pillar_pair_interactions(
+                    (liuyue_s, liuyue_b), dayun_pillar
+                ),
+            }
+        elif dayun_status is not None:
+            result["combination_effects"]["liuyue_dayun"] = {
+                "status": dayun_status,
+                "pillar": None,
+                "relations": [],
             }
         return result

@@ -11,7 +11,11 @@ import pytest
 # test suites keep full Pydantic + internal domain self-validation enabled.
 os.environ.setdefault("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
 
-pytest_plugins = ("tests.support.current_outputs", "tests.support.transports")
+pytest_plugins = (
+    "tests.support.current_outputs",
+    "tests.support.ephemeris_case_runtime",
+    "tests.support.transports",
+)
 
 
 @pytest.hookimpl(tryfirst=True)

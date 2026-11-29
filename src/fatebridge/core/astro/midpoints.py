@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import math
 from fractions import Fraction
-from itertools import combinations, combinations_with_replacement
+from itertools import combinations
 from typing import Any, Mapping
 
 from fatebridge.core.astro import runtime
@@ -37,7 +37,6 @@ from fatebridge.core.astro.reference_angles import (
     reference_angle_basis,
 )
 from fatebridge.core.astro.sensitive import SOURCE as SENSITIVE_SOURCE
-from fatebridge.core.astro.sensitive import sensitive_equivalence
 from fatebridge.core.astro.terrestrial_observer import terrestrial_frame
 from fatebridge.utils.errors import EphemerisCalculationError, EphemerisSourceError
 

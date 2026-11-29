@@ -22,7 +22,6 @@ from fatebridge.application.discovery import discover_specs
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.application.tool_spec import ToolSpec
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.tool_catalog import CATALOG
@@ -71,7 +70,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         )
         assert direct_call.is_error
 
-        # 2. Step 1: discover_tools() returns family counts and summary tool records.
+        # 2. Step 1: discover_tools() returns family counts and grouped catalog index.
         overview = await client.call_tool("discover_tools", {})
         assert not overview.is_error
         body = overview.structured_content
@@ -79,9 +78,24 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert sum(body["families"].values()) == len(CATALOG)
         assert len(body["families"]) == 12
         assert body["matched_count"] == len(CATALOG)
-        sample_summary = body["tools"][0]
-        assert "input_schema" not in sample_summary
-        assert {"tool", "family", "summary"} <= set(sample_summary)
+        assert "tools" not in body
+        catalog_map = body["catalog"]
+        assert isinstance(catalog_map, dict)
+        flat_tools = {
+            name: summary
+            for items in catalog_map.values()
+            for name, summary in items.items()
+        }
+        assert len(flat_tools) == len(CATALOG)
+        assert all(
+            isinstance(summary, str) and summary for summary in flat_tools.values()
+        )
+        assert {
+            "primary_directions",
+            "solar_arc",
+            "liuren_yearly_timing",
+            "guolao_chart",
+        } <= set(flat_tools)
 
         # 3. Step 2: q= search narrows to relevant tools.
         searched = await client.call_tool("discover_tools", {"q": "法达"})
@@ -250,13 +264,8 @@ def test_catalog_hygiene_across_all_tools() -> None:
     assert len({spec.family for spec in CATALOG}) == 12
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
-    for removed in ("key", "mcp_name", "tool_name"):
-        assert not hasattr(ToolSpec, removed)
-        assert removed not in ToolSpec.__dataclass_fields__
-
     names: set[str] = set()
     specs = {spec.name: spec for spec in CATALOG}
-    assert "gua_meanings" not in specs
     assert "gua_lookup" in specs
 
     for spec in CATALOG:
@@ -349,14 +358,18 @@ def test_catalog_hygiene_across_all_tools() -> None:
 
 
 def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
-    """Default discovery stays <= 32 KiB and unfiltered detail=full is rejected."""
+    """Default discovery stays <= 16 KiB and unfiltered detail=full/brief are rejected."""
     summary_payload = discover_specs(CATALOG, detail="summary")
     summary_bytes = len(json.dumps(summary_payload, ensure_ascii=False).encode("utf-8"))
-    assert summary_bytes <= 32768, f"summary discovery exceeded 32 KiB: {summary_bytes}"
+    assert summary_bytes <= 16384, f"summary discovery exceeded 16 KiB: {summary_bytes}"
 
-    with pytest.raises(ParameterError) as exc_info:
-        discover_specs(CATALOG, detail="full")
-    assert exc_info.value.issues[0]["code"] == "filter_required_for_full_detail"
+    for detail, expected_code in (
+        ("full", "filter_required_for_full_detail"),
+        ("brief", "filter_required_for_brief_detail"),
+    ):
+        with pytest.raises(ParameterError) as exc_info:
+            discover_specs(CATALOG, detail=detail)
+        assert exc_info.value.issues[0]["code"] == expected_code
 
 
 def test_every_tool_delivers_default_within_budget() -> None:
@@ -370,8 +383,8 @@ def test_every_tool_delivers_default_within_budget() -> None:
         assert size <= 10240, f"{spec.name} default output too large: {size} bytes"
 
 
-def test_package_imports_are_absolute_and_export_presets_is_deleted() -> None:
-    """src/fatebridge uses absolute imports only and fatebridge.core.export_presets stays deleted."""
+def test_package_imports_are_absolute() -> None:
+    """src/fatebridge uses absolute imports only."""
     src_root = Path(__file__).resolve().parents[2] / "src" / "fatebridge"
     relative_imports: list[tuple[str, int]] = []
     for path in sorted(src_root.rglob("*.py")):
@@ -380,6 +393,3 @@ def test_package_imports_are_absolute_and_export_presets_is_deleted() -> None:
             if isinstance(node, ast.ImportFrom) and node.level > 0:
                 relative_imports.append((str(path.relative_to(src_root)), node.level))
     assert not relative_imports, relative_imports
-
-    with pytest.raises(ImportError):
-        importlib.import_module("fatebridge.core.export_presets")

@@ -2,9 +2,11 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
+
+VargaDivision = Literal[2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]
 
 
 class VedicChartRequest(FateBridgeBaseRequest):
@@ -29,9 +31,19 @@ class VedicChartRequest(FateBridgeBaseRequest):
     node_mode: Literal["mean", "true"] = Field(
         default="mean", description="罗睺/计都交点模式"
     )
-    divisions: list[int] | None = Field(
+    divisions: list[VargaDivision] | None = Field(
         default=None, description="十六分盘列表（如 [9, 10]）；D1 始终计算"
     )
+
+    @field_validator("divisions")
+    @classmethod
+    def _validate_unique_divisions(
+        cls, value: list[VargaDivision] | None
+    ) -> list[VargaDivision] | None:
+        if value is not None and len(value) != len(set(value)):
+            raise ValueError("divisions 不能包含重复分盘编号")
+        return value
+
     ashtakavarga_profile: Literal["rao", "aiyar"] = Field(
         default="rao", description="八分表计算口径：rao 或 aiyar"
     )
@@ -49,7 +61,7 @@ class VedicChartRequest(FateBridgeBaseRequest):
     )
 
 
-class VimshottariDashaRequest(FateBridgeBaseRequest):
+class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")

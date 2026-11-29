@@ -8,7 +8,7 @@ from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.metaphysics.jinkou.board import build_jinkou_board
 from fatebridge.core.metaphysics.ren_calendar import MonthGeneralMode
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 
 CYCLE = tuple(
     "甲乙丙丁戊己庚辛壬癸"[i % 10] + "子丑寅卯辰巳午未申酉戌亥"[i % 12]
@@ -74,7 +74,7 @@ def ordinal_year_fate(
         status="missing_inputs" if missing else "calculated",
         birth_year_ganzhi=birth_year_ganzhi,
         birth_xun=xun,
-        gender=sex,
+        gender=normalize_gender_en(sex),
         age_ordinal=age,
         age_basis="explicit_one_based_ordinal",
         course_basis="annual_branch_as_ground_reading",
@@ -141,7 +141,7 @@ def build_natal_course(
     latitude: float | None = None,
 ) -> dict[str, Any]:
     result = natal_course_metadata(birth_year_ganzhi, natal_branch)
-    result["course"] = None
+    result["course"] = {}
     if result["natal_branch"] is not None:
         child = build_jinkou_board(
             seed,
@@ -189,7 +189,7 @@ def build_jinkou_year_fate(
             "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else "missing"
         )
     )
-    result["course"] = None
+    result["course"] = {}
     if result["status"] == "calculated":
         result["course"] = build_jinkou_board(
             seed,

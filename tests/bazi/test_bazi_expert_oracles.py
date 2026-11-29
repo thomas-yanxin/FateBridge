@@ -31,7 +31,6 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile, timing_shensha
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
-from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.services.bazi import calculate_bazi_birth
 from fatebridge.services.timing import calculate_comprehensive_timing
 from fatebridge.services.timing_periods import (
@@ -148,8 +147,8 @@ def test_zi_hour_policies_discriminate_day_and_hour_pillars(
         use_true_solar_time=False,
     )
     res = calculate_bazi_birth(person, zi_hour_policy=policy)  # type: ignore[arg-type]
-    day_p = res["bazi_birth"]["four_pillars"]["day"]
-    hour_p = res["bazi_birth"]["four_pillars"]["hour"]
+    day_p = res["four_pillars"]["day"]
+    hour_p = res["four_pillars"]["hour"]
     assert f"{day_p['stem']}{day_p['branch']}" == expected_day
     assert f"{hour_p['stem']}{hour_p['branch']}" == expected_hour
 
@@ -239,7 +238,7 @@ def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
     assert dy["child_limit"]["months"] == 4
     assert dy["child_limit"]["days"] == 2
     assert dy["child_limit"]["start_day_ganzhi"] == "丙午"
-    assert dy["xiaoyun_info"]["direction"] == "逆行"
+    assert dy["xiaoyun_info"]["direction"] == "backward"
     assert dy["xiaoyun_info"]["pillar"] == "己巳"  # age=1 -> nominal_age=2 -> 辛未逆2步
     assert [row["pillar"] for row in dy["xiaoyun_timeline"]] == [
         "庚午",
@@ -285,7 +284,7 @@ def test_active_structure_strength_diaohou_and_month_duty() -> None:
     assert (
         res_zw["structure_profile"]["dominant_structure"]["key"] == "zhuan_wang_qu_zhi"
     )
-    assert "木" in res_zw["favorable_elements"]
+    assert "wood" in res_zw["favorable_elements"]
 
     # 3. 人元司令分野 profile distinction at day 6.0 of 巳月:
     # 《三命通会》巳月: 戊7 庚5 丙18 -> day 6.0 is 戊
@@ -329,10 +328,13 @@ def test_changsheng_schools_taixi_and_complete_shensha_separation() -> None:
         for row in shensha_with_shen["triggered_natal"]
         if row["label"] == "年支孤辰"
     )
-    assert gu_chen["anchor"] == "年支"
+    assert gu_chen["anchor"] == "year_branch"
     # No 胎元/命宫/身宫/胎息 labels mixed inside triggered_natal!
     assert all(
-        all(not hit.startswith(("胎元", "命宫", "身宫", "胎息")) for hit in row["hits"])
+        all(
+            hit.get("pillar") not in {"taiyuan", "minggong", "shengong", "taixi"}
+            for hit in row["hits"]
+        )
         for row in shensha["triggered_natal"]
     )
     # 词馆 requires full stem+branch (甲见庚寅, hour is 庚寅)
@@ -364,14 +366,17 @@ def test_relations_and_timing_tools_six_breaks_hidden_combos_and_fuyin_fanyin() 
 
     # 伏吟 + 岁运并临 on 甲子
     rels_fuyin = collect_target_branch_relations(
-        "子", pillars, "流年", target_stem="甲"
+        "子", pillars, "liunian", target_stem="甲"
     )
-    assert any("伏吟" in r["type"] for r in rels_fuyin)
+    assert any("fuyin" in r["type"] for r in rels_fuyin)
     # 天克地冲 (反吟): 庚午 clashes 甲子
     rels_fanyin = collect_target_branch_relations(
-        "午", pillars, "流年", target_stem="庚"
+        "午", pillars, "liunian", target_stem="庚"
     )
-    assert any("天克地冲" in r["type"] or "六冲" in r["type"] for r in rels_fanyin)
+    assert any(
+        "heaven_overcoming_earth_clash" in r["type"] or "six_clash" in r["type"]
+        for r in rels_fanyin
+    )
     assert timing_shensha(pillars, "甲", "子")
 
     person = PersonInfo(

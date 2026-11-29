@@ -10,7 +10,7 @@ from fatebridge.core.astro.astrology_lifespan import (
     build_distributions_payload,
 )
 from fatebridge.core.predictive._common import resolve_egyptian_bound
-from tests.support.transports import SPECS, business, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 ASCENDANT = 3.038038378856752
 SIGNS = (

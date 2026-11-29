@@ -49,7 +49,7 @@ def complete_inner_rate(
         "position_reproduction_line_arcsec": POSITION_LINE_ARCSEC,
         "frame_component_reproduction_line_arcsec": FRAME_LINE_ARCSEC,
         "source_function": "pyswisseph2.10.3.2/libswe/sweph.c:app_pos_etc_plan,swi_deflect_light,swi_aberr_light",
-        "physical_TT_TDB_equivalence_certified": False,
+        "physical_tt_tdb_equivalence_certified": False,
         "native_binary_function_derivative_certified": False,
         "observational_accuracy_certified": False,
         "scope": "Derivative of the declared unrounded source model on its recorded local polynomial and solar-mass branches, plus the checked analytic date frame. The native numerical argument is retained without physical clock conversion. Displayed native positions are unchanged. Mathematical source agreement is not an observational or prediction certificate.",

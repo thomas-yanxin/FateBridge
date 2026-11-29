@@ -43,11 +43,14 @@ def test_used_calendar_fallback_reaches_outer_receipt_even_away_from_boundary(
     monkeypatch: pytest.MonkeyPatch, kind: str
 ) -> None:
     original = calendar.lichun_resolution
-    fallback = lambda *a: {
-        **original(*a),
-        "provider": "linear_fallback",
-        "approximate": True,
-    }
+
+    def fallback(*a):
+        return {
+            **original(*a),
+            "provider": "linear_fallback",
+            "approximate": True,
+        }
+
     monkeypatch.setattr(calendar, "lichun_resolution", fallback)
     # bazhai and xuankong bind this helper explicitly as well.
     from fatebridge.core.fengshui import bazhai, xuankong

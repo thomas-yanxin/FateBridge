@@ -40,7 +40,7 @@ def _chart(year: int, month: int, day: int, hour: int, gender: str):
 def test_boundary_charts_match_lunar_year() -> None:
     for (year, month, day, hour, gender), (ju, ming_gz, daxian) in BOUNDARY_CASES:
         chart = _chart(year, month, day, hour, gender)
-        ming = next(p for p in chart["palaces"] if p["name"] == "命宫")
+        ming = next(p for p in chart["palaces"] if p["palace_name"] == "命宫")
         assert chart["wuxing_ju"]["label"] == ju, (year, month, day)
         assert chart["ming_gong"]["ganzhi"] == ming_gz, (year, month, day)
         assert ming["daxian"] == daxian, (year, month, day)

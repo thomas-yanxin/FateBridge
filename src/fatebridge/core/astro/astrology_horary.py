@@ -403,9 +403,9 @@ def _antiscia_contacts(
             if orb_anti <= orb:
                 hits.append(
                     {
-                        "kind": "antiscia",
-                        "body_a": body_a,
-                        "body_b": body_b,
+                        "source": body_a,
+                        "target": body_b,
+                        "aspect": "antiscia",
                         "orb": round(orb_anti, 4),
                     }
                 )
@@ -413,9 +413,9 @@ def _antiscia_contacts(
             if orb_contra <= orb:
                 hits.append(
                     {
-                        "kind": "contra_antiscia",
-                        "body_a": body_a,
-                        "body_b": body_b,
+                        "source": body_a,
+                        "target": body_b,
+                        "aspect": "contra_antiscia",
                         "orb": round(orb_contra, 4),
                     }
                 )
@@ -488,7 +488,7 @@ def _summarize_perfection(
                 "datetime_utc": fc.get("datetime_utc"),
             }
             if isinstance(fc, dict)
-            else None
+            else {}
         )
         event_path_summary.append(
             {
@@ -681,6 +681,12 @@ def build_horary_payload(
         querent_planet, quesited_planet, lilly_conditions, moon_voc
     )
     perfection_status = perfection_summary["status"]
+    dwelling = lilly_conditions.get("p126_127_dwelling")
+    if isinstance(dwelling, dict):
+        if dwelling.get("prior_lunar_contact") is None:
+            dwelling["prior_lunar_contact"] = {}
+        if dwelling.get("next_lunar_contact") is None:
+            dwelling["next_lunar_contact"] = {}
     perfection = {
         **perfection_summary,
         "event_history": event_history,
@@ -772,6 +778,7 @@ def build_horary_payload(
         },
         "calculation_basis": calculation_basis,
         "ephemeris_source_identity": source_identity,
+        "backend_convention": {},
     }
     if unresolved_ascendant(subject):
         _qualify_unresolved_reference(
@@ -855,21 +862,21 @@ def _qualify_unresolved_reference(
         "degree": None,
         "status": "underdetermined_reference_geometry",
     }
-    independent_quesited = None
+    independent_quesited: dict[str, Any] = {}
     if not dependent_houses and payload["quesited_house"] != 1:
         ruler = RULER_BY_SIGN[_house_sign(subject, payload["quesited_house"])]
         independent_quesited = {"house": payload["quesited_house"], **states[ruler]}
     payload["significators"] = {
-        "querent": None,
+        "querent": {},
         "quesited": independent_quesited,
         "moon_co_significator": states["Moon"],
-        "directed_sign_relationship": None,
+        "directed_sign_relationship": {},
     }
     payload["perfection"] = {
         "status": "underdetermined_reference_geometry",
         "missing_conditions": ["physically_resolved_ascendant_and_querent_identity"],
         "event_history": backend["perfection"]["event_history"],
-        "lilly_conditions": None,
+        "lilly_conditions": {},
     }
     payload["reference_geometry"] = reference_qualification(subject)
     payload["backend_convention"] = backend

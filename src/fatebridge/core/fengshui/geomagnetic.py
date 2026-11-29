@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import math
-from datetime import date, datetime
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
@@ -135,7 +134,7 @@ def geomagnetic_reference(
     conversion: dict[str, object] = {
         "status": "unavailable" if unavailable else "not_requested",
         "unavailable_reason": unavailable,
-        "candidate": None,
+        "candidate": {},
         "formula": "true=magnetic+east_positive_D (mod360)",
         "original_input_retained": True,
         "automatically_applied_to_house": False,

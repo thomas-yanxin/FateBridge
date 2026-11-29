@@ -28,6 +28,9 @@ from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_PROFILE,
     DEFAULT_ZIWEI_SCHOOL,
     DEFAULT_ZIWEI_YEAR_DIVIDE,
+    MUTAGEN_KEY_TO_ZH,
+    STEM_EN_TO_ZH,
+    STEM_ZH_TO_EN,
     ZIWEI_NATAL_LEAP_MONTH_LABELS,
     ZIWEI_PALACE_SEQUENCE,
     ZIWEI_SIHUA_RULES,
@@ -102,7 +105,8 @@ def _apply_sihua_to_palaces(
     palaces: list[dict[str, Any]],
     sihua: dict[str, str],
 ) -> dict[str, str]:
-    for transformation_label, star_name in sihua.items():
+    for transformation_key, star_name in sihua.items():
+        transformation_label = MUTAGEN_KEY_TO_ZH[transformation_key]
         for palace in palaces:
             if star_name in palace["stars"]:
                 palace["stars"] = [
@@ -115,7 +119,7 @@ def _apply_sihua_to_palaces(
 
 def _palace_structural_evidence(palace: dict[str, Any]) -> dict[str, Any]:
     """Reference 三方四正 branches instead of deepcopying 48x star lists."""
-    index = ZIWEI_BRANCH_SEQUENCE.index(palace["ganzhi"][1])
+    index = ZIWEI_BRANCH_SEQUENCE.index(palace["palace_branch"])
     major = [
         s["name"] for s in palace["stars_detail"] if s["name"] in ZIWEI_MAJOR_STARS
     ]
@@ -138,12 +142,14 @@ def natal_reading_view(palaces: list[dict[str, Any]]) -> dict[str, Any]:
             {s["name"] for p in palaces for s in p["stars_detail"]}
         ),
         "null_star_fields_omitted": ["brightness", "mutagen"],
-        "sanfang_branch_order": ["本宫", "三合", "三合", "对宫"],
+        "sanfang_branch_order": ["self", "triad_1", "triad_2", "opposite"],
         "palaces": [
             {
-                "name": p["name"],
-                "ganzhi": p["ganzhi"],
-                "stars": [
+                "palace_name": p["palace_name"],
+                "palace_branch": p["palace_branch"],
+                "palace_ganzhi": p["palace_ganzhi"],
+                "stars": list(p["stars"]),
+                "stars_detail": [
                     {
                         key: star[key]
                         for key in ("name", "brightness", "mutagen")
@@ -246,9 +252,9 @@ def build_ziwei_chart(
         canonical_gender == "女" and not is_yang_year
     )
     daxian_direction_label = (
-        ("顺行" if is_daxian_forward else "逆行")
+        ("forward" if is_daxian_forward else "backward")
         if is_gender_known
-        else "未定（缺少性别）"
+        else "unknown"
     )
 
     star_placement = natal_star_placement(
@@ -270,18 +276,20 @@ def build_ziwei_chart(
         if resolved_profile == "quanshu_v2_excerpt":
             period_index = (period_index - 1) % 12
         period_start = start_age + period_index * 10
-        ganzhi = f"{palace_stems[index]}{palace_branches[index]}"
+        palace_branch = palace_branches[index]
+        ganzhi = f"{palace_stems[index]}{palace_branch}"
         palaces.append(
             {
-                "name": palace_name,
-                "ganzhi": ganzhi,
+                "palace_name": palace_name,
+                "palace_branch": palace_branch,
+                "palace_ganzhi": ganzhi,
                 "is_original_palace": ganzhi[0] == year_stem
-                and ganzhi[1] not in ("子", "丑"),
+                and palace_branch not in ("子", "丑"),
                 "daxian": (
                     f"{period_start}~{period_start + 9}" if is_gender_known else None
                 ),
                 "daxian_period": period_index + 1 if is_gender_known else None,
-                "stars": star_placement.stars_by_branch[palace_branches[index]],
+                "stars": star_placement.stars_by_branch[palace_branch],
             }
         )
 
@@ -298,7 +306,7 @@ def build_ziwei_chart(
         ruleset.update(brightness_table.ruleset_fields())
 
     for palace in palaces:
-        palace_branch = palace["ganzhi"][1]
+        palace_branch = palace["palace_branch"]
         palace["stars"] = sorted(set(palace["stars"]))
         detail: list[dict[str, Any]] = []
         for label in palace["stars"]:
@@ -326,7 +334,7 @@ def build_ziwei_chart(
         palace["structural_evidence"] = _palace_structural_evidence(palace)
 
     ming_palace = palaces[0]
-    shen_palace = next(p for p in palaces if p["ganzhi"][1] == shen_branch)
+    shen_palace = next(p for p in palaces if p["palace_branch"] == shen_branch)
     zidou_branch = compute_zidou_branch(lunar_month, hour_branch)
     flying_sihua = build_flying_sihua(
         palaces,
@@ -399,12 +407,12 @@ def build_ziwei_chart(
         "ming_gong": {
             "name": "命宫",
             "branch": ming_branch,
-            "ganzhi": ming_palace["ganzhi"],
+            "ganzhi": ming_palace["palace_ganzhi"],
         },
         "shen_gong": {
             "name": "身宫",
             "branch": shen_branch,
-            "ganzhi": shen_palace["ganzhi"],
+            "ganzhi": shen_palace["palace_ganzhi"],
         },
         "wuxing_ju": wuxing_ju,
         "daxian_direction": daxian_direction_label,
@@ -459,7 +467,9 @@ def build_ziwei_rules(
         "palace_sequence": list(ZIWEI_PALACE_SEQUENCE),
         "ming_gong_method": "寅宫起正月，顺数生月，逆数生时。",
         "shen_gong_method": "寅宫起正月，顺数生月，再顺数生时。",
-        "sihua_by_year_stem": rules,
+        "sihua_by_year_stem": {
+            STEM_ZH_TO_EN[stem]: dict(row) for stem, row in rules.items()
+        },
         "ruleset": ruleset,
         "cycle_methods": {
             "childhood_limit": "一命二财三疾厄，四岁夫妻五福德，六岁官禄（童限1-6岁）",
@@ -486,13 +496,14 @@ def build_ziwei_rules(
             ),
         },
     }
-    focused = None
+    focused: dict[str, Any] = {}
     if year_stem:
-        if year_stem not in rules:
-            raise ValueError("紫微四化年干必须为甲乙丙丁戊己庚辛壬癸之一")
+        canonical_stem = STEM_EN_TO_ZH.get(year_stem, year_stem)
+        if canonical_stem not in rules:
+            raise ValueError("紫微四化年干必须为甲乙丙丁戊己庚辛壬癸或 jia..gui 之一")
         focused = {
-            "year_stem": year_stem,
-            "sihua": dict(rules[year_stem]),
+            "year_stem": canonical_stem,
+            "sihua": dict(rules[canonical_stem]),
         }
     return {
         "requested_year_stem": year_stem,

@@ -38,9 +38,9 @@
 
 同一住宅的宅向测量误差半径 `house.bearing_uncertainty_degrees` 同时影响八宅与玄空，未提供时按点方位计算（不代表现场误差为零）。
 
-- **八宅闭区间支持**：八宅支持 `0°–180°` 误差半径，以精确有理数闭区间 `[facing - r, facing + r]` 枚举所有相交的坐山八宫（含跨北向端点）。跨越多宫时 `house=null`，`house_candidates` 列出全部候选并标记 `candidate_only=true`，同时写入 `house.unambiguous_sitting_trigram`。不确定宅卦的作用域不进入 `layout_analysis.adjustment_options[].agreed_matching_directions` 交集，但已确认的住户命卦仍可独立解读。若同时提供 `sitting_trigram` 且与误差区间不相交则报错拒绝。
+- **八宅闭区间支持**：八宅支持 `0°–180°` 误差半径，以精确有理数闭区间 `[facing - r, facing + r]` 枚举所有相交的坐山八宫（含跨北向端点）。跨越多宫时 `house={}`，`house_candidates` 列出全部候选并标记 `candidate_only=true`，并在 `missing_inputs` 写入 `house.unambiguous_sitting_trigram`。不确定宅卦的作用域不进入 `layout_analysis.adjustment_options[].agreed_matching_directions` 交集，但已确认的住户命卦仍可独立解读。若同时提供 `sitting_trigram` 且与误差区间不相交则报错拒绝。
 - **24 山子区与空亡线界**：每山宽 15°（左闭右开，如子山为 `[352.5°, 360°) ∪ [0°, 7.5°)`）。偏离山中心 `|offset| <= 1.5°` 为 `zhengxiang`（正向）；`1.5° < |offset| <= 4.5°` 为 `jianxiang_lower`（小兼向，仍在中央 9°）；`> 4.5°` 为 `jianxiang_replacement`（大兼向，进入外侧 3°）。距山界 `7.5 - |offset| <= 0.5°` 标记空亡：`da_kongwang`（跨八宫边界大空亡）、`yinyang_chacuo`（同宫异阴阳差错）或 `xiao_kongwang`（同宫同阴阳小空亡），并附 `adjacent_mountain` 与 `kongwang_seam_degrees`。
-- **玄空候选枚举**：玄空限制误差半径在 `0°–7.5°` 内，枚举闭区间触及的每段 24 山子区并按 `(mountain, chart_mode)` 去重；存在多候选时 `chart=null`、`status="partial"`，逐候选保留 `bearing_support.regions` 与 `mode_reasons`。
+- **玄空候选枚举**：玄空限制误差半径在 `0°–7.5°` 内，枚举闭区间触及的每段 24 山子区并按 `(mountain, chart_mode)` 去重；存在多候选时 `chart={}`、`status="partial"`，逐候选保留 `bearing_support.regions` 与 `mode_reasons`。
 
 ## 3. 立春换年与十二节换月边界
 

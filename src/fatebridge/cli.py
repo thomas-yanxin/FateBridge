@@ -298,7 +298,7 @@ def run(argv: list[str] | None = None) -> int:
                     include_output_schema=args.include_output_schema,
                     **filters,
                 )
-                if (
+                if args.detail != "brief" and (
                     tool_name is not None
                     or tools_csv is not None
                     or args.detail == "full"

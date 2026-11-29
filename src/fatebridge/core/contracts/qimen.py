@@ -117,7 +117,7 @@ class QimenOptions(PartialOutput):
     god_profile: str | None = None
     season_profile: str | None = None
     layout: str | None = None
-    palaceShift: int | None = None
+    palace_shift: int | None = None
     reverse: bool | None = None
 
 

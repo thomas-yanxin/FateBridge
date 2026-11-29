@@ -8,7 +8,7 @@ from fatebridge.application.bindings import (
     request_model_ref,
     service_ref,
 )
-from fatebridge.application.tool_spec import BatchInputPolicy, ToolSpec
+from fatebridge.application.tool_spec import BatchInputPolicy, EvidenceViews, ToolSpec
 from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 _ZIWEI_REQ = "fatebridge.core.requests.ziwei"
@@ -22,6 +22,61 @@ calculate_ziwei_horoscope = service_ref(
 calculate_ziwei_rules = service_ref(
     "fatebridge.services.ziwei", "calculate_ziwei_rules"
 )
+
+
+def _ziwei_birth_evidence_views(views: EvidenceViews | None) -> EvidenceViews | None:
+    merged: EvidenceViews = dict(views) if views else {}
+    if "flying_sihua" not in merged:
+        merged["flying_sihua"] = {
+            "purpose": "展开飞星四化矩阵、来因宫、离心/向心自化与禄转忌/忌转忌。",
+            "fields": [
+                "analysis_context",
+                "ziwei_birth.sihua",
+                "ziwei_birth.flying_sihua",
+            ],
+        }
+    return merged
+
+
+def _ziwei_timing_evidence_views(views: EvidenceViews | None) -> EvidenceViews | None:
+    existing = dict(views) if views else {}
+    merged: EvidenceViews = {
+        "scope_details": {
+            "purpose": "展开出生上下文、规则配置、运限作用域说明及六层完整四化连线、流曜与宫位映射。",
+            "fields": [
+                "birth_context",
+                "ziwei_horoscope.ruleset",
+                "ziwei_horoscope.interpretation_scope",
+                "ziwei_horoscope.scopes",
+            ],
+        },
+        "palace_map": {
+            "purpose": "展开各层运限（大限、小限、流年、流月、流日、流时）与童限的十二宫飞星宫位映射。",
+            "fields": [
+                "ziwei_horoscope.scopes.decadal.palace_map",
+                "ziwei_horoscope.scopes.minor_limit.palace_map",
+                "ziwei_horoscope.scopes.yearly.palace_map",
+                "ziwei_horoscope.scopes.monthly.palace_map",
+                "ziwei_horoscope.scopes.daily.palace_map",
+                "ziwei_horoscope.scopes.hourly.palace_map",
+                "ziwei_horoscope.childhood_limit",
+            ],
+        },
+    }
+    for key, value in existing.items():
+        if key not in merged:
+            merged[key] = value
+    return merged
+
+
+def _ziwei_rules_evidence_views(views: EvidenceViews | None) -> EvidenceViews | None:
+    merged: EvidenceViews = dict(views) if views else {}
+    if "named_patterns" not in merged:
+        merged["named_patterns"] = {
+            "purpose": "展开紫微古典格局完整规则目录。",
+            "fields": ["rule_catalogue.named_patterns"],
+        }
+    return merged
 
 
 SPECS: list[ToolSpec] = [
@@ -43,6 +98,7 @@ SPECS: list[ToolSpec] = [
             "ziwei_birth.calendar_basis",
             "ziwei_birth.calendar_cycles.year_branch_cycles",
         ),
+        evidence_views_builder=_ziwei_birth_evidence_views,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -57,19 +113,24 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/ziwei/timing",
         default_omit=(
             "person_info",
+            "birth_context",
             "ziwei_horoscope.annual_cycles",
             "ziwei_horoscope.natal_prerequisites",
             "ziwei_horoscope.nominal_age_calendar",
             "ziwei_horoscope.calendar_basis",
             "ziwei_horoscope.interpretation_scope",
             "ziwei_horoscope.calendar_rules",
+            "ziwei_horoscope.ruleset",
+            "ziwei_horoscope.childhood_limit.palace_map",
             "ziwei_horoscope.scopes.*.scope_palace_role",
             "ziwei_horoscope.scopes.*.branch_index",
             "ziwei_horoscope.scopes.*.stem_origin",
             "ziwei_horoscope.scopes.*.palace_map",
             "ziwei_horoscope.scopes.*.flowing_star_basis",
             "ziwei_horoscope.scopes.*.flowing_stars",
+            "ziwei_horoscope.scopes.*.mutagen_natal_links",
         ),
+        evidence_views_builder=_ziwei_timing_evidence_views,
         reproducibility=ReproducibilityPolicy(
             current_time_fields=(
                 "analysis_year",
@@ -91,5 +152,6 @@ SPECS: list[ToolSpec] = [
         family="metaphysics",
         rest_path="/api/ziwei/rules",
         default_omit=("rule_catalogue.named_patterns",),
+        evidence_views_builder=_ziwei_rules_evidence_views,
     ),
 ]

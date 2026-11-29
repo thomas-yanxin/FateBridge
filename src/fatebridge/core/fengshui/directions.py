@@ -11,7 +11,70 @@ from typing import Literal, overload
 from pydantic import TypeAdapter
 from typing_extensions import TypedDict
 
-_Direction = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+_Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+
+ELEMENT_TO_EN: dict[str, str] = {
+    "木": "wood",
+    "火": "fire",
+    "土": "earth",
+    "金": "metal",
+    "水": "water",
+}
+
+EN_ELEMENT_GENERATES: dict[str, str] = {
+    "wood": "fire",
+    "fire": "earth",
+    "earth": "metal",
+    "metal": "water",
+    "water": "wood",
+}
+
+EN_ELEMENT_CONTROLS: dict[str, str] = {
+    "wood": "earth",
+    "earth": "water",
+    "water": "fire",
+    "fire": "metal",
+    "metal": "wood",
+}
+
+MOUNTAIN_TO_SLUG: dict[str, str] = {
+    "子": "zi",
+    "癸": "gui",
+    "丑": "chou",
+    "艮": "gen",
+    "寅": "yin",
+    "甲": "jia",
+    "卯": "mao",
+    "乙": "yi",
+    "辰": "chen",
+    "巽": "xun",
+    "巳": "si",
+    "丙": "bing",
+    "午": "wu",
+    "丁": "ding",
+    "未": "wei",
+    "坤": "kun",
+    "申": "shen",
+    "庚": "geng",
+    "酉": "you",
+    "辛": "xin",
+    "戌": "xu",
+    "乾": "qian",
+    "亥": "hai",
+    "壬": "ren",
+}
+SLUG_TO_MOUNTAIN: dict[str, str] = {slug: zh for zh, slug in MOUNTAIN_TO_SLUG.items()}
+TRIGRAM_TO_ZH: dict[str, str] = {
+    "qian": "乾",
+    "dui": "兑",
+    "li": "离",
+    "zhen": "震",
+    "xun": "巽",
+    "kan": "坎",
+    "gen": "艮",
+    "kun": "坤",
+}
+ZH_TO_TRIGRAM: dict[str, str] = {zh: slug for slug, zh in TRIGRAM_TO_ZH.items()}
 
 
 class MountainEntry(TypedDict):
@@ -118,168 +181,168 @@ MOUNTAINS_24: tuple[MountainEntry, ...] = (
     {
         "name": "子",
         "center_degrees": 0,
-        "direction": "N",
+        "direction": "n",
         "yuan": "heaven",
         "polarity": "yin",
     },
     {
         "name": "癸",
         "center_degrees": 15,
-        "direction": "N",
+        "direction": "n",
         "yuan": "human",
         "polarity": "yin",
     },
     {
         "name": "丑",
         "center_degrees": 30,
-        "direction": "NE",
+        "direction": "ne",
         "yuan": "earth",
         "polarity": "yin",
     },
     {
         "name": "艮",
         "center_degrees": 45,
-        "direction": "NE",
+        "direction": "ne",
         "yuan": "heaven",
         "polarity": "yang",
     },
     {
         "name": "寅",
         "center_degrees": 60,
-        "direction": "NE",
+        "direction": "ne",
         "yuan": "human",
         "polarity": "yang",
     },
     {
         "name": "甲",
         "center_degrees": 75,
-        "direction": "E",
+        "direction": "e",
         "yuan": "earth",
         "polarity": "yang",
     },
     {
         "name": "卯",
         "center_degrees": 90,
-        "direction": "E",
+        "direction": "e",
         "yuan": "heaven",
         "polarity": "yin",
     },
     {
         "name": "乙",
         "center_degrees": 105,
-        "direction": "E",
+        "direction": "e",
         "yuan": "human",
         "polarity": "yin",
     },
     {
         "name": "辰",
         "center_degrees": 120,
-        "direction": "SE",
+        "direction": "se",
         "yuan": "earth",
         "polarity": "yin",
     },
     {
         "name": "巽",
         "center_degrees": 135,
-        "direction": "SE",
+        "direction": "se",
         "yuan": "heaven",
         "polarity": "yang",
     },
     {
         "name": "巳",
         "center_degrees": 150,
-        "direction": "SE",
+        "direction": "se",
         "yuan": "human",
         "polarity": "yang",
     },
     {
         "name": "丙",
         "center_degrees": 165,
-        "direction": "S",
+        "direction": "s",
         "yuan": "earth",
         "polarity": "yang",
     },
     {
         "name": "午",
         "center_degrees": 180,
-        "direction": "S",
+        "direction": "s",
         "yuan": "heaven",
         "polarity": "yin",
     },
     {
         "name": "丁",
         "center_degrees": 195,
-        "direction": "S",
+        "direction": "s",
         "yuan": "human",
         "polarity": "yin",
     },
     {
         "name": "未",
         "center_degrees": 210,
-        "direction": "SW",
+        "direction": "sw",
         "yuan": "earth",
         "polarity": "yin",
     },
     {
         "name": "坤",
         "center_degrees": 225,
-        "direction": "SW",
+        "direction": "sw",
         "yuan": "heaven",
         "polarity": "yang",
     },
     {
         "name": "申",
         "center_degrees": 240,
-        "direction": "SW",
+        "direction": "sw",
         "yuan": "human",
         "polarity": "yang",
     },
     {
         "name": "庚",
         "center_degrees": 255,
-        "direction": "W",
+        "direction": "w",
         "yuan": "earth",
         "polarity": "yang",
     },
     {
         "name": "酉",
         "center_degrees": 270,
-        "direction": "W",
+        "direction": "w",
         "yuan": "heaven",
         "polarity": "yin",
     },
     {
         "name": "辛",
         "center_degrees": 285,
-        "direction": "W",
+        "direction": "w",
         "yuan": "human",
         "polarity": "yin",
     },
     {
         "name": "戌",
         "center_degrees": 300,
-        "direction": "NW",
+        "direction": "nw",
         "yuan": "earth",
         "polarity": "yin",
     },
     {
         "name": "乾",
         "center_degrees": 315,
-        "direction": "NW",
+        "direction": "nw",
         "yuan": "heaven",
         "polarity": "yang",
     },
     {
         "name": "亥",
         "center_degrees": 330,
-        "direction": "NW",
+        "direction": "nw",
         "yuan": "human",
         "polarity": "yang",
     },
     {
         "name": "壬",
         "center_degrees": 345,
-        "direction": "N",
+        "direction": "n",
         "yuan": "earth",
         "polarity": "yang",
     },
@@ -290,7 +353,27 @@ MOUNTAIN_BY_NAME: dict[str, MountainEntry] = {m["name"]: m for m in MOUNTAINS_24
 @lru_cache(maxsize=1)
 def _bundle() -> RulesBundle:
     path = Path(__file__).parents[2] / "data" / "fengshui" / "rules-v1.json"
-    return _RULES_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    raw = _RULES_BUNDLE_ADAPTER.validate_json(path.read_bytes())
+    return {
+        **raw,
+        "directions": {
+            k.lower(): {
+                **v,
+                "direction": v["direction"].lower(),
+                "element": ELEMENT_TO_EN[v["element"]],
+            }
+            for k, v in raw["directions"].items()
+        },
+        "bazhai_stars": {
+            k: {**v, "element": ELEMENT_TO_EN[v["element"]]}
+            for k, v in raw["bazhai_stars"].items()
+        },
+        "annual_stars": {
+            k: {**v, "element": ELEMENT_TO_EN[v["element"]]}
+            for k, v in raw["annual_stars"].items()
+        },
+        "flight_path": [d.lower() for d in raw["flight_path"]],
+    }
 
 
 @overload

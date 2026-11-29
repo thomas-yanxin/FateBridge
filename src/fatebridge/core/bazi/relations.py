@@ -33,6 +33,31 @@ Pillars = Mapping[str, tuple[str, str]]
 ORDER = ("year", "month", "day", "hour")
 TripleMembership = Literal["complete", "peak_pair", "arch_pair", "insufficient"]
 
+ELEMENT_TO_EN: dict[Element, str] = {
+    Element.WOOD: "wood",
+    Element.FIRE: "fire",
+    Element.EARTH: "earth",
+    Element.METAL: "metal",
+    Element.WATER: "water",
+}
+ZH_ELEMENT_TO_EN: dict[str, str] = {
+    elem.value: name for elem, name in ELEMENT_TO_EN.items()
+}
+BRANCH_TO_EN: dict[str, str] = {
+    "子": "zi",
+    "丑": "chou",
+    "寅": "yin",
+    "卯": "mao",
+    "辰": "chen",
+    "巳": "si",
+    "午": "wu",
+    "未": "wei",
+    "申": "shen",
+    "酉": "you",
+    "戌": "xu",
+    "亥": "hai",
+}
+
 # 地支六破 (Six Breaks)
 BRANCH_BREAK_PAIRS: tuple[tuple[str, str], ...] = (
     ("子", "酉"),
@@ -55,22 +80,23 @@ BRANCH_HIDDEN_COMBINATIONS: dict[frozenset[str], str] = {
 }
 
 _STEM_COMBINATION_ELEMENT: dict[frozenset[str], str] = {
-    frozenset((a, b)): elem for a, b, elem in STEM_COMBINATIONS
+    frozenset((a, b)): ZH_ELEMENT_TO_EN.get(elem, elem)
+    for a, b, elem in STEM_COMBINATIONS
 }
 _STEM_CLASH_SET: set[frozenset[str]] = {frozenset(pair) for pair in STEM_FOUR_CLASHES}
 
 # 拱禄拱贵十组 (《三命通会·拱禄拱贵》)
 _ARCH_LU_GUI_TABLE: dict[tuple[str, str, str], tuple[str, str]] = {
-    ("癸", "亥", "丑"): ("拱禄", "子"),
-    ("癸", "丑", "亥"): ("拱禄", "子"),
-    ("丁", "巳", "未"): ("拱禄", "午"),
-    ("己", "未", "巳"): ("拱禄", "午"),
-    ("戊", "辰", "午"): ("拱禄", "巳"),
-    ("甲", "申", "戌"): ("拱贵", "酉"),
-    ("乙", "未", "酉"): ("拱贵", "申"),
-    ("甲", "寅", "子"): ("拱贵", "丑"),
-    ("戊", "申", "午"): ("拱贵", "未"),
-    ("辛", "丑", "卯"): ("拱贵", "寅"),
+    ("癸", "亥", "丑"): ("arch_lu", "子"),
+    ("癸", "丑", "亥"): ("arch_lu", "子"),
+    ("丁", "巳", "未"): ("arch_lu", "午"),
+    ("己", "未", "巳"): ("arch_lu", "午"),
+    ("戊", "辰", "午"): ("arch_lu", "巳"),
+    ("甲", "申", "戌"): ("arch_gui", "酉"),
+    ("乙", "未", "酉"): ("arch_gui", "申"),
+    ("甲", "寅", "子"): ("arch_gui", "丑"),
+    ("戊", "申", "午"): ("arch_gui", "未"),
+    ("辛", "丑", "卯"): ("arch_gui", "寅"),
 }
 
 
@@ -115,48 +141,52 @@ def pair_relations(
         kinds.append(
             (
                 "stem",
-                "天干五合",
+                "stem_five_harmony",
                 {"candidate_element": _STEM_COMBINATION_ELEMENT[frozenset((s1, s2))]},
             )
         )
     if frozenset((s1, s2)) in _STEM_CLASH_SET:
-        kinds.append(("stem", "天干四冲", {}))
+        kinds.append(("stem", "stem_four_clash", {}))
 
     if BRANCH_COMBINATIONS.get(b1) == b2:
-        kinds.append(("branch", "六合", {}))
+        kinds.append(("branch", "six_harmony", {}))
     if BRANCH_CONFLICTS.get(b1) == b2:
-        kinds.append(("branch", "六冲", {}))
+        kinds.append(("branch", "six_clash", {}))
     if BRANCH_HARMS.get(b1) == b2:
-        kinds.append(("branch", "六害", {}))
+        kinds.append(("branch", "six_harm", {}))
     if BRANCH_BREAKS.get(b1) == b2:
-        kinds.append(("branch", "六破", {}))
+        kinds.append(("branch", "six_break", {}))
     if b1 != b2 and frozenset((b1, b2)) in BRANCH_HIDDEN_COMBINATIONS:
         kinds.append(
             (
                 "branch",
-                "暗合",
+                "hidden_harmony",
                 {"detail": BRANCH_HIDDEN_COMBINATIONS[frozenset((b1, b2))]},
             )
         )
     if b1 == b2 and b1 in BRANCH_SELF_PUNISHMENTS:
-        kinds.append(("branch", "自刑", {}))
+        kinds.append(("branch", "self_punishment", {}))
     if {b1, b2} == {"子", "卯"}:
-        kinds.append(("branch", "子卯刑", {}))
+        kinds.append(("branch", "zi_mao_punishment", {}))
     if include_directional_punishments and b1 != b2:
         for group in BRANCH_THREE_PUNISHMENTS:
             if len(group) == 3 and {b1, b2} <= set(group):
                 kinds.append(
-                    ("branch", "三刑(半)", {"group": "".join(group), "complete": False})
+                    (
+                        "branch",
+                        "partial_three_punishment",
+                        {"group": "".join(group), "complete": False},
+                    )
                 )
                 break
     if s1 == s2 and b1 == b2:
-        kinds.append(("pillar", "伏吟", {}))
+        kinds.append(("pillar", "fuyin", {}))
     elif (
         DESTRUCTION_CYCLE[STEM_ELEMENTS[s1][0]] == STEM_ELEMENTS[s2][0]
         or DESTRUCTION_CYCLE[STEM_ELEMENTS[s2][0]] == STEM_ELEMENTS[s1][0]
     ) and BRANCH_CONFLICTS.get(b1) == b2:
         if STEM_ELEMENTS[s1][1] == STEM_ELEMENTS[s2][1]:
-            kinds.append(("pillar", "天克地冲", {}))
+            kinds.append(("pillar", "heaven_overcoming_earth_clash", {}))
 
     dist = (
         abs(ORDER.index(left) - ORDER.index(right))
@@ -185,65 +215,67 @@ def pair_relations(
 
 
 def group_relations(pillars: Pillars) -> list[dict[str, Any]]:
-    """Return 三合, 半合, 拱合, 三会, 拱会, 三刑 across a set of labeled pillars."""
+    """Return three_harmony, half_harmony, arch_harmony, seasonal_meeting, arch_meeting, three_punishment."""
     groups: list[dict[str, Any]] = []
     branches = [b for _, b in pillars.values()]
     branch_set = set(branches)
 
     for group, bureau in BRANCH_TRIPLE_COMBINATIONS.items():
+        bureau_en = ZH_ELEMENT_TO_EN.get(bureau[0], bureau)
         membership = classify_triple_members(group, branch_set)
         if membership == "complete":
             groups.append(
                 {
-                    "kind": "三合",
+                    "kind": "three_harmony",
                     "branches": list(group),
                     "positions": [n for n, (_, b) in pillars.items() if b in group],
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "effect_status": "relation_only",
                 }
             )
         elif membership == "peak_pair":
             groups.append(
                 {
-                    "kind": "半合",
+                    "kind": "half_harmony",
                     "branches": [b for b in group if b in branch_set],
                     "positions": [n for n, (_, b) in pillars.items() if b in group],
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "effect_status": "relation_only",
                 }
             )
         elif membership == "arch_pair":
             groups.append(
                 {
-                    "kind": "拱合",
+                    "kind": "arch_harmony",
                     "branches": [b for b in group if b in branch_set],
                     "positions": [n for n, (_, b) in pillars.items() if b in group],
                     "arched": TRIPLE_COMBINATION_PEAK[group],
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "effect_status": "relation_only",
                 }
             )
 
     for group, bureau in BRANCH_SEASONAL_COMBINATIONS.items():
+        bureau_en = ZH_ELEMENT_TO_EN.get(bureau[0], bureau)
         present = [b for b in group if b in branch_set]
         if len(present) == 3:
             groups.append(
                 {
-                    "kind": "三会",
+                    "kind": "seasonal_meeting",
                     "branches": list(group),
                     "positions": [n for n, (_, b) in pillars.items() if b in group],
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "effect_status": "relation_only",
                 }
             )
         elif set(present) == {group[0], group[2]}:
             groups.append(
                 {
-                    "kind": "拱会",
+                    "kind": "arch_meeting",
                     "branches": present,
                     "positions": [n for n, (_, b) in pillars.items() if b in present],
                     "arched": group[1],
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "effect_status": "relation_only",
                 }
             )
@@ -252,7 +284,7 @@ def group_relations(pillars: Pillars) -> list[dict[str, Any]]:
         if len(punish_group) == 3 and set(punish_group) <= branch_set:
             groups.append(
                 {
-                    "kind": "三刑",
+                    "kind": "three_punishment",
                     "branches": list(punish_group),
                     "positions": [
                         n for n, (_, b) in pillars.items() if b in punish_group
@@ -266,7 +298,7 @@ def group_relations(pillars: Pillars) -> list[dict[str, Any]]:
 
 
 def check_harmony_patterns(pillars: Pillars) -> dict[str, Any]:
-    """Structured natal harmony facts (三合/半合/拱合/三会/六合/暗合)."""
+    """Structured natal harmony facts (three_harmony/half_harmony/arch_harmony/seasonal_meeting/six_harmony/hidden_harmony)."""
     active_order = tuple(pos for pos in ORDER if pos in pillars)
     branches = [pillars[pos][1] for pos in active_order]
     branch_set = set(branches)
@@ -274,11 +306,13 @@ def check_harmony_patterns(pillars: Pillars) -> dict[str, Any]:
     half_harmony: list[dict[str, Any]] = []
     arch_harmony: list[dict[str, Any]] = []
     for group, bureau in BRANCH_TRIPLE_COMBINATIONS.items():
+        bureau_en = ZH_ELEMENT_TO_EN.get(bureau[0], bureau)
         membership = classify_triple_members(group, branch_set)
         if membership == "complete":
             three_harmony.append(
                 {
-                    "type": "三合" + bureau,
+                    "type": f"three_harmony_{bureau_en}",
+                    "element": bureau_en,
                     "branches": list(group),
                     "complete": True,
                 }
@@ -286,7 +320,8 @@ def check_harmony_patterns(pillars: Pillars) -> dict[str, Any]:
         elif membership == "peak_pair":
             half_harmony.append(
                 {
-                    "type": "半合" + bureau,
+                    "type": f"half_harmony_{bureau_en}",
+                    "element": bureau_en,
                     "branches": [b for b in group if b in branch_set],
                     "complete": False,
                 }
@@ -294,14 +329,20 @@ def check_harmony_patterns(pillars: Pillars) -> dict[str, Any]:
         elif membership == "arch_pair":
             arch_harmony.append(
                 {
-                    "type": "拱" + bureau,
+                    "type": f"arch_harmony_{bureau_en}",
+                    "element": bureau_en,
                     "branches": [b for b in group if b in branch_set],
                     "arched": TRIPLE_COMBINATION_PEAK[group],
                 }
             )
 
     seasonal = [
-        {"type": "三会" + bureau, "branches": list(group), "complete": True}
+        {
+            "type": f"seasonal_meeting_{ZH_ELEMENT_TO_EN.get(bureau[0], bureau)}",
+            "element": ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
+            "branches": list(group),
+            "complete": True,
+        }
         for group, bureau in BRANCH_SEASONAL_COMBINATIONS.items()
         if set(group) <= branch_set
     ]
@@ -317,7 +358,7 @@ def check_harmony_patterns(pillars: Pillars) -> dict[str, Any]:
     ]
     return {
         "branch_positions": {
-            b: [p for p in active_order if pillars[p][1] == b]
+            BRANCH_TO_EN[b]: [p for p in active_order if pillars[p][1] == b]
             for b in dict.fromkeys(branches)
         },
         "three_harmony": three_harmony,
@@ -378,7 +419,7 @@ def check_clash_patterns(pillars: Pillars) -> dict[str, Any]:
 
     return {
         "branch_positions": {
-            b: [p for p in active_order if pillars[p][1] == b]
+            BRANCH_TO_EN[b]: [p for p in active_order if pillars[p][1] == b]
             for b in dict.fromkeys(branches)
         },
         "six_clash": [
@@ -439,14 +480,14 @@ def check_pillar_patterns(pillars: Pillars) -> dict[str, Any]:
                 "pillar": pos,
                 "stem": stem,
                 "branch": branch,
-                "stem_element": elem.value,
-                "principal_branch_element": principal.value,
+                "stem_element": ELEMENT_TO_EN[elem],
+                "principal_branch_element": ELEMENT_TO_EN[principal],
                 "principal_relation": element_relation(elem, principal),
                 "hidden_relations": [
                     {
                         "stem": h,
                         "hidden_rank": rank,
-                        "element": STEM_ELEMENTS[h][0].value,
+                        "element": ELEMENT_TO_EN[STEM_ELEMENTS[h][0]],
                         "relation": element_relation(elem, STEM_ELEMENTS[h][0]),
                     }
                     for rank, h in enumerate(BRANCH_HIDDEN_STEMS[branch])
@@ -510,8 +551,8 @@ def check_hidden_patterns(pillars: Pillars) -> dict[str, Any]:
                 {
                     "branches": [b for b in group if b in branches],
                     "arched": arched,
-                    "group_kind": "三合",
-                    "candidate_element": bureau[0],
+                    "group_kind": "three_harmony",
+                    "candidate_element": ZH_ELEMENT_TO_EN.get(bureau[0], bureau[0]),
                 }
             )
 
@@ -540,6 +581,32 @@ def check_hidden_patterns(pillars: Pillars) -> dict[str, Any]:
     }
 
 
+def collect_pillar_pair_interactions(
+    source_pillar: tuple[str, str],
+    target_pillar: tuple[str, str],
+) -> list[dict[str, Any]]:
+    """Compact stem/branch/pillar interactions (合冲刑害破暗合伏吟天克地冲) between two pillars."""
+    rows = pair_relations(
+        "source",
+        "target",
+        {"source": source_pillar, "target": target_pillar},
+        include_directional_punishments=True,
+    )
+    compact: list[dict[str, Any]] = []
+    for row in rows:
+        entry: dict[str, Any] = {
+            "type": row["kind"],
+            "level": row["level"],
+            "characters": row["characters"],
+        }
+        if "candidate_element" in row:
+            entry["candidate_element"] = row["candidate_element"]
+        if "group" in row:
+            entry["group"] = row["group"]
+        compact.append(entry)
+    return compact
+
+
 def collect_target_branch_relations(
     target_branch: str,
     natal_pillars: Pillars,
@@ -557,7 +624,7 @@ def collect_target_branch_relations(
         if BRANCH_CONFLICTS.get(target_branch) == p_branch:
             relations.append(
                 {
-                    "type": "六冲",
+                    "type": "six_clash",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -565,7 +632,7 @@ def collect_target_branch_relations(
         if BRANCH_COMBINATIONS.get(target_branch) == p_branch:
             relations.append(
                 {
-                    "type": "六合",
+                    "type": "six_harmony",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -573,7 +640,7 @@ def collect_target_branch_relations(
         if BRANCH_HARMS.get(target_branch) == p_branch:
             relations.append(
                 {
-                    "type": "六害",
+                    "type": "six_harm",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -581,7 +648,7 @@ def collect_target_branch_relations(
         if BRANCH_BREAKS.get(target_branch) == p_branch:
             relations.append(
                 {
-                    "type": "六破",
+                    "type": "six_break",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -592,7 +659,7 @@ def collect_target_branch_relations(
         ):
             relations.append(
                 {
-                    "type": "暗合",
+                    "type": "hidden_harmony",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -600,7 +667,7 @@ def collect_target_branch_relations(
         if target_branch == p_branch and target_branch in BRANCH_SELF_PUNISHMENTS:
             relations.append(
                 {
-                    "type": "自刑",
+                    "type": "self_punishment",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -608,7 +675,7 @@ def collect_target_branch_relations(
         if {target_branch, p_branch} == {"子", "卯"}:
             relations.append(
                 {
-                    "type": "子卯刑",
+                    "type": "zi_mao_punishment",
                     "with_pillar": pillar_name,
                     "with_branch": p_branch,
                 }
@@ -617,9 +684,9 @@ def collect_target_branch_relations(
             for group in BRANCH_THREE_PUNISHMENTS:
                 if len(group) == 3 and {target_branch, p_branch} <= set(group):
                     kind = (
-                        "三刑"
+                        "three_punishment"
                         if set(group) <= (natal_branches | {target_branch})
-                        else "三刑(半)"
+                        else "partial_three_punishment"
                     )
                     relations.append(
                         {
@@ -634,7 +701,7 @@ def collect_target_branch_relations(
             if target_stem == p_stem and target_branch == p_branch:
                 relations.append(
                     {
-                        "type": "伏吟",
+                        "type": "fuyin",
                         "with_pillar": pillar_name,
                         "with_branch": p_branch,
                         "with_pillar_ganzhi": p_stem + p_branch,
@@ -652,7 +719,7 @@ def collect_target_branch_relations(
             ):
                 relations.append(
                     {
-                        "type": "天克地冲(反吟)",
+                        "type": "heaven_overcoming_earth_clash",
                         "with_pillar": pillar_name,
                         "with_branch": p_branch,
                         "with_pillar_ganzhi": p_stem + p_branch,
@@ -663,13 +730,14 @@ def collect_target_branch_relations(
     for triple_group, bureau in BRANCH_TRIPLE_COMBINATIONS.items():
         if target_branch not in triple_group:
             continue
+        bureau_en = ZH_ELEMENT_TO_EN.get(bureau[0], bureau)
         membership = classify_triple_members(triple_group, combined_branches)
         if membership == "complete":
             relations.append(
                 {
-                    "type": "三合",
+                    "type": "three_harmony",
                     "group": triple_group,
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "with_pillars": [
                         p for p in active_order if natal_pillars[p][1] in triple_group
                     ],
@@ -678,9 +746,9 @@ def collect_target_branch_relations(
         elif membership == "peak_pair":
             relations.append(
                 {
-                    "type": "半合",
+                    "type": "half_harmony",
                     "group": triple_group,
-                    "bureau": bureau,
+                    "bureau": bureau_en,
                     "with_pillars": [
                         p for p in active_order if natal_pillars[p][1] in triple_group
                     ],
@@ -691,9 +759,9 @@ def collect_target_branch_relations(
         if target_branch in seasonal_group and set(seasonal_group) <= combined_branches:
             relations.append(
                 {
-                    "type": "三会",
+                    "type": "seasonal_meeting",
                     "group": seasonal_group,
-                    "bureau": bureau,
+                    "bureau": ZH_ELEMENT_TO_EN.get(bureau[0], bureau),
                     "with_pillars": [
                         p for p in active_order if natal_pillars[p][1] in seasonal_group
                     ],

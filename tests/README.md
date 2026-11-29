@@ -9,7 +9,7 @@
 ```bash
 uv sync --extra dev
 uv run --extra dev python -m pytest -q tests/bazi
-uv run --extra dev python -m pytest -q tests/integration/test_full_surface_validation.py
+uv run --extra dev python -m pytest -q tests/e2e/test_delivery_and_contracts.py tests/integration/test_output_projection_contracts.py
 uv run --extra dev python scripts/run_ci_checks.py
 ```
 

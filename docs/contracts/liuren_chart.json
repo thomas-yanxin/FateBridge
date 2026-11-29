@@ -309,8 +309,8 @@
             "type": "null"
           }
         ],
-        "default": "未知",
-        "description": "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 未知。",
+        "default": "unknown",
+        "description": "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Gender"
       },
       "guiren_profile": {

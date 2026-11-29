@@ -56,7 +56,7 @@ def test_boundary_years_retain_bazi_and_explicit_lunar_sources(
         SPECS["bazi_birth_chart"].rest_path, json=args, params={"include": ["*"]}
     )
     assert response.status_code == 200
-    bazi = response.json()["bazi_birth"]
+    bazi = response.json()
     assert bazi["four_pillars"]
     calendar = bazi["calendar_context"]
     assert calendar["solar_datetime"] == f"{year:04d}-{month:02d}-{day:02d} 12:00:00"

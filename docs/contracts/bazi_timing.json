@@ -11,9 +11,15 @@
     "dayun.natal_relations",
     "dayun.shensha",
     "liunian.element_effects",
-    "liuyue.detailed_analysis",
-    "liuri.detailed_analysis",
-    "liushi.detailed_analysis",
+    "liuyue.hidden_stems",
+    "liuyue.natal_relations",
+    "liuyue.shensha",
+    "liuri.hidden_stems",
+    "liuri.natal_relations",
+    "liuri.shensha",
+    "liushi.hidden_stems",
+    "liushi.natal_relations",
+    "liushi.shensha",
     "analysis_calendar.analysis_date_context.current_solar_term.civil_point",
     "analysis_calendar.analysis_date_context.current_solar_term.comparison_policy",
     "analysis_calendar.analysis_date_context.next_solar_term.civil_point",
@@ -38,6 +44,7 @@
       "fields": [
         "analysis_context"
       ],
+      "purpose": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。",
       "when": "核对同次完整分析瞬间、UTC偏移/fold及分析日期的补齐来源；不把默认月初、月中或整点当成当前。"
     },
     "birth_time_sensitivity": {
@@ -46,18 +53,27 @@
         "calendar_context.birth_time_input",
         "dayun"
       ],
+      "purpose": "用户确认名义出生参考的正负UTC经过分钟范围时，传birth_time_uncertainty_minutes并读取完整候选与事件未决层；无分钟样本的事件候选不能忽略，计数不是概率，None不是精确生时",
       "when": "用户确认名义出生参考的正负UTC经过分钟范围时，传birth_time_uncertainty_minutes并读取完整候选与事件未决层；无分钟样本的事件候选不能忽略，计数不是概率，None不是精确生时"
+    },
+    "calendar_basis": {
+      "fields": [
+        "calendar_context"
+      ],
+      "purpose": "复核同次出生历法、节气来源与实际星历模型。"
     },
     "carriers": {
       "fields": [
         "person_info.analysis_datetime"
       ],
+      "purpose": "核对大运至流时的同柱干支生克、本柱真实藏根及原局外援；喜支才核盖头、喜干才核截脚压力，不据候选裁定喜忌、合化、救应或吉凶。",
       "when": "核对大运至流时的同柱干支生克、本柱真实藏根及原局外援；喜支才核盖头、喜干才核截脚压力，不据候选裁定喜忌、合化、救应或吉凶。"
     },
     "carriers_detail": {
       "fields": [
         "person_info.analysis_datetime"
       ],
+      "purpose": "逐项核对本柱藏根和原局外援及原典来源；完整明细若分页，读取同一run，不另算补齐。",
       "when": "逐项核对本柱藏根和原局外援及原典来源；完整明细若分页，读取同一run，不另算补齐。"
     },
     "dayun_timeline": {
@@ -65,7 +81,16 @@
         "person_info.analysis_datetime",
         "dayun"
       ],
+      "purpose": "查看交运边界与十二步大运时间轴；analysis_age仅作显式年龄参考，默认按目标时刻选运",
       "when": "查看交运边界与十二步大运时间轴；analysis_age仅作显式年龄参考，默认按目标时刻选运"
+    },
+    "element_effects": {
+      "fields": [
+        "combined_effects",
+        "dayun",
+        "liunian"
+      ],
+      "purpose": "展开各时运层叠加后的五行占比变化细节。"
     },
     "interactions": {
       "fields": [
@@ -73,8 +98,11 @@
         "dayun",
         "liunian",
         "liuyue",
-        "interaction_analysis"
+        "interaction_analysis",
+        "liuri",
+        "liushi"
       ],
+      "purpose": "核对原局、大运至流时之间的结构关系；关系成立不代表合化或吉凶，按所问时间层筛选",
       "when": "核对原局、大运至流时之间的结构关系；关系成立不代表合化或吉凶，按所问时间层筛选"
     },
     "root_effects": {
@@ -83,6 +111,7 @@
         "interaction_analysis.nodes",
         "interaction_analysis.relations"
       ],
+      "purpose": "核对时间支冲刑及唯一大运干五合对原局既有预算的限定投影、来源、同次参数与阻塞关系；其它时间粒度的干合未定量，残存原局数值档不能解释为完整行运后旺衰。",
       "when": "核对时间支冲刑及唯一大运干五合对原局既有预算的限定投影、来源、同次参数与阻塞关系；其它时间粒度的干合未定量，残存原局数值档不能解释为完整行运后旺衰。"
     },
     "roots": {
@@ -91,6 +120,7 @@
         "interaction_analysis.nodes",
         "interaction_analysis.relations"
       ],
+      "purpose": "核对日主在时运支的原典根类、真实藏干及同次冲合刑触点；月令仍属原局，阴长生参考不补根，未见根不直接判弱，关系触点不等于有效损益。",
       "when": "核对日主在时运支的原典根类、真实藏干及同次冲合刑触点；月令仍属原局，阴长生参考不补根，未见根不直接判弱，关系触点不等于有效损益。"
     },
     "stem_roots": {
@@ -99,6 +129,7 @@
         "interaction_analysis.nodes",
         "interaction_analysis.relations"
       ],
+      "purpose": "核对运干在四个原局支的根类及关系触点；共享根位不能重复相加为预算，不据原局根存在宣称已算行运后旺衰。",
       "when": "核对运干在四个原局支的根类及关系触点；共享根位不能重复相加为预算，不据原局根存在宣称已算行运后旺衰。"
     }
   },
@@ -277,7 +308,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Birth place (optional)",
         "title": "Birth Place"
       },
@@ -382,8 +413,8 @@
             "type": "null"
           }
         ],
-        "default": "未知",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。",
+        "default": "unknown",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Gender"
       },
       "include_timelines": {
@@ -401,7 +432,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
         "title": "Name"
       },

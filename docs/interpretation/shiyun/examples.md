@@ -4,12 +4,12 @@
 ```bash
 # 综合首轮：保留实际分析时间、时区及节气换月边界
 python3 -m fatebridge.cli bazi_timing \
-  --gender 男 --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 \
+  --gender male --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 \
   --analysis-year 2026 --analysis-month 10 --analysis-day 14 \
   --fields dayun liunian liuyue person_info.analysis_datetime person_info.time_adjustment analysis_calendar.analysis_date_context.timezone analysis_calendar.analysis_date_context.current_solar_term analysis_calendar.analysis_date_context.next_solar_term analysis_calendar.analysis_date_context.bazi_month_boundary
 
 python3 -m fatebridge.cli bazi_yearly_timing \
-  --gender 男 --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 --analysis-year 2026
+  --gender male --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 --analysis-year 2026
 
 python3 -m fatebridge.cli profection \
   --name 我 --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-minute 30 \
@@ -28,7 +28,7 @@ python3 -m fatebridge.cli lunar_phase_progressions \
 
 # 紫微运限：第三套时运体系，看目标时间点的六层运限+动态四化
 python3 -m fatebridge.cli ziwei_timing \
-  --gender 男 --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 \
+  --gender male --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 \
   --analysis-year 2026 --analysis-month 6 --analysis-day 19 --analysis-hour 14 \
   --fields analysis_context ziwei_horoscope.nominal_age ziwei_horoscope.scopes
 ```

@@ -2,15 +2,15 @@
 
 首次调用前按工具公开的 `evidence_views` 选择与盘型同名的字段卡，复制其 `fields`，不要把卡名当成请求参数。默认联合视图保留安全主层，但已知模式时优先用对应卡，不能用通用摘要或跨盘相位替代指定主盘。计算后核对 `relationship_profile.relative_mode_normalized/primary_layer`，实际映射如下：
 
-| 用户盘型／规范值 | 常用输入别名 | 返回主层／实际应读 |
-| --- | --- | --- |
-| 比较盘 `compare` | `Comp`、`compare`、0 | `directional_synastry`：`synastry_aspects` 与双向 `in_to_out_aspects/out_to_in_aspects` |
-| 组合盘 `composite` | `Composite`、1 | `composite_chart`：`chart` 的实际星体、宫位、角度和相位 |
-| 影响盘 `influence` | `Synastry`、`synastry`、2 | `influence_chart_pair`：`inner/outer` 双方视角下的影响图盘，实际盘在各自 `.chart` |
-| 时空中点盘 `timespace` | `TimeSpace`、3 | `timespace_chart`：`chart`，双方出生时间与地理位置中点生成的第三盘 |
-| 马克斯盘 `marks` | `Marks`、4 | `marks_chart_pair`：`marks_charts.inner/outer`，双方各自与两人Davison资料再次计算Davison，分别读取各自的角度、星体、宫位与相位 |
+| 用户盘型／规范值 | 返回主层／实际应读 |
+| --- | --- |
+| 比较盘 `compare` | `directional_synastry`：`synastry_aspects` 与双向 `in_to_out_aspects/out_to_in_aspects` |
+| 组合盘 `composite` | `composite_chart`：`chart` 的实际星体、宫位、角度和相位 |
+| 影响盘 `influence` | `influence_chart_pair`：`inner/outer` 双方视角下的影响图盘，实际盘在各自 `.chart` |
+| 时空中点盘 `timespace` | `timespace_chart`：`chart`，双方出生时间与地理位置中点生成的第三盘 |
+| 马克斯盘 `marks` | `marks_chart_pair`：`marks_charts.inner/outer`，双方各自与两人Davison资料再次计算Davison，分别读取各自的角度、星体、宫位与相位 |
 
-尤其 `Synastry` 在本引擎归一为影响盘；不能照其他软件惯例把它直接当 compare。普通“比较两个人”用 compare；已明确 Synastry／影响盘直接沿用，无需重问专业术语。`inner_chart/outer_chart` 是各自本命，不能误读为 `inner/outer` 影响图盘。`synastry_aspects` 的 inner／outer 表示实际两端归属。组合、时空的 `chart` 是关系第三盘；Marks的 `chart` 只别名内方个人盘，`primary_chart_role=inner`，不能当成双方共同盘或复制给外方。
+用户提到的“Synastry”在本引擎对应 `relative_mode="influence"`（影响盘），参数只接受英文小写规范枚举 `compare`/`composite`/`influence`/`timespace`/`marks`（不接受 `Synastry` 等历史别名），也不能照其他软件惯例把它直接当 `compare`。普通“比较两个人”用 `compare`；用户已明确要看影响盘／Synastry 时直接选用 `influence`，无需重问专业术语。`inner_chart/outer_chart` 是各自本命，不能误读为 `inner/outer` 影响图盘。`synastry_aspects` 的 inner／outer 表示实际两端归属。组合、时空的 `chart` 是关系第三盘；Marks的 `chart` 只别名内方个人盘，`primary_chart_role=inner`，不能当成双方共同盘或复制给外方。
 
 Marks专用字段卡保留两个人的 `marks_charts`。旧的组合盘／时空盘混合算法已撤除，不能沿用旧说明。先核对每盘 `chart_profile.derivation_policy`、实际 `davison_variant` 及双方身份，再讨论各自的传统象征体验。当前配方来源仍为作者课文镜像，未与原始存档完整校勘，不能宣称原典已认证。
 

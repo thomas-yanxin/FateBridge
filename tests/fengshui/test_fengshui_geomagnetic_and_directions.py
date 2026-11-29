@@ -161,9 +161,9 @@ def test_kongwang_and_subband_classifier(
 def test_directions_service_and_interval_support() -> None:
     assert len(MOUNTAINS_24) == 24
     ctx = bearing_context(360.0, "magnetic")
-    assert ctx["direction"] == "N" and ctx["mountain"] == "子"
+    assert ctx["direction"] == "n" and ctx["mountain"] == "子"
     sit = sitting_from_facing(0.0, "magnetic")
-    assert sit["direction"] == "S" and sit["mountain"] == "午"
+    assert sit["direction"] == "s" and sit["mountain"] == "午"
     sup = sitting_support(22.5, 1.0, "magnetic")
     assert {row["sitting_trigram"] for row in sup} == {"离", "坤"}
 

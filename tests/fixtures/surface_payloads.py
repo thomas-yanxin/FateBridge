@@ -96,7 +96,7 @@ def western_payload() -> dict:
 def _mundane_payload() -> dict:
     return {
         "year": 2026,
-        "ingress_term": "春分",
+        "ingress_term": "vernal_equinox",
         "longitude": 116.4074,
         "latitude": 39.9042,
         "timezone_name": "Asia/Shanghai",
@@ -192,7 +192,7 @@ def relationship_payload() -> dict:
         "outer_birth_latitude": 39.9042,
         "outer_name": "乙",
         "outer_birth_place": "北京",
-        "relative_mode": "Composite",
+        "relative_mode": "composite",
         "house_system": 0,
         "zodiac_type": "Tropic",
     }
@@ -333,15 +333,15 @@ REST_POST_CASES = {
             "method": "sound_groups",
             "first_count": 1,
             "second_count": 5,
-            "hour_branch": "酉",
+            "hour_branch": "you",
         },
         "question": "虚构声音起卦验收",
     },
     "/api/divination/combine-four-gua": lambda: {
-        "taiyin": "巽",
-        "taiyang": "坤",
-        "shaoyang": "震",
-        "shaoyin": "震",
+        "taiyin": "xun",
+        "taiyang": "kun",
+        "shaoyang": "zhen",
+        "shaoyin": "zhen",
     },
     "/api/divination/liuyao": lambda: {
         **_local_base(),
@@ -437,8 +437,8 @@ REST_POST_CASES = {
     },
     "/api/jinkou": lambda: {
         **_metaphysics_payload(),
-        "gender": "男",
-        "di_fen": "酉",
+        "gender": "male",
+        "di_fen": "you",
     },
     "/api/astrology/chart": lambda: astro_payload(),
     "/api/astrology/thirteen-sector-chart": lambda: astro_payload(),
@@ -520,7 +520,7 @@ REST_GET_CASES = {
     "/ready": lambda body: body["status"] == "ready",
     "/metrics": lambda body: body is None,
     "/api/tools": lambda body: body["counts"]["total"] >= 1
-    and isinstance(body["tools"], list),
+    and isinstance(body.get("catalog"), dict),
 }
 
 MCP_CASES = {
@@ -680,7 +680,7 @@ MCP_CASES = {
                 "method": "sound_groups",
                 "first_count": 1,
                 "second_count": 5,
-                "hour_branch": "酉",
+                "hour_branch": "you",
             }
         },
     ),
@@ -699,10 +699,10 @@ MCP_CASES = {
     "combine_four_gua": (
         "combine_four_gua",
         lambda: {
-            "taiyin": "巽",
-            "taiyang": "坤",
-            "shaoyang": "震",
-            "shaoyin": "震",
+            "taiyin": "xun",
+            "taiyang": "kun",
+            "shaoyang": "zhen",
+            "shaoyin": "zhen",
         },
     ),
     "liuyao": (
@@ -834,8 +834,8 @@ MCP_CASES = {
         "jinkou",
         lambda: {
             **_metaphysics_payload(),
-            "gender": "男",
-            "di_fen": "酉",
+            "gender": "male",
+            "di_fen": "you",
         },
     ),
     "bazi_daily_timing": (

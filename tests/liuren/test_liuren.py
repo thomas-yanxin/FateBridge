@@ -159,3 +159,82 @@ def test_liuren_board_size_and_performance() -> None:
     board = build_liureng_board(seed, "男")
     Liuren.model_validate(board)
     assert len(json.dumps(board, ensure_ascii=False)) < 50000
+
+
+def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
+    from datetime import date
+
+    from fatebridge.application.examples import evidence_views, example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.contracts.liuren import Runyear
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.core.metaphysics.common import BRANCH_ZH_TO_SLUG
+    from fatebridge.core.time_window import overlaps_window
+    from fatebridge.services.tool_catalog import CATALOG
+
+    slugs = set(BRANCH_ZH_TO_SLUG.values())
+    seed = build_analysis_seed(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=21,
+        analysis_minute=18,
+        analysis_second=0,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    board = build_liureng_board(seed, "男")
+    Liuren.model_validate(board)
+    assert set(board["life_stages"]["stage_by_branch"]) == slugs
+    assert set(board["god_yin"]["sky_by_earth"]) == slugs
+    assert set(board["god_yin"]["god_by_sky"]) == slugs
+    assert set(board["branch_relations"]["sky_by_earth"]) == slugs
+    assert set(board["day_placement_patterns"]["sky_by_earth"]) == slugs
+    assert set(board["cross_harmony"]["sky_by_earth"]) == slugs
+    assert board["classification"]["source_note"] == {}
+    incomplete_trines = [
+        t
+        for t in board["transmission_relations"]["trines"]
+        if not t["branches_complete"]
+    ]
+    assert incomplete_trines
+    for trine in incomplete_trines:
+        assert trine["nominal_seasonal_evidence"] == {}
+
+    spec = next(s for s in CATALOG if s.name == "liuren_yearly_timing")
+    base = dict(example_input(spec) or {})
+    opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
+
+    # Unbounded default: empty annual_timeline and <= 10 KB
+    req_default = spec.request_model.model_validate(base)
+    raw_default = execute_with_receipt(spec, req_default, options=opts)
+    out_default = deliver_response(raw_default, spec=spec, request=req_default)
+    assert out_default["runyear"]["annual_timeline"] == []
+    assert len(json.dumps(out_default, ensure_ascii=False).encode("utf-8")) <= 10240
+
+    # Windowed query [2026-01-01, 2028-12-31]
+    w_start, w_end = "2026-01-01", "2028-12-31"
+    req_win = spec.request_model.model_validate(
+        {**base, "window_start": w_start, "window_end": w_end}
+    )
+    raw_win = execute_with_receipt(spec, req_win, options=opts)
+    out_win = deliver_response(raw_win, spec=spec, request=req_win)
+    assert len(json.dumps(out_win, ensure_ascii=False).encode("utf-8")) <= 10240
+    Runyear.model_validate(out_win["runyear"])
+    timeline = out_win["runyear"]["annual_timeline"]
+    assert [row["lunar_year"] for row in timeline] == [2025, 2026, 2027, 2028]
+    for row in timeline:
+        assert overlaps_window(
+            date.fromisoformat(row["start_date"]),
+            date.fromisoformat(row["end_date"]),
+            w_start,
+            w_end,
+        )
+
+    views = evidence_views(spec) or {}
+    assert "annual_timeline" in views
+    out_view = deliver_response(
+        raw_win, spec=spec, include=["annual_timeline"], request=req_win
+    )
+    assert len(out_view["runyear"]["annual_timeline"]) == 4

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
 from fatebridge.core.requests.birth import FateBridgeRequest
 from fatebridge.core.ziwei.tables import (
     BRIGHTNESS_SOURCE_DESCRIPTION,
@@ -25,6 +25,7 @@ from fatebridge.core.ziwei.tables import (
     ZiweiNatalLeapMonthPolicy,
     ZiweiRuleProfile,
     ZiweiSchool,
+    ZiweiScopeName,
     ZiweiSihuaSource,
     ZiweiYearDivide,
 )
@@ -76,7 +77,7 @@ class ZiweiBirthRequest(ZiweiSharedOptions):
     """Request model for Zi Wei birth chart analysis."""
 
 
-class ZiweiHoroscopeRequest(ZiweiSharedOptions):
+class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
     """Request model for 紫微斗数 horoscope (运限) at an analysis date-time."""
 
     analysis_year: int | None = Field(
@@ -117,6 +118,11 @@ class ZiweiHoroscopeRequest(ZiweiSharedOptions):
     age_divide: ZiweiAgeDivide = Field(
         default=DEFAULT_ZIWEI_AGE_DIVIDE,
         description="虚岁换岁口径：normal（正月初一换岁，默认）或 birthday（按农历生日换岁）。",
+    )
+    scopes: list[ZiweiScopeName] | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional horoscope scope filter: subset of decadal, minor_limit, yearly, monthly, daily, hourly.",
     )
     include_decadal_list: bool = Field(
         default=False,
@@ -164,5 +170,5 @@ class ZiweiRulesRequest(FateBridgeBaseRequest):
     )
     year_stem: str | None = Field(
         default=None,
-        description="Optional heavenly stem filter, e.g. 甲",
+        description="Optional heavenly stem filter (甲..癸 or jia..gui), e.g. 甲 or jia",
     )

@@ -43,9 +43,9 @@ def test_rejects_invalid_date_only_layer_before_projection(untimed, fault: str) 
     elif fault.startswith("missing_"):
         del result[fault.removeprefix("missing_").replace("calendar", "sukuyo")]
     elif fault == "imputed":
-        result["params"]["birthTimeImputed"] = True
+        result["params"]["birth_time_imputed"] = True
     elif fault == "mode":
-        result["params"]["calculationMode"] = "chart"
+        result["params"]["calculation_mode"] = "chart"
     elif fault == "calendar_clock":
         result["sukuyo"]["calendar"]["birth_time_known"] = True
     elif fault == "layer":
@@ -89,10 +89,10 @@ def timed(untimed):
         "all_unknown_declarations",
         "date_only_mode",
         "unknown_method",
-        "birthTimeKnown",
-        "chartComputed",
+        "birth_time_known",
+        "chart_computed",
         "imputed",
-        "astronomyComputed",
+        "astronomy_computed",
         "layer_chart",
         "layer_calendar",
         "layer_astronomy",
@@ -109,13 +109,13 @@ def test_known_clock_rejects_unknown_or_contradictory_declarations(
         result["params"] = deepcopy(untimed[1]["params"])
         result["validation"] = deepcopy(untimed[1]["validation"])
     elif fault == "date_only_mode":
-        result["params"]["calculationMode"] = "calendar_date_only"
+        result["params"]["calculation_mode"] = "calendar_date_only"
     elif fault == "unknown_method":
-        result["params"]["su28Method"] = "not_computed_birth_time_unknown"
-    elif fault in {"birthTimeKnown", "chartComputed", "astronomyComputed"}:
+        result["params"]["su28_method"] = "not_computed_birth_time_unknown"
+    elif fault in {"birth_time_known", "chart_computed", "astronomy_computed"}:
         result["params"][fault] = False
     elif fault == "imputed":
-        result["params"]["birthTimeImputed"] = True
+        result["params"]["birth_time_imputed"] = True
     else:
         layers = {
             "calendar": result["sukuyo"]["calendar"]["status"],
@@ -131,6 +131,50 @@ def test_known_clock_rejects_unknown_or_contradictory_declarations(
 def test_unknown_clock_boolean_flags_are_not_integer_placeholders(untimed) -> None:
     request, original = untimed
     result = deepcopy(original)
-    result["params"]["birthTimeImputed"] = 0
+    result["params"]["birth_time_imputed"] = 0
     with pytest.raises(OutputContractError):
         validate_output(SPEC, result, request=request)
+
+
+def test_suzhan_empty_dict_acceptance_and_post_prune_summary() -> None:
+    from fatebridge.application.execution import run_tool
+
+    timed_args = {
+        "date": "2025-03-04",
+        "time": "12:00:00",
+        "timezone": "+08:00",
+        "latitude": "31n13",
+        "longitude": "121e28",
+        "natal_mansion": "奎",
+        "activity": "marriage",
+    }
+    default_out = run_tool(SPEC, timed_args).payload
+    assert "chart" not in default_out and "astronomy" not in default_out
+    assert "已生成星图" not in default_out["summary"]
+    assert "默认省略" in default_out["summary"]
+
+    diagram_out = run_tool(SPEC, timed_args, include=["diagram"]).payload
+    assert "已生成星图" in diagram_out["summary"]
+    assert "天文宿位" not in diagram_out["summary"]
+
+    full_out = run_tool(SPEC, timed_args, include=["*"]).payload
+    assert "已生成星图" in full_out["summary"]
+    assert "天文宿位" in full_out["summary"]
+    assert set(full_out["astronomy"]["lunar_phase_reference"]["source_longitudes"]) == {
+        "sun",
+        "moon",
+    }
+
+    summary_only = run_tool(SPEC, timed_args, fields=["summary"]).payload
+    assert summary_only["summary"] == "宿占结果已按所选字段返回。"
+
+    partial_cal = run_tool(
+        SPEC, timed_args, fields=["sukuyo.calendar", "summary"]
+    ).payload
+    assert partial_cal["summary"] == "宿占结果已按所选字段返回。"
+
+    partial_mansion = run_tool(
+        SPEC, timed_args, fields=["sukuyo.day_mansion", "summary"]
+    ).payload
+    assert "钟时未知" not in partial_mansion["summary"]
+    assert partial_mansion["summary"].startswith("历日宿")

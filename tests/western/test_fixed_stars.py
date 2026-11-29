@@ -9,7 +9,6 @@ from fatebridge.core.astro.chart import build_core_chart_payload
 from fatebridge.core.classical_western import (
     FIXED_STARS,
 )
-from fatebridge.services.astrology import calculate_core_chart_analysis
 
 _NATAL = dict(
     birth_year=2000,

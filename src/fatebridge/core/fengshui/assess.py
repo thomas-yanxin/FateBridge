@@ -6,22 +6,26 @@ from collections.abc import Mapping
 from typing import Any
 
 from fatebridge.core.fengshui.bazhai import placement_application
-from fatebridge.core.fengshui.directions import AnnualStarInfo, raw_rule_data
+from fatebridge.core.fengshui.directions import (
+    EN_ELEMENT_CONTROLS,
+    EN_ELEMENT_GENERATES,
+    AnnualStarInfo,
+    raw_rule_data,
+)
 from fatebridge.core.fengshui.models import AssessRequest
-from fatebridge.core.hexagram_relations import ELEMENT_CONTROLS, ELEMENT_GENERATES
 
 
 def element_relationships(element: str) -> dict[str, str]:
     return {
         "same_element": element,
         "generating_element": next(
-            k for k, v in ELEMENT_GENERATES.items() if v == element
+            k for k, v in EN_ELEMENT_GENERATES.items() if v == element
         ),
-        "draining_element": ELEMENT_GENERATES[element],
+        "draining_element": EN_ELEMENT_GENERATES[element],
         "controlling_element": next(
-            k for k, v in ELEMENT_CONTROLS.items() if v == element
+            k for k, v in EN_ELEMENT_CONTROLS.items() if v == element
         ),
-        "controlled_element": ELEMENT_CONTROLS[element],
+        "controlled_element": EN_ELEMENT_CONTROLS[element],
     }
 
 
@@ -86,19 +90,31 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
             "object_id": placement.object_id,
             "purpose": placement.purpose,
         }
-        location = placement.location_direction
+        location = (
+            placement.location_direction.lower()
+            if placement.location_direction is not None
+            else None
+        )
         if location is None and any(
             m in layers
             for m in ("bazhai", "annual_stars", "monthly_stars", "xuankong_natal")
         ):
             missing.append(f"placements.{placement.object_id}.location_direction")
 
-        for aspect, direction in (
+        for aspect, raw_direction in (
             ("location", location),
-            ("facing", placement.facing_direction),
+            (
+                "facing",
+                (
+                    placement.facing_direction.lower()
+                    if placement.facing_direction is not None
+                    else None
+                ),
+            ),
         ):
-            if direction is None or "bazhai" not in layers:
+            if raw_direction is None or "bazhai" not in layers:
                 continue
+            direction = raw_direction
             scope_options = []
             confirmed_sets = []
             for subject, kind, convention, cand_only, chart, cand_ctx in charts:
@@ -117,7 +133,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                     "method": "bazhai",
                     "subject_id": subject,
                     "subject_kind": kind,
-                    "gender": convention,
+                    **({"gender": convention} if convention is not None else {}),
                     **cand_ctx,
                     "candidate_only": cand_only,
                     "aspect": aspect,
@@ -130,7 +146,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                     {
                         "subject_id": subject,
                         "subject_kind": kind,
-                        "gender": convention,
+                        **({"gender": convention} if convention is not None else {}),
                         "candidate_only": cand_only,
                         "matches_convention": app["matches_convention"],
                         "matching_directions": matching,
@@ -189,7 +205,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
         if "xuankong_natal" in layers:
             natal_charts = (
                 [natal_layer["chart"]]
-                if natal_layer.get("chart") is not None
+                if natal_layer.get("chart")
                 else natal_layer.get("candidates", [])
             )
             if not natal_charts:

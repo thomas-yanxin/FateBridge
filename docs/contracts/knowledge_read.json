@@ -33,6 +33,7 @@
         "reference_only",
         "reference_details"
       ],
+      "purpose": "仅当 domain=\"human_design\" 时",
       "scope": "Only domain=human_design: complete384line locator/polarity index; actual registry coverage separates pending local paraphrases, uncurated meanings and independent semantic acceptance. Preserve source conditions and unknown personal applicability. Source facts are not personal fixing states. Keep same-run calculation evidence separate; no complete original-source or publisher-master certificate.",
       "when": "仅当 domain=\"human_design\" 时"
     },
@@ -49,8 +50,18 @@
         "reference_only",
         "reference_details"
       ],
+      "purpose": "仅当 domain=\"heluo\" 或 domain=\"canping\" 时",
       "scope": "For domain=heluo/canping only. Preserve original source identity, actual column and part-specific review status. Reference roles do not select personal applicability or dated periods. Full source objects remain in reference_details.record; pass include=[\"*\"] or include=[\"reference_details\"] for a complete export.",
       "when": "仅当 domain=\"heluo\" 或 domain=\"canping\" 时"
+    },
+    "provenance": {
+      "fields": [
+        "domain",
+        "category",
+        "key",
+        "provenance"
+      ],
+      "purpose": "查看当前条目完整来源与校勘依据（适用于所有知识域）。"
     }
   },
   "first_view": {

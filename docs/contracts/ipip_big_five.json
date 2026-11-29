@@ -5,6 +5,16 @@
   "default_omit": [
     "provenance"
   ],
+  "evidence_views": {
+    "provenance": {
+      "fields": [
+        "mode",
+        "scale_id",
+        "provenance"
+      ],
+      "purpose": "IPIP-50 量表出处、计分规则与缺失项策略"
+    }
+  },
   "first_view": {
     "fields": null
   },

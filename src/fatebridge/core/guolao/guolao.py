@@ -4,25 +4,26 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
-from datetime import datetime
 from fractions import Fraction
 from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.astrology_tables import (
-    ELEMENT_BY_SIGN,
-    MODALITY_BY_SIGN,
     SIGN_LABELS_ZH,
 )
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
-from fatebridge.core.astro.geometry import _degree_in_sign, _sign_name, _week_ruler
+from fatebridge.core.astro.geometry import _sign_name, _week_ruler
 from fatebridge.core.astro.parts import _build_houses, _build_planet_record
-from fatebridge.core.guolao import classical, ephemeris, moira
+from fatebridge.core.guolao import moira
 from fatebridge.core.guolao.classical import (
+    BODY_EN_BY_ZH,
     BRANCHES,
     CN,
+    ELEMENT_EN_BY_ZH,
+    GOD_ZH_BY_EN,
     PALACE_BRANCHES,
     PALACE_LORDS,
+    RELATION_EN_BY_ZH,
     body_relation_role,
     compute_all_33_gods,
     counting_anchor,
@@ -34,21 +35,20 @@ from fatebridge.core.guolao.classical import life_branch as compute_life_branch
 from fatebridge.core.guolao.classical import palace_branches as compute_palace_branches
 from fatebridge.core.guolao.classical import relation
 from fatebridge.core.guolao.ephemeris import (
-    DATA,
     MansionFrame,
     fast_lichun_year,
     mansion_at,
     positions,
 )
+from fatebridge.utils.civil_time import utc_calendar
+from fatebridge.utils.data import year_ganzhi
+from fatebridge.utils.timezones import validate_local_clock
 
 POLICIES = (
     "term_instants",
     "source_solar_days_winter_exclusive",
     "source_solar_days_winter_inclusive",
 )
-from fatebridge.utils.civil_time import utc_calendar
-from fatebridge.utils.data import year_ganzhi
-from fatebridge.utils.timezones import validate_local_clock
 
 RULESET = "guolao_classical_v8"
 EDITION = "tohoku_luwei_10020000001141"
@@ -59,12 +59,12 @@ LifeDegreeMethod = Literal["sun_degree_in_palace", "ascendant"]
 def _season(solar_longitude: float) -> str:
     angle = solar_longitude % 360
     if 315 <= angle or angle < 45:
-        return "春"
+        return "spring"
     if 45 <= angle < 135:
-        return "夏"
+        return "summer"
     if 135 <= angle < 225:
-        return "秋"
-    return "冬"
+        return "autumn"
+    return "winter"
 
 
 def _jie_month_branch(tropical_sun_longitude: float) -> str:
@@ -88,7 +88,7 @@ def body_placement(
     chinese = CN.get(name, name)
     source_longitude = Fraction(state["longitude"])
     right_ascension = Fraction(state["right_ascension"])
-    if state.get("derived_from") == "罗":
+    if state.get("derived_from") == "luo_hou":
         source_longitude = (Fraction(state["derivation_source_longitude"]) + 180) % 360
         right_ascension = (
             Fraction(state["derivation_source_right_ascension"]) + 180
@@ -192,9 +192,12 @@ def build_chart(
                 sidereal=zi["sidereal"],
                 ayanamsha=shift,
                 zodiac_longitude=body["zodiac_longitude"],
+                longitude_speed=state.get("longitude_speed"),
+                declination=state.get("declination"),
+                obliquity=raw.get("obliquity"),
                 houses_resolved=bool(cusps),
             )
-            record["dignity"] = None
+            record["dignity"] = {}
             record["su28"] = mansion["su28"]
             planets.append(record)
 
@@ -293,7 +296,9 @@ def build_chart(
     branch_to_palace = {br: name for name, br in branches_map.items()}
     for b in bodies:
         b["natal_functional_palace"] = branch_to_palace[b["palace_branch"]]
-        b["hua_yao"] = hua_yao["by_body"].get(b["name_zh"])
+        body_slug = BODY_EN_BY_ZH[b["name_zh"]]
+        yao = hua_yao["by_body"].get(body_slug)
+        b["hua_yao"] = [yao] if yao else []
         b["role_vs_life_lord"] = body_relation_role(life_lord, b["name_zh"])
         b["role_vs_degree_lord"] = body_relation_role(
             life_mansion["degree_lord"], b["name_zh"]
@@ -309,7 +314,10 @@ def build_chart(
                 "branch": br,
                 "lord": lord,
                 "lord_sign_index": signs[lord],
-                "lord_relations": {p: relation(lord, p) for p in "木火土金水"},
+                "lord_relations": {
+                    ELEMENT_EN_BY_ZH[p]: RELATION_EN_BY_ZH[relation(lord, p)]
+                    for p in "木火土金水"
+                },
                 "gods_in_palace": [g for g, g_br in all_33_gods.items() if g_br == br],
             }
         )
@@ -321,14 +329,15 @@ def build_chart(
         birth_year=selected_year,
     )
 
+    moira_god_signidx = {GOD_ZH_BY_EN[slug]: idx for slug, idx in gods_sign_idx.items()}
     current_season = _season(raw["states"]["Sun"]["longitude"])
     patterns = moira.calculate(
         {
             "life_sign_idx": life_idx,
             "planet_signidx": signs,
-            "god_signidx": gods_sign_idx,
+            "god_signidx": moira_god_signidx,
             "is_day": is_day,
-            "is_winter": current_season == "冬",
+            "is_winter": current_season == "winter",
         }
     )
     for pattern in patterns:
@@ -337,15 +346,16 @@ def build_chart(
             "moira_compatibility_with_source_hour_count_and_research_placements"
         )
 
+    selected_noble = "tian_gui" if is_day else "yu_gui"
     god_positions = {
         "year_stem": year_stem,
         "year_branch": year_branch,
         "month_branch": month_branch,
         "year_boundary_basis": "fast_solar_315_lichun",
         "branches": all_33_gods,
-        "aliases": {"天贵": "天乙（昼贵）", "玉贵": "玉堂（夜贵）"},
-        "selected_noble": "天贵" if is_day else "玉贵",
-        "selected_noble_branch": all_33_gods["天贵" if is_day else "玉贵"],
+        "aliases": {"tian_gui": "天乙（昼贵）", "yu_gui": "玉堂（夜贵）"},
+        "selected_noble": selected_noble,
+        "selected_noble_branch": all_33_gods[selected_noble],
         "source_id": EDITION,
         "locator": "馆藏卷1–2·神煞全表",
     }
@@ -361,7 +371,12 @@ def build_chart(
         "weekday_ruler": _week_ruler(birth.local_datetime),
         "planetary_mansions": mansions,
         "moon_mansion": moon_mansion["su28"],
-        "si_yu_sign_index": {k: signs[k] for k in "孛罗计炁"},
+        "si_yu_sign_index": {
+            "yue_bei": signs["孛"],
+            "luo_hou": signs["罗"],
+            "ji_du": signs["计"],
+            "zi_qi": signs["炁"],
+        },
         "god_sign_index": gods_sign_idx,
         "god_positions": god_positions,
         "hua_yao": hua_yao,

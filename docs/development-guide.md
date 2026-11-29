@@ -39,8 +39,8 @@ uv run --extra dev fatebridge doctor --mcp --family bazi
 | 改动范围 | 起始检查 |
 | --- | --- |
 | 单个算法或边界条件 | 对应领域测试（如 `tests/bazi`、`tests/fengshui`） |
-| 请求模型、输出模型或默认值 | `tests/integration/test_full_surface_validation.py`、`tests/integration/test_output_projection_contracts.py` |
-| 模块整理或导入依赖 | `tests/quality/test_architecture_boundaries.py`、`tests/integration/test_ci_regressions.py` |
+| 请求模型、输出模型或默认值 | `tests/e2e/test_delivery_and_contracts.py`、`tests/integration/test_output_projection_contracts.py` |
+| 模块整理或导入依赖 | `tests/quality/test_architecture_boundaries.py`、`tests/quality/test_output_hygiene.py` |
 | 合同缓存与运行时配置 | `tests/integration/test_capability_discovery.py`、`tests/integration/test_runtime_and_errors.py` |
 | 文档与生成合同 | [文档维护与验证](#文档维护与验证)中的检查 |
 
@@ -68,7 +68,7 @@ uv run --extra dev mypy src/fatebridge/ scripts/
 
 ### 调整传输层行为
 
-修改 REST 路由绑定或 FastMCP 注册器位于 `src/fatebridge/transports/rest.py` 与 `src/fatebridge/mcp_server.py`，公共 `default_omit` / `include` 增量展开与严格 `fields` 投影位于 `src/fatebridge/application/response_delivery.py` 与 `src/fatebridge/application/projection.py`。修改后运行 [完整接口验证](../tests/integration/test_full_surface_validation.py)、[CLI 集成测试](../tests/integration/test_cli.py) 与 [投影合同测试](../tests/integration/test_output_projection_contracts.py)。
+修改 REST 路由绑定或 FastMCP 注册器位于 `src/fatebridge/transports/rest.py` 与 `src/fatebridge/mcp_server.py`，公共 `default_omit` / `include` 增量展开与严格 `fields` 投影位于 `src/fatebridge/application/response_delivery.py` 与 `src/fatebridge/application/projection.py`。修改后运行 [端到端交付与契约测试](../tests/e2e/test_delivery_and_contracts.py)、[CLI 集成测试](../tests/integration/test_cli.py) 与 [投影合同测试](../tests/integration/test_output_projection_contracts.py)。
 
 ## 设计与测试约束
 

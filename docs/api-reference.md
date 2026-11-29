@@ -49,7 +49,7 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
-| 独立八字命盘 | `/api/bazi/birth-chart` | `bazi_birth_chart` | 业务数据位于 `bazi_birth` |
+| 独立八字命盘 | `/api/bazi/birth-chart` | `bazi_birth_chart` | 业务字段直接位于响应根（`four_pillars`、`day_master` 等） |
 | 综合命理分析 | `/api/bazi/overview` | `bazi_overview` | 提供出生盘、喜用与格局事实 |
 | 关系盘 | `/api/astrology/relationship-chart` | `relationship_chart` | 三端统一使用 `inner_birth_*` / `outer_birth_*` |
 | 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 91 个 CLI 命令均支持 `--request-file` 传入 JSON |
@@ -66,8 +66,8 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`family`、`q`、`tool`、`tools`、`surface`、`include_output_schema=false|true`），CLI 使用 `list` / `discover [tool ...]`（支持 `--tools`、`--detail brief|summary|full`、`--include-output-schema`，也可直接通过 `python -m fatebridge` 调用），MCP 使用 `discover_tools`。
 
-- `detail=brief`：仅返回必填字段、`field_types`、一两行 `usage_hint` 与 `evidence_views` 名称列表，体积最小，适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
-- `detail=summary`（默认）：未传 `tool`/`tools` 时返回全局 `counts`、`families` 与工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`（不再多套一层目录列表）；指定多个 `tools` 时返回精简匹配列表。
+- `detail=brief`：必须配合 `tool`、`tools`、`family` 或 `q` 过滤，返回紧凑的 `input`（必填与关键可选参数）、`output_shape`（含默认省略子路径提示）与 `evidence_views` 导航（视图 `purpose` 与 `fields`），体积受控，适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
+- `detail=summary`（默认）：未传 `tool`/`tools` 时返回按 `catalog`/`family` 分组的全局 `counts`、`families` 与紧凑工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`（不再多套一层目录列表）；指定多个 `tools` 时返回精简匹配列表。
 - `detail=full`：返回完整契约（含 `output_fields`），必须配合 `tool`、`tools`、`family` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
@@ -81,7 +81,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 
 | 字段 | 类型 | 必需 | 说明 |
 | --- | --- | --- | --- |
-| `name` / `gender` | string | 否 | 默认 `未提供` / `未知`；`bazi_luck_cycles` 等须传有效性别 |
+| `name` / `gender` | string | 否 | `name` 默认空，`gender` 默认 `"unknown"`（推荐使用英文 `male`/`female`/`unknown`）；`bazi_luck_cycles` 等须传有效性别 |
 | `birth_year` / `birth_month` / `birth_day` / `birth_hour` | int | 是（`birth_hour` 在 `birth_time_unknown=true` 时可省略） | 出生年月日时（公历） |
 | `birth_time_unknown` | bool | 否 | 默认 `false`；八字与 `liuren_yearly_timing` 支持显式置 `true`，按三柱模式计算（`four_pillars.hour=null` 并附 `coverage`） |
 | `birth_minute` | int | 否 | 默认 `0` |
@@ -99,7 +99,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 
 ### 3.3 `WesternTimingRequest` 家族（`/api/astrology/timing*`）
 
-`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（省略 `analysis_hour` / `analysis_minute` 时沿用出生时分）、`return_longitude/latitude/timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
+`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（省略 `analysis_hour` / `analysis_minute` 时沿用出生时分）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具）、`return_longitude/latitude/timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
 
 ### 3.4 占卜、历法与三式复合请求约定
 
@@ -115,7 +115,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `POST` | `/api/bazi/birth-chart` | 独立八字命盘（数据根为 `bazi_birth`） |
+| `POST` | `/api/bazi/birth-chart` | 独立八字命盘（扁平根响应：`four_pillars`、`day_master` 等） |
 | `POST` | `/api/bazi/overview` | 综合命理分析 |
 | `POST` | `/api/bazi/compare-sources` | 明确四柱与已登记原典编释对照 |
 | `POST` | `/api/bazi/compatibility` | 双人八字配合分析 |
@@ -123,7 +123,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 
 #### 4.1.1 八字九大专项维度
 
-大运、流年缺省由命盘与分析日期自动推算，也可用 `dayun_pillar` / `liunian_pillar` 覆盖，输出位于 `<dimension>_analysis`（含 `calendar_context`、`timing_context` 与 `topic_facts`）：
+大运、流年缺省由命盘与分析日期自动推算，也可用 `dayun_pillar` / `liunian_pillar` 覆盖，扁平输出包含 `calendar_context`、`timing_context` 与 `topic_facts`：
 
 | 方法 | 路径 | 专题事实 |
 | --- | --- | --- |
@@ -222,7 +222,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `POST` | `/api/astrology/events/mundane-ingress-chart` | 世俗入宫盘（`ingress_term` 仅限春分/夏至/秋分/冬至） |
+| `POST` | `/api/astrology/events/mundane-ingress-chart` | 世俗入宫盘（`ingress_term` 仅限英文 `vernal_equinox` / `summer_solstice` / `autumnal_equinox` / `winter_solstice`） |
 | `POST` | `/api/astrology/events/planetary-returns` | 多重回归 |
 | `POST` | `/api/astrology/events/horary-chart` | 卜卦盘（支持 `orb_profile` 与 `radicality_context`） |
 | `POST` | `/api/astrology/events/evaluate-election-time` | 择日盘 |
@@ -304,6 +304,30 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
     "analysis_year": 2028, "analysis_month": 4, "analysis_day": 6,
     "analysis_hour": 12, "analysis_minute": 0
   }'
+```
+
+`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算：
+
+```json
+{
+  "subjects": {
+    "p1": {
+      "gender": "male",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "timezone": "Asia/Shanghai",
+      "birth_place": "北京"
+    }
+  },
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "calls": [
+    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+  ]
+}
 ```
 
 ## 6. FastMCP 工具面
@@ -460,7 +484,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 - **命理类**：`person_info`、`four_pillars`、`day_master`、`element_distribution`、`favorable_elements`、`structure_profile`、`ten_gods`、`patterns`、`calendar_context`。
 - **占星类**：`chart_profile`、`angles`、`houses`、`planets`、`aspects`、`aspect_evidence`、`classical`。
-- **推运类**：`summary`、`analysis_context`、各技法字段（如 `solarreturn`、`pd`、`firdaria`）。
+- **推运类**：`summary`、`analysis_context`、各技法字段（如 `solar_return`、`primary_directions`、`firdaria`、`transit_chart`）。
 
 ## 8. 调试建议
 

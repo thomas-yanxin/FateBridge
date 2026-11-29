@@ -203,7 +203,7 @@ def sign_condition(planet: str, sign: str) -> dict[str, Any]:
         {
             "condition": name,
             "matched": sign in signs if supported else None,
-            "basis_signs": signs if supported else None,
+            "basis_signs": signs if supported else [],
             "ruleset_id": ruleset,
             "derivation": derivation,
             "status": (
@@ -310,7 +310,7 @@ def planet_sect_condition(planet: str) -> dict[str, Any]:
                 "evening_star": planet_sect(planet, "occidental"),
             }
             if planet == "Mercury"
-            else None
+            else {}
         ),
         "solar_phase": None,
         "applied_chart_sect": None,
@@ -354,44 +354,6 @@ def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any
             row["house_number"] for row in ring if row["domicile_ruler"] == planet
         ],
     }
-    rulesets: list[dict[str, Any]] = [
-        {
-            "id": "duvendack_2013_faces",
-            "author": "Rev Bill Duvendack",
-            "version": "2013",
-        },
-        {
-            "id": SIGN_RULESET,
-            "author": "Claudius Ptolemy; tr. J. M. Ashmand",
-            "version": "Tetrabiblos, 1822, Book I, chapters XX and XXII",
-        },
-        {
-            "id": EDITORIAL_RULESET,
-            "author": "FateBridge contributors",
-            "version": METHOD_ID,
-            "source_path": "docs/astrodice.md",
-        },
-        {
-            "id": HOUSE_RULESET,
-            "author": "William Lilly",
-            "version": "Christian Astrology, 1647, pp.51-56",
-        },
-        {
-            "id": TRIPLICITY_RULESET,
-            "author": "Claudius Ptolemy; tr. F. E. Robbins",
-            "version": "Tetrabiblos, Loeb Classical Library, 1940, I.18",
-        },
-        {
-            "id": DETRIMENT_RULESET,
-            "author": "Deborah Houlding",
-            "version": "Understanding Planetary Dignity and Debility, part 2",
-        },
-        {
-            "id": PLANET_SECT_RULESET,
-            "author": "Claudius Ptolemy; tr. F. E. Robbins",
-            "version": "Tetrabiblos, Loeb Classical Library, 1940, I.7",
-        },
-    ]
     return {
         "method_id": METHOD_ID,
         "symbolic_details": details,

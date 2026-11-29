@@ -21,7 +21,7 @@ class BirthClockBase(FateBridgeBaseRequest):
     """Shared birth clock and optional place/longitude fields across domains."""
 
     name: str | None = Field(
-        default="未提供",
+        default=None,
         description="姓名（可选，仅用于结果标识，不参与计算）",
     )
     birth_year: int = Field(description="Birth year")
@@ -29,9 +29,7 @@ class BirthClockBase(FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
     birth_hour: int = Field(ge=0, le=23, description="Birth hour (0-23)")
     birth_minute: int = Field(default=0, ge=0, le=59, description="Birth minute (0-59)")
-    birth_place: str | None = Field(
-        default="未提供", description="Birth place (optional)"
-    )
+    birth_place: str | None = Field(default=None, description="Birth place (optional)")
     birth_timezone: str | None = Field(
         default=None, description="Birth timezone (IANA name or UTC offset)"
     )
@@ -44,10 +42,10 @@ class FateBridgeRequest(BirthClockBase):
     """Request model for individual destiny analysis"""
 
     gender: str | None = Field(
-        default="未知",
+        default="unknown",
         description=(
             "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。"
+            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
         ),
     )
     birth_year: int = Field(
@@ -170,7 +168,7 @@ AstroBirthYear = Annotated[int, Field(ge=MINYEAR, le=MAXYEAR)]
 class AstroBirthBase(BirthClockBase):
     """Shared astrology birth request with optional coordinates."""
 
-    name: str | None = Field(default="未提供", description="Name (optional)")
+    name: str | None = Field(default=None, description="Name (optional)")
     birth_year: AstroBirthYear = Field(description="Birth year, e.g., 1990")
     birth_timezone: str | None = Field(
         default=None,
@@ -186,14 +184,14 @@ class AstroBirthBase(BirthClockBase):
     birth_latitude: float | None = Field(
         default=None, ge=-90, le=90, description="Birth latitude (optional)"
     )
-    birth_place: str | None = Field(default="未提供", description="Birth place")
+    birth_place: str | None = Field(default=None, description="Birth place")
 
 
 class AstroBirthRequest(AstroBirthBase):
     """Base birth request model accepting coordinates or a supported birth_place."""
 
     gender: str | None = Field(
-        default=None,
+        default="unknown",
         description="性别（可选，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
     )
     birth_second: int | None = Field(

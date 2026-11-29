@@ -171,16 +171,13 @@ def birth_clock_input_record(birth_clock: ParsedBirthClock) -> dict[str, Any]:
         supplied_components.extend(("second", "fractional_second"))
         omitted_components = []
         calculation_defaults = {}
-        detail = f"已提供时、分、秒及{birth_clock.fractional_digits}位小数秒；这些位数不认证记录的实际精度。"
     elif birth_clock.has_explicit_seconds:
         supplied_components.append("second")
         omitted_components = ["fractional_second"]
         calculation_defaults = {"microsecond": 0}
-        detail = "已提供时、分、秒，未提供小数秒；微秒=0仅为计算参考值。"
     else:
         omitted_components = ["second", "fractional_second"]
         calculation_defaults = {"second": 0, "microsecond": 0}
-        detail = "仅提供时、分；秒=0和微秒=0仅为计算参考值。"
     return {
         "policy_id": CLOCK_INPUT_POLICY_ID,
         "supplied_text": birth_clock.supplied_text,

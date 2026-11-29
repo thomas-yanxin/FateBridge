@@ -23,7 +23,7 @@ from fatebridge.core.analytic_solar import (
     aberration,
     apparent_ecliptic,
 )
-from fatebridge.core.astro.chebyshev import chebyshev_eval_float, chebyshev_kinematics
+from fatebridge.core.astro.chebyshev import chebyshev_eval_float
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.tdb import Parameters as TDBParameters
 from fatebridge.core.astro.tdb import fairhead_seconds

@@ -11,7 +11,7 @@ from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.services.bazi import calculate_bazi_career
 from fatebridge.utils.birth_input import create_person_info
-from tests.support.transports import SPECS, business, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 D1 = dict(
     birth_year=1992,
@@ -51,7 +51,7 @@ def test_boundary_day_keeps_midnight_and_makes_hourly_followup_discoverable() ->
 
     tc = calculate_bazi_career(
         person(), analysis_year=2027, analysis_month=2, analysis_day=4
-    )["career_analysis"]["timing_context"]
+    )["timing_context"]
     assert tc["analysis_datetime"] == "2027-02-04T00:00:00+08:00"
     assert tc["timezone"] == "Asia/Shanghai" and tc["anchor_policy"] == "local_midnight"
     assert tc["boundary_status"] == "year_boundary_day"
@@ -69,8 +69,8 @@ def test_partial_override_reports_effective_pillar_and_marks_auto_age_reference(
     None
 ):
     tc = calculate_bazi_career(person(), analysis_year=2027, dayun_pillar="甲子")[
-        "career_analysis"
-    ]["timing_context"]
+        "timing_context"
+    ]
     assert tc["dayun_pillar"] == "甲子" and isinstance(tc["dayun_age"], float)
     assert tc["dayun_status"] == "explicit_override"
     assert tc["dayun_selection_basis"] is None
@@ -82,7 +82,10 @@ def test_career_projection_preserves_primary_tie_and_scope_across_transports(
     view: str | None, surface_calls
 ) -> None:
     spec = SPECS["bazi_career"]
-    fields = suggested_fields(spec, view=view)
+    fields = [
+        f.removeprefix("career_analysis.")
+        for f in (suggested_fields(spec, view=view) or [])
+    ]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
         spec,
@@ -101,7 +104,7 @@ def test_career_projection_preserves_primary_tie_and_scope_across_transports(
         == business(protocol.structured_content)
         == business(output)
     )
-    career = output["career_analysis"]
+    career = output
     if view is None:
         assert career["topic_facts"]["natal_stars"]
     if "timing_context" in career:
@@ -172,7 +175,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
     request.update(
         birth_timezone="America/New_York", birth_longitude=-74.0, birth_place="New York"
     )
-    fields = ["career_analysis.timing_context"]
+    fields = ["timing_context"]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
         spec,
@@ -191,7 +194,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
         == business(protocol.structured_content)
         == business(output)
     )
-    context = output["career_analysis"]["timing_context"]
+    context = output["timing_context"]
     assert context["analysis_date"] == "2026-10-11"
     assert context["analysis_datetime"] == "2026-10-11T00:00:00-04:00"
 
@@ -199,7 +202,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
 @pytest.mark.parametrize(
     "case_input,expected_stars,expected_strength,expected_structure",
     [
-        (D1, ["正官", "七杀", "正印", "食神", "伤官", "偏财"], "强", "正官格"),
+        (D1, ["正官", "七杀", "正印", "食神", "伤官", "偏财"], "strong", "正官格"),
         pytest.param(
             dict(
                 birth_year=1965,
@@ -215,7 +218,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
                 analysis_day=4,
             ),
             ["正官", "正印", "偏印", "伤官", "正财"],
-            "强",
+            "strong",
             "偏印格",
             id="1965-winter-rootless-wood",
         ),
@@ -229,7 +232,7 @@ def test_career_evidence_retains_star_positions_and_formation_status(
     surface_calls,
 ) -> None:
     spec = SPECS["bazi_career"]
-    fields = ["career_analysis"]
+    fields = ["day_master", "structure_profile", "topic_facts"]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
         spec,
@@ -248,14 +251,16 @@ def test_career_evidence_retains_star_positions_and_formation_status(
         == business(protocol.structured_content)
         == business(output)
     )
-    career = output["career_analysis"]
+    career = output
     assert {"suggestions", "career_structure", "industry_analysis"}.isdisjoint(career)
     facts = career["topic_facts"]
     stars = facts["natal_stars"]
     assert [star["ten_god"] for star in stars] == expected_stars
     assert all(star["visible_in"] or star["hidden_in"] for star in stars)
-    assert facts["day_master"]["strength"] == expected_strength
-    assert facts["dominant_structure"] == expected_structure
+    assert career["day_master"]["strength"] == expected_strength
+    assert (
+        career["structure_profile"]["dominant_structure"]["label"] == expected_structure
+    )
 
 
 @pytest.mark.parametrize(
@@ -327,8 +332,8 @@ def test_exact_valid_dual_override_matches_applied_pillars_across_transports(
     spec = SPECS["bazi_career"]
     case_input = {**D1, "dayun_pillar": "甲子", "liunian_pillar": "丙寅"}
     fields = [
-        "career_analysis.timing_context",
-        "career_analysis.topic_facts.timing_layers",
+        "timing_context",
+        "topic_facts.timing_layers",
     ]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
@@ -348,10 +353,10 @@ def test_exact_valid_dual_override_matches_applied_pillars_across_transports(
         == business(protocol.structured_content)
         == business(output)
     )
-    tc = output["career_analysis"]["timing_context"]
+    tc = output["timing_context"]
     assert tc["dayun_pillar"] == "甲子" and tc["liunian_pillar"] == "丙寅"
     assert tc["source"] == "explicit_pillar_overrides"
-    layers = output["career_analysis"]["topic_facts"]["timing_layers"]
+    layers = output["topic_facts"]["timing_layers"]
     assert {layer["layer"]: layer["pillar"] for layer in layers} == {
         "dayun": "甲子",
         "liunian": "丙寅",
@@ -378,16 +383,23 @@ def test_career_markers_and_structure_detail_returned_with_directions(
         == business(protocol.structured_content)
         == business(output)
     )
-    markers = output["career_analysis"]["topic_facts"]["markers"]
+    markers = output["topic_facts"]["markers"]
     assert markers
     names = {m["name"] for m in markers}
-    assert {"天乙贵人", "禄神", "驿马", "将星", "国印贵人", "文昌"} <= names
-    tianyi = [m for m in markers if m["name"] == "天乙贵人"]
+    assert {
+        "tianyi_noble",
+        "lushen",
+        "travel_horse",
+        "jiangxing",
+        "guoyin_noble",
+        "wenchang",
+    } <= names
+    tianyi = [m for m in markers if m["name"] == "tianyi_noble"]
     assert tianyi and all(m.get("direction") for m in tianyi)
 
     full = calculate_bazi_career(
         person(), analysis_year=2027, analysis_month=6, analysis_day=15
-    )["career_analysis"]["topic_facts"]
-    detail = full["structure_detail"]
-    assert detail["label"] == full["dominant_structure"] == "正官格"
+    )
+    detail = full["structure_profile"]["dominant_structure"]
+    assert detail["label"] == "正官格"
     assert {"formation_status", "obstructions", "rescues", "reason"} <= detail.keys()

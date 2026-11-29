@@ -140,7 +140,6 @@ def test_jinkou_full_contract_with_natal_and_year_fate_and_sunrise_mode() -> Non
 
 
 def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -> None:
-    from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
     from fatebridge.core.execution_context import ExecutionOptions
@@ -148,7 +147,16 @@ def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -
 
     jinkou_spec = next(entry for entry in CATALOG if entry.name == "jinkou")
     jinkou_req = jinkou_spec.request_model.model_validate(
-        {**dict(example_input(jinkou_spec) or {}), "birth_date": "1990-05-01"}
+        {
+            "analysis_year": 2026,
+            "analysis_month": 4,
+            "analysis_day": 4,
+            "analysis_hour": 12,
+            "analysis_timezone": "Asia/Shanghai",
+            "use_true_solar_time": False,
+            "di_fen": "you",
+            "birth_date": "1990-05-01",
+        }
     )
     jinkou_raw = execute_with_receipt(
         jinkou_spec,
@@ -159,3 +167,68 @@ def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -
     assert len(json.dumps(jinkou_default, ensure_ascii=False).encode("utf-8")) <= 10240
     assert "diurnal_evidence" in jinkou_default["jinkou"]["overview"]
     Jinkou.model_validate(jinkou_default)
+
+
+def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from fatebridge.application.examples import evidence_views
+    from fatebridge.core.requests.sanshi import JinkouAnalysisRequest
+    from fatebridge.services.sanshi import calculate_jinkou_analysis
+    from fatebridge.services.tool_catalog import CATALOG
+
+    with pytest.raises(ValidationError):
+        JinkouAnalysisRequest(
+            analysis_year=2026,
+            analysis_month=4,
+            analysis_day=4,
+            analysis_hour=12,
+            di_fen="酉",  # type: ignore[arg-type]
+        )
+    with pytest.raises(ValidationError):
+        JinkouAnalysisRequest(
+            analysis_year=2026,
+            analysis_month=4,
+            analysis_day=4,
+            analysis_hour=12,
+            natal_branch="午",  # type: ignore[arg-type]
+        )
+    bad_svc = calculate_jinkou_analysis(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=12,
+        analysis_timezone="Asia/Shanghai",
+        di_fen="酉",  # type: ignore[arg-type]
+    )
+    assert "error" in bad_svc
+
+    req = JinkouAnalysisRequest(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=12,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+        di_fen="you",
+    )
+    res = calculate_jinkou_analysis(**req.service_inputs())
+    jk = res["jinkou"]
+    Jinkou.model_validate(jk)
+    assert set(jk["internal_strength"]["powers"]) == {
+        "human",
+        "god",
+        "general",
+        "ground",
+    }
+    assert set(jk["branch_stars"]["input_branches"]) == {"god", "general", "ground"}
+    assert jk["natal_course"]["course"] == {}
+    assert jk["year_fate"]["course"] == {}
+    for row in jk["branch_breaks"]["rows"]:
+        assert isinstance(row["source_written_pair"], list)
+    assert isinstance(jk["stem_relations"]["pair_facts"]["canonical_stem_pair"], list)
+
+    jinkou_spec = next(entry for entry in CATALOG if entry.name == "jinkou")
+    views = evidence_views(jinkou_spec) or {}
+    assert not any(k.startswith("liuren_") for k in views)

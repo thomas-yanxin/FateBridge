@@ -29,10 +29,10 @@ from fatebridge.core.astro.reference import (
 )
 
 
-def _essential_dignity(planet: str, sign: str) -> dict[str, str] | None:
+def _essential_dignity(planet: str, sign: str) -> dict[str, str]:
     """Sign-only major dignity summary; not a full peregrine classification."""
     if planet not in DOMICILE_RULERS:
-        return None
+        return {}
     if sign in DOMICILE_RULERS[planet]:
         dignity = "rulership"
     elif sign == EXALTATION_SIGNS[planet]:
@@ -211,7 +211,7 @@ def _balance(planets: Iterable[dict[str, Any]], key: str) -> dict[str, int]:
     # 元素 / 模式平衡只统计行星本体；月亮交点是计算虚点（且仅排北交、不排南交，
     # 计入会造成不对称偏置），故排除在外。交点仍保留在 planets 列表中。
     counter = Counter(
-        item[key] for item in planets if item.get("id") not in NODE_BODIES
+        str(item[key]).lower() for item in planets if item.get("id") not in NODE_BODIES
     )
     return dict(counter)
 
@@ -222,7 +222,7 @@ def _summary(
     aspects: list[dict[str, Any]],
     *,
     engine_precision: str,
-) -> list[str]:
+) -> str:
     sun = next((item for item in planets if item["id"] == "Sun"), None)
     moon = next((item for item in planets if item["id"] == "Moon"), None)
     top_aspect = aspects[0] if aspects else None
@@ -238,6 +238,6 @@ def _summary(
         lines.append(f"月亮落在 {moon['sign_zh']}，宫位 {moon['house']}。")
     if top_aspect is not None:
         lines.append(
-            f"{top_aspect['planet_a']} 与 {top_aspect['planet_b']} 形成 {top_aspect['aspect']}，容许度 {top_aspect['orb']}。"
+            f"{top_aspect['source']} 与 {top_aspect['target']} 形成 {top_aspect['aspect']}，容许度 {top_aspect['orb']}。"
         )
-    return lines
+    return " ".join(lines)

@@ -11,6 +11,11 @@ from typing import Any, Mapping
 from fatebridge.utils.data import EARTHLY_BRANCHES, HEAVENLY_STEMS
 
 ORDER = ("year", "month", "day", "hour")
+_GRADE_ZH_TO_EN: dict[str, str] = {
+    "强": "strong",
+    "中和": "balanced",
+    "弱": "weak",
+}
 
 
 @lru_cache(maxsize=1)
@@ -61,6 +66,10 @@ def compare_registered_annotations(
     index, metadata = _load_annotations_index()
     key = tuple("".join(pillars[p]) for p in ORDER)
     rows = deepcopy(index.get(key, []))
+    for row in rows:
+        raw_grade = row.get("retained_strength_annotation")
+        if isinstance(raw_grade, str) and raw_grade in _GRADE_ZH_TO_EN:
+            row["retained_strength_annotation"] = _GRADE_ZH_TO_EN[raw_grade]
     expected = {r["retained_strength_annotation"] for r in rows} - {None}
     known = [r for r in rows if r["retained_strength_annotation"] is not None]
     for row in rows:

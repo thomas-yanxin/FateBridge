@@ -1,5 +1,3 @@
-import re
-
 import pytest
 
 from fatebridge.services.sanshi import (
@@ -14,7 +12,6 @@ from fatebridge.services.ziwei import (
     calculate_ziwei_rules,
 )
 from fatebridge.utils.birth_input import create_person_info
-from tests.fixtures.transports import mcp_payload
 
 
 def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
@@ -38,12 +35,7 @@ def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
     assert len(result["ziwei_birth"]["palaces"]) == 12
     assert result["ziwei_birth"]["ming_gong"]["name"] == "命宫"
     assert result["ziwei_birth"]["shen_gong"]["name"] == "身宫"
-    assert set(result["ziwei_birth"]["sihua"].keys()) == {
-        "化禄",
-        "化权",
-        "化科",
-        "化忌",
-    }
+    assert set(result["ziwei_birth"]["sihua"].keys()) == {"lu", "quan", "ke", "ji"}
     assert any(
         "紫微" in "、".join(palace["stars"])
         for palace in result["ziwei_birth"]["palaces"]
@@ -70,25 +62,19 @@ def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
     for palace in palaces:
         for detail in palace["stars_detail"]:
             if detail["mutagen"] is not None:
-                assert detail["label"] == f"{detail['name']}{detail['mutagen']}"
-                assert detail["mutagen"] in {"化禄", "化权", "化科", "化忌"}
+                assert detail["mutagen"] in {"lu", "quan", "ke", "ji"}
             else:
                 pass
 
 
 def test_calculate_ziwei_rules_supports_year_stem_filter() -> None:
-    result = calculate_ziwei_rules(year_stem="甲")
+    result = calculate_ziwei_rules(year_stem="jia")
 
     assert result["analysis_type"] == "紫微规则库"
     assert result["engine"] == "fatebridge-offline"
-    assert result["requested_year_stem"] == "甲"
+    assert result["requested_year_stem"] == "jia"
     assert result["focused_rules"]["year_stem"] == "甲"
-    assert set(result["focused_rules"]["sihua"].keys()) == {
-        "化禄",
-        "化权",
-        "化科",
-        "化忌",
-    }
+    assert set(result["focused_rules"]["sihua"].keys()) == {"lu", "quan", "ke", "ji"}
     assert "palace_sequence" in result["rule_catalogue"]
 
 
@@ -499,8 +485,8 @@ def test_calculate_jinkou_analysis_returns_four_positions() -> None:
         analysis_minute=18,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
-        di_fen="酉",
+        gender="male",
+        di_fen="you",
         use_true_solar_time=True,
     )
 
@@ -535,8 +521,8 @@ def test_calculate_jinkou_analysis_does_not_borrow_liureng_transmission_rule() -
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
-        di_fen="巳",
+        gender="male",
+        di_fen="si",
     )
 
     assert "liuren" not in result and "liureng" not in result
@@ -610,13 +596,13 @@ def test_calculate_ziwei_horoscope_returns_six_scopes() -> None:
     h = result["ziwei_horoscope"]
     assert h["engine"] == "fatebridge-offline"
     assert h["nominal_age"] == 2026 - 1994 + 1  # 虚岁 drives 大限 selection
-    assert {s["scope"] for s in h["scopes"]} == {
-        "大限",
-        "小限",
-        "流年",
-        "流月",
-        "流日",
-        "流时",
+    assert set(h["scopes"]) == {
+        "decadal",
+        "minor_limit",
+        "yearly",
+        "monthly",
+        "daily",
+        "hourly",
     }
 
 

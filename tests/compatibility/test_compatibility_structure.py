@@ -51,7 +51,8 @@ def test_analyze_harmony_patterns_detects_three_harmony() -> None:
     harmonies = check_harmony_patterns(pillars)
 
     assert any(
-        triple["branches"] == ["寅", "午", "戌"] and triple["type"] == "三合火局"
+        triple["branches"] == ["寅", "午", "戌"]
+        and triple["type"] == "three_harmony_fire"
         for triple in harmonies["three_harmony"]
     )
     assert element_analysis["favorable_elements"]
@@ -72,8 +73,8 @@ def test_cross_chart_includes_six_breaks_and_hidden_combinations() -> None:
     }
     merged = cross_chart_relations(first, second)
     kinds = {row["kind"] for row in merged["pairs"]}
-    assert "六破" in kinds  # 子-酉
-    assert "暗合" in kinds  # 寅-丑, 午-亥
+    assert "six_break" in kinds  # 子-酉
+    assert "hidden_harmony" in kinds  # 寅-丑, 午-亥
 
     assert ["子", "酉"] in check_clash_patterns(
         {
@@ -109,7 +110,7 @@ def test_nayin_day_pillar_synergy_complementarity_and_cross_shensha() -> None:
     nayin = analyze_nayin_compatibility(first, second)
     assert nayin["person1_year_nayin"] == "路旁土"
     assert nayin["person2_year_nayin"] == "路旁土"
-    assert nayin["relation"] == "比和"
+    assert nayin["relation"] == "same_element"
 
     synergy = analyze_day_pillar_synergy(first, second)
     assert synergy["stem_combination"] is True  # 甲己合
@@ -117,15 +118,15 @@ def test_nayin_day_pillar_synergy_complementarity_and_cross_shensha() -> None:
     assert synergy["yuanyang_he"] is True
 
     comp = analyze_element_complementarity(
-        ["水", "木"],
-        ["火", "土"],
-        {"金": 20.0, "木": 10.0, "水": 10.0, "火": 40.0, "土": 20.0},
-        ["火", "土"],
-        ["水", "木"],
-        {"金": 15.0, "木": 30.0, "水": 35.0, "火": 10.0, "土": 10.0},
+        ["water", "wood"],
+        ["fire", "earth"],
+        {"metal": 20.0, "wood": 10.0, "water": 10.0, "fire": 40.0, "earth": 20.0},
+        ["fire", "earth"],
+        ["water", "wood"],
+        {"metal": 15.0, "wood": 30.0, "water": 35.0, "fire": 10.0, "earth": 10.0},
     )
-    assert "水" in comp["person2_supports_person1_useful"]
-    assert "火" in comp["person1_supports_person2_useful"]
+    assert "water" in comp["person2_supports_person1_useful"]
+    assert "fire" in comp["person1_supports_person2_useful"]
 
     shensha = analyze_cross_shensha(first, second)
     assert "person1_activated_by_person2" in shensha
@@ -151,7 +152,7 @@ def test_analyze_combined_chart_events_detects_cross_person_three_harmony() -> N
     event = next(
         item
         for item in merged["groups"]
-        if item["kind"] == "三合" and item["branches"] == ["申", "子", "辰"]
+        if item["kind"] == "three_harmony" and item["branches"] == ["申", "子", "辰"]
     )
     assert event["positions"] == ["person1.year", "person1.month", "person2.year"]
     assert event["natal_matches"] == []
@@ -195,4 +196,4 @@ def test_cross_chart_day_stem_control_and_branch_clash_are_two_facts() -> None:
         row["kind"]
         for row in relations["pairs"]
         if row["positions"] == ["person1.day", "person2.day"]
-    } >= {"六冲", "天干相克"}
+    } >= {"six_clash", "stem_control"}

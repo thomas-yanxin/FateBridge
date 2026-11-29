@@ -12,7 +12,6 @@ from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar
 from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
 from tests.support.transports import SPECS, business
 from tests.support.transports import rest as _shared_rest
-from tests.support.transports import surface_calls
 
 rest = _shared_rest
 

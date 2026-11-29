@@ -2,15 +2,22 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Any
 
-from fatebridge.core.almanac import get_lunar_context, localize_datetime
+from fatebridge.core.almanac import (
+    LUNAR_SUPPLEMENT_START,
+    LunarDate,
+    get_lunar_context,
+    localize_datetime,
+)
 from fatebridge.core.metaphysics.common import (
     MetaphysicsSeed,
     liuqin_against_day,
 )
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     SEXAGENARY_INDEX,
@@ -116,7 +123,7 @@ def build_liureng_runyear(
     normalized_gender = normalize_gender(gender)
     basis = {
         "age": age,
-        "gender": gender,
+        "gender": normalize_gender_en(normalized_gender),
         "age_basis": "农历年差加一；正月初一换岁",
         "rule_id": "liuren.runyear_bingyin_renshen",
         "source_section": "大六壬探原·年命",
@@ -137,11 +144,126 @@ def build_liureng_runyear(
             "status": "not_calculated",
             "reason": "未提供男女行年分支，不默认套用男式",
         }
-    if normalized_gender == "女":
-        start_index = sexagenary_index_for("壬申")
-        direction = -1
-    else:
-        start_index = sexagenary_index_for("丙寅")
-        direction = 1
+    start_index = (
+        sexagenary_index_for("壬申")
+        if normalized_gender == "女"
+        else sexagenary_index_for("丙寅")
+    )
+    direction = -1 if normalized_gender == "女" else 1
     runyear_ganzhi = sexagenary_text(start_index + direction * (age - 1))
     return {**basis, "ganzhi": runyear_ganzhi, "status": "calculated"}
+
+
+def lunar_new_year_date(lunar_year: int) -> date:
+    """Return the Gregorian solar date for Lunar 1/1 of the given lunar year."""
+    if lunar_year == 2100:
+        return LUNAR_SUPPLEMENT_START
+    if LunarDate is None:
+        raise ValueError("离线农历换算不可用")
+    if not 1900 <= lunar_year <= 2099:
+        raise ValueError(f"农历年 {lunar_year} 超出离线历表范围 (1900-2100)")
+    solar = LunarDate(lunar_year, 1, 1).to_solar_date()
+    if not isinstance(solar, date):
+        raise ValueError("离线农历换算返回非日期结果")
+    return solar
+
+
+def build_liureng_runyear_timeline(
+    board: dict[str, Any],
+    *,
+    gender: str,
+    birth_lunar_year: int,
+    day_ganzhi: str,
+    window_start: str | None,
+    window_end: str | None,
+) -> list[dict[str, Any]]:
+    """Build window-filtered lunar-year timeline entries (empty when unbounded)."""
+    if window_start is None and window_end is None:
+        return []
+    if day_ganzhi not in SEXAGENARY_INDEX:
+        raise ValueError("年命上神需要有效的占日干支")
+    rows = board["twelve_board"]
+    if (
+        len(rows) != 12
+        or {row["earth_branch"] for row in rows} != set(EARTHLY_BRANCHES)
+        or {row["sky_branch"] for row in rows} != set(EARTHLY_BRANCHES)
+    ):
+        raise ValueError("年命上神需要完整且不重复的天地盘")
+
+    min_lunar = max(birth_lunar_year, 1900)
+    max_lunar = min(birth_lunar_year + 120, 2099)
+    if window_start is not None:
+        min_lunar = max(
+            min_lunar, parse_window_bound(window_start, is_end=False).year - 1
+        )
+    if window_end is not None:
+        max_lunar = min(max_lunar, parse_window_bound(window_end, is_end=True).year + 1)
+    if min_lunar > max_lunar:
+        return []
+
+    by_earth = {row["earth_branch"]: row for row in rows}
+    dun = xun_dun_stems(day_ganzhi)
+    day_element = stem_element_text(day_ganzhi[0])
+    normalized_gender = normalize_gender(gender)
+
+    timeline: list[dict[str, Any]] = []
+    for ly in range(min_lunar, max_lunar + 1):
+        age = ly - birth_lunar_year + 1
+        if age < 1:
+            continue
+        start_date = lunar_new_year_date(ly)
+        end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
+        if not overlaps_window(start_date, end_date, window_start, window_end):
+            continue
+        if normalized_gender == "未知":
+            timeline.append(
+                {
+                    "lunar_year": ly,
+                    "age": age,
+                    "start_date": start_date.isoformat(),
+                    "end_date": end_date.isoformat(),
+                    "status": "not_calculated",
+                    "ganzhi": None,
+                    "earth_branch": None,
+                    "sky_branch": None,
+                    "god": None,
+                    "upper_dun_stem": None,
+                    "upper_ganzhi": None,
+                    "upper_relation": None,
+                    "upper_xun_kong": None,
+                    "earth_xun_kong": None,
+                    "reason": "未提供男女行年分支，不默认套用男式",
+                }
+            )
+            continue
+        start_index = sexagenary_index_for(
+            "壬申" if normalized_gender == "女" else "丙寅"
+        )
+        direction = -1 if normalized_gender == "女" else 1
+        ganzhi = sexagenary_text(start_index + direction * (age - 1))
+        earth = ganzhi[1]
+        row = by_earth[earth]
+        sky = row["sky_branch"]
+        stem = dun.get(sky)
+        timeline.append(
+            {
+                "lunar_year": ly,
+                "age": age,
+                "start_date": start_date.isoformat(),
+                "end_date": end_date.isoformat(),
+                "status": "calculated",
+                "ganzhi": ganzhi,
+                "earth_branch": earth,
+                "sky_branch": sky,
+                "god": row["god"],
+                "upper_dun_stem": stem,
+                "upper_ganzhi": f"{stem}{sky}" if stem else None,
+                "upper_relation": liuqin_against_day(
+                    day_element, branch_element_text(sky)
+                ),
+                "upper_xun_kong": sky not in dun,
+                "earth_xun_kong": earth not in dun,
+                "reason": None,
+            }
+        )
+    return timeline

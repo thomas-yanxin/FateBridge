@@ -20,6 +20,7 @@ from fatebridge.core.predictive._common import (
     point_absolute_position,
 )
 from fatebridge.core.predictive.native_chart import NativeSubject
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc
 
@@ -102,6 +103,8 @@ class _DecennialsPayloadRequired(TypedDict):
 
 class DecennialsPayload(_DecennialsPayloadRequired, total=False):
     timeline: list[DecennialPeriod]
+    window_start: str
+    window_end: str
 
 
 def _rotate_items(items: list[str], start_value: str) -> list[str]:
@@ -263,6 +266,8 @@ def build_decennials_payload(
     day_method: str = DECENNIAL_DAY_METHOD_VALENS,
     calendar_type: str = DECENNIAL_CALENDAR_TRADITIONAL,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> DecennialsPayload:
     """Build the seven-period preview and the current path, not a discarded tree.
 
@@ -299,9 +304,32 @@ def build_decennials_payload(
         60_000_000,
     )
     current_index = elapsed_minutes // (l1_minutes * calendar_scale)
-    indices = list(range(7))
-    if current_index >= 7:
-        indices.append(current_index)
+    is_windowed = window_start is not None or window_end is not None
+
+    if is_windowed:
+        if window_end is not None:
+            we_utc = utc_calendar(parse_window_bound(window_end, is_end=True))
+        else:
+            assert window_start is not None
+            we_utc = utc_calendar(
+                parse_window_bound(window_start, is_end=False)
+            ).shifted(timedelta(days=20 * 365))
+        we_elapsed = we_utc.elapsed_since(birth_utc)
+        we_minutes = Fraction(
+            (we_elapsed.days * 86400 + we_elapsed.seconds) * 1_000_000
+            + we_elapsed.microseconds,
+            60_000_000,
+        )
+        max_win_idx = min(20, max(0, int(we_minutes // (l1_minutes * calendar_scale))))
+        indices_set = set(range(max_win_idx + 1))
+        if current_index >= 0:
+            indices_set.add(int(current_index))
+        indices = sorted(indices_set)
+    else:
+        indices = list(range(7))
+        if current_index >= 7:
+            indices.append(int(current_index))
+
     intervals = [
         _DecennialInterval(
             f"l1_{index}",
@@ -312,14 +340,50 @@ def build_decennials_payload(
         )
         for index in indices
     ]
-    timeline = (
-        [
+
+    timeline: list[DecennialPeriod] = []
+    if is_windowed:
+        for interval in intervals:
+            if (
+                interval.key == f"l1_{current_index}"
+                and interval.start_minutes > we_minutes
+            ):
+                continue
+            period = interval.payload(
+                birth_utc,
+                display_zone,
+                analysis_utc,
+                calendar_scale,
+                include_sublevel=include_full_timelines,
+            )
+            if overlaps_window(
+                period["start"], period["end"], window_start, window_end
+            ):
+                if include_full_timelines:
+                    sub_payloads = [
+                        child.payload(
+                            birth_utc,
+                            display_zone,
+                            analysis_utc,
+                            calendar_scale,
+                            include_sublevel=False,
+                        )
+                        for child in interval.children(base_order)
+                    ]
+                    period["sublevel"] = [
+                        sub
+                        for sub in sub_payloads
+                        if overlaps_window(
+                            sub["start"], sub["end"], window_start, window_end
+                        )
+                    ]
+                timeline.append(period)
+    elif include_full_timelines:
+        timeline = [
             interval.payload(birth_utc, display_zone, analysis_utc, calendar_scale)
             for interval in intervals[:7]
         ]
-        if include_full_timelines
-        else []
-    )
+
     current: list[DecennialPeriod | None] = [None, None, None]
     active = next(
         (interval for interval in intervals if interval.key == f"l1_{current_index}"),
@@ -365,6 +429,10 @@ def build_decennials_payload(
             "timezone": birth_info.timezone,
         },
     }
-    if include_full_timelines:
+    if include_full_timelines or is_windowed:
         result["timeline"] = timeline
+    if window_start is not None:
+        result["window_start"] = window_start
+    if window_end is not None:
+        result["window_end"] = window_end
     return result

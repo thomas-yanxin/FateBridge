@@ -37,6 +37,8 @@ class CartesianMotion(NamedTuple):
 
 
 def dot(a: Sequence[float], b: Sequence[float]) -> float:
+    if len(a) == 3 and len(b) == 3:
+        return math.fsum((a[0] * b[0], a[1] * b[1], a[2] * b[2]))
     return math.fsum(x * y for x, y in zip(a, b))
 
 
@@ -80,6 +82,37 @@ def mv(a: Sequence[Sequence[float]], v: Sequence[float]) -> Vector:
 
 
 def mm(a: Sequence[Sequence[float]], b: Sequence[Sequence[float]]) -> Matrix:
+    if len(a) == 3 and len(b) == 3:
+        r0, r1, r2 = a
+        b0 = (b[0][0], b[1][0], b[2][0])
+        b1 = (b[0][1], b[1][1], b[2][1])
+        b2 = (b[0][2], b[1][2], b[2][2])
+        if (
+            len(r0) == 3
+            and len(r1) == 3
+            and len(r2) == 3
+            and len(b[0]) == 3
+            and len(b[1]) == 3
+            and len(b[2]) == 3
+        ):
+            fsum = math.fsum
+            return (
+                (
+                    fsum((r0[0] * b0[0], r0[1] * b0[1], r0[2] * b0[2])),
+                    fsum((r0[0] * b1[0], r0[1] * b1[1], r0[2] * b1[2])),
+                    fsum((r0[0] * b2[0], r0[1] * b2[1], r0[2] * b2[2])),
+                ),
+                (
+                    fsum((r1[0] * b0[0], r1[1] * b0[1], r1[2] * b0[2])),
+                    fsum((r1[0] * b1[0], r1[1] * b1[1], r1[2] * b1[2])),
+                    fsum((r1[0] * b2[0], r1[1] * b2[1], r1[2] * b2[2])),
+                ),
+                (
+                    fsum((r2[0] * b0[0], r2[1] * b0[1], r2[2] * b0[2])),
+                    fsum((r2[0] * b1[0], r2[1] * b1[1], r2[2] * b1[2])),
+                    fsum((r2[0] * b2[0], r2[1] * b2[1], r2[2] * b2[2])),
+                ),
+            )
     columns = transpose(b)
     return tuple(tuple(dot(row, column) for column in columns) for row in a)
 

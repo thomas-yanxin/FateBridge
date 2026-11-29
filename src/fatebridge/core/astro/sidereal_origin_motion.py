@@ -59,7 +59,7 @@ def traditional_lahiri_origin_wrap(
         "native_divisor_days": NATIVE_INTERVAL_DAYS,
         "positions_unchanged": True,
         "complete_origin_derivative_certified": False,
-        "physical_TT_clock_mapping_certified": False,
+        "physical_tt_clock_mapping_certified": False,
         "scope": "Integer branch repair only. The native 0.001-day backward derivative and its nominal divisor are retained; no complete frame derivative, station-time, observational or predictive accuracy certificate. Origin values are source-defined precession quantities, not physical ephemeris observations.",
     }
     if swe is None or (native_version, binding_version) != SOURCE_VERSION:

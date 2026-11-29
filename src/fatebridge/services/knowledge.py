@@ -16,8 +16,6 @@ from fatebridge.core.knowledge_store import (
 )
 from fatebridge.core.numerology.numerology_knowledge import (
     DOMAINS,
-    SCOPE,
-    SOURCE,
     build_registry,
     read_reference,
 )

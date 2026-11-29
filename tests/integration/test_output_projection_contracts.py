@@ -23,7 +23,6 @@ from fatebridge.cli import run
 from fatebridge.core.fengshui.models import Coverage
 from fatebridge.services.tool_catalog import CATALOG
 from tests.fixtures.fengshui import PAYLOADS, payload
-from tests.support.current_outputs import current_business
 from tests.support.transports import (
     cached_output_validator,
     call_calculation,

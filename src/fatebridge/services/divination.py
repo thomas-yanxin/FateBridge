@@ -41,17 +41,14 @@ from fatebridge.core.meihua.topics import (
     apply_external_omens,
     apply_motion_context,
     apply_observation_context,
-    apply_postheaven_count_reference,
-    apply_qi_branch_timing_references,
-    apply_qi_day_timing_references,
     apply_reputation_supplement,
     apply_situational_responses,
     apply_stage_emphasis,
-    apply_trigram_relation_symbols,
 )
 from fatebridge.core.metaphysics.ren_gods import DEFAULT_GUIREN_PROFILE, GuirenProfile
 from fatebridge.core.metaphysics.sanshi import build_sanshiunited_result
 from fatebridge.core.numerology.canping_result import build_canping_result
+from fatebridge.core.requests.base import LIUQIN_TO_ZH, TRIGRAM_TO_ZH
 from fatebridge.core.requests.meihua import MeihuaInterpretationOptions
 from fatebridge.core.sukuyo.calendar import _basis_parameters as basis_parameters
 from fatebridge.core.sukuyo.calendar import calendar_mansion
@@ -61,14 +58,21 @@ from fatebridge.core.sukuyo.sanjiu import (
     relation_between_su27,
 )
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
-from fatebridge.core.sukuyo.texts import (
-    joint_reconstruction_contract,
-    palace_reference,
-)
+from fatebridge.core.sukuyo.texts import palace_reference
 from fatebridge.core.zhouyi import classical_hexagram
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
+
+_TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
+_LIUQIN_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in LIUQIN_TO_ZH.items()}
+_ZH_TO_LIUQIN: dict[str, str] = {zh: en for en, zh in LIUQIN_TO_ZH.items()}
+
+
+def _normalize_astrodice_result(result: dict[str, Any]) -> dict[str, Any]:
+    if result.get("chart") is None:
+        result["chart"] = {}
+    return result
 
 
 def _civil_day_qi_context(moment: datetime, *, bazi_day_ganzhi: str) -> dict[str, Any]:
@@ -296,8 +300,6 @@ def calculate_meihua_analysis(
         observer_fact_path="analysis_context.observer_activity",
     )
 
-    apply_postheaven_count_reference(meihua, interpretation)
-
     normalized_observation = (
         options.observation_context.model_dump(mode="json")
         if options.observation_context is not None
@@ -338,8 +340,6 @@ def calculate_meihua_analysis(
         interpretation["solar_term_date_reference_notice"] = reference_notice
         interpretation["comprehensive_judgement"] += " " + reference_notice
 
-    apply_trigram_relation_symbols(meihua, interpretation)
-
     normalized_reputation = (
         options.reputation_context.model_dump(mode="json", exclude_none=True)
         if options.reputation_context is not None
@@ -351,10 +351,6 @@ def calculate_meihua_analysis(
         context=normalized_reputation,
         context_fact_path="analysis_context.reputation_context",
     )
-
-    apply_qi_day_timing_references(meihua, interpretation)
-
-    apply_qi_branch_timing_references(meihua, interpretation)
 
     apply_clock_input_notice(interpretation, clock_resolution)
     return {
@@ -391,7 +387,11 @@ def calculate_meihua_analysis(
             "civil_instant_utc": clock_resolution["instant_utc"],
             "question": question or "",
             "interpretation_topic": interpretation_topic,
-            "weather_context": weather_context,
+            **(
+                {"weather_context": weather_context}
+                if weather_context is not None
+                else {}
+            ),
             "lunar_display": lunar_calendar.get("display"),
             "current_jieqi": calendar_context["current_solar_term"]["name"],
             "next_jieqi": calendar_context["next_solar_term"]["name"],
@@ -417,8 +417,8 @@ def calculate_gua_lookup(
     if not cleaned:
         raise ValueError("queries 至少需要提供一个非空卦名或卦码。")
 
-    results = {q: lookup_gua(q, lookup_mode=lookup_mode) for q in cleaned}
-    ordered_names = [f"{results[q]['name']}（{results[q]['code']}）" for q in cleaned]
+    results = [lookup_gua(q, lookup_mode=lookup_mode) for q in cleaned]
+    ordered_names = [f"{item['name']}（{item['code']}）" for item in results]
     summary = (
         ordered_names[0]
         if len(cleaned) == 1
@@ -442,14 +442,28 @@ def calculate_tongshefa_analysis(
     shaoyin: str | None = None,
 ) -> dict[str, Any]:
     """Calculate the four-trigram TongSheFa comparison."""
-    return dict(
+    zh_trigrams: dict[str, str] = {}
+    en_trigrams: dict[str, str] = {}
+    for field, val in (
+        ("taiyin", taiyin),
+        ("taiyang", taiyang),
+        ("shaoyang", shaoyang),
+        ("shaoyin", shaoyin),
+    ):
+        if val is None or val not in _TRIGRAM_ZH_BY_SLUG:
+            raise ValueError(f"{field}必须为 {', '.join(_TRIGRAM_ZH_BY_SLUG)}")
+        en_trigrams[field] = val
+        zh_trigrams[field] = _TRIGRAM_ZH_BY_SLUG[val]
+    result = dict(
         build_tongshefa_result(
-            taiyin=taiyin,
-            taiyang=taiyang,
-            shaoyang=shaoyang,
-            shaoyin=shaoyin,
+            taiyin=zh_trigrams["taiyin"],
+            taiyang=zh_trigrams["taiyang"],
+            shaoyang=zh_trigrams["shaoyang"],
+            shaoyin=zh_trigrams["shaoyin"],
         )
     )
+    result["analysis_context"] = en_trigrams
+    return result
 
 
 @calculation_guard("邵子参评数分析")
@@ -466,6 +480,8 @@ def calculate_canping_analysis(
     dayun_method: str = "bazi_appendix_v1",
     analysis_datetime: str | None = None,
     use_true_solar_time: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """邵子参评数 / 金锁银匙分析工具。"""
     return build_canping_result(
@@ -480,6 +496,8 @@ def calculate_canping_analysis(
         dayun_method=dayun_method,
         analysis_datetime=analysis_datetime,
         use_true_solar_time=use_true_solar_time,
+        window_start=window_start,
+        window_end=window_end,
     )
 
 
@@ -498,6 +516,8 @@ def calculate_heluo_analysis(
     month_index: int | None = None,
     day_index: int | None = None,
     month_assignment_method: MonthAssignmentMethod = DEFAULT_MONTH_ASSIGNMENT,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """河洛理数分析工具。"""
     return build_heluo_result(
@@ -513,6 +533,8 @@ def calculate_heluo_analysis(
         month_index=month_index,
         day_index=day_index,
         month_assignment_method=month_assignment_method,
+        window_start=window_start,
+        window_end=window_end,
     )
 
 
@@ -537,24 +559,69 @@ def calculate_sixyao_analysis(
     timing_days: int = 0,
 ) -> dict[str, Any]:
     """六爻 / 易卦分析工具。"""
-    return build_sixyao_result(
-        date=date,
-        time=time,
-        timezone=timezone,
-        latitude=latitude,
-        longitude=longitude,
-        question=question,
-        gua_code=gua_code,
-        changed_code=changed_code,
-        lines=lines,
-        method=method,
-        coins=coins,
-        seed=seed,
-        focus_line=focus_line,
-        focus_kinship=focus_kinship,
-        focus_kind=focus_kind,
-        timing_days=timing_days,
-    )
+    focus_kinship_zh: str | None = None
+    if focus_kinship is not None:
+        if focus_kinship not in _LIUQIN_ZH_BY_SLUG:
+            raise ParameterError(
+                "focus_kinship 必须为 parent、sibling、offspring、wealth 或 official_ghost",
+                [
+                    {
+                        "path": "focus_kinship",
+                        "code": "invalid_focus_kinship",
+                        "constraints": {"allowed": list(_LIUQIN_ZH_BY_SLUG)},
+                    }
+                ],
+            )
+        focus_kinship_zh = _LIUQIN_ZH_BY_SLUG[focus_kinship]
+    try:
+        result = build_sixyao_result(
+            date=date,
+            time=time,
+            timezone=timezone,
+            latitude=latitude,
+            longitude=longitude,
+            question=question,
+            gua_code=gua_code,
+            changed_code=changed_code,
+            lines=lines,
+            method=method,
+            coins=coins,
+            seed=seed,
+            focus_line=focus_line,
+            focus_kinship=focus_kinship_zh,
+            focus_kind=focus_kind,
+            timing_days=timing_days,
+        )
+    except ParameterError as exc:
+        remapped_issues = []
+        for issue in exc.issues:
+            copied = deepcopy(issue)
+            constraints = copied.get("constraints")
+            if (
+                copied.get("code") == "focus_kinship_mismatch"
+                and isinstance(constraints, dict)
+                and isinstance(constraints.get("expected"), str)
+            ):
+                constraints["expected"] = _ZH_TO_LIUQIN.get(
+                    constraints["expected"], constraints["expected"]
+                )
+            remapped_issues.append(copied)
+        raise ParameterError(
+            str(exc), remapped_issues, status_code=exc.status_code
+        ) from exc
+    ctx_kinship = result.get("analysis_context", {}).get("focus_kinship")
+    if isinstance(ctx_kinship, str):
+        result["analysis_context"]["focus_kinship"] = _ZH_TO_LIUQIN.get(
+            ctx_kinship, ctx_kinship
+        )
+    focus_block = result.get("liuyao_evidence", {}).get("focus")
+    if isinstance(focus_block, dict):
+        req_kinship = focus_block.get("requested_kinship")
+        if isinstance(req_kinship, str):
+            focus_block["requested_kinship"] = _ZH_TO_LIUQIN.get(
+                req_kinship, req_kinship
+            )
+    return result
 
 
 @calculation_guard("宿占分析")
@@ -617,11 +684,11 @@ def calculate_suzhan_analysis(
 @calculation_guard("宿曜双人相性")
 def calculate_sukuyo_compatibility(
     *,
-    person1_name: str = "甲方",
+    person1_name: str | None = None,
     person1_date: str,
     person1_time: str | None = None,
     person1_zone: str | None = None,
-    person2_name: str = "乙方",
+    person2_name: str | None = None,
     person2_date: str,
     person2_time: str | None = None,
     person2_zone: str | None = None,
@@ -635,6 +702,8 @@ def calculate_sukuyo_compatibility(
     distance_rule: DistanceRule = "symmetric",
 ) -> dict[str, Any]:
     """按显式宿主历法月日定本命宿，依T1299三九法返回双向关系。"""
+    p1_name = person1_name or "甲方"
+    p2_name = person2_name or "乙方"
     contexts = [
         calendar_mansion(
             person1_date,
@@ -664,7 +733,7 @@ def calculate_sukuyo_compatibility(
             "palace_reference": palace_reference(context, pada),
         }
         for name, context, pada in zip(
-            (person1_name, person2_name),
+            (p1_name, p2_name),
             contexts,
             (person1_textual_pada, person2_textual_pada),
         )
@@ -673,23 +742,23 @@ def calculate_sukuyo_compatibility(
 
     calendar_label = basis_parameters(calendar_basis)[3]
     resolved = first is not None and second is not None
-    forward = (
+    forward: dict[str, Any] = (
         relation_between_su27(first, second, distance_rule=distance_rule)
-        if resolved
-        else None
+        if resolved and first is not None and second is not None
+        else {}
     )
-    reverse = (
+    reverse: dict[str, Any] = (
         relation_between_su27(second, first, distance_rule=distance_rule)
-        if resolved
-        else None
+        if resolved and first is not None and second is not None
+        else {}
     )
     candidate_analysis = candidate_relation_analysis(
         contexts[0], contexts[1], distance_rule=distance_rule
     )
-    if forward is not None and reverse is not None:
+    if forward and reverse:
         dist = f"（{forward['distance']}）" if forward.get("distance") else ""
         summary = (
-            f"{person1_name}（{first}）与{person2_name}（{second}）"
+            f"{p1_name}（{first}）与{p2_name}（{second}）"
             f"为{forward['pair']}{dist}：正{forward['relation']}、反{reverse['relation']}。"
         )
     elif any(c.get("calendar_candidates") for c in contexts):
@@ -734,20 +803,22 @@ def calculate_otherbu_analysis(
     fortune_method: str = "sect_reversing",
 ) -> dict[str, Any]:
     """西洋游戏 / 占星骰子分析工具。"""
-    return build_otherbu_result(
-        date=date,
-        time=time,
-        timezone=timezone,
-        latitude=latitude,
-        longitude=longitude,
-        tradition=tradition,
-        sign=sign,
-        house=house,
-        planet=planet,
-        question=question,
-        house_system=house_system,
-        zodiac_type=zodiac_type,
-        fortune_method=fortune_method,
+    return _normalize_astrodice_result(
+        build_otherbu_result(
+            date=date,
+            time=time,
+            timezone=timezone,
+            latitude=latitude,
+            longitude=longitude,
+            tradition=tradition,
+            sign=sign,
+            house=house,
+            planet=planet,
+            question=question,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            fortune_method=fortune_method,
+        )
     )
 
 

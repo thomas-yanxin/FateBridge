@@ -137,11 +137,11 @@ async def test_batch_four_level_precedence_across_surfaces(
 
     assert mcp_by_id["ctx_beats_def"]["liunian"]["year"] == 2027
     assert mcp_by_id["args_beat_ctx"]["liunian"]["year"] == 2028
-    assert mcp_by_id["subj_beats_ctx"]["bazi_birth"]["four_pillars"]["hour"] == {
+    assert mcp_by_id["subj_beats_ctx"]["four_pillars"]["hour"] == {
         "stem": "庚",
         "branch": "辰",
     }
-    assert mcp_by_id["args_beat_subj"]["bazi_birth"]["four_pillars"]["hour"] == {
+    assert mcp_by_id["args_beat_subj"]["four_pillars"]["hour"] == {
         "stem": "壬",
         "branch": "午",
     }
@@ -172,7 +172,7 @@ async def test_batch_multi_subject_compatibility_and_fengshui_occupants(
             "house_system": "P",
             "zodiac_type": "Tropic",
             "relationship_type": "marriage",
-            "relative_mode": "Composite",
+            "relative_mode": "composite",
         },
         "as_of": e2e_as_of,
         "calls": [
@@ -195,13 +195,13 @@ async def test_batch_multi_subject_compatibility_and_fengshui_occupants(
                 "id": "bazhai",
                 "tool": "fengshui_bazhai",
                 "subjects": ["alice", "bob"],
-                "arguments": {"house": {"sitting_trigram": "坎"}},
+                "arguments": {"house": {"sitting_trigram": "kan"}},
             },
             {
                 "id": "assess",
                 "tool": "fengshui_assess",
                 "subjects": ["alice", "bob"],
-                "arguments": {"house": {"sitting_trigram": "坎"}},
+                "arguments": {"house": {"sitting_trigram": "kan"}},
                 "include": ["*"],
             },
         ],
@@ -324,7 +324,7 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
                 "id": "ok_fld",
                 "tool": "bazi_birth_chart",
                 "subject": "alice",
-                "fields": ["bazi_birth.day_master"],
+                "fields": ["day_master"],
             },
             {
                 "id": "bad_inc",
@@ -342,8 +342,7 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
         assert out.payload["succeeded"] == 3 and out.payload["failed"] == 1
         by_id = {r["id"]: r for r in out.payload["results"]}
         assert_isomorphic_subset(by_id["ok_def"]["result"], by_id["ok_star"]["result"])
-        assert set(strip_run_metadata(by_id["ok_fld"]["result"])) == {"bazi_birth"}
-        assert set(by_id["ok_fld"]["result"]["bazi_birth"]) == {"day_master"}
+        assert set(strip_run_metadata(by_id["ok_fld"]["result"])) == {"day_master"}
         bad_issues = extract_error_issues(by_id["bad_inc"]["error"])
         assert bad_issues and bad_issues[0]["code"] == "unknown_projection_path"
         assert "calendar_basis" in (
@@ -533,7 +532,7 @@ async def test_tier4_multi_tradition_batch_consultation_workflow(
                 "id": "fengshui",
                 "tool": "fengshui_assess",
                 "subjects": ["native", "partner"],
-                "arguments": {"house": {"sitting_trigram": "坎"}},
+                "arguments": {"house": {"sitting_trigram": "kan"}},
             },
             {
                 "id": "ipip",

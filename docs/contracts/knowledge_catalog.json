@@ -17,6 +17,7 @@
         "source",
         "provenance"
       ],
+      "purpose": "Reference catalogue by explicit domain, or mixed domains with separate source identities. keys_sample is a declared sample, not the complete key space or reviewed coverage.",
       "scope": "Reference catalogue by explicit domain, or mixed domains with separate source identities. keys_sample is a declared sample, not the complete key space or reviewed coverage."
     }
   },

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.astro import runtime
@@ -16,6 +16,7 @@ from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path, swe
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.predictive._common import build_subject, point_to_dict
 from fatebridge.core.predictive.native_chart import NativeSubject
+from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.civil_time import utc_calendar
 
 
@@ -116,11 +117,14 @@ def build_return_payload(
     return_latitude: float,
     return_timezone: str,
     include: list[str] | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     calendar = utc_calendar(analysis_datetime)
     times = ephemeris_time(calendar)
     if times.jd_tt is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for planetary returns")
+    is_windowed = window_start is not None or window_end is not None
     payload: dict[str, Any] = {}
     for key, planet, body_id in [
         ("solar_return", "sun", swe.SUN),
@@ -150,7 +154,7 @@ def build_return_payload(
             zodiac_type=natal_subject.zodiac_type,
         )
         actual = float(getattr(chart, planet).abs_pos)
-        payload[key] = {
+        entry: dict[str, Any] = {
             "return_datetime": chart.iso_formatted_local_datetime,
             "return_datetime_utc": epoch.utc_label,
             "sun": point_to_dict("Sun", chart.sun),
@@ -167,4 +171,72 @@ def build_return_payload(
             },
             "calculation_basis": chart.calculation_basis,
         }
+        if is_windowed:
+            default_days = 366 if body_id == swe.SUN else 60
+            max_returns = 15 if body_id == swe.SUN else 24
+            if window_start is not None and window_end is not None:
+                ws_utc = parse_window_bound(window_start, is_end=False)
+                we_utc = parse_window_bound(window_end, is_end=True)
+            elif window_start is not None:
+                ws_utc = parse_window_bound(window_start, is_end=False)
+                we_utc = (
+                    ws_utc + timedelta(days=default_days) - timedelta(microseconds=1)
+                )
+            else:
+                assert window_end is not None
+                we_utc = parse_window_bound(window_end, is_end=True)
+                ws_utc = (
+                    we_utc - timedelta(days=default_days) + timedelta(microseconds=1)
+                )
+            ws_tt = ephemeris_time(utc_calendar(ws_utc)).jd_tt
+            we_tt = ephemeris_time(utc_calendar(we_utc)).jd_tt
+            assert ws_tt is not None and we_tt is not None
+            returns_in_window: list[dict[str, Any]] = []
+            cursor_tt = we_tt
+            for _ in range(max_returns):
+                r_tt = governing_return_tt(
+                    body_id, target, cursor_tt, sidereal=sidereal
+                )
+                if r_tt < ws_tt:
+                    break
+                r_epoch = PhysicalEpoch.from_tt(r_tt)
+                r_chart = build_subject(
+                    name=f"{natal_subject.name}-{key}-win",
+                    physical_epoch=r_epoch,
+                    longitude=return_longitude,
+                    latitude=return_latitude,
+                    timezone_name=return_timezone,
+                    house_system=natal_subject.houses_system_identifier,
+                    zodiac_type=natal_subject.zodiac_type,
+                )
+                r_actual = float(getattr(r_chart, planet).abs_pos)
+                returns_in_window.append(
+                    {
+                        "return_datetime": r_chart.iso_formatted_local_datetime,
+                        "return_datetime_utc": r_epoch.utc_label,
+                        "sun": point_to_dict("Sun", r_chart.sun),
+                        "moon": point_to_dict("Moon", r_chart.moon),
+                        "ascendant": point_to_dict("Ascendant", r_chart.ascendant),
+                        "medium_coeli": point_to_dict(
+                            "Medium_Coeli", r_chart.medium_coeli
+                        ),
+                        "solver": {
+                            "method_id": "bracketed_tt_longitude_return_v1",
+                            "julian_day_tt": r_tt,
+                            "target_longitude": target,
+                            "solved_longitude": r_actual,
+                            "residual_arcseconds": abs(_signed_offset(r_actual, target))
+                            * 3600,
+                            "event_not_after_analysis": r_tt <= times.jd_tt,
+                        },
+                    }
+                )
+                cursor_tt = r_tt - 1.0
+            returns_in_window.reverse()
+            entry["returns_in_window"] = returns_in_window
+            if window_start is not None:
+                entry["window_start"] = window_start
+            if window_end is not None:
+                entry["window_end"] = window_end
+        payload[key] = entry
     return payload

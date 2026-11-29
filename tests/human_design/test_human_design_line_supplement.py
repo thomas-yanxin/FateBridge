@@ -1,6 +1,5 @@
 """Consolidated gate-2/context-clause invariants for Human Design knowledge."""
 
-import json
 from copy import deepcopy
 from pathlib import Path
 

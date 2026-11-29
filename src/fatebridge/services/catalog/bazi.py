@@ -13,6 +13,8 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    EvidenceViews,
+    EvidenceViewsBuilder,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -71,6 +73,80 @@ calculate_bazi_overview = service_ref(
 )
 
 
+def _bazi_overview_evidence_views(views: EvidenceViews | None, /) -> EvidenceViews:
+    merged: EvidenceViews = dict(views or {})
+    merged.setdefault(
+        "calendar_basis",
+        {
+            "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+            "fields": ["calendar_context"],
+        },
+    )
+    merged.setdefault(
+        "patterns",
+        {
+            "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+            "fields": ["patterns"],
+        },
+    )
+    return merged
+
+
+def _bazi_birth_evidence_views(views: EvidenceViews | None, /) -> EvidenceViews:
+    merged: EvidenceViews = dict(views or {})
+    merged["calendar_basis"] = {
+        "purpose": "复核出生历法与分析日历法、节气来源及星历模型。",
+        "fields": ["calendar_context"],
+    }
+    merged.setdefault(
+        "patterns",
+        {
+            "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+            "fields": ["patterns"],
+        },
+    )
+    merged.setdefault(
+        "shensha",
+        {
+            "purpose": "查看全部神煞条目、已触发神煞及三垣胎息神煞。",
+            "fields": ["shensha", "shensha_triggered", "three_origins_shensha"],
+        },
+    )
+    return merged
+
+
+def _make_dimension_views_builder(topic: str) -> EvidenceViewsBuilder:
+    def _build(views: EvidenceViews | None, /) -> EvidenceViews:
+        merged: EvidenceViews = dict(views or {})
+        merged["calendar_basis"] = {
+            "purpose": "复核同次出生历法、节气来源与实际星历模型。",
+            "fields": ["calendar_context"],
+        }
+        merged.setdefault(
+            "patterns",
+            {
+                "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。",
+                "fields": ["patterns"],
+            },
+        )
+        if topic != "career":
+            merged["depth"] = {
+                "purpose": "核对星位、格局成败救应、调候喜用与大运流年触点。",
+                "fields": [
+                    "timing_context",
+                    "four_pillars",
+                    "day_master",
+                    "structure_profile",
+                    "favorable_elements",
+                    "avoid_elements",
+                    "topic_facts",
+                ],
+            }
+        return merged
+
+    return _build
+
+
 def _bazi_dimension_spec(
     name: str, service: ServiceRef, model_name: str, label: str
 ) -> ToolSpec:
@@ -78,14 +154,20 @@ def _bazi_dimension_spec(
         name=f"bazi_{name}",
         bind=bind_person(service),
         request_model_loader=request_model_ref(_BAZI_REQ, model_name),
-        required_output_fields=(f"{name}_analysis",),
+        required_output_fields=(
+            "four_pillars",
+            "day_master",
+            "timing_context",
+            "topic_facts",
+        ),
         summary=f"{label}：四柱星宫、大运流年交互与专题取证。",
         operation_label_zh=label,
         family="bazi",
         rest_path=f"/api/bazi/{name}",
         cpu_bound=True,
         output_validators=(_validate_bazi_anchors,),
-        default_omit=(f"{name}_analysis.calendar_context",),
+        default_omit=("calendar_context", "patterns"),
+        evidence_views_builder=_make_dimension_views_builder(name),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     )
 
@@ -104,13 +186,19 @@ SPECS: list[ToolSpec] = [
         reproducibility=ReproducibilityPolicy(implicit_current_time=True),
         output_validators=(_validate_bazi_anchors,),
         default_omit=("calendar_context", "patterns"),
+        evidence_views_builder=_bazi_overview_evidence_views,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="bazi_birth_chart",
         bind=bind_person(calculate_bazi_birth),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziBirthRequest"),
-        required_output_fields=("bazi_birth",),
+        required_output_fields=(
+            "four_pillars",
+            "day_master",
+            "three_origins",
+            "timing_overview",
+        ),
         summary="八字标准命盘：四柱、三垣/胎息、十神、神煞、空亡、司令、大运/小运概略。",
         operation_label_zh="八字命盘",
         family="bazi",
@@ -118,13 +206,14 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         output_validators=(_validate_bazi_anchors,),
         default_omit=(
-            "bazi_birth.calendar_context",
-            "bazi_birth.analysis_calendar_context",
-            "bazi_birth.patterns",
-            "bazi_birth.shensha",
-            "bazi_birth.three_origins_shensha",
-            "bazi_birth.shensha_triggered",
+            "calendar_context",
+            "analysis_calendar_context",
+            "patterns",
+            "shensha",
+            "three_origins_shensha",
+            "shensha_triggered",
         ),
+        evidence_views_builder=_bazi_birth_evidence_views,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     _bazi_dimension_spec(

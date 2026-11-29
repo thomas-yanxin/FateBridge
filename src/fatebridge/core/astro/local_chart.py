@@ -42,16 +42,9 @@ def build_local_astro_birth_info(
     timezone_name: str | None,
     lat: Any = None,
     lon: Any = None,
-    gps_lat: float | None = None,
-    gps_lon: float | None = None,
 ) -> tuple[AstroBirthInfo, float, float]:
     moment = parse_local_datetime(date_text, time_text, timezone_name)
-    latitude, longitude = resolve_coordinates(
-        lat=lat,
-        lon=lon,
-        gps_lat=gps_lat,
-        gps_lon=gps_lon,
-    )
+    latitude, longitude = resolve_coordinates(lat=lat, lon=lon)
     birth_info = build_astro_birth_info(
         birth_year=moment.year,
         birth_month=moment.month,
@@ -255,8 +248,6 @@ def build_local_chart_response(
     timezone_name: str | None,
     lat: Any = None,
     lon: Any = None,
-    gps_lat: float | None = None,
-    gps_lon: float | None = None,
     tradition: bool = False,
     chart_variant: str = "chart",
     house_start_mode: int = 1,
@@ -275,8 +266,6 @@ def build_local_chart_response(
         timezone_name=timezone_name,
         lat=lat,
         lon=lon,
-        gps_lat=gps_lat,
-        gps_lon=gps_lon,
     )
     lot_longitudes: dict[str, Fraction] = {}
     resolved_hsys = None
@@ -347,22 +336,20 @@ def build_local_chart_response(
         "zone": timezone_name or DEFAULT_BIRTH_TIMEZONE,
         "lat": lat,
         "lon": lon,
-        "gpsLat": gps_lat,
-        "gpsLon": gps_lon,
-        "birthLatitude": round(latitude, 4),
-        "birthLongitude": round(longitude, 4),
+        "birth_latitude": round(latitude, 4),
+        "birth_longitude": round(longitude, 4),
         "tradition": tradition,
-        "chartVariant": chart_variant,
-        "houseSystemResolved": core_payload["chart_profile"]["house_system"],
-        "zodiacMode": core_payload["chart_profile"].get("zodiac"),
-        "enginePrecision": core_payload["chart_profile"].get("engine_precision"),
-        "engineBackend": core_payload["chart_profile"].get("engine_backend"),
+        "chart_variant": chart_variant,
+        "house_system_resolved": core_payload["chart_profile"]["house_system"],
+        "zodiac_mode": core_payload["chart_profile"].get("zodiac"),
+        "engine_precision": core_payload["chart_profile"].get("engine_precision"),
+        "engine_backend": core_payload["chart_profile"].get("engine_backend"),
     }
     if house_geometry is not None:
         params.update(
             {
-                "houseStartModeApplied": house_start_mode,
-                "houseOrientation": (
+                "house_start_mode_applied": house_start_mode,
+                "house_orientation": (
                     (
                         "reverse_native_projection"
                         if house_geometry.reverse
@@ -371,13 +358,13 @@ def build_local_chart_response(
                     if house_geometry.projected
                     else ("reverse" if house_geometry.reverse else "forward")
                 ),
-                "coordinatePolicy": "unrounded_source_and_exact_house_intermediates",
-                "houseAssignmentBasis": (
+                "coordinate_policy": "unrounded_source_and_exact_house_intermediates",
+                "house_assignment_basis": (
                     "original_working_projection_phase"
                     if house_geometry.projected
                     else "original_working_cusp_intervals"
                 ),
-                "houseGeometryModel": (
+                "house_geometry_model": (
                     "native_projection_phase"
                     if house_geometry.projected
                     else (
@@ -395,19 +382,19 @@ def build_local_chart_response(
     else:
         params.update(
             {
-                "houseStartModeApplied": None,
-                "houseOrientation": None,
-                "coordinatePolicy": "unrounded_source_and_exact_house_intermediates",
-                "houseAssignmentBasis": "not_assigned_source_house_geometry_unavailable",
-                "houseGeometryModel": "unavailable_selected_reference",
-                "houseGeometryStatus": "unavailable_selected_reference",
-                "houseGeometryNote": "所选参考宫位几何不可用；宫头与落宫留空，可用星体数据已保留。",
+                "house_start_mode_applied": None,
+                "house_orientation": None,
+                "coordinate_policy": "unrounded_source_and_exact_house_intermediates",
+                "house_assignment_basis": "not_assigned_source_house_geometry_unavailable",
+                "house_geometry_model": "unavailable_selected_reference",
+                "house_geometry_status": "unavailable_selected_reference",
+                "house_geometry_note": "所选参考宫位几何不可用；宫头与落宫留空，可用星体数据已保留。",
             }
         )
     if resolved_hsys is not None:
         params["hsys"] = resolved_hsys
         params["zodiacal"] = (core_payload.get("chart_profile") or {}).get("zodiacal")
-        params["zodiacLabelZh"] = (core_payload.get("chart_profile") or {}).get(
+        params["zodiac_label_zh"] = (core_payload.get("chart_profile") or {}).get(
             "zodiac_label_zh"
         )
     ayanamsha = (core_payload.get("chart_profile") or {}).get("ayanamsha")
@@ -417,40 +404,40 @@ def build_local_chart_response(
         params.update(extra_params)
     angle_definition = core_payload["chart_profile"].get("angle_definition")
     if angle_definition is not None:
-        params["angleDefinition"] = angle_definition
+        params["angle_definition"] = angle_definition
     if house_geometry is not None and house_geometry.projected:
         projection = core_payload["context_geometry"]["house_position_projection"]
-        params["housePositionMethod"] = projection["method"]
-        params["housePositionProjection"] = projection
+        params["house_position_method"] = projection["method"]
+        params["house_position_projection"] = projection
     if include_calculation_metadata:
         params["chart_profile"] = dict(core_payload.get("chart_profile") or {})
-        params["calculationTimeLocal"] = birth_info.local_datetime.isoformat()
-        params["calculationTimeUtc"] = birth_info.utc_isoformat
+        params["calculation_time_local"] = birth_info.local_datetime.isoformat()
+        params["calculation_time_utc"] = birth_info.utc_isoformat
         if house_geometry is not None:
-            params["houseAssignmentBasis"] = "core_geometry_before_display_rounding"
-        params["auxiliaryPointSources"] = {
-            "Pars Fortuna": "core.classical.lots.fortune"
+            params["house_assignment_basis"] = "core_geometry_before_display_rounding"
+        params["auxiliary_point_sources"] = {
+            "pars_fortuna": "core.classical.lots.fortune"
         }
         if geometry is not None:
-            params["birthLatitude"] = latitude
-            params["birthLongitude"] = longitude
-            params["coordinatePolicy"] = geometry["coordinate_policy"]
-            params["intervalConvention"] = geometry["interval_convention"]
-            params["auxiliaryPointSources"] = geometry["auxiliary_point_sources"]
-            params["fortuneDefinition"] = geometry["fortune_definition"]
+            params["birth_latitude"] = latitude
+            params["birth_longitude"] = longitude
+            params["coordinate_policy"] = geometry["coordinate_policy"]
+            params["interval_convention"] = geometry["interval_convention"]
+            params["auxiliary_point_sources"] = geometry["auxiliary_point_sources"]
+            params["fortune_definition"] = geometry["fortune_definition"]
             if "motion_policy" in geometry:
-                params["motionPolicy"] = geometry["motion_policy"]
+                params["motion_policy"] = geometry["motion_policy"]
             if "ephemeris_reference_points" in geometry:
-                params["ephemerisReferencePoints"] = geometry[
+                params["ephemeris_reference_points"] = geometry[
                     "ephemeris_reference_points"
                 ]
-            params["housePositionMethod"] = "ecliptic_longitude_cusp_intervals"
+            params["house_position_method"] = "ecliptic_longitude_cusp_intervals"
             if "house_position_projection" in geometry:
                 projection = geometry["house_position_projection"]
-                params["housePositionMethod"] = projection["method"]
-                params["housePositionProjection"] = projection
-                params["houseOrientation"] = "native_nonprograde_cusps"
-            params["lunarNodeModel"] = "mean_node_and_its_opposite"
+                params["house_position_method"] = projection["method"]
+                params["house_position_projection"] = projection
+                params["house_orientation"] = "native_nonprograde_cusps"
+            params["lunar_node_model"] = "mean_node_and_its_opposite"
     response: dict[str, object] = {
         "params": params,
         "chart": {

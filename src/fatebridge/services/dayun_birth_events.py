@@ -256,7 +256,9 @@ def collect_future_dayun_gap_events(
                             "bracket_width_seconds": (upper - lower).total_seconds(),
                             "source": {
                                 "policy": "three_days_one_year_calendar_v1",
-                                "direction": "顺行" if cell.is_forward else "逆行",
+                                "direction": (
+                                    "forward" if cell.is_forward else "backward"
+                                ),
                                 "reference_jie": cell.reference_term.name,
                                 "reference_at_utc": cell.reference_timestamp,
                                 f"future_{change_name}_at_utc": gap.instant_utc.isoformat(),
@@ -356,7 +358,7 @@ def collect_dayun_analysis_events(
                     continue
             source = dict(
                 policy="three_days_one_year_calendar_v1",
-                direction="顺行" if cell.is_forward else "逆行",
+                direction="forward" if cell.is_forward else "backward",
                 reference_jie=cell.reference_term.name,
                 reference_at_utc=cell.reference_timestamp,
                 decade_boundary_index=str(index),
@@ -554,7 +556,7 @@ def collect_dayun_boundary_clock_events(
                             bracket_width_seconds=(upper - lower).total_seconds(),
                             source=dict(
                                 policy="three_days_one_year_calendar_v1",
-                                direction="顺行" if cell.is_forward else "逆行",
+                                direction="forward" if cell.is_forward else "backward",
                                 reference_jie=cell.reference_term.name,
                                 reference_at_utc=cell.reference_timestamp,
                                 future_gap_at_utc=gap.instant_utc.isoformat(),
@@ -718,7 +720,7 @@ def collect_dayun_birth_event_probes(
                     "bracket_basis": "nominal_gregorian_microsecond_enclosure_v1",
                     "source": {
                         "policy": "three_days_one_year_calendar_v1",
-                        "direction": "顺行" if forward else "逆行",
+                        "direction": "forward" if forward else "backward",
                         "reference_jie": reference.name,
                         "reference_at_utc": utc_instant(reference.moment).isoformat(),
                         "reference_provider": reference.resolution_provider,

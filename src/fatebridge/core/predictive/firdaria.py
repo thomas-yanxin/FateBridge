@@ -15,6 +15,7 @@ from fatebridge.core.predictive._common import (
     resolve_local_birthday_anniversary,
     sect_label,
 )
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, validate_local_clock
 
@@ -89,12 +90,34 @@ def _build_calendar_payload(
     analysis_datetime: datetime,
     *,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     validate_calendar_firdaria_inputs(birth_info, analysis_datetime)
     birth = birth_info.local_datetime
     clock = ZonedCalendar.from_datetime(birth)
     target = utc_calendar(analysis_datetime)
-    horizon = target.shifted(timedelta(days=90 * TROPICAL_YEAR_DAYS))
+    is_windowed = window_start is not None or window_end is not None
+    we_utc = (
+        utc_calendar(parse_window_bound(window_end, is_end=True))
+        if window_end is not None
+        else None
+    )
+    ws_utc = (
+        utc_calendar(parse_window_bound(window_start, is_end=False))
+        if window_start is not None
+        else None
+    )
+    max_cap = clock.utc.shifted(timedelta(days=120 * TROPICAL_YEAR_DAYS))
+    if is_windowed:
+        window_limit = (
+            we_utc
+            if we_utc is not None
+            else (ws_utc or target).shifted(timedelta(days=20 * TROPICAL_YEAR_DAYS))
+        )
+        horizon = min(max_cap, max(target, window_limit))
+    else:
+        horizon = target.shifted(timedelta(days=90 * TROPICAL_YEAR_DAYS))
     microsecond = timedelta(microseconds=1)
     planet_order = [planet for planet, _ in sequence if "Node" not in planet]
     timeline: list[dict[str, Any]] = []
@@ -105,14 +128,16 @@ def _build_calendar_payload(
 
     for planet, years in cycle(sequence):
         if start_utc > horizon or (
-            start_utc > target and (not include_full_timelines or len(timeline) >= 12)
+            not is_windowed
+            and start_utc > target
+            and (not include_full_timelines or len(timeline) >= 12)
         ):
             break
         end_age = age + years
         if birth.year + end_age > datetime.max.year:
             # Earlier preview periods and the current period are already complete.
             if start_utc > target and (
-                not include_full_timelines or len(timeline) >= 12
+                not include_full_timelines or is_windowed or len(timeline) >= 12
             ):
                 break
             raise ValueError(
@@ -121,8 +146,14 @@ def _build_calendar_payload(
         end = _calendar_anniversary(birth, end_age)
         end_utc = utc_calendar(end)
         current = start_utc <= target < end_utc
-        in_preview = include_full_timelines and len(timeline) < 12
-        if not (current or in_preview):
+        in_window = is_windowed and overlaps_window(
+            format_local_time_or_utc(start),
+            format_local_time_or_utc(end),
+            window_start,
+            window_end,
+        )
+        in_preview = not is_windowed and include_full_timelines and len(timeline) < 12
+        if not (current or in_preview or in_window):
             start, start_utc, age = end, end_utc, end_age
             continue
         major = {
@@ -146,12 +177,15 @@ def _build_calendar_payload(
                     ZonedCalendar(boundaries[k + 1], clock.zone).require_datetime(),
                     sub_planet,
                 )
-                major["subperiods"].append(sub)
+                if not is_windowed or overlaps_window(
+                    sub["start"], sub["end"], window_start, window_end
+                ):
+                    major["subperiods"].append(sub)
                 if boundaries[k] <= target < boundaries[k + 1]:
                     current_sub = sub
         if current:
             current_major = major
-        if in_preview:
+        if in_preview or in_window:
             timeline.append(major)
         start, start_utc, age = end, end_utc, end_age
 
@@ -161,8 +195,12 @@ def _build_calendar_payload(
         "current_major": current_major,
         "current_sub": current_sub,
     }
-    if include_full_timelines:
+    if include_full_timelines or is_windowed:
         payload["timeline"] = timeline
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     return payload
 
 
@@ -174,6 +212,8 @@ def build_firdaria_payload(
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     return build_firdaria_for_sect(
         birth_info,
@@ -182,6 +222,8 @@ def build_firdaria_payload(
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
         include_full_timelines=include_full_timelines,
+        window_start=window_start,
+        window_end=window_end,
     )
 
 
@@ -193,6 +235,8 @@ def build_firdaria_for_sect(
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Calendar arithmetic with an explicit sect; no surrogate natal houses."""
     if sect not in {"day", "night"}:
@@ -217,6 +261,8 @@ def build_firdaria_for_sect(
             sect,
             analysis_datetime,
             include_full_timelines=include_full_timelines,
+            window_start=window_start,
+            window_end=window_end,
         )
     else:
         result = _build_fixed_year_payload(
@@ -225,6 +271,8 @@ def build_firdaria_for_sect(
             sect,
             analysis_datetime,
             include_full_timelines=include_full_timelines,
+            window_start=window_start,
+            window_end=window_end,
         )
     result["calculation_options"] = {
         "night_order": firdaria_night_order,
@@ -242,6 +290,8 @@ def _build_fixed_year_payload(
     analysis_datetime: datetime,
     *,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Fixed nominal days on UTC elapsed time, displayed in the birth timezone."""
     display_zone = ZonedCalendar.from_datetime(birth_info.local_datetime).zone
@@ -255,28 +305,55 @@ def _build_fixed_year_payload(
     timeline: list[dict[str, Any]] = []
     cursor = birth_info.utc_calendar
     target = utc_calendar(analysis_datetime)
-    horizon = target.shifted(timedelta(days=90 * TROPICAL_YEAR_DAYS))
+    is_windowed = window_start is not None or window_end is not None
+    we_utc = (
+        utc_calendar(parse_window_bound(window_end, is_end=True))
+        if window_end is not None
+        else None
+    )
+    ws_utc = (
+        utc_calendar(parse_window_bound(window_start, is_end=False))
+        if window_start is not None
+        else None
+    )
+    max_cap = birth_info.utc_calendar.shifted(timedelta(days=120 * TROPICAL_YEAR_DAYS))
+    if is_windowed:
+        window_limit = (
+            we_utc
+            if we_utc is not None
+            else (ws_utc or target).shifted(timedelta(days=20 * TROPICAL_YEAR_DAYS))
+        )
+        horizon = min(max_cap, max(target, window_limit))
+    else:
+        horizon = target.shifted(timedelta(days=90 * TROPICAL_YEAR_DAYS))
     current_major = None
     current_sub = None
 
     for planet, years in cycle(sequence):
         if cursor > horizon or (
-            cursor > target and (not include_full_timelines or len(timeline) == 12)
+            not is_windowed
+            and cursor > target
+            and (not include_full_timelines or len(timeline) == 12)
         ):
             break
         start = cursor
         duration = timedelta(days=years * TROPICAL_YEAR_DAYS)
         cursor = start.shifted(duration)
+        start_label = label(start)
+        end_label = label(cursor)
         current = start <= target < cursor
-        in_preview = include_full_timelines and len(timeline) < 12
-        if not (current or in_preview):
+        in_window = is_windowed and overlaps_window(
+            start_label, end_label, window_start, window_end
+        )
+        in_preview = not is_windowed and include_full_timelines and len(timeline) < 12
+        if not (current or in_preview or in_window):
             continue
 
         main_period: dict[str, Any] = {
             "planet": planet,
             "planet_label": planet_label(planet),
-            "start": label(start),
-            "end": label(cursor),
+            "start": start_label,
+            "end": end_label,
             "years": years,
             "subperiods": [],
         }
@@ -293,14 +370,17 @@ def _build_fixed_year_payload(
                     "start": label(sub_cursor),
                     "end": label(sub_end),
                 }
-                main_period["subperiods"].append(sub_period)
+                if not is_windowed or overlaps_window(
+                    sub_period["start"], sub_period["end"], window_start, window_end
+                ):
+                    main_period["subperiods"].append(sub_period)
                 if sub_cursor <= target < sub_end:
                     current_sub = sub_period
                 sub_cursor = sub_end
 
         if current:
             current_major = main_period
-        if in_preview:
+        if in_preview or in_window:
             timeline.append(main_period)
 
     payload: dict[str, Any] = {
@@ -309,6 +389,10 @@ def _build_fixed_year_payload(
         "current_major": current_major,
         "current_sub": current_sub,
     }
-    if include_full_timelines:
+    if include_full_timelines or is_windowed:
         payload["timeline"] = timeline
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     return payload

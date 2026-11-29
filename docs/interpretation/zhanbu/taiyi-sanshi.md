@@ -11,10 +11,10 @@
 | 年 `year` | 默认金镜年计（正月初一换岁）；可选历史表 `jinjing_year_historical_table_v1`（381–385）与 `jinjing_year_qiliang_table_v1`（501–505） | 四柱立春年与真太阳时跨日不改变本计现代农历年界；502 年闰月异说保留 |
 | 月 `month` | 默认 `jinjing_month_jie_360_v1` 六纪节月；可选 `key_month_tianzheng_jie_v1` 金钥匙积月 | 均按十二节月计算，中气不递增节月；两种起元与原门段分歧分别解释 |
 | 日 `day` | 金钥匙 `key_day_winter_jiazi_v1` 冬至前甲子积日；读 `daily_calendar`、`daily_essences`、`ten_jing` | 零时换日，不套时计 23 时子初；保留十精未知、正文与课式异数 |
-| 时 `hour` | 默认 `jinjing_hour_solstice_v1`；可选 `key_hour_winter_jiazi_v1` 金钥匙完整积时 | 默认至点时计不附定计门盘；金钥匙时计读完整积时、阴阳四门与 `winter_origin_selection` |
+| 时 `hour` | 默认 `jinjing_hour_solstice_v1`；可选 `key_hour_winter_jiazi_v1` 金钥匙完整积时 | 默认至点时计按王法 240 计算定计与门盘；金钥匙时计读完整积时、阴阳四门与 `winter_origin_selection` |
 
 - **日计细则（`calculation_mode=day`）**：采用金钥匙冬至前甲子积日法（合参时置 `taiyi_options`），按所选钟面零时换日而不套时计 23 时子初或 720 时相位不变。先设 `day` 再取 `daily_calendar` / `daily_essences` 视图，保留十精未知与正文／课式异数（不拿全年十神充当十精，天时和太乙数四宫语义仍未知或异数并列时忠实解释，不按有利结果改写计算值）。
-- **时计细则（`calculation_mode=hour`）**：默认至点时计不附定计门盘；显式传 `key_hour_winter_jiazi_v1` 可读完整积时、定计及三项原例差异，时计三门主体仍未裁定，不按有利结果换法。
+- **时计细则（`calculation_mode=hour`）**：默认至点时计按王法 240 计算 `gates` 与 `determinate_calculation`；显式传 `key_hour_winter_jiazi_v1` 可读完整积时、定计及三项原例差异。若落中五宫等导致 `three_gates.status="not_assessed"`，则 `conditions_satisfied` 与 `menju_jiangfa` 保留 `null`，不按有利结果换法。
 
 ## 主客事实、条件与合参
 

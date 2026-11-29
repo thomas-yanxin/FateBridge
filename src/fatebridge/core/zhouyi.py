@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from functools import lru_cache
 from importlib.resources import files
-from typing import TypedDict
+from typing import Any, TypedDict
 
 
 class SpecialVerse(TypedDict):
@@ -25,7 +25,7 @@ class HexagramChapter(TypedDict):
     guaci: str
     daxiang: str
     yaoci: list[LineVerse]
-    special: SpecialVerse | None
+    special: SpecialVerse | dict[str, Any]
     source_revision: int
 
 
@@ -46,7 +46,9 @@ class ZhouyiCorpus(CorpusProvenance):
     chapters: list[HexagramChapter]
 
 
-MovingTextEvidence = dict[str, str | list[LineVerse] | SpecialVerse | None]
+MovingTextEvidence = dict[
+    str, str | list[LineVerse] | SpecialVerse | dict[str, Any] | None
+]
 
 
 @lru_cache(maxsize=1)
@@ -61,11 +63,14 @@ def classical_hexagram(code: str) -> ClassicalHexagram:
     corpus = _corpus()
     for chapter in corpus["chapters"]:
         if chapter["code"] == code:
+            copied = deepcopy(chapter)
+            if copied.get("special") is None:
+                copied["special"] = {}
             return {
                 "corpus_id": corpus["corpus_id"],
                 "source_kind": corpus["source_kind"],
                 "edition_status": corpus["edition_status"],
-                **deepcopy(chapter),
+                **copied,
             }
     raise ValueError("周易卦码必须为初爻至上爻的六位 0/1 字符串")
 

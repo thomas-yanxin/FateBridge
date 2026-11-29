@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
+from functools import lru_cache
 from typing import Any
 
 from dateutil import tz
@@ -10,6 +12,10 @@ from dateutil import tz
 from fatebridge.core.almanac import (
     LUNAR_DAY_NAMES,
     LUNAR_MONTH_NAMES,
+    LUNAR_SUPPLEMENT_END,
+    LUNAR_SUPPLEMENT_START,
+    LUNAR_SUPPORTED_SOLAR_START,
+    LunarDate,
     fast_lunar_dict,
     get_bazi_month_context,
     get_bazi_year,
@@ -19,11 +25,16 @@ from fatebridge.core.bazi.calendar import LATE_ZI_HOUR, BaZiCalendar
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_AGE_DIVIDE,
+    DEFAULT_ZIWEI_PROFILE,
     ZiweiAgeDivide,
     ZiweiDayDivide,
+    ZiweiNatalLeapMonthPolicy,
     ZiweiYearDivide,
+    effective_lunar_month,
+    natal_leap_month_policy_for,
     validate_age_divide,
     validate_day_divide,
+    validate_rule_profile,
     validate_year_divide,
 )
 from fatebridge.utils.birth_input import PersonInfo
@@ -48,6 +59,109 @@ from fatebridge.utils.timezones import (
 def lunar_year_ganzhi(lunar_year: int) -> tuple[str, str]:
     """Derive the stem and branch of a lunar year (正月初一 boundary)."""
     return year_ganzhi(lunar_year)
+
+
+def lunar_new_year_date(lunar_year: int) -> date | None:
+    """Return the Gregorian solar date for Lunar 1/1 when within 1900..2100."""
+    if lunar_year == 2100:
+        return LUNAR_SUPPLEMENT_START
+    if LunarDate is None or not 1900 <= lunar_year <= 2099:
+        return None
+    solar = LunarDate(lunar_year, 1, 1).to_solar_date()
+    return solar if isinstance(solar, date) else None
+
+
+def lunar_year_bounds(lunar_year: int) -> tuple[date, date]:
+    """Return inclusive Gregorian [start, end] dates for a lunar year."""
+    start = lunar_new_year_date(lunar_year)
+    next_cny = lunar_new_year_date(lunar_year + 1)
+    if start is not None and next_cny is not None:
+        return start, next_cny - timedelta(days=1)
+    if lunar_year == 2100:
+        return LUNAR_SUPPLEMENT_START, LUNAR_SUPPLEMENT_END
+    if lunar_year == 1899 and next_cny is not None:
+        return LUNAR_SUPPORTED_SOLAR_START, next_cny - timedelta(days=1)
+    return date(lunar_year, 1, 1), date(lunar_year, 12, 31)
+
+
+@lru_cache(maxsize=128)
+def lunar_month_bounds_for_year(
+    lunar_year: int,
+    *,
+    profile: str = DEFAULT_ZIWEI_PROFILE,
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+) -> dict[int, tuple[date, date]]:
+    """Return inclusive Gregorian [start, end] bounds for effective lunar months 1..12."""
+    resolved_profile = validate_rule_profile(profile)
+    policy = natal_leap_month_policy_for(resolved_profile, natal_leap_month_policy)
+    if LunarDate is None or not 1900 <= lunar_year <= 2100:
+        if lunar_year == 1899 and LunarDate is not None:
+            return {12: lunar_year_bounds(1899)}
+        return {
+            m: (
+                date(lunar_year, m, 1),
+                date(lunar_year, m, monthrange(lunar_year, m)[1]),
+            )
+            for m in range(1, 13)
+        }
+
+    year_start, year_end = lunar_year_bounds(lunar_year)
+    bounds: dict[int, tuple[date, date]] = {}
+    current = year_start
+    while current <= year_end:
+        info = fast_lunar_dict(current)
+        month_num = int(info["month"])
+        is_leap = bool(info["is_leap_month"])
+        d29 = current + timedelta(days=29)
+        if d29 <= LUNAR_SUPPLEMENT_END and fast_lunar_dict(d29)["day"] == 1:
+            month_end = current + timedelta(days=28)
+            next_start = d29
+        else:
+            month_end = current + timedelta(days=29)
+            next_start = current + timedelta(days=30)
+        month_end = min(month_end, year_end)
+
+        if not is_leap:
+            segments: list[tuple[date, date, int]] = [(current, month_end, month_num)]
+        elif policy == "split_at_day_15":
+            split_end = min(month_end, current + timedelta(days=14))
+            segments = [(current, split_end, month_num)]
+            day16 = current + timedelta(days=15)
+            if day16 <= month_end:
+                segments.append(
+                    (
+                        day16,
+                        month_end,
+                        effective_lunar_month(
+                            month_num,
+                            16,
+                            True,
+                            resolved_profile,
+                            natal_leap_month_policy=policy,
+                        ),
+                    )
+                )
+        else:
+            eff_m = effective_lunar_month(
+                month_num,
+                1,
+                True,
+                resolved_profile,
+                natal_leap_month_policy=policy,
+            )
+            segments = [(current, month_end, eff_m)]
+
+        for seg_start, seg_end, eff_m in segments:
+            if not 1 <= eff_m <= 12:
+                continue
+            if eff_m not in bounds:
+                bounds[eff_m] = (seg_start, seg_end)
+            else:
+                prev_start, prev_end = bounds[eff_m]
+                bounds[eff_m] = (min(prev_start, seg_start), max(prev_end, seg_end))
+
+        current = next_start
+    return bounds
 
 
 def lunar_display_from_dict(lunar: dict[str, Any]) -> str:

@@ -62,8 +62,6 @@ async def call_calculation(
                 request[name] = value
         else:
             arguments[name] = value
-    if request.get("include") is None and request.get("fields") is None:
-        request["include"] = ["*"]
     return await client.call_tool(
         "run_calculation", request, raise_on_error=raise_on_error
     )
@@ -88,7 +86,12 @@ async def describe_capability(
 async def discover_capabilities(client: Client):
     result = await client.call_tool("discover_tools", {})
     assert result.structured_content is not None
-    return [item["tool"] for item in result.structured_content["tools"]]
+    if "tools" in result.structured_content:
+        return [item["tool"] for item in result.structured_content["tools"]]
+    catalog = result.structured_content.get("catalog") or {}
+    return [
+        name for items in catalog.values() if isinstance(items, dict) for name in items
+    ]
 
 
 async def capability_contracts(
@@ -178,11 +181,19 @@ async def native(spec, payload, **flags):
 
     import fatebridge.mcp_server as mcp
 
+    call_flags = dict(flags)
+    if (
+        call_flags.get("include") is None
+        and call_flags.get("fields") is None
+        and payload.get("include") is None
+        and payload.get("fields") is None
+    ):
+        call_flags["include"] = ["*"]
     async with Client(mcp.app) as client:
         return await call_calculation(
             client,
             spec.name,
-            {**payload, "as_of": AS_OF, **flags},
+            {**payload, "as_of": AS_OF, **call_flags},
             raise_on_error=False,
         )
 

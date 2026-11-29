@@ -33,10 +33,6 @@ BASE: dict[str, JsonValue] = dict(
 
 
 def receipt_path(spec: ToolSpec) -> str:
-    if spec.name == "bazi_birth_chart":
-        return "bazi_birth.calendar_context.birth_time_input"
-    if spec.family == "bazi" and spec.name != "bazi_overview":
-        return f"{spec.name.removeprefix('bazi_')}_analysis.calendar_context.birth_time_input"
     return "calendar_context.birth_time_input"
 
 

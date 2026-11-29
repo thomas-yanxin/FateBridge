@@ -483,9 +483,9 @@ class TaiyiGates(TypedDict):
     selected_profile: str
     counter: GateCycle
     moving_frame: GateFrame
-    old_open_frames: dict[str, GateFrame] | None
-    old_open_summary: dict[str, OldOpenSummaryEntry] | None
-    dingmu_comparison_frame: GateFrame | None
+    old_open_frames: dict[str, GateFrame]
+    old_open_summary: dict[str, OldOpenSummaryEntry]
+    dingmu_comparison_frame: GateFrame | dict[str, object]
     ruleset: dict[str, object]
 
 
@@ -1285,9 +1285,9 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
             "selected_profile": key_profile,
             "counter": counter,
             "moving_frame": moving,
-            "old_open_frames": None,
-            "old_open_summary": None,
-            "dingmu_comparison_frame": None,
+            "old_open_frames": {},
+            "old_open_summary": {},
+            "dingmu_comparison_frame": {},
             "ruleset": {
                 "id": key_profile,
                 "version": "2.0.0",
@@ -1351,9 +1351,8 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
         "hour": "wang_hour_240",
         "minute": "wang_minute_240",
     }
-    old_open_summary: dict[str, OldOpenSummaryEntry] | None = None
+    old_open_summary: dict[str, OldOpenSummaryEntry] = {}
     if old_frames:
-        old_open_summary = {}
         for key, frame in old_frames.items():
             summary_entry: OldOpenSummaryEntry = {
                 "status": frame["status"],
@@ -1377,7 +1376,7 @@ def attach_gate_board(board: TaiyiBoard, mode: str, year: int | None = None) -> 
         "selected_profile": profile_map[mode],
         "counter": counter,
         "moving_frame": moving,
-        "old_open_frames": old_frames or None,
+        "old_open_frames": old_frames,
         "old_open_summary": old_open_summary,
         "dingmu_comparison_frame": gate_frame(
             SECTORS[determinate["marker"]],
@@ -1741,8 +1740,8 @@ def attach_long_cycles(board: TaiyiBoard, year: int) -> None:
         "year": year,
         "ruleset_id": LONG_RULESET_ID,
         "positions": {
-            r.get("label", ""): f"{r['palace']}／第{r['year_in_palace']}年"
-            for r in records.values()
+            marker_id: f"{r['palace']}／第{r['year_in_palace']}年"
+            for marker_id, r in records.items()
         },
     }
     positions = {row["palace"]: row["markers"] for row in board["palace_marks"]}

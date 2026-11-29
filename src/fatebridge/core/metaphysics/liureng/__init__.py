@@ -15,7 +15,9 @@ from fatebridge.core.metaphysics.liureng.board import (
 )
 from fatebridge.core.metaphysics.liureng.runyear import (
     build_liureng_runyear,
+    build_liureng_runyear_timeline,
     build_year_fate,
+    lunar_new_year_date,
     natal_year_ganzhi,
 )
 from fatebridge.core.metaphysics.liureng.stars import (
@@ -73,6 +75,7 @@ __all__ = [
     "build_life_stages",
     "build_liureng_board",
     "build_liureng_runyear",
+    "build_liureng_runyear_timeline",
     "build_year_fate",
     "classify_transmission_pattern",
     "compute_month_general",
@@ -85,6 +88,7 @@ __all__ = [
     "god_yin_spirits",
     "harm_walk",
     "life_stage_cycle",
+    "lunar_new_year_date",
     "natal_year_ganzhi",
     "nominal_seasonal_evidence",
     "ordered_transmission_patterns",

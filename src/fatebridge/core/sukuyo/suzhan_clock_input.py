@@ -36,23 +36,23 @@ def require_clock_input_binding(
     if clock_known and has_coordinates:
         if not isinstance(result["chart"], dict) or not result["chart"]:
             raise ValueError("已知钟时和坐标缺少星图")
-        if params.get("calculationMode") in (
+        if params.get("calculation_mode") in (
             "calendar_date_only",
             "calendar_with_clock",
-        ) or params.get("su28Method") in (
+        ) or params.get("su28_method") in (
             "not_computed_birth_time_unknown",
             "not_computed_missing_coordinates",
         ):
             raise ValueError("星图不得声明为只计算历日")
-        for key in ("birthTimeKnown", "chartComputed"):
+        for key in ("birth_time_known", "chart_computed"):
             if key in params and params[key] is not True:
                 raise ValueError("星图的计算声明相反")
-        if "birthTimeImputed" in params and params["birthTimeImputed"] is not False:
+        if "birth_time_imputed" in params and params["birth_time_imputed"] is not False:
             raise ValueError("已知钟时不得声明补造钟时")
-        astronomy_computed = result["astronomy"] is not None
+        astronomy_computed = bool(result["astronomy"])
         if (
-            "astronomyComputed" in params
-            and params["astronomyComputed"] is not astronomy_computed
+            "astronomy_computed" in params
+            and params["astronomy_computed"] is not astronomy_computed
         ):
             raise ValueError("天文层与计算声明不符")
         if (
@@ -64,7 +64,7 @@ def require_clock_input_binding(
         ):
             raise ValueError("星图与计算层状态不符")
         return
-    if result["chart"] is not None or result["astronomy"] is not None:
+    if result["chart"] or result["astronomy"]:
         raise ValueError("历日模式不得输出星图或瞬时天文坐标")
     layer_status = (
         "not_computed_missing_coordinates"
@@ -72,16 +72,16 @@ def require_clock_input_binding(
         else "not_computed_birth_time_unknown"
     )
     expected = {
-        "calculationMode": (
+        "calculation_mode": (
             "calendar_with_clock" if clock_known else "calendar_date_only"
         ),
-        "birthTimeKnown": clock_known,
-        "birthTimeImputed": False,
-        "coordinatesApplied": False,
-        "chartComputed": False,
-        "astronomyComputed": False,
-        "su28Method": layer_status,
-        "su28AstronomicalAccuracy": "not_computed",
+        "birth_time_known": clock_known,
+        "birth_time_imputed": False,
+        "coordinates_applied": False,
+        "chart_computed": False,
+        "astronomy_computed": False,
+        "su28_method": layer_status,
+        "su28_astronomical_accuracy": "not_computed",
     }
     if any(
         k not in params or type(params[k]) is not type(v) or params[k] != v

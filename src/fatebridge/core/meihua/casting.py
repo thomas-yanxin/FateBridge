@@ -6,7 +6,6 @@ import re
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal, NamedTuple
 
-from pydantic import JsonValue
 from pydantic_core import PydanticCustomError
 from typing_extensions import NotRequired, TypedDict
 
@@ -97,7 +96,7 @@ class CivilClockEvidence(TypedDict):
     calendar_zone_replaced_by_offset: Literal[False]
     clock_label_precision: str
     input_second: NotRequired[SecondInputEvidence]
-    original_text_uniquely_prescribes_IANA_or_fold: Literal[False]
+    original_text_uniquely_prescribes_iana_or_fold: Literal[False]
     input_components: ClockInputReceipt
 
 
@@ -341,7 +340,7 @@ def resolve_meihua_clock(
                 )
             )
         ),
-        "original_text_uniquely_prescribes_IANA_or_fold": False,
+        "original_text_uniquely_prescribes_iana_or_fold": False,
         "input_components": clock_input_receipt(
             resolved_clock, instant_utc, supplied_components, component_provenance
         ),
@@ -417,7 +416,7 @@ def _build_text_tone_basis(parameters: dict[str, Any]) -> dict[str, Any]:
         "ruleset_id": profile["id"],
         "version": profile["version"],
         "reported_tones": list(tones),
-        "reference": dict(reference) if reference is not None else None,
+        "reference": dict(reference) if reference is not None else {},
         "selected_example_comparison": {
             "status": status,
             "difference_positions": differences,

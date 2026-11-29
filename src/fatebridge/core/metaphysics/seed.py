@@ -218,20 +218,13 @@ def build_local_metaphysics_seed(
     timezone_name: str | None,
     lat: Any = None,
     lon: Any = None,
-    gps_lat: float | None = None,
-    gps_lon: float | None = None,
     use_true_solar_time: bool = False,
 ) -> MetaphysicsSeed:
     timezone_value = timezone_name or DEFAULT_BIRTH_TIMEZONE
     input_datetime = parse_local_datetime(
         date_text, time_text, timezone_value, validate_wall=True
     )
-    _, longitude = resolve_coordinates(
-        lat=lat,
-        lon=lon,
-        gps_lat=gps_lat,
-        gps_lon=gps_lon,
-    )
+    _, longitude = resolve_coordinates(lat=lat, lon=lon)
     return build_metaphysics_seed(
         civil=input_datetime,
         timezone_name=timezone_value,

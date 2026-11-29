@@ -2,7 +2,6 @@
   "call_guidance": {
     "delivery": "按需通过 include 或 fields 展开或投影所需分支（默认省略部分次级比对路径见 run_metadata.omitted_fields）；完整JSON使用 include=[\"*\"]。",
     "marks": "Marks主层为marks_chart_pair，分别读marks_charts.inner/outer；chart仅为内方别名。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。",
-    "mode_aliases": "Comp→compare；Composite→composite；Synastry→influence；TimeSpace→timespace；Marks→marks；数值0..4依次对应这五种规范模式。",
     "views": "首次按已选 relative_mode 取 evidence_views 对应 fields；suggested_fields 是未选专用视图时的安全联合，不要求每次读取全部分支。核对实际 relationship_profile.relative_mode_normalized/primary_layer。"
   },
   "default_omit": [
@@ -37,14 +36,6 @@
   ],
   "evidence_views": {
     "compare": {
-      "aliases": [
-        "compare",
-        "comparison",
-        "comp",
-        "比较盘",
-        "Comp",
-        0
-      ],
       "fields": [
         "relationship_profile",
         "summary",
@@ -53,33 +44,22 @@
         "out_to_in_aspects"
       ],
       "primary_layer": "directional_synastry",
+      "purpose": "比较双方跨盘互动；按 A→B 与 B→A 分开读",
       "relative_mode": "compare",
       "when": "比较双方跨盘互动；按 A→B 与 B→A 分开读"
     },
     "composite": {
-      "aliases": [
-        "组合盘",
-        "composite",
-        "Composite",
-        1
-      ],
       "fields": [
         "relationship_profile",
         "summary",
         "chart"
       ],
       "primary_layer": "composite_chart",
+      "purpose": "用户指定组合盘，解释合成关系结构",
       "relative_mode": "composite",
       "when": "用户指定组合盘，解释合成关系结构"
     },
     "influence": {
-      "aliases": [
-        "influence",
-        "synastry",
-        "影响盘",
-        "Synastry",
-        2
-      ],
       "fields": [
         "relationship_profile",
         "summary",
@@ -93,22 +73,18 @@
         "outer.chart.planets"
       ],
       "primary_layer": "influence_chart_pair",
+      "purpose": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命",
       "relative_mode": "influence",
-      "when": "用户指定影响盘／Synastry，分别读双方视角；inner/outer不是各自本命"
+      "when": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命"
     },
     "marks": {
-      "aliases": [
-        "marks",
-        "马克斯盘",
-        "Marks",
-        4
-      ],
       "fields": [
         "relationship_profile",
         "summary",
         "marks_charts"
       ],
       "primary_layer": "marks_chart_pair",
+      "purpose": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名",
       "relative_mode": "marks",
       "when": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名"
     },
@@ -122,22 +98,17 @@
         "in_to_out_contra_antiscia",
         "out_to_in_contra_antiscia"
       ],
+      "purpose": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘",
       "when": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘"
     },
     "timespace": {
-      "aliases": [
-        "timespace",
-        "time space",
-        "时空中点盘",
-        "TimeSpace",
-        3
-      ],
       "fields": [
         "relationship_profile",
         "summary",
         "chart"
       ],
       "primary_layer": "timespace_chart",
+      "purpose": "用户指定时空中点盘",
       "relative_mode": "timespace",
       "when": "用户指定时空中点盘"
     }
@@ -177,7 +148,7 @@
       },
       "davison_variant": {
         "default": "uncorrected",
-        "description": "TimeSpace/Marks variant: uncorrected, MC-axis corrected, or spherical geographic midpoint. UT1 arithmetic time mean; nondefault variants require TimeSpace or Marks.",
+        "description": "Davison variant for timespace/marks: uncorrected, MC-axis corrected, or spherical geographic midpoint. UT1 arithmetic time mean; nondefault variants require timespace or marks.",
         "enum": [
           "uncorrected",
           "corrected",
@@ -262,7 +233,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Inner birth place",
         "title": "Inner Birth Place"
       },
@@ -295,7 +266,7 @@
             "type": "null"
           }
         ],
-        "default": "内盘",
+        "default": null,
         "description": "Inner chart name",
         "title": "Inner Name"
       },
@@ -357,7 +328,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Outer birth place",
         "title": "Outer Birth Place"
       },
@@ -390,7 +361,7 @@
             "type": "null"
           }
         ],
-        "default": "外盘",
+        "default": null,
         "description": "Outer chart name",
         "title": "Outer Name"
       },
@@ -403,6 +374,11 @@
       "relationship_focus": {
         "anyOf": [
           {
+            "enum": [
+              "general",
+              "marriage",
+              "romance"
+            ],
             "type": "string"
           },
           {
@@ -410,24 +386,21 @@
           }
         ],
         "default": null,
-        "description": "Optional relationship intent lens: marriage/婚姻 or romance/恋爱; adds a focus block + intent-filtered synastry aspects. Default/unset is general (no filtering).",
+        "description": "Optional relationship intent lens: 'general' (default, no filtering), 'marriage', or 'romance'.",
         "title": "Relationship Focus"
       },
       "relative_mode": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
+        "default": "compare",
+        "description": "Canonical relationship mode: compare, composite, influence, timespace, or marks.",
+        "enum": [
+          "compare",
+          "composite",
+          "influence",
+          "timespace",
+          "marks"
         ],
-        "default": null,
-        "description": "Relative mode selector",
-        "title": "Relative Mode"
+        "title": "Relative Mode",
+        "type": "string"
       },
       "zodiac_type": {
         "default": "Tropic",

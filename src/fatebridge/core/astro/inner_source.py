@@ -227,7 +227,7 @@ def apparent_source(reader: SourceRecords, body: str, epoch: float) -> dict[str,
             "precision": PRECISION,
             "unrounded_retarded_argument": True,
             "light_time_model": "legacy_two_linearized_delays",
-            "physical_TT_TDB_conversion_applied": False,
+            "physical_tt_tdb_conversion_applied": False,
             "native_binary_function_derivative_certified": False,
             "observational_accuracy_certified": False,
         }

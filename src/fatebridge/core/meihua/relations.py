@@ -183,10 +183,10 @@ def meihua_seasonal_strength(
     month_branch: str | None,
     *,
     fact_prefix: str = "meihua",
-) -> dict[str, Any] | None:
+) -> dict[str, Any]:
     """Compute seasonal strength (旺/衰/原文未定) for body and stage trigrams."""
     if month_branch is None:
-        return None
+        return {}
     season, strong, weak = _season(month_branch)
     body = meihua["body_trigram"]
     roles = [
@@ -267,7 +267,6 @@ def build_meihua_evidence(
     profile = (
         dict(selected_ruleset) if selected_ruleset is not None else meihua_ruleset()
     )
-    trace = list(casting_trace) if casting_trace is not None else []
     policy = (
         dict(calendar_policy)
         if calendar_policy is not None

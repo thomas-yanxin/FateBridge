@@ -107,8 +107,6 @@ def build_sanshiunited_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
-        gps_lat=None,
-        gps_lon=None,
         use_true_solar_time=bool(use_true_solar_time),
     )
     ren_policy = require_ren_calendar(base_seed, month_general_override=liuren_yue)

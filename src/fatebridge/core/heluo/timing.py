@@ -12,6 +12,7 @@ from typing import Any
 from fatebridge.core.almanac import _solar_terms_for_context_year
 from fatebridge.core.heluo.chart import _flip_line, _ying, assess_nayin_relation, da_yun
 from fatebridge.core.heluo.texts import GAN, ZHI, lines_to_gua, yao_text
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.core.zhouyi import classical_hexagram
 from fatebridge.utils.errors import NumerologySourceError
 
@@ -230,7 +231,7 @@ def attach_clock_evidence(
 
 
 def year_context(chart: dict[str, Any], birth_ganzhi: str) -> dict[str, Any]:
-    cycle_year = chart.get("cycleYear")
+    cycle_year = chart.get("cycle_year")
     if type(cycle_year) is not int or birth_ganzhi not in CYCLE:
         raise HeluoYearContextError("岁运需要已选干支年标签及有效出生年柱。")
     expected = CYCLE[(cycle_year - 4) % 60]
@@ -270,22 +271,26 @@ def _row(before: list[int], changed_pos: int | None, pos: int) -> dict[str, Any]
 
 
 def annual_sequence(
-    lines: list[int], period_pos: int, start_yang: bool
+    lines: list[int],
+    period_pos: int,
+    start_yang: bool,
+    *,
+    yang_line: bool | None = None,
 ) -> list[dict[str, Any]]:
     _validate(lines, period_pos)
     if type(start_yang) is not bool:
         raise ValueError("交运首年阴阳必须明确为布尔值。")
-    yang_line = bool(lines[period_pos - 1])
+    is_yang = bool(lines[period_pos - 1]) if yang_line is None else yang_line
     positions = (
         [period_pos, _ying(period_pos), period_pos]
         + [_advance(period_pos, i) for i in range(1, 7)]
-        if yang_line
+        if is_yang
         else [_advance(period_pos, i) for i in range(6)]
     )
     result = []
     current = lines[:]
     for index, pos in enumerate(positions):
-        changed = None if yang_line and start_yang and index == 0 else pos
+        changed = None if is_yang and start_yang and index == 0 else pos
         row = _row(current, changed, pos)
         row["ordinal_in_period"] = index + 1
         result.append(row)
@@ -342,19 +347,21 @@ def annual_timeline(
     chart: dict[str, Any], birth_ganzhi: str, *, compact: bool = False
 ) -> list[dict[str, Any]]:
     year_context(chart, birth_ganzhi)
-    periods = da_yun(chart["xian"], chart["hou"], chart["cycleYear"])
+    periods = da_yun(chart["xian"], chart["hou"], chart["cycle_year"])
     result = []
     birth_index = CYCLE.index(birth_ganzhi)
     for index, period in enumerate(periods["all"]):
-        start_index = (birth_index + period["ageStart"] - 1) % 60
+        start_index = (birth_index + period["age_start"] - 1) % 60
         start_yang = start_index % 2 == 0
-        for row in annual_sequence(period["lines"], period["pos"], start_yang):
-            age = period["ageStart"] + row["ordinal_in_period"] - 1
+        for row in annual_sequence(
+            period["lines"], period["pos"], start_yang, yang_line=period["yang"]
+        ):
+            age = period["age_start"] + row["ordinal_in_period"] - 1
             gz = CYCLE[(birth_index + age - 1) % 60]
             if compact:
                 result.append(
                     {
-                        "year_label": chart["cycleYear"] + age - 1,
+                        "year_label": chart["cycle_year"] + age - 1,
                         "ganzhi": gz,
                         "gua": row["gua"],
                         "pos": row["pos"],
@@ -365,7 +372,7 @@ def annual_timeline(
                     {
                         **row,
                         "age": age,
-                        "year_label": chart["cycleYear"] + age - 1,
+                        "year_label": chart["cycle_year"] + age - 1,
                         "ganzhi": gz,
                         "phase": "xian" if index < 6 else "hou",
                         "period_index": index + 1,
@@ -381,22 +388,24 @@ def _selected_annual_from_chart(
 ) -> dict[str, Any]:
     """Compute full annual row for ``target_year`` in a single pass."""
     year_context(chart, birth_ganzhi)
-    periods = da_yun(chart["xian"], chart["hou"], chart["cycleYear"])
+    periods = da_yun(chart["xian"], chart["hou"], chart["cycle_year"])
     birth_index = CYCLE.index(birth_ganzhi)
-    min_y = chart["cycleYear"]
-    max_y = chart["cycleYear"] + sum(p["years"] for p in periods["all"]) - 1
+    min_y = chart["cycle_year"]
+    max_y = chart["cycle_year"] + sum(p["years"] for p in periods["all"]) - 1
     if not min_y <= target_year <= max_y:
         raise ValueError(f"analysis_year超出本次两卦年序范围{min_y}至{max_y}；不外推。")
     for index, period in enumerate(periods["all"]):
-        end_y = chart["cycleYear"] + period["ageEnd"] - 1
-        start_y = chart["cycleYear"] + period["ageStart"] - 1
+        end_y = chart["cycle_year"] + period["age_end"] - 1
+        start_y = chart["cycle_year"] + period["age_start"] - 1
         if not start_y <= target_year <= end_y:
             continue
-        start_index = (birth_index + period["ageStart"] - 1) % 60
+        start_index = (birth_index + period["age_start"] - 1) % 60
         start_yang = start_index % 2 == 0
-        for row in annual_sequence(period["lines"], period["pos"], start_yang):
-            age = period["ageStart"] + row["ordinal_in_period"] - 1
-            y_label = chart["cycleYear"] + age - 1
+        for row in annual_sequence(
+            period["lines"], period["pos"], start_yang, yang_line=period["yang"]
+        ):
+            age = period["age_start"] + row["ordinal_in_period"] - 1
+            y_label = chart["cycle_year"] + age - 1
             if y_label == target_year:
                 return {
                     **row,
@@ -447,6 +456,8 @@ def build_heluo_timing(
     month_index: int | None = None,
     day_index: int | None = None,
     timezone: str = "+08:00",
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     if month_index is not None and (
         type(month_index) is not int
@@ -462,15 +473,28 @@ def build_heluo_timing(
         raise ValueError("analysis_year必须是干支年对应的整数年标签。")
 
     compact_rows = annual_timeline(chart, birth_ganzhi, compact=True)
+    if window_start is not None or window_end is not None:
+        compact_rows = [
+            row
+            for row in compact_rows
+            if isinstance(row.get("year_label"), int)
+            and 1 <= row["year_label"] <= 9999
+            and overlaps_window(
+                f"{row['year_label']:04d}-01-01",
+                f"{row['year_label']:04d}-12-31",
+                window_start,
+                window_end,
+            )
+        ]
     result: dict[str, Any] = {
         "ruleset_id": RULESET_ID,
         "year_context": year_context(chart, birth_ganzhi),
         "annual_rows": compact_rows,
-        "selected_annual": None,
+        "selected_annual": {},
         "monthly_rows": [],
-        "selected_month": None,
+        "selected_month": {},
         "daily_template": [],
-        "selected_day": None,
+        "selected_day": {},
         "selected_texts": [],
     }
     if analysis_year is None:

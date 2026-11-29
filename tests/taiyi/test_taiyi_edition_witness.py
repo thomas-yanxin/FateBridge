@@ -26,7 +26,6 @@ def test_vol2_ring_rotation_and_counting_arithmetic(
     expected_guest: int,
 ) -> None:
     ring = "子丑艮寅卯辰巽巳午未坤申酉戌乾亥"
-    weights = {"乾": 1, "子": 8, "艮": 3, "卯": 4, "巽": 9, "午": 2, "坤": 7, "酉": 6}
     steps = (ring.index(wenchang) - ring.index(jishen)) % 16
     marker = ring[(ring.index("艮") + steps) % 16]
     assert marker == expected_shiji

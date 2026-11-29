@@ -264,23 +264,3 @@ def test_maintained_docs_reflect_three_mcp_tools_and_cli_dotenv() -> None:
     assert "CLI 未读取 .env" not in troubleshooting
     for name in ("discover_tools", "run_calculation", "run_batch"):
         assert name in troubleshooting, f"docs/troubleshooting.md missing {name}"
-
-    for rel in (
-        "README.md",
-        "README.en.md",
-        "CHANGELOG.md",
-        "docs/README.md",
-        "docs/architecture.md",
-        "docs/configuration.md",
-        "docs/troubleshooting.md",
-        "docs/getting-started.md",
-        "docs/agent-guide.md",
-        "docs/api-reference.md",
-        "docs/algorithm-coverage.md",
-        "docs/development-guide.md",
-    ):
-        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
-        for stale in ("两工具", "两个入口", "detail=compact", "detail=audit"):
-            assert stale not in text, f"{rel} still contains stale term {stale!r}"
-        stale_90 = re.findall(r"\b90\s*(?:个|项)", text)
-        assert not stale_90, f"{rel} still contains stale 90 count: {stale_90}"

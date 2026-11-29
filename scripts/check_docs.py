@@ -123,6 +123,20 @@ def inspect_markdown(text: str) -> Document:
 
 
 _QIMEN_STALE_ROOTS = frozenset({"evidence", "qualification", "rulesets", "rule_trace"})
+_RETIRED_BAZI_ROOTS = frozenset(
+    {
+        "bazi_birth",
+        "career_analysis",
+        "wealth_analysis",
+        "marriage_analysis",
+        "romance_analysis",
+        "education_analysis",
+        "personality_analysis",
+        "relatives_analysis",
+        "children_analysis",
+        "health_analysis",
+    }
+)
 _INDEX_SUFFIX_RE = re.compile(r"\[(?:[a-zA-Z_*]|\d*)\]$")
 _INLINE_CODE_RE = re.compile(r"`([^`\n]+)`")
 
@@ -221,9 +235,16 @@ def check_interpretation_schema_paths(root: Path = ROOT) -> list[str]:
     from fatebridge.core.response_models import output_model_for
 
     qimen_output = output_model_for("qimen")
+    bazi_overview_output = output_model_for("bazi_overview")
+    bazi_birth_output = output_model_for("bazi_birth_chart")
     unambiguous_roots = {
         "liuyao_evidence": output_model_for("liuyao"),
-        "bazi_birth": output_model_for("bazi_birth_chart"),
+        "four_pillars": bazi_birth_output,
+        "day_master": bazi_overview_output,
+        "intra_month_duty": bazi_birth_output,
+        "topic_facts": output_model_for("bazi_career"),
+        "ziwei_birth": output_model_for("ziwei_birth_chart"),
+        "ziwei_horoscope": output_model_for("ziwei_timing"),
         "runyear": output_model_for("liuren_yearly_timing"),
         "jinkou": output_model_for("jinkou"),
     }
@@ -246,6 +267,11 @@ def check_interpretation_schema_paths(root: Path = ROOT) -> list[str]:
             segments = token.split(".")
             first = _INDEX_SUFFIX_RE.sub("", segments[0])
             if not first.isidentifier():
+                continue
+            if first in _RETIRED_BAZI_ROOTS:
+                errors.append(
+                    f"{rel}:{line_no}: retired/nonexistent bazi schema path `{token}`"
+                )
                 continue
             if is_qimen_doc:
                 if first in _QIMEN_STALE_ROOTS:

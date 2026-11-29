@@ -64,12 +64,15 @@ def lunar_phase_reference(raw: dict[str, Any]) -> dict[str, Any]:
             model = runtime.ephemeris_model_from_retflag(flags)
             if receipt["ecliptic_model"] != model:
                 raise EphemerisSourceError("coordinate_model_changed")
-            longitudes[body] = value
-            sources[body] = {"ecliptic_model": model, "ecliptic_return_flags": flags}
+            longitudes[body.lower()] = value
+            sources[body.lower()] = {
+                "ecliptic_model": model,
+                "ecliptic_return_flags": flags,
+            }
     except (KeyError, TypeError) as error:
         raise EphemerisSourceError("coordinate_values_unavailable") from error
 
-    angle = (Fraction(longitudes["Moon"]) - Fraction(longitudes["Sun"])) % 360
+    angle = (Fraction(longitudes["moon"]) - Fraction(longitudes["sun"])) % 360
     segment = int(angle // 12)
     lower, upper = segment * 12, (segment + 1) * 12
     display = max(float(lower), min(float(angle), math.nextafter(upper, -math.inf)))

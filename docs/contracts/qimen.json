@@ -34,7 +34,16 @@
         "qimen.assessment",
         "qimen.engine"
       ],
-      "when": "读相关宫位与方位；局号不能代替九宫"
+      "purpose": "读相关宫位与方位；局号不能代替九宫"
+    },
+    "hidden_stems": {
+      "fields": [
+        "four_pillars",
+        "qimen.hidden_stems_palace_map",
+        "qimen.ju_decision",
+        "qimen.fushi_hexagram"
+      ],
+      "purpose": "九宫暗干分布、定局依据与伏使卦象。"
     },
     "stem_candidates": {
       "fields": [
@@ -42,7 +51,7 @@
         "qimen.stem_context",
         "qimen.source_disagreements"
       ],
-      "when": "核对伏干、飞干、岁格或月朔格：候选的共同结果与仍有分歧的宫位分别读取，不把候选当正式格局"
+      "purpose": "核对伏干、飞干、岁格或月朔格：候选的共同结果与仍有分歧的宫位分别读取，不把候选当正式格局"
     }
   },
   "first_view": {
@@ -110,6 +119,14 @@
             ],
             "title": "Lodging Policy",
             "type": "string"
+          },
+          "palace_shift": {
+            "default": 0,
+            "description": "宫位偏移（当前仅支持 0）。",
+            "maximum": 0,
+            "minimum": 0,
+            "title": "Palace Shift",
+            "type": "integer"
           },
           "season_profile": {
             "default": "yanyi_vol1_verse",

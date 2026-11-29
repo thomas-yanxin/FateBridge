@@ -5,8 +5,8 @@
     "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
     "method": "默认gu用真实日支，ming为显式月支变法；二者规则来源与结果分别说明。",
     "pillar_links": "pillar_links视图核numerology_evidence.pillar_links的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
-    "text_selection": "按benming或实际查询当段verses的selectionShun/selectionNi读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
-    "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算，legacy为未核旧命宫排法。配运先读timing_policy视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，旧法保留年龄标签和取文；first_period仅为已映射日期首运摘要，旧法为null，两者均非查询当段。",
+    "text_selection": "按benming或实际查询当段verses的selection_shun/selection_ni读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
+    "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算。配运先读timing_policy视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，first_period仅为已映射日期首运摘要，两者均非查询当段。",
     "validation": "本命起数有限核对通过不代表起运大运体系已全部核对。"
   },
   "default_omit": [
@@ -18,6 +18,13 @@
     "canping_timing.solar_year_context"
   ],
   "evidence_views": {
+    "annual_series": {
+      "fields": [
+        "liunian_series",
+        "summary"
+      ],
+      "purpose": "查看逐岁流年参评数序列（支持 window_start / window_end 区间过滤）。"
+    },
     "birth_clock": {
       "fields": [
         "analysis_context",
@@ -84,7 +91,7 @@
         "canping_timing.schedule_basis",
         "canping_timing.selected"
       ],
-      "purpose": "首轮配运取证：同次出生钟面、实际方法、具名原句／现代日期映射、首运及所查询段；全运或121个立春按需另取。first_row保留同次dayun[0]的编号／栏目与条文；旧命宫法first_period仍为null，首行只有年龄标签，不补日期。"
+      "purpose": "首轮配运取证：同次出生钟面、实际方法、具名原句／现代日期映射、首运及所查询段；全运或121个立春按需另取。"
     }
   },
   "first_view": {
@@ -112,7 +119,7 @@
           }
         ],
         "default": null,
-        "description": "可选带时区ISO时刻，查询实际交运和立春年界后的当段参评数；无默认当前时刻，legacy方法不支持精确时刻查询。",
+        "description": "可选带时区ISO时刻，查询实际交运和立春年界后的当段参评数；无默认当前时刻。",
         "title": "Analysis Datetime"
       },
       "birth_utc_offset": {
@@ -135,11 +142,10 @@
       },
       "dayun_method": {
         "default": "bazi_appendix_v1",
-        "description": "配运政策：默认卷七附子平月柱顺逆、三日折岁借除整日；continuous为现代连续折算；legacy仅复核旧命宫顺排一岁起运，未获原典认证。不是河洛六九年大限。",
+        "description": "配运政策：默认卷七附子平月柱顺逆、三日折岁借除整日；continuous为现代连续折算。不是河洛六九年大限。",
         "enum": [
           "bazi_appendix_v1",
-          "bazi_continuous_v1",
-          "legacy_minggong_v1"
+          "bazi_continuous_v1"
         ],
         "title": "Dayun Method",
         "type": "string"
@@ -227,6 +233,32 @@
         "description": "Apply true solar time correction (needs longitude); default on — 数算 derives from the BaZi pillars",
         "title": "Use True Solar Time",
         "type": "boolean"
+      },
+      "window_end": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window End"
+      },
+      "window_start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window Start"
       }
     },
     "required": [

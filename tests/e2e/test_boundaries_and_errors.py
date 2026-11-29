@@ -136,10 +136,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         assert strip_run_metadata(batch_res) == expected_biz
     elif tool_name == "bazi_birth_chart":
         # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
-        assert (
-            batch_res["bazi_birth"]["four_pillars"]
-            == expected_biz["bazi_birth"]["four_pillars"]
-        )
+        assert batch_res["four_pillars"] == expected_biz["four_pillars"]
     else:
         # Context analysis_datetime carries explicit +08:00 offset vs direct Asia/Shanghai
         assert batch_res["analysis_context"]["timezone"] == "+08:00"
@@ -160,7 +157,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
             <= DEFAULT_PAYLOAD_BUDGET_BYTES
         )
         if tool_name == "bazi_birth_chart":
-            assert payload["bazi_birth"]["four_pillars"]["hour"] is None
+            assert payload["four_pillars"]["hour"] is None
             assert payload["coverage"]["mode"] == "three_pillars_hour_unknown"
         elif tool_name in {"bazi_overview", "bazi_timing"}:
             assert payload["four_pillars"]["hour"] is None

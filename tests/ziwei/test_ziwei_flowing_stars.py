@@ -3,6 +3,7 @@
 import pytest
 
 from fatebridge.core.ziwei.stars import annual_text_stars, flowing_horoscope_stars
+from fatebridge.core.ziwei.tables import FLOWING_STAR_ZH_TO_EN
 from fatebridge.services.ziwei import calculate_ziwei_horoscope
 from fatebridge.utils.birth_input import create_person_info
 
@@ -65,11 +66,13 @@ TARGET = dict(
 )
 
 
-def expected_positions(stem, branch, *, annual=False):
+def expected_positions(stem, branch, *, annual=False, english_keys=False):
     stars = STEM_STARS + BRANCH_STARS
     values = STEM_ROWS[stem] + BRANCH_ROWS[branch]
     if not annual:
         values = values[:-1]
+    if english_keys:
+        return {FLOWING_STAR_ZH_TO_EN[s]: v for s, v in zip(stars, values)}
     return dict(zip(stars, values))
 
 
@@ -85,7 +88,7 @@ def test_pinned_software_formula_for_all_ten_stems_and_twelve_branches() -> None
     for stem in STEM_ROWS:
         for branch in BRANCH_ROWS:
             rows = flowing_horoscope_stars(
-                palaces, scope="流年", stem=stem, pillar_branch=branch
+                palaces, scope="yearly", stem=stem, pillar_branch=branch
             )
             assert {r["star"]: r["branch"] for r in rows} == expected_positions(
                 stem, branch, annual=True
@@ -107,15 +110,15 @@ def test_annual_yuede_matches_standard_si_plus_year_branch() -> None:
 
 def test_active_layers_use_own_calendar_pillars_even_when_ming_palace_differs() -> None:
     result = calculate_ziwei_horoscope(create_person_info(**BIRTH), **TARGET)
-    scopes = {s["scope"]: s for s in result["ziwei_horoscope"]["scopes"]}
-    assert "flowing_stars" not in scopes["小限"]
-    assert "flowing_star_basis" not in scopes["小限"]
+    scopes = result["ziwei_horoscope"]["scopes"]
+    assert "flowing_stars" not in scopes["minor_limit"]
+    assert "flowing_star_basis" not in scopes["minor_limit"]
     for layer, stem, branch, ming, origin in (
-        ("大限", "甲", "辰", "辰", "decadal_palace"),
-        ("流年", "丁", "未", "未", "target_lunar_year_pillar"),
-        ("流月", "丙", "午", "子", "target_effective_lunar_month_pillar"),
-        ("流日", "乙", "丑", "戌", "target_day_pillar"),
-        ("流时", "壬", "午", "辰", "target_hour_pillar"),
+        ("decadal", "甲", "辰", "辰", "decadal_palace"),
+        ("yearly", "丁", "未", "未", "target_lunar_year_pillar"),
+        ("monthly", "丙", "午", "子", "target_effective_lunar_month_pillar"),
+        ("daily", "乙", "丑", "戌", "target_day_pillar"),
+        ("hourly", "壬", "午", "辰", "target_hour_pillar"),
     ):
         scope = scopes[layer]
         basis = scope["flowing_star_basis"]
@@ -126,7 +129,7 @@ def test_active_layers_use_own_calendar_pillars_even_when_ming_palace_differs() 
         )
         assert scope["branch"] == ming
         assert actual_positions(scope) == expected_positions(
-            stem, branch, annual=layer == "流年"
+            stem, branch, annual=layer == "yearly", english_keys=True
         )
 
 
@@ -161,14 +164,18 @@ def test_leap_month_and_late_zi_calendar_comparison(
         rule_profile=profile,
         day_divide=day_divide,
     )
-    scopes = {s["scope"]: s for s in result["ziwei_horoscope"]["scopes"]}
-    monthly = scopes["流月"]
+    scopes = result["ziwei_horoscope"]["scopes"]
+    monthly = scopes["monthly"]
     basis = monthly["flowing_star_basis"]
     assert basis["lunar_date"] == dict(
         year=2023, month=2, day=lunar_day, is_leap_month=True
     )
     assert basis["effective_lunar_month"] == effective
     assert basis["stem"] + basis["branch"] == actual
-    assert actual_positions(monthly) == expected_positions(*actual)
-    assert actual_positions(scopes["流日"]) == expected_positions(*day_pillar)
-    assert actual_positions(scopes["流时"]) == expected_positions(*hour_pillar)
+    assert actual_positions(monthly) == expected_positions(*actual, english_keys=True)
+    assert actual_positions(scopes["daily"]) == expected_positions(
+        *day_pillar, english_keys=True
+    )
+    assert actual_positions(scopes["hourly"]) == expected_positions(
+        *hour_pillar, english_keys=True
+    )

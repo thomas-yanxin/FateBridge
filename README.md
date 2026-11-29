@@ -68,17 +68,40 @@ uv run --extra dev fatebridge doctor
 ```bash
 fatebridge bazi_birth_chart \
   --birth-year 1990 --birth-month 5 --birth-day 15 \
-  --birth-hour 10 --birth-minute 30 --gender 男 \
+  --birth-hour 10 --birth-minute 30 --gender male \
   --birth-place 北京 --birth-timezone Asia/Shanghai \
-  --fields bazi_birth.day_master.stem bazi_birth.day_master.element \
-    bazi_birth.day_master.polarity
+  --fields day_master.stem day_master.element day_master.polarity
 ```
 
-成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`。默认返回核心层并在 `run_metadata.omitted_fields` 列出实际省略的可选重型路径；需要无损完整输出时传 `--include "*"`（或按需传入路径/`evidence_views` 名称）。查询其他工具及其请求格式：
+成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`。默认返回核心层并在 `run_metadata.omitted_fields` 列出实际省略的可选重型路径；需要无损完整输出时传 `--include "*"`（或按需传入路径/`evidence_views` 名称）。查询其他工具及其紧凑契约（含 `input`、`output_shape` 与 `evidence_views`）：
 
 ```bash
 fatebridge discover --family bazi
-fatebridge discover bazi_birth_chart
+fatebridge discover bazi_birth_chart vedic_chart --detail brief
+```
+
+多工具或跨时段共享同一出生档案时，可直接用 `fatebridge batch --request-file batch.json`（对应 MCP `run_batch` 与 REST `POST /api/batch`）：
+
+```json
+{
+  "subjects": {
+    "p1": {
+      "gender": "male",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "timezone": "Asia/Shanghai",
+      "birth_place": "北京"
+    }
+  },
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "calls": [
+    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+  ]
+}
 ```
 
 ## 接入 AI 助手或应用

@@ -1,0 +1,590 @@
+"""Focused M2 contract, English schema, compression, window scan, and evidence view tests."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from fatebridge.application.batch import BatchRequest, execute_batch
+from fatebridge.application.examples import (
+    evidence_views,
+    example_input,
+    suggested_fields,
+)
+from fatebridge.application.execution import execute_with_receipt
+from fatebridge.application.response_delivery import deliver_response
+from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.utils.errors import ParameterError
+
+_CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
+
+M2_TOOLS = [
+    "bazi_overview",
+    "bazi_birth_chart",
+    "bazi_marriage",
+    "bazi_career",
+    "bazi_wealth",
+    "bazi_health",
+    "bazi_education",
+    "bazi_children",
+    "bazi_personality",
+    "bazi_relatives",
+    "bazi_romance",
+    "bazi_compatibility",
+    "compare_bazi_sources",
+    "bazi_timing",
+    "bazi_luck_cycles",
+    "bazi_yearly_timing",
+    "bazi_monthly_timing",
+    "bazi_daily_timing",
+    "bazi_hourly_timing",
+    "solar_term_timeline",
+    "solar_terms_for_year",
+    "lunar_calendar_time",
+]
+
+NATAL_TOOLS = [
+    "bazi_overview",
+    "bazi_birth_chart",
+    "bazi_marriage",
+    "bazi_career",
+    "bazi_wealth",
+    "bazi_health",
+    "bazi_education",
+    "bazi_children",
+    "bazi_personality",
+    "bazi_relatives",
+    "bazi_romance",
+]
+
+TIMING_PILLAR_TOOLS = [
+    "bazi_timing",
+    "bazi_luck_cycles",
+    "bazi_yearly_timing",
+    "bazi_monthly_timing",
+    "bazi_daily_timing",
+    "bazi_hourly_timing",
+]
+
+SPECS = {spec.name: spec for spec in CATALOG}
+
+
+def _collect_dict_keys(obj: Any, prefix: str = "$") -> list[str]:
+    paths: list[str] = []
+    if isinstance(obj, dict):
+        for key, value in obj.items():
+            path = f"{prefix}.{key}"
+            paths.append(path)
+            paths.extend(_collect_dict_keys(value, path))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            paths.extend(_collect_dict_keys(item, f"{prefix}[{idx}]"))
+    return paths
+
+
+@pytest.mark.parametrize("tool_name", M2_TOOLS)
+def test_m2_tools_have_zero_chinese_dict_keys_and_pass_validation_within_10kib(
+    tool_name: str,
+) -> None:
+    spec = SPECS[tool_name]
+    payload = example_input(spec) or {}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+    default_out = deliver_response(canonical, spec=spec)
+    full_out = deliver_response(canonical, spec=spec, include=["*"])
+
+    spec.output_model.model_validate(default_out)
+    spec.output_model.model_validate(full_out)
+
+    compact_bytes = len(
+        json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert (
+        compact_bytes <= 10240
+    ), f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+
+    chinese_keys = [
+        p for p in _collect_dict_keys(full_out) if _CHINESE_RE.search(p.split(".")[-1])
+    ]
+    assert not chinese_keys, f"{tool_name} exposed Chinese dict keys: {chinese_keys}"
+
+
+@pytest.mark.parametrize("tool_name", NATAL_TOOLS)
+def test_eleven_bazi_natal_tools_share_unified_root_envelope(tool_name: str) -> None:
+    spec = SPECS[tool_name]
+    payload = example_input(spec) or {}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+    full_out = deliver_response(canonical, spec=spec, include=["*"])
+
+    assert full_out["analysis_type"] == tool_name
+    assert "bazi_birth" not in full_out
+    assert not any(k.endswith("_analysis") for k in full_out)
+    assert "coverage" not in full_out
+
+    for expected_root_key in (
+        "person_info",
+        "four_pillars",
+        "day_master",
+        "element_distribution",
+        "element_seasonal_phase",
+        "structure_profile",
+        "favorable_elements",
+        "avoid_elements",
+        "patterns",
+        "calendar_context",
+    ):
+        assert expected_root_key in full_out, f"{tool_name} missing {expected_root_key}"
+
+    if tool_name == "bazi_birth_chart":
+        for birth_key in ("three_origins", "taixi", "shensha", "timing_overview"):
+            assert birth_key in full_out, f"{tool_name} missing {birth_key}"
+        assert isinstance(full_out["timing_overview"]["dayun"]["child_limit"], dict)
+
+    assert set(full_out["element_distribution"]) == {
+        "wood",
+        "fire",
+        "earth",
+        "metal",
+        "water",
+    }
+    assert set(full_out["element_seasonal_phase"]) == {
+        "wood",
+        "fire",
+        "earth",
+        "metal",
+        "water",
+    }
+    assert full_out["person_info"]["gender"] in {"male", "female", "unknown"}
+    assert full_out["day_master"]["strength"] in {"strong", "balanced", "weak"}
+
+    if tool_name not in {"bazi_overview", "bazi_birth_chart"}:
+        topic = tool_name.removeprefix("bazi_")
+        assert full_out["topic_facts"]["topic"] == topic
+        assert set(full_out["topic_facts"]) <= {
+            "topic",
+            "natal_stars",
+            "markers",
+            "palace_relations",
+            "natal_groups",
+            "timing_layers",
+        }
+        assert "timing_context" in full_out
+
+
+@pytest.mark.parametrize("tool_name", TIMING_PILLAR_TOOLS)
+def test_timing_tools_emit_top_level_element_distribution_and_natal_relations(
+    tool_name: str,
+) -> None:
+    spec = SPECS[tool_name]
+    payload = example_input(spec) or {}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+    full_out = deliver_response(canonical, spec=spec, include=["*"])
+
+    assert set(full_out["element_distribution"]) == {
+        "wood",
+        "fire",
+        "earth",
+        "metal",
+        "water",
+    }
+    assert "detailed_analysis" not in full_out
+    if tool_name == "bazi_timing":
+        for slot in ("liuyue", "liuri", "liushi"):
+            assert "natal_relations" in full_out[slot]
+            assert "branch_relations" not in full_out[slot]
+        assert isinstance(full_out["summary"], str)
+
+
+def test_bazi_timing_summary_reflects_omitted_vs_included_sections() -> None:
+    spec = SPECS["bazi_timing"]
+    payload = example_input(spec) or {}
+    req = spec.request_model(**payload)
+    canonical = execute_with_receipt(spec, req)
+
+    default_out = deliver_response(canonical, spec=spec, request=req)
+    full_out = deliver_response(canonical, spec=spec, include=["*"], request=req)
+    summary_only = deliver_response(
+        canonical, spec=spec, fields=["summary"], request=req
+    )
+    projected = deliver_response(
+        canonical,
+        spec=spec,
+        fields=["summary", "liunian", "combined_effects"],
+        request=req,
+    )
+    inc_summary = deliver_response(
+        canonical, spec=spec, include=["summary"], request=req
+    )
+    inc_effects = deliver_response(
+        canonical, spec=spec, include=["combined_effects"], request=req
+    )
+
+    assert isinstance(default_out["summary"], str)
+    assert "五行效应=" not in default_out["summary"]
+    assert "干支交互" not in default_out["summary"]
+
+    assert isinstance(full_out["summary"], str)
+    assert "五行效应=" in full_out["summary"]
+    assert "干支交互" in full_out["summary"]
+
+    assert summary_only["summary"] == "八字时运综合计算结果。"
+    assert set(summary_only) == {"run_metadata", "summary"}
+
+    assert "流年" in projected["summary"]
+    assert "五行效应=" in projected["summary"]
+    assert "分析时刻" not in projected["summary"]
+    assert "干支交互" not in projected["summary"]
+
+    assert inc_summary["summary"] == default_out["summary"]
+    assert "五行效应=" in inc_effects["summary"]
+    assert "干支交互" not in inc_effects["summary"]
+
+
+def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
+    spec = SPECS["bazi_monthly_timing"]
+    payload = {**(example_input(spec) or {}), "scan_months": 12}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+
+    default_out = deliver_response(canonical, spec=spec)
+    full_out = deliver_response(canonical, spec=spec, include=["*"])
+
+    spec.output_model.model_validate(default_out)
+    spec.output_model.model_validate(full_out)
+
+    compact_bytes = len(
+        json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert (
+        compact_bytes <= 18432
+    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+
+    timeline = default_out["monthly_timeline"]
+    assert len(timeline) == 12
+    for row in timeline:
+        assert "element_effects" not in row
+        assert "solar_term_window" not in row
+        assert "natal_relations" in row
+        assert "shensha" in row
+        assert set(row["interactions"]) == {"dayun", "liunian"}
+
+    for full_row in full_out["monthly_timeline"]:
+        assert "element_effects" in full_row
+        assert "solar_term_window" in full_row
+
+
+def test_range_window_scans_and_hourly_72h_guardrail() -> None:
+    hourly_spec = SPECS["bazi_hourly_timing"]
+    base_hourly = example_input(hourly_spec) or {}
+
+    hourly_window_req = hourly_spec.request_model(
+        **{
+            **base_hourly,
+            "window_start": "2026-04-06T08:00:00+08:00",
+            "window_end": "2026-04-06T20:00:00+08:00",
+        }
+    )
+    hourly_out = deliver_response(
+        execute_with_receipt(hourly_spec, hourly_window_req), spec=hourly_spec
+    )
+    hourly_spec.output_model.model_validate(hourly_out)
+    assert len(hourly_out["hourly_timeline"]) == 13
+    assert all("element_effects" not in item for item in hourly_out["hourly_timeline"])
+
+    too_large_req = hourly_spec.request_model(
+        **{
+            **base_hourly,
+            "window_start": "2026-04-06T00:00:00+08:00",
+            "window_end": "2026-04-10T00:00:00+08:00",
+        }
+    )
+    try:
+        too_large_res = execute_with_receipt(hourly_spec, too_large_req)
+    except ParameterError as exc:
+        assert "hourly_window_too_large" in json.dumps(exc.issues)
+    else:
+        assert too_large_res.get("error")
+        assert any(
+            issue.get("code") == "hourly_window_too_large"
+            for issue in too_large_res.get("issues", [])
+        )
+
+    daily_spec = SPECS["bazi_daily_timing"]
+    base_daily = example_input(daily_spec) or {}
+    daily_out = deliver_response(
+        execute_with_receipt(
+            daily_spec,
+            daily_spec.request_model(
+                **{
+                    **base_daily,
+                    "window_start": "2026-04-06T00:00:00+08:00",
+                    "window_end": "2026-04-08T23:59:59+08:00",
+                }
+            ),
+        ),
+        spec=daily_spec,
+    )
+    assert [row["date"] for row in daily_out["daily_timeline"]] == [
+        "2026-04-06",
+        "2026-04-07",
+        "2026-04-08",
+    ]
+
+    yearly_spec = SPECS["bazi_yearly_timing"]
+    base_yearly = example_input(yearly_spec) or {}
+    yearly_out = deliver_response(
+        execute_with_receipt(
+            yearly_spec,
+            yearly_spec.request_model(
+                **{
+                    **base_yearly,
+                    "window_start": "2027-03-01T00:00:00+08:00",
+                    "window_end": "2028-12-31T23:59:59+08:00",
+                }
+            ),
+        ),
+        spec=yearly_spec,
+    )
+    assert [row["year"] for row in yearly_out["yearly_timeline"]] == [2027, 2028]
+
+
+def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> None:
+    spec = SPECS["lunar_calendar_time"]
+    payload = {k: v for k, v in (example_input(spec) or {}).items() if k != "gender"}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+    default_out = deliver_response(canonical, spec=spec)
+
+    assert "gender" not in default_out
+    assert "civil_point" not in default_out["lunar_calendar"]["previous_jieqi"]
+    assert "comparison_policy" not in default_out["lunar_calendar"]["next_jieqi"]
+
+
+@pytest.mark.parametrize("tool_name", M2_TOOLS)
+def test_m2_evidence_views_work_for_both_include_and_fields(tool_name: str) -> None:
+    spec = SPECS[tool_name]
+    views = evidence_views(spec)
+    if not views:
+        return
+    payload = example_input(spec) or {}
+    canonical = execute_with_receipt(spec, spec.request_model(**payload))
+
+    for view_name in views:
+        included = deliver_response(canonical, spec=spec, include=[view_name])
+        spec.output_model.model_validate(included)
+        fields = suggested_fields(spec, view=view_name)
+        projected = deliver_response(canonical, spec=spec, fields=fields)
+        assert projected.get("run_metadata")
+
+
+def test_solar_terms_for_year_filtered_supports_solar_term_precision_view() -> None:
+    spec = SPECS["solar_terms_for_year"]
+    req = spec.request_model(
+        year=2026, timezone="Asia/Shanghai", jieqis=["立春", "冬至"]
+    )
+    canonical = execute_with_receipt(spec, req)
+
+    included = deliver_response(
+        canonical, spec=spec, include=["solar_term_precision"], request=req
+    )
+    spec.output_model.model_validate(included)
+    assert "omitted_fields" not in included["run_metadata"]
+    assert [term["name"] for term in included["jieqi_year"]] == ["立春", "冬至"]
+    assert all("civil_point" in term for term in included["jieqi_year"])
+
+    projected = deliver_response(
+        canonical,
+        spec=spec,
+        fields=suggested_fields(spec, view="solar_term_precision"),
+        request=req,
+    )
+    spec.output_model.model_validate(projected)
+    assert [term["name"] for term in projected["jieqi_year"]] == ["立春", "冬至"]
+    assert all("civil_point" in term for term in projected["jieqi_year"])
+
+
+def test_bazi_timing_windows_reject_mixed_naive_and_aware_bounds() -> None:
+    hourly_spec = SPECS["bazi_hourly_timing"]
+    base_hourly = example_input(hourly_spec) or {}
+
+    with pytest.raises(ValidationError) as exc_info:
+        hourly_spec.request_model(
+            **{
+                **base_hourly,
+                "window_start": "2026-02-04T08:00:00",
+                "window_end": "2026-02-04T01:00:00Z",
+            }
+        )
+    assert any(
+        err.get("type") == "mixed_time_window_timezone"
+        for err in exc_info.value.errors()
+    )
+
+    aware_req = hourly_spec.request_model(
+        **{
+            **base_hourly,
+            "window_start": "2026-02-04T08:00:00+08:00",
+            "window_end": "2026-02-04T01:00:00Z",
+        }
+    )
+    aware_out = deliver_response(
+        execute_with_receipt(hourly_spec, aware_req),
+        spec=hourly_spec,
+        request=aware_req,
+    )
+    assert len(aware_out["hourly_timeline"]) == 2
+
+
+def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst() -> (
+    None
+):
+    batch_out = execute_batch(
+        SPECS,
+        BatchRequest.model_validate(
+            {
+                "subjects": {
+                    "p1": {
+                        "name": "Alice",
+                        "gender": "female",
+                        "birth_year": 1990,
+                        "birth_month": 5,
+                        "birth_day": 15,
+                        "birth_hour": 10,
+                        "birth_minute": 30,
+                        "timezone": "Asia/Shanghai",
+                    },
+                    "p2": {
+                        "name": "Bob",
+                        "gender": "male",
+                        "birth_year": 1992,
+                        "birth_month": 3,
+                        "birth_day": 2,
+                        "birth_hour": 8,
+                        "birth_minute": 30,
+                        "timezone": "Asia/Shanghai",
+                    },
+                },
+                "context": {
+                    "analysis_datetime": "2026-04-06T10:00:00+08:00",
+                    "place": "北京",
+                },
+                "calls": [
+                    {
+                        "id": "timing_summary",
+                        "tool": "bazi_timing",
+                        "subject": "p1",
+                        "fields": ["summary"],
+                    },
+                    {
+                        "id": "compat",
+                        "tool": "bazi_compatibility",
+                        "subjects": ["p1", "p2"],
+                        "arguments": {"relationship_type": "marriage"},
+                    },
+                    {
+                        "id": "lunar_dst",
+                        "tool": "lunar_calendar_time",
+                        "subject": "p1",
+                    },
+                ],
+            }
+        ),
+    )
+    assert batch_out["status"] == "ok", batch_out
+    by_id = {row["id"]: row for row in batch_out["results"]}
+    assert by_id["timing_summary"]["ok"] is True
+    assert by_id["timing_summary"]["result"]["summary"] == "八字时运综合计算结果。"
+    assert by_id["compat"]["ok"] is True
+    assert by_id["compat"]["result"]["relationship_type"] == "marriage"
+    assert by_id["lunar_dst"]["ok"] is True
+
+
+def test_english_enum_discriminators_in_timing_dayun_shensha_and_structure() -> None:
+    timing_spec = SPECS["bazi_timing"]
+    timing_req = timing_spec.request_model(**(example_input(timing_spec) or {}))
+    timing_full = deliver_response(
+        execute_with_receipt(timing_spec, timing_req),
+        spec=timing_spec,
+        include=["*"],
+        request=timing_req,
+    )
+    bureaus = [
+        rel["bureau"]
+        for rel in timing_full["interaction_analysis"]["relations"]
+        if "bureau" in rel
+    ]
+    assert bureaus
+    assert all(b in {"wood", "fire", "earth", "metal", "water"} for b in bureaus)
+
+    luck_spec = SPECS["bazi_luck_cycles"]
+    luck_req = luck_spec.request_model(
+        birth_year=2024,
+        birth_month=6,
+        birth_day=1,
+        birth_hour=14,
+        birth_timezone="Asia/Shanghai",
+        gender="female",
+        analysis_year=2026,
+        analysis_month=6,
+        analysis_day=1,
+        birth_time_uncertainty_minutes=30,
+    )
+    luck_out = deliver_response(
+        execute_with_receipt(luck_spec, luck_req), spec=luck_spec, request=luck_req
+    )
+    directions = [
+        event["source"]["direction"]
+        for event in luck_out["birth_time_sensitivity"]["dayun_event_analysis"][
+            "events"
+        ]
+        if "direction" in event.get("source", {})
+    ]
+    assert directions
+    assert all(d in {"forward", "backward"} for d in directions)
+
+    birth_spec = SPECS["bazi_birth_chart"]
+    birth_req = birth_spec.request_model(**(example_input(birth_spec) or {}))
+    birth_full = deliver_response(
+        execute_with_receipt(birth_spec, birth_req),
+        spec=birth_spec,
+        include=["*"],
+        request=birth_req,
+    )
+    for row in birth_full["shensha_triggered"]:
+        assert not _CHINESE_RE.search(row["anchor"])
+        for hit in row["hits"]:
+            assert isinstance(hit, dict)
+            assert not any(_CHINESE_RE.search(k) for k in hit)
+            if "pillar" in hit:
+                assert not _CHINESE_RE.search(hit["pillar"])
+            if "kind" in hit:
+                assert not _CHINESE_RE.search(hit["kind"])
+    for entry in birth_full["shensha"]:
+        assert entry["value"] != "未触发"
+        assert not entry["value"].startswith(("年柱", "月柱", "日柱", "时柱"))
+    for entry in birth_full["three_origins_shensha"]:
+        assert not entry["value"].startswith(("胎元", "命宫", "身宫", "胎息"))
+
+    dominant = birth_full["structure_profile"]["dominant_structure"]
+    assert dominant["category"] in {
+        "hua_qi",
+        "zhuan_wang",
+        "cong_ge",
+        "liang_shen_cheng_xiang",
+        "yue_ren_jian_lu",
+        "zheng_ge",
+    }
+    if dominant.get("selection_rule") is not None:
+        assert dominant["selection_rule"] in {
+            "jian_lu",
+            "yue_ren",
+            "za_qi_transparent",
+            "month_branch_transparent",
+            "za_qi_principal",
+            "month_branch_principal",
+        }

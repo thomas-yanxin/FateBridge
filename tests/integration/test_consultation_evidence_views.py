@@ -95,18 +95,10 @@ async def call_view(client, name, view=None, **overrides):
 async def test_named_relationship_mode_keeps_its_primary_evidence(mode: str) -> None:
     spec = spec_for("relationship_chart")
     card = evidence_views(spec)[mode]
-    # Exercise actual engine aliases, including the unintuitive Synastry mapping.
-    alias = {
-        "compare": "Comp",
-        "composite": "Composite",
-        "influence": "Synastry",
-        "timespace": "TimeSpace",
-        "marks": "Marks",
-    }[mode]
-    assert alias in card["aliases"]
+    assert card["relative_mode"] == mode
     async with Client(create_mcp_app()) as client:
         for view in [mode, None]:
-            result = await call_view(client, spec.name, view, relative_mode=alias)
+            result = await call_view(client, spec.name, view, relative_mode=mode)
             payload = await original_payload(client, result)
             assert payload["relationship_profile"]["relative_mode_normalized"] == mode
             assert (
@@ -227,9 +219,8 @@ async def test_bazi_topic_starter_preserves_structure_and_its_own_timing(
         payload = await original_payload(
             client, await call_view(client, "bazi_" + dimension)
         )
-    analysis = payload[dimension + "_analysis"]
-    assert analysis["timing_context"]["analysis_date"] == "2026-10-20"
-    facts = analysis["topic_facts"]
+    assert payload["timing_context"]["analysis_date"] == "2026-10-20"
+    facts = payload["topic_facts"]
     assert facts["natal_stars"][0] == {
         "ten_god": ten_god,
         "visible_in": visible_in,
@@ -347,7 +338,7 @@ async def test_include_wildcard_keeps_full_result() -> None:
         result = await call_view(
             client,
             "relationship_chart",
-            relative_mode="Composite",
+            relative_mode="composite",
             fields=None,
             include=["*"],
         )

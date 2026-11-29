@@ -29,14 +29,14 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     person1_birth_day: int = Field(ge=1, le=31, description="First person birth day")
     person1_birth_hour: int = Field(ge=0, le=23, description="First person birth hour")
     person1_gender: str = Field(
-        default="未知",
+        default="unknown",
         description=(
             "第一人性别（影响大运顺逆与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 未知。"
+            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
         ),
     )
-    person1_birth_place: str = Field(
-        default="未提供", description="First person birth place"
+    person1_birth_place: str | None = Field(
+        default=None, description="First person birth place"
     )
     person1_birth_minute: int = Field(
         default=0, ge=0, le=59, description="First person birth minute"
@@ -79,14 +79,14 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     person2_birth_day: int = Field(ge=1, le=31, description="Second person birth day")
     person2_birth_hour: int = Field(ge=0, le=23, description="Second person birth hour")
     person2_gender: str = Field(
-        default="未知",
+        default="unknown",
         description=(
             "第二人性别（影响大运顺逆与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 未知。"
+            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
         ),
     )
-    person2_birth_place: str = Field(
-        default="未提供", description="Second person birth place"
+    person2_birth_place: str | None = Field(
+        default=None, description="Second person birth place"
     )
     person2_birth_minute: int = Field(
         default=0, ge=0, le=59, description="Second person birth minute"
@@ -172,7 +172,9 @@ class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
         default="symmetric",
         description="三九法距离口径：symmetric（对称双九）或 directional（单向顺逆）",
     )
-    person1_name: str = Field(default="甲方", description="First person name / label")
+    person1_name: str | None = Field(
+        default=None, description="First person name / label"
+    )
     person1_date: str = Field(description="First person birth date, e.g. 1990-06-15")
     person1_time: str | None = Field(
         default=None,
@@ -182,7 +184,9 @@ class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
         default="+08:00",
         description="第一人出生时区，默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
     )
-    person2_name: str = Field(default="乙方", description="Second person name / label")
+    person2_name: str | None = Field(
+        default=None, description="Second person name / label"
+    )
     person2_date: str = Field(description="Second person birth date")
     person2_time: str | None = Field(
         default=None,

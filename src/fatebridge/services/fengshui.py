@@ -118,10 +118,12 @@ def compose_fengshui_result(
 
 
 def calculate_directions(request: DirectionsRequest) -> dict[str, Any]:
-    bearing = None
+    bearing: dict[str, Any] = {}
     if request.bearing_degrees is not None:
         assert request.north_reference is not None
-        bearing = bearing_context(request.bearing_degrees, request.north_reference)
+        bearing = dict(
+            bearing_context(request.bearing_degrees, request.north_reference)
+        )
     result: dict[str, Any] = {
         "status": "complete",
         "directions": raw_rule_data("directions"),

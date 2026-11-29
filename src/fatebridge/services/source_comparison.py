@@ -28,7 +28,7 @@ def calculate_bazi_source_compare(
     strength_level = analysis["day_master"]["strength"]
     comparison = compare_registered_annotations(pillars, strength_level)
     return {
-        "analysis_type": "原典字面四柱与当前模型核对",
+        "analysis_type": "compare_bazi_sources",
         "four_pillars": create_pillar_dict(pillars),
         "analysis_context": {
             **input_consistency(values),

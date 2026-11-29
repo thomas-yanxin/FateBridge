@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 
 from fatebridge.core.bazi.calendar import BaZiCalendar
-from tests.support.transports import SPECS, business, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 STAMP = "2025-02-04T04:37:49.123456Z"
 
@@ -49,12 +49,12 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
     if analysis_day is not None:
         birth.update(analysis_year=2024, analysis_month=2, analysis_day=analysis_day)
     fields = [
-        "bazi_birth.four_pillars",
-        "bazi_birth.calendar_context.lunar_calendar",
-        "bazi_birth.analysis_date",
-        "bazi_birth.analysis_calendar_context",
-        "bazi_birth.timing_overview.liunian.pillar",
-        "bazi_birth.timing_overview.liuyue.pillar",
+        "four_pillars",
+        "calendar_context.lunar_calendar",
+        "analysis_date",
+        "analysis_calendar_context",
+        "timing_overview.liunian.pillar",
+        "timing_overview.liuyue.pillar",
     ]
     controls = {
         "as_of": as_of,
@@ -67,7 +67,7 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
     assert (
         business(http.json()) == business(protocol.structured_content) == business(cli)
     )
-    natal = http.json()["bazi_birth"]
+    natal = http.json()
     assert [p["stem"] + p["branch"] for p in natal["four_pillars"].values()] == [
         "庚辰",
         "庚辰",

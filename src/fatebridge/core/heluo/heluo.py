@@ -37,7 +37,8 @@ from fatebridge.core.numerology.numerology_inputs import (
     resolve_numerology_timezone,
     verified_computed_pillars,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.core.time_window import overlaps_window
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.civil_time import normalize_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.errors import NumerologySourceError
@@ -58,6 +59,8 @@ def build_heluo_result(
     month_index: int | None = None,
     day_index: int | None = None,
     month_assignment_method: MonthAssignmentMethod = DEFAULT_MONTH_ASSIGNMENT,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Resolve the birth clock and solar terms before casting the Heluo chart."""
     normalized_gender = normalize_gender(gender)
@@ -76,7 +79,7 @@ def build_heluo_result(
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
-        "gender": normalized_gender,
+        "gender": normalize_gender_en(normalized_gender),
         "use_true_solar_time": use_true_solar_time,
         "analysis_year": analysis_year,
         "month_index": month_index,
@@ -98,8 +101,6 @@ def build_heluo_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
-        gps_lat=None,
-        gps_lon=None,
         use_true_solar_time=use_true_solar_time,
     )
     four_pillars = {
@@ -133,14 +134,27 @@ def build_heluo_result(
     )
     # Only this adapter has established the birth instant against solar terms.
     # A boolean supplied to the fixed-pillar domain function alone proves no date.
-    chart["yangLingBasis"] = "solstice_instant"
+    chart["yang_ling_basis"] = "solstice_instant"
     chart["yuantang_derivation"]["half_year"].update(
         basis="solstice_instant", birth_instant_utc=st["anchor_utc"]
     )
-    dayun_raw = _heluo_da_yun(chart["xian"], chart["hou"], chart["cycleYear"])
-    dayun = {
-        "all": [{k: v for k, v in p.items() if k != "lines"} for p in dayun_raw["all"]]
-    }
+    dayun_raw = _heluo_da_yun(chart["xian"], chart["hou"], chart["cycle_year"])
+    dayun_all = [{k: v for k, v in p.items() if k != "lines"} for p in dayun_raw["all"]]
+    if window_start is not None or window_end is not None:
+        dayun_all = [
+            p
+            for p in dayun_all
+            if isinstance(p.get("year_start"), int)
+            and isinstance(p.get("year_end"), int)
+            and 1 <= p["year_start"] <= p["year_end"] <= 9999
+            and overlaps_window(
+                f"{p['year_start']:04d}-01-01",
+                f"{p['year_end']:04d}-12-31",
+                window_start,
+                window_end,
+            )
+        ]
+    dayun = {"all": dayun_all}
     try:
         timing = build_heluo_timing(
             chart,
@@ -149,6 +163,8 @@ def build_heluo_result(
             month_index=month_index,
             day_index=day_index,
             timezone=seed.timezone,
+            window_start=window_start,
+            window_end=window_end,
         )
     except HeluoYearContextError as exc:
         raise NumerologySourceError("runtime_heluo_year_context_conflict") from exc

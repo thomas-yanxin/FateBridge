@@ -107,10 +107,10 @@ def test_analyze_element_strength_changes_skips_full_comprehensive_analysis(
     )
 
     assert result["overall_effect"]
-    assert result["element_changes"]["木"]["change_type"] in {
-        "占比上升",
-        "占比下降",
-        "占比不变",
+    assert result["element_changes"]["wood"]["change_type"] in {
+        "increased",
+        "decreased",
+        "unchanged",
     }
 
 
@@ -148,7 +148,7 @@ def test_analyze_liuyue_effects_reuses_precomputed_liuyue(
     )
 
     assert result["liuyue_info"]["pillar"] == liuyue_info["pillar"]
-    assert "branch_relations" in result["detailed_analysis"]
+    assert "natal_relations" in result["detailed_analysis"]
 
 
 def test_analyze_liuri_effects_reuses_precomputed_liuri(
@@ -179,7 +179,7 @@ def test_analyze_liuri_effects_reuses_precomputed_liuri(
     )
 
     assert result["liuri_info"]["pillar"] == liuri_info["pillar"]
-    assert "branch_relations" in result["detailed_analysis"]
+    assert "natal_relations" in result["detailed_analysis"]
 
 
 @pytest.mark.asyncio
@@ -244,5 +244,5 @@ async def test_heavy_api_routes_honor_shared_concurrency_limit(
 
     assert tracked_semaphore.entries == 5
     assert tracked_semaphore.max_in_flight <= 2
-    assert all(result["analysis_type"] == "综合时运分析" for result in results)
+    assert all(result["analysis_type"] == "bazi_timing" for result in results)
     assert all("run_metadata" in result for result in results)

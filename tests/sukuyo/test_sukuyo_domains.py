@@ -195,7 +195,7 @@ def test_heart_source_restriction_is_retained_beside_general_favorable_day(
         calendar_basis="japanese_naoj_historical_utc09",
     )
     d = day_evidence(c)
-    assert d["day_mansion"] == "心" and d["activity_assessment"] is None
+    assert d["day_mansion"] == "心" and d["activity_assessment"] == {}
     assert "reading_text" not in d
     assert any(
         item["assessment"] == "favorable"

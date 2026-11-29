@@ -73,3 +73,33 @@ def test_planetary_hours_degrades_to_none_when_civil_conversion_fails(
         julian_day, info.longitude, info.latitude, "Asia/Shanghai"
     )
     assert result is None
+
+
+def test_utc_clock_and_inversion_invalidate_on_in_place_leap_table_mutation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In-place mutation of a leap_table dict or its entries list must not serve stale offsets."""
+    from datetime import datetime, timezone
+
+    from fatebridge.core.astro import utc_policy
+    from fatebridge.core.astro.time_scales import utc_clock, utc_point_from_tt
+    from fatebridge.utils.civil_time import utc_calendar
+
+    dt = utc_calendar(datetime(2030, 1, 1, 0, 0, tzinfo=timezone.utc))
+    tbl = {
+        "bulletin": "T",
+        "expires_at": "2040-01-01T00:00:00+00:00",
+        "entries": [{"effective_date": "1972-01-01", "tai_minus_utc_seconds": 50}],
+    }
+    monkeypatch.setattr(utc_policy, "leap_table", lambda: tbl)
+    c1 = utc_clock(dt)
+    assert c1.tt is not None
+    p1 = utc_point_from_tt(c1.tt)
+    tbl["expires_at"] = "2020-01-01T00:00:00+00:00"
+    tbl["entries"].append({"effective_date": "2025-01-01", "tai_minus_utc_seconds": 88})
+    c2 = utc_clock(dt)
+    assert c2.tt is not None
+    assert c1.jd_tt != c2.jd_tt
+    assert c2.future_leap_seconds_assumed_unchanged is True
+    p2 = utc_point_from_tt(c1.tt)
+    assert p1.day != p2.day

@@ -21,6 +21,7 @@ from fatebridge.core.numerology.solar import (
     boundary_context,
     resolve_projection_boundary,
 )
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.civil_time import (
     CivilPoint,
     UTCCalendar,
@@ -33,7 +34,6 @@ from fatebridge.utils.timezones import parse_timezone_name
 
 APPENDIX = "bazi_appendix_v1"
 CONTINUOUS = "bazi_continuous_v1"
-LEGACY = "legacy_minggong_v1"
 
 COLLATION_PATH = (
     Path(__file__).resolve().parents[2] / "data/canping/schedule-basis-v1.json"
@@ -42,13 +42,11 @@ POLICY_ID = "canping_schedule_source_mapping_v1"
 APPLIED = {
     APPENDIX: ["appendix_month_order", "appendix_integer_rounding"],
     CONTINUOUS: ["appendix_month_order"],
-    LEGACY: [],
 }
 SUMMARIES = MappingProxyType(
     {
         APPENDIX: "卷七月柱顺逆及三日整日借除；民用日差与半开区间映射。",
         CONTINUOUS: "月柱顺逆及现代连续折算。",
-        LEGACY: "继承命宫顺排、一岁起运（仅年标签）。",
     }
 )
 
@@ -57,13 +55,7 @@ def clause_role(profile: str, clause: dict[str, Any]) -> str:
     if clause["id"] in APPLIED[profile]:
         return "applied_rule"
     if clause["source_id"] == "sanming_nlc":
-        return (
-            "supplementary_ziping_background"
-            if profile != LEGACY
-            else "comparison_not_applied"
-        )
-    if profile == LEGACY:
-        return "comparison_not_applied"
+        return "supplementary_ziping_background"
     if clause["kind"] in {"attribution", "method_distinction"}:
         return "source_context"
     return "comparison_not_applied"
@@ -98,8 +90,6 @@ def date_mapping_statement(
 ) -> str:
     if profile not in APPLIED:
         raise ValueError("未登记的参评配运方法。")
-    if profile == LEGACY:
-        return "旧命宫方案仅有年龄标签，无已核实际起止日期。"
     if not isinstance(timezone_spec, str) or not timezone_spec.strip():
         raise ValueError("日期条件需要同次实际时区记录。")
     if (
@@ -128,17 +118,6 @@ def build_reading_context(
 def build_schedule_basis(profile: str, timing: dict, clock: dict) -> dict[str, Any]:
     if profile not in APPLIED or timing.get("profile_id") != profile:
         raise NumerologySourceError("runtime_canping_schedule_profile_conflict")
-    data = _schedule_collation()
-    mapping = (
-        {
-            "calendar_policy": timing["calendar_policy"],
-            "reference_policy": timing["reference_policy"],
-            "boundary_policy": timing["boundary_policy"],
-            "dst_policy": timing["dst_policy"],
-        }
-        if profile != LEGACY
-        else {"calendar_policy": timing["calendar_scope"]}
-    )
     try:
         clock_policy = clock_policy_for_rules(clock["timezone_rules"])
     except (TypeError, ValueError) as exc:
@@ -151,7 +130,7 @@ def build_schedule_basis(profile: str, timing: dict, clock: dict) -> dict[str, A
         "policy_id": POLICY_ID,
         "profile_id": profile,
         "applied_clause_ids": list(APPLIED[profile]),
-        "has_actual_date_mapping": profile != LEGACY,
+        "has_actual_date_mapping": True,
         "actual_start_at": timing.get("start_at"),
         "timezone_spec": clock["timezone_spec"],
         "future_clock_policy": clock_policy,
@@ -314,10 +293,10 @@ def _active_segment(
     data: dict[str, object] = {
         "status": "active",
         "dayun_index": period["index"],
-        "dayunBranch": period["branch"],
+        "dayun_branch": period["branch"],
         "dayun_pillar": period["pillar"],
-        "numShun": numbers["numShun"],
-        "numNi": numbers["numNi"],
+        "num_shun": numbers["num_shun"],
+        "num_ni": numbers["num_ni"],
     }
     if include_verses:
         data.update(numbers)
@@ -360,9 +339,9 @@ def _compact_liunian_rows(
             numbers = compute_number(ganzhi[1], period["branch"], element)
             row.update(
                 {
-                    "dayunBranch": period["branch"],
-                    "numShun": numbers["numShun"],
-                    "numNi": numbers["numNi"],
+                    "dayun_branch": period["branch"],
+                    "num_shun": numbers["num_shun"],
+                    "num_ni": numbers["num_ni"],
                 }
             )
         rows.append(row)
@@ -446,7 +425,7 @@ def resolve_annual_series(
             "age": year - birth_year + 1,
             "year": year,
             "ganzhi": ganzhi,
-            "taisuiBranch": ganzhi[1],
+            "taisui_branch": ganzhi[1],
             "start_at": start_label.isoformat(),
             "end_at": end_label.isoformat(),
             "status": "split" if len(segments) > 1 else segments[0]["status"],
@@ -617,12 +596,14 @@ def build_canping_timing(
     calculation: dict,
     method: str = APPENDIX,
     analysis_datetime: str | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> tuple[dict, list[dict], dict]:
     timeline = luck_timeline(birth, gender, month_pillar, zone, method)
     element = calculation["element"]
     periods = []
     for i, p in enumerate(timeline["periods"]):
-        numbers = compute_number(calculation["dayPalaceBranch"], p["branch"], element)
+        numbers = compute_number(calculation["day_palace_branch"], p["branch"], element)
         periods.append(
             {
                 "index": i,
@@ -632,8 +613,8 @@ def build_canping_timing(
                 "end_at": p["end_at"],
                 "start_age": p["age_range"]["start"],
                 "end_age": p["age_range"]["end"],
-                "numShun": numbers["numShun"],
-                "numNi": numbers["numNi"],
+                "num_shun": numbers["num_shun"],
+                "num_ni": numbers["num_ni"],
                 "verses": _verses(element, numbers, "luck", compact=True),
             }
         )
@@ -654,10 +635,30 @@ def build_canping_timing(
             horizon=horizon,
         )
     else:
-        selected = None
+        selected = {}
         solar_ctx = boundary_context(birth, zone, birth_year, horizon, [])
 
     rows = _compact_liunian_rows(birth_year, periods, element, horizon, origin_year)
+    if window_start is not None or window_end is not None:
+        rows = [
+            row
+            for row in rows
+            if isinstance(row.get("year"), int)
+            and 1 <= row["year"] <= 9999
+            and overlaps_window(
+                f"{row['year']:04d}-01-01",
+                f"{row['year']:04d}-12-31",
+                window_start,
+                window_end,
+            )
+        ]
+        periods = [
+            p
+            for p in periods
+            if overlaps_window(
+                p.get("start_at"), p.get("end_at"), window_start, window_end
+            )
+        ]
     series: dict[str, Any] = {
         "element": element,
         "rows": rows,
@@ -665,6 +666,8 @@ def build_canping_timing(
         "birth_pillar_year": birth_year,
         "age_policy": "sexagenary_year_ordinal; not_elapsed_age_or_lunar_new_year_age",
         "solar_context": solar_ctx,
+        **({"window_start": window_start} if window_start is not None else {}),
+        **({"window_end": window_end} if window_end is not None else {}),
     }
     details = {k: v for k, v in timeline.items() if k != "periods"}
     details.update(

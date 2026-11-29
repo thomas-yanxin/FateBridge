@@ -3,13 +3,20 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, TypedDict
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.reference import NAKSHATRAS
-from fatebridge.core.jyotish.vargas import EXALTATION, RASI_LORDS, longitude_ratio
+from fatebridge.core.jyotish.vargas import (
+    EXALTATION,
+    LABELS,
+    RASI_LORDS,
+    longitude_ratio,
+)
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 
 ORDER = ("Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury")
@@ -188,6 +195,46 @@ def active_levels(
     }
 
 
+def _compute_pratyantardashas(
+    *,
+    major_lord: str,
+    sub_lord: str,
+    sub_start_offset: Fraction,
+    sub_end_offset: Fraction,
+    sub_end_cal: UTCCalendar,
+    years: int,
+    year_us: int,
+    edge: Callable[[Fraction], UTCCalendar],
+) -> list[dict[str, Any]]:
+    sub_duration = sub_end_offset - sub_start_offset
+    sub_start_idx = ORDER.index(sub_lord)
+    sub_years = YEARS[sub_lord]
+    pds: list[dict[str, Any]] = []
+    pd_cursor = 0
+    for pd_step in range(9):
+        pd_lord = ORDER[(sub_start_idx + pd_step) % 9]
+        pd_start_offset = sub_start_offset + sub_duration * pd_cursor / 120
+        pd_cursor += YEARS[pd_lord]
+        pd_end_offset = (
+            sub_end_offset
+            if pd_step == 8
+            else sub_start_offset + sub_duration * pd_cursor / 120
+        )
+        pd_start = edge(pd_start_offset)
+        pd_end = sub_end_cal if pd_step == 8 else edge(pd_end_offset)
+        pds.append(
+            {
+                "lord": pd_lord,
+                "major_lord": major_lord,
+                "antardasha_lord": sub_lord,
+                "start": pd_start.isoformat(),
+                "end": pd_end.isoformat(),
+                "duration_years": years * sub_years * YEARS[pd_lord] / 14400.0,
+            }
+        )
+    return pds
+
+
 def vimshottari(
     birth_utc: datetime | UTCCalendar,
     moon_longitude: float,
@@ -195,6 +242,8 @@ def vimshottari(
     *,
     year_basis: str = "julian_365_25",
     dasha_depth: int = 2,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute Vimshottari Mahadasha-Deha Dasha tree with exact fractional boundaries."""
     if type(dasha_depth) is not int or not 2 <= dasha_depth <= 6:
@@ -224,53 +273,141 @@ def vimshottari(
 
     start = edge(first_offset)
     cycle_duration = timedelta(microseconds=120 * year_us)
-    cycle_index = target.elapsed_since(start) // cycle_duration
-    active_start = start.shifted(cycle_index * cycle_duration)
-    active_offset = first_offset + cycle_index * 120 * year_us
-    timeline = []
-    cumulative = 0
+    target_cycle_index = target.elapsed_since(start) // cycle_duration
+    is_windowed = window_start is not None or window_end is not None
+
+    if is_windowed:
+        ws_cal = (
+            utc_calendar(parse_window_bound(window_start, is_end=False))
+            if window_start is not None
+            else None
+        )
+        we_cal = (
+            utc_calendar(parse_window_bound(window_end, is_end=True))
+            if window_end is not None
+            else None
+        )
+        if ws_cal is not None and we_cal is not None and ws_cal > we_cal:
+            window_cycles: list[int] = []
+        else:
+            min_cycle = (
+                max(0, ws_cal.elapsed_since(start) // cycle_duration)
+                if ws_cal is not None
+                else 0
+            )
+            max_cycle = (
+                max(-1, we_cal.elapsed_since(start) // cycle_duration)
+                if we_cal is not None
+                else max(min_cycle, target_cycle_index)
+            )
+            window_cycles = (
+                list(range(min_cycle, max_cycle + 1)) if max_cycle >= min_cycle else []
+            )
+    else:
+        window_cycles = [target_cycle_index]
+
+    window_cycle_set = set(window_cycles)
+    eval_cycles = sorted({target_cycle_index, *window_cycles})
+
+    timeline: list[dict[str, Any]] = []
     current_major = current_sub = None
     current_major_offset = None
-    for step in range(9):
-        lord = ORDER[(first + step) % 9]
-        years = YEARS[lord]
-        major_offset = active_offset + cumulative * year_us
-        major_start = edge(major_offset)
-        major_end = edge(major_offset + years * year_us)
-        major = {
-            "lord": lord,
-            "start": major_start.isoformat(),
-            "end": major_end.isoformat(),
-            "duration_years": years,
-        }
-        subs = []
-        sub_total = 0
-        for substep in range(9):
-            sublord = ORDER[(first + step + substep) % 9]
-            sub_start = edge(major_offset + Fraction(years * sub_total * year_us, 120))
-            sub_total += YEARS[sublord]
-            sub_end = (
-                major_end
-                if substep == 8
-                else edge(major_offset + Fraction(years * sub_total * year_us, 120))
-            )
-            sub = {
-                "lord": sublord,
-                "major_lord": lord,
-                "start": sub_start.isoformat(),
-                "end": sub_end.isoformat(),
-                "duration_years": years * YEARS[sublord] / 120.0,
+    for c_idx in eval_cycles:
+        cycle_offset = first_offset + c_idx * 120 * year_us
+        in_window_cycles = c_idx in window_cycle_set
+        is_target_cycle = c_idx == target_cycle_index
+        cumulative = 0
+        for step in range(9):
+            lord = ORDER[(first + step) % 9]
+            years = YEARS[lord]
+            major_offset = cycle_offset + cumulative * year_us
+            major_start = edge(major_offset)
+            major_end = edge(major_offset + years * year_us)
+            major: dict[str, Any] = {
+                "lord": lord,
+                "start": major_start.isoformat(),
+                "end": major_end.isoformat(),
+                "duration_years": years,
             }
-            subs.append(sub)
-            if sub_start <= target < sub_end:
-                current_sub = dict(sub)
-        if major_start <= target < major_end:
-            current_major = dict(major)
-            current_major_offset = major_offset
-        timeline.append({**major, "antardashas": subs})
-        cumulative += years
+            major_overlaps = (
+                overlaps_window(major["start"], major["end"], window_start, window_end)
+                if (is_windowed and in_window_cycles)
+                else in_window_cycles
+            )
+            subs: list[dict[str, Any]] = []
+            sub_total = 0
+            for substep in range(9):
+                sublord = ORDER[(first + step + substep) % 9]
+                sub_start_offset = major_offset + Fraction(
+                    years * sub_total * year_us, 120
+                )
+                sub_start = edge(sub_start_offset)
+                sub_total += YEARS[sublord]
+                sub_end_offset = (
+                    major_offset + years * year_us
+                    if substep == 8
+                    else major_offset + Fraction(years * sub_total * year_us, 120)
+                )
+                sub_end = major_end if substep == 8 else edge(sub_end_offset)
+                sub: dict[str, Any] = {
+                    "lord": sublord,
+                    "major_lord": lord,
+                    "start": sub_start.isoformat(),
+                    "end": sub_end.isoformat(),
+                    "duration_years": years * YEARS[sublord] / 120.0,
+                }
+                is_active_sub = is_target_cycle and sub_start <= target < sub_end
+                if is_active_sub:
+                    current_sub = dict(sub)
+                if not in_window_cycles:
+                    continue
+                if is_windowed:
+                    if major_overlaps and overlaps_window(
+                        sub["start"], sub["end"], window_start, window_end
+                    ):
+                        if dasha_depth >= 3:
+                            pds = _compute_pratyantardashas(
+                                major_lord=lord,
+                                sub_lord=sublord,
+                                sub_start_offset=sub_start_offset,
+                                sub_end_offset=sub_end_offset,
+                                sub_end_cal=sub_end,
+                                years=years,
+                                year_us=year_us,
+                                edge=edge,
+                            )
+                            sub["pratyantardashas"] = [
+                                pd
+                                for pd in pds
+                                if overlaps_window(
+                                    pd["start"], pd["end"], window_start, window_end
+                                )
+                            ]
+                        subs.append(sub)
+                else:
+                    if dasha_depth >= 3 and is_active_sub:
+                        sub["pratyantardashas"] = _compute_pratyantardashas(
+                            major_lord=lord,
+                            sub_lord=sublord,
+                            sub_start_offset=sub_start_offset,
+                            sub_end_offset=sub_end_offset,
+                            sub_end_cal=sub_end,
+                            years=years,
+                            year_us=year_us,
+                            edge=edge,
+                        )
+                    subs.append(sub)
+            if is_target_cycle and major_start <= target < major_end:
+                current_major = dict(major)
+                current_major_offset = major_offset
+            if major_overlaps:
+                timeline.append({**major, "antardashas": subs})
+            cumulative += years
     if current_major is None or current_sub is None or current_major_offset is None:
         raise ValueError("达沙日期边界超出可计算范围。")
+    scope_cycles = window_cycles if window_cycles else [target_cycle_index]
+    scope_start = start.shifted(scope_cycles[0] * cycle_duration)
+    scope_end = start.shifted((scope_cycles[-1] + 1) * cycle_duration)
     birth_end = edge(first_offset + first_years * year_us)
     elapsed_us = round(elapsed_years_exact * year_us)
     result: dict[str, Any] = {
@@ -292,10 +429,10 @@ def vimshottari(
         "current_sub": current_sub,
         "timeline": timeline,
         "timeline_scope": {
-            "cycle_index": cycle_index,
-            "start": active_start.isoformat(),
-            "end": timeline[-1]["end"],
-            "cycle_years": 120,
+            "cycle_index": scope_cycles[0],
+            "start": scope_start.isoformat(),
+            "end": scope_end.isoformat(),
+            "cycle_years": 120 * len(scope_cycles),
         },
         "rule_ids": [
             "jyotish.nakshatra.v1",
@@ -303,6 +440,10 @@ def vimshottari(
             QUANTIZATION_RULE,
         ],
     }
+    if window_start is not None:
+        result["window_start"] = window_start
+    if window_end is not None:
+        result["window_end"] = window_end
     if dasha_depth > 2:
         subdivisions = active_levels(
             str(current_major["lord"]),
@@ -324,6 +465,8 @@ def yogini_dasha(
     analysis: datetime,
     *,
     year_basis: str = "julian_365_25",
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute the 36-year Yogini Dasha cycle (BPHS 46) from Moon nakshatra."""
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
@@ -343,7 +486,7 @@ def yogini_dasha(
     cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
     active_offset = first_offset + cycle_index * 36 * year_us
 
-    timeline = []
+    timeline: list[dict[str, Any]] = []
     cum = 0
     current_major = current_sub = None
     for step in range(8):
@@ -354,7 +497,7 @@ def yogini_dasha(
         m_end = origin.shifted(
             timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
         )
-        subs = []
+        subs: list[dict[str, Any]] = []
         sub_cum = 0
         for sstep in range(8):
             sname, slord, syrs = YOGINI_ORDER[(first_idx + step + sstep) % 8]
@@ -381,7 +524,7 @@ def yogini_dasha(
                     )
                 )
             )
-            sub = {
+            sub: dict[str, Any] = {
                 "yogini": sname,
                 "lord": slord,
                 "start": s_start.isoformat(),
@@ -390,7 +533,7 @@ def yogini_dasha(
             subs.append(sub)
             if s_start <= target < s_end:
                 current_sub = dict(sub)
-        row = {
+        row: dict[str, Any] = {
             "yogini": name,
             "lord": lord,
             "years": yrs,
@@ -408,7 +551,20 @@ def yogini_dasha(
             }
         timeline.append(row)
         cum += yrs
-    return {
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        filtered_timeline: list[dict[str, Any]] = []
+        for row in timeline:
+            if not overlaps_window(row["start"], row["end"], window_start, window_end):
+                continue
+            filtered_subs = [
+                ad
+                for ad in row["antardashas"]
+                if overlaps_window(ad["start"], ad["end"], window_start, window_end)
+            ]
+            filtered_timeline.append({**row, "antardashas": filtered_subs})
+        timeline = filtered_timeline
+    out: dict[str, Any] = {
         "method_id": "bphs_yogini_dasha_36y",
         "cycle_years": 36,
         "seed_nakshatra": seed["name"],
@@ -416,6 +572,11 @@ def yogini_dasha(
         "current_sub": current_sub,
         "timeline": timeline,
     }
+    if window_start is not None:
+        out["window_start"] = window_start
+    if window_end is not None:
+        out["window_end"] = window_end
+    return out
 
 
 def ashtottari_dasha(
@@ -424,6 +585,8 @@ def ashtottari_dasha(
     analysis: datetime,
     *,
     year_basis: str = "julian_365_25",
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute the 108-year Ashtottari Dasha seeded from Ardra (index 6)."""
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
@@ -462,7 +625,7 @@ def ashtottari_dasha(
     cycle_index = max(0, target.elapsed_since(start) // cycle_dur)
     active_offset = first_offset + cycle_index * 108 * year_us
 
-    timeline = []
+    timeline: list[dict[str, Any]] = []
     cum = 0
     current_major = None
     for step in range(8):
@@ -473,7 +636,7 @@ def ashtottari_dasha(
         m_end = origin.shifted(
             timedelta(microseconds=round(active_offset + (cum + yrs) * year_us))
         )
-        row = {
+        row: dict[str, Any] = {
             "lord": lord,
             "years": yrs,
             "start": m_start.isoformat(),
@@ -483,13 +646,24 @@ def ashtottari_dasha(
             current_major = row
         timeline.append(row)
         cum += yrs
-    return {
+    if window_start is not None or window_end is not None:
+        timeline = [
+            row
+            for row in timeline
+            if overlaps_window(row["start"], row["end"], window_start, window_end)
+        ]
+    out: dict[str, Any] = {
         "method_id": "parashari_ashtottari_dasha_108y",
         "cycle_years": 108,
         "seed_nakshatra": seed["name"],
         "current_major": current_major,
         "timeline": timeline,
     }
+    if window_start is not None:
+        out["window_start"] = window_start
+    if window_end is not None:
+        out["window_end"] = window_end
+    return out
 
 
 def chara_dasha(
@@ -499,6 +673,8 @@ def chara_dasha(
     analysis: datetime,
     *,
     year_basis: str = "julian_365_25",
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute K.N. Rao Jaimini Chara Dasha across all 12 signs with dual-lord Scorpio/Aquarius resolution."""
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
@@ -547,7 +723,7 @@ def chara_dasha(
         return picked, signs[picked]
 
     year_us = YEAR_MICROSECONDS[year_basis]
-    periods = []
+    periods: list[dict[str, Any]] = []
     cum_years = 0
     current_major = None
     for s_idx in sign_order:
@@ -563,7 +739,7 @@ def chara_dasha(
                 yrs = max(1, yrs - 1)
         m_start = origin.shifted(timedelta(microseconds=cum_years * year_us))
         m_end = origin.shifted(timedelta(microseconds=(cum_years + yrs) * year_us))
-        row = {
+        row: dict[str, Any] = {
             "sign": SIGNS[s_idx],
             "sign_index": s_idx,
             "lord": lord,
@@ -576,12 +752,140 @@ def chara_dasha(
         periods.append(row)
         cum_years += yrs
 
-    return {
+    if window_start is not None or window_end is not None:
+        periods = [
+            row
+            for row in periods
+            if overlaps_window(row["start"], row["end"], window_start, window_end)
+        ]
+    out: dict[str, Any] = {
         "method_id": "jaimini_chara_dasha_knrao",
         "direction": "forward" if savya_from_lagna else "reverse",
         "current_major": current_major,
         "timeline": periods,
     }
+    if window_start is not None:
+        out["window_start"] = window_start
+    if window_end is not None:
+        out["window_end"] = window_end
+    return out
+
+
+def summarize_vimshottari_payload(delivered: Mapping[str, Any]) -> str:
+    """Build a truthful post-pruning summary from retained vimshottari payload keys."""
+    vim = delivered.get("vimshottari")
+    clauses: list[str] = []
+    if isinstance(vim, Mapping):
+        year_basis = vim.get("year_basis")
+        basis_suffix = (
+            f"（{year_basis}）" if isinstance(year_basis, str) and year_basis else ""
+        )
+        subdivisions = vim.get("subdivisions")
+        current_levels = (
+            subdivisions.get("current_levels")
+            if isinstance(subdivisions, Mapping)
+            else None
+        )
+        active_clause = ""
+        if isinstance(current_levels, list) and current_levels:
+            chain_parts = [
+                f"{row['abbreviation']}={LABELS.get(str(row['lord']), str(row['lord']))}"
+                for row in current_levels
+                if isinstance(row, Mapping)
+                and isinstance(row.get("abbreviation"), str)
+                and isinstance(row.get("lord"), str)
+            ]
+            if chain_parts:
+                active_clause = f"按名义生时，目标时刻运主链为{'／'.join(chain_parts)}{basis_suffix}"
+        if not active_clause:
+            current_major = vim.get("current_major")
+            current_sub = vim.get("current_sub")
+            major_lord = (
+                current_major.get("lord")
+                if isinstance(current_major, Mapping)
+                else None
+            )
+            sub_lord = (
+                current_sub.get("lord") if isinstance(current_sub, Mapping) else None
+            )
+            if isinstance(major_lord, str) and isinstance(sub_lord, str):
+                maj_zh = LABELS.get(major_lord, major_lord)
+                sub_zh = LABELS.get(sub_lord, sub_lord)
+                active_clause = (
+                    f"按名义生时，目标时刻为{maj_zh}主运／{sub_zh}次运{basis_suffix}"
+                )
+            elif isinstance(major_lord, str):
+                maj_zh = LABELS.get(major_lord, major_lord)
+                active_clause = f"按名义生时，目标时刻为{maj_zh}主运{basis_suffix}"
+            else:
+                active_clause = f"印占 Vimshottari 分期{basis_suffix}"
+        clauses.append(active_clause)
+
+        window_start = vim.get("window_start")
+        window_end = vim.get("window_end")
+        if isinstance(window_start, str) or isinstance(window_end, str):
+            ws = window_start if isinstance(window_start, str) else "…"
+            we = window_end if isinstance(window_end, str) else "…"
+            clauses.append(f"窗口 {ws}..{we}")
+
+        timeline = vim.get("timeline")
+        if isinstance(timeline, list):
+            md_count = len(timeline)
+            has_ad = any(
+                isinstance(md, Mapping) and isinstance(md.get("antardashas"), list)
+                for md in timeline
+            )
+            if has_ad:
+                ad_count = sum(
+                    len(md["antardashas"])
+                    for md in timeline
+                    if isinstance(md, Mapping)
+                    and isinstance(md.get("antardashas"), list)
+                )
+                pd_count = sum(
+                    len(ad["pratyantardashas"])
+                    for md in timeline
+                    if isinstance(md, Mapping)
+                    and isinstance(md.get("antardashas"), list)
+                    for ad in md["antardashas"]
+                    if isinstance(ad, Mapping)
+                    and isinstance(ad.get("pratyantardashas"), list)
+                )
+                if pd_count > 0:
+                    clauses.append(
+                        f"时间轴 {md_count} 个主运、{ad_count} 个次运、{pd_count} 个子子运"
+                    )
+                else:
+                    clauses.append(f"时间轴 {md_count} 个主运、{ad_count} 个次运")
+            elif md_count > 0:
+                clauses.append(f"时间轴 {md_count} 个主运（次运已省略）")
+            else:
+                clauses.append("时间轴 0 个主运")
+
+        if isinstance(subdivisions, Mapping) and isinstance(
+            subdivisions.get("siblings_by_level"), list
+        ):
+            clauses.append(f"含 {len(subdivisions['siblings_by_level'])} 层同层分期")
+
+        if isinstance(vim.get("birth_time_sensitivity"), Mapping):
+            clauses.append("含生时敏感度")
+    else:
+        clauses.append("印占 Vimshottari 分期")
+
+    for sys_key, sys_label in (
+        ("yogini", "Yogini"),
+        ("ashtottari", "Ashtottari"),
+        ("chara", "Chara"),
+    ):
+        sys_val = delivered.get(sys_key)
+        if isinstance(sys_val, Mapping):
+            sys_tl = sys_val.get("timeline")
+            if isinstance(sys_tl, list):
+                clauses.append(f"{sys_label} {len(sys_tl)} 期")
+            else:
+                clauses.append(f"含 {sys_label}（时间轴已省略）")
+
+    return f"{'；'.join(clauses)}。"
 
 
 class DashaGrid:

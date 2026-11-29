@@ -17,7 +17,6 @@ from typing import Any, Protocol
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.ephemeris import (
     _swisseph_planet_state,
-    fast_swe_call,
 )
 from fatebridge.core.astro.geometry import (
     Angle,

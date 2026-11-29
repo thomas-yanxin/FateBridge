@@ -20,12 +20,15 @@ def test_classical_pattern_catalogue_has_at_least_30_rules_and_no_none_stubs() -
     catalogue = build_ziwei_rules()["rule_catalogue"]["named_patterns"]
     assert catalogue["count"] >= 36
     assert len(catalogue["rules"]) >= 36
+    allowed_categories = {"prosperity", "special", "inauspicious", "structural"}
+    assert all(rule["category"] in allowed_categories for rule in catalogue["rules"])
 
     chart = build_ziwei_chart(_seed(1990, 5, 15, 10), "男")
     patterns = chart["named_patterns"]
     assert patterns["total_checked"] >= 36
     for row in patterns["matched"]:
         assert row["matched"] is True
+        assert row["category"] in allowed_categories
         assert all(isinstance(v, bool) for v in row["conditions"].values())
 
 

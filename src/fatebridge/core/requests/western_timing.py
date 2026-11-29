@@ -4,14 +4,30 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     AstroHouseValidatorMixin,
     OptionalAnalysisClockFields,
+    TimeWindowMixin,
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
+from fatebridge.core.time_window import parse_window_bound
+
+TransitBodyName = Literal[
+    "Sun",
+    "Moon",
+    "Mercury",
+    "Venus",
+    "Mars",
+    "Jupiter",
+    "Saturn",
+    "Uranus",
+    "Neptune",
+    "Pluto",
+]
 
 WesternTimingTechnique = Literal[
     "firdaria",
@@ -30,6 +46,7 @@ WesternTimingTechnique = Literal[
 
 
 class WesternTimingBaseRequest(
+    TimeWindowMixin,
     AstroHouseValidatorMixin,
     OptionalAnalysisClockFields,
     WesternChartSystemFields,
@@ -189,18 +206,72 @@ class WesternAspectTimingRequest(WesternAspectHitsFields, WesternTimingBaseReque
     """Request model for standalone aspect-hit timing tools (solar_arc, chart_for_year)."""
 
 
+class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
+    """Request model for zodiacal releasing timing with optional lot/level/window filters."""
+
+    lots: list[Literal["spirit", "fortune", "eros"]] | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional subset of lots to include: spirit, fortune, eros.",
+    )
+    max_level: int | None = Field(
+        default=None,
+        ge=1,
+        le=4,
+        description=(
+            "Maximum releasing level (1..4). Unwindowed defaults to 4; "
+            "windowed queries default to 2 to stay within compact budgets."
+        ),
+    )
+
+
 class WesternTransitRequest(WesternAspectHitsFields, WesternTimingBaseRequest):
-    """Request model for transit chart and optional multi-day transit scanning."""
+    """Request model for transit chart and optional multi-day or windowed transit scanning."""
 
     scan_days: int | None = Field(
         default=None,
         ge=1,
         le=90,
         description=(
-            "Optional number of daily steps (1..90) to scan transits forward "
-            "from analysis_datetime."
+            "Optional forward scan duration in days (1..90) from analysis_datetime "
+            "for transit ingresses and exact aspect events. Mutually exclusive with "
+            "window_start/window_end."
         ),
     )
+    include_lunar_aspects: bool = Field(
+        default=False,
+        description=(
+            "Whether to include Moon aspect events in windowed range scans "
+            "(Moon sign/house ingresses are always included)."
+        ),
+    )
+    transit_bodies: list[TransitBodyName] | None = Field(
+        default=None,
+        min_length=1,
+        description="Optional subset of transiting planets (Sun..Pluto) to scan.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_transit_scan_window(self) -> "WesternTransitRequest":
+        if self.scan_days is not None and (
+            self.window_start is not None or self.window_end is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_scan_controls",
+                "scan_days 与 window_start/window_end 互斥，请仅指定其一",
+                {"path": "scan_days"},
+            )
+        if self.window_start is not None and self.window_end is not None:
+            span = parse_window_bound(
+                self.window_end, is_end=True
+            ) - parse_window_bound(self.window_start, is_end=False)
+            if span.total_seconds() > 366 * 86400:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    "transit_chart 时间窗口跨度不能超过 366 天",
+                    {"path": "window_end"},
+                )
+        return self
 
 
 class WesternTimingRequest(

@@ -122,15 +122,15 @@ jobs:
               assert client.get("/health").json() == {"status": "healthy"}
               assert client.get("/openapi.json").json()["info"]["version"] == __version__
               response = client.post("/api/bazi/birth-chart", params={
-                  "fields": "bazi_birth.day_master", "strict_fields": "true",
+                  "fields": "day_master",
               }, json={
                   "birth_year": 1990, "birth_month": 5, "birth_day": 15,
-                  "birth_hour": 10, "birth_minute": 30, "gender": "男",
+                  "birth_hour": 10, "birth_minute": 30, "gender": "male",
                   "birth_place": "北京", "birth_timezone": "Asia/Shanghai",
               })
               assert response.status_code == 200, response.text
-              assert response.json()["run_metadata"]["package_version"] == __version__
-              assert response.json()["bazi_birth"]["day_master"]
+              assert response.json()["run_metadata"]["tool_name"] == "bazi_birth_chart"
+              assert response.json()["day_master"]
           print(f"Installed wheel OK: {__version__}, {len(CATALOG)} catalog records")
           PY
 

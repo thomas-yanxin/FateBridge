@@ -268,7 +268,7 @@ def build_parser(
         "--detail",
         choices=("brief", "summary", "full"),
         default="summary",
-        help="brief 返回必填与字段类型极简契约；summary 返回摘要或单工具输入 schema；full 附带 output_fields",
+        help="brief 返回紧凑入参、output_shape 与视图导航（需配合筛选）；summary 返回分组目录或单工具输入 schema；full 附带 output_fields",
     )
     discovery.add_argument(
         "--include-output-schema",

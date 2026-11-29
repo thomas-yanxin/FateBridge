@@ -338,7 +338,7 @@ def build_fanfu_evidence(
             }
         )
     example = EXPLICIT_FANFU_EXAMPLES.get((current_code, changed_code))
-    explicit = (
+    explicit: dict[str, Any] = (
         {
             "base_code": current_code,
             "changed_code": changed_code,
@@ -347,7 +347,7 @@ def build_fanfu_evidence(
             "source_url": f"{ZENGSHAN_PDF_URL}#page={example[1]}",
         }
         if example
-        else None
+        else {}
     )
     return {
         "ruleset_id": "zengshan_fanfu_v6",

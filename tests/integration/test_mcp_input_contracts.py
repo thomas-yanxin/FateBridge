@@ -18,7 +18,7 @@ from fatebridge.core.requests.astrology import (
     AstroRelativeFlatRequest,
 )
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.mcp_server import _register_mcp_tools, create_mcp_app
+from fatebridge.mcp_server import _register_mcp_tools
 from fatebridge.services.tool_catalog import CATALOG
 from tests.support.transports import (
     cached_mcp_app,
@@ -280,16 +280,14 @@ def test_city_only_career_call_remains_callable_without_explicit_solar_flag() ->
                     "birth_month": 5,
                     "birth_day": 15,
                     "birth_hour": 10,
-                    "gender": "男",
+                    "gender": "male",
                     "birth_place": "上海",
                     "as_of": "2026-10-16T12:00:00+08:00",
-                    "fields": ["career_analysis.topic_facts.four_pillars.month.branch"],
+                    "fields": ["four_pillars.month.branch"],
                 },
             )
             assert not result.is_error
-            month = result.structured_content["career_analysis"]["topic_facts"][
-                "four_pillars"
-            ]["month"]
+            month = result.structured_content["four_pillars"]["month"]
             assert month["branch"] == "巳"
 
     asyncio.run(call())

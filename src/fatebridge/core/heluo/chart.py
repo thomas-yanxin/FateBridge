@@ -7,7 +7,6 @@ from typing import Any
 
 from fatebridge.core.heluo.texts import (
     GAN,
-    TRIGRAM_BITS,
     ZHI,
     _gua_name,
     _trigram_of,
@@ -15,7 +14,7 @@ from fatebridge.core.heluo.texts import (
     lines_to_gua,
 )
 from fatebridge.core.numerology.numerology_inputs import require_pillar_links
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.data import get_nayin
 
 YUANTANG_RULESET_ID = "heluo_yuantang_nlc_v1"
@@ -463,8 +462,8 @@ def four_pillar_number_totals(four_pillars: dict[str, str]) -> dict[str, Any]:
     return {
         "tian": tian,
         "di": di,
-        "tianNum": _reduce_tian(tian),
-        "diNum": _reduce_di(di),
+        "tian_num": _reduce_tian(tian),
+        "di_num": _reduce_di(di),
         "scope": "formal_four_pillar_number_arithmetic_only; not_birth_chart_validation",
     }
 
@@ -559,7 +558,7 @@ def calculate(
     }
     derivation = {
         **yuantang_source_profile(),
-        "gender": gender,
+        "gender": normalize_gender_en(gender),
         "half_year": {
             "value": yang_ling,
             "basis": half_basis,
@@ -591,22 +590,22 @@ def calculate(
     }
 
     chart_data: dict[str, Any] = {
-        "gender": "男" if is_male else "女",
+        "gender": "male" if is_male else "female",
         "tian": tian,
         "di": di,
-        "tianNum": t_num,
-        "diNum": d_num,
-        "tianGua": t_gua,
-        "diGua": d_gua,
-        "tianTop": tian_top,
-        "yangMing": yang_ming,
-        "yangGan": yang_gan,
-        "yangLing": yang_ling,
-        "yangLingBasis": half_basis,
+        "tian_num": t_num,
+        "di_num": d_num,
+        "tian_gua": t_gua,
+        "di_gua": d_gua,
+        "tian_top": tian_top,
+        "yang_ming": yang_ming,
+        "yang_gan": yang_gan,
+        "yang_ling": yang_ling,
+        "yang_ling_basis": half_basis,
         "yuantang_derivation": derivation,
-        "cycleYear": cycle_year,
-        "yuanCycle": ["上元", "中元", "下元"][((cycle_year - 1504) % 180) // 60],
-        "hourZhi": hour_zhi,
+        "cycle_year": cycle_year,
+        "yuan_cycle": ["上元", "中元", "下元"][((cycle_year - 1504) % 180) // 60],
+        "hour_zhi": hour_zhi,
         "xian": {
             "name": xian_name,
             "up": up,
@@ -685,11 +684,11 @@ def da_yun(
                     "pos": pos,
                     "yang": yang,
                     "years": years,
-                    "ageStart": age,
-                    "ageEnd": age + years - 1,
-                    "yearStart": birth_year + age - 1,
-                    "yearEnd": birth_year + age + years - 2,
-                    "changedGua": lines_to_gua(period_lines)["name"],
+                    "age_start": age,
+                    "age_end": age + years - 1,
+                    "year_start": birth_year + age - 1,
+                    "year_end": birth_year + age + years - 2,
+                    "changed_gua": lines_to_gua(period_lines)["name"],
                     "lines": period_lines,
                 }
             )

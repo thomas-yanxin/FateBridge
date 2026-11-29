@@ -123,11 +123,11 @@ def test_annual_zibai_and_afflictions(year: int, expected_center: int) -> None:
     if year == 2026:
         aff = res["annual_afflictions"]
         assert aff["year_branch"] == "午"
-        assert aff["taisui"] == {"branch": "午", "direction": "S"}
-        assert aff["suipo"] == {"branch": "子", "direction": "N"}
-        assert aff["sansha"]["direction"] == "N"
-        assert aff["wuhuang"]["direction"] == "S"
-        assert aff["erhei"]["direction"] == "NW"
+        assert aff["taisui"] == {"branch": "午", "direction": "s"}
+        assert aff["suipo"] == {"branch": "子", "direction": "n"}
+        assert aff["sansha"]["direction"] == "n"
+        assert aff["wuhuang"]["direction"] == "s"
+        assert aff["erhei"]["direction"] == "nw"
 
 
 def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
@@ -158,7 +158,7 @@ def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
                 assert res["center_star_number"] == expected_center
                 for d, offset in fixture["palace_offsets"].items():
                     assert (
-                        res["palaces"][d]["monthly_star_number"]
+                        res["palaces"][d.lower()]["monthly_star_number"]
                         == (expected_center + offset - 1) % 9 + 1
                     )
 
@@ -179,7 +179,7 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     assert d1["segment"]["jiazi_anchor_star"] == 1
     assert d1["segment"]["progression_direction"] == "ascending"
     assert d1["center_star_number"] == 1  # wrap9(1 + 45) == 1
-    assert d1["palaces"]["NW"]["daily_star_number"] == 2
+    assert d1["palaces"]["nw"]["daily_star_number"] == 2
 
     # 己酉 -> 酉 ∈ {子午卯酉} after 冬至 -> 子=1 ascending; 12:00 = 午(idx=6) -> 7
     h1 = hourly_stars(t1, "Asia/Shanghai")
@@ -207,7 +207,7 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     for base, expected_map in BAZHAI_64_ORACLE.items():
         computed = sectors(base, "house", "house_sitting_trigram")
         for direction, expected_star in expected_map.items():
-            assert computed[direction]["star"]["name"] == expected_star
+            assert computed[direction.lower()]["star"]["name"] == expected_star
 
     # MingGua 1990-05-15 male -> 坎1 East; female -> 艮8 West; raw 5 substitution
     m1990 = minggua(MingguaRequest(birth_date="1990-05-15", gender="male"))
@@ -272,9 +272,35 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
 def test_jinsuo_8_palaces_and_24_mountains() -> None:
     m24 = jinsuo_24_mountains()
     assert len(m24) == 24
-    for m in ("子", "癸", "壬", "未", "坤", "申", "甲", "卯", "乙", "辰", "巽", "巳"):
+    for m in (
+        "zi",
+        "gui",
+        "ren",
+        "wei",
+        "kun",
+        "shen",
+        "jia",
+        "mao",
+        "yi",
+        "chen",
+        "xun",
+        "si",
+    ):
         assert m24[m]["preferred_classification"] == "sand"
-    for m in ("戌", "乾", "亥", "庚", "酉", "辛", "丑", "艮", "寅", "丙", "午", "丁"):
+    for m in (
+        "xu",
+        "qian",
+        "hai",
+        "geng",
+        "you",
+        "xin",
+        "chou",
+        "gen",
+        "yin",
+        "bing",
+        "wu",
+        "ding",
+    ):
         assert m24[m]["preferred_classification"] == "water"
 
     res = jinsuo(
@@ -283,14 +309,14 @@ def test_jinsuo_8_palaces_and_24_mountains() -> None:
                 "features": [
                     {
                         "object_id": "east_hill",
-                        "mountain": "甲",
+                        "mountain": "jia",
                         "classification": "sand",
                         "classification_basis": "measured",
                         "evidence": "甲山有实山",
                     },
                     {
                         "object_id": "south_pond",
-                        "mountain": "午",
+                        "mountain": "wu",
                         "classification": "water",
                         "classification_basis": "user_confirmed",
                         "evidence": "午方见水池",
@@ -309,7 +335,7 @@ def test_jinsuo_8_palaces_and_24_mountains() -> None:
                     {
                         "object_id": "bad",
                         "direction": "S",
-                        "mountain": "甲",
+                        "mountain": "jia",
                         "classification": "sand",
                         "classification_basis": "measured",
                         "evidence": "mismatch",

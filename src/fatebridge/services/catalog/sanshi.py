@@ -12,6 +12,7 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    EvidenceViews,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -55,6 +56,69 @@ calculate_taiyi_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_taiyi_analysis"
 )
 
+_DEAD_JINKOU_LIUREN_VIEWS = (
+    "liuren_branch_relations",
+    "liuren_transmission_progression",
+    "liuren_seasonal_evidence",
+    "liuren_day_placement_patterns",
+    "liuren_cross_harmony",
+)
+
+
+def _normalize_view_purposes(views: EvidenceViews | None) -> EvidenceViews:
+    normalized: EvidenceViews = dict(views) if views is not None else {}
+    for card in normalized.values():
+        when_text = card.pop("when", None)
+        if not card.get("purpose") and when_text:
+            card["purpose"] = when_text
+    return normalized
+
+
+def _liuren_evidence_views(views: EvidenceViews | None) -> EvidenceViews:
+    return _normalize_view_purposes(views)
+
+
+def _liuren_yearly_evidence_views(views: EvidenceViews | None) -> EvidenceViews:
+    result = _normalize_view_purposes(views)
+    if "annual_timeline" not in result:
+        result["annual_timeline"] = {
+            "purpose": "按 window_start / window_end 过滤的逐年行年时间轴（含公历起止日、农历年、虚岁与落盘上神）。",
+            "fields": [
+                "four_pillars",
+                "runyear.annual_timeline",
+                "runyear.age_calendar",
+                "runyear.rule_id",
+            ],
+        }
+    return result
+
+
+def _qimen_evidence_views(views: EvidenceViews | None) -> EvidenceViews:
+    result = _normalize_view_purposes(views)
+    if "hidden_stems" not in result:
+        result["hidden_stems"] = {
+            "purpose": "九宫暗干分布、定局依据与伏使卦象。",
+            "fields": [
+                "four_pillars",
+                "qimen.hidden_stems_palace_map",
+                "qimen.ju_decision",
+                "qimen.fushi_hexagram",
+            ],
+        }
+    return result
+
+
+def _taiyi_evidence_views(views: EvidenceViews | None) -> EvidenceViews:
+    return _normalize_view_purposes(views)
+
+
+def _jinkou_evidence_views(views: EvidenceViews | None) -> EvidenceViews:
+    result = _normalize_view_purposes(views)
+    for dead in _DEAD_JINKOU_LIUREN_VIEWS:
+        result.pop(dead, None)
+    return result
+
+
 _LIUREN_DEFAULT_OMIT = (
     "calendar_context",
     "liuren.twelve_board",
@@ -86,6 +150,7 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         rest_path="/api/liuren/chart",
         default_omit=_LIUREN_DEFAULT_OMIT,
+        evidence_views_builder=_liuren_evidence_views,
         output_validators=(validate_ren_anchors,),
     ),
     ToolSpec(
@@ -102,6 +167,7 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         rest_path="/api/liuren/timing/yearly",
         default_omit=_LIUREN_DEFAULT_OMIT,
+        evidence_views_builder=_liuren_yearly_evidence_views,
         output_validators=(validate_ren_anchors,),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
@@ -128,6 +194,7 @@ SPECS: list[ToolSpec] = [
             "qimen.palaces.*.heaven_origin_trigram",
             "qimen.palaces.*.god_sequence_index",
         ),
+        evidence_views_builder=_qimen_evidence_views,
     ),
     ToolSpec(
         name="taiyi",
@@ -153,6 +220,7 @@ SPECS: list[ToolSpec] = [
             "taiyi.solar_anchor_scope",
             "taiyi.interpretation_scope",
         ),
+        evidence_views_builder=_taiyi_evidence_views,
     ),
     ToolSpec(
         name="jinkou",
@@ -180,6 +248,7 @@ SPECS: list[ToolSpec] = [
             "jinkou.natal_course.course",
             "jinkou.year_fate.course",
         ),
+        evidence_views_builder=_jinkou_evidence_views,
         output_validators=(validate_ren_anchors,),
     ),
 ]

@@ -22,12 +22,12 @@
 只展开用户所问技法，按对应公开视图取 `fields`，先连起输入、算子、返回事实与传统含义，再说明未证明部分。
 
 - **体卦与移爻（`body_structure`）**：逐阶段核 `judge.body_structure.phases[]`（`phase`、`gua`、`whole_reversal`、`literal_case_match`）与 `complete_futi_assessment`/`complete_assessment`；六个三爻体和两个六爻卦不当八个互体合并纳音，`literal_case_match=true` 仅限所核渐卦原例。移第三爻到最上位不是翻转阴阳或后天换卦。
-- **有援、爻位与众宗（`line_conditions`）**：读 `source_youyuan` 区分主本“陰爻位”与别本“陰位”（阳元堂、阴应爻不命中主本阴元堂、阳应爻式），旧 `yuanTang.youYing` 仅先天通用事实。众宗须五同一异且元堂选中唯一异爻；`position_preference_order` 不是强弱分，`yuanTang.position_polarity_match` 的阴月当位仍未定义，未中正面式不推反面断语。
+- **有援、爻位与众宗（`line_conditions`）**：读 `source_youyuan` 区分主本“陰爻位”与别本“陰位”（阳元堂、阴应爻不命中主本阴元堂、阳应爻式），旧 `yuan_tang.you_ying` 仅先天通用事实。众宗须五同一异且元堂选中唯一异爻；`position_preference_order` 不是强弱分，`yuan_tang.position_polarity_match` 的阴月当位仍未定义，未中正面式不推反面断语。
 - **节候与源钟（`jiehou` / `clock_basis`）**：`jiehou` 按已算节气查四正卦爻，`selected_hou`、`selected_reconstruction_model` 与 `huagong_assessment` 为 `null` 时不补五日区间或当本命／岁卦。`clock_basis` 的 `heluo_timing.year_context` 绑定本次实际 `cycle_year` 与 `birth_ganzhi`（`expected_ganzhi`、`matches`、`basis`）；卷一寅申巳亥九刻、其余八刻与六日进一支的 365 源日为原典相对推演背景，物理钟面与公历日期桥接仍未完成，不推实际日卦应期。
 - **属月与时令条件（`judge.month_affinity`）**：`time` 须为已知当地钟时（显式零点有效）。区分所属月与另述月份条件及离散／连续／跨年／季节语义，`month_label_match` 仅月号，附加条件未决时 `match=null`；十三条纳甲原句读同阶段 `natal_najia_clause`。乾八月、颐九月边界为空，随正月相反条件同时保留，无妄仍待核。
-- **元堂、纳音与得体（`yuantang` / `body_relations`）**：`yuantang` 核对性别、时组、六位序列、`half_year.value/basis/candidate_values` 与换卦（`candidate_values` 仅列阴阳令候选比较，不改算实际出生盘）。`body_relations` 读 `judge.deTi`，`present=null` 不自动断得体；第 51 页 `generating_qi`（卦体生纳音、无元气前提）与第 87 页 `mutual_generation` 分开。
-- **元气与化工（`qi_phases`）**：`judge.qi_phases` 分开上下体、互体及取得／失去（旧并集字段不代表两阶段均有）；`fanYuan` 中 `rescue_match=null` 不推反中有救。`solar_term.boundary_context` 列当前节气、最近至点与下一四立，不扩充显式模型公开年份。
-- **年命纳甲与数段（`najia` / `number_conditions`）**：`judge.najia` 按先后天逐阶段列 `gua`、`year_ganzhi`、`lines[*]`（`pos`/`trigram`/`direct`/`borrowed`）、`matches` 与 `present`；仅 8 个纯卦与 13 条卦解已核，未核全卦时与其余 51 卦待校分开，`deSheng` 不代替完整得时得位。`judge.seasonal_numbers` 区分正数、至弱／太过数段与 `seasonal_windows[].active`／`numeric_band_match`／`numeric_band_status`，重叠条件全保留，原数式名不作亲属、性格或生死断言。
+- **元堂、纳音与得体（`yuantang` / `body_relations`）**：`yuantang` 核对性别、时组、六位序列、`half_year.value/basis/candidate_values` 与换卦（`candidate_values` 仅列阴阳令候选比较，不改算实际出生盘）。`body_relations` 读 `judge.de_ti`，`present=null` 不自动断得体；第 51 页 `generating_qi`（卦体生纳音、无元气前提）与第 87 页 `mutual_generation` 分开。
+- **元气与化工（`qi_phases`）**：`judge.qi_phases` 分开上下体、互体及取得／失去（旧并集字段不代表两阶段均有）；`fan_yuan` 中 `rescue_match=null` 不推反中有救。`solar_term.boundary_context` 列当前节气、最近至点与下一四立，不扩充显式模型公开年份。
+- **年命纳甲与数段（`najia` / `number_conditions`）**：`judge.najia` 按先后天逐阶段列 `gua`、`year_ganzhi`、`lines[*]`（`pos`/`trigram`/`direct`/`borrowed`）、`matches` 与 `present`；仅 8 个纯卦与 13 条卦解已核，未核全卦时与其余 51 卦待校分开，`de_sheng` 不代替完整得时得位。`judge.seasonal_numbers` 区分正数、至弱／太过数段与 `seasonal_windows[].active`／`numeric_band_match`／`numeric_band_status`，重叠条件全保留，原数式名不作亲属、性格或生死断言。
 - **岁运序号**：读 `heluo_timing.selected_annual/selected_month/selected_day` 与 `selected_texts`；`analysis_year` 为干支年标签，`month_index/day_index` 为原典序号而非公历 3 月 10 日。
 
 ## 邵子参评配运与原典
@@ -40,12 +40,12 @@
 
 ## 同次交付与核验
 
-未请求、未返回、未读取、未选择与未计算须分别说明：河洛未传 `analysis_year` 时仍生成 `heluo_timing.annual_rows`，仅 `selected_annual=null`；投影排除字段保留证据缺口，不另排一次冒充首次证据。
+未请求、未返回、未读取、未选择与未计算须分别说明：河洛未传 `analysis_year` 时仍生成 `heluo_timing.annual_rows`，仅 `selected_annual={}`；投影排除字段保留证据缺口，不另排一次冒充首次证据。
 
 无损完整回执与全部选文首次即用 `include=["*"]`（省略 `fields`）；仅核验时钟与核心字段时按 `fields` 精确投影：
 
 ```bash
-python3 -m fatebridge.cli heluo --date 1990-05-15 --time 10:30 --longitude 116.40 --gender 男 --fields analysis_context numerology_evidence.birth_clock
+python3 -m fatebridge.cli heluo --date 1990-05-15 --time 10:30 --longitude 116.40 --gender male --fields analysis_context numerology_evidence.birth_clock
 ```
 
 无可用本地环境且非连接咨询时，保留核验缺口并交付已有可答部分，不猜解释器位置、不为咨询安装依赖。调用规范见[引擎调用](../shared/fatebridge-engine.md#怎么调引擎)。

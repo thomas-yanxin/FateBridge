@@ -212,7 +212,7 @@ def test_xiangbei_uses_the_original_body_of_each_count_candidate() -> None:
             "method": "sound_groups",
             "first_count": 11,
             "second_count": 1,
-            "hour_branch": "子",
+            "hour_branch": "zi",
         },
         external_observations=[
             {

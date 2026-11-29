@@ -4,7 +4,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fatebridge.core.fengshui.directions import MOUNTAINS_24, raw_rule_data
+from fatebridge.core.fengshui.directions import (
+    MOUNTAIN_TO_SLUG,
+    MOUNTAINS_24,
+    raw_rule_data,
+)
 from fatebridge.core.fengshui.models import JinsuoRequest
 
 
@@ -19,7 +23,7 @@ def jinsuo_24_mountains() -> dict[str, Any]:
     for m in MOUNTAINS_24:
         palace = directions[m["direction"]]
         pref = _palace_preference(palace["palace_number"])
-        table[m["name"]] = {
+        table[MOUNTAIN_TO_SLUG[m["name"]]] = {
             "mountain": m["name"],
             "direction": m["direction"],
             "palace_number": palace["palace_number"],
@@ -54,13 +58,15 @@ def jinsuo(req: JinsuoRequest) -> dict[str, Any]:
                 f"features.{feature.object_id}.single_confirmed_classification"
             )
         assert feature.direction is not None
+        direction_key = feature.direction.lower()
         if feature.mountain is not None:
             preference = mountains_24[feature.mountain]["preferred_classification"]
         else:
-            preference = preferences[feature.direction]["preferred_classification"]
+            preference = preferences[direction_key]["preferred_classification"]
         findings.append(
             {
                 **feature.model_dump(),
+                "direction": direction_key,
                 "method": "jinsuo",
                 "preferred_classification": preference,
                 "finding": (
@@ -78,12 +84,13 @@ def jinsuo(req: JinsuoRequest) -> dict[str, Any]:
         "status": "partial" if missing else "complete",
         "preferences": preferences,
         "twenty_four_mountains": {
-            name: {
+            slug: {
+                "mountain": row["mountain"],
                 "direction": row["direction"],
                 "preferred_classification": row["preferred_classification"],
                 "polarity": row["polarity"],
             }
-            for name, row in mountains_24.items()
+            for slug, row in mountains_24.items()
         },
         "feature_findings": findings,
         "missing_inputs": missing,

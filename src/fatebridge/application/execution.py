@@ -258,6 +258,7 @@ def run_tool(
         delivered = deliver_response(
             result,
             spec=spec,
+            request=request,
             include=include,
             fields=fields,
             failed=failed,

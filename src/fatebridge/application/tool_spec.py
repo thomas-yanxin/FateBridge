@@ -120,6 +120,18 @@ class ApproximationDetector(Protocol):
     def __call__(self, result: ServiceResult, /) -> bool: ...
 
 
+class SummaryBuilder(Protocol):
+    def __call__(
+        self, delivered: ServiceResult, request: BaseModel | None, /
+    ) -> str: ...
+
+
+class DefaultOmitResolver(Protocol):
+    def __call__(
+        self, spec: ToolSpec, request: BaseModel | None, /
+    ) -> tuple[str, ...]: ...
+
+
 class OutputContractError(RuntimeError):
     """A service bug, never a user-input error."""
 
@@ -199,6 +211,8 @@ class ToolSpec:
     execution_wrapper: ExecutionWrapper | None = None
     evidence_views_builder: EvidenceViewsBuilder | None = None
     default_omit: tuple[str, ...] = ()
+    default_omit_resolver: DefaultOmitResolver | None = None
+    summary_builder: SummaryBuilder | None = None
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
 
     def __getattribute__(self, name: str) -> Any:

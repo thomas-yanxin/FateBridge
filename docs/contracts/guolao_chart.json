@@ -77,6 +77,13 @@
       ],
       "purpose": "核对宫主度主归属与未验收依赖"
     },
+    "dongwei": {
+      "fields": [
+        "guolao.dongwei_daxian",
+        "guolao.life_palace"
+      ],
+      "purpose": "展开106年洞微大限起限童限与十二宫限段明细"
+    },
     "patterns": {
       "fields": [
         "guolao.bodies",
@@ -84,6 +91,16 @@
         "guolao.validation"
       ],
       "purpose": "核对政余格局的具名条件、参与星体和计算证据"
+    },
+    "reference_chart": {
+      "fields": [
+        "person_info",
+        "chart_profile",
+        "angles",
+        "houses",
+        "planets"
+      ],
+      "purpose": "展开参考西方黄道宫位、四角与行星坐标（非果老功能宫）"
     },
     "timing": {
       "fields": [

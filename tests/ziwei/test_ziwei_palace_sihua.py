@@ -19,7 +19,7 @@ BIRTH = dict(
     use_true_solar_time=False,
     gender="男",
 )
-TRANSFORMATIONS = ("化禄", "化权", "化科", "化忌")
+TRANSFORMATIONS = ("lu", "quan", "ke", "ji")
 DEFAULT_ROWS = {
     "甲": "廉贞 破军 武曲 太阳",
     "乙": "天机 天梁 紫微 太阴",
@@ -90,7 +90,7 @@ def test_flying_sihua_matrix_and_laiyin_palace(
     ren_sihua = dict(zip(TRANSFORMATIONS, ren.split()))
     assert chart["sihua"] == ren_sihua
     # Verify 父母宫 (壬寅) transforms match selected 壬 row
-    fumu = next(row for row in flying["matrix"] if row["palace"] == "父母宫")
+    fumu = next(row for row in flying["matrix"] if row["palace_name"] == "父母宫")
     for tr, star in ren_sihua.items():
         assert fumu["transforms"][tr].startswith(f"{star}->")
     assert fumu["lu_to_ji"] is not None
@@ -113,7 +113,7 @@ def test_reverse_groups_keep_every_occurrence_and_unlocated_assignment() -> None
     )
     groups = evidence["groups"]
     wealth = groups[0]
-    assert wealth["transformation"] == "化禄"
+    assert wealth["transformation"] == "lu"
     assert wealth["target_star"] == "廉贞"
     assert [
         (row["source_branch"], row["self_transformation"]) for row in wealth["origins"]
@@ -123,39 +123,99 @@ def test_reverse_groups_keep_every_occurrence_and_unlocated_assignment() -> None
         ("卯", True),
     ]
     missing = groups[1]
-    assert (missing["transformation"], missing["target_star"]) == ("化权", "破军")
+    assert (missing["transformation"], missing["target_star"]) == ("quan", "破军")
     assert missing["target_occurrences"] == []
     assert [row["self_transformation"] for row in missing["origins"]] == [None, None]
 
 
 def test_inward_and_outward_self_transformations_and_ji_clash() -> None:
     palaces = [
-        {"name": "命宫", "ganzhi": "甲寅", "stars_detail": [{"name": "廉贞"}]},
-        {"name": "迁移宫", "ganzhi": "甲申", "stars_detail": [{"name": "太阳"}]},
-        {"name": "父母宫", "ganzhi": "乙卯", "stars_detail": [{"name": "武曲"}]},
-        {"name": "夫妻宫", "ganzhi": "丙辰", "stars_detail": [{"name": "天机"}]},
-        {"name": "子女宫", "ganzhi": "丁巳", "stars_detail": [{"name": "太阴"}]},
-        {"name": "财帛宫", "ganzhi": "戊午", "stars_detail": [{"name": "贪狼"}]},
-        {"name": "疾厄宫", "ganzhi": "己未", "stars_detail": [{"name": "天同"}]},
-        {"name": "仆役宫", "ganzhi": "庚酉", "stars_detail": [{"name": "巨门"}]},
-        {"name": "官禄宫", "ganzhi": "辛戌", "stars_detail": [{"name": "文昌"}]},
-        {"name": "田宅宫", "ganzhi": "壬亥", "stars_detail": [{"name": "天梁"}]},
-        {"name": "福德宫", "ganzhi": "癸子", "stars_detail": [{"name": "破军"}]},
-        {"name": "兄弟宫", "ganzhi": "甲丑", "stars_detail": [{"name": "文曲"}]},
+        {
+            "palace_name": "命宫",
+            "palace_branch": "寅",
+            "palace_ganzhi": "甲寅",
+            "stars_detail": [{"name": "廉贞"}],
+        },
+        {
+            "palace_name": "迁移宫",
+            "palace_branch": "申",
+            "palace_ganzhi": "甲申",
+            "stars_detail": [{"name": "太阳"}],
+        },
+        {
+            "palace_name": "父母宫",
+            "palace_branch": "卯",
+            "palace_ganzhi": "乙卯",
+            "stars_detail": [{"name": "武曲"}],
+        },
+        {
+            "palace_name": "夫妻宫",
+            "palace_branch": "辰",
+            "palace_ganzhi": "丙辰",
+            "stars_detail": [{"name": "天机"}],
+        },
+        {
+            "palace_name": "子女宫",
+            "palace_branch": "巳",
+            "palace_ganzhi": "丁巳",
+            "stars_detail": [{"name": "太阴"}],
+        },
+        {
+            "palace_name": "财帛宫",
+            "palace_branch": "午",
+            "palace_ganzhi": "戊午",
+            "stars_detail": [{"name": "贪狼"}],
+        },
+        {
+            "palace_name": "疾厄宫",
+            "palace_branch": "未",
+            "palace_ganzhi": "己未",
+            "stars_detail": [{"name": "天同"}],
+        },
+        {
+            "palace_name": "仆役宫",
+            "palace_branch": "酉",
+            "palace_ganzhi": "庚酉",
+            "stars_detail": [{"name": "巨门"}],
+        },
+        {
+            "palace_name": "官禄宫",
+            "palace_branch": "戌",
+            "palace_ganzhi": "辛戌",
+            "stars_detail": [{"name": "文昌"}],
+        },
+        {
+            "palace_name": "田宅宫",
+            "palace_branch": "亥",
+            "palace_ganzhi": "壬亥",
+            "stars_detail": [{"name": "天梁"}],
+        },
+        {
+            "palace_name": "福德宫",
+            "palace_branch": "子",
+            "palace_ganzhi": "癸子",
+            "stars_detail": [{"name": "破军"}],
+        },
+        {
+            "palace_name": "兄弟宫",
+            "palace_branch": "丑",
+            "palace_ganzhi": "甲丑",
+            "stars_detail": [{"name": "文曲"}],
+        },
     ]
     rules = {
         stem: dict(zip(TRANSFORMATIONS, row.split()))
         for stem, row in DEFAULT_ROWS.items()
     }
     res = build_flying_sihua(palaces, rules, year_stem="甲", sihua_rule="iztro_2_5_8")
-    ming = next(r for r in res["matrix"] if r["palace"] == "命宫")
-    qianyi = next(r for r in res["matrix"] if r["palace"] == "迁移宫")
+    ming = next(r for r in res["matrix"] if r["palace_name"] == "命宫")
+    qianyi = next(r for r in res["matrix"] if r["palace_name"] == "迁移宫")
     # 命宫甲干廉贞化禄在命宫 -> 离心自化; 甲太阳化忌在迁移(申) -> 冲命宫(寅)
-    assert "化禄" in ming["outward_self"]
+    assert "lu" in ming["outward_self"]
     assert ming["ji_clash"] == "迁移宫(申)冲命宫(寅)"
     # 迁移宫甲干廉贞化禄入对宫命宫 -> 命宫向心自化
-    assert any("迁移宫:化禄(廉贞)" == item for item in ming["inward_self"])
-    assert any("命宫:化忌(太阳)" == item for item in qianyi["inward_self"])
+    assert any("迁移宫:lu(廉贞)" == item for item in ming["inward_self"])
+    assert any("命宫:ji(太阳)" == item for item in qianyi["inward_self"])
 
 
 def test_scope_mutagens_remain_layered_by_timing_stems() -> None:
@@ -167,15 +227,17 @@ def test_scope_mutagens_remain_layered_by_timing_stems() -> None:
         analysis_hour=10,
         analysis_timezone="Asia/Shanghai",
     )["ziwei_horoscope"]
-    assert [(scope["scope"], scope["stem"]) for scope in horoscope["scopes"]] == [
-        ("大限", "甲"),
-        ("小限", "戊"),
-        ("流年", "丙"),
-        ("流月", "戊"),
-        ("流日", "己"),
-        ("流时", "己"),
+    assert [
+        (scope["scope"], scope["stem"]) for scope in horoscope["scopes"].values()
+    ] == [
+        ("decadal", "甲"),
+        ("minor_limit", "戊"),
+        ("yearly", "丙"),
+        ("monthly", "戊"),
+        ("daily", "己"),
+        ("hourly", "己"),
     ]
-    for scope in horoscope["scopes"]:
+    for scope in horoscope["scopes"].values():
         assert scope["mutagen"] == dict(
             zip(TRANSFORMATIONS, DEFAULT_ROWS[scope["stem"]].split())
         )

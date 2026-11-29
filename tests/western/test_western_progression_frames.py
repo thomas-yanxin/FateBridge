@@ -21,9 +21,8 @@ from fatebridge.services.western_lifespan import (
     calculate_jaynesprog,
     calculate_vedicprog,
 )
-from tests.support.ephemeris_case_runtime import native_ephemeris_files
 from tests.support.ephemeris_context import empty_ephemeris_path
-from tests.support.transports import SPECS, business, native, rest, surface_calls
+from tests.support.transports import SPECS, business
 
 BIRTH_INPUTS = dict(
     birth_year=1972,

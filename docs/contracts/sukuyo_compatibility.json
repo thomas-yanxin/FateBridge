@@ -2,7 +2,7 @@
   "call_guidance": {
     "calendar_profile": "默认t1299_fullmoon27直接采用T1299下卷十五日望宿逆顺法及生日加十三的含首位算法，两法互核；NAOJ朔日表仅作独立交叉核验。",
     "calendar_reference": "calendar_basis=japanese_hutime_1002_1_utc09使用HuTime 1002.1冻结逐日参考（1872-02-09至2031-01-22、固定UTC+09）；核对calendar_system、calendar_backend、calendar_timezone与input_timezone。2015起为出版方参考推算，固定UTC+09不是历史日本地方时；文档2033与实际支持范围2031的差异保留，范围外不能换中国历补齐。",
-    "candidates": "candidate_relation_analysis为已列候选的条件组合，未代入primary；完整性标志限于所声明重建口径，排列不是排名。主关系为null时不得从某一行挑选确定相性。",
+    "candidates": "candidate_relation_analysis为已列候选的条件组合，未代入primary；完整性标志限于所声明重建口径，排列不是排名。主关系未定（pair=null，person1_to_person2与person2_to_person1为空字典{}）时不得从某一行挑选确定相性。",
     "date_uncertainty": "未知出生时刻不补0点或中午。出生时区日期由date_support完整映射到所选UTC+08或UTC+09参考历日，calendar_candidates逐支保留农历、闰月/Hinoo候选，candidate_relation_analysis列日期来源。不能把某一候选或区间长度当主结果/概率；被整天跳过的当地日期应核对。完整候选若同宿，可只确定宿和关系，唯一历日和出生时刻仍未定；范围外分支使候选不穷尽。",
     "historical_day_ganzhi": "NAOJ历史参考以固定UTC+09午夜计日；不代表八字日柱、古代地方日界或平明已验收，不能推广成全部历史颁历认证。",
     "historical_reference": "显式calendar_basis=japanese_naoj_historical_utc09使用NAOJ冻结月首参考，前推公历0001-01-01至1872-12-31、固定UTC+09；不因地点或古代出生年自动选择。阴历年0只作来源上下文，非公元0年输入。453阴历年及以前为儀鳳暦平朔回推；454起亦为具历史校正的参考，不能称当时颁历、观测或地方钟时已证明。",
@@ -168,10 +168,17 @@
         "type": "string"
       },
       "person1_name": {
-        "default": "甲方",
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "description": "First person name / label",
-        "title": "Person1 Name",
-        "type": "string"
+        "title": "Person1 Name"
       },
       "person1_textual_pada": {
         "anyOf": [
@@ -237,10 +244,17 @@
         "type": "string"
       },
       "person2_name": {
-        "default": "乙方",
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "description": "Second person name / label",
-        "title": "Person2 Name",
-        "type": "string"
+        "title": "Person2 Name"
       },
       "person2_textual_pada": {
         "anyOf": [

@@ -158,7 +158,6 @@ def build_qimen_with_options(
     unknown = set(normalized) - {
         "layout",
         "lodging_policy",
-        "palaceShift",
         "palace_shift",
         "ju_method",
         "god_profile",
@@ -169,10 +168,9 @@ def build_qimen_with_options(
     layout = normalized.get("layout", "direct")
     if layout not in ("direct", "rotating", "fei"):
         raise ValueError("layout仅支持direct、rotating（转盘）或fei（飞盘）")
-    for key in ("palaceShift", "palace_shift"):
-        shift = normalized.get(key, 0)
-        if type(shift) is not int or shift != 0:
-            raise ValueError("palaceShift仅允许0")
+    shift = normalized.get("palace_shift", 0)
+    if type(shift) is not int or shift != 0:
+        raise ValueError("palace_shift仅允许0")
     method = normalized.get("ju_method", "zhirun")
     if method not in ("zhirun", "chaibu", "maoshan"):
         raise ValueError(

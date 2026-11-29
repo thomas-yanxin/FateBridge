@@ -6,7 +6,6 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from fractions import Fraction
 from typing import Any, SupportsAbs
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
@@ -16,7 +15,6 @@ from fatebridge.core.astro.earth_attitude import earth_attitude
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import (
     Angle,
-    combine_longitudes_exact,
     normalize_angle,
 )
 from fatebridge.core.astro.reference import TRADITIONAL_PLANETS
@@ -44,6 +42,7 @@ from fatebridge.core.predictive._common import (
     point_absolute_position,
     resolve_egyptian_bound,
 )
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.civil_time import ZonedCalendar
 from fatebridge.utils.timezones import format_local_time_or_utc
 
@@ -701,6 +700,8 @@ def build_primary_directions_payload(
     direction_mode: str = "zodiacal",
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     return build_primary_direction_analysis(
         birth_info,
@@ -717,6 +718,8 @@ def build_primary_directions_payload(
         direction_mode=direction_mode,
         natal_lots=natal_lots,
         include_full_timelines=include_full_timelines,
+        window_start=window_start,
+        window_end=window_end,
     ).payload
 
 
@@ -736,6 +739,8 @@ def build_primary_direction_analysis(
     direction_mode: str = "zodiacal",
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
     include_full_timelines: bool = True,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> PrimaryDirectionAnalysis:
     coordinate_system, coordinate_label = primary_direction_coordinate_meta(pd_method)
     approximation, approximation_label = primary_direction_approximation_meta(pd_method)
@@ -788,7 +793,7 @@ def build_primary_direction_analysis(
         if name in equatorial and context is not None:
             ra, dec = equatorial[name]
             dsa = semiarc_degrees_for_declination(birth_info.latitude, dec)
-            diagnostics[name] = {
+            diagnostics[name.lower()] = {
                 "right_ascension": round(ra, 4),
                 "declination": round(dec, 4),
                 "semiarc_degrees": round(dsa, 4),
@@ -818,8 +823,8 @@ def build_primary_direction_analysis(
             coord_lots[lk] = entry_n
             curr_coord_lots[lk] = entry_c
         else:
-            coord_points[name] = entry_n
-            curr_coord_points[name] = entry_c
+            coord_points[name.lower()] = entry_n
+            curr_coord_points[name.lower()] = entry_c
 
     promissors = [p for p in PRIMARY_DIRECTION_PROMISSORS if p in longitudes]
     significators = [
@@ -993,7 +998,19 @@ def build_primary_direction_analysis(
     events.sort(key=lambda item: item.chronological_key)
     full_timeline = [e.payload for e in events]
     total_timeline_count = len(full_timeline)
-    if include_full_timelines:
+    is_windowed = window_start is not None or window_end is not None
+    if is_windowed:
+        timeline = [
+            item
+            for item in full_timeline
+            if overlaps_window(
+                item["event_datetime"],
+                item["event_datetime"],
+                window_start,
+                window_end,
+            )
+        ]
+    elif include_full_timelines:
         timeline = full_timeline
     else:
         nearby = [
@@ -1073,8 +1090,12 @@ def build_primary_direction_analysis(
         "total_timeline_count": total_timeline_count,
         "skipped_circumpolar_count": len(skipped_circumpolar),
     }
-    if not include_full_timelines:
+    if not include_full_timelines and not is_windowed:
         payload["timeline_truncated"] = len(timeline) < total_timeline_count
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     return PrimaryDirectionAnalysis(
         payload=payload,
         current_arc=float(current_arc),
@@ -1114,6 +1135,8 @@ def build_primary_direction_chart_payload(
     equatorial: Mapping[str, tuple[float, float]] | None = None,
     embedded_in_western_timing: bool = False,
     include_shared_primary_directions: bool = False,
+    window_start: str | None = None,
+    window_end: str | None = None,
 ) -> dict[str, Any]:
     natal_points = extract_reference_points(natal_subject)
     resolved_natal_lots = (
@@ -1126,7 +1149,11 @@ def build_primary_direction_chart_payload(
         )
     )
     arc_float = float(current_arc_degrees)
-    asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
+    asc_sign = (
+        normalize_sign_name(natal_subject.ascendant.sign)
+        if is_ascendant_resolved(natal_subject)
+        else None
+    )
     resolved_context = (
         context
         if context is not None
@@ -1160,7 +1187,7 @@ def build_primary_direction_chart_payload(
             lon = normalize_angle(
                 point_absolute_position(natal_subject, pt_name) + arc_float
             )
-        directed_points[pt_name] = longitude_to_point_dict(pt_name, lon)
+        directed_points[pt_name.lower()] = longitude_to_point_dict(pt_name, lon)
 
     directed_lots: dict[str, dict[str, Any]] = {}
     for lot_key, lot_data in resolved_natal_lots.items():
@@ -1193,7 +1220,7 @@ def build_primary_direction_chart_payload(
     sign_changes: list[dict[str, Any]] = []
     for pt_name in TIMING_POINT_NAMES:
         np = natal_points.get(pt_name.lower())
-        dp = directed_points.get(pt_name)
+        dp = directed_points.get(pt_name.lower())
         if np and dp and np["sign"] != dp["sign"]:
             sign_changes.append(
                 {
@@ -1215,24 +1242,24 @@ def build_primary_direction_chart_payload(
     }
     if show_pd_bounds:
         bounds_overlay["points"] = {
-            name: {
-                "key": name,
+            name_key: {
+                "key": p.get("point", name_key),
                 "label": p.get("point_label"),
                 "sign": p["sign"],
                 "degree": p["degree"],
                 **resolve_egyptian_bound(p["sign"], p["degree"]),
             }
-            for name, p in directed_points.items()
+            for name_key, p in directed_points.items()
         }
         bounds_overlay["lots"] = {
             lk: {
                 "key": lk,
-                "label": l.get("lot_label"),
-                "sign": l["sign"],
-                "degree": l["degree"],
-                **resolve_egyptian_bound(l["sign"], l["degree"]),
+                "label": lot_entry.get("lot_label"),
+                "sign": lot_entry["sign"],
+                "degree": lot_entry["degree"],
+                **resolve_egyptian_bound(lot_entry["sign"], lot_entry["degree"]),
             }
-            for lk, l in directed_lots.items()
+            for lk, lot_entry in directed_lots.items()
         }
 
     resolved_exact_hits = (
@@ -1241,6 +1268,21 @@ def build_primary_direction_chart_payload(
         else [item for item in current_hits if item.get("timing_phase") == "exact"]
     )
     resolved_hits = list(current_hits)
+    if window_start is not None or window_end is not None:
+        resolved_hits = [
+            item
+            for item in resolved_hits
+            if overlaps_window(
+                item["event_datetime"], item["event_datetime"], window_start, window_end
+            )
+        ]
+        resolved_exact_hits = [
+            item
+            for item in resolved_exact_hits
+            if overlaps_window(
+                item["event_datetime"], item["event_datetime"], window_start, window_end
+            )
+        ]
     payload: dict[str, Any] = {
         "analysis_datetime": analysis_datetime.isoformat(),
         "method": pd_method,
@@ -1261,22 +1303,34 @@ def build_primary_direction_chart_payload(
         "coordinate_backend": coordinate_backend,
         "exact_hits": resolved_exact_hits,
         "exact_hits_total_count": (
-            exact_hits_total_count
-            if exact_hits_total_count is not None
-            else len(resolved_exact_hits)
+            len(resolved_exact_hits)
+            if (window_start is not None or window_end is not None)
+            else (
+                exact_hits_total_count
+                if exact_hits_total_count is not None
+                else len(resolved_exact_hits)
+            )
         ),
         "bounds_overlay": bounds_overlay,
         "directed_points": directed_points,
         "directed_lots": directed_lots,
         "sign_changes": sign_changes,
-        "directed_ascendant": directed_points.get("Ascendant"),
-        "directed_medium_coeli": directed_points.get("Medium_Coeli"),
+        "directed_ascendant": directed_points.get("ascendant"),
+        "directed_medium_coeli": directed_points.get("medium_coeli"),
         "hits": resolved_hits,
         "hits_total_count": (
-            hits_total_count if hits_total_count is not None else len(resolved_hits)
+            len(resolved_hits)
+            if (window_start is not None or window_end is not None)
+            else (
+                hits_total_count if hits_total_count is not None else len(resolved_hits)
+            )
         ),
         "asc_sign": asc_sign,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     if not embedded_in_western_timing:
         payload.update(
             {

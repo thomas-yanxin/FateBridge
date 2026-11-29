@@ -5,7 +5,6 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from copy import deepcopy
-from datetime import datetime
 from typing import Any, Literal, TypedDict, get_args
 
 from fatebridge.core.hexagram_relations import relationship_by_role
@@ -30,6 +29,16 @@ ALL_TOPICS = (
     "dining",
 )
 WEATHER_LABELS = {"thunder": "雷", "wind": "风", "rain": "雨", "clear": "晴"}
+_TRIGRAM_TO_SLUG = {
+    "乾": "qian",
+    "兑": "dui",
+    "离": "li",
+    "震": "zhen",
+    "巽": "xun",
+    "坎": "kan",
+    "艮": "gen",
+    "坤": "kun",
+}
 NEW_MANIFESTATIONS = ("gold_silver_treasure", "weapon")
 CONTEXT_FIELDS = ("quiet_room", "nothing_heard", "nothing_seen")
 
@@ -220,7 +229,7 @@ def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, An
 
     seasonal = cast.get("seasonal_strength")
     stage_readings, _ = meihua_traditional_readings(stages, seasonal)
-    branch = seasonal["month_branch"] if seasonal is not None else None
+    branch = seasonal.get("month_branch") if seasonal else None
     alternatives = build_general_casting_readings(cast, branch)
     reference = classical_hexagram(cast["base_hexagram"]["binary_code"])
     line = cast["seed"]["moving_line"]
@@ -231,7 +240,7 @@ def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, An
     )
     return {
         "interpretation_topic": topic,
-        "weather": None,
+        "weather": {},
         "question_domain": {"key": topic, "label": selected["label"]},
         "topic_reading": selected,
         "traditional_stage_readings": stage_readings,
@@ -263,7 +272,9 @@ def _weather_frequency_views(
                 "selected_for_main_frequency_rules": selected,
                 "slot_count": len(rows),
                 "trigram_slots": rows,
-                "trigram_counts": {t: counts[t] for t in "乾兑离震巽坎艮坤"},
+                "trigram_counts": {
+                    slug: counts[zh] for zh, slug in _TRIGRAM_TO_SLUG.items()
+                },
             }
         )
     return variants
@@ -277,7 +288,9 @@ def _assess_weather_controls(
     for rule in profile["rules"]:
         variants = []
         for view in frequency_views:
-            controller_counts = [view["trigram_counts"][t] for t in rule["controllers"]]
+            controller_counts = [
+                view["trigram_counts"][_TRIGRAM_TO_SLUG[t]] for t in rule["controllers"]
+            ]
             groupings = {"combined_controllers": sum(controller_counts)}
             if len(controller_counts) > 1:
                 groupings["either_controller_trigram"] = max(controller_counts)
@@ -295,9 +308,9 @@ def _assess_weather_controls(
                     }
                 )
         affected = {
-            trigram: tags
+            _TRIGRAM_TO_SLUG[trigram]: tags
             for trigram, tags in rule["targets"].items()
-            if frequency_views[0]["trigram_counts"][trigram] > 0
+            if frequency_views[0]["trigram_counts"][_TRIGRAM_TO_SLUG[trigram]] > 0
         }
         states = [v["condition_met"] for v in variants]
         if not affected:
@@ -432,11 +445,12 @@ def _build_weather_one(
             dependencies.add(conditions["many"])
         for pair in conditions.get("pairs", []):
             dependencies.update(pair)
+        dependency_slugs = {_TRIGRAM_TO_SLUG[d] for d in dependencies}
         controlled: set[str] = set()
         for control in controls:
             if control["status"] == "met_under_declared_threshold_and_scope_probes":
-                for trigram, tags in control["affected_targets"].items():
-                    if trigram in dependencies:
+                for trigram_slug, tags in control["affected_targets"].items():
+                    if trigram_slug in dependency_slugs:
                         controlled.update(t for t in tags if t in rule["tags"])
         effective_status = (
             "qualified_by_source_control"
@@ -469,7 +483,9 @@ def _build_weather_one(
             "ruleset_id": profile["id"],
             "version": profile["version"],
             "context": confirmed,
-            "trigram_counts": {name: counts[name] for name in "乾兑离震巽坎艮坤"},
+            "trigram_counts": {
+                slug: counts[zh] for zh, slug in _TRIGRAM_TO_SLUG.items()
+            },
             "controls": controls,
             "matched_rule_ids": [row["rule_id"] for row in matched],
             "pending_rule_ids": pending,
@@ -548,7 +564,7 @@ def apply_external_omens(
     observations: list[dict[str, Any]] | None,
 ) -> None:
     """Attach compact external-omen qualifications when observations are supplied."""
-    interpretation["external_omens"] = None
+    interpretation["external_omens"] = {}
     if observations is None:
         return
     selected = _external_reading(
@@ -649,14 +665,14 @@ def apply_motion_context(
     observer_fact_path: str = "analysis_context.observer_activity",
 ) -> None:
     """Attach compact motion/orientation context only when activity or omens are supplied."""
-    interpretation["motion_context"] = None
+    interpretation["motion_context"] = {}
     if observer_activity not in {None, "seated", "walking", "standing"}:
         raise ValueError("Unknown reported observer activity")
     if interpretation["interpretation_topic"] == "weather":
         if observer_activity is not None:
             raise ValueError("Selected human motion clauses do not apply to weather")
         return
-    if observer_activity is None and interpretation.get("external_omens") is None:
+    if observer_activity is None and not interpretation.get("external_omens"):
         return
     interpretation["motion_context"] = _motion_reading(
         interpretation.get("external_omens"),
@@ -679,7 +695,7 @@ def apply_observation_context(
     context_fact_path: str,
 ) -> None:
     """Attach quiet-context evaluation only when observation_context is supplied."""
-    interpretation["observation_context"] = None
+    interpretation["observation_context"] = {}
     if context is None or interpretation["interpretation_topic"] == "weather":
         return
     values = [context.get(key) for key in CONTEXT_FIELDS]
@@ -726,7 +742,7 @@ def apply_day_qi(
     declared_fact_path: str | None = None,
 ) -> None:
     """Attach compact day-branch element relation to body trigram."""
-    interpretation["day_qi"] = None
+    interpretation["day_qi"] = {}
     if day_context is None or interpretation["interpretation_topic"] == "weather":
         return
     branch_elements = dict(zip("子丑寅卯辰巳午未申酉戌亥", "水土木木土火火土金金土水"))
@@ -752,7 +768,7 @@ def apply_situational_responses(
     context_fact_path: str,
 ) -> None:
     """Attach compact situational response trigram candidates only when supplied."""
-    interpretation["response_context"] = None
+    interpretation["response_context"] = {}
     if context is None or interpretation["interpretation_topic"] == "weather":
         return
     profile = load_meihua_json("situational-responses-nlc1925-v1.json")
@@ -797,14 +813,14 @@ def apply_reputation_supplement(
     context_fact_path: str = "analysis_context.reputation_context",
 ) -> None:
     """Attach compact reputation timing/direction lookup when topic is reputation."""
-    interpretation["reputation_supplement"] = None
+    interpretation["reputation_supplement"] = {}
     if interpretation["interpretation_topic"] != "reputation":
         return
     profile = load_meihua_json("reputation-nlc1925-v1.json")
     body_name = cast["body_trigram"]["name"]
     interpretation["reputation_supplement"] = {
         "context_fact_path": context_fact_path if context is not None else None,
-        "reported_context": deepcopy(context),
+        "reported_context": deepcopy(context) if context is not None else {},
         "time_class": profile["time_classes"][body_name],
         "fangdao_class": profile["fangdao_classes"][body_name],
     }
@@ -824,35 +840,3 @@ def apply_stage_emphasis(
         "matter_scenario": matter_scenario,
         "scenario_fact_path": scenario_fact_path,
     }
-
-
-def apply_postheaven_count_reference(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-) -> None:
-    """No-op lightweight placeholder for services/divination.py compatibility."""
-    return None
-
-
-def apply_trigram_relation_symbols(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-) -> None:
-    """No-op lightweight placeholder (13 KB static wall stripped)."""
-    return None
-
-
-def apply_qi_day_timing_references(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-) -> None:
-    """No-op lightweight placeholder (static wall stripped)."""
-    return None
-
-
-def apply_qi_branch_timing_references(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-) -> None:
-    """No-op lightweight placeholder (static wall stripped)."""
-    return None

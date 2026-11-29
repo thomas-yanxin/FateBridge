@@ -185,3 +185,152 @@ def test_horary_saturn_station_identity_and_event_order_reach_three_surfaces(
     assert direct["future_contact"] == min(
         eligible, key=lambda event: event["root_bracket_tt"][0]
     )
+
+
+def test_horary_contract_models_and_chart_almuten_view() -> None:
+    from fatebridge.application.examples import evidence_views
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.contracts.western import Horary, HoraryChartOutput
+    from fatebridge.core.execution_context import ExecutionOptions
+
+    spec = SPECS["horary_chart"]
+    req = spec.request_model.model_validate({**QUESTION, "category": "marriage"})
+    raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
+    default_out = deliver_response(raw, spec=spec, request=req)
+    full_out = deliver_response(raw, spec=spec, request=req, include=["*"])
+    HoraryChartOutput.model_validate(default_out)
+    HoraryChartOutput.model_validate(full_out)
+    Horary.model_validate(full_out["horary_chart"])
+    assert "chart_almuten" in (evidence_views(spec) or {})
+    almuten_view = deliver_response(
+        raw, spec=spec, request=req, include=["chart_almuten"]
+    )
+    assert "chart_almuten" in almuten_view["horary_chart"]
+    assert "ephemeris_source_identity" in almuten_view["horary_chart"]
+
+
+def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.contracts.western import HoraryChartOutput
+    from fatebridge.core.execution_context import ExecutionOptions
+    from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
+
+    spec = SPECS["horary_chart"]
+    opts = ExecutionOptions(as_of=AS_OF)
+
+    # 1. Antiscia contacts use canonical source/target/aspect/orb keys.
+    req_std = spec.request_model.model_validate({**QUESTION, "category": "marriage"})
+    raw_std = execute_with_receipt(spec, req_std, options=opts)
+    full_std = deliver_response(raw_std, spec=spec, request=req_std, include=["*"])
+    HoraryChartOutput.model_validate(full_std)
+    antiscia = full_std["horary_chart"]["antiscia_contacts"]
+    assert antiscia
+    for row in antiscia:
+        assert set(row.keys()) == {"source", "target", "aspect", "orb"}
+        assert row["aspect"] in {"antiscia", "contra_antiscia"}
+
+    # 2. Absent lunar contacts in p126_127_dwelling emit {} rather than None.
+    req_gen = spec.request_model.model_validate(
+        {
+            "question_year": 2026,
+            "question_month": 6,
+            "question_day": 15,
+            "question_hour": 10,
+            "question_minute": 0,
+            "timezone_name": "+08:00",
+            "longitude": 116.4074,
+            "latitude": 39.9042,
+            "category": "general",
+        }
+    )
+    raw_gen = execute_with_receipt(spec, req_gen, options=opts)
+    full_gen = deliver_response(raw_gen, spec=spec, request=req_gen, include=["*"])
+    HoraryChartOutput.model_validate(full_gen)
+    dwelling = full_gen["horary_chart"]["perfection"]["lilly_conditions"][
+        "p126_127_dwelling"
+    ]
+    assert dwelling["prior_lunar_contact"] == {}
+    assert dwelling["next_lunar_contact"] == {}
+
+    # 3. Polar unresolved ascendant emits {} for unresolvable dict containers.
+    req_polar = spec.request_model.model_validate(
+        {
+            "question_year": 2000,
+            "question_month": 1,
+            "question_day": 1,
+            "question_hour": 12,
+            "question_minute": 0,
+            "timezone_name": "UTC",
+            "longitude": J2000_UNRESOLVED_ASC_SITE["birth_longitude"],
+            "latitude": J2000_UNRESOLVED_ASC_SITE["birth_latitude"],
+            "category": "general",
+            "house_system": "W",
+        }
+    )
+    raw_polar = execute_with_receipt(spec, req_polar, options=opts)
+    full_polar = deliver_response(
+        raw_polar, spec=spec, request=req_polar, include=["*"]
+    )
+    HoraryChartOutput.model_validate(full_polar)
+    polar_hc = full_polar["horary_chart"]
+    assert polar_hc["perfection"]["status"] == "underdetermined_reference_geometry"
+    assert polar_hc["significators"]["querent"] == {}
+    assert polar_hc["significators"]["quesited"] == {}
+    assert polar_hc["significators"]["directed_sign_relationship"] == {}
+    assert polar_hc["perfection"]["lilly_conditions"] == {}
+    assert polar_hc["ascendant"]["longitude"] is None
+
+
+def test_horary_polar_default_omits_backend_convention_and_view_restores_it() -> None:
+    import json
+
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.execution_context import ExecutionOptions
+    from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
+
+    spec = SPECS["horary_chart"]
+    opts = ExecutionOptions(as_of=AS_OF)
+
+    for category, house_system in (
+        ("general", "W"),
+        ("general", "R"),
+        ("marriage", "W"),
+    ):
+        req = spec.request_model.model_validate(
+            {
+                "question_year": 2000,
+                "question_month": 1,
+                "question_day": 1,
+                "question_hour": 12,
+                "question_minute": 0,
+                "timezone_name": "UTC",
+                "longitude": J2000_UNRESOLVED_ASC_SITE["birth_longitude"],
+                "latitude": J2000_UNRESOLVED_ASC_SITE["birth_latitude"],
+                "category": category,
+                "house_system": house_system,
+            }
+        )
+        raw = execute_with_receipt(spec, req, options=opts)
+        default_out = deliver_response(raw, spec=spec, request=req)
+        size = len(
+            json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
+                "utf-8"
+            )
+        )
+        assert (
+            size <= 10240
+        ), f"{category}/{house_system} polar default size {size} > 10240"
+        assert "backend_convention" not in default_out["horary_chart"]
+        omitted = default_out["run_metadata"].get("omitted_fields") or []
+        assert "horary_chart.backend_convention" in omitted
+
+        restored = deliver_response(
+            raw, spec=spec, request=req, include=["backend_convention"]
+        )
+        assert "backend_convention" in restored["horary_chart"]
+        assert "perfection" in restored["horary_chart"]["backend_convention"]
+        restored_omitted = restored["run_metadata"].get("omitted_fields") or []
+        assert "horary_chart.backend_convention" not in restored_omitted

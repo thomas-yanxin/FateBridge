@@ -23,40 +23,41 @@ from fatebridge.core.fengshui.directions import (
     wrap9,
 )
 from fatebridge.core.fengshui.models import AnnualRequest, MonthlyRequest
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 
 _BRANCHES = tuple("子丑寅卯辰巳午未申酉戌亥")
 _STEMS = tuple("甲乙丙丁戊己庚辛壬癸")
 _GANZHI_60 = tuple(f"{_STEMS[i % 10]}{_BRANCHES[i % 12]}" for i in range(60))
 
 _BRANCH_TO_DIRECTION = {
-    "子": "N",
-    "丑": "NE",
-    "寅": "NE",
-    "卯": "E",
-    "辰": "SE",
-    "巳": "SE",
-    "午": "S",
-    "未": "SW",
-    "申": "SW",
-    "酉": "W",
-    "戌": "NW",
-    "亥": "NW",
+    "子": "n",
+    "丑": "ne",
+    "寅": "ne",
+    "卯": "e",
+    "辰": "se",
+    "巳": "se",
+    "午": "s",
+    "未": "sw",
+    "申": "sw",
+    "酉": "w",
+    "戌": "nw",
+    "亥": "nw",
 }
 
-# 三合局冲煞: 申子辰->S, 寅午戌->N, 巳酉丑->E, 亥卯未->W
+# 三合局冲煞: 申子辰->s, 寅午戌->n, 巳酉丑->e, 亥卯未->w
 _SANSHA_BY_BRANCH: dict[str, tuple[str, tuple[str, ...]]] = {
-    "申": ("S", ("巳", "午", "未")),
-    "子": ("S", ("巳", "午", "未")),
-    "辰": ("S", ("巳", "午", "未")),
-    "寅": ("N", ("亥", "子", "丑")),
-    "午": ("N", ("亥", "子", "丑")),
-    "戌": ("N", ("亥", "子", "丑")),
-    "巳": ("E", ("寅", "卯", "辰")),
-    "酉": ("E", ("寅", "卯", "辰")),
-    "丑": ("E", ("寅", "卯", "辰")),
-    "亥": ("W", ("申", "酉", "戌")),
-    "卯": ("W", ("申", "酉", "戌")),
-    "未": ("W", ("申", "酉", "戌")),
+    "申": ("s", ("巳", "午", "未")),
+    "子": ("s", ("巳", "午", "未")),
+    "辰": ("s", ("巳", "午", "未")),
+    "寅": ("n", ("亥", "子", "丑")),
+    "午": ("n", ("亥", "子", "丑")),
+    "戌": ("n", ("亥", "子", "丑")),
+    "巳": ("e", ("寅", "卯", "辰")),
+    "酉": ("e", ("寅", "卯", "辰")),
+    "丑": ("e", ("寅", "卯", "辰")),
+    "亥": ("w", ("申", "酉", "戌")),
+    "卯": ("w", ("申", "酉", "戌")),
+    "未": ("w", ("申", "酉", "戌")),
 }
 
 # Hourly ZiBai: (yang_dun_zi_star, yin_dun_zi_star)
@@ -165,6 +166,16 @@ class PeriodWindow(TypedDict):
     end_year: int
 
 
+class AnnualPeriodItem(TypedDict):
+    effective_year: int
+    start: str | None
+    end: str | None
+    center_star_number: int
+    palaces: dict[str, AnnualPalaceEntry]
+    annual_afflictions: AnnualAfflictions
+    current_period: PeriodWindow
+
+
 class AnnualStarsResult(TypedDict):
     status: Literal["partial", "complete"]
     time_context: Mapping[str, object]
@@ -175,6 +186,8 @@ class AnnualStarsResult(TypedDict):
     annual_afflictions: NotRequired[AnnualAfflictions]
     flight_path: NotRequired[list[str]]
     current_period: NotRequired[PeriodWindow]
+    periods: NotRequired[list[AnnualPeriodItem]]
+    window_matched: NotRequired[bool]
 
 
 class DailySegment(TypedDict):
@@ -211,6 +224,17 @@ class HourlyStarsResult(TypedDict):
     within_palace_flight: Literal["forward"]
 
 
+class MonthlyPeriodItem(TypedDict):
+    effective_solar_year: int
+    solar_month_number: int
+    month_branch: str | None
+    year_branch: str
+    start: str | None
+    end: str | None
+    center_star_number: int
+    palaces: dict[str, MonthlyPalaceEntry]
+
+
 class MonthlyStarsResult(TypedDict):
     status: Literal["partial", "complete"]
     time_context: Mapping[str, object]
@@ -222,6 +246,8 @@ class MonthlyStarsResult(TypedDict):
     flight_path: NotRequired[list[str]]
     daily_stars: NotRequired[DailyStarsResult]
     hourly_stars: NotRequired[HourlyStarsResult]
+    periods: NotRequired[list[MonthlyPeriodItem]]
+    window_matched: NotRequired[bool]
 
 
 class PalaceOverlayEntry(TypedDict, total=False):
@@ -237,11 +263,11 @@ class PalaceOverlayEntry(TypedDict, total=False):
 _MONTHLY_BUNDLE_ADAPTER = TypeAdapter(MonthlyBundle)
 
 _CENTER_PALACE: _CenterPalace = {
-    "direction": "C",
+    "direction": "c",
     "label": "中",
     "palace_number": 5,
     "trigram": None,
-    "element": "土",
+    "element": "earth",
 }
 
 
@@ -293,7 +319,93 @@ def annual_afflictions(
     }
 
 
+def _half_open_overlaps_window(
+    valid_from: object,
+    valid_until: object,
+    window_start: str | None,
+    window_end: str | None,
+) -> bool:
+    start = valid_from if isinstance(valid_from, str) else None
+    end = valid_until if isinstance(valid_until, str) else None
+    if not overlaps_window(start, end, window_start, window_end):
+        return False
+    if end is not None and window_start is not None:
+        if parse_window_bound(end, is_end=False) <= parse_window_bound(
+            window_start, is_end=False
+        ):
+            return False
+    return True
+
+
+def _annual_year_payload(
+    year: int,
+) -> tuple[int, dict[str, AnnualPalaceEntry], AnnualAfflictions, PeriodWindow]:
+    center = wrap9(1 - (year - 1864))
+    palaces: dict[str, AnnualPalaceEntry] = {
+        direction: {
+            "direction": direction,
+            "palace_number": palace_number,
+            "trigram": trigram,
+            "annual_star_number": number,
+            "annual_star": star,
+        }
+        for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
+    }
+    period_index = (year - 1864) // 20
+    period_start = 1864 + period_index * 20
+    current_period: PeriodWindow = {
+        "number": period_index % 9 + 1,
+        "start_year": period_start,
+        "end_year": period_start + 19,
+    }
+    return center, palaces, annual_afflictions(year, palaces), current_period
+
+
 def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
+    if (
+        req.effective_year is None
+        and req.query_at is None
+        and req.window_start is not None
+        and req.window_end is not None
+    ):
+        ws = parse_window_bound(req.window_start, is_end=False)
+        we = parse_window_bound(req.window_end, is_end=True)
+        periods: list[AnnualPeriodItem] = []
+        for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
+            y_ctx = year_context(y, None, req.timezone_name)
+            v_from = y_ctx.get("valid_from")
+            v_until = y_ctx.get("valid_until")
+            if _half_open_overlaps_window(
+                v_from, v_until, req.window_start, req.window_end
+            ):
+                center, palaces, afflictions, current_period = _annual_year_payload(y)
+                periods.append(
+                    {
+                        "effective_year": y,
+                        "start": v_from if isinstance(v_from, str) else None,
+                        "end": v_until if isinstance(v_until, str) else None,
+                        "center_star_number": center,
+                        "palaces": palaces,
+                        "annual_afflictions": afflictions,
+                        "current_period": current_period,
+                    }
+                )
+        return {
+            "status": "complete",
+            "time_context": {
+                "timezone_name": req.timezone_name,
+                "year_boundary": "lichun",
+                "interval_policy": "start_inclusive_end_exclusive",
+                "input_basis": "time_window_scan",
+                "window_start": req.window_start,
+                "window_end": req.window_end,
+            },
+            "palaces": {},
+            "periods": periods,
+            "flight_path": list(raw_rule_data("flight_path")),
+            "missing_inputs": [],
+        }
+
     time = year_context(req.effective_year, req.query_at, req.timezone_name)
     year = time["effective_year"]
     if time.get("effective_year_status") == "requires_confirmation":
@@ -312,34 +424,36 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
             "palaces": {},
             "missing_inputs": ["annual_stars.query_at_or_effective_year"],
         }
-    center = wrap9(1 - (year - 1864))
-    palaces: dict[str, AnnualPalaceEntry] = {
-        direction: {
-            "direction": direction,
-            "palace_number": palace_number,
-            "trigram": trigram,
-            "annual_star_number": number,
-            "annual_star": star,
+    has_window = req.window_start is not None or req.window_end is not None
+    if has_window and not _half_open_overlaps_window(
+        time.get("valid_from"),
+        time.get("valid_until"),
+        req.window_start,
+        req.window_end,
+    ):
+        return {
+            "status": "complete",
+            "time_context": time,
+            "palaces": {},
+            "periods": [],
+            "window_matched": False,
+            "missing_inputs": [],
         }
-        for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
-    }
-    period_index = (year - 1864) // 20
-    period_start = 1864 + period_index * 20
-    return {
+    center, palaces, afflictions, current_period = _annual_year_payload(year)
+    result: AnnualStarsResult = {
         "status": "complete",
         "effective_year": year,
         "time_context": time,
         "center_star_number": center,
         "palaces": palaces,
-        "annual_afflictions": annual_afflictions(year, palaces),
+        "annual_afflictions": afflictions,
         "flight_path": list(raw_rule_data("flight_path")),
-        "current_period": {
-            "number": period_index % 9 + 1,
-            "start_year": period_start,
-            "end_year": period_start + 19,
-        },
+        "current_period": current_period,
         "missing_inputs": [],
     }
+    if has_window:
+        result["window_matched"] = True
+    return result
 
 
 def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
@@ -416,7 +530,76 @@ def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
     }
 
 
+def _monthly_month_payload(
+    year: int, month: int
+) -> tuple[str, MonthlyYearGroup, int, dict[str, MonthlyPalaceEntry]]:
+    branch = _BRANCHES[(year - 4) % 12]
+    group = next(g for g in _monthly_bundle()["year_groups"] if branch in g["branches"])
+    center = wrap9(group["first_month_center"] - month + 1)
+    palaces: dict[str, MonthlyPalaceEntry] = {
+        direction: {
+            "direction": direction,
+            "palace_number": palace_number,
+            "trigram": trigram,
+            "monthly_star_number": number,
+            "monthly_star": star,
+        }
+        for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
+    }
+    return branch, group, center, palaces
+
+
 def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
+    if (
+        req.query_at is None
+        and req.effective_solar_year is None
+        and req.window_start is not None
+        and req.window_end is not None
+    ):
+        ws = parse_window_bound(req.window_start, is_end=False)
+        we = parse_window_bound(req.window_end, is_end=True)
+        periods: list[MonthlyPeriodItem] = []
+        for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
+            for m in range(1, 13):
+                m_ctx = solar_month_context(y, m, None, req.timezone_name)
+                v_from = m_ctx.get("valid_from")
+                v_until = m_ctx.get("valid_until")
+                if _half_open_overlaps_window(
+                    v_from, v_until, req.window_start, req.window_end
+                ):
+                    branch, _group, center, palaces = _monthly_month_payload(y, m)
+                    m_branch = m_ctx.get("month_branch")
+                    periods.append(
+                        {
+                            "effective_solar_year": y,
+                            "solar_month_number": m,
+                            "month_branch": (
+                                m_branch if isinstance(m_branch, str) else None
+                            ),
+                            "year_branch": branch,
+                            "start": v_from if isinstance(v_from, str) else None,
+                            "end": v_until if isinstance(v_until, str) else None,
+                            "center_star_number": center,
+                            "palaces": palaces,
+                        }
+                    )
+        return {
+            "status": "complete",
+            "time_context": {
+                "timezone_name": req.timezone_name,
+                "year_boundary": "lichun",
+                "month_boundary": "twelve_jie_instants",
+                "interval_policy": "start_inclusive_end_exclusive",
+                "input_basis": "time_window_scan",
+                "window_start": req.window_start,
+                "window_end": req.window_end,
+            },
+            "palaces": {},
+            "periods": periods,
+            "flight_path": list(raw_rule_data("flight_path")),
+            "missing_inputs": [],
+        }
+
     time = solar_month_context(
         req.effective_solar_year,
         req.solar_month_number,
@@ -425,6 +608,26 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     )
     year = time["effective_solar_year"]
     complete = year is not None and time["solar_month_number"] is not None
+    has_window = req.window_start is not None or req.window_end is not None
+    if (
+        complete
+        and has_window
+        and not _half_open_overlaps_window(
+            time.get("valid_from"),
+            time.get("valid_until"),
+            req.window_start,
+            req.window_end,
+        )
+    ):
+        return {
+            "status": "complete",
+            "time_context": time,
+            "palaces": {},
+            "periods": [],
+            "window_matched": False,
+            "missing_inputs": [],
+        }
+
     result: MonthlyStarsResult = {
         "status": "complete" if complete else "partial",
         "time_context": time,
@@ -443,31 +646,18 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     }
     if complete:
         assert year is not None
-        branch = _BRANCHES[(year - 4) % 12]
-        group = next(
-            g for g in _monthly_bundle()["year_groups"] if branch in g["branches"]
-        )
         month = time["solar_month_number"]
-        center = wrap9(group["first_month_center"] - month + 1)
+        branch, group, center, palaces = _monthly_month_payload(year, month)
         result["year_branch"] = branch
         result["year_group"] = {
             "branches": list(group["branches"]),
             "first_month_center": group["first_month_center"],
         }
         result["center_star_number"] = center
-        result["palaces"] = {
-            direction: {
-                "direction": direction,
-                "palace_number": palace_number,
-                "trigram": trigram,
-                "monthly_star_number": number,
-                "monthly_star": star,
-            }
-            for direction, palace_number, trigram, number, star in _fly_palace_steps(
-                center
-            )
-        }
+        result["palaces"] = palaces
         result["flight_path"] = list(raw_rule_data("flight_path"))
+        if has_window:
+            result["window_matched"] = True
     if req.query_at is not None and req.include_daily_hourly:
         result["daily_stars"] = daily_stars(req.query_at, req.timezone_name)
         result["hourly_stars"] = hourly_stars(req.query_at, req.timezone_name)
@@ -481,7 +671,9 @@ def build_palace_overlay(
     natal_layer = layers.get("xuankong_natal")
     natal_chart = natal_layer.get("chart") if isinstance(natal_layer, Mapping) else None
     natal_palaces = (
-        natal_chart.get("palaces") if isinstance(natal_chart, Mapping) else None
+        natal_chart.get("palaces")
+        if isinstance(natal_chart, Mapping) and bool(natal_chart)
+        else None
     )
     annual_layer = layers.get("annual_stars")
     annual_palaces = (

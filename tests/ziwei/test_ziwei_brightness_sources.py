@@ -136,7 +136,7 @@ def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
     )["ziwei_horoscope"]
     assert _remove_brightness(default_timing) == _remove_brightness(selected_timing)
     assert selected_timing["ruleset"]["brightness_table"] == source
-    for scope in selected_timing["scopes"]:
+    for scope in selected_timing["scopes"].values():
         for link in scope["mutagen_natal_links"]:
             expected_b = stars[link["star"]]["brightness"]
             if expected_b is None:

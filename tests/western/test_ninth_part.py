@@ -14,7 +14,6 @@ from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.astro.chart import build_core_chart_payload
 from fatebridge.core.classical_western import ninth_part
 from fatebridge.core.ephemeris_runtime import swe
-from fatebridge.services.astrology import calculate_core_chart_analysis
 
 _NATAL = dict(
     birth_year=2000,

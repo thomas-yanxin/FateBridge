@@ -17,6 +17,14 @@
     "chara.timeline"
   ],
   "evidence_views": {
+    "birth_time_sensitivity": {
+      "fields": [
+        "vimshottari.seed",
+        "vimshottari.birth_time_sensitivity",
+        "summary"
+      ],
+      "purpose": "展开月宿交界与出生时间敏感度摘要"
+    },
     "stage": {
       "fields": [
         "analysis_context",
@@ -31,6 +39,17 @@
         "summary"
       ],
       "purpose": "当前大运/子运阶段与出生剩余运"
+    },
+    "subdivisions": {
+      "fields": [
+        "analysis_context",
+        "vimshottari.current_major",
+        "vimshottari.current_sub",
+        "vimshottari.subdivisions",
+        "summary"
+      ],
+      "purpose": "展开 3–6 层递归运主链与同层九星分期",
+      "when": "dasha_depth >= 3"
     },
     "timeline": {
       "fields": [
@@ -317,6 +336,32 @@
         ],
         "title": "Node Mode",
         "type": "string"
+      },
+      "window_end": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window End"
+      },
+      "window_start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window Start"
       },
       "year_basis": {
         "default": "julian_365_25",

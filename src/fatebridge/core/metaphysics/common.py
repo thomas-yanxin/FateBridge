@@ -69,6 +69,31 @@ GUI_REN_SEQUENCE = [
     "天后",
 ]
 
+BRANCH_ZH_TO_SLUG: dict[str, str] = {
+    "子": "zi",
+    "丑": "chou",
+    "寅": "yin",
+    "卯": "mao",
+    "辰": "chen",
+    "巳": "si",
+    "午": "wu",
+    "未": "wei",
+    "申": "shen",
+    "酉": "you",
+    "戌": "xu",
+    "亥": "hai",
+}
+BRANCH_SLUG_TO_ZH: dict[str, str] = {v: k for k, v in BRANCH_ZH_TO_SLUG.items()}
+
+ELEMENT_ZH_TO_SLUG: dict[str, str] = {
+    "木": "wood",
+    "火": "fire",
+    "土": "earth",
+    "金": "metal",
+    "水": "water",
+}
+ELEMENT_SLUG_TO_ZH: dict[str, str] = {v: k for k, v in ELEMENT_ZH_TO_SLUG.items()}
+
 
 @dataclass(frozen=True)
 class MetaphysicsSeed:

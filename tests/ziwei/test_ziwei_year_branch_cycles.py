@@ -76,7 +76,7 @@ def test_annual_cycle_and_flowing_basis_match_three_surfaces(
     assert annual["anchor_basis"] == "target_lunar_year_branch"
     assert annual["year_branch"] == "未"
     assert len(annual["jiangqian"]["positions"]) == 12
-    year = next(s for s in timing[0]["scopes"] if s["scope"] == "流年")
+    year = timing[0]["scopes"]["yearly"]
     assert year["flowing_star_basis"] == {
         "stem": "丁",
         "branch": "未",

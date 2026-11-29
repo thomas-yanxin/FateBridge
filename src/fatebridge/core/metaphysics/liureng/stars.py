@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 from fatebridge.core.metaphysics.common import (
+    BRANCH_SLUG_TO_ZH,
+    BRANCH_ZH_TO_SLUG,
     GUI_REN_SEQUENCE,
     liuqin_against_day,
 )
@@ -169,7 +171,7 @@ def build_life_stages(day_stem: str, sky_by_earth: dict[str, str]) -> dict[str, 
         "linguan_branch": by_stage["临官"],
         "tomb_branch": by_stage["墓"],
         "tai_branch": by_stage["胎"],
-        "stage_by_branch": cycle,
+        "stage_by_branch": {BRANCH_ZH_TO_SLUG[b]: s for b, s in cycle.items()},
         "placements": placements,
     }
 
@@ -195,8 +197,8 @@ def build_auxiliary_stars(
         raise ValueError("德禄马需要完整且不重复的天将对应")
     if (
         len(lessons) != 4
-        or [l.get("index") for l in lessons] != [1, 2, 3, 4]
-        or any(l.get("upper_branch") not in branches for l in lessons)
+        or [lesson.get("index") for lesson in lessons] != [1, 2, 3, 4]
+        or any(lesson.get("upper_branch") not in branches for lesson in lessons)
     ):
         raise ValueError("德禄马需要四课上神")
     if len(transmissions) != 3 or any(t not in branches for t in transmissions):
@@ -243,9 +245,13 @@ def build_auxiliary_stars(
                 "ganzhi": f"{dun[branch]}{branch}" if branch in dun else None,
                 "xun_kong": branch not in dun,
                 "seated_kong": earth not in dun,
-                "day_stem_life_stage": stages["stage_by_branch"][branch],
+                "day_stem_life_stage": stages["stage_by_branch"][
+                    BRANCH_ZH_TO_SLUG[branch]
+                ],
                 "lesson_indices": [
-                    l["index"] for l in lessons if l["upper_branch"] == branch
+                    lesson["index"]
+                    for lesson in lessons
+                    if lesson["upper_branch"] == branch
                 ],
                 "transmission_positions": [
                     label
@@ -510,8 +516,8 @@ def god_yin_spirits(
         month_branch=month_branch,
         is_diurnal=is_diurnal,
         guiren_profile=guiren_profile,
-        sky_by_earth=dict(sky_by_earth),
-        god_by_sky=dict(god_by_sky),
+        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
+        god_by_sky={BRANCH_ZH_TO_SLUG[k]: v for k, v in god_by_sky.items()},
         lesson_uppers=list(lesson_uppers),
         transmission_branches=list(transmission_branches),
         year_fate_uppers=dict(upper_roles),
@@ -530,11 +536,15 @@ def add_year_fate_membership(board: dict[str, Any], year_fate: dict[str, Any]) -
             "month_branch",
             "is_diurnal",
             "guiren_profile",
-            "sky_by_earth",
-            "god_by_sky",
             "lesson_uppers",
             "transmission_branches",
         )
+    }
+    inputs["sky_by_earth"] = {
+        BRANCH_SLUG_TO_ZH[k]: v for k, v in previous["sky_by_earth"].items()
+    }
+    inputs["god_by_sky"] = {
+        BRANCH_SLUG_TO_ZH[k]: v for k, v in previous["god_by_sky"].items()
     }
     inputs["year_fate_uppers"] = {
         role: year_fate[role]["sky_branch"] for role in ("natal", "annual")
@@ -726,10 +736,10 @@ def branch_relations(
     house = STEM_HOUSES[day_ganzhi[0]]
     lower = [house, sky_by_earth[house], day_ganzhi[1], sky_by_earth[day_ganzhi[1]]]
     if len(lessons) != 4 or any(
-        l.get("index") != i
-        or l.get("lower_branch") != b
-        or l.get("upper_branch") != sky_by_earth[b]
-        for i, (l, b) in enumerate(zip(lessons, lower), 1)
+        lesson.get("index") != i
+        or lesson.get("lower_branch") != b
+        or lesson.get("upper_branch") != sky_by_earth[b]
+        for i, (lesson, b) in enumerate(zip(lessons, lower), 1)
     ):
         raise ValueError("六壬支位关系四课与日干寄宫及天地盘不一致")
     if len(transmissions) != 3 or any(v not in branches for v in transmissions):
@@ -773,8 +783,8 @@ def branch_relations(
             transmissions[b],
         )
     targets = [
-        (f"lesson.{i}", f"第{i}课上神", l["upper_branch"])
-        for i, l in enumerate(lessons, 1)
+        (f"lesson.{i}", f"第{i}课上神", lesson["upper_branch"])
+        for i, lesson in enumerate(lessons, 1)
     ] + [
         (f"transmission.{p}", label, b)
         for p, label, b in zip(
@@ -795,12 +805,14 @@ def branch_relations(
         day_ganzhi=day_ganzhi,
         calendar_branches=calendar_branches,
         month_general_branch=month_general_branch,
-        sky_by_earth=dict(sky_by_earth),
+        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
         lesson_branches=[
             dict(
-                index=i, lower_branch=l["lower_branch"], upper_branch=l["upper_branch"]
+                index=i,
+                lower_branch=lesson["lower_branch"],
+                upper_branch=lesson["upper_branch"],
             )
-            for i, l in enumerate(lessons, 1)
+            for i, lesson in enumerate(lessons, 1)
         ],
         transmission_branches=dict(zip(("initial", "middle", "final"), transmissions)),
         rows=rows,
@@ -877,7 +889,7 @@ def day_placement_patterns(
         day_stem_house=house,
         day_stem_element=stem_phase,
         day_branch_element=branch_phase,
-        sky_by_earth=dict(sky_by_earth),
+        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
         placements=placements,
         element_relations=relations,
         matched_ids=[r["id"] for r in result["evaluations"] if r["matched"] is True],
@@ -939,7 +951,7 @@ def cross_harmony(day_ganzhi: str, sky_by_earth: dict[str, str]) -> dict[str, An
         day_branch=branch,
         stem_upper=stem_upper,
         branch_upper=branch_upper,
-        sky_by_earth=dict(sky_by_earth),
+        sky_by_earth={BRANCH_ZH_TO_SLUG[k]: v for k, v in sky_by_earth.items()},
         cross_pairs=pairs,
         distinct_anchors=distinct,
         both_cross_pairs=both,

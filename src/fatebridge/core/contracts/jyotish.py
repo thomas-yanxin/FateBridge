@@ -429,8 +429,16 @@ class DashaPeriod(PartialOutput):
     duration_years: float | None = None
 
 
+class Pratyantardasha(DashaPeriod):
+    antardasha_lord: str | None = None
+
+
+class Antardasha(DashaPeriod):
+    pratyantardashas: list[Pratyantardasha] | None = None
+
+
 class Mahadasha(DashaPeriod):
-    antardashas: list[DashaPeriod] | None = None
+    antardashas: list[Antardasha] | None = None
 
 
 class DashaLevel(DashaPeriod):
@@ -512,6 +520,8 @@ class Vimshottari(PartialOutput):
     subdivisions: DashaSubdivisions | None = None
     timeline: list[Mahadasha] | None = None
     timeline_scope: Object | None = None
+    window_start: str | None = None
+    window_end: str | None = None
     birth_time_sensitivity: Object | None = None
     natal_ruler_context: list[Object] | None = None
     rule_ids: list[str] | None = None

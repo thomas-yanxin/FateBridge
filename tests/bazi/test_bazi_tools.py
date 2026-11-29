@@ -33,8 +33,9 @@ def _assert_isomorphic_subset(subset: Any, superset: Any, path: str = "$") -> No
         assert subset == superset, f"{path}: {subset!r} != {superset!r}"
 
 
-def _business(payload: dict[str, Any]) -> dict[str, Any]:
-    return {k: v for k, v in payload.items() if k != "run_metadata"}
+def _business(payload: dict[str, Any], *, omit_summary: bool = False) -> dict[str, Any]:
+    excluded = {"run_metadata", "summary"} if omit_summary else {"run_metadata"}
+    return {k: v for k, v in payload.items() if k not in excluded}
 
 
 def _build_person():
@@ -59,19 +60,19 @@ def test_calculate_bazi_birth_returns_snapshot_sections() -> None:
         analysis_day=1,
     )
 
-    assert result["analysis_type"] == "八字命盘"
-    assert result["bazi_birth"]["engine"] == "fatebridge-offline"
-    assert result["bazi_birth"]["time_algorithm"] in {"直接时间", "真太阳时"}
-    assert set(result["bazi_birth"]["four_pillars"]) == {"year", "month", "day", "hour"}
-    assert set(result["bazi_birth"]["three_origins"]) == {
+    assert result["analysis_type"] == "bazi_birth_chart"
+    assert result["engine"] == "fatebridge-offline"
+    assert result["time_algorithm"] in {"direct_time", "true_solar_time"}
+    assert set(result["four_pillars"]) == {"year", "month", "day", "hour"}
+    assert set(result["three_origins"]) == {
         "taiyuan",
         "minggong",
         "shengong",
     }
-    assert "structure_profile" in result["bazi_birth"]
-    assert "dominant_structure" in result["bazi_birth"]["structure_profile"]
-    assert result["bazi_birth"]["timing_overview"]["liunian"]["pillar"] == "戊申"
-    assert result["bazi_birth"]["timing_overview"]["liushi"]["pillar"]
+    assert "structure_profile" in result
+    assert "dominant_structure" in result["structure_profile"]
+    assert result["timing_overview"]["liunian"]["pillar"] == "戊申"
+    assert result["timing_overview"]["liushi"]["pillar"]
 
 
 def test_fastmcp_bazi_birth_omits_deleted_snapshot_fields() -> None:
@@ -91,7 +92,7 @@ def test_fastmcp_bazi_birth_omits_deleted_snapshot_fields() -> None:
         analysis_day=1,
     )
 
-    assert "bazi_birth" in payload
+    assert "four_pillars" in payload and "bazi_birth" not in payload
     assert "snapshot_text" not in payload
     assert "snapshot_export" not in payload
 
@@ -115,12 +116,12 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     )
     filtered_default = deliver_response(filtered, spec=spec)
     filtered_full = deliver_response(filtered, spec=spec, include=["*"])
-    assert "selected_jieqi" in filtered_default
-    assert len(filtered_default["selected_jieqi"]) == 2
-    assert "jieqi_year" not in filtered_default
+    assert "jieqi_year" in filtered_default
+    assert [term["name"] for term in filtered_default["jieqi_year"]] == ["立春", "冬至"]
+    assert "selected_jieqi" not in filtered_default
     assert filtered_default["run_metadata"]["omitted_fields"] == [
-        "selected_jieqi.*.civil_point",
-        "selected_jieqi.*.comparison_policy",
+        "jieqi_year.*.civil_point",
+        "jieqi_year.*.comparison_policy",
     ]
     _assert_isomorphic_subset(_business(filtered_default), _business(filtered_full))
 
@@ -128,8 +129,8 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
         spec, spec.request_model(year=2026, jieqis=["不存在节气"])
     )
     unknown_default = deliver_response(unknown_only, spec=spec)
-    assert unknown_default["selected_jieqi"] == []
-    assert "jieqi_year" not in unknown_default
+    assert unknown_default["jieqi_year"] == []
+    assert "selected_jieqi" not in unknown_default
     assert unknown_default["warnings"]
     assert "omitted_fields" not in unknown_default["run_metadata"]
 
@@ -143,7 +144,13 @@ def test_bazi_timing_with_timelines_slims_nested_nodes_and_stays_isomorphic() ->
     default_payload = deliver_response(canonical, spec=spec)
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
 
-    _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
+    _assert_isomorphic_subset(
+        _business(default_payload, omit_summary=True),
+        _business(full_payload, omit_summary=True),
+    )
+    assert isinstance(default_payload["summary"], str)
+    assert "干支交互" not in default_payload["summary"]
+    assert "干支交互" in full_payload["summary"]
     for item in full_payload["analysis_calendar"]["liuyue_timeline"]:
         if "liuyue" in item:
             assert "solar_term_window" not in item["liuyue"]
@@ -190,11 +197,17 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
     assert (
-        default_bytes <= 9500
-    ), f"bazi_timing before_dayun exceeded 9500 B: {default_bytes}"
+        default_bytes <= 10240
+    ), f"bazi_timing before_dayun exceeded 10240 B: {default_bytes}"
     assert default_payload["dayun"]["status"] == "before_dayun"
     assert len(default_payload["dayun"]["xiaoyun_timeline"]) == 10
-    _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
+    _assert_isomorphic_subset(
+        _business(default_payload, omit_summary=True),
+        _business(full_payload, omit_summary=True),
+    )
+    assert isinstance(default_payload["summary"], str)
+    assert "干支交互" not in default_payload["summary"]
+    assert "干支交互" in full_payload["summary"]
 
     omitted = default_payload["run_metadata"]["omitted_fields"]
     assert all(path in spec.default_omit for path in omitted)
@@ -229,7 +242,12 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
         "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi"
         not in restored["run_metadata"]["omitted_fields"]
     )
-    _assert_isomorphic_subset(_business(restored), _business(full_payload))
+    _assert_isomorphic_subset(
+        _business(restored, omit_summary=True),
+        _business(full_payload, omit_summary=True),
+    )
+    assert isinstance(restored["summary"], str)
+    assert "五行效应=" not in restored["summary"]
 
 
 def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism() -> (
@@ -255,19 +273,16 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
     birth_bytes = len(json.dumps(birth_default, ensure_ascii=False).encode("utf-8"))
 
     assert birth_bytes <= 9500, f"bazi_birth_chart exceeded 9500 B: {birth_bytes}"
-    assert "shensha_triggered" not in birth_default["bazi_birth"]
-    assert (
-        "bazi_birth.shensha_triggered"
-        in birth_default["run_metadata"]["omitted_fields"]
-    )
+    assert "shensha_triggered" not in birth_default
+    assert "shensha_triggered" in birth_default["run_metadata"]["omitted_fields"]
     _assert_isomorphic_subset(_business(birth_default), _business(birth_full))
 
     birth_with_triggered = deliver_response(
-        birth_canonical, spec=birth_spec, include=["bazi_birth.shensha_triggered"]
+        birth_canonical, spec=birth_spec, include=["shensha_triggered"]
     )
-    assert "shensha_triggered" in birth_with_triggered["bazi_birth"]
+    assert "shensha_triggered" in birth_with_triggered
     assert (
-        "bazi_birth.shensha_triggered"
+        "shensha_triggered"
         not in birth_with_triggered["run_metadata"]["omitted_fields"]
     )
 

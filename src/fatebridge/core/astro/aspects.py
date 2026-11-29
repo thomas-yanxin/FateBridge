@@ -30,10 +30,10 @@ def _checked_orb(orb: float) -> Fraction:
 
 
 def _get_dynamic_orb(
-    planet_a_id: str, planet_b_id: str, aspect_name: str, default_orb: float = 6.0
+    source_id: str, target_id: str, aspect_name: str, default_orb: float = 6.0
 ) -> float:
-    orb_a = DEFAULT_PLANET_ORBS.get(planet_a_id, default_orb)
-    orb_b = DEFAULT_PLANET_ORBS.get(planet_b_id, default_orb)
+    orb_a = DEFAULT_PLANET_ORBS.get(source_id, default_orb)
+    orb_b = DEFAULT_PLANET_ORBS.get(target_id, default_orb)
     base_orb = (orb_a + orb_b) / 2.0
 
     if aspect_name in {"sextile", "square"}:
@@ -57,15 +57,15 @@ def _build_aspects(
                 first["longitude"],
                 second["longitude"],
                 orb=orb,
-                planet_a_id=first["id"],
-                planet_b_id=second["id"],
+                source_id=first["id"],
+                target_id=second["id"],
                 include_minor_aspects=include_minor_aspects,
             )
             if matched is None:
                 continue
             fact = {
-                "planet_a": first["id"],
-                "planet_b": second["id"],
+                "source": first["id"],
+                "target": second["id"],
                 "aspect": matched[0],
                 "orb": float(matched[1]),
             }
@@ -79,7 +79,7 @@ def _build_aspects(
                     }
                 )
             ranked.append((matched[1], fact))
-    ranked.sort(key=lambda row: (row[0], row[1]["planet_a"], row[1]["planet_b"]))
+    ranked.sort(key=lambda row: (row[0], row[1]["source"], row[1]["target"]))
     return [fact for _, fact in ranked]
 
 
@@ -87,8 +87,8 @@ def _match_cross_aspect_fraction(
     longitude_a: Angle,
     longitude_b: Angle,
     orb: float = 4.0,
-    planet_a_id: str | None = None,
-    planet_b_id: str | None = None,
+    source_id: str | None = None,
+    target_id: str | None = None,
     *,
     include_minor_aspects: bool = False,
 ) -> AspectMatch | None:
@@ -103,9 +103,9 @@ def _match_cross_aspect_fraction(
             dynamic_max_orb = min(orb, 2.0)
         else:
             dynamic_max_orb = orb
-            if planet_a_id and planet_b_id:
+            if source_id and target_id:
                 dynamic_max_orb = _get_dynamic_orb(
-                    planet_a_id, planet_b_id, aspect_name, default_orb=orb
+                    source_id, target_id, aspect_name, default_orb=orb
                 )
 
         if current_orb <= Fraction(dynamic_max_orb) and (
@@ -142,8 +142,8 @@ def _build_directional_relative_aspects(
                 source_planet["longitude"],
                 target_planet["longitude"],
                 orb=orb,
-                planet_a_id=source_planet["id"],
-                planet_b_id=target_planet["id"],
+                source_id=source_planet["id"],
+                target_id=target_planet["id"],
             )
             if matched is None:
                 continue
@@ -151,9 +151,9 @@ def _build_directional_relative_aspects(
                 (
                     matched[1],
                     {
-                        "id": target_planet["id"],
+                        "target": target_planet["id"],
                         "aspect": matched[0],
-                        "delta": float(matched[1]),
+                        "orb": float(matched[1]),
                     },
                 )
             )
@@ -167,7 +167,7 @@ def _build_directional_relative_aspects(
                 "objects": [
                     row
                     for _, row in sorted(
-                        matches, key=lambda item: (item[0], item[1]["id"])
+                        matches, key=lambda item: (item[0], item[1]["target"])
                     )
                 ],
             }
@@ -188,7 +188,7 @@ def _flatten_directional_relative_aspects(
         if not source_id:
             continue
         for target in item.get("objects", []):
-            target_id = target.get("id")
+            target_id = target.get("target")
             if not target_id:
                 continue
             flattened.append(
@@ -196,7 +196,7 @@ def _flatten_directional_relative_aspects(
                     source_key: source_id,
                     target_key: target_id,
                     "aspect": target["aspect"],
-                    "orb": target["delta"],
+                    "orb": target["orb"],
                 }
             )
     return flattened
@@ -219,8 +219,8 @@ def _relative_midpoint_catalog_fraction(
                     (
                         midpoint_longitude,
                         {
-                            "idA": first["id"],
-                            "idB": second["id"],
+                            "id_a": first["id"],
+                            "id_b": second["id"],
                             "longitude": longitude_float(midpoint_longitude),
                             "antipodal_inputs": len(candidates) == 2,
                         },
@@ -255,7 +255,7 @@ def _build_directional_relative_midpoints(
                     {
                         "midpoint": midpoint,
                         "aspect": matched[0],
-                        "delta": float(matched[1]),
+                        "orb": float(matched[1]),
                     },
                 )
             )
@@ -267,8 +267,8 @@ def _build_directional_relative_midpoints(
                     hits,
                     key=lambda item: (
                         item[0],
-                        item[1]["midpoint"]["idA"],
-                        item[1]["midpoint"]["idB"],
+                        item[1]["midpoint"]["id_a"],
+                        item[1]["midpoint"]["id_b"],
                     ),
                 )
             ]
@@ -285,6 +285,7 @@ def _build_directional_relative_antiscia(
 ) -> list[dict[str, Any]]:
     limit = _checked_orb(orb)
     matched_items: list[tuple[Fraction, dict[str, Any]]] = []
+    aspect_name = "contra_antiscia" if contra else "antiscia"
 
     for source_planet in source_planets:
         if source_planet["id"] not in TRADITIONAL_PLANET_IDS:
@@ -304,9 +305,10 @@ def _build_directional_relative_antiscia(
                 (
                     difference,
                     {
-                        "idA": source_planet["id"],
-                        "idB": target_planet["id"],
-                        "delta": float(difference),
+                        "source": source_planet["id"],
+                        "target": target_planet["id"],
+                        "aspect": aspect_name,
+                        "orb": float(difference),
                     },
                 )
             )
@@ -315,7 +317,7 @@ def _build_directional_relative_antiscia(
         row
         for _, row in sorted(
             matched_items,
-            key=lambda item: (item[0], item[1]["idA"], item[1]["idB"]),
+            key=lambda item: (item[0], item[1]["source"], item[1]["target"]),
         )
     ]
 

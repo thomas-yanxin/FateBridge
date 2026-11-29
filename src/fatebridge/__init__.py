@@ -72,9 +72,20 @@ def discover(
 
 def tools(family: str | None = None) -> list[ServiceResult]:
     """Return tool summary records, optionally filtered by family."""
-    tool_rows = discover(family=family)["tools"]
-    assert isinstance(tool_rows, list)
-    return [row for row in tool_rows if isinstance(row, dict)]
+    manifest = discover(family=family)
+    if "tools" in manifest:
+        tool_rows = manifest["tools"]
+        assert isinstance(tool_rows, list)
+        return [row for row in tool_rows if isinstance(row, dict)]
+    catalog = manifest.get("catalog")
+    if isinstance(catalog, dict):
+        return [
+            {"tool": name, "family": fam, "summary": summary}
+            for fam, items in catalog.items()
+            if isinstance(items, dict)
+            for name, summary in items.items()
+        ]
+    return []
 
 
 def run(

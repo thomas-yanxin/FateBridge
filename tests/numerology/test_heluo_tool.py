@@ -70,8 +70,8 @@ def test_heluo_oracle_1984_sovereign_and_nayin_fortune() -> None:
         birth_year=1984,
         month_zhi="寅",
     )
-    assert (c["tianNum"], c["tianGua"]) == (3, "震")
-    assert (c["diNum"], c["diGua"]) == (2, "坤")
+    assert (c["tian_num"], c["tian_gua"]) == (3, "震")
+    assert (c["di_num"], c["di_gua"]) == (2, "坤")
     assert (c["xian"]["name"], c["xian"]["yuan"]) == ("雷地豫", 1)
     assert (c["hou"]["name"], c["hou"]["yuan"]) == ("震為雷", 4)
     assert len(TWELVE_SOVEREIGN_HEXAGRAMS) == 12
@@ -117,3 +117,92 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
     assert annual["year_label"] == 2025
     assert annual["gregorian_bounds"]["gregorian_year"] == 2025
     assert annual["nayin_fortune"]["target_ganzhi"] == annual["ganzhi"]
+
+
+def test_heluo_window_filter_views_empty_selected_and_source_collections() -> None:
+    import re
+
+    from fatebridge.application.execution import run_tool
+    from fatebridge.services.knowledge import calculate_knowledge_read
+    from fatebridge.services.tool_catalog import CATALOG
+
+    spec = next(s for s in CATALOG if s.name == "heluo")
+    args = {
+        "date": "1984-02-14",
+        "time": "04:00:00",
+        "timezone": "+08:00",
+        "gender": "male",
+        "use_true_solar_time": False,
+    }
+    default_out = run_tool(spec, args).payload
+    assert default_out["heluo_timing"]["selected_annual"] == {}
+    assert default_out["heluo_timing"]["selected_month"] == {}
+    assert default_out["heluo_timing"]["selected_day"] == {}
+
+    full_timeline = run_tool(spec, args, include=["annual_timeline"]).payload[
+        "heluo_timing"
+    ]["annual_rows"]
+    windowed = run_tool(
+        spec,
+        {**args, "window_start": "2020-01-01", "window_end": "2030-12-31"},
+        include=["annual_timeline", "yuantang", "body_relations", "najia"],
+    ).payload
+    years = [row["year_label"] for row in windowed["heluo_timing"]["annual_rows"]]
+    expected_years = [
+        row["year_label"] for row in full_timeline if 2020 <= row["year_label"] <= 2030
+    ]
+    assert years == expected_years
+    assert len(years) < len(full_timeline)
+    assert all(2020 <= y <= 2030 for y in years)
+    assert "yang_ling" in windowed["chart"]
+    assert "yuan_tang" in windowed["judge"]
+    assert "de_ti" in windowed["judge"]
+    assert "de_sheng" in windowed["judge"]
+
+    snake_re = re.compile(r"^[a-z][a-z0-9_]*$")
+    for domain, key in (
+        ("heluo", "heluoTiaowen"),
+        ("heluo", "body_structure"),
+        ("canping", "canpingTiaowen"),
+    ):
+        rec = calculate_knowledge_read(
+            domain=domain, category="source_collections", key=key
+        )["reference_details"]["record"]
+
+        def _check(obj: object) -> None:
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    assert isinstance(k, str) and snake_re.match(k), (key, k)
+                    _check(v)
+            elif isinstance(obj, list):
+                for item in obj[:5]:
+                    _check(item)
+
+        _check(rec)
+
+
+def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:
+    """Verify period yang/yin line parity uses pre-flip period['yang'] so 9/6-year spans align."""
+    from fatebridge.application.execution import run_tool
+    from fatebridge.services.tool_catalog import CATALOG
+
+    spec = next(s for s in CATALOG if s.name == "heluo")
+    args = {
+        "date": "1990-06-15",
+        "time": "10:30:00",
+        "timezone": "Asia/Shanghai",
+        "gender": "male",
+        "use_true_solar_time": False,
+    }
+    full = run_tool(spec, args, include=["*"]).payload
+    total_years = sum(p["years"] for p in full["dayun"]["all"])
+    annual_rows = full["heluo_timing"]["annual_rows"]
+    year_labels = [row["year_label"] for row in annual_rows]
+    assert len(annual_rows) == total_years
+    assert len(set(year_labels)) == total_years
+    assert year_labels == list(
+        range(full["chart"]["cycle_year"], full["chart"]["cycle_year"] + total_years)
+    )
+
+    res_2026 = run_tool(spec, {**args, "analysis_year": 2026}).payload
+    assert res_2026["heluo_timing"]["selected_annual"]["year_label"] == 2026

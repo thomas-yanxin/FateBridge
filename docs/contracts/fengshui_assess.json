@@ -35,6 +35,43 @@
     "layout_analysis.element_relationships"
   ],
   "evidence_views": {
+    "annual_stars_details": {
+      "fields": [
+        "status",
+        "layers.annual_stars"
+      ],
+      "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻"
+    },
+    "bazhai_details": {
+      "fields": [
+        "status",
+        "layers.bazhai"
+      ],
+      "purpose": "八宅宅盘八方星宫、住户命卦盘及摆位明细"
+    },
+    "jinsuo_details": {
+      "fields": [
+        "status",
+        "layers.jinsuo"
+      ],
+      "purpose": "金锁玉关二十四山偏好表与逐项特征判定"
+    },
+    "layout_details": {
+      "fields": [
+        "status",
+        "layout_analysis",
+        "conflicts"
+      ],
+      "purpose": "布局调整候选方位、五行生克关系与吉凶分歧"
+    },
+    "monthly_stars_details": {
+      "fields": [
+        "status",
+        "layers.monthly_stars"
+      ],
+      "purpose": "流月、日、时九宫紫白盘面与交节时刻详情",
+      "when": "传入 query_at 或 monthly 且 methods 包含 monthly_stars 时"
+    },
     "natal_candidates": {
       "fields": [
         "status",
@@ -46,6 +83,16 @@
       ],
       "purpose": "玄空宅盘候选星盘与定运朝向依据",
       "when": "传入 built_year 且 methods 包含 xuankong_natal 时"
+    },
+    "natal_interpretation": {
+      "fields": [
+        "status",
+        "layers.xuankong_natal.status",
+        "layers.xuankong_natal.interpretation",
+        "layers.xuankong_natal.missing_inputs"
+      ],
+      "purpose": "玄空有限解释与各候选九宫当令",
+      "when": "传入 xuankong.interpretation 且 methods 包含 xuankong_natal 时"
     },
     "natal_patterns": {
       "fields": [
@@ -104,30 +151,30 @@
           },
           "mountain": {
             "enum": [
-              "子",
-              "癸",
-              "丑",
-              "艮",
-              "寅",
-              "甲",
-              "卯",
-              "乙",
-              "辰",
-              "巽",
-              "巳",
-              "丙",
-              "午",
-              "丁",
-              "未",
-              "坤",
-              "申",
-              "庚",
-              "酉",
-              "辛",
-              "戌",
-              "乾",
-              "亥",
-              "壬"
+              "zi",
+              "gui",
+              "chou",
+              "gen",
+              "yin",
+              "jia",
+              "mao",
+              "yi",
+              "chen",
+              "xun",
+              "si",
+              "bing",
+              "wu",
+              "ding",
+              "wei",
+              "kun",
+              "shen",
+              "geng",
+              "you",
+              "xin",
+              "xu",
+              "qian",
+              "hai",
+              "ren"
             ],
             "title": "Mountain",
             "type": "string"
@@ -336,30 +383,30 @@
             "anyOf": [
               {
                 "enum": [
-                  "子",
-                  "癸",
-                  "丑",
-                  "艮",
-                  "寅",
-                  "甲",
-                  "卯",
-                  "乙",
-                  "辰",
-                  "巽",
-                  "巳",
-                  "丙",
-                  "午",
-                  "丁",
-                  "未",
-                  "坤",
-                  "申",
-                  "庚",
-                  "酉",
-                  "辛",
-                  "戌",
-                  "乾",
-                  "亥",
-                  "壬"
+                  "zi",
+                  "gui",
+                  "chou",
+                  "gen",
+                  "yin",
+                  "jia",
+                  "mao",
+                  "yi",
+                  "chen",
+                  "xun",
+                  "si",
+                  "bing",
+                  "wu",
+                  "ding",
+                  "wei",
+                  "kun",
+                  "shen",
+                  "geng",
+                  "you",
+                  "xin",
+                  "xu",
+                  "qian",
+                  "hai",
+                  "ren"
                 ],
                 "type": "string"
               },
@@ -560,30 +607,30 @@
             "anyOf": [
               {
                 "enum": [
-                  "子",
-                  "癸",
-                  "丑",
-                  "艮",
-                  "寅",
-                  "甲",
-                  "卯",
-                  "乙",
-                  "辰",
-                  "巽",
-                  "巳",
-                  "丙",
-                  "午",
-                  "丁",
-                  "未",
-                  "坤",
-                  "申",
-                  "庚",
-                  "酉",
-                  "辛",
-                  "戌",
-                  "乾",
-                  "亥",
-                  "壬"
+                  "zi",
+                  "gui",
+                  "chou",
+                  "gen",
+                  "yin",
+                  "jia",
+                  "mao",
+                  "yi",
+                  "chen",
+                  "xun",
+                  "si",
+                  "bing",
+                  "wu",
+                  "ding",
+                  "wei",
+                  "kun",
+                  "shen",
+                  "geng",
+                  "you",
+                  "xin",
+                  "xu",
+                  "qian",
+                  "hai",
+                  "ren"
                 ],
                 "type": "string"
               },
@@ -632,14 +679,14 @@
             "anyOf": [
               {
                 "enum": [
-                  "坎",
-                  "艮",
-                  "震",
-                  "巽",
-                  "离",
-                  "坤",
-                  "兑",
-                  "乾"
+                  "kan",
+                  "gen",
+                  "zhen",
+                  "xun",
+                  "li",
+                  "kun",
+                  "dui",
+                  "qian"
                 ],
                 "type": "string"
               },
@@ -901,6 +948,32 @@
             "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
             "title": "Timezone Name",
             "type": "string"
+          },
+          "window_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+            "title": "Window End"
+          },
+          "window_start": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+            "title": "Window Start"
           }
         },
         "title": "MonthlyRequest",
@@ -953,23 +1026,15 @@
             "title": "Birth Year"
           },
           "gender": {
-            "anyOf": [
-              {
-                "enum": [
-                  "male",
-                  "female",
-                  "男",
-                  "女"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "default": "unknown",
+            "description": "传统男女起算法（male/female/unknown）；unknown 时标为 partial 并返回两个候选",
+            "enum": [
+              "male",
+              "female",
+              "unknown"
             ],
-            "default": null,
-            "description": "传统男女起算法（male/female 或 男/女）；未知时返回两个候选",
-            "title": "Gender"
+            "title": "Gender",
+            "type": "string"
           },
           "ruleset_id": {
             "const": "bazhai_sitting_v1",

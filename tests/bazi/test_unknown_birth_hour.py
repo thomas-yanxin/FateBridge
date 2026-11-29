@@ -92,8 +92,8 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
         ),
         spec=specs["bazi_birth_chart"],
     )
-    assert birth_chart["bazi_birth"]["four_pillars"]["hour"] is None
-    assert set(birth_chart["bazi_birth"]["three_origins"]) == {"taiyuan"}
+    assert birth_chart["four_pillars"]["hour"] is None
+    assert set(birth_chart["three_origins"]) == {"taiyuan"}
     assert birth_chart["coverage"]["mode"] == "three_pillars_hour_unknown"
     assert len(json.dumps(birth_chart, ensure_ascii=False)) <= 10240
 

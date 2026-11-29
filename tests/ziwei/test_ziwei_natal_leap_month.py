@@ -87,7 +87,7 @@ def test_explicit_policies_change_only_the_placement_month_input(
             for p in chart["palaces"]
             if any(star["name"] == "左辅" for star in p["stars_detail"])
         )
-        assert zuofu["ganzhi"][1] == "辰巳午未申酉戌亥子丑寅卯"[month - 1]
+        assert zuofu["palace_branch"] == "辰巳午未申酉戌亥子丑寅卯"[month - 1]
     for chart, month in zip(charts, month_ordinals):
         same_month_chart = charts[month_ordinals.index(month)]
         assert chart["palaces"] == same_month_chart["palaces"]
@@ -154,6 +154,6 @@ def test_target_liuyue_respects_selected_leap_month_policy(
             analysis_hour=12,
         )["ziwei_horoscope"]
         assert timing["ruleset"]["target_leap_month_rule"] == policy
-        lunar_month = next(s for s in timing["scopes"] if s["scope"] == "流月")
+        lunar_month = timing["scopes"]["monthly"]
         assert lunar_month["stem"] == expected_stem
         assert timing["nominal_age"] == 3

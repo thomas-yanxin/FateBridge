@@ -4,19 +4,30 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import time
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any, cast
 
 import pytest
 from fastmcp import Client
+from pydantic import ValidationError
 
 import fatebridge.mcp_server as mcp
-from fatebridge.application.examples import example_input
+from fatebridge.application.description import describe_brief_spec
+from fatebridge.application.examples import evidence_views, example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.cli import run
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.core.fengshui.bazhai import minggua
+from fatebridge.core.fengshui.models import (
+    AnnualRequest,
+    MingguaRequest,
+    MonthlyRequest,
+)
+from fatebridge.core.fengshui.zibai import annual_stars, monthly_stars
 from fatebridge.core.schema_cache import model_schema
 from fatebridge.services.tool_catalog import CATALOG
 from tests.fixtures.fengshui import payload
@@ -61,6 +72,8 @@ def _assert_isomorphic_subset(subset: object, full: object, *, path: str = "") -
     if isinstance(subset, dict) and isinstance(full, dict):
         for key, value in subset.items():
             if path == "run_metadata" and key == "omitted_fields":
+                continue
+            if path == "" and key == "summary":
                 continue
             assert key in full, f"unexpected key {path}.{key} absent from full output"
             _assert_isomorphic_subset(
@@ -458,3 +471,361 @@ def test_latency_and_payload_and_schema_budgets() -> None:
         if spec.name in STANDALONE_TOOLS:
             full_kb = len(json.dumps(full_out, ensure_ascii=False).encode()) / 1024
             assert full_kb < 20.0, f"{spec.name} full {full_kb:.1f}KB"
+
+
+_SNAKE_KEY_RE = re.compile(r"^[a-z][a-z0-9_]*$")
+_ELEMENT_KEYS = frozenset(
+    {
+        "element",
+        "from_element",
+        "to_element",
+        "palace_element",
+        "star_element",
+        "mountain_element",
+        "facing_element",
+        "same_element",
+        "generating_element",
+        "draining_element",
+        "controlling_element",
+        "controlled_element",
+    }
+)
+_EN_ELEMENTS = frozenset({"wood", "fire", "earth", "metal", "water"})
+
+
+def _walk_non_snake_keys(obj: object, path: str = "$") -> list[tuple[str, str]]:
+    bad: list[tuple[str, str]] = []
+    if isinstance(obj, Mapping):
+        for raw_key, value in obj.items():
+            key = str(raw_key)
+            if not _SNAKE_KEY_RE.match(key):
+                bad.append((path, key))
+            bad.extend(_walk_non_snake_keys(value, f"{path}.{key}"))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            bad.extend(_walk_non_snake_keys(item, f"{path}[{idx}]"))
+    return bad
+
+
+def _walk_bad_elements(obj: object, path: str = "$") -> list[tuple[str, object]]:
+    bad: list[tuple[str, object]] = []
+    if isinstance(obj, Mapping):
+        for key, value in obj.items():
+            child_path = f"{path}.{key}"
+            if key in _ELEMENT_KEYS and value not in _EN_ELEMENTS:
+                bad.append((child_path, value))
+            bad.extend(_walk_bad_elements(value, child_path))
+    elif isinstance(obj, list):
+        for idx, item in enumerate(obj):
+            bad.extend(_walk_bad_elements(item, f"{path}[{idx}]"))
+    return bad
+
+
+def test_minggua_gender_defaults_to_unknown_and_rejects_chinese() -> None:
+    req = MingguaRequest(birth_year=1990)
+    assert req.gender == "unknown"
+    res = minggua(req)
+    assert res["status"] == "partial"
+    assert res["missing_inputs"] == ["occupants.occupant.gender"]
+    assert [c["gender"] for c in res["candidates"]] == ["male", "female"]
+
+    for bad_gender in ("男", "女"):
+        with pytest.raises(ValidationError):
+            MingguaRequest.model_validate({"birth_year": 1990, "gender": bad_gender})
+
+
+def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None:
+    # Single-point match
+    matched = annual_stars(
+        AnnualRequest(
+            effective_year=2026,
+            window_start="2026-01-01",
+            window_end="2028-12-31",
+        )
+    )
+    assert matched["window_matched"] is True
+    assert matched["effective_year"] == 2026
+    assert matched["palaces"]
+
+    # Single-point mismatch
+    unmatched = annual_stars(
+        AnnualRequest(
+            effective_year=2024,
+            window_start="2026-01-01",
+            window_end="2028-12-31",
+        )
+    )
+    assert unmatched["window_matched"] is False
+    assert unmatched["palaces"] == {}
+    assert unmatched["periods"] == []
+
+    # Half-open end exclusion: 2025 Lichun year ends at 2026 Lichun (~2026-02-04T04:01+08:00),
+    # so starting at 2026-02-05 excludes 2025.
+    excluded = annual_stars(
+        AnnualRequest(
+            effective_year=2025,
+            window_start="2026-02-05",
+            window_end="2028-12-31",
+        )
+    )
+    assert excluded["window_matched"] is False
+
+    # Annual range scan without effective_year
+    annual_scan = annual_stars(
+        AnnualRequest(window_start="2026-03-01", window_end="2028-12-31")
+    )
+    assert annual_scan["palaces"] == {}
+    periods = annual_scan["periods"]
+    assert [p["effective_year"] for p in periods] == [2026, 2027, 2028]
+    assert all(p["start"] and p["end"] and p["palaces"] for p in periods)
+
+    # Monthly range scan without query_at / effective_solar_year
+    monthly_scan = monthly_stars(
+        MonthlyRequest(window_start="2026-02-10", window_end="2026-04-20")
+    )
+    assert monthly_scan["palaces"] == {}
+    m_periods = monthly_scan["periods"]
+    assert [
+        (p["effective_solar_year"], p["solar_month_number"]) for p in m_periods
+    ] == [
+        (2026, 1),
+        (2026, 2),
+        (2026, 3),
+    ]
+    assert all(p["start"] and p["end"] and p["palaces"] for p in m_periods)
+
+    # Monthly single-point mismatch
+    m_unmatched = monthly_stars(
+        MonthlyRequest(
+            effective_solar_year=2026,
+            solar_month_number=1,
+            window_start="2026-06-01",
+            window_end="2026-08-01",
+        )
+    )
+    assert m_unmatched["window_matched"] is False
+    assert m_unmatched["palaces"] == {}
+    assert m_unmatched["periods"] == []
+
+    # Validation guards: single-sided bound, inverted window, bad syntax, over-span
+    for bad in (
+        {"window_start": "2026-01-01"},
+        {"window_start": "2028-01-01", "window_end": "2026-01-01"},
+        {"window_start": "not-a-date", "window_end": "2026-12-31"},
+        {"window_start": "2000-01-01", "window_end": "2060-12-31"},
+    ):
+        with pytest.raises(ValidationError):
+            AnnualRequest.model_validate(bad)
+    for bad in (
+        {"window_end": "2026-12-31"},
+        {"window_start": "2026-01-01", "window_end": "2030-12-31"},
+    ):
+        with pytest.raises(ValidationError):
+            MonthlyRequest.model_validate(bad)
+
+
+def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> None:
+    options = ExecutionOptions(as_of=AS_OF)
+    specs = {s.name: s for s in CATALOG if s.family == "fengshui"}
+    scenarios: list[tuple[str, dict[str, Any]]] = [
+        ("fengshui_directions", {}),
+        (
+            "fengshui_directions",
+            {
+                "geomagnetic_reference": {
+                    "latitude": 90.0,
+                    "longitude": 0.0,
+                    "decimal_year": 2026.0,
+                    "evidence": "pole",
+                }
+            },
+        ),
+        ("fengshui_minggua", {"birth_year": 1990}),
+        ("fengshui_bazhai", {"occupants": [{"birth_year": 1990}]}),
+        ("fengshui_jinsuo", {}),
+        (
+            "fengshui_annual_stars",
+            {"window_start": "2026-01-01", "window_end": "2027-12-31"},
+        ),
+        (
+            "fengshui_monthly_stars",
+            {"window_start": "2026-02-10", "window_end": "2026-04-20"},
+        ),
+        ("fengshui_xuankong_house_chart", {}),
+        (
+            "fengshui_assess",
+            {"house": {"facing_degrees": 180.0, "north_reference": "magnetic"}},
+        ),
+    ]
+    for spec in specs.values():
+        ex = example_input(spec)
+        if ex is not None:
+            scenarios.append((spec.name, ex))
+
+    for name, arg in scenarios:
+        spec = specs[name]
+        req = spec.request_model.model_validate(arg)
+        raw = execute_with_receipt(spec, req, options=options)
+        for out in (
+            deliver_response(raw, spec=spec),
+            deliver_response(raw, spec=spec, include=["*"]),
+        ):
+            assert not _walk_non_snake_keys(out), (
+                name,
+                arg,
+                _walk_non_snake_keys(out)[:5],
+            )
+            assert not _walk_bad_elements(out), (name, arg, _walk_bad_elements(out)[:5])
+
+    # Specific structured dict/list non-null checks
+    dir_empty = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_directions"],
+            specs["fengshui_directions"].request_model.model_validate({}),
+            options=options,
+        ),
+        spec=specs["fengshui_directions"],
+    )
+    assert dir_empty["layers"]["directions"]["bearing"] == {}
+
+    dir_geo = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_directions"],
+            specs["fengshui_directions"].request_model.model_validate(
+                {
+                    "geomagnetic_reference": {
+                        "latitude": 90.0,
+                        "longitude": 0.0,
+                        "decimal_year": 2026.0,
+                        "evidence": "pole",
+                    }
+                }
+            ),
+            options=options,
+        ),
+        spec=specs["fengshui_directions"],
+    )
+    assert (
+        dir_geo["layers"]["directions"]["geomagnetic_reference"]["conversion"][
+            "candidate"
+        ]
+        == {}
+    )
+
+    bz_empty = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_bazhai"],
+            specs["fengshui_bazhai"].request_model.model_validate({}),
+            options=options,
+        ),
+        spec=specs["fengshui_bazhai"],
+    )
+    assert bz_empty["layers"]["bazhai"]["house"] == {}
+
+    xk_empty = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_xuankong_house_chart"],
+            specs["fengshui_xuankong_house_chart"].request_model.model_validate({}),
+            options=options,
+        ),
+        spec=specs["fengshui_xuankong_house_chart"],
+    )
+    assert xk_empty["layers"]["xuankong_natal"]["period_context"] == {}
+    assert xk_empty["layers"]["xuankong_natal"]["chart"] == {}
+
+    xk_full = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_xuankong_house_chart"],
+            specs["fengshui_xuankong_house_chart"].request_model.model_validate(
+                payload("xuankong_natal")
+            ),
+            options=options,
+        ),
+        spec=specs["fengshui_xuankong_house_chart"],
+        include=["*"],
+    )
+    qixing = xk_full["layers"]["xuankong_natal"]["chart"]["structure"][
+        "classical_patterns"
+    ]["qixing_dajie"]
+    assert qixing["li_gong_dajie"]["matched_group"] == []
+    assert qixing["kan_gong_dajie"]["matched_group"] == []
+
+    assess_full = deliver_response(
+        execute_with_receipt(
+            specs["fengshui_assess"],
+            specs["fengshui_assess"].request_model.model_validate(payload("assess")),
+            options=options,
+        ),
+        spec=specs["fengshui_assess"],
+        include=["*"],
+    )
+    for finding in assess_full["layout_analysis"]["placement_findings"]:
+        if finding.get("subject_kind") == "house":
+            assert "gender" not in finding
+    for opt in assess_full["layout_analysis"]["adjustment_options"]:
+        for scope in opt["scopes"]:
+            if scope.get("subject_kind") == "house":
+                assert "gender" not in scope
+
+
+def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
+    options = ExecutionOptions(as_of=AS_OF)
+    for spec in [s for s in CATALOG if s.family == "fengshui"]:
+        ex = example_input(spec)
+        assert ex is not None
+        req = spec.request_model.model_validate(ex)
+        raw = execute_with_receipt(spec, req, options=options)
+        views = evidence_views(spec) or {}
+        if spec.default_omit:
+            assert views, f"{spec.name} has default_omit but no evidence_views"
+            brief = describe_brief_spec(spec)
+            assert "evidence_views" in brief
+            for vname, vcard in brief["evidence_views"].items():
+                if vname != "_more_views":
+                    assert isinstance(vcard, dict) and vcard.get("purpose")
+        for vname, vcard in views.items():
+            assert vcard.get("purpose"), f"{spec.name}.{vname} missing purpose"
+            if "when" in vcard:
+                continue
+            inc = deliver_response(raw, spec=spec, include=[vname])
+            fld = deliver_response(raw, spec=spec, fields=list(vcard["fields"]))
+            _assert_isomorphic_subset(
+                inc, deliver_response(raw, spec=spec, include=["*"])
+            )
+            _assert_isomorphic_subset(
+                fld, deliver_response(raw, spec=spec, include=["*"])
+            )
+
+    assess_spec = next(s for s in CATALOG if s.name == "fengshui_assess")
+    assess_req = assess_spec.request_model.model_validate(payload("assess"))
+    assess_raw = execute_with_receipt(assess_spec, assess_req, options=options)
+
+    proj_bazhai = cast(
+        dict[str, Any],
+        deliver_response(
+            assess_raw, spec=assess_spec, fields=["summary", "layers.bazhai"]
+        ),
+    )
+    assert proj_bazhai["summary"] == "bazhai: complete"
+    for omitted_layer in ("jinsuo", "annual_stars", "layout"):
+        assert omitted_layer not in proj_bazhai["summary"]
+
+    proj_status = cast(
+        dict[str, Any],
+        deliver_response(assess_raw, spec=assess_spec, fields=["status", "summary"]),
+    )
+    assert proj_status["summary"] == "status: complete"
+
+    annual_spec = next(s for s in CATALOG if s.name == "fengshui_annual_stars")
+    annual_scan_raw = execute_with_receipt(
+        annual_spec,
+        annual_spec.request_model.model_validate(
+            {"window_start": "2026-01-01", "window_end": "2028-12-31"}
+        ),
+        options=options,
+    )
+    annual_scan_out = cast(
+        dict[str, Any], deliver_response(annual_scan_raw, spec=annual_spec)
+    )
+    # 2025 Lichun solar year ends at 2026-02-04 Lichun, overlapping 2026-01-01.
+    assert "4 periods" in annual_scan_out["summary"]

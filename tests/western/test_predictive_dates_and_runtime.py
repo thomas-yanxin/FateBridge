@@ -14,7 +14,7 @@ from fatebridge.services.western_timing import calculate_western_timing_analysis
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.timezones import parse_timezone_name
 from tests.support.ephemeris_context import empty_ephemeris_path
-from tests.support.transports import SPECS, inputs, rest, surface_calls
+from tests.support.transports import SPECS, inputs
 
 
 def _birth_info():

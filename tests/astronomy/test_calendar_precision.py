@@ -88,8 +88,8 @@ def test_beijing_lichun_birth_and_metaphysics_paths_keep_civil_year_month() -> N
             date_text="2024-02-04",
             time_text="16:30",
             timezone_name="Asia/Shanghai",
-            gps_lat=39.9042,
-            gps_lon=116.4074,
+            lat=39.9042,
+            lon=116.4074,
             use_true_solar_time=True,
         ),
     ]
@@ -102,11 +102,9 @@ def test_beijing_lichun_birth_and_metaphysics_paths_keep_civil_year_month() -> N
     result = calculate_bazi_birth(
         person, analysis_year=2025, analysis_month=1, analysis_day=1
     )
-    assert result["bazi_birth"]["four_pillars"]["year"]["stem"] == "甲"
-    assert result["bazi_birth"]["four_pillars"]["month"]["stem"] == "丙"
-    assert (
-        result["bazi_birth"]["calendar_context"]["current_solar_term"]["name"] == "立春"
-    )
+    assert result["four_pillars"]["year"]["stem"] == "甲"
+    assert result["four_pillars"]["month"]["stem"] == "丙"
+    assert result["calendar_context"]["current_solar_term"]["name"] == "立春"
     nongli = calculate_nongli_time(
         date="2024-02-04",
         time="16:30",
@@ -137,7 +135,7 @@ def test_dayun_boundaries_use_civil_instant_after_solar_correction() -> None:
     expected = TimingAnalysis.calculate_dayun_start_details(moment, "男")
     result = calculate_dayun_analysis(person, analysis_age=12)
     assert result["dayun"]["start_age_precise"] == expected["start_age_precise"]
-    assert result["dayun"]["direction"] == "顺行"
+    assert result["dayun"]["direction"] == "forward"
 
 
 @pytest.mark.parametrize(
@@ -154,7 +152,7 @@ def test_normalization_and_calendar_share_offset_parser(value: str, hours) -> No
         person, analysis_year=2025, analysis_month=1, analysis_day=1
     )
     assert "error" not in result
-    assert result["bazi_birth"]["calendar_context"]["timezone"] == value
+    assert result["calendar_context"]["timezone"] == value
 
 
 @pytest.mark.parametrize(
@@ -209,7 +207,7 @@ def _civil_pillars(
         birth_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    four = calculate_bazi_birth(person)["bazi_birth"]["four_pillars"]
+    four = calculate_bazi_birth(person)["four_pillars"]
     return {key: value["stem"] + value["branch"] for key, value in four.items()}
 
 

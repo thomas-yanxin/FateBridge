@@ -120,7 +120,7 @@
           }
         ],
         "default": null,
-        "description": "Optional heavenly stem filter, e.g. 甲",
+        "description": "Optional heavenly stem filter (甲..癸 or jia..gui), e.g. 甲 or jia",
         "title": "Year Stem"
       }
     },

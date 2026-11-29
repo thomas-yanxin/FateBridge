@@ -36,7 +36,7 @@ class NatalPillarCandidate(TypedDict):
     last_event_probe_at: NotRequired[str]
 
 
-DayunDirection = Literal["顺行", "逆行"]
+DayunDirection = Literal["forward", "backward"]
 DayunStatus = Literal["active", "before_dayun", "beyond_calculation"]
 
 
@@ -165,7 +165,7 @@ def analyze_birth_time_range(
         )
         timeline = result["timing_context"]["timeline"]
         direction: DayunDirection = (
-            "顺行" if timeline["start_details"]["forward_direction"] else "逆行"
+            "forward" if timeline["start_details"]["forward_direction"] else "backward"
         )
         directions.add(direction)
         for period in timeline["periods"]:

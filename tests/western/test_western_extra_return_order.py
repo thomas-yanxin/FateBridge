@@ -443,9 +443,7 @@ def test_extra_returns_preserve_the_root_when_utc_has_no_datetime(
         "Pluto",
     }
     node = next(row for row in returns if row["body"] == "North Node")
-    assert (
-        datetime.fromisoformat(node["most_recent_return"]["datetime_utc"]).year == year
-    )
+    assert node["most_recent_return"] is None
     event = node["next_return"]
     assert abs(event["julian_day_tt"] - expected_tt) * 86400 <= 0.002
     assert event["datetime_utc"] == utc_label

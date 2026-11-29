@@ -101,8 +101,8 @@ def build_suzhan_result(
         "longitude": parsed_longitude,
         "szchart": normalized_szchart,
         "szshape": normalized_szshape,
-        "houseStartMode": normalized_house_start_mode,
-        "doubingSu28": include_su28,
+        "house_start_mode": normalized_house_start_mode,
+        "doubing_su28": include_su28,
         "house_system": resolved_house_system,
         "zodiac_type": normalized_zodiac_type,
         "leap_month_policy": leap_month_policy,
@@ -157,24 +157,24 @@ def build_suzhan_result(
             },
         }
         params = {
-            "calculationMode": (
+            "calculation_mode": (
                 "calendar_with_clock" if clock_known else "calendar_date_only"
             ),
-            "birthTimeKnown": clock_known,
-            "birthTimeImputed": False,
-            "coordinatesApplied": False,
-            "chartComputed": False,
-            "astronomyComputed": False,
-            "su28Method": layer_status,
-            "su28AstronomicalAccuracy": "not_computed",
+            "birth_time_known": clock_known,
+            "birth_time_imputed": False,
+            "coordinates_applied": False,
+            "chart_computed": False,
+            "astronomy_computed": False,
+            "su28_method": layer_status,
+            "su28_astronomical_accuracy": "not_computed",
         }
         return {
             "analysis_type": "宿占 / 宿盘",
             "analysis_context": input_normalized,
             "params": params,
-            "chart": None,
+            "chart": {},
             "sukuyo": evidence,
-            "astronomy": None,
+            "astronomy": {},
             "validation": validation,
             "summary": f"历日宿{evidence['day_mansion'] or '以候选为准'}。{reason}",
         }
@@ -185,8 +185,6 @@ def build_suzhan_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
-        gps_lat=None,
-        gps_lon=None,
         tradition=False,
         chart_variant=chart_variant,
         house_start_mode=normalized_house_start_mode,
@@ -197,14 +195,14 @@ def build_suzhan_result(
         extra_params={
             "szchart": normalized_szchart,
             "szshape": normalized_szshape,
-            "houseStartMode": normalized_house_start_mode,
-            "doubingSu28": include_su28,
+            "house_start_mode": normalized_house_start_mode,
+            "doubing_su28": include_su28,
             "house_system": resolved_house_system,
             "zodiac_type": normalized_zodiac_type,
         },
     )
     chart = response["chart"]
-    astronomy = None
+    astronomy: dict[str, Any] = {}
     if include_su28:
         birth, _, _ = build_local_astro_birth_info(
             date_text=date_text,
@@ -212,8 +210,6 @@ def build_suzhan_result(
             timezone_name=timezone_name,
             lat=parsed_latitude,
             lon=parsed_longitude,
-            gps_lat=None,
-            gps_lon=None,
         )
         astronomy = build_equatorial_mansions(birth)
         apply_equatorial_mansions(chart, astronomy)
@@ -236,8 +232,9 @@ def build_suzhan_result(
         target_year=target_year,
         urgent=urgent,
     )
-    response["params"]["su28Method"] = METHOD
-    response["params"]["su28AstronomicalAccuracy"] = (
+    params = dict(response["params"])
+    params["su28_method"] = METHOD
+    params["su28_astronomical_accuracy"] = (
         "declared_modern_anchor_model_not_classical_certified"
         if astronomy
         else "not_computed"
@@ -245,7 +242,7 @@ def build_suzhan_result(
     calculation_layers = {
         "calendar": response["sukuyo"]["calendar"]["status"],
         "chart": "computed",
-        "astronomy": "computed" if astronomy is not None else "not_computed",
+        "astronomy": "computed" if astronomy else "not_computed",
     }
     validation = {
         "calculation_layers": calculation_layers,
@@ -256,17 +253,14 @@ def build_suzhan_result(
             "full_marks_established": False,
             "limitations": [],
         }
-    if (
-        response["params"].get("houseGeometryStatus")
-        == "unavailable_selected_reference"
-    ):
+    if params.get("house_geometry_status") == "unavailable_selected_reference":
         calculation_layers.update(
             house_geometry="unavailable_selected_reference", planet_positions="computed"
         )
     return {
         "analysis_type": "宿占 / 宿盘",
         "analysis_context": input_normalized,
-        "params": response["params"],
+        "params": params,
         "chart": chart,
         "sukuyo": response["sukuyo"],
         "astronomy": astronomy,
@@ -279,8 +273,7 @@ def build_suzhan_result(
         )
         + (
             "所选参考宫位不可用，星体数据已保留。"
-            if response["params"].get("houseGeometryStatus")
-            == "unavailable_selected_reference"
+            if params.get("house_geometry_status") == "unavailable_selected_reference"
             else ""
         ),
     }

@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.data import get_nayin
 from fatebridge.utils.errors import NumerologySourceError
 
@@ -79,8 +79,8 @@ KINDS = {"male": "upper_male", "female": "middle_female", "luck": "lower_shared_
 class LegacyLuckStep(TypedDict):
     index: int
     branch: str
-    ageStart: int
-    ageEnd: int
+    age_start: int
+    age_end: int
 
 
 @lru_cache(maxsize=2)
@@ -439,9 +439,9 @@ def compute_number(day_branch: str, hour_branch: str, element: str) -> dict[str,
     return {
         "shun": forward_count,
         "ni": reverse_count,
-        "ziRound": zi_origin_count,
-        "numShun": base_number + forward_count * 100,
-        "numNi": base_number + reverse_count * 100,
+        "zi_round": zi_origin_count,
+        "num_shun": base_number + forward_count * 100,
+        "num_ni": base_number + reverse_count * 100,
     }
 
 
@@ -462,9 +462,9 @@ def _verses(
         )
 
     shun = lookup_record(
-        element, numbers["numShun"], kind, include_witnesses=not compact
+        element, numbers["num_shun"], kind, include_witnesses=not compact
     )
-    ni = lookup_record(element, numbers["numNi"], kind, include_witnesses=not compact)
+    ni = lookup_record(element, numbers["num_ni"], kind, include_witnesses=not compact)
 
     def selected_status(record: dict[str, Any]) -> str:
         state = record["selection"]["cell_status"]
@@ -480,20 +480,20 @@ def _verses(
 
     if compact:
         return {
-            "textShun": shun["text"],
-            "textNi": ni["text"],
-            "selectionShun": shun["selection"],
-            "selectionNi": ni["selection"],
+            "text_shun": shun["text"],
+            "text_ni": ni["text"],
+            "selection_shun": shun["selection"],
+            "selection_ni": ni["selection"],
         }
     return {
-        "numShun": numbers["numShun"],
-        "numNi": numbers["numNi"],
-        "textShun": shun["text"],
-        "textNi": ni["text"],
-        "statusShun": selected_status(shun),
-        "statusNi": selected_status(ni),
-        "selectionShun": shun["selection"],
-        "selectionNi": ni["selection"],
+        "num_shun": numbers["num_shun"],
+        "num_ni": numbers["num_ni"],
+        "text_shun": shun["text"],
+        "text_ni": ni["text"],
+        "status_shun": selected_status(shun),
+        "status_ni": selected_status(ni),
+        "selection_shun": shun["selection"],
+        "selection_ni": ni["selection"],
         "pair_resolution": pair_resolution(shun, ni, compact=compact),
     }
 
@@ -527,8 +527,8 @@ def dayun_sequence(
             {
                 "index": step_index,
                 "branch": branch,
-                "ageStart": start_age_years,
-                "ageEnd": start_age_years + 9,
+                "age_start": start_age_years,
+                "age_end": start_age_years + 9,
             }
         )
     return steps, ming_gong_branch
@@ -584,33 +584,31 @@ def calculate(
         taisui_branch = _branch_of(liunian_branch)
         annual_numbers = compute_number(taisui_branch, active_dayun_branch, element)
         liunian = {
-            "taisuiBranch": taisui_branch,
-            "dayunBranch": active_dayun_branch,
+            "taisui_branch": taisui_branch,
+            "dayun_branch": active_dayun_branch,
             **annual_numbers,
             "verses": _verses(element, annual_numbers, "luck", compact=compact_verses),
         }
 
     return {
         "method": method,
-        "gender": normalized_gender,
+        "gender": normalize_gender_en(normalized_gender),
         "element": element,
-        "partName": PART_NAMES.get(element, f"{element}部"),
-        "fourPillars": {
-            "yearGz": year_gz,
-            "monthBranch": month_branch,
-            "dayBranch": day_branch,
-            "hourBranch": hour_branch,
+        "part_name": PART_NAMES.get(element, f"{element}部"),
+        "four_pillars": {
+            "year_gz": year_gz,
+            "month_branch": month_branch,
+            "day_branch": day_branch,
+            "hour_branch": hour_branch,
         },
-        "dayPalaceBranch": dp_branch,
-        "mingGong": ming_gong_branch,
-        "kindMain": kind_main,
+        "day_palace_branch": dp_branch,
+        "ming_gong": ming_gong_branch,
+        "kind_main": kind_main,
         "benming": {**benming, "verses": benming_verses},
         "dayun": dayun,
         "liunian": liunian,
-        "qiyunAge": qiyun_age if include_luck else None,
-        "dayunPolicy": (
-            "legacy_minggong_unverified_v1" if include_luck else "not_computed"
-        ),
+        "qiyun_age": qiyun_age if include_luck else None,
+        "dayun_policy": ("minggong_forward_v1" if include_luck else "not_computed"),
     }
 
 
@@ -657,11 +655,11 @@ def liunian_series(
     birth_cycle_index = cycle.index(year_gz)
     count = max(9, (end_age - qiyun_age) // 10 + 1)
     sequence, _ = dayun_sequence(
-        result["dayPalaceBranch"], hour_branch, qiyun_age, count
+        result["day_palace_branch"], hour_branch, qiyun_age, count
     )
     dayun: list[dict[str, Any]] = []
     for step in sequence:
-        info = compute_number(result["dayPalaceBranch"], step["branch"], element)
+        info = compute_number(result["day_palace_branch"], step["branch"], element)
         dayun.append(
             {**step, **info, "verses": _verses(element, info, "luck", compact=True)}
         )
@@ -681,7 +679,7 @@ def liunian_series(
             "age": age,
             "year": year,
             "ganzhi": ganzhi,
-            "taisuiBranch": taisui,
+            "taisui_branch": taisui,
         }
         dy = dayun_at(age)
         if dy is None:
@@ -691,18 +689,18 @@ def liunian_series(
         row.update(
             {
                 "status": "active",
-                "dayunBranch": dy["branch"],
-                "numShun": info["numShun"],
-                "numNi": info["numNi"],
+                "dayun_branch": dy["branch"],
+                "num_shun": info["num_shun"],
+                "num_ni": info["num_ni"],
             }
         )
         rows.append(row)
     return {
         "element": element,
-        "partName": result["partName"],
+        "part_name": result["part_name"],
         "dayun": dayun,
         "rows": rows,
-        "qiyunAge": qiyun_age,
+        "qiyun_age": qiyun_age,
         "birth_pillar_year": birth_year,
         "year_boundary": (
             "provided_year_labels_only"
@@ -718,12 +716,7 @@ def canping_evidence(calculation: dict[str, Any]) -> dict[str, Any]:
     timing = calculation.get("timing")
     selected = timing.get("selected") if timing else None
     selected_texts: list[dict[str, Any]] = []
-    if (
-        timing
-        and timing["profile_id"] != "legacy_minggong_v1"
-        and selected
-        and selected.get("status") == "active"
-    ):
+    if timing and selected and selected.get("status") == "active":
         selected_texts.append(
             {
                 "phase": "liunian_segment",

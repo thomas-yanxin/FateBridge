@@ -23,6 +23,15 @@
     "liuren.meta.diurnal_evidence"
   ],
   "evidence_views": {
+    "annual_timeline": {
+      "fields": [
+        "four_pillars",
+        "runyear.annual_timeline",
+        "runyear.age_calendar",
+        "runyear.rule_id"
+      ],
+      "purpose": "按 window_start / window_end 过滤的逐年行年时间轴（含公历起止日、农历年、虚岁与落盘上神）。"
+    },
     "branch_relations": {
       "fields": [
         "four_pillars",
@@ -330,7 +339,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Birth place (optional)",
         "title": "Birth Place"
       },
@@ -392,8 +401,8 @@
             "type": "null"
           }
         ],
-        "default": "未知",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。",
+        "default": "unknown",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Gender"
       },
       "guiren_profile": {
@@ -444,7 +453,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
         "title": "Name"
       },
@@ -463,6 +472,32 @@
         "description": "行年默认按钟表历时起算（false）；设 true 并给经度则改用真太阳时。",
         "title": "Use True Solar Time",
         "type": "boolean"
+      },
+      "window_end": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window End"
+      },
+      "window_start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window Start"
       }
     },
     "required": [

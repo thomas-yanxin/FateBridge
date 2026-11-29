@@ -41,6 +41,7 @@
         "returns.solar_return.calculation_basis.time_scale",
         "returns.solar_return.calculation_basis.future_leap_seconds_assumed_unchanged"
       ],
+      "purpose": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线",
       "when": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线"
     },
     "career": {
@@ -70,6 +71,7 @@
         "transits.current_transit.hits",
         "transits.current_transit.exact_hits"
       ],
+      "purpose": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。",
       "when": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。"
     },
     "short_term": {
@@ -83,6 +85,7 @@
         "transits.current_transit.exact_hits",
         "returns.lunar_return"
       ],
+      "purpose": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中",
       "when": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中"
     },
     "stage": {
@@ -93,6 +96,7 @@
         "time_lords.firdaria.current_major",
         "time_lords.firdaria.current_sub"
       ],
+      "purpose": "人生阶段，读法达主运／分运及真实起止；窄查法达可直接用 firdaria",
       "when": "人生阶段，读法达主运／分运及真实起止；窄查法达可直接用 firdaria"
     }
   },
@@ -346,7 +350,7 @@
             "type": "null"
           }
         ],
-        "default": null,
+        "default": "unknown",
         "description": "性别（可选，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
         "title": "Gender"
       },
@@ -404,7 +408,7 @@
             "type": "null"
           }
         ],
-        "default": "未提供",
+        "default": null,
         "description": "Name (optional)",
         "title": "Name"
       },
@@ -581,6 +585,32 @@
         "default": null,
         "description": "Optional subset of western timing techniques to compute; when omitted, computes all techniques.",
         "title": "Techniques"
+      },
+      "window_end": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window End"
+      },
+      "window_start": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "title": "Window Start"
       },
       "zodiac_type": {
         "default": "Tropic",

@@ -158,7 +158,7 @@ async def _probe_stdio(env: dict[str, str]) -> StdioProbeResult:
                     assert isinstance(catalog, dict)
                     summary_text = json.dumps(catalog, ensure_ascii=False)
                     names = {tool.name for tool in tools}
-                    if not catalog.get("tools"):
+                    if not (catalog.get("tools") or catalog.get("catalog")):
                         raise RuntimeError("MCP discover_tools returned no tools")
                     expected = {"discover_tools", "run_calculation", "run_batch"}
                     if names != expected:

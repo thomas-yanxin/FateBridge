@@ -131,12 +131,9 @@ def test_historical_half_candidates_and_directed_relations_across_three_surfaces
         assert result["sukuyo"]["calendar"]["candidate_su27s"] == ["轸", "角"]
         assert result["sukuyo"]["calendar"]["natal_su27"] is None
     else:
-        assert (
-            result["pair"]
-            is result["person1_to_person2"]
-            is result["person2_to_person1"]
-            is None
-        )
+        assert result["pair"] is None
+        assert result["person1_to_person2"] == {}
+        assert result["person2_to_person1"] == {}
         rows = result["candidate_relation_analysis"]["rows"]
         assert len(rows) == 2 and all(not row["applied_to_primary"] for row in rows)
         assert [
@@ -269,8 +266,8 @@ def test_known_clock_without_coordinates_stays_calendar_only() -> None:
     result = build_suzhan_result(date="2025-01-28", time="16:00:00", timezone="UTC")
     require_clock_input_binding(result)
     assert result["sukuyo"]["calendar"]["calendar_date"] == "2025-01-29"
-    assert result["params"]["calculationMode"] == "calendar_with_clock"
-    assert result["chart"] is result["astronomy"] is None
+    assert result["params"]["calculation_mode"] == "calendar_with_clock"
+    assert result["chart"] == {} and result["astronomy"] == {}
     assert (
         result["validation"]["calculation_layers"]["chart"]
         == "not_computed_missing_coordinates"

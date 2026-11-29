@@ -31,9 +31,17 @@
     "horary_chart.radicality.reported_context",
     "horary_chart.moon.motion_basis",
     "horary_chart.perfection.event_history",
-    "horary_chart.perfection.lilly_conditions"
+    "horary_chart.perfection.lilly_conditions",
+    "horary_chart.backend_convention"
   ],
   "evidence_views": {
+    "backend_convention": {
+      "fields": [
+        "horary_chart.backend_convention",
+        "summary"
+      ],
+      "purpose": "查看极区/未定上升卜卦盘保留的原始制宫数值参考树"
+    },
     "calendar_input": {
       "fields": [
         "analysis_context",
@@ -45,6 +53,14 @@
         "horary_chart.calculation_basis.julian_day_ut1"
       ],
       "purpose": "核对显式儒略历／延伸格里历日期、转换后的本地钟时与实际TT/UT1；不推断地区改历、旧式年份或历史钟时，不把日期换算当原图复现。"
+    },
+    "chart_almuten": {
+      "fields": [
+        "horary_chart.chart_almuten",
+        "horary_chart.ephemeris_source_identity",
+        "summary"
+      ],
+      "purpose": "查看全盘三分主星积分 (Almuten Figuris) 与星历源标识"
     },
     "clock_input": {
       "fields": [
@@ -193,7 +209,8 @@
         "clock_conversion",
         "horary_chart.calculation_basis.julian_day_tt",
         "horary_chart.calculation_basis.julian_day_ut1"
-      ]
+      ],
+      "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
     },
     "reference_points": {
       "fields": [

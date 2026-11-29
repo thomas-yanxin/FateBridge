@@ -402,7 +402,6 @@ def compute_bhava_bala(
     """Compute Bhava Bala for all 12 Sripati houses (Adhipati + Dig + Drishti)."""
     chalit = bhava_chalit(longitudes, ascendant, midheaven)
     natures = _planet_natures(longitudes)
-    asc_sign = int(ascendant // 30)
     rows = []
     for h_info in chalit["bhavas"]:
         h_num = h_info["house"]

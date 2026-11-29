@@ -31,6 +31,68 @@ SCOPE = (
 )
 
 
+_ELEMENT_TO_EN = {
+    "金": "metal",
+    "木": "wood",
+    "水": "water",
+    "火": "fire",
+    "土": "earth",
+}
+
+
+def _normalize_source_collection_record(
+    key: str, record: dict[str, Any]
+) -> dict[str, Any]:
+    if key == "heluoTiaowen":
+        return {
+            "hexagrams": [
+                {
+                    "hexagram": gua_name,
+                    **{k: v for k, v in row.items() if k != "yao"},
+                    "yao": [
+                        {"line": int(pos), "text": text}
+                        for pos, text in row.get("yao", {}).items()
+                    ],
+                }
+                for gua_name, row in record.items()
+                if isinstance(row, dict)
+            ]
+        }
+    if key == "body_structure" and isinstance(
+        record.get("five_ming_symbol_readings"), dict
+    ):
+        normalized = deepcopy(record)
+        normalized["five_ming_symbol_readings"] = {
+            _ELEMENT_TO_EN.get(elem, elem): reading
+            for elem, reading in record["five_ming_symbol_readings"].items()
+        }
+        return normalized
+    if key == "canpingTiaowen":
+        normalized = deepcopy(record)
+        if isinstance(record.get("parts"), dict):
+            normalized["parts"] = {
+                _ELEMENT_TO_EN.get(elem, elem): [
+                    {
+                        "number": num_str,
+                        **(row if isinstance(row, dict) else {"value": row}),
+                    }
+                    for num_str, row in entries.items()
+                ]
+                for elem, entries in record["parts"].items()
+                if isinstance(entries, dict)
+            }
+        if isinstance(record.get("special"), dict):
+            normalized["special"] = [
+                {
+                    "number": num_str,
+                    **(row if isinstance(row, dict) else {"value": row}),
+                }
+                for num_str, row in record["special"].items()
+            ]
+        return normalized
+    return record
+
+
 def _heluo_reference_notes(record: dict[str, Any]) -> list[str]:
     """Carry the existing record's qualifications into summary-only reads."""
     status = record["text_provenance"]
@@ -266,7 +328,7 @@ def _categories(
                 ),
                 _category(
                     "schedule_profiles",
-                    ["bazi_appendix_v1", "bazi_continuous_v1", "legacy_minggong_v1"],
+                    ["bazi_appendix_v1", "bazi_continuous_v1"],
                     key_format="配运政策ID；仅返回参考角色，不生成交运日期",
                     keys_sample_limit=keys_sample_limit,
                 ),
@@ -339,7 +401,7 @@ def read_reference(
         if domain == "heluo" and re.fullmatch(r".+:[1-6]", key):
             matches.append("line_texts")
         if domain == "canping":
-            if key in {"bazi_appendix_v1", "bazi_continuous_v1", "legacy_minggong_v1"}:
+            if key in {"bazi_appendix_v1", "bazi_continuous_v1"}:
                 matches.append("schedule_profiles")
             elif not matches:
                 basis, _ = _source(domain, "schedule_basis")
@@ -382,7 +444,8 @@ def read_reference(
     tips = []
     citation = ""
     if category == "source_collections" and key in snapshots:
-        record, meta = snapshots[key]
+        raw_record, meta = snapshots[key]
+        record = _normalize_source_collection_record(key, raw_record)
         title = meta["source_title"] or f"{domain} · {key}（继承或具名来源对象）"
         tips = [
             "本条目录摘要；完整来源对象在reference_details.record。",
@@ -488,7 +551,7 @@ def read_reference(
                 ],
                 "sources": deepcopy(data["sources"]),
                 "actual_start_at": None,
-                "calendar_mapping_requires_personal_input": key != "legacy_minggong_v1",
+                "calendar_mapping_requires_personal_input": True,
                 "actual_calendar_mapping_evaluated": False,
                 "personal_applicability_assessed": False,
                 "scope": "所列是政策参考角色；没有个人输入，不返回个人实际日期或当前适用角色。",

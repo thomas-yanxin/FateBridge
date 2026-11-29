@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from fractions import Fraction
 from typing import Any
 
@@ -29,7 +28,6 @@ from fatebridge.core.astro.ephemeris import (
     _planet_set,
     fast_swe_call,
 )
-from fatebridge.core.astro.ephemeris_files import ephemeris_files_for_years
 from fatebridge.core.astro.geometry import (
     _ayanamsha,
     _nakshatra,
@@ -63,7 +61,6 @@ from fatebridge.core.astro.reference import (
     ASPECTS,
     BALANCE_BASIS,
     DEFAULT_PLANET_ORBS,
-    NODE_BODIES,
     RELATIVE_HOUSE_SYSTEM_SPECS,
 )
 from fatebridge.core.astro.reference_frames import analytic_ecliptic_frame
@@ -374,7 +371,7 @@ def _build_core_chart_payload(
         else all_aspect_evidence
     )
     all_aspects = [
-        {key: item[key] for key in ("planet_a", "planet_b", "aspect", "orb")}
+        {key: item[key] for key in ("source", "target", "aspect", "orb")}
         for item in all_aspect_evidence
     ]
     aspects = all_aspects[:max_aspects] if max_aspects is not None else all_aspects
@@ -467,7 +464,7 @@ def _build_core_chart_payload(
             "angle_method": layout["angle_method"],
             "sect_convention": "geocentric_solar_centre_true_altitude_ge_0",
             "aspect_policy": {
-                "planet_orbs": dict(DEFAULT_PLANET_ORBS),
+                "planet_orbs": {k.lower(): v for k, v in DEFAULT_PLANET_ORBS.items()},
                 "fallback_orb": 6.0,
                 "exact_angles": dict(ASPECTS),
                 "include_minor_aspects": include_minor_aspects,
@@ -559,12 +556,14 @@ def _build_core_chart_payload(
             "note_zh"
         )
         if projection_note:
-            result["summary"].append(projection_note)
+            result["summary"] = f"{result['summary']} {projection_note}"
     if layout.get("house_axis_convention") is not None:
         result["chart_profile"]["house_axis_convention"] = layout[
             "house_axis_convention"
         ]
-        result["summary"].append(layout["house_axis_convention"]["note_zh"])
+        result["summary"] = (
+            f"{result['summary']} {layout['house_axis_convention']['note_zh']}"
+        )
     if approximate_planets:
         assert batch.fallback is not None
         result["chart_profile"]["planetary_models"] = planetary_models
@@ -574,8 +573,8 @@ def _build_core_chart_payload(
             "accuracy_certified": False,
             "note_zh": "轨道近似天体：" + "、".join(approximate_planets) + "。",
         }
-        result["summary"].append(
-            "轨道近似天体：" + "、".join(approximate_planets) + "。"
+        result["summary"] = (
+            f"{result['summary']} 轨道近似天体：{'、'.join(approximate_planets)}。"
         )
     elif include_physical_source:
         result["chart_profile"]["planetary_models"] = planetary_models
@@ -626,7 +625,7 @@ def _build_core_chart_payload(
 
     if angle_definition is not None:
         result["chart_profile"]["angle_definition"] = angle_definition
-        result["summary"].append(angle_definition["note_zh"])
+        result["summary"] = f"{result['summary']} {angle_definition['note_zh']}"
 
     if include_context_geometry:
         result["context_geometry"] = build_context_geometry(
@@ -799,6 +798,8 @@ def build_midpoint_payload(
         coordinate_source = "approximate_raw_orbits"
     seven = seven_planet_view(raw_factors)
     midpoints, midpoint_aspects = seven["midpoints"], seven["midpoint_aspects"]
+    profile_info = midpoint_analysis.get("profile") or {}
+    factor_count = profile_info.get("factor_count", len(raw_factors))
     return {
         "chart_profile": {
             "chart_type": "germany",
@@ -820,4 +821,8 @@ def build_midpoint_payload(
         "midpoint_analysis": midpoint_analysis,
         "midpoints": midpoints,
         "midpoint_aspects": midpoint_aspects,
+        "summary": (
+            f"德国中点盘：{factor_count} 个因素，{len(midpoints)} 条七曜中点，"
+            f"{len(midpoint_aspects)} 条中点相位，计算状态 {midpoint_analysis['status']}。"
+        ),
     }

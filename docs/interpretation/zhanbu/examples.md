@@ -15,7 +15,7 @@ python3 -m fatebridge.cli qimen \
   --fields analysis_context qimen.ju_text qimen.dun_type qimen.zhifu qimen.zhishi qimen.palaces
 
 python3 -m fatebridge.cli combine_four_gua \
-  --taiyin 巽 --taiyang 坤 --shaoyang 震 --shaoyin 震 --fields summary
+  --taiyin xun --taiyang kun --shaoyang zhen --shaoyin zhen --fields summary
 
 python3 -m fatebridge.cli liuyao --question "这个项目试点有什么需要留意" \
   --date 2026-06-18 --time 15:00:00 --seed 20260618 \

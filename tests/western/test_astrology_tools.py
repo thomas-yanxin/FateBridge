@@ -68,7 +68,17 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
     assert india["vedic_chart"]["moon_nakshatra"]
 
     assert "interpretation" not in chart
-    assert "个星体与虚点" in chart["summary"][0]
+    assert isinstance(chart["summary"], str)
+    assert "个星体与虚点" in chart["summary"]
+    assert all(
+        set(item) >= {"source", "target", "aspect", "orb"}
+        and "planet_a" not in item
+        and "planet_b" not in item
+        for item in chart["aspects"]
+    )
+    by_id = {item["id"]: item for item in chart["planets"]}
+    for body_name in ("Uranus", "Neptune", "Pluto", "North Node"):
+        assert by_id[body_name]["dignity"] == {}
 
 
 def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
@@ -333,13 +343,14 @@ def test_relative_chart_returns_canonical_layers_and_metadata() -> None:
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="Composite",
+        relative_mode="composite",
         house_system=0,
         zodiac_type="Sidereal",
     )
 
     assert result["relationship_profile"]["chart_type"] == "relative"
-    assert result["relationship_profile"]["relative_mode_input"] == "Composite"
+    assert "relative_mode_input" not in result["relationship_profile"]
+    assert "relative_mode_resolution" not in result["relationship_profile"]
     assert result["relationship_profile"]["relative_mode_normalized"] == "composite"
     assert result["relationship_profile"]["relative_mode_label_zh"] == "组合盘"
     assert result["relationship_profile"]["primary_layer"] == "composite_chart"
@@ -385,19 +396,19 @@ def test_relative_derived_layers_inherit_runtime_precision_from_sources() -> Non
     composite_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
-        relative_mode="Composite",
+        relative_mode="composite",
         house_system=0,
     )
     timespace_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
     )
     marks_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
-        relative_mode="Marks",
+        relative_mode="marks",
         house_system=0,
     )
 
@@ -449,7 +460,7 @@ def test_relative_derived_layers_inherit_runtime_precision_from_sources() -> Non
     assert marks_result["chart"]["chart_profile"]["engine_backend"] == expected_backend
 
 
-def test_relative_chart_modern_lowercase_synastry_maps_to_influence_mode() -> None:
+def test_relative_chart_canonical_influence_mode() -> None:
     result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload={
@@ -461,12 +472,9 @@ def test_relative_chart_modern_lowercase_synastry_maps_to_influence_mode() -> No
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="synastry",
+        relative_mode="influence",
     )
 
-    assert (
-        result["relationship_profile"]["relative_mode_resolution"] == "fallback_alias"
-    )
     assert result["relationship_profile"]["relative_mode_normalized"] == "influence"
     assert result["relationship_profile"]["relative_mode_label_zh"] == "影响盘"
     assert result["relationship_profile"]["primary_layer"] == "influence_chart_pair"
@@ -488,8 +496,6 @@ def test_relative_chart_defaults_to_compare_mode_when_mode_omitted() -> None:
         },
     )
 
-    assert result["relationship_profile"]["relative_mode_input"] == 0
-    assert result["relationship_profile"]["relative_mode_resolution"] == "numeric"
     assert result["relationship_profile"]["relative_mode_normalized"] == "compare"
     assert result["relationship_profile"]["primary_layer"] == "directional_synastry"
 
@@ -506,7 +512,7 @@ def test_relative_compare_and_composite_modes_expose_different_primary_layers() 
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode=0,
+        relative_mode="compare",
     )
     composite_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
@@ -519,7 +525,7 @@ def test_relative_compare_and_composite_modes_expose_different_primary_layers() 
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode=1,
+        relative_mode="composite",
     )
 
     assert (
@@ -556,7 +562,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="Synastry",
+        relative_mode="influence",
         house_system=0,
     )
     timespace_result = calculate_relative_chart_analysis(
@@ -570,7 +576,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
     )
     marks_result = calculate_relative_chart_analysis(
@@ -584,7 +590,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="Marks",
+        relative_mode="marks",
         house_system=0,
     )
 
@@ -640,7 +646,7 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
     )
     equal_result = calculate_relative_chart_analysis(
@@ -654,7 +660,7 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=8,
     )
 
@@ -697,7 +703,7 @@ def test_relative_hsys_one_to_seven_are_available_offline() -> None:
                 "birth_hour": 8,
                 "birth_minute": 18,
             },
-            relative_mode="TimeSpace",
+            relative_mode="timespace",
             house_system=house_system,
         )
 
@@ -722,7 +728,7 @@ def test_relative_unsupported_hsys_returns_error_payload() -> None:
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=9,
     )
 
@@ -750,7 +756,7 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
         zodiac_type="Tropic",
     )
@@ -765,7 +771,7 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
         zodiac_type="Sidereal",
     )
@@ -804,7 +810,7 @@ def test_relative_unsupported_zodiacal_returns_error_payload() -> None:
             "birth_hour": 8,
             "birth_minute": 18,
         },
-        relative_mode="TimeSpace",
+        relative_mode="timespace",
         house_system=0,
         zodiac_type="Invalid",
     )
@@ -838,7 +844,7 @@ def test_relative_invalid_mode_returns_structured_validation_error() -> None:
     assert result["status_code"] == 400
     assert result["retryable"] is False
     assert "relative_mode" in result["error"]
-    assert "Composite" in result["error"]
+    assert "compare" in result["error"]
 
 
 def test_offline_angles_match_swisseph_across_charts() -> None:
@@ -980,11 +986,11 @@ def test_relative_requests_default_timezone_to_none_not_utc() -> None:
 @pytest.mark.parametrize(
     "mode, expected_calls",
     [
-        ("Comp", (0, 0, 0)),
-        ("Synastry", (0, 0, 0)),
-        ("Composite", (1, 0, 0)),
-        ("TimeSpace", (0, 1, 0)),
-        ("Marks", (0, 0, 2)),
+        ("compare", (0, 0, 0)),
+        ("influence", (0, 0, 0)),
+        ("composite", (1, 0, 0)),
+        ("timespace", (0, 1, 0)),
+        ("marks", (0, 0, 2)),
     ],
 )
 def test_relative_chart_computes_only_selected_single_chart(
@@ -1013,7 +1019,7 @@ def test_relative_chart_computes_only_selected_single_chart(
     assert "composite_chart" not in result
     assert not any(key.startswith(("inToOut", "outToIn")) for key in result)
     assert "relationship_mode" not in result["relationship_profile"]
-    if mode in {"Comp", "Synastry"}:
+    if mode in {"compare", "influence"}:
         assert result["chart"] == {}
     else:
         assert result["chart"]["planets"]
@@ -1028,8 +1034,8 @@ def test_balance_excludes_lunar_nodes() -> None:
         {"id": "North Node", "element": "Water", "modality": "Cardinal"},
         {"id": "South Node", "element": "Earth", "modality": "Fixed"},
     ]
-    assert _balance(planets, "element") == {"Fire": 1, "Air": 1}
-    assert _balance(planets, "modality") == {"Mutable": 2}
+    assert _balance(planets, "element") == {"fire": 1, "air": 1}
+    assert _balance(planets, "modality") == {"mutable": 2}
 
 
 @pytest.mark.parametrize(
@@ -1057,3 +1063,159 @@ def test_unknown_aspect_degree_falls_back_to_generic_label() -> None:
 
     assert primary_direction_aspect_meta(45) == ("45deg", "45°")
     assert primary_direction_aspect_meta(150) == ("150deg", "150°")
+
+
+def test_m4_1_contracts_aspects_dignity_post_prune_summary_and_alias_deletion() -> None:
+    from copy import deepcopy
+
+    from fatebridge.application.examples import example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
+    from fatebridge.services.tool_catalog import CATALOG
+
+    specs = {s.name: s for s in CATALOG}
+
+    # 1. Post-pruning summary truthfulness & canonical aspect/dignity on natal charts
+    for tool_name, omitted_terms, present_terms in (
+        ("astrology_chart", ("宫位",), ("星体与虚点", "相位")),
+        ("thirteen_sector_chart", ("宫位", "相位"), ("星体与虚点", "扇区")),
+        ("hellenistic_chart", (), ("星体与虚点", "宫位", "相位")),
+    ):
+        spec = specs[tool_name]
+        req = spec.request_model.model_validate(example_input(spec))
+        raw = execute_with_receipt(spec, req)
+        delivered = deliver_response(deepcopy(raw), spec=spec)
+        assert isinstance(delivered["summary"], str)
+        for term in omitted_terms:
+            assert term not in delivered["summary"], (tool_name, delivered["summary"])
+        for term in present_terms:
+            assert term in delivered["summary"], (tool_name, delivered["summary"])
+
+    # 2. Relationship chart canonical aspect/midpoint/antiscia schemas & truthful summary
+    rel_spec = specs["relationship_chart"]
+    rel_ex = example_input(rel_spec)
+    rel_req = rel_spec.request_model.model_validate(rel_ex)
+    rel_raw = execute_with_receipt(rel_spec, rel_req)
+    rel_default = deliver_response(deepcopy(rel_raw), spec=rel_spec)
+    assert isinstance(rel_default["summary"], str)
+    for omitted_claim in ("中点相位命中", "映点命中", "影响图盘"):
+        assert omitted_claim not in rel_default["summary"]
+    assert all(
+        set(item) == {"source", "target", "aspect", "orb"}
+        for item in rel_raw["synastry_aspects"]
+    )
+    assert all(
+        "id" in group
+        and all(set(obj) == {"target", "aspect", "orb"} for obj in group["objects"])
+        for group in rel_raw["in_to_out_aspects"]
+    )
+    first_mid = next(iter(rel_raw["in_to_out_midpoint"].values()))[0]
+    assert set(first_mid) == {"midpoint", "aspect", "orb"}
+    assert "id_a" in first_mid["midpoint"] and "idA" not in first_mid["midpoint"]
+    if rel_raw["in_to_out_antiscia"]:
+        assert set(rel_raw["in_to_out_antiscia"][0]) == {
+            "source",
+            "target",
+            "aspect",
+            "orb",
+        }
+
+    # 3. Deleted legacy aliases must be rejected cleanly
+    for bad_mode in ("Comp", "Composite", "Synastry", "TimeSpace", "Marks", 0, 1):
+        with pytest.raises(ValidationError):
+            AstroRelativeFlatRequest.model_validate(
+                {**rel_ex, "relative_mode": bad_mode}
+            )
+    for bad_focus in ("婚姻", "恋爱", "marry", "love", ""):
+        with pytest.raises(ValidationError):
+            AstroRelativeFlatRequest.model_validate(
+                {**rel_ex, "relationship_focus": bad_focus}
+            )
+
+
+def test_hellenistic_and_core_chart_summary_reflects_retained_layers_and_chart_type() -> (
+    None
+):
+    from copy import deepcopy
+
+    from fatebridge.application.examples import example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.services.tool_catalog import CATALOG
+
+    specs = {s.name: s for s in CATALOG}
+
+    for tool_name, expected_label in (
+        ("astrology_chart", "chart。"),
+        ("thirteen_sector_chart", "chart13。"),
+        ("hellenistic_chart", "hellen_chart。"),
+    ):
+        spec = specs[tool_name]
+        req = spec.request_model.model_validate(example_input(spec))
+        raw = execute_with_receipt(spec, req)
+        projected = deliver_response(deepcopy(raw), spec=spec, fields=["summary"])
+        assert projected["summary"] == expected_label
+
+    hellen_spec = specs["hellenistic_chart"]
+    hellen_req = hellen_spec.request_model.model_validate(example_input(hellen_spec))
+    hellen_raw = execute_with_receipt(hellen_spec, hellen_req)
+    hellen_default = deliver_response(deepcopy(hellen_raw), spec=hellen_spec)
+    assert "planets" not in hellen_default["classical"]
+    assert "含古典星体层" not in hellen_default["summary"]
+    assert "含古典昼夜与希腊签层" in hellen_default["summary"]
+
+    hellen_detail = deliver_response(
+        deepcopy(hellen_raw), spec=hellen_spec, include=["classical_detail"]
+    )
+    assert "planets" in hellen_detail["classical"]
+    assert "含古典星体层" in hellen_detail["summary"]
+
+
+def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> None:
+    from copy import deepcopy
+
+    from fatebridge.application.examples import example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.services.tool_catalog import CATALOG
+
+    specs = {s.name: s for s in CATALOG}
+    rel_spec = specs["relationship_chart"]
+    rel_ex = example_input(rel_spec)
+
+    for mode in ("composite", "timespace", "marks"):
+        req = rel_spec.request_model.model_validate({**rel_ex, "relative_mode": mode})
+        raw = execute_with_receipt(rel_spec, req)
+        default_res = deliver_response(deepcopy(raw), spec=rel_spec)
+        assert "aspects" not in default_res["chart"]
+        assert "houses" not in default_res["chart"]
+        assert "相位" not in default_res["chart"]["summary"]
+        assert "宫位" not in default_res["chart"]["summary"]
+        assert "条相位" not in default_res["summary"]
+        if mode == "marks":
+            for role_chart in default_res["marks_charts"].values():
+                assert "aspects" not in role_chart
+                assert "houses" not in role_chart
+                assert "相位" not in role_chart["summary"]
+
+        full_res = deliver_response(deepcopy(raw), spec=rel_spec, include=["*"])
+        assert full_res["chart"]["aspects"]
+        assert "条相位" in full_res["summary"]
+
+    inf_req = rel_spec.request_model.model_validate(
+        {**rel_ex, "relative_mode": "influence"}
+    )
+    inf_raw = execute_with_receipt(rel_spec, inf_req)
+    inf_full = deliver_response(deepcopy(inf_raw), spec=rel_spec, include=["*"])
+    for side in ("inner", "outer"):
+        assert "相位" not in inf_full[side]["summary"]
+        assert "星体数量" not in inf_full[side]["summary"]
+        assert "相位" not in inf_full[side]["chart"]["summary"]
+        assert "行星数量" not in inf_full[side]["chart"]["summary"]
+
+    inf_inner_only = deliver_response(
+        deepcopy(inf_raw), spec=rel_spec, fields=["summary", "inner"]
+    )
+    assert "双方影响图盘" not in inf_inner_only["summary"]
+    assert "内方影响图盘" in inf_inner_only["summary"]

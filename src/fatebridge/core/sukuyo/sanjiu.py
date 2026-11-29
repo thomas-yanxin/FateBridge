@@ -162,10 +162,10 @@ def personal_day_evidence(
     day_mansion: str | None,
     *,
     distance_rule: DistanceRule = "symmetric",
-) -> dict[str, Any] | None:
+) -> dict[str, Any]:
     """Compute compact natal-to-day Sanjiu relation when both mansions are known."""
     if not natal_mansion or not day_mansion:
-        return None
+        return {}
     rel = relation_between_su27(natal_mansion, day_mansion, distance_rule=distance_rule)
     return {"relation": rel}
 
@@ -243,7 +243,7 @@ def assess_ryohan(
         "matched_window": (
             {"start_day": window[0], "end_day": window[1]}
             if in_ryohan and window
-            else None
+            else {}
         ),
         "relation_inverted": relation_inverted,
         "effective_assessment": effective_assessment,
@@ -261,7 +261,7 @@ def _precedence(context: dict[str, Any]) -> dict[str, Any] | None:
         "short_month_assignment"
     )
     value = assignment.get("leap_short_month_precedence") if assignment else None
-    return dict(value) if value is not None else None
+    return dict(value) if value else None
 
 
 def _identity(context: dict[str, Any]) -> dict[str, Any] | None:

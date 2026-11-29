@@ -3,8 +3,6 @@
 import json
 import time
 
-import pytest
-
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.services.tool_catalog import CATALOG
 from fatebridge.services.ziwei import (
@@ -36,8 +34,8 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     assert zz_chart["chart_masters"]["body"]["star"] == "天机"
 
     # 阴男天伤/天使互换: 天伤在疾厄宫, 天使在仆役宫
-    by_name_def = {p["name"]: set(p["stars"]) for p in default_chart["palaces"]}
-    by_name_zz = {p["name"]: set(p["stars"]) for p in zz_chart["palaces"]}
+    by_name_def = {p["palace_name"]: set(p["stars"]) for p in default_chart["palaces"]}
+    by_name_zz = {p["palace_name"]: set(p["stars"]) for p in zz_chart["palaces"]}
     assert "天伤" in by_name_def["仆役宫"] and "天使" in by_name_def["疾厄宫"]
     assert "天伤" in by_name_zz["疾厄宫"] and "天使" in by_name_zz["仆役宫"]
 
@@ -63,7 +61,7 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     ]
     assert earth["ming_gong"]["branch"] == zz_chart["shen_gong"]["branch"]
     fude_branch = next(
-        p["ganzhi"][1] for p in zz_chart["palaces"] if p["name"] == "福德宫"
+        p["palace_branch"] for p in zz_chart["palaces"] if p["palace_name"] == "福德宫"
     )
     assert human["ming_gong"]["branch"] == fude_branch
 
@@ -84,28 +82,28 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
     assert fx["laiyin_gong"]["ganzhi"][0] == "庚"
     assert fx["laiyin_gong"]["branch"] not in ("子", "丑")
     assert fx["sihua"] == {
-        "化禄": "太阳",
-        "化权": "武曲",
-        "化科": "太阴",
-        "化忌": "天同",
+        "lu": "太阳",
+        "quan": "武曲",
+        "ke": "太阴",
+        "ji": "天同",
     }
 
     liang = calculate_ziwei_birth(
         person, school="feixing", sihua_source="feixing_liang"
     )["ziwei_birth"]
     assert liang["sihua"] == {
-        "化禄": "太阳",
-        "化权": "武曲",
-        "化科": "天府",
-        "化忌": "天相",
+        "lu": "太阳",
+        "quan": "武曲",
+        "ke": "天府",
+        "ji": "天相",
     }
 
     naj = calculate_ziwei_birth(person, sihua_source="naj_ming_v1")["ziwei_birth"]
     assert naj["sihua"] == {
-        "化禄": "太阳",
-        "化权": "武曲",
-        "化科": "天同",
-        "化忌": "天相",
+        "lu": "太阳",
+        "quan": "武曲",
+        "ke": "天同",
+        "ji": "天相",
     }
 
 
@@ -165,7 +163,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_hour=12,
         horoscope_divide="exact",
     )["ziwei_horoscope"]
-    liuyue = next(s for s in h_exact["scopes"] if s["scope"] == "流月")
+    liuyue = h_exact["scopes"]["monthly"]
     assert liuyue["flowing_star_basis"]["stem"] == "丙"
     assert liuyue["flowing_star_basis"]["branch"] == "辰"
 

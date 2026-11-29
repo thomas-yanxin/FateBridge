@@ -102,7 +102,20 @@ class PalaceGeometry(TypedDict):
     door: str | None
     star: str | None
     hosted_stars: list[str]
-    door_hexagram: DoorHexagram | None
+    door_hexagram: DoorHexagram | dict[str, str]
+
+
+QIMEN_PALACE_KEY_BY_INDEX: dict[int, str] = {
+    1: "kan_1",
+    2: "kun_2",
+    3: "zhen_3",
+    4: "xun_4",
+    5: "zhong_5",
+    6: "qian_6",
+    7: "dui_7",
+    8: "gen_8",
+    9: "li_9",
+}
 
 
 QIMEN_PALACES: list[PalacePosition] = [
@@ -374,7 +387,7 @@ def build_palace_geometry(
                 "door_hexagram": (
                     {"name": hexagram["name"], "binary_code": hexagram["binary_code"]}
                     if hexagram
-                    else None
+                    else {}
                 ),
             }
         )
@@ -454,7 +467,7 @@ def _build_fei_palace_geometry(
                 "door_hexagram": (
                     {"name": hexagram["name"], "binary_code": hexagram["binary_code"]}
                     if hexagram
-                    else None
+                    else {}
                 ),
             }
         )

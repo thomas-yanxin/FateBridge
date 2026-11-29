@@ -54,7 +54,8 @@ def test_service_summary_keeps_an_actual_partial_orbital_fallback(
         **BIRTH, chart_variant="chart", house_system=0
     )
     assert "Venus" in result["chart_profile"]["orbital_fallback"]["approximate_planets"]
-    assert any("轨道近似天体" in line and "Venus" in line for line in result["summary"])
+    assert isinstance(result["summary"], str)
+    assert "轨道近似天体" in result["summary"] and "Venus" in result["summary"]
 
 
 @pytest.mark.parametrize("house_system", [2, 6])

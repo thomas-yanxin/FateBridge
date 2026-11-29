@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from datetime import timedelta, timezone
+from typing import Any
 
 from pydantic import JsonValue
 
@@ -11,9 +12,11 @@ from fatebridge.core.astro.astrology_events import (
     CARDINAL_INGRESS_LABELS,
     CARDINAL_INGRESSES,
     RETURN_BODIES,
+    LongitudeCrossing,
     planet_motion_at_utc,
     resolve_cardinal_ingress,
     resolve_planet_returns,
+    resolve_planet_returns_in_window,
 )
 from fatebridge.core.astro.physical_epoch import (
     PhysicalEpoch,
@@ -28,6 +31,8 @@ from fatebridge.core.predictive._common import (
     longitude_to_point_dict,
     planet_label,
 )
+from fatebridge.core.requests.base import CARDINAL_INGRESS_TO_ZH, CardinalIngress
+from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError, calculation_guard
 from fatebridge.utils.house_systems import house_system_fields, normalize_house_system
@@ -38,7 +43,7 @@ from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone
 def calculate_mundane(
     *,
     year: int,
-    ingress_term: Literal["春分", "夏至", "秋分", "冬至"] = "春分",
+    ingress_term: CardinalIngress = "vernal_equinox",
     longitude: float,
     latitude: float,
     timezone_name: str = "+08:00",
@@ -46,16 +51,17 @@ def calculate_mundane(
     house_system: str = "P",
     zodiac_type: str = "Tropic",
 ) -> dict[str, Any]:
-    """在某年某节气（春分/夏至/秋分/冬至）的精确入宫时刻排世俗盘。"""
+    """在某年某节气（vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice）的精确入宫时刻排世俗盘。"""
     label = "世俗入宫盘"
     house_system = normalize_house_system(house_system)
-    ingress = resolve_cardinal_ingress(year, ingress_term)
+    ingress_term_zh = CARDINAL_INGRESS_TO_ZH[ingress_term]
+    ingress = resolve_cardinal_ingress(year, ingress_term_zh)
     epoch = PhysicalEpoch.from_tt(ingress.tt)
     ingress_utc = epoch.require_datetime()
     utc_label = ingress_utc.isoformat()
 
     subject = build_subject(
-        name=name or f"{year}{ingress_term}世俗盘",
+        name=name or f"{year}{ingress_term_zh}世俗盘",
         physical_epoch=epoch,
         longitude=longitude,
         latitude=latitude,
@@ -72,8 +78,8 @@ def calculate_mundane(
         "tool": label,
         "year": year,
         "ingress_term": ingress_term,
-        "ingress_term_label": CARDINAL_INGRESS_LABELS[ingress_term],
-        "ingress_longitude": CARDINAL_INGRESSES[ingress_term]["longitude"],
+        "ingress_term_label": CARDINAL_INGRESS_LABELS[ingress_term_zh],
+        "ingress_longitude": CARDINAL_INGRESSES[ingress_term_zh]["longitude"],
         "ingress_datetime_utc": utc_label,
         "ingress_datetime_local": local_label,
         "location": {
@@ -103,7 +109,7 @@ def calculate_mundane(
     else:
         clock_summary = f"{local_label[:16].replace('T', ' ')}（当地）"
     summary = (
-        f"{year} 年{ingress_term}入宫盘：入宫时刻 {clock_summary}，"
+        f"{year} 年{ingress_term_zh}入宫盘：入宫时刻 {clock_summary}，"
         f"上升 {points['ascendant']['sign_label']}。"
     )
     return {
@@ -115,6 +121,44 @@ def calculate_mundane(
     }
 
 
+def _format_return_crossing(
+    event: LongitudeCrossing,
+    local_tz: Any,
+) -> tuple[dict[str, JsonValue], str]:
+    moment, utc_label = event.utc_datetime, event.utc_label
+    local_label = None
+    if moment is not None:
+        utc_label = moment.isoformat()
+    if utc_label is not None:
+        if event.utc_is_leap_second:
+            local_label = local_leap_second_label(utc_label, local_tz)
+        else:
+            calendar = (
+                utc_calendar(moment)
+                if moment is not None
+                else ZonedCalendar.from_isoformat(utc_label).utc
+            )
+            local = ZonedCalendar(calendar, local_tz)
+            if not is_unspecified_local_time(local.rule_sample()):
+                local_label = local.isoformat()
+    event_record: dict[str, JsonValue] = {
+        "datetime_utc": utc_label,
+        "datetime_local": local_label,
+    }
+    if moment is None:
+        event_record["julian_day_tt"] = event.tt.as_float()
+        event_record["utc_representation"] = utc_representation(
+            utc_label, moment, event.utc_is_leap_second
+        )
+    if local_label is not None:
+        display_date = local_label.partition("T")[0]
+    elif utc_label is not None:
+        display_date = f"{utc_label.partition('T')[0]}（UTC）"
+    else:
+        display_date = "UTC 钟面无唯一表示"
+    return event_record, display_date
+
+
 @calculation_guard("多重回归")
 def calculate_extrareturns(
     *,
@@ -123,6 +167,8 @@ def calculate_extrareturns(
     analysis_day: int | None = None,
     house_system: str = "P",
     zodiac_type: str = "Tropic",
+    window_start: str | None = None,
+    window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """求土星 / 木星 / 月交点回到本命黄经的最近一次与下一次返照时刻。"""
@@ -152,6 +198,29 @@ def calculate_extrareturns(
     )
     reference_utc = utc_calendar(analysis_local)
     local_tz = parse_timezone_name(birth_info.timezone)
+
+    is_windowed = window_start is not None or window_end is not None
+    ws_utc = None
+    we_utc = None
+    if is_windowed:
+        if window_start is not None and window_end is not None:
+            ws_utc = parse_window_bound(window_start, is_end=False)
+            we_utc = parse_window_bound(window_end, is_end=True)
+        elif window_start is not None:
+            ws_utc = parse_window_bound(window_start, is_end=False)
+            we_utc = ws_utc + timedelta(days=3653)
+        else:
+            assert window_end is not None
+            we_utc = parse_window_bound(window_end, is_end=True)
+            ws_utc = we_utc - timedelta(days=3653)
+        birth_utc_dt = birth_info.utc_calendar.as_datetime()
+        if birth_utc_dt is None:
+            birth_utc_dt = birth_info.local_datetime.astimezone(timezone.utc)
+        if we_utc <= birth_utc_dt:
+            ws_utc = None
+            we_utc = None
+        elif ws_utc < birth_utc_dt:
+            ws_utc = birth_utc_dt
 
     returns: list[JsonValue] = []
     return_summaries: list[str] = []
@@ -217,19 +286,34 @@ def calculate_extrareturns(
                         natal_motion=natal_motion,
                         not_before_utc=birth_info.utc_calendar,
                     )
+                window_crossings: tuple[LongitudeCrossing, ...] = ()
+                if is_windowed and ws_utc is not None and we_utc is not None:
+                    window_crossings = resolve_planet_returns_in_window(
+                        planet_id,
+                        natal_longitude,
+                        period_days=float(spec["period_days"]),
+                        start_utc=ws_utc,
+                        end_utc=we_utc,
+                        sidereal=sidereal,
+                        natal_motion=natal_motion,
+                        not_before_utc=birth_info.utc_calendar,
+                        not_before_tt=birth_tt,
+                        max_returns=10,
+                    )
             except chiron_errors as body_err:
                 if body_name == "Chiron":
-                    returns.append(
-                        {
-                            "body": body_name,
-                            "body_label": "凯龙星",
-                            "status": "unavailable",
-                            "unavailable_reason": str(body_err),
-                            "natal_longitude": None,
-                            "most_recent_return": None,
-                            "next_return": None,
-                        }
-                    )
+                    chiron_entry: dict[str, JsonValue] = {
+                        "body": body_name,
+                        "body_label": "凯龙星",
+                        "status": "unavailable",
+                        "unavailable_reason": str(body_err),
+                        "natal_longitude": None,
+                        "most_recent_return": None,
+                        "next_return": None,
+                    }
+                    if is_windowed:
+                        chiron_entry["returns_in_window"] = []
+                    returns.append(chiron_entry)
                     continue
                 raise
             most_recent = resolved.past[-1] if resolved.past else None
@@ -243,39 +327,20 @@ def calculate_extrareturns(
                 if event is None:
                     return_moments[key] = None
                     continue
-                moment, utc_label = event.utc_datetime, event.utc_label
-                local_label = None
-                if moment is not None:
-                    utc_label = moment.isoformat()
-                if utc_label is not None:
-                    if event.utc_is_leap_second:
-                        local_label = local_leap_second_label(utc_label, local_tz)
-                    else:
-                        calendar = (
-                            utc_calendar(moment)
-                            if moment is not None
-                            else ZonedCalendar.from_isoformat(utc_label).utc
-                        )
-                        local = ZonedCalendar(calendar, local_tz)
-                        if not is_unspecified_local_time(local.rule_sample()):
-                            local_label = local.isoformat()
-                event_record: dict[str, JsonValue] = {
-                    "datetime_utc": utc_label,
-                    "datetime_local": local_label,
-                }
-                if moment is None:
-                    event_record["julian_day_tt"] = event.tt.as_float()
-                    event_record["utc_representation"] = utc_representation(
-                        utc_label, moment, event.utc_is_leap_second
-                    )
+                event_record, display_date = _format_return_crossing(event, local_tz)
                 return_moments[key] = event_record
                 if key == "next_return":
-                    if local_label is not None:
-                        next_date = local_label.partition("T")[0]
-                    elif utc_label is not None:
-                        next_date = f"{utc_label.partition('T')[0]}（UTC）"
-                    else:
-                        next_date = "UTC 钟面无唯一表示"
+                    next_date = display_date
+            if is_windowed:
+                window_records: list[JsonValue] = []
+                for w_event in window_crossings:
+                    w_record, _ = _format_return_crossing(w_event, local_tz)
+                    w_utc = w_record.get("datetime_utc")
+                    if isinstance(w_utc, str):
+                        if not overlaps_window(w_utc, w_utc, window_start, window_end):
+                            continue
+                    window_records.append(w_record)
+                return_moments["returns_in_window"] = window_records
             body_label = "凯龙星" if body_name == "Chiron" else planet_label(body_name)
             returns.append(
                 {
@@ -301,12 +366,16 @@ def calculate_extrareturns(
         "zodiac_type": zodiac_type,
         "engine": "fatebridge-offline",
     }
-    payload = {
+    payload: dict[str, JsonValue] = {
         "system": "extra_returns",
         "system_label": "多重回归（土/木/火/金/水/月交/凯龙返照）",
         "reference_datetime": analysis_local.isoformat(),
         "returns": returns,
     }
+    if window_start is not None:
+        payload["window_start"] = window_start
+    if window_end is not None:
+        payload["window_end"] = window_end
     summary = "多重回归：" + "；".join(return_summaries)
     return {
         "analysis_type": "西占多重回归",

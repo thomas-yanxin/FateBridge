@@ -30,11 +30,11 @@
 | 工具 | 常用输出根 / 首轮字段 | 说明 |
 | --- | --- | --- |
 | `bazi_overview` | `four_pillars`, `day_master`, `ten_gods`, `structure_profile`, `element_distribution`, `favorable_elements`, `favorable_elements_status`, `avoid_elements`, `person_info` | 综合画像直接读根字段；格局另看 `structure_profile` 喜忌与调候 |
-| `bazi_birth_chart` | `bazi_birth.four_pillars`, `bazi_birth.day_master` | 带 `bazi_birth.` 前缀，不与 `bazi_overview` 混用 |
-| `bazi_<dim>`（九专项） | `<dim>_analysis.topic_facts`, `<dim>_analysis.timing_context` | 自动带大运流年触点；详细取证见[八字专题取证](bazi-topic-evidence.md) |
+| `bazi_birth_chart` | `four_pillars`, `day_master`, `intra_month_duty` | 扁平顶层结构，与 `bazi_overview` 共有核心命盘根键 |
+| `bazi_<dim>`（九专项） | `topic_facts`, `timing_context`, `calendar_context` | 自动带大运流年触点；详细取证见[八字专题取证](bazi-topic-evidence.md) |
 | `bazi_compatibility` | `natal_contexts`, `cross_chart_relations`, `directional_ten_gods`, `element_complementarity`, `day_pillar_synergy` | 无综合分或内置建议文案；另含 `element_relationship`, `nayin_comparison`, `cross_shensha` |
 | `ziwei_birth_chart` | `ziwei_birth.ming_gong/shen_gong/palaces/sihua` | 核对出生处理加 `person_info`, `analysis_context` |
-| `ziwei_timing` | `analysis_context`, `birth_context`, `ziwei_horoscope.interpretation_scope/nominal_age/calendar_rules/scopes` | `scopes` 整体取回，详见[紫微专题取证](ziwei-topic-evidence.md) |
+| `ziwei_timing` | `analysis_context`, `birth_context`, `ziwei_horoscope.interpretation_scope/nominal_age/calendar_rules/scopes` | `scopes` 为按 `decadal`/`minor_limit`/`yearly`/`monthly`/`daily`/`hourly` 键组织的字典，支持整体取回或投影 `ziwei_horoscope.scopes.<scope>`，详见[紫微专题取证](ziwei-topic-evidence.md) |
 | `astrology_chart` | `angles`, `chart_profile`, `planets`, `aspect_evidence`, `classical`, `person_info` | 深入读[西占主题参考](western-topic-evidence.md) |
 | `relationship_chart` | `relationship_profile`, `summary`, `synastry_aspects`, `in_to_out_aspects`, `out_to_in_aspects`, `chart`, `inner`, `outer`, `marks_charts` | 按盘型选同名 `evidence_views`，见[关系盘读法](../xingpan/relationship-reading.md) |
 | `sukuyo_compatibility` | `person1/2.natal_su27`, `person1_to_person2`, `person2_to_person1` | 有方向性；候选项与异文保留，见[宿曜取证](sukuyo-evidence.md) |
@@ -43,7 +43,7 @@
 
 当前 REST 公开 91 个工具（另提供 `/api/batch` 批处理入口），MCP 通过三个入口提供 91 项业务能力，目录共有 91 条记录，CLI 可执行 91 条。完整清单见[算法覆盖](../../algorithm-coverage.md)。
 
-- **八字本命与九大专项**：综合画像一次调 `bazi_overview`（已含四柱、喜用与格局，不再重调 `bazi_birth_chart`）；仅需原始四柱才用 `bazi_birth_chart`。九大专项（`bazi_marriage`、`bazi_romance`、`bazi_career`、`bazi_wealth`、`bazi_health`、`bazi_children`、`bazi_education`、`bazi_personality`、`bazi_relatives`）接受 `analysis_year/month/day`，自动推算大运/流年并写入 `<dim>_analysis.timing_context`。
+- **八字本命与九大专项**：综合画像一次调 `bazi_overview`（已含四柱、喜用与格局，不再重调 `bazi_birth_chart`）；仅需原始四柱才用 `bazi_birth_chart`。九大专项（`bazi_marriage`、`bazi_romance`、`bazi_career`、`bazi_wealth`、`bazi_health`、`bazi_children`、`bazi_education`、`bazi_personality`、`bazi_relatives`）接受 `analysis_year/month/day`，自动推算大运/流年并写入顶层 `timing_context`。
 - **双人配合**：`bazi_compatibility` 输出根字段为 `relationship_type`、`person_info`、`natal_contexts`、`element_relationship`、`nayin_comparison`、`day_pillar_synergy`、`element_complementarity`、`cross_shensha`、`cross_chart_relations`、`directional_ten_gods`（无综合分或内置建议文案，须结合双方关系解读）。`sukuyo_compatibility` 按固定口径定 27 宿并区分双向（`person1_to_person2` 与 `person2_to_person1`），详见[宿曜与宿占取证](sukuyo-evidence.md)。
 - **时运推命与西占推运**：全景优先用聚合 `bazi_timing` / `western_timing`，只在盯单一层级或单技法时调用颗粒工具（`bazi_luck_cycles/yearly/monthly/daily/hourly_timing`、`solar_term_timeline`、`solar_terms_for_year`、`lunar_calendar_time`；`solar_return`、`lunar_return`、`transit_chart`、`solar_arc`、`chart_for_year`、`profection`、`primary_directions`/`primary_directions_chart`、`zodiacal_releasing`、`firdaria`、`decennials` 等），不把年度信号细化为几月或吉日。事件盘与生命周期技法（`mundane_ingress_chart`、`planetary_returns`、`horary_chart`、`evaluate_election_time`、`harmonic_chart`、`planetary_ages` 等）按需先 `discover` 核对输入。
 - **占卜与三式**：`meihua_time_cast`（必填起卦年月日时）、`liuyao`（手摇 `--coins` 或 `--gua-code`，对象列表 `lines` 用 REST/MCP）、`combine_four_gua`（固定组合非随机起卦）、`gua_lookup`、`qimen`、`taiyi`（年/月/日/时计见[太乙与三式](../zhanbu/taiyi-sanshi.md)）、`jinkou`、`liuren_chart`、`liuren_yearly_timing`、`suzhan`（区分历日 27 宿与物理天文 28 宿，不将相反条文挑边合成或将 `not_computed` 写成已验吉）、`interpret_astrology_dice`（只解读用户已给骰面，不代抽）、`sanshi_combined_chart`。
@@ -73,18 +73,18 @@
 
 ```bash
 python3 -m fatebridge.cli bazi_birth_chart \
-  --name 小南 --gender 男 --birth-year 1992 --birth-month 8 --birth-day 15 \
+  --name 小南 --gender male --birth-year 1992 --birth-month 8 --birth-day 15 \
   --birth-hour 14 --birth-minute 30 --birth-place 北京 --use-true-solar-time
 
 python3 -m fatebridge.cli bazi_marriage \
-  --gender 女 --birth-year 1994 --birth-month 3 --birth-day 2 --birth-hour 9 --birth-place 上海
+  --gender female --birth-year 1994 --birth-month 3 --birth-day 2 --birth-hour 9 --birth-place 上海
 
 python3 -m fatebridge.cli bazi_compatibility \
-  --person1-name 小A --person1-gender 男 --person1-birth-year 1992 --person1-birth-month 8 --person1-birth-day 15 --person1-birth-hour 14 \
-  --person2-name 小B --person2-gender 女 --person2-birth-year 1994 --person2-birth-month 3 --person2-birth-day 2 --person2-birth-hour 9
+  --person1-name 小A --person1-gender male --person1-birth-year 1992 --person1-birth-month 8 --person1-birth-day 15 --person1-birth-hour 14 \
+  --person2-name 小B --person2-gender female --person2-birth-year 1994 --person2-birth-month 3 --person2-birth-day 2 --person2-birth-hour 9
 
 python3 -m fatebridge.cli bazi_yearly_timing \
-  --gender 男 --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 --analysis-year 2026
+  --gender male --birth-year 1992 --birth-month 8 --birth-day 15 --birth-hour 14 --birth-place 北京 --analysis-year 2026
 
 python3 -m fatebridge.cli meihua_time_cast --question "这份 offer 该不该接" \
   --analysis-year 2026 --analysis-month 6 --analysis-day 18 --analysis-hour 15

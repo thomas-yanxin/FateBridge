@@ -38,6 +38,18 @@ HOUSE_BRANCH = dict(
 )
 WUZI_DUN_START = dict(zip("甲乙丙丁戊己庚辛壬癸", "甲丙戊庚壬甲丙戊庚壬"))
 
+JINKOU_POSITION_TO_KEY: dict[str, str] = {
+    "人元": "human",
+    "贵神": "god",
+    "将神": "general",
+    "地分": "ground",
+}
+JINKOU_STAR_POSITION_TO_KEY: dict[str, str] = {
+    "贵神": "god",
+    "将神": "general",
+    "地分": "ground",
+}
+
 GUISHEN_IDENTITIES = dict(
     zip(
         GUI_REN_SEQUENCE,
@@ -571,7 +583,7 @@ def use_evidence(
         "si_da_kong": polarity["si_da_kong"],
         "month_break": polarity["month_break"],
         "seasonal_power": polarity["seasonal_power"],
-        "internal_power": strength["powers"][polarity_position],
+        "internal_power": strength["powers"][JINKOU_POSITION_TO_KEY[polarity_position]],
         "no_control_principle_applies": anchor is not None,
         "internal_strength_candidates": strength["candidate_positions"],
         "comprehensive_position": None,
@@ -973,7 +985,7 @@ def branch_breaks(god: str, general: str, ground: str) -> dict[str, Any]:
                 "left_branch": left,
                 "right_branch": right,
                 "source_pair_present": written is not None,
-                "source_written_pair": list(written) if written else None,
+                "source_written_pair": list(written) if written else [],
             }
         )
     return {
@@ -1032,7 +1044,11 @@ def branch_stars(
                 "matched_positions": (
                     []
                     if day_target
-                    else [p for p in positions if input_branches[p] == target]
+                    else [
+                        p
+                        for p in positions
+                        if input_branches[JINKOU_STAR_POSITION_TO_KEY[p]] == target
+                    ]
                 ),
                 "matched_day": day_ganzhi == target if day_target else None,
             }

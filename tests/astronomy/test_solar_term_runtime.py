@@ -4,7 +4,6 @@ Synthetic solver instants exercise cache behavior, not celestial accuracy.
 Real Swiss return flags are tested separately from the requested flag.
 """
 
-import os
 from datetime import datetime, timezone
 from pathlib import Path
 

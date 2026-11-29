@@ -23,8 +23,8 @@
 | 已确定工具名，缺输入契约或视图 | REST `GET /api/tools?tool=...`、CLI `fatebridge discover <tool>` 或 MCP `discover_tools(tool=...)` |
 | 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`family` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
 
-- `detail="brief"`：仅返回必填字段、`field_types`、一两行 `usage_hint` 与 `evidence_views` 名称列表，适合批量预检多个工具。
-- `detail="summary"`（默认）：未传 `tool`/`tools` 时返回全局 `counts`、`families` 与工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表。
+- `detail="brief"`：需配合 `tool`、`tools`、`family` 或 `q` 过滤，返回紧凑的 `input`（必填与关键可选参数）、`output_shape`（含默认省略子路径提示）与 `evidence_views` 导航（视图 `purpose` 与 `fields`），适合批量预检多个工具。
+- `detail="summary"`（默认）：未传 `tool`/`tools` 时返回按 `catalog`/`family` 分组的全局 `counts`、`families` 与紧凑工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表。
 - `detail="full"`：返回完整契约（包括 `output_fields` 等），**必须**配合 `tool`、`tools`、`family` 或 `q` 之一过滤（否则返回 `validation_error` / `filter_required_for_full_detail`）。**`output_schema` 默认不返回**，仅当显式传入 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时才会附带。
 - 拼写错误时返回 `unknown_tool`（404）并在 `issues[].constraints.suggestions` 给出候选名称。
 
@@ -47,6 +47,28 @@ fatebridge doctor
 
 MCP 暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（无资源 URI）；多主体或多工具串联可通过 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）共享 `subjects`、`context`（问事/分析时刻 `analysis_datetime`、`place`、`timezone`、`longitude`、`latitude`）与 `defaults`，并在同批请求内自动复用共享计算结果（所有 `extra_forbidden` 校验失败统一返回 `constraints.allowed_fields` 与近义字段建议）。可通过 `FATEBRIDGE_MCP_FAMILIES` 限制公开的 family，配置见 [MCP 部署指南](mcp-deployment.md)。
 
+```json
+{
+  "subjects": {
+    "p1": {
+      "gender": "male",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "timezone": "Asia/Shanghai",
+      "birth_place": "北京"
+    }
+  },
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "calls": [
+    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+  ]
+}
+```
+
 ## 2. 调用：三端控制面与按通道接入
 
 REST、MCP 与 CLI 共用三项正交控制参数：
@@ -63,7 +85,7 @@ REST、MCP 与 CLI 共用三项正交控制参数：
 
 - `birth_year` / `birth_month` / `birth_day` / `birth_hour`：必填（公历）；不猜未知出生时刻。当用户确认未知出生时辰时，八字与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（不传 `birth_hour`），按三柱模式计算并在 `coverage` 声明边界与缺失项；`jinkou` 与 `liuren_chart` 可直接传入 `birth_date` 自动换算年命并附立春/春节边界提示。
 - `birth_minute`：可选，默认 `0`；八字与时运另支持 `birth_second`（`0..59`）与 `birth_utc_offset`（消歧夏令时重复钟时）。
-- `gender`：八字专项可选建议传入，`bazi_luck_cycles` 等必填，支持 `男`/`女`、`male`/`female`。
+- `gender`：八字专项可选（默认 `"unknown"`），`bazi_luck_cycles` 等必填，推荐使用英文 `male` / `female` / `unknown`（所有输出键名与过滤枚举值统一使用英文 `snake_case`）。
 - `birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude`：支持内置离线 SQLite 地名索引秒级解析（参见[离线城市目录](place-catalog.md)）；`qimen`、`liuren_chart`、`liuren_yearly_timing`、`jinkou`、`taiyi`、`meihua_time_cast` 支持 `analysis_place`（`meihua_cast` 无地点字段），`liuyao`、`canping`、`heluo`、`suzhan`、`interpret_astrology_dice`、`sanshi_combined_chart`、`solar_terms_for_year`、`lunar_calendar_time`、`mundane_ingress_chart`、`horary_chart`、`evaluate_election_time` 支持 `place`（`planetary_returns` 使用 `birth_place`），批处理可在顶层 `context` 统一提供问事时刻与地点。高精度星盘建议显式传经纬度与 IANA 时区。
 - `use_true_solar_time`：中式出生模型默认 `true`（无经度回退钟表时间并附提示，显式 `true` 无经度报错）；核心星盘默认 `false`。校正详情见 `person_info.time_adjustment`。
 
@@ -74,10 +96,10 @@ REST、MCP 与 CLI 共用三项正交控制参数：
 业务参数放 JSON 请求体，控制参数放 URL 查询参数；若服务端配置了 `FATEBRIDGE_API_KEYS`，请附带 `X-API-Key` 请求头：
 
 ```bash
-curl -X POST 'http://localhost:8010/api/bazi/wealth?fields=wealth_analysis' \
+curl -X POST 'http://localhost:8010/api/bazi/wealth?fields=topic_facts' \
   -H "Content-Type: application/json" \
   -H "X-API-Key: replace-me" \
-  -d '{"gender":"男","birth_year":1990,"birth_month":5,"birth_day":15,
+  -d '{"gender":"male","birth_year":1990,"birth_month":5,"birth_day":15,
        "birth_hour":10,"birth_timezone":"Asia/Shanghai","birth_place":"北京","use_true_solar_time":true}'
 ```
 
@@ -89,9 +111,9 @@ import requests
 resp = requests.post(
     "http://localhost:8010/api/bazi/wealth",
     headers={"X-API-Key": "replace-me"},
-    params={"fields": ["wealth_analysis"]},
+    params={"fields": ["topic_facts"]},
     json={
-        "gender": "男", "birth_year": 1990, "birth_month": 5, "birth_day": 15,
+        "gender": "male", "birth_year": 1990, "birth_month": 5, "birth_day": 15,
         "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_place": "北京",
         "use_true_solar_time": True,
     },
@@ -100,26 +122,26 @@ resp = requests.post(
 data = resp.json()
 if not resp.ok or data.get("error_code"):
     raise RuntimeError(f"HTTP {resp.status_code}: {data.get('error_code', data)}")
-print(data["wealth_analysis"])
+print(data["topic_facts"])
 ```
 
 JavaScript `fetch` 示例：
 
 ```js
 const url = new URL("http://localhost:8010/api/bazi/wealth");
-url.searchParams.append("fields", "wealth_analysis");
+url.searchParams.append("fields", "topic_facts");
 const res = await fetch(url, {
   method: "POST",
   headers: { "Content-Type": "application/json", "X-API-Key": "replace-me" },
   body: JSON.stringify({
-    gender: "男", birth_year: 1990, birth_month: 5, birth_day: 15,
+    gender: "male", birth_year: 1990, birth_month: 5, birth_day: 15,
     birth_hour: 10, birth_timezone: "Asia/Shanghai", birth_place: "北京",
     use_true_solar_time: true,
   }),
 });
 const data = await res.json();
 if (!res.ok || data.error_code) throw new Error(`HTTP ${res.status}: ${data.error_code ?? "request_failed"}`);
-console.log(data.wealth_analysis);
+console.log(data.topic_facts);
 ```
 
 #### FastMCP（Agent Host）
@@ -145,7 +167,7 @@ info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"], surface="cli"
 chart = fatebridge.run("firdaria", {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_longitude": 116.4, "birth_latitude": 39.9, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 1})
 bundle = fatebridge.batch(
     [{"id": "c1", "tool": "bazi_birth_chart", "subject": "p1"}],
-    subjects={"p1": {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "gender": "男", "birth_place": "北京"}},
+    subjects={"p1": {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "gender": "male", "birth_place": "北京"}},
     as_of="2026-10-12T12:00:00+08:00",
 )
 ```
@@ -161,14 +183,14 @@ Python SDK 与 REST、MCP、CLI 共用同一 `application/execution.py` 管道�
 
 ### 严格字段投影：`fields`
 
-- 路径从输出根开始，支持多层点号路径（如 `bazi_birth.day_master`），针对完整规范结果执行严格投影。
+- 路径从输出根开始，支持多层点号路径（如 `day_master.stem`），针对完整规范结果执行严格投影。
 - 不支持数组数字索引（传入数字索引返回 `validation_error` / `non_object_projection_path`），请先投影所属列表字段后在调用方处理。
 - 始终严格校验路径：无效路径返回 `validation_error`（`issues[].code="unknown_projection_path"`、`retryable=false`），并在 `issues[].constraints.available` 列出当前层级的可用字段名。
 - `run_metadata` 始终保留（使用 `fields` 投影时不输出 `omitted_fields`）。
 
 ```bash
 fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
-  --birth-hour 10 --gender male --fields bazi_birth.four_pillars bazi_birth.day_master
+  --birth-hour 10 --gender male --fields four_pillars day_master
 ```
 
 ## 错误恢复与复现

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 from fatebridge.core.astro import runtime
@@ -10,7 +9,7 @@ from fatebridge.core.astro.angle_definitions import (
     native_ecliptic_horizon_angle_definition,
 )
 from fatebridge.core.astro.birth import AstroBirthInfo
-from fatebridge.core.astro.ephemeris import _swisseph_angles, fast_swe_call
+from fatebridge.core.astro.ephemeris import _swisseph_angles
 from fatebridge.core.astro.geometry import (
     _angles,
     _ayanamsha,

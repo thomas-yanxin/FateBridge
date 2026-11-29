@@ -214,7 +214,7 @@
 
 ### 3.2 关系盘（`relationship_chart`）
 
-支持 `compare`（比较盘）、`composite`（组合盘）、`influence`（影响盘，`synastry` 大小写归一映射至此）、`timespace`（时空中点盘）与 `marks`（派生关系盘）；未识别的 `relative_mode` 返回 `validation_error`。
+`relative_mode` 仅支持规范枚举 `compare`（比较盘）、`composite`（组合盘）、`influence`（影响盘）、`timespace`（时空中点盘）与 `marks`（派生关系盘）；未识别的 `relative_mode`（含历史别名或数字代码）返回 `validation_error`。
 
 ### 3.3 西占推运 / 事件 / 寿命（`western_*` families）
 

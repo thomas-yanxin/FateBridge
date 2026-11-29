@@ -6,6 +6,7 @@ from typing import Any
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.services.calendar_input import _parse_calendar_datetime
+from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.coordinates import parse_geo_coordinate
@@ -46,7 +47,7 @@ def calculate_jieqi_year(
         f"当前返回{len(selected_terms)}个重点节气。"
     )
     result: dict[str, Any] = {
-        "analysis_type": "全年节气盘",
+        "analysis_type": "solar_terms_for_year",
         "analysis_context": {
             "year": normalized_year,
             "timezone": timezone_name,
@@ -55,11 +56,7 @@ def calculate_jieqi_year(
             "requested_jieqis": requested_terms,
         },
         "year": normalized_year,
-        **(
-            {"selected_jieqi": selected_terms}
-            if requested_terms
-            else {"jieqi_year": annual_grid}
-        ),
+        "jieqi_year": selected_terms,
         "summary": summary,
     }
     if missing_terms:
@@ -98,7 +95,7 @@ def calculate_nongli_time(
     total_correction_minutes = 0.0
     effective_longitude = parse_geo_coordinate(longitude, axis="longitude")
     parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
-    time_algorithm_label = "直接时间"
+    time_algorithm_label = "direct_time"
     warnings: list[str] = []
 
     if time_alg == 0:
@@ -110,7 +107,7 @@ def calculate_nongli_time(
             )
             total_correction_minutes = adjustment["total_correction_minutes"]
             clock = clock.shifted(timedelta(minutes=total_correction_minutes))
-            time_algorithm_label = "真太阳时"
+            time_algorithm_label = "true_solar_time"
         else:
             warnings.append(
                 "time_alg=0 需要 longitude 才能计算真太阳时，已回退为直接时间。"
@@ -134,9 +131,9 @@ def calculate_nongli_time(
             lunar_support.get("reason") or "离线农历换算当前不支持该日期。"
         )
     summary = (
-        f"{calendar_context['solar_datetime']} 对应农历"
+        f"{clock.isoformat(sep=' ')} 对应农历"
         f"{lunar_calendar.get('display', '未知')}，"
-        f"当前节气为{calendar_context['current_solar_term']['name']}。"
+        f"当前节气为{lunar_calendar.get('jieqi') or calendar_context['current_solar_term']['name']}。"
     )
 
     year_ganzhi = f"{pillars['year'][0]}{pillars['year'][1]}"
@@ -149,32 +146,39 @@ def calculate_nongli_time(
         f"{lunar_calendar.get('day_cn', '')}"
     ).strip() or lunar_calendar.get("display", "")
 
+    normalized_gender = (
+        GENDER_ZH_TO_EN[normalize_gender(gender)] if gender is not None else None
+    )
+    analysis_ctx: dict[str, Any] = {
+        "date": date,
+        "time": time,
+        "timezone": timezone_name,
+        "latitude": parsed_latitude,
+        "longitude": effective_longitude,
+        "time_alg": time_alg,
+        "ad": ad,
+        "input_datetime": input_datetime.isoformat(sep=" "),
+        "corrected_datetime": clock.isoformat(sep=" "),
+        "effective_datetime": clock.isoformat(sep=" "),
+        "time_algorithm": time_algorithm_label,
+        "total_correction_minutes": round(total_correction_minutes, 2),
+    }
+    person_payload: dict[str, Any] = {
+        "birth_datetime": input_datetime.isoformat(sep=" "),
+        "normalized_birth_datetime": clock.isoformat(sep=" "),
+        "birth_timezone": timezone_name,
+        "birth_longitude": effective_longitude,
+        "birth_latitude": parsed_latitude,
+        "time_algorithm": time_algorithm_label,
+    }
+    if normalized_gender is not None:
+        analysis_ctx["gender"] = normalized_gender
+        person_payload["gender"] = normalized_gender
+
     result: dict[str, Any] = {
-        "analysis_type": "农历换算",
-        "analysis_context": {
-            "date": date,
-            "time": time,
-            "timezone": timezone_name,
-            "latitude": parsed_latitude,
-            "longitude": effective_longitude,
-            "gender": gender,
-            "time_alg": time_alg,
-            "ad": ad,
-            "input_datetime": input_datetime.isoformat(sep=" "),
-            "corrected_datetime": clock.isoformat(sep=" "),
-            "effective_datetime": clock.isoformat(sep=" "),
-            "time_algorithm": time_algorithm_label,
-            "total_correction_minutes": round(total_correction_minutes, 2),
-        },
-        "person_info": {
-            "gender": gender,
-            "birth_datetime": input_datetime.isoformat(sep=" "),
-            "normalized_birth_datetime": clock.isoformat(sep=" "),
-            "birth_timezone": timezone_name,
-            "birth_longitude": effective_longitude,
-            "birth_latitude": parsed_latitude,
-            "time_algorithm": time_algorithm_label,
-        },
+        "analysis_type": "lunar_calendar_time",
+        "analysis_context": analysis_ctx,
+        "person_info": person_payload,
         "nongli": nongli_display,
         "year_ganzhi": year_ganzhi,
         "year_jieqi": lunar_calendar.get("year_jieqi_ganzhi", year_ganzhi),

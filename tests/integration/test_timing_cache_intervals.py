@@ -150,7 +150,10 @@ def test_month_context_and_dayun_use_physical_solar_intervals(
     end_term = SolarTerm(
         "清明", ZonedCalendar.from_datetime(localize_datetime(end, zone))
     )
-    boundaries = lambda *args: (start_term, end_term, "卯", 1)
+
+    def boundaries(*args: object) -> tuple[SolarTerm, SolarTerm, str, int]:
+        return (start_term, end_term, "卯", 1)
+
     monkeypatch.setattr(almanac, "get_bazi_month_boundaries", boundaries)
     monkeypatch.setattr(timing, "get_bazi_month_boundaries", boundaries)
     context = almanac.get_bazi_month_context(current, zone)

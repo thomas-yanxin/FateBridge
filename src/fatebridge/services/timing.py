@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta, timezone
 from typing import Any
 
 from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
@@ -11,6 +12,7 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import ChangshengSchool, DutyProfile, ZiHourPolicy
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.time_window import overlaps_window
 from fatebridge.services.birth_context import (
     build_birth_computation_context,
     build_unknown_hour_coverage,
@@ -31,12 +33,14 @@ from fatebridge.services.timing_state import (
     calculate_analysis_age,
     enrich_jieqi_timeline,
     enrich_liuyue_timeline,
+    format_dayun_section,
+    resolve_local_window_bounds,
     serialize_element_effects,
 )
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
-from fatebridge.utils.birth_input import PersonInfo, normalize_gender
+from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, PersonInfo, normalize_gender
 from fatebridge.utils.data import get_shishen
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict, format_clock_datetime
 
 __all__ = [
@@ -116,7 +120,8 @@ def calculate_comprehensive_timing(
 
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
     result: dict[str, Any] = {
-        "analysis_type": "综合时运分析",
+        "analysis_type": "bazi_timing",
+        "summary": "",
         "person_info": {
             "name": person.name,
             "birth_datetime": (
@@ -134,7 +139,7 @@ def calculate_comprehensive_timing(
                     birth_date, include_seconds=person.birth_second is not None
                 )
             ),
-            "gender": normalize_gender(person.gender),
+            "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
             "analysis_date": analysis_date.strftime("%Y-%m-%d"),
             "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
             "current_age": current_age,
@@ -142,6 +147,7 @@ def calculate_comprehensive_timing(
             "time_adjustment": normalized_birth_time.as_dict(),
         },
         "four_pillars": create_pillar_dict(birth_context.birth_pillars),
+        "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
         "analysis_calendar": analysis_calendar,
     }
@@ -158,52 +164,11 @@ def calculate_comprehensive_timing(
         )
 
     dayun_analysis = timing_result["dayun_analysis"]
-    if "dayun_info" in dayun_analysis:
-        dayun_info = dayun_analysis["dayun_info"]
-        age_info = dayun_analysis["age_info"]
-        dayun_section: dict[str, Any] = {
-            "status": "active",
-            "current_dayun": dayun_info["pillar"],
-            "stem": dayun_info["stem"],
-            "branch": dayun_info["branch"],
-            "stem_ten_god": dayun_info["stem_ten_god"],
-            "nayin": dayun_info["nayin"],
-            "start_age": age_info["start_age"],
-            "start_age_precise": age_info.get("start_age_precise"),
-            "start_age_unrounded": age_info.get("start_age_unrounded"),
-            "dayun_age": age_info["dayun_age"],
-            "years_in_period": age_info["years_in_period"],
-            "direction": age_info.get("direction"),
-            "selection_basis": age_info["selection_basis"],
-            "start_at": dayun_info["start_at"],
-            "end_at": dayun_info["end_at"],
-            "child_limit": dayun_analysis["child_limit"],
-            "natal_relations": dayun_info["natal_relations"],
-            "shensha": dayun_info["shensha"],
-            "element_effects": serialize_element_effects(
-                dayun_analysis["element_effects"]
-            ),
-        }
-        result["dayun"] = dayun_section
-    elif dayun_analysis.get("status") == "before_dayun":
-        result["dayun"] = {
-            "status": "before_dayun",
-            "current_dayun": None,
-            "child_limit": dayun_analysis["child_limit"],
-            "xiaoyun": dayun_analysis["xiaoyun_info"],
-            "xiaoyun_timeline": dayun_analysis["xiaoyun_timeline"],
-            "first_dayun": dayun_analysis["first_dayun"],
-            "element_effects": serialize_element_effects(
-                dayun_analysis["element_effects"]
-            ),
-        }
-    else:
-        result["dayun"] = {
-            "status": dayun_analysis.get("status"),
-            "current_dayun": None,
-            "message": dayun_analysis.get("message", "大运信息不可用"),
-        }
-    result["dayun"]["timing_context"] = dayun_analysis["timing_context"]
+    result["dayun"] = format_dayun_section(
+        dayun_analysis,
+        include_element_effects=True,
+        include_timing_context=True,
+    )
 
     liunian_analysis = timing_result["liunian_analysis"]
     liunian_info = liunian_analysis["liunian_info"]
@@ -216,55 +181,56 @@ def calculate_comprehensive_timing(
 
     liuyue_analysis = timing_result["liuyue_analysis"]
     liuyue_info = liuyue_analysis["liuyue_info"]
+    liuyue_detailed = liuyue_analysis["detailed_analysis"]
     result["liuyue"] = {
         "pillar": liuyue_info["pillar"],
         "stem": liuyue_info["stem"],
         "branch": liuyue_info["branch"],
+        "element": liuyue_info["element"],
         "nayin": liuyue_info["nayin"],
-        "detailed_analysis": liuyue_analysis["detailed_analysis"],
+        "stem_ten_god": liuyue_detailed["shishen_analysis"]["stem_relation"],
+        "hidden_stems": liuyue_detailed["shishen_analysis"]["hidden_stems"],
+        "natal_relations": liuyue_detailed["natal_relations"],
+        "shensha": liuyue_detailed["shensha"],
     }
 
     liuri_analysis = timing_result["liuri_analysis"]
     liuri_info = liuri_analysis["liuri_info"]
+    liuri_detailed = liuri_analysis["detailed_analysis"]
     result["liuri"] = {
         "pillar": liuri_info["pillar"],
         "stem": liuri_info["stem"],
         "branch": liuri_info["branch"],
+        "element": liuri_info["element"],
         "nayin": liuri_info["nayin"],
         "weekday": liuri_info["weekday"],
-        "detailed_analysis": liuri_analysis["detailed_analysis"],
+        "stem_ten_god": liuri_detailed["shishen_analysis"]["stem_relation"],
+        "hidden_stems": liuri_detailed["shishen_analysis"]["hidden_stems"],
+        "natal_relations": liuri_detailed["natal_relations"],
+        "shensha": liuri_detailed["shensha"],
     }
 
     liushi_analysis = timing_result["liushi_analysis"]
     liushi_info = liushi_analysis["liushi_info"]
+    liushi_detailed = liushi_analysis["detailed_analysis"]
     result["liushi"] = {
         "pillar": liushi_info["pillar"],
         "stem": liushi_info["stem"],
         "branch": liushi_info["branch"],
+        "element": liushi_info["element"],
         "nayin": liushi_info["nayin"],
         "hour": liushi_info["hour"],
-        "detailed_analysis": liushi_analysis["detailed_analysis"],
+        "shichen": liushi_info["shichen"],
+        "stem_ten_god": liushi_detailed["shishen_analysis"]["stem_relation"],
+        "hidden_stems": liushi_detailed["shishen_analysis"]["hidden_stems"],
+        "natal_relations": liushi_detailed["natal_relations"],
+        "shensha": liushi_detailed["shensha"],
     }
 
     result["combined_effects"] = serialize_element_effects(
         timing_result["combined_effects"]
     )
     result["interaction_analysis"] = timing_result["interaction_analysis"]
-    dayun_summary = result["dayun"].get("current_dayun") or (
-        result["dayun"].get("xiaoyun", {}).get("pillar")
-        if result["dayun"].get("status") == "before_dayun"
-        else None
-    )
-    result["summary"] = {
-        "analysis_datetime": result["person_info"]["analysis_datetime"],
-        "current_age": current_age,
-        "dayun": dayun_summary,
-        "liunian": result["liunian"]["pillar"],
-        "liuyue": result["liuyue"]["pillar"],
-        "liuri": result["liuri"]["pillar"],
-        "liushi": result["liushi"]["pillar"],
-        "overall_effect": result["combined_effects"].get("overall_effect"),
-    }
     if birth_time_uncertainty_minutes is not None:
         result["birth_time_sensitivity"] = analyze_birth_time_range(
             person,
@@ -339,10 +305,10 @@ def calculate_dayun_analysis(
     )
 
     result: dict[str, Any] = {
-        "analysis_type": "大运专项分析",
+        "analysis_type": "bazi_luck_cycles",
         "person_info": {
             "name": person.name,
-            "gender": person.gender,
+            "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
             "analysis_age": analysis_age,
             "birth_datetime": format_clock_datetime(
                 normalized_birth_time.input_datetime,
@@ -353,54 +319,15 @@ def calculate_dayun_analysis(
             ),
             "time_adjustment": normalized_birth_time.as_dict(),
         },
+        "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
     }
 
-    if "dayun_info" in dayun_result:
-        dayun_info = dayun_result["dayun_info"]
-        age_info = dayun_result["age_info"]
-        result["dayun"] = {
-            "status": "active",
-            "current_dayun": dayun_info["pillar"],
-            "stem": dayun_info["stem"],
-            "branch": dayun_info["branch"],
-            "stem_ten_god": dayun_info["stem_ten_god"],
-            "nayin": dayun_info["nayin"],
-            "start_age": age_info["start_age"],
-            "start_age_precise": age_info.get("start_age_precise"),
-            "start_age_unrounded": age_info.get("start_age_unrounded"),
-            "dayun_age": age_info["dayun_age"],
-            "years_in_period": age_info["years_in_period"],
-            "direction": age_info.get("direction"),
-            "selection_basis": age_info["selection_basis"],
-            "start_at": dayun_info["start_at"],
-            "end_at": dayun_info["end_at"],
-            "child_limit": dayun_result["child_limit"],
-            "natal_relations": dayun_info["natal_relations"],
-            "shensha": dayun_info["shensha"],
-        }
+    result["dayun"] = format_dayun_section(dayun_result, include_first_start_at=True)
+    if "element_effects" in dayun_result:
         result["element_effects"] = serialize_element_effects(
             dayun_result["element_effects"]
         )
-    elif dayun_result.get("status") == "before_dayun":
-        result["dayun"] = {
-            "status": "before_dayun",
-            "current_dayun": None,
-            "child_limit": dayun_result["child_limit"],
-            "xiaoyun": dayun_result["xiaoyun_info"],
-            "xiaoyun_timeline": dayun_result["xiaoyun_timeline"],
-            "first_dayun": dayun_result["first_dayun"],
-            "first_start_at": dayun_result["timing_context"]["timeline"]["start_at"],
-        }
-        result["element_effects"] = serialize_element_effects(
-            dayun_result["element_effects"]
-        )
-    else:
-        result["dayun"] = {
-            "status": dayun_result.get("status"),
-            "current_dayun": None,
-            "message": dayun_result.get("message", "大运信息不可用"),
-        }
 
     result["timing_context"] = dayun_result["timing_context"]
     timeline = dayun_result["timing_context"].get("timeline")
@@ -436,6 +363,8 @@ def calculate_jieqi_timeline_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,
     *,
+    window_start: str | None = None,
+    window_end: str | None = None,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
@@ -448,16 +377,49 @@ def calculate_jieqi_timeline_analysis(
     )
     normalized_birth_time = birth_context.normalized_birth_time
     birth_date = normalized_birth_time.corrected_datetime
+    timezone_name = normalized_birth_time.timezone
     resolution = resolve_analysis_moment(
         "jieqi_timeline",
-        normalized_birth_time.timezone,
+        timezone_name,
         analysis_year=analysis_year,
     )
-    target_year = resolution.moment.year
-    jieqi_timeline = enrich_jieqi_timeline(birth_context, target_year=target_year)
-    target_year_jieqi = get_jieqi_year_grid(target_year, normalized_birth_time.timezone)
+    if window_start is not None or window_end is not None:
+        ws_local, we_local = resolve_local_window_bounds(
+            window_start,
+            window_end,
+            timezone_name,
+            default_span=timedelta(days=365),
+        )
+        ws_utc = ws_local.astimezone(timezone.utc)
+        we_utc = we_local.astimezone(timezone.utc)
+        if (we_utc - ws_utc) > timedelta(days=732):
+            raise ParameterError(
+                "节气时间轴扫描窗口最多支持2年",
+                [{"path": "window_end", "code": "jieqi_window_too_large"}],
+            )
+        target_year = ws_local.year
+        raw_items: list[dict[str, Any]] = []
+        for yr in range(ws_local.year, we_local.year + 1):
+            for item in enrich_jieqi_timeline(birth_context, target_year=yr):
+                jieqi_dict = item["jieqi"]
+                term_stamp = (
+                    jieqi_dict.get("datetime_with_offset")
+                    or jieqi_dict.get("datetime_utc")
+                    or jieqi_dict.get("datetime")
+                )
+                if term_stamp is not None and overlaps_window(
+                    term_stamp, term_stamp, ws_utc, we_utc
+                ):
+                    raw_items.append(item)
+        jieqi_timeline = [
+            {**item, "order": idx} for idx, item in enumerate(raw_items, start=1)
+        ]
+    else:
+        target_year = resolution.moment.year
+        jieqi_timeline = enrich_jieqi_timeline(birth_context, target_year=target_year)
+    target_year_jieqi = get_jieqi_year_grid(target_year, timezone_name)
     return {
-        "analysis_type": "节气节点时间轴分析",
+        "analysis_type": "solar_term_timeline",
         "person_info": {
             "name": person.name,
             "target_year": target_year,

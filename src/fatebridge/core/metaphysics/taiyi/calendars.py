@@ -10,7 +10,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.almanac import (
@@ -47,7 +46,6 @@ from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import (
     NominalClockLabel,
     ZonedCalendar,
-    gregorian_date_parts,
     utc_calendar,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
@@ -296,7 +294,7 @@ def civil_lunar_evidence(lunar: dict[str, Any], civil_date: date) -> dict[str, A
         "display": f"{lunar['year']}年{lunar['display']}",
         "clock_basis": "civil_date_before_true_solar_correction",
         "provider": "shared_offline_lunar_calendar",
-        "conversion_source": deepcopy(source),
+        "conversion_source": deepcopy(source) if isinstance(source, dict) else {},
     }
 
 
@@ -896,7 +894,7 @@ def build_fate_board(
     board = build_year_board(
         seed, gender, shiji_profile=shiji_profile, table_policy=table_policy
     )
-    instant = localize_datetime(seed.input_datetime, seed.timezone)
+    localize_datetime(seed.input_datetime, seed.timezone)
     general_info = compute_month_general(seed)
     calendar_rules = board.get("calendar_rules", {})
     lunar_year = calendar_rules["year"]

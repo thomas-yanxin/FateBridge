@@ -4,11 +4,14 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, StrictInt, model_validator
 
 from fatebridge.core.requests.base import (
+    BRANCH_TO_ZH,
+    EarthlyBranch,
     FateBridgeBaseRequest,
     RequiredAnalysisClockFields,
+    TimeWindowMixin,
 )
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
@@ -61,6 +64,12 @@ class QimenOptions(FateBridgeBaseRequest):
     ] = Field(
         default="yanyi_vol1_verse",
         description="九星旺衰表：yanyi_vol1_verse（默认卷一烟波钓叟赋）、yanyi_vol3_table（卷三表）或 yanyi_vol3_prose（卷三正文）。",
+    )
+    palace_shift: StrictInt = Field(
+        default=0,
+        ge=0,
+        le=0,
+        description="宫位偏移（当前仅支持 0）。",
     )
 
 
@@ -149,10 +158,10 @@ class LiuRengGodsRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         description="涉害计数是否包含地支本位终点（默认 false）。",
     )
     gender: str | None = Field(
-        default="未知",
+        default="unknown",
         description=(
             "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
-            "省略默认 未知。"
+            "省略默认 unknown。"
         ),
     )
     use_true_solar_time: bool = Field(
@@ -171,7 +180,10 @@ class LiuRengGodsRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 
 
 class LiuRengRunyearRequest(
-    OptionalUnknownBirthHourMixin, RequiredAnalysisClockFields, FateBridgeRequest
+    TimeWindowMixin,
+    OptionalUnknownBirthHourMixin,
+    RequiredAnalysisClockFields,
+    FateBridgeRequest,
 ):
     """Request model for Liu Ren runyear analysis."""
 
@@ -240,10 +252,10 @@ class TaiyiAnalysisRequest(RequiredAnalysisClockFields, TaiyiOptions):
         description="推算公历年，例如2026；历史儒略历标签须先明确转换，不按1582年自动切换历制。"
     )
     gender: str | None = Field(
-        default="未知",
+        default="unknown",
         description=(
             "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
-            "省略默认 未知；当前年计不使用性别定局。"
+            "省略默认 unknown；当前年计不使用性别定局。"
         ),
     )
     use_true_solar_time: bool = Field(
@@ -278,29 +290,23 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         description="起课纬度（与 analysis_longitude 合用供 sunrise_sunset 昼夜界定）",
     )
     gender: str | None = Field(
-        default="未知",
+        default="unknown",
         description=(
             "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
-            "省略默认 未知。"
+            "省略默认 unknown。"
         ),
     )
     use_true_solar_time: bool = Field(
         default=True,
         description="Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
     )
-    di_fen: (
-        Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
-        | None
-    ) = Field(
+    di_fen: EarthlyBranch | None = Field(
         default=None,
-        description="地分十二地支；不填按时支作软件回退。",
+        description="地分十二地支（英文拼音：zi..hai）；不填按时支作软件回退。",
     )
-    natal_branch: (
-        Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
-        | None
-    ) = Field(
+    natal_branch: EarthlyBranch | None = Field(
         default=None,
-        description="问课对象已确认的本命年支，用于京本将命大绝配对及本命另课。省略且已给birth_year_ganzhi时取其年支；两者并给须一致。",
+        description="问课对象已确认的本命年支（英文拼音：zi..hai），用于京本将命大绝配对及本命另课。省略且已给birth_year_ganzhi时取其年支；两者并给须一致。",
     )
     birth_year_ganzhi: str | None = Field(
         default=None,
@@ -330,7 +336,10 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
             confirmed_natal_branch,
         )
 
+        natal_branch_zh = (
+            BRANCH_TO_ZH[self.natal_branch] if self.natal_branch is not None else None
+        )
         confirmed_natal_branch(
-            self.birth_year_ganzhi, self.natal_branch, self.year_fate_age
+            self.birth_year_ganzhi, natal_branch_zh, self.year_fate_age
         )
         return self

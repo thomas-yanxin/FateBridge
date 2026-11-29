@@ -191,9 +191,8 @@ def test_all_ten_calendar_views_publish_actual_bundled_model_on_three_surfaces(
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     results = [response.json(), protocol.structured_content, cli]
     assert business(results[0]) == business(results[1]) == business(results[2])
-    root = "bazi_birth" if topic == "birth" else topic + "_analysis"
     for result in results:
-        context = result[root]["calendar_context"]
+        context = result["calendar_context"]
         for term in [
             context["current_solar_term"],
             context["next_solar_term"],

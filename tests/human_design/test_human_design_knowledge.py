@@ -46,7 +46,7 @@ def test_all384_keys_retain_source_poles_and_curated_gates_1_to_6() -> None:
                 assert "爻义" in entry["title"] and "待整理" in entry["title"]
     assert len(seen) == len(set(seen)) == 384
     assert len(curated) == 36
-    assert curated == [f"{g}.{l}" for g in range(1, 7) for l in range(1, 7)]
+    assert curated == [f"{g}.{line}" for g in range(1, 7) for line in range(1, 7)]
 
 
 @pytest.mark.parametrize(

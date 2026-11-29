@@ -106,9 +106,9 @@ def upagrahas_and_special_lagnas(
             gulika_jd = prev_set + (next_rise - prev_set) * slice_idx / 8.0
 
     # Fallback approximate Gulika longitude offset from ascendant when sunrise lag unavailable
-    def _pt(lon: float | None) -> dict[str, Any] | None:
+    def _pt(lon: float | None) -> dict[str, Any]:
         if lon is None:
-            return None
+            return {}
         s = int(lon // 30)
         return {
             "longitude": round(lon, 4),

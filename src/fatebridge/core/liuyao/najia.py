@@ -374,23 +374,23 @@ def compute_shensha(
         target = table.get(day_branch)
         star_branches[name] = (target,) if target else ()
 
-    ordered_names = (
-        "天乙贵人",
-        "驿马",
-        "桃花",
-        "禄神",
-        "羊刃",
-        "将星",
-        "劫煞",
-        "谋星",
-        "华盖",
+    ordered_stars = (
+        ("tianyi_guiren", "天乙贵人"),
+        ("yima", "驿马"),
+        ("taohua", "桃花"),
+        ("lushen", "禄神"),
+        ("yangren", "羊刃"),
+        ("jiangxing", "将星"),
+        ("jiesha", "劫煞"),
+        ("mouxing", "谋星"),
+        ("huagai", "华盖"),
     )
     table_out: dict[str, dict[str, Any]] = {}
     per_line: dict[int, list[str]] = {line["position"]: [] for line in lines}
-    for name in ordered_names:
+    for slug, name in ordered_stars:
         branches = list(star_branches.get(name, ()))
         positions = [line["position"] for line in lines if line["branch"] in branches]
         for pos in positions:
             per_line[pos].append(name)
-        table_out[name] = {"branches": branches, "positions": positions}
+        table_out[slug] = {"branches": branches, "positions": positions}
     return table_out, per_line

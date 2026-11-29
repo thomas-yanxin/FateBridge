@@ -133,15 +133,15 @@ def test_shensha_table_all_nine_stars() -> None:
         {"position": 6, "branch": "酉"},
     ]
     table, per_line = compute_shensha(day_gan="甲", day_branch="子", lines=lines)
-    assert table["天乙贵人"] == {"branches": ["丑", "未"], "positions": [5]}
-    assert table["驿马"] == {"branches": ["寅"], "positions": [2]}
-    assert table["桃花"] == {"branches": ["酉"], "positions": [6]}
-    assert table["禄神"] == {"branches": ["寅"], "positions": [2]}
-    assert table["羊刃"] == {"branches": ["卯"], "positions": []}
-    assert table["将星"] == {"branches": ["子"], "positions": [1]}
-    assert table["劫煞"] == {"branches": ["巳"], "positions": [4]}
-    assert table["谋星"] == {"branches": ["戌"], "positions": []}
-    assert table["华盖"] == {"branches": ["辰"], "positions": [3]}
+    assert table["tianyi_guiren"] == {"branches": ["丑", "未"], "positions": [5]}
+    assert table["yima"] == {"branches": ["寅"], "positions": [2]}
+    assert table["taohua"] == {"branches": ["酉"], "positions": [6]}
+    assert table["lushen"] == {"branches": ["寅"], "positions": [2]}
+    assert table["yangren"] == {"branches": ["卯"], "positions": []}
+    assert table["jiangxing"] == {"branches": ["子"], "positions": [1]}
+    assert table["jiesha"] == {"branches": ["巳"], "positions": [4]}
+    assert table["mouxing"] == {"branches": ["戌"], "positions": []}
+    assert table["huagai"] == {"branches": ["辰"], "positions": [3]}
     assert set(per_line[2]) == {"驿马", "禄神"}
 
 
@@ -317,14 +317,14 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
         gua_code="100000",
         changed_code="100100",
         focus_line=1,
-        focus_kinship="官鬼",
+        focus_kinship="official_ghost",
     )
     assert mismatch["error_code"] == "validation_error"
     assert mismatch["issues"] == [
         {
             "path": "focus_kinship",
             "code": "focus_kinship_mismatch",
-            "constraints": {"expected": "妻财"},
+            "constraints": {"expected": "wealth"},
         }
     ]
 
@@ -341,3 +341,41 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
         )
     assert bad_kind.value.issues[0]["path"] == "focus_kind"
     assert "visible" in bad_kind.value.issues[0]["constraints"]["allowed"]
+
+
+def test_liuyao_post_prune_summary_and_classical_view() -> None:
+    from fatebridge.application.execution import run_tool
+
+    spec = SPECS["liuyao"]
+    args = {
+        "date": "2024-05-20",
+        "time": "14:30:00",
+        "timezone": "Asia/Shanghai",
+        "gua_code": "100000",
+        "changed_code": "100100",
+    }
+    default_out = run_tool(spec, args).payload
+    assert "hidden_spirits" not in default_out["liuyao_evidence"]
+    assert "伏神" not in default_out["summary"]
+
+    full_out = run_tool(spec, args, include=["*"]).payload
+    assert "hidden_spirits" in full_out["liuyao_evidence"]
+    assert "伏神" in full_out["summary"]
+    assert set(full_out["descriptions"]) == {"current", "changed"}
+    assert "guaci" in full_out["descriptions"]["current"]
+    assert "daxiang" in full_out["descriptions"]["current"]
+
+    view_out = run_tool(spec, args, include=["classical_and_calendar"]).payload
+    assert "descriptions" in view_out and "calendar_context" in view_out
+
+    summary_only = run_tool(spec, args, fields=["summary"]).payload
+    assert summary_only["summary"] == "六爻纳甲结果已按所选字段返回。"
+
+    partial_summary = run_tool(
+        spec,
+        args,
+        fields=["current_hexagram.name", "changed_hexagram.name", "summary"],
+    ).payload
+    assert "动爻" not in partial_summary["summary"]
+    assert "地雷复" in partial_summary["summary"]
+    assert "震为雷" in partial_summary["summary"]

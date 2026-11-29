@@ -41,6 +41,7 @@ if TYPE_CHECKING:
         check_pillar_patterns,
         check_stem_patterns,
         classify_triple_members,
+        collect_pillar_pair_interactions,
         collect_target_branch_relations,
         group_relations,
         pair_relations,
@@ -142,6 +143,10 @@ _EXPORTS: dict[str, tuple[str, str]] = {
         "fatebridge.core.bazi.relations",
         "classify_triple_members",
     ),
+    "collect_pillar_pair_interactions": (
+        "fatebridge.core.bazi.relations",
+        "collect_pillar_pair_interactions",
+    ),
     "collect_target_branch_relations": (
         "fatebridge.core.bazi.relations",
         "collect_target_branch_relations",
@@ -223,6 +228,7 @@ __all__ = [
     "check_pillar_patterns",
     "check_stem_patterns",
     "classify_triple_members",
+    "collect_pillar_pair_interactions",
     "collect_target_branch_relations",
     "compute_directional_ten_gods",
     "convert_to_percentage",

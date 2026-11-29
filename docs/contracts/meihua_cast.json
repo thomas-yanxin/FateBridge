@@ -17,7 +17,7 @@
     "situational_responses": "Only when caller reports response_context for the same casting episode, use situational field card. Map querent occupied compass side, present weather, setting and human source categories against each candidate own original body.",
     "sources": "字形与传统平上去入由已确认资料给出；不能用现代普通话声调或规范字笔画替换。端法上下卦已确认，采用乾一兑二等先天卦序取数。",
     "stage_emphasis": "读取interpretation.stage_emphasis或stage_emphasis字段卡。matter_scenario只接调用方已确认的原文所问事项类别：favorable_matter问吉事、unfavorable_matter问不吉之事，不是愿望、情绪、系统预测或已发生结果；未知不补，不由题篇、关键词或关系推断，天气拒绝此参数。interpretation.stage_emphasis仅在提供matter_scenario且非weather时返回，保留matter_scenario与scenario_fact_path原输入路径。",
-    "strength_reading": "读取 meihua.seasonal_strength（多取爻候选另见 interpretation.casting_readings，或使用 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为 null，不写中性或自填旺衰，也不累加成分数。",
+    "strength_reading": "读取 meihua.seasonal_strength（多取爻候选另见 interpretation.casting_readings，或使用 strength 字段卡）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为空字典{}，不写中性或自填旺衰，也不累加成分数。",
     "text_count": "1.4.0字数法把text_basis与line_sum_basis分开。默认fixed_transcription_2690596仍为11至100、原字数取爻；影印本百餘字须显式nlc1925_selected_span，超过100标为software_extension_exact_textual_extent_unadjudicated，1百万仅为软件保护上限，不证原书范围。",
     "text_tones": "1.5.0四声法保留seed.text_tone_basis及两处证据范围。1/2/3/4指所报平上去入，不是现代拼音调号；历史音系不唯一，所选原例动静取去声，不被另一韵书归上声静默改写。tone_reference可声明system_name/source/reading_scope，encoding仅ping_shang_qu_ru；缺项未知，声明仍未独立核验。",
     "topic_chapters": "显式选planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling并使用topic字段卡。原四章20条与新增出行/谒见10条分别保留规则集；travel另列原体旺气及各辅助生体偏好，多字阈值及舟陆等句的角色范围未裁定，不补方位或出行指令。",
@@ -108,7 +108,21 @@
         "meihua.stage_relations",
         "meihua.seasonal_strength",
         "summary"
-      ]
+      ],
+      "purpose": "查看梅花体用生克、旺衰阶段及本互变卦核心依据。"
+    },
+    "line_oracles": {
+      "fields": [
+        "meihua.base_hexagram.name",
+        "meihua.changed_hexagram.name",
+        "interpretation.line_oracles",
+        "interpretation.moving_line_oracle",
+        "interpretation.traditional_stage_readings",
+        "interpretation.traditional_judgement",
+        "summary"
+      ],
+      "purpose": "查看各爻假想变卦、实际动爻经文参照与传统体用解读。",
+      "when": "interpretation_topic=general时查看各爻假想变卦、实际动爻经文参照与传统体用解读"
     },
     "motion": {
       "description": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局",
@@ -119,7 +133,8 @@
         "interpretation.external_omens",
         "interpretation.casting_readings",
         "summary"
-      ]
+      ],
+      "purpose": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局"
     },
     "observation_source": {
       "description": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向",
@@ -134,7 +149,8 @@
         "meihua.use_trigram",
         "meihua.stage_relations",
         "summary"
-      ]
+      ],
+      "purpose": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向"
     },
     "obstruction_days": {
       "description": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期",
@@ -152,7 +168,8 @@
         "meihua.changed_hexagram.upper",
         "meihua.changed_hexagram.lower",
         "summary"
-      ]
+      ],
+      "purpose": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期"
     },
     "quiet": {
       "fields": [
@@ -225,7 +242,8 @@
         "meihua.body_trigram",
         "interpretation.casting_readings",
         "summary"
-      ]
+      ],
+      "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
     },
     "stage_emphasis_details": {
       "description": "所报原文问事情境、内卦紧次及迟速／生克条件",
@@ -234,14 +252,16 @@
         "meihua",
         "interpretation.casting_readings",
         "summary"
-      ]
+      ],
+      "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
     },
     "strength": {
       "fields": [
         "meihua.stage_relations",
         "meihua.seasonal_strength",
         "summary"
-      ]
+      ],
+      "purpose": "查看梅花体用阶段生克与月令旺衰对照。"
     },
     "strength_details": {
       "fields": [
@@ -250,7 +270,8 @@
         "summary",
         "interpretation.casting_readings",
         "interpretation.external_omens"
-      ]
+      ],
+      "purpose": "查看梅花完整卦象、主题解读与外应细节。"
     },
     "text_count": {
       "fields": [
@@ -408,18 +429,18 @@
           },
           "hour_branch": {
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -481,18 +502,18 @@
           },
           "hour_branch": {
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -519,18 +540,18 @@
           "year_branch": {
             "description": "Confirmed lunar year branch; not a Gregorian year or Li Chun year pillar",
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Year Branch",
             "type": "string"
@@ -553,18 +574,18 @@
           "day_branch": {
             "description": "Caller-confirmed day branch, never the hour/year branch or lunar day number",
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Day Branch",
             "type": "string"
@@ -1028,18 +1049,18 @@
           "hour_branch": {
             "description": "Confirmed hour branch; no current-clock fallback",
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -1099,18 +1120,18 @@
           "hour_branch": {
             "description": "Confirmed hour branch used once in the moving-line sum; no current-clock fallback",
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -1163,18 +1184,18 @@
         "properties": {
           "hour_branch": {
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -1182,14 +1203,14 @@
           "lower_trigram": {
             "description": "Confirmed trigram of the observed direction; use pre-heaven trigram numbers, not Luo Shu numbers",
             "enum": [
-              "乾",
-              "兑",
-              "离",
-              "震",
-              "巽",
-              "坎",
-              "艮",
-              "坤"
+              "qian",
+              "dui",
+              "li",
+              "zhen",
+              "xun",
+              "kan",
+              "gen",
+              "kun"
             ],
             "title": "Lower Trigram",
             "type": "string"
@@ -1202,14 +1223,14 @@
           "upper_trigram": {
             "description": "Confirmed trigram of the observed object/person; do not infer from an unseen scene",
             "enum": [
-              "乾",
-              "兑",
-              "离",
-              "震",
-              "巽",
-              "坎",
-              "艮",
-              "坤"
+              "qian",
+              "dui",
+              "li",
+              "zhen",
+              "xun",
+              "kan",
+              "gen",
+              "kun"
             ],
             "title": "Upper Trigram",
             "type": "string"
@@ -1293,18 +1314,18 @@
           },
           "hour_branch": {
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "title": "Hour Branch",
             "type": "string"
@@ -1727,18 +1748,18 @@
         "anyOf": [
           {
             "enum": [
-              "子",
-              "丑",
-              "寅",
-              "卯",
-              "辰",
-              "巳",
-              "午",
-              "未",
-              "申",
-              "酉",
-              "戌",
-              "亥"
+              "zi",
+              "chou",
+              "yin",
+              "mao",
+              "chen",
+              "si",
+              "wu",
+              "wei",
+              "shen",
+              "you",
+              "xu",
+              "hai"
             ],
             "type": "string"
           },

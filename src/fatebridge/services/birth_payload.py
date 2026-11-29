@@ -14,13 +14,18 @@ from fatebridge.services.birth_context import (
     BirthComputationContext,
     build_unknown_hour_coverage,
 )
+from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
 from fatebridge.utils.formatting import (
     create_pillar_dict,
     format_birth_datetime_display,
 )
 
 
-def build_destiny_payload(context: BirthComputationContext) -> dict[str, Any]:
+def build_destiny_payload(
+    context: BirthComputationContext,
+    *,
+    analysis_type: str = "bazi_overview",
+) -> dict[str, Any]:
     """Render the clean, structured destiny-analysis payload from a shared birth context."""
     person = context.person
     normalized = context.normalized_birth_time
@@ -53,11 +58,12 @@ def build_destiny_payload(context: BirthComputationContext) -> dict[str, Any]:
     )
 
     payload: dict[str, Any] = {
+        "analysis_type": analysis_type,
         "person_info": {
             "name": person.name or "未提供",
             "birth_datetime": birth_display,
             "normalized_birth_datetime": normalized_display,
-            "gender": person.gender or "未知",
+            "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
             "birth_place": person.birth_place or "未提供",
             "birth_timezone": normalized.timezone,
             "birth_longitude": normalized.longitude,

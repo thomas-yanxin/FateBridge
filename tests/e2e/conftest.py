@@ -187,6 +187,13 @@ def assert_isomorphic_subset(
         for key, sub_val in subset_obj.items():
             if path == "" and key == "run_metadata":
                 continue
+            if (
+                path == ""
+                and key == "summary"
+                and isinstance(sub_val, str)
+                and isinstance(full_obj.get("summary"), str)
+            ):
+                continue
             child_path = f"{path}.{key}" if path else str(key)
             assert key in full_obj, f"Missing key {child_path!r} in full payload"
             assert_isomorphic_subset(sub_val, full_obj[key], child_path)

@@ -28,6 +28,7 @@ from fatebridge.core.astro.reference_frames import (
     EquatorialReduction,
     analytic_ecliptic_frame,
     equatorial_reduction,
+    house_reduction_params,
     iau_equatorial_frame,
     native_equatorial_frame,
 )
@@ -315,3 +316,45 @@ def earth_attitude(
         % 360
     )
     return EarthAttitude(equator, house_gast, reduction)
+
+
+def house_earth_attitude_params(
+    module: RotationSource,
+    jd_ut1: float | UT1Instant,
+    *,
+    julian_day_tt: float | TTInstant | None = None,
+) -> tuple[float, float, float]:
+    """Return (house_sidereal_degrees, house_obliquity, house_longitude_origin)."""
+    ut1 = UT1Instant.from_value(jd_ut1)
+    tt = (
+        _rotation_tt(module, ut1)
+        if julian_day_tt is None
+        else TTInstant.from_value(julian_day_tt)
+    )
+    if active_ut1.get() is not None or selected_sidereal_model(tt) != 3:
+        attitude = earth_attitude(module, ut1, julian_day_tt=tt)
+        return (
+            attitude.house_sidereal_degrees,
+            attitude.reduction.house_obliquity,
+            attitude.reduction.house_longitude_origin,
+        )
+    target = iau_equatorial_frame(tt)
+    gast = frame_gast(ut1, tt, target)
+    tt_f = tt.as_float()
+    coordinates = _native_obliquity_nutation(module, tt_f)
+    _, _, equinox, house_obliquity, house_longitude_origin = house_reduction_params(
+        tt_f,
+        coordinates[0],
+        coordinates[1],
+        coordinates[2],
+        coordinates[3],
+        target,
+    )
+    house_origin = math.degrees(
+        math.atan2(
+            dot(equinox, target[1]),
+            dot(equinox, target[0]),
+        )
+    )
+    house_gast = float((Fraction(gast) - Fraction(house_origin)) % 360) % 360
+    return house_gast, house_obliquity, house_longitude_origin

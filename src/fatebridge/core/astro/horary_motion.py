@@ -12,7 +12,7 @@ from functools import lru_cache
 from typing import Any, Protocol
 
 from fatebridge.core.astro import runtime
-from fatebridge.core.astro.ephemeris import _swisseph_planet_state, fast_swe_call
+from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.geometry import (
     angle_fraction,
     angular_separation_fraction,
@@ -71,7 +71,6 @@ def _bisect_crossing(
     """Return adjacent TT endpoints with negative left and nonnegative right."""
     orig_left, orig_right = left, right
     if float_residual is not None:
-        tol = 0.0
         fl, fr = float_residual(left), float_residual(right)
         if fl < 0.0 <= fr:
             fl_s, fr_s = fl, fr

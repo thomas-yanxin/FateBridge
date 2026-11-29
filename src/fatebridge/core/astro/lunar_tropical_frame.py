@@ -37,7 +37,7 @@ def complete_lunar_tropical_rate(
         "ephemeris_model": model,
         "frame_model": "native_Vondrak_scalar_obliquity_plus_77term_full_Simon_nutation",
         "positions_unchanged": True,
-        "physical_TT_equivalence_certified": False,
+        "physical_tt_equivalence_certified": False,
         "native_binary_function_derivative_certified": False,
         "scope": "Analytic date-frame derivative added to the checked fixed-reception source velocity; native numerical argument retained. Source accuracy and physical TT/TDB conversion require separate evidence.",
     }

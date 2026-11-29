@@ -171,7 +171,7 @@ def _composite_chart(
         composite_planets.append(record)
     aspect_evidence = _build_aspects(composite_planets, include_evidence=True)
     aspects = [
-        {key: row[key] for key in ("planet_a", "planet_b", "aspect", "orb")}
+        {key: row[key] for key in ("source", "target", "aspect", "orb")}
         for row in aspect_evidence
     ]
     house_policy = (
@@ -206,10 +206,8 @@ def _composite_chart(
             "mercury_venus_policy": "no automatic 180-degree relocation",
         },
     }
-    summary = [
+    summary_lines = [
         f"已生成 FateBridge 组合盘{_precision_label_zh(engine_profile['engine_precision'])}层。",
-        f"行星数量：{len(composite_planets)}。",
-        f"相位数量：{len(aspects)}。",
     ]
     if not are_both_ascendants_resolved:
         chart_profile.update(
@@ -218,11 +216,7 @@ def _composite_chart(
             inner_ascendant_resolved=is_inner_ascendant_resolved,
             outer_ascendant_resolved=is_outer_ascendant_resolved,
         )
-        summary.append(
-            "因参与方上升点未解析，组合盘未计算 ASC 及依赖 ASC 的宫位。"
-            if not are_houses_resolved
-            else "因参与方上升点未解析，组合盘未计算 ASC；已保留基于天顶（MC）的等宫宫位。"
-        )
+        summary_lines.append("因参与方上升点未解析，组合盘未计算 ASC。")
     result: dict[str, Any] = {
         "person_info": {
             "name": f"{inner_chart['person_info']['name']} / {outer_chart['person_info']['name']} 组合盘",
@@ -268,7 +262,7 @@ def _composite_chart(
         "element_balance": _balance(composite_planets, "element"),
         "modality_balance": _balance(composite_planets, "modality"),
         "balance_basis": BALANCE_BASIS,
-        "summary": summary,
+        "summary": " ".join(summary_lines),
     }
     if not are_both_ascendants_resolved:
         result.update(
@@ -339,7 +333,7 @@ def _build_timespace_chart(
     midpoint_chart["chart_profile"].update(
         chart_type="timespace", derivation_policy=policy
     )
-    midpoint_chart["summary"] = [f"已生成 FateBridge 时空中点盘（{davison_variant}）。"]
+    midpoint_chart["summary"] = f"已生成 FateBridge 时空中点盘（{davison_variant}）。"
     return midpoint_chart
 
 
@@ -384,7 +378,7 @@ def _build_influence_chart_wrapper(
             planet["house"] = None
     aspect_evidence = _build_aspects(planets, include_evidence=True)
     aspects = [
-        {field: contact[field] for field in ("planet_a", "planet_b", "aspect", "orb")}
+        {field: contact[field] for field in ("source", "target", "aspect", "orb")}
         for contact in aspect_evidence
     ]
     chart_type = f"influence_{role}"
@@ -436,11 +430,7 @@ def _build_influence_chart_wrapper(
         "element_balance": _balance(planets, "element"),
         "modality_balance": _balance(planets, "modality"),
         "balance_basis": BALANCE_BASIS,
-        "summary": [
-            f"已生成 {target_name} 视角的影响图盘。",
-            f"行星数量：{len(planets)}。",
-            f"相位数量：{len(aspects)}。",
-        ],
+        "summary": f"已生成 {target_name} 视角的影响图盘。",
     }
     return {
         "chart_profile": {
@@ -451,15 +441,11 @@ def _build_influence_chart_wrapper(
             **engine_profile,
         },
         "chart": influence_chart,
-        "summary": [
-            (
-                f"以 {target_name} 的宫位框架投影 {source_name} 的星体。"
-                if houses_resolved
-                else f"{target_name} 的上升未定，影响图保留 {source_name} 的星体和相位。"
-            ),
-            f"星体数量：{len(planets)}。",
-            f"相位数量：{len(aspects)}。",
-        ],
+        "summary": (
+            f"以 {target_name} 的宫位框架投影 {source_name} 的影响图盘。"
+            if houses_resolved
+            else f"{target_name} 的上升未定，影响图盘按黄道经度投影 {source_name} 视角。"
+        ),
     }
 
 
@@ -503,5 +489,5 @@ def _build_marks_chart(
         birth, house_system_info=house_system_info, zodiacal_info=zodiacal_info
     )
     chart["chart_profile"].update(chart_type="marks", derivation_policy=policy)
-    chart["summary"] = [f"已生成 {person_birth.name} 的个人马克斯盘。"]
+    chart["summary"] = f"已生成 {person_birth.name} 的个人马克斯盘。"
     return chart

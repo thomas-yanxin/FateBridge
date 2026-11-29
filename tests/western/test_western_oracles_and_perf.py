@@ -18,7 +18,7 @@ from fatebridge.services.western_election import calculate_election
 from fatebridge.services.western_events import calculate_extrareturns
 from fatebridge.services.western_horary import calculate_horary
 from fatebridge.services.western_lifespan import calculate_lunation_phase
-from fatebridge.services.western_timing_tools import calculate_timing_tool
+from fatebridge.services.western_timing import calculate_timing_tool
 
 NATAL_1990 = dict(
     name="Oracle",

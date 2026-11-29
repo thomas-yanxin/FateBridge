@@ -7,6 +7,7 @@ from typing import Any, Mapping
 from fatebridge.core.bazi.relations import (
     BRANCH_BREAKS,
     BRANCH_HIDDEN_COMBINATIONS,
+    ELEMENT_TO_EN,
     group_relations,
     pair_relations,
 )
@@ -65,7 +66,7 @@ def cross_chart_relations(first: Pillars, second: Pillars) -> dict[str, Any]:
             if DESTRUCTION_CYCLE[source_element] == STEM_ELEMENTS[other_stem][0]:
                 pair_facts.append(
                     {
-                        "kind": "天干相克",
+                        "kind": "stem_control",
                         "level": "stem",
                         "positions": [source, target],
                         "characters": [stem, other_stem],
@@ -92,7 +93,7 @@ def cross_chart_relations(first: Pillars, second: Pillars) -> dict[str, Any]:
             "branches": row["characters"],
         }
         for row in pair_facts
-        if row["kind"] in {"三刑(半)", "子卯刑"}
+        if row["kind"] in {"partial_three_punishment", "zi_mao_punishment"}
     ]
 
     return {
@@ -109,20 +110,20 @@ def analyze_nayin_compatibility(first: Pillars, second: Pillars) -> dict[str, An
     e1 = _NAYIN_ELEMENT_CHAR[p1_ny[-1]]
     e2 = _NAYIN_ELEMENT_CHAR[p2_ny[-1]]
     if e1 == e2:
-        rel = "比和"
+        rel = "same_element"
     elif GENERATION_CYCLE[e1] == e2:
-        rel = "person1生person2"
+        rel = "person1_generates_person2"
     elif GENERATION_CYCLE[e2] == e1:
-        rel = "person2生person1"
+        rel = "person2_generates_person1"
     elif DESTRUCTION_CYCLE[e1] == e2:
-        rel = "person1克person2"
+        rel = "person1_controls_person2"
     else:
-        rel = "person2克person1"
+        rel = "person2_controls_person1"
     return {
         "person1_year_nayin": p1_ny,
-        "person1_nayin_element": e1.value,
+        "person1_nayin_element": ELEMENT_TO_EN[e1],
         "person2_year_nayin": p2_ny,
-        "person2_nayin_element": e2.value,
+        "person2_nayin_element": ELEMENT_TO_EN[e2],
         "relation": rel,
     }
 
@@ -194,11 +195,11 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
         ty_targets = set(TIAN_YI_TABLES["standard"][s_day_stem])
         ty_pos = [pos for pos, b in dst_branches.items() if b in ty_targets]
         if ty_pos:
-            hits.append({"star": "天乙贵人", "positions": ty_pos})
+            hits.append({"star": "tianyi_noble", "positions": ty_pos})
 
         hl_target = HONG_LUAN_TARGETS[s_year_branch]
         tx_target = TIAN_XI_TARGETS[s_year_branch]
-        for label, t in (("红鸾", hl_target), ("天喜", tx_target)):
+        for label, t in (("hongluan", hl_target), ("tianxi", tx_target)):
             pos = [p for p, b in dst_branches.items() if b == t]
             if pos:
                 hits.append({"star": label, "positions": pos})
@@ -210,9 +211,9 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
         )
         peach_pos = [p for p, b in dst_branches.items() if b == peach_target]
         if peach_pos:
-            hits.append({"star": "桃花", "positions": peach_pos})
+            hits.append({"star": "peach_blossom", "positions": peach_pos})
 
-        for label, table in (("孤辰", GU_CHEN_TARGETS), ("寡宿", GUA_SU_TARGETS)):
+        for label, table in (("guchen", GU_CHEN_TARGETS), ("guasu", GUA_SU_TARGETS)):
             t = table[s_year_branch]
             pos = [p for p, b in dst_branches.items() if b == t]
             if pos:
@@ -221,7 +222,7 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
         day_kw = set(kongwang_for_ganzhi(f"{s_day_stem}{s_day_branch}"))
         kw_pos = [p for p, b in dst_branches.items() if b in day_kw]
         if kw_pos:
-            hits.append({"star": "空亡填实", "positions": kw_pos})
+            hits.append({"star": "kongwang_filled", "positions": kw_pos})
         return hits
 
     return {
@@ -248,8 +249,8 @@ def compute_directional_ten_gods(first: Pillars, second: Pillars) -> dict[str, A
                 }
                 for pos, (stem, branch) in charts[source_role].items()
                 for evidenced_stem, location in (
-                    (stem, "天干"),
-                    *((h, "地支藏干") for h in BRANCH_HIDDEN_STEMS[branch]),
+                    (stem, "heavenly_stem"),
+                    *((h, "hidden_stem") for h in BRANCH_HIDDEN_STEMS[branch]),
                 )
             ],
         }

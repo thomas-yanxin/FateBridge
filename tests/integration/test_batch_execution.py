@@ -211,7 +211,7 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
                     "id": "bazi",
                     "tool": "bazi_birth_chart",
                     "subject": "alice",
-                    "fields": ["bazi_birth.day_master"],
+                    "fields": ["day_master"],
                 },
                 {
                     "id": "ziwei",
@@ -252,7 +252,7 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
 
     # Fields projection on call 0
     bazi_res = results[0]["result"]
-    assert set(bazi_res["bazi_birth"]) == {"day_master"}
+    assert set(bazi_res) == {"day_master", "run_metadata"}
     # Audit override on call 1 shares the same frozen as_of
     ziwei_res = results[1]["result"]
     assert ziwei_res["run_metadata"]["replay"]["as_of"] == payload["as_of"]
@@ -266,7 +266,7 @@ def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
                 "house_system": "P",
                 "zodiac_type": "Tropic",
                 "relationship_type": "marriage",
-                "relative_mode": "Composite",
+                "relative_mode": "composite",
             },
             "as_of": "2026-10-12T12:00:00+08:00",
             "calls": [
@@ -289,13 +289,13 @@ def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
                     "id": "bazhai",
                     "tool": "fengshui_bazhai",
                     "subjects": ["alice", "bob"],
-                    "arguments": {"house": {"sitting_trigram": "坎"}},
+                    "arguments": {"house": {"sitting_trigram": "kan"}},
                 },
                 {
                     "id": "assess",
                     "tool": "fengshui_assess",
                     "subjects": ["alice", "bob"],
-                    "arguments": {"house": {"sitting_trigram": "坎"}},
+                    "arguments": {"house": {"sitting_trigram": "kan"}},
                     "include": ["*"],
                 },
             ],
@@ -775,3 +775,51 @@ def test_batch_memoizes_shared_primitives_without_cross_batch_leakage(
     res2 = execute_batch(SPECS, batch_req)
     assert res2["status"] == "ok"
     assert seed_calls > prev_seed_calls
+
+
+def test_batch_unseeded_random_calls_are_not_cached_even_with_explicit_seed_none() -> (
+    None
+):
+    req = BatchRequest.model_validate(
+        {
+            "context": {
+                "date": "2026-10-12",
+                "time": "12:00:00",
+                "timezone": "+08:00",
+            },
+            "calls": [
+                {
+                    "id": f"unseeded_{idx}",
+                    "tool": "liuyao",
+                    "arguments": {"method": "coin", "seed": None},
+                }
+                for idx in range(5)
+            ]
+            + [
+                {
+                    "id": "seeded_1",
+                    "tool": "liuyao",
+                    "arguments": {"method": "coin", "seed": 12345},
+                },
+                {
+                    "id": "seeded_2",
+                    "tool": "liuyao",
+                    "arguments": {"method": "coin", "seed": 12345},
+                },
+            ],
+        }
+    )
+    res = execute_batch(SPECS, req)
+    assert res["status"] == "ok" and res["succeeded"] == 7
+    by_id = {item["id"]: item["result"] for item in res["results"]}
+    unseeded_seeds = [
+        by_id[f"unseeded_{idx}"]["run_metadata"]["replay"]["overrides"]["seed"]
+        for idx in range(5)
+    ]
+    assert len(set(unseeded_seeds)) > 1
+    assert (
+        by_id["seeded_1"]["run_metadata"]["replay"]["overrides"]["seed"]
+        == by_id["seeded_2"]["run_metadata"]["replay"]["overrides"]["seed"]
+        == 12345
+    )
+    assert by_id["seeded_1"]["cast"]["tosses"] == by_id["seeded_2"]["cast"]["tosses"]

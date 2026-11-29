@@ -15,7 +15,10 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
+    LiuqinKinship,
     OfflineHouseValidatorMixin,
+    TimeWindowMixin,
+    TrigramSlug,
     apply_place_location,
 )
 from fatebridge.core.requests.calendar import LocalLocationFields
@@ -134,16 +137,13 @@ class GuaLookupRequest(FateBridgeBaseRequest):
         return cleaned
 
 
-_TongSheFaTrigram = Literal["乾", "兑", "离", "震", "巽", "坎", "艮", "坤"]
-
-
 class TongSheFaRequest(FateBridgeBaseRequest):
     """Request model for tongshefa."""
 
-    taiyin: _TongSheFaTrigram = Field(description="Taiyin trigram")
-    taiyang: _TongSheFaTrigram = Field(description="Taiyang trigram")
-    shaoyang: _TongSheFaTrigram = Field(description="Shaoyang trigram")
-    shaoyin: _TongSheFaTrigram = Field(description="Shaoyin trigram")
+    taiyin: TrigramSlug = Field(description="Taiyin trigram")
+    taiyang: TrigramSlug = Field(description="Taiyang trigram")
+    shaoyang: TrigramSlug = Field(description="Shaoyang trigram")
+    shaoyin: TrigramSlug = Field(description="Shaoyin trigram")
 
 
 class SixYaoLineRequest(FateBridgeBaseRequest):
@@ -182,7 +182,7 @@ class SixYaoRequest(LocalLocationFields):
         default=None,
         description="明确取本爻visible、实际变爻changed、已列伏神hidden、月建month或日辰day；日月不带爻位，未指定时保留本变候选",
     )
-    focus_kinship: Literal["父母", "兄弟", "子孙", "妻财", "官鬼"] | None = Field(
+    focus_kinship: LiuqinKinship | None = Field(
         default=None,
         description="明确选用的六亲；多现保留候选，与focus_line并用时须一致",
     )
@@ -490,22 +490,20 @@ class NumerologyBirthRequest(LocalLocationFields):
         return self
 
 
-class CanpingRequest(NumerologyBirthRequest):
+class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
     """Request model for canping (邵子参评数 / 金锁银匙)."""
 
     method: Literal["gu", "ming"] = Field(
         default="gu",
         description="取法: gu（默认，卷六金锁银匙用八字日支、不用月令）；ming 为月支反向变法，非该段原典算法",
     )
-    dayun_method: Literal[
-        "bazi_appendix_v1", "bazi_continuous_v1", "legacy_minggong_v1"
-    ] = Field(
+    dayun_method: Literal["bazi_appendix_v1", "bazi_continuous_v1"] = Field(
         default="bazi_appendix_v1",
-        description="配运政策：默认卷七附子平月柱顺逆、三日折岁借除整日；continuous为现代连续折算；legacy仅复核旧命宫顺排一岁起运，未获原典认证。不是河洛六九年大限。",
+        description="配运政策：默认卷七附子平月柱顺逆、三日折岁借除整日；continuous为现代连续折算。不是河洛六九年大限。",
     )
     analysis_datetime: str | None = Field(
         default=None,
-        description="可选带时区ISO时刻，查询实际交运和立春年界后的当段参评数；无默认当前时刻，legacy方法不支持精确时刻查询。",
+        description="可选带时区ISO时刻，查询实际交运和立春年界后的当段参评数；无默认当前时刻。",
     )
 
     @field_validator("analysis_datetime")
@@ -517,21 +515,8 @@ class CanpingRequest(NumerologyBirthRequest):
                 raise ValueError("analysis_datetime须为带时区的ISO时刻。")
         return value
 
-    @model_validator(mode="after")
-    def canping_luck_query_policy(self) -> "CanpingRequest":
-        if (
-            self.dayun_method == "legacy_minggong_v1"
-            and self.analysis_datetime is not None
-        ):
-            raise PydanticCustomError(
-                "unsupported_analysis_datetime",
-                "legacy方法没有已核实的日期映射，不能查询精确时刻。",
-                {"path": "analysis_datetime"},
-            )
-        return self
 
-
-class HeluoRequest(NumerologyBirthRequest):
+class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
     """Request model for heluo (河洛理数)."""
 
     month_assignment_method: MonthAssignmentMethod = Field(

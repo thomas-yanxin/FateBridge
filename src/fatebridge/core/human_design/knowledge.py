@@ -120,7 +120,8 @@ def _load_consolidated_catalogue(
             base["schema_version"] != 1
             or base["required_line_count"] != 384
             or [(r["gate"], r["line"]) for r in base["rows"]] != expected
-            or [r["key"] for r in base["rows"]] != [f"{g}.{l}" for g, l in expected]
+            or [r["key"] for r in base["rows"]]
+            != [f"{g}.{line}" for g, line in expected]
             or base["independently_accepted_line_count"] != 0
             or base["publisher_master_authenticated"] is not False
             or base["complete384_line_meanings_accepted"] is not False
@@ -167,7 +168,7 @@ def _load_consolidated_catalogue(
                 or sup.get("publisher_master_authenticated") is not False
                 or sup.get("complete384_line_meanings_accepted") is not False
                 or [r["key"] for r in sup["rows"]]
-                != [f"{gate}.{l}" for l in range(1, 7)]
+                != [f"{gate}.{line}" for line in range(1, 7)]
             ):
                 raise ValueError(f"Invalid supplement {sup_path.name}")
             if "supplement_id" in sup and sup["supplement_id"] != expected_id:

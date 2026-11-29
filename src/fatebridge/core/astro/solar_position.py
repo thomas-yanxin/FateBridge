@@ -176,7 +176,7 @@ def apparent_position_policy(
             PLANET_SWISSEPH_IDS[planet],
             fixed | swe.FLG_NOGDEFL | swe.FLG_NOABERR,
             model,
-            f"{planet}_solar_policy_unbent_ray",
+            f"{planet.lower()}_solar_policy_unbent_ray",
         )
         bodies[planet] = finite_solar_ray(ray, physical[model])
     return {

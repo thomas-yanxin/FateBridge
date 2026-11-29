@@ -9,6 +9,34 @@
     "cross_chart_relations.directional_punishments",
     "directional_ten_gods"
   ],
+  "evidence_views": {
+    "calendar_basis": {
+      "fields": [
+        "natal_contexts.person1.calendar_context",
+        "natal_contexts.person2.calendar_context"
+      ],
+      "purpose": "展开双方出生历法、节气与真太阳时上下文。"
+    },
+    "directional_punishments": {
+      "fields": [
+        "cross_chart_relations.directional_punishments"
+      ],
+      "purpose": "展开跨盘三刑与子卯刑方向细节。"
+    },
+    "directional_ten_gods": {
+      "fields": [
+        "directional_ten_gods"
+      ],
+      "purpose": "展开双方双向透藏十神映射。"
+    },
+    "natal_details": {
+      "fields": [
+        "natal_contexts.person1.day_master",
+        "natal_contexts.person2.day_master"
+      ],
+      "purpose": "展开双方完整日主强弱与十二长生细节。"
+    }
+  },
   "first_view": {
     "fields": [
       "relationship_type",
@@ -73,10 +101,17 @@
         "type": "integer"
       },
       "person1_birth_place": {
-        "default": "未提供",
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "description": "First person birth place",
-        "title": "Person1 Birth Place",
-        "type": "string"
+        "title": "Person1 Birth Place"
       },
       "person1_birth_second": {
         "anyOf": [
@@ -127,8 +162,8 @@
         "type": "integer"
       },
       "person1_gender": {
-        "default": "未知",
-        "description": "第一人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 未知。",
+        "default": "unknown",
+        "description": "第一人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Person1 Gender",
         "type": "string"
       },
@@ -199,10 +234,17 @@
         "type": "integer"
       },
       "person2_birth_place": {
-        "default": "未提供",
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
         "description": "Second person birth place",
-        "title": "Person2 Birth Place",
-        "type": "string"
+        "title": "Person2 Birth Place"
       },
       "person2_birth_second": {
         "anyOf": [
@@ -253,8 +295,8 @@
         "type": "integer"
       },
       "person2_gender": {
-        "default": "未知",
-        "description": "第二人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 未知。",
+        "default": "unknown",
+        "description": "第二人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
         "title": "Person2 Gender",
         "type": "string"
       },

@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 
-from pydantic import JsonValue
+from pydantic import BaseModel, JsonValue
 
 from fatebridge.application.delivery_flags import FIELDS_FLAG_DESC as FIELDS_FLAG_DESC
 from fatebridge.application.delivery_flags import INCLUDE_FLAG_DESC as INCLUDE_FLAG_DESC
@@ -50,10 +50,24 @@ def _without_omitted_fields(payload: dict[str, JsonValue]) -> dict[str, JsonValu
     return payload
 
 
+def _apply_summary_builder(
+    delivered: dict[str, JsonValue],
+    *,
+    spec: ToolSpec | None,
+    request: BaseModel | None,
+) -> dict[str, JsonValue]:
+    if spec is None or spec.summary_builder is None:
+        return delivered
+    summary = spec.summary_builder(delivered, request)
+    summary_text = summary if isinstance(summary, str) else str(summary)
+    return {**delivered, "summary": summary_text}
+
+
 def deliver_response(
     payload: dict[str, JsonValue],
     *,
     spec: ToolSpec | None = None,
+    request: BaseModel | None = None,
     include: list[str] | None = None,
     fields: list[str] | None = None,
     failed: bool = False,
@@ -64,10 +78,17 @@ def deliver_response(
         return _without_omitted_fields(payload)
 
     if fields:
-        return _without_omitted_fields(project_fields(payload, fields))
+        projected = _without_omitted_fields(project_fields(payload, fields))
+        if "summary" in projected:
+            return _apply_summary_builder(projected, spec=spec, request=request)
+        return projected
 
     include_items = list(dict.fromkeys(include)) if include else []
-    omit_patterns = spec.default_omit if spec is not None else ()
+    omit_patterns = (
+        spec.default_omit_resolver(spec, request)
+        if spec is not None and spec.default_omit_resolver is not None
+        else (spec.default_omit if spec is not None else ())
+    )
     unomit_patterns: list[str] = []
 
     if include_items:
@@ -81,7 +102,9 @@ def deliver_response(
         if issues:
             raise ParameterError("输出包含字段无效", issues)
         if "*" in include_items:
-            return _without_omitted_fields(payload)
+            return _apply_summary_builder(
+                _without_omitted_fields(payload), spec=spec, request=request
+            )
         for item in include_items:
             if views is not None and item in views:
                 unomit_patterns.extend(views[item]["fields"])
@@ -91,17 +114,21 @@ def deliver_response(
                 unomit_patterns.append(item)
 
     if not omit_patterns:
-        return _without_omitted_fields(payload)
+        return _apply_summary_builder(
+            _without_omitted_fields(payload), spec=spec, request=request
+        )
 
     pruned, omitted = prune_omitted_paths(payload, omit_patterns, unomit_patterns)
     metadata = pruned.get("run_metadata")
     if omitted and isinstance(metadata, dict):
         omitted_json: list[JsonValue] = list(omitted)
-        return {
+        delivered: dict[str, JsonValue] = {
             **pruned,
             "run_metadata": {
                 **metadata,
                 "omitted_fields": omitted_json,
             },
         }
-    return _without_omitted_fields(pruned)
+    else:
+        delivered = _without_omitted_fields(pruned)
+    return _apply_summary_builder(delivered, spec=spec, request=request)

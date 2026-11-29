@@ -6,8 +6,6 @@ import json
 import math
 from pathlib import Path
 
-import pytest
-
 from fatebridge.core.fengshui.directions import MOUNTAINS_24
 from fatebridge.core.fengshui.models import (
     Placement,
@@ -64,7 +62,7 @@ def test_all_432_shen_charts_against_frozen_edition_corpus() -> None:
             assert chart["sitting"]["name"] == row["sitting_mountain"]
             assert chart["facing"]["name"] == row["facing_mountain"]
             for d, expected in row["diagram"]["palaces"].items():
-                actual = chart["palaces"][d]
+                actual = chart["palaces"][d.lower()]
                 if (
                     actual["period_star_number"] != expected["period"]
                     or actual["mountain_star_number"] != expected["mountain"]
@@ -117,9 +115,9 @@ def test_lianzhu_consecutive_triples_oracle() -> None:
         chart["structure"]["classical_patterns"]["lianzhu_triples"]["all_nine_match"]
         is True
     )
-    assert chart["palaces"]["C"]["period_star_number"] == 7
-    assert chart["palaces"]["C"]["mountain_star_number"] == 8
-    assert chart["palaces"]["C"]["facing_star_number"] == 6
+    assert chart["palaces"]["c"]["period_star_number"] == 7
+    assert chart["palaces"]["c"]["mountain_star_number"] == 8
+    assert chart["palaces"]["c"]["facing_star_number"] == 6
 
 
 def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
@@ -134,15 +132,15 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     assert robbery["matched"] is True
     assert robbery["li_gong_dajie"]["matched"] is True
     assert robbery["li_gong_dajie"]["palace_triples"] == {
-        "S": [3, 6, 9],
-        "E": [6, 9, 3],
-        "NW": [9, 3, 6],
+        "s": [3, 6, 9],
+        "e": [6, 9, 3],
+        "nw": [9, 3, 6],
     }
     assert robbery["kan_gong_dajie"]["matched"] is True
     assert robbery["kan_gong_dajie"]["palace_triples"] == {
-        "N": [4, 7, 1],
-        "SE": [7, 1, 4],
-        "W": [1, 4, 7],
+        "n": [4, 7, 1],
+        "se": [7, 1, 4],
+        "w": [1, 4, 7],
     }
 
 
@@ -211,13 +209,13 @@ def test_city_gate_pure_geometric_complete_and_primary_secondary() -> None:
     assert cg["status"] == "complete"
     assert cg["missing_inputs"] == []
     gates = {g["direction"]: g for g in cg["candidates"][0]["gates"]}
-    # Facing 午(S, 9): adjacent SE(4, 4-9 HeTu) = primary; SW(2) = secondary
-    assert gates["SE"]["gate_type"] == "primary"
-    assert gates["SE"]["gate_type_zh"] == "正城门"
-    assert gates["SE"]["hetu_generation_pair"] is True
-    assert gates["SW"]["gate_type"] == "secondary"
-    assert gates["SW"]["gate_type_zh"] == "副城门"
-    assert isinstance(gates["SE"]["usable"], bool)
+    # Facing 午(s, 9): adjacent se(4, 4-9 HeTu) = primary; sw(2) = secondary
+    assert gates["se"]["gate_type"] == "primary"
+    assert gates["se"]["gate_type_zh"] == "正城门"
+    assert gates["se"]["hetu_generation_pair"] is True
+    assert gates["sw"]["gate_type"] == "secondary"
+    assert gates["sw"]["gate_type_zh"] == "副城门"
+    assert isinstance(gates["se"]["usable"], bool)
 
 
 def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
@@ -248,6 +246,6 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
     )
     assert interp["timeliness_ruleset_id"] == "wang_zhongzhou_timeliness_v1"
     assert interp["host_guest_analysis"]["status"] == "computed_relations"
-    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["zheng_direction"] == "S"
-    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["ling_direction"] == "N"
+    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["zheng_direction"] == "s"
+    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["ling_direction"] == "n"
     assert interp["candidates"][0]["eval_lingxing_ruqiu"]["eval_period_number"] == 9

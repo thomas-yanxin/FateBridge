@@ -7,12 +7,7 @@ from fractions import Fraction
 from typing import Any
 
 from fatebridge.core.astro.lunar_mansions import (
-    MANSION_LORDS,
-    MANSIONS,
     SEVEN_LUMINARIES_ZH,
-    SHOUSHI_1281,
-    SHOUSHI_EQUATORIAL_1281,
-    HistoricalMansions,
 )
 
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
@@ -65,12 +60,75 @@ CN = SEVEN_LUMINARIES_ZH
 
 GENERATES = dict(zip("木火土金水", "火土金水木"))
 OVERCOMES = dict(zip("木土水火金", "土水火金木"))
+ELEMENT_EN_BY_ZH: dict[str, str] = {
+    "木": "wood",
+    "火": "fire",
+    "土": "earth",
+    "金": "metal",
+    "水": "water",
+}
+BODY_EN_BY_ZH: dict[str, str] = {
+    "日": "sun",
+    "月": "moon",
+    "水": "mercury",
+    "金": "venus",
+    "火": "mars",
+    "木": "jupiter",
+    "土": "saturn",
+    "罗": "luo_hou",
+    "计": "ji_du",
+    "孛": "yue_bei",
+    "炁": "zi_qi",
+}
 RELATION_TO_ROLE = {
-    "生我": "恩",
-    "我生": "用",
-    "克我": "难",
-    "我克": "仇",
-    "同主": "同",
+    "生我": "en",
+    "我生": "yong",
+    "克我": "nan",
+    "我克": "chou",
+    "同主": "tong",
+}
+RELATION_EN_BY_ZH: dict[str, str] = {
+    "同主": "same_lord",
+    "生我": "generates_lord",
+    "我生": "generated_by_lord",
+    "克我": "overcomes_lord",
+    "我克": "overcome_by_lord",
+    "未分配": "unassigned",
+}
+GOD_ZH_BY_EN: dict[str, str] = {
+    "tian_gui": "天贵",
+    "yu_gui": "玉贵",
+    "zi_wei": "紫微",
+    "lu_xun": "禄勋",
+    "yi_ma": "驿马",
+    "sui_jia": "岁驾",
+    "sui_dian": "岁殿",
+    "dou_shao": "斗杓",
+    "tang_fu": "唐符",
+    "guo_yin": "国印",
+    "gua_qi": "卦气",
+    "chang_sheng": "长生",
+    "di_wang": "帝旺",
+    "lin_guan": "临官",
+    "yang_ren": "阳刃",
+    "tian_xiong": "天雄",
+    "de_sha": "的杀",
+    "jie_sha": "劫杀",
+    "fei_lian": "飞廉",
+    "jian_feng": "剑锋",
+    "da_hao": "大耗",
+    "tian_hao": "天耗",
+    "di_hao": "地耗",
+    "si_fu": "死符",
+    "bing_fu": "病符",
+    "gu_chen": "孤辰",
+    "gua_su": "寡宿",
+    "san_xing": "三刑",
+    "liu_hai": "六害",
+    "di_ci": "地雌",
+    "tian_gou": "天狗",
+    "kong_wang": "空亡",
+    "fei_ren": "飞刃",
 }
 
 DAY_NOBLES = dict(zip(STEMS, "未申酉亥丑子丑寅卯巳"))
@@ -79,18 +137,29 @@ STEM_LU = dict(zip(STEMS, "寅卯巳午巳午申酉亥子"))
 STEM_YANG_REN = dict(zip(STEMS, "卯辰午未午未酉戌子丑"))
 
 HUA_YAO_NAMES = (
-    "天禄",
-    "天暗",
-    "天福",
-    "天耗",
-    "天荫",
-    "天贵",
-    "天刑",
-    "天印",
-    "天囚",
-    "天权",
+    "tian_lu",
+    "tian_an",
+    "tian_fu",
+    "tian_hao",
+    "tian_yin",
+    "tian_gui",
+    "tian_xing",
+    "tian_yin_seal",
+    "tian_qiu",
+    "tian_quan",
 )
-HUA_YAO_PLANETS = ("火", "孛", "木", "金", "土", "月", "水", "炁", "计", "罗")
+HUA_YAO_PLANETS = (
+    "mars",
+    "yue_bei",
+    "jupiter",
+    "venus",
+    "saturn",
+    "moon",
+    "mercury",
+    "zi_qi",
+    "ji_du",
+    "luo_hou",
+)
 
 # NaYin 5-element cycle (60 JiaZi pairs -> element) for 长生/临官/帝旺
 _NAYIN_ELEMENTS_30 = (
@@ -162,20 +231,26 @@ def relation(target: str, other: str) -> str:
 
 
 def en_yong_nan_chou_table(lord: str) -> dict[str, str]:
-    """Return {恩, 用, 难, 仇, 同} mapping for a designated lord (命宫主 or 命度主)."""
+    """Return {en, yong, nan, chou, tong} mapping for a designated lord (命宫主 or 命度主)."""
     if lord not in GENERATES:
         return {}
     en = next(e for e, gen in GENERATES.items() if gen == lord)
     yong = GENERATES[lord]
     nan = next(e for e, ov in OVERCOMES.items() if ov == lord)
     chou = OVERCOMES[lord]
-    return {"恩": en, "用": yong, "难": nan, "仇": chou, "同": lord}
+    return {
+        "en": ELEMENT_EN_BY_ZH[en],
+        "yong": ELEMENT_EN_BY_ZH[yong],
+        "nan": ELEMENT_EN_BY_ZH[nan],
+        "chou": ELEMENT_EN_BY_ZH[chou],
+        "tong": ELEMENT_EN_BY_ZH[lord],
+    }
 
 
 def body_relation_role(lord: str, body_element: str) -> str:
     if body_element not in GENERATES:
-        return "未分配"
-    return RELATION_TO_ROLE.get(relation(lord, body_element), "未分配")
+        return "unassigned"
+    return RELATION_TO_ROLE.get(relation(lord, body_element), "unassigned")
 
 
 def hua_yao_for_stem(year_stem: str) -> dict[str, Any]:
@@ -236,9 +311,9 @@ def year_god_branches(year_stem: str, year_branch: str) -> dict[str, str]:
         raise ValueError("须提供单个有效年干")
     _branch_index(year_branch)
     return {
-        "天贵": DAY_NOBLES[year_stem],
-        "玉贵": NIGHT_NOBLES[year_stem],
-        "岁驾": year_branch,
+        "tian_gui": DAY_NOBLES[year_stem],
+        "yu_gui": NIGHT_NOBLES[year_stem],
+        "sui_jia": year_branch,
     }
 
 
@@ -342,39 +417,39 @@ def compute_all_33_gods(
     gua_qi = STEM_LU[gua_stem]
 
     return {
-        "天贵": tian_gui,
-        "玉贵": yu_gui,
-        "紫微": zi_wei,
-        "禄勋": lu_xun,
-        "驿马": yi_ma,
-        "岁驾": sui_jia,
-        "岁殿": sui_dian,
-        "斗杓": dou_shao,
-        "唐符": tang_fu,
-        "国印": guo_yin,
-        "卦气": gua_qi,
-        "长生": chang_sheng,
-        "帝旺": di_wang,
-        "临官": lin_guan,
-        "阳刃": yang_ren,
-        "天雄": tian_xiong,
-        "的杀": de_sha,
-        "劫杀": jie_sha,
-        "飞廉": fei_lian_map[year_branch],
-        "剑锋": jian_feng,
-        "大耗": da_hao,
-        "天耗": tian_hao,
-        "地耗": di_hao,
-        "死符": si_fu,
-        "病符": bing_fu,
-        "孤辰": gu_chen,
-        "寡宿": gua_su,
-        "三刑": san_xing_map[year_branch],
-        "六害": liu_hai_map[year_branch],
-        "地雌": di_ci,
-        "天狗": tian_gou,
-        "空亡": kong_wang,
-        "飞刃": fei_ren,
+        "tian_gui": tian_gui,
+        "yu_gui": yu_gui,
+        "zi_wei": zi_wei,
+        "lu_xun": lu_xun,
+        "yi_ma": yi_ma,
+        "sui_jia": sui_jia,
+        "sui_dian": sui_dian,
+        "dou_shao": dou_shao,
+        "tang_fu": tang_fu,
+        "guo_yin": guo_yin,
+        "gua_qi": gua_qi,
+        "chang_sheng": chang_sheng,
+        "di_wang": di_wang,
+        "lin_guan": lin_guan,
+        "yang_ren": yang_ren,
+        "tian_xiong": tian_xiong,
+        "de_sha": de_sha,
+        "jie_sha": jie_sha,
+        "fei_lian": fei_lian_map[year_branch],
+        "jian_feng": jian_feng,
+        "da_hao": da_hao,
+        "tian_hao": tian_hao,
+        "di_hao": di_hao,
+        "si_fu": si_fu,
+        "bing_fu": bing_fu,
+        "gu_chen": gu_chen,
+        "gua_su": gua_su,
+        "san_xing": san_xing_map[year_branch],
+        "liu_hai": liu_hai_map[year_branch],
+        "di_ci": di_ci,
+        "tian_gou": tian_gou,
+        "kong_wang": kong_wang,
+        "fei_ren": fei_ren,
     }
 
 

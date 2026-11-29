@@ -16,7 +16,7 @@ from fatebridge.cli import run
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.tool_catalog import CATALOG
-from tests.support.transports import call_calculation, rest
+from tests.support.transports import call_calculation
 
 SPECS = {
     spec.name: spec
@@ -106,7 +106,7 @@ def test_relationship_facts_match_across_transports(
     else:
         inputs["relationship_type"] = kind
     response = rest.post(SPECS[tool].rest_path, json=inputs, params={"include": ["*"]})
-    protocol = asyncio.run(mcp_call(tool, inputs))
+    protocol = asyncio.run(mcp_call(tool, {**inputs, "include": ["*"]}))
     code, cli = cli_call(tool, inputs, capsys, extra_flags=["--include", "*"])
     assert response.status_code == 200 and not protocol.is_error and code == 0
     bodies = [response.json(), protocol.structured_content, cli]
@@ -137,12 +137,12 @@ def test_career_semantics_match_rest_mcp_cli(
         "liunian_pillar": "丙午",
     }
     response = rest.post(SPECS[tool].rest_path, json=inputs, params={"include": ["*"]})
-    protocol = asyncio.run(mcp_call(tool, inputs))
+    protocol = asyncio.run(mcp_call(tool, {**inputs, "include": ["*"]}))
     code, cli = cli_call(tool, inputs, capsys, extra_flags=["--include", "*"])
     assert response.status_code == 200 and not protocol.is_error and code == 0
     career = [
-        body["career_analysis"]
-        for body in [response.json(), protocol.structured_content, cli]
+        {k: v for k, v in body.items() if k != "run_metadata"}
+        for body in (response.json(), protocol.structured_content, cli)
     ]
     assert career[0] == career[1] == career[2]
     assert career[0]["timing_context"]["dayun_pillar"] == "甲申"

@@ -14,7 +14,6 @@ from fatebridge.core.astro.angle_definitions import (
 )
 from fatebridge.core.astro.ephemeris import (
     _resolve_swe_body_id,
-    _swisseph_planet_state,
     fast_swe_call,
 )
 from fatebridge.core.astro.geometry import normalize_angle

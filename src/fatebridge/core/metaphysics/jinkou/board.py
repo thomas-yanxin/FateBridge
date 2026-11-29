@@ -15,6 +15,7 @@ from fatebridge.core.metaphysics.common import (
 )
 from fatebridge.core.metaphysics.jinkou.patterns import (
     GUISHEN_IDENTITIES,
+    JINKOU_POSITION_TO_KEY,
     branch_breaks,
     branch_stars,
     definition_evidence,
@@ -30,9 +31,9 @@ from fatebridge.core.metaphysics.ren_calendar import (
     compact_calendar_policy,
     compute_month_general,
     ruleset_metadata,
-    symbolic_calendar_policy,
 )
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode, resolve_diurnal
+from fatebridge.utils.birth_input import normalize_gender_en
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
@@ -44,7 +45,6 @@ from fatebridge.utils.data import (
     ganzhi_text,
     kongwang_for_ganzhi,
     rotate_sequence,
-    sexagenary_index_for,
     stem_element_text,
     xun_head_for_ganzhi,
 )
@@ -140,7 +140,9 @@ def internal_strength(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "has_control": any(r["relation"] == "克" for r in relations),
         "relations": relations,
         "powers": {
-            r["label"]: status_against_anchor(anchor, r["element"]) if anchor else None
+            JINKOU_POSITION_TO_KEY[r["label"]]: (
+                status_against_anchor(anchor, r["element"]) if anchor else None
+            )
             for r in rows
         },
         "basis": (
@@ -241,7 +243,7 @@ def build_stem_relations(
             "left_ganzhi": left_gz,
             "right_ganzhi": right_gz,
             "stem_harmony_matched": pair is not None,
-            "canonical_stem_pair": list(pair[0]) if pair else None,
+            "canonical_stem_pair": list(pair[0]) if pair else [],
             "candidate_element": pair[1] if pair else None,
             "branch_harmony_matched": SIX_HARMONY_BRANCHES[left_gz[1]] == right_gz[1],
             "left_ganzhi_xun_head": left_xun,
@@ -458,7 +460,9 @@ def build_jinkou_board(
     use_position, use_basis, pattern = _jinkou_pick_use_position(rows)
     for row in rows:
         row["is_use"] = row["label"] == use_position
-        row["internal_power"] = strength["powers"][row["label"]]
+        row["internal_power"] = strength["powers"][
+            JINKOU_POSITION_TO_KEY[str(row["label"])]
+        ]
     patterns = structural_patterns(
         rows,
         day_ganzhi=day_ganzhi,
@@ -489,9 +493,9 @@ def build_jinkou_board(
         month_branch=month_branch,
         day_ganzhi=day_ganzhi,
         input_branches={
-            "贵神": guishen_branch,
-            "将神": jiangshen_branch,
-            "地分": di_fen_branch,
+            "god": guishen_branch,
+            "general": jiangshen_branch,
+            "ground": di_fen_branch,
         },
     )
     overview: dict[str, Any] = {
@@ -522,7 +526,7 @@ def build_jinkou_board(
             "branch": month_general["branch"],
             "name": month_general["name"],
         },
-        "gender": gender,
+        "gender": normalize_gender_en(gender),
         "power_basis": seasonal_power_basis(month_branch),
         "diurnal_mode": diurnal_mode,
         "diurnal_basis": (

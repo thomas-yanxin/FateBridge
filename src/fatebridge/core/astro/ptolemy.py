@@ -190,8 +190,8 @@ def build_ptolemy_layer(
         for planet_b in planets[index + 1 :]:
             result["sign_relationships"].append(
                 {
-                    "planet_a": planet_a,
-                    "planet_b": planet_b,
+                    "source": planet_a,
+                    "target": planet_b,
                     **sign_relationship(
                         result["planets"][planet_a]["sign"],
                         result["planets"][planet_b]["sign"],

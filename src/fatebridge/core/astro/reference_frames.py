@@ -20,12 +20,6 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Sequence, TypedDict
 
-erfa: Any = None
-try:
-    import erfa  # type: ignore[import-untyped,no-redef]
-except ImportError:
-    pass
-
 from fatebridge.core.astro.cartesian import (
     Matrix,
     Vector,
@@ -39,6 +33,12 @@ from fatebridge.core.astro.cartesian import (
 )
 from fatebridge.core.astro.nutation import nutation
 from fatebridge.core.astro.tt_epoch import TTInstant
+
+erfa: Any = None
+try:
+    import erfa  # type: ignore[import-untyped,no-redef]
+except ImportError:
+    pass
 
 NATIVE_TROPICAL_MODEL = "vondrak_scalar_obliquity_full_simon77_iau2006_bias_v1"
 
@@ -64,6 +64,34 @@ COEFFICIENT_BYTES = (
 ).read_bytes()
 DATA: ReferenceFrameParameters = json.loads(COEFFICIENT_BYTES)
 AS2R = math.pi / 648000.0
+_EPS0 = 84381.406 * AS2R
+_CE0 = math.cos(_EPS0)
+_SE0 = math.sin(_EPS0)
+_PAIR_POLYNOMIALS: dict[str, tuple[tuple[float, float], ...]] = {
+    name: tuple((float(row[0]), float(row[1])) for row in rows)
+    for name, rows in DATA["native_tables"].items()
+    if name.endswith("pol")
+}
+_PAIR_PERIODICS: dict[str, tuple[tuple[float, float, float, float, float], ...]] = {
+    name: tuple(
+        (
+            2.0 * math.pi / float(period),
+            float(c0),
+            float(s0),
+            float(c1),
+            float(s1),
+        )
+        for period, c0, c1, s0, s1 in zip(rows[0], rows[1], rows[2], rows[3], rows[4])
+    )
+    for name, rows in DATA["native_tables"].items()
+    if name.endswith("per")
+}
+
+
+def _century_tt(tt: float | TTInstant) -> float:
+    if isinstance(tt, float) and 1225772.5 <= tt <= 4903090.0:
+        return (tt - 2451545.0) / 36525.0
+    return float((TTInstant.from_value(tt).days - 2451545) / 36525)
 
 
 def rotate_spherical(
@@ -84,43 +112,69 @@ def rotate_spherical(
     )
 
 
+def _pair_values(
+    tt: float | TTInstant, polynomial: str, periodic: str
+) -> tuple[float, float]:
+    century = _century_tt(tt)
+    poly = _PAIR_POLYNOMIALS[polynomial]
+    terms = _PAIR_PERIODICS[periodic]
+    v0_terms = [row[0] * (century**power) for power, row in enumerate(poly)]
+    v1_terms = [row[1] * (century**power) for power, row in enumerate(poly)]
+    cos = math.cos
+    sin = math.sin
+    for freq, c0, s0, c1, s1 in terms:
+        angle = freq * century
+        c = cos(angle)
+        s = sin(angle)
+        v0_terms.append(c0 * c + s0 * s)
+        v1_terms.append(c1 * c + s1 * s)
+    return math.fsum(v0_terms) * AS2R, math.fsum(v1_terms) * AS2R
+
+
 def pair(
     tt: float | TTInstant, polynomial: str, periodic: str
 ) -> tuple[Vector, Vector]:
-    century = float((TTInstant.from_value(tt).days - 2451545) / 36525)
-    poly = DATA["native_tables"][polynomial]
-    terms = DATA["native_tables"][periodic]
+    century = _century_tt(tt)
+    poly = _PAIR_POLYNOMIALS[polynomial]
+    terms = _PAIR_PERIODICS[periodic]
     values = []
     derivatives = []
     for axis in range(2):
-        value_terms = [
-            float(row[axis]) * century**power for power, row in enumerate(poly)
-        ]
+        value_terms = [row[axis] * century**power for power, row in enumerate(poly)]
         derivative_terms = [
-            power * float(row[axis]) * century ** (power - 1)
+            power * row[axis] * century ** (power - 1)
             for power, row in enumerate(poly)
             if power
         ]
-        for period, cosine, sine in zip(terms[0], terms[1 + axis], terms[3 + axis]):
-            frequency = 2.0 * math.pi / float(period)
-            angle = frequency * century
+        for freq, c0, s0, c1, s1 in terms:
+            cv, sv = (c0, s0) if axis == 0 else (c1, s1)
+            angle = freq * century
             c, s = math.cos(angle), math.sin(angle)
-            cv, sv = float(cosine), float(sine)
             value_terms.append(cv * c + sv * s)
-            derivative_terms.append(frequency * (-cv * s + sv * c))
+            derivative_terms.append(freq * (-cv * s + sv * c))
         values.append(math.fsum(value_terms) * AS2R)
         derivatives.append(math.fsum(derivative_terms) * AS2R / 36525.0)
     return tuple(values), tuple(derivatives)
 
 
+def _precession_matrix(tt: float | TTInstant) -> Matrix:
+    p, q = _pair_values(tt, "pqpol", "pqper")
+    z = math.sqrt(1.0 - p * p - q * q)
+    ecliptic = (p, -q * _CE0 - z * _SE0, -q * _SE0 + z * _CE0)
+    x, y = _pair_values(tt, "xypol", "xyper")
+    equator = (x, y, math.sqrt(1.0 - x * x - y * y))
+    raw = cross(equator, ecliptic)
+    radius = math.sqrt(dot(raw, raw))
+    equinox = (raw[0] / radius, raw[1] / radius, raw[2] / radius)
+    return (equinox, cross(equator, equinox), equator)
+
+
 def precession(tt: float | TTInstant) -> tuple[Matrix, Matrix]:
     (p, q), (pd, qd) = pair(tt, "pqpol", "pqper")
-    eps0 = 84381.406 * AS2R
-    ce, se = math.cos(eps0), math.sin(eps0)
     z = math.sqrt(1.0 - p * p - q * q)
     zd = -(p * pd + q * qd) / z
-    ecliptic = (p, -q * ce - z * se, -q * se + z * ce)
-    ecliptic_d = (pd, -qd * ce - zd * se, -qd * se + zd * ce)
+    ecliptic = (p, -q * _CE0 - z * _SE0, -q * _SE0 + z * _CE0)
+    ecliptic_d = (pd, -qd * _CE0 - zd * _SE0, -qd * _SE0 + zd * _CE0)
     (x, y), (xd, yd) = pair(tt, "xypol", "xyper")
     z = math.sqrt(1.0 - x * x - y * y)
     zd = -(x * xd + y * yd) / z
@@ -236,10 +290,15 @@ def mean_ecliptic_frame(tt: float | TTInstant) -> tuple[Matrix, Matrix]:
 @lru_cache(maxsize=512)
 def native_precession_frame(tt: float | TTInstant) -> Matrix:
     """Original Swiss precession, including its exact J2000 shortcut."""
+    is_j2000 = (
+        tt == 2451545.0
+        if isinstance(tt, float)
+        else TTInstant.from_value(tt).days == 2451545
+    )
     return (
         ((1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
-        if TTInstant.from_value(tt).days == 2451545
-        else precession(tt)[0]
+        if is_j2000
+        else _precession_matrix(tt)
     )
 
 
@@ -311,6 +370,37 @@ def iau_equatorial_frame(tt: float | TTInstant) -> Matrix:
     )
 
 
+def house_reduction_params(
+    tt: float | TTInstant,
+    true_obliquity: float,
+    mean_obliquity: float,
+    nutation_longitude: float,
+    nutation_obliquity: float,
+    target: Matrix,
+) -> tuple[Matrix, Matrix, Vector, float, float]:
+    """Compute source native/ecliptic matrices and house intersection parameters."""
+    if not math.isfinite(true_obliquity):
+        raise ValueError("Native true obliquity must be finite")
+    native = native_equatorial_frame(
+        tt, mean_obliquity, nutation_longitude, nutation_obliquity
+    )
+    rotation, _ = ecliptic_rotation(math.radians(true_obliquity))
+    ecliptic = mm(rotation, native)
+    pole = target[2]
+    equinox_raw = cross(pole, ecliptic[2])
+    sine_obliquity = math.sqrt(dot(equinox_raw, equinox_raw))
+    equinox = (
+        equinox_raw[0] / sine_obliquity,
+        equinox_raw[1] / sine_obliquity,
+        equinox_raw[2] / sine_obliquity,
+    )
+    house_obliquity = math.degrees(math.atan2(sine_obliquity, dot(pole, ecliptic[2])))
+    house_longitude_origin = math.degrees(
+        math.atan2(dot(equinox, ecliptic[1]), dot(equinox, ecliptic[0]))
+    )
+    return native, ecliptic, equinox, house_obliquity, house_longitude_origin
+
+
 @lru_cache(maxsize=512)
 def equatorial_reduction(
     tt: float | TTInstant,
@@ -327,19 +417,19 @@ def equatorial_reduction(
     source ecliptic pole and target equatorial pole determine the house
     equinox and inclination without changing the source ecliptic plane.
     """
-    if not math.isfinite(true_obliquity):
-        raise ValueError("Native true obliquity must be finite")
-    native = native_equatorial_frame(
-        tt, mean_obliquity, nutation_longitude, nutation_obliquity
+    native, ecliptic, equinox, house_obliquity, house_longitude_origin = (
+        house_reduction_params(
+            tt,
+            true_obliquity,
+            mean_obliquity,
+            nutation_longitude,
+            nutation_obliquity,
+            target,
+        )
     )
-    rotation, _ = ecliptic_rotation(math.radians(true_obliquity))
-    ecliptic = mm(rotation, native)
     native_to_target = mm(target, transpose(native))
     ecliptic_to_target = mm(target, transpose(ecliptic))
     pole = target[2]
-    equinox_raw = cross(pole, ecliptic[2])
-    sine_obliquity = math.sqrt(dot(equinox_raw, equinox_raw))
-    equinox = tuple(value / sine_obliquity for value in equinox_raw)
     house = (equinox, cross(pole, equinox), pole)
     return EquatorialReduction(
         native_to_target=native_to_target,
@@ -348,12 +438,8 @@ def equatorial_reduction(
         ecliptic_to_target=ecliptic_to_target,
         target_to_ecliptic=transpose(ecliptic_to_target),
         house_frame=house,
-        house_obliquity=math.degrees(
-            math.atan2(sine_obliquity, dot(pole, ecliptic[2]))
-        ),
-        house_longitude_origin=math.degrees(
-            math.atan2(dot(equinox, ecliptic[1]), dot(equinox, ecliptic[0]))
-        ),
+        house_obliquity=house_obliquity,
+        house_longitude_origin=house_longitude_origin,
     )
 
 

@@ -92,20 +92,26 @@ def test_node_return_resolves_despite_retrograde_motion() -> None:
 def test_mundane_casts_ingress_chart() -> None:
     result = calculate_mundane(
         year=2026,
-        ingress_term="春分",
+        ingress_term="vernal_equinox",
         longitude=116.40,
         latitude=39.90,
         timezone_name="Asia/Shanghai",
     )
     assert "error" not in result, result
     payload = result["mundane_ingress_chart"]
+    assert payload["ingress_term"] == "vernal_equinox"
+    assert result["analysis_context"]["ingress_term"] == "vernal_equinox"
     assert payload["ingress_datetime_utc"].startswith("2026-03-20")
     assert payload["ascendant"]["sign"]
 
 
 def test_mundane_keeps_the_ingress_when_local_clock_is_undefined() -> None:
     inputs = dict(
-        year=1994, ingress_term="春分", longitude=105, latitude=0, house_system="W"
+        year=1994,
+        ingress_term="vernal_equinox",
+        longitude=105,
+        latitude=0,
+        house_system="W",
     )
     local = calculate_mundane(**inputs, timezone_name="Antarctica/Vostok")
     utc = calculate_mundane(**inputs, timezone_name="UTC")
@@ -152,7 +158,7 @@ def test_mundane_cast_consumes_the_solved_source_tt(
 def test_mundane_delivers_one_utc_label_for_the_solved_epoch() -> None:
     result = calculate_mundane(
         year=1,
-        ingress_term="冬至",
+        ingress_term="winter_solstice",
         longitude=0,
         latitude=0,
         timezone_name="Etc/GMT+12",
@@ -234,10 +240,10 @@ def test_extrareturns_preserves_utc_when_local_time_is_undefined() -> None:
 
 def test_cardinal_ingress_cast_is_on_the_entered_side_of_each_sign_boundary() -> None:
     expected = {
-        "春分": (0.0, "Aries"),
-        "夏至": (90.0, "Cancer"),
-        "秋分": (180.0, "Libra"),
-        "冬至": (270.0, "Capricorn"),
+        "vernal_equinox": (0.0, "Aries"),
+        "summer_solstice": (90.0, "Cancer"),
+        "autumnal_equinox": (180.0, "Libra"),
+        "winter_solstice": (270.0, "Capricorn"),
     }
     for term, (target, sign) in expected.items():
         result = calculate_mundane(
@@ -257,3 +263,56 @@ def test_cardinal_ingress_cast_is_on_the_entered_side_of_each_sign_boundary() ->
             result["mundane_ingress_chart"]["calculation_basis"]["julian_day_tt"]
             > result["mundane_ingress_chart"]["calculation_basis"]["julian_day_ut1"]
         )
+
+
+def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
+    import json
+
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.contracts.western import PlanetaryReturnsOutput
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.services.tool_catalog import CATALOG
+
+    spec = next(s for s in CATALOG if s.name == "planetary_returns")
+    w_start, w_end = "2025-01-01", "2028-12-31"
+    req = spec.request_model.model_validate(
+        {
+            **BIRTH,
+            "analysis_year": 2025,
+            "analysis_month": 1,
+            "analysis_day": 1,
+            "window_start": w_start,
+            "window_end": w_end,
+        }
+    )
+    raw = execute_with_receipt(
+        spec, req, options=ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
+    )
+    delivered = deliver_response(raw, spec=spec, request=req)
+    PlanetaryReturnsOutput.model_validate(delivered)
+    assert len(json.dumps(delivered, ensure_ascii=False).encode("utf-8")) <= 16384
+
+    pr = delivered["planetary_returns"]
+    assert pr["window_start"] == w_start
+    assert pr["window_end"] == w_end
+    by_body = {row["body"]: row for row in pr["returns"]}
+    assert by_body["Pluto"]["returns_in_window"] == []
+    for fast_body in ("Mercury", "Venus", "Mars"):
+        win_list = by_body[fast_body]["returns_in_window"]
+        assert isinstance(win_list, list) and len(win_list) >= 1
+        for m in win_list:
+            assert w_start <= m["datetime_utc"][:10] <= w_end
+    assert "窗口内共" in delivered["summary"]
+
+    # Pre-birth window returns empty list cleanly without pre-birth leakage.
+    pre = calculate_extrareturns(
+        **BIRTH,
+        analysis_year=2025,
+        analysis_month=1,
+        analysis_day=1,
+        window_start="1980-01-01",
+        window_end="1985-12-31",
+    )
+    for row in pre["planetary_returns"]["returns"]:
+        assert row["returns_in_window"] == []

@@ -418,7 +418,7 @@ def palace_reference(
         "mansion": primary,
         "mansion_candidates": names,
         "textual_pada": textual_pada,
-        "selected_palace": palaces[0] if resolved else None,
+        "selected_palace": palaces[0] if resolved else {},
         "candidate_palaces": palaces,
         "rows": rows,
     }
@@ -549,7 +549,7 @@ def lower_methods_evidence(
             "status": "enumerated_membership_reference" if group else "not_evaluated",
             "mansion": mansion,
             "selected_group": (
-                {"name": group["name"], "members": group["members"]} if group else None
+                {"name": group["name"], "members": group["members"]} if group else {}
             ),
             "upper_nature": upper_nature,
             "membership_differs_from_upper": (
@@ -578,7 +578,7 @@ def conjunction_doctrine(
         "ruleset_id": doctrine["id"],
         "status": "classified_name_reference" if mansion else "candidate_only",
         "mansion": mansion,
-        "selected_group": dict(group) if group else None,
+        "selected_group": dict(group) if group else {},
     }
 
 
@@ -586,9 +586,9 @@ def assess_activity(
     day: dict[str, Any],
     activity: str | None,
     activity_details: Sequence[str] | None = None,
-) -> dict[str, Any] | None:
+) -> dict[str, Any]:
     if activity is None:
-        return None
+        return {}
     if activity not in ACTIVITIES:
         raise ValueError(
             "activity仅支持social/marriage/travel/relocation/commerce/study/clothing"

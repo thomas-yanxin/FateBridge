@@ -9,12 +9,14 @@ from typing import Any, Literal, TypedDict
 from typing_extensions import NotRequired
 
 from fatebridge.core.ziwei.tables import (
+    BRANCH_ZH_TO_EN,
     DEFAULT_ZIWEI_SCHOOL,
     IZTRO_SOURCE,
     QUANSHU_SOURCE,
     ZHONGZHOU_SOURCE,
     ZiweiRuleProfile,
     ZiweiSchool,
+    ZiweiScopeName,
 )
 from fatebridge.utils.birth_input import normalize_gender
 from fatebridge.utils.data import (
@@ -616,7 +618,7 @@ def attach_natal_cycles(
     cs_start = CHANGSHENG_START[element]
     bs_start = ZIWEI_LUCUN_BY_STEM[year_stem]
     for palace in palaces:
-        index = EARTHLY_BRANCHES.index(palace["ganzhi"][1])
+        index = EARTHLY_BRANCHES.index(palace["palace_branch"])
         cs_offset = index - EARTHLY_BRANCHES.index(cs_start)
         bs_offset = index - EARTHLY_BRANCHES.index(bs_start)
         palace["changsheng12"] = (
@@ -640,7 +642,9 @@ def attach_natal_cycles(
     result: dict[str, Any] = {
         "status": "computed" if known else "partial_missing_gender",
         "changsheng_start": cs_start,
-        "changsheng_direction": ("顺行" if cs_forward else "逆行") if known else None,
+        "changsheng_direction": (
+            ("forward" if cs_forward else "backward") if known else None
+        ),
         "changsheng_rule": (
             "text_male_forward_female_reverse"
             if rule_profile == "quanshu_v2_excerpt"
@@ -648,7 +652,7 @@ def attach_natal_cycles(
         ),
         "boshi_start": bs_start,
         "boshi_direction": (
-            ("顺行" if yang_gender_forward else "逆行") if known else None
+            ("forward" if yang_gender_forward else "backward") if known else None
         ),
         "boshi_rule": "lucun_start_year_polarity_and_gender",
     }
@@ -657,7 +661,11 @@ def attach_natal_cycles(
             "retain_only_labels_shared_by_both_directions"
         )
         result["gender_invariant_positions"] = {
-            cycle: {p["ganzhi"][1]: p[cycle] for p in palaces if p[cycle] is not None}
+            cycle: {
+                BRANCH_ZH_TO_EN[p["palace_branch"]]: p[cycle]
+                for p in palaces
+                if p[cycle] is not None
+            }
             for cycle in ("changsheng12", "boshi12")
         }
     return result
@@ -679,8 +687,8 @@ def chart_masters(
             "star": star,
             "selection_basis": basis,
             "basis_branch": branch,
-            "natal_palace_name": palace["name"] if palace else None,
-            "natal_branch": palace["ganzhi"][1] if palace else None,
+            "natal_palace_name": palace["palace_name"] if palace else None,
+            "natal_branch": palace["palace_branch"] if palace else None,
         }
 
     life_basis_branch = year_branch if school == "zhongzhou" else ming_branch
@@ -702,7 +710,7 @@ FLOWING_STEM_TABLE = {
     "文曲": "酉申午巳午巳卯寅子亥",
 }
 
-ZiweiFlowingScope = Literal["大限", "流年", "流月", "流日", "流时"]
+ZiweiFlowingScope = ZiweiScopeName
 
 
 class FlowingStarPlacement(TypedDict):
@@ -729,7 +737,7 @@ def flowing_horoscope_stars(
     lu = branches.index(ZIWEI_LUCUN_BY_STEM[stem])
     stem_index = HEAVENLY_STEMS.index(stem)
     branch_index = branches.index(pillar_branch)
-    annual = scope == "流年"
+    annual = scope == "yearly"
     lu_rule = "annual_lucun_yang_tuo" if annual else "lu_yang_tuo_by_stem"
     placements = [
         ("禄存", branches[lu], lu_rule),
@@ -795,7 +803,7 @@ def annual_text_stars(
     return result
 
 
-def annual_three_sha(year_branch: str) -> dict[str, Any]:
+def annual_sansha(year_branch: str) -> dict[str, Any]:
     groups = (
         ("寅午戌", ["亥", "卯", "未"]),
         ("申子辰", ["巳", "酉", "丑"]),
@@ -804,8 +812,8 @@ def annual_three_sha(year_branch: str) -> dict[str, Any]:
     )
     branches = next(target for group, target in groups if year_branch in group)
     return {
-        "rule_id": "annual_flying_three_sha",
-        "scope": "流年",
+        "rule_id": "annual_flying_sansha",
+        "scope": "yearly",
         "year_branch": year_branch,
         "names_as_written": ["奏书", "将军", "直符"],
         "branches": list(branches),

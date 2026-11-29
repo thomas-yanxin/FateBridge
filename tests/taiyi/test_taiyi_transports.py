@@ -8,7 +8,12 @@ from fastapi.testclient import TestClient
 from fastmcp import Client
 
 import fatebridge.api as api
-from fatebridge.application.examples import example_input, suggested_fields
+from fatebridge.application.examples import (
+    evidence_views,
+    example_input,
+    suggested_fields,
+)
+from fatebridge.application.execution import run_tool
 from fatebridge.cli import run
 from fatebridge.core.metaphysics.seed import build_analysis_seed
 from fatebridge.core.metaphysics.taiyi import (
@@ -383,3 +388,57 @@ def test_taiyi_optional_modes_omit_solar_anchors_within_10kb_and_validate() -> N
         out = deliver_response(raw, spec=taiyi_spec)
         assert len(json.dumps(out, ensure_ascii=False).encode("utf-8")) <= 10240
         Taiyi.model_validate(out)
+
+
+def test_taiyi_english_long_cycle_keys_and_empty_gate_dicts() -> None:
+    seed = build_analysis_seed(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=12,
+        analysis_minute=0,
+        analysis_second=0,
+        analysis_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    year_board = build_taiyi_board(seed, "男", calculation_mode="year")
+    assert set(year_board["long_cycle_summary"]["positions"]) == {
+        "junji",
+        "chenji",
+        "minji",
+        "wufu",
+        "dayou",
+        "dayou_tianmu",
+        "xiaoyou",
+        "sishen",
+        "tianyi",
+        "diyi",
+        "zhifu",
+    }
+    assert (
+        year_board["calendar_rules"]["civil_lunar_calendar"]["conversion_source"] == {}
+    )
+
+    day_board = build_taiyi_board(seed, "男", calculation_mode="day")
+    assert day_board["gates"]["old_open_frames"] == {}
+    assert day_board["gates"]["old_open_summary"] == {}
+
+    key_day_board = build_taiyi_board(
+        seed, "男", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
+    )
+    assert key_day_board["gates"]["old_open_frames"] == {}
+    assert key_day_board["gates"]["old_open_summary"] == {}
+    assert key_day_board["gates"]["dingmu_comparison_frame"] == {}
+
+
+@pytest.mark.parametrize("mode", ["year", "fate", "month", "day", "hour", "minute"])
+def test_taiyi_solar_anchors_view_fields_succeed_across_all_modes(mode: str) -> None:
+    spec = SPECS["taiyi"]
+    views = evidence_views(spec) or {}
+    solar_fields = list(views["solar_anchors"]["fields"])
+    base = dict(example_input(spec) or {})
+    out = run_tool(spec, {**base, "calculation_mode": mode}, fields=solar_fields)
+    assert not out.failed and out.status_code == 200, out.payload
+    assert out.payload["taiyi"]["calendar_summary"]["calculation_mode"] == mode
+    inc = run_tool(spec, {**base, "calculation_mode": mode}, include=["solar_anchors"])
+    assert not inc.failed and inc.status_code == 200, inc.payload

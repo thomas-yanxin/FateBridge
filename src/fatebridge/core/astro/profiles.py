@@ -17,7 +17,6 @@ from fatebridge.utils.house_systems import (
     InvalidHouseCodeError,
     InvalidHouseSystemError,
     UnsupportedGauquelinError,
-    house_system_fields,
     resolve_offline_house_code,
 )
 

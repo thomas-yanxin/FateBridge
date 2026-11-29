@@ -7,10 +7,12 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.meihua.relations import ensure_observation_method_context
 from fatebridge.core.meihua.topics import WeatherPriorCondition, WeatherSeason
-from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.base import (
+    EarthlyBranch,
+    FateBridgeBaseRequest,
+    TrigramSlug,
+)
 
-Branch = Literal["子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"]
-Trigram = Literal["乾", "兑", "离", "震", "巽", "坎", "艮", "坤"]
 Count = Annotated[StrictInt, Field(ge=1, le=1_000_000)]
 Unit = Annotated[StrictInt, Field(ge=0, le=9)]
 Whole = Annotated[StrictInt, Field(ge=0, le=1_000_000)]
@@ -23,7 +25,7 @@ class SoundGroups(FateBridgeBaseRequest):
     second_count: Count = Field(
         description="Second actually heard group; keep the order"
     )
-    hour_branch: Branch
+    hour_branch: EarthlyBranch
     line_sum_basis: Literal["raw_counts", "trigram_numbers"] = Field(
         default="raw_counts",
         description="Explicit convention for counts above eight; the worked example does not uniquely adjudicate this boundary",
@@ -35,7 +37,7 @@ class ObjectCount(FateBridgeBaseRequest):
     count: Count = Field(
         description="Confirmed quantity of countable objects; no inferred scene count or arbitrary replacement number"
     )
-    hour_branch: Branch = Field(
+    hour_branch: EarthlyBranch = Field(
         description="Confirmed hour branch; no current-clock fallback"
     )
     line_sum_basis: Literal["raw_counts", "trigram_numbers"] = Field(
@@ -46,13 +48,13 @@ class ObjectCount(FateBridgeBaseRequest):
 
 class ObservedTrigrams(FateBridgeBaseRequest):
     method: Literal["observed_trigrams"]
-    upper_trigram: Trigram = Field(
+    upper_trigram: TrigramSlug = Field(
         description="Confirmed trigram of the observed object/person; do not infer from an unseen scene"
     )
-    lower_trigram: Trigram = Field(
+    lower_trigram: TrigramSlug = Field(
         description="Confirmed trigram of the observed direction; use pre-heaven trigram numbers, not Luo Shu numbers"
     )
-    hour_branch: Branch
+    hour_branch: EarthlyBranch
 
 
 class ObservedCategories(FateBridgeBaseRequest):
@@ -86,7 +88,7 @@ class ObservedCategories(FateBridgeBaseRequest):
     direction_role: Literal["from", "toward", "at"] = Field(
         description="Meaning of the reported compass side: comes from, goes/falls toward, or is located at. Preserve this side; do not replace a source side with the opposite travel heading. Unknown relation must not be guessed"
     )
-    hour_branch: Branch = Field(
+    hour_branch: EarthlyBranch = Field(
         description="Confirmed hour branch used once in the moving-line sum; no current-clock fallback"
     )
 
@@ -133,7 +135,7 @@ class ChiCun(FateBridgeBaseRequest):
     fen: Unit | None = Field(
         default=None, description="Recorded but excluded from casting by 尺寸占"
     )
-    hour_branch: Branch
+    hour_branch: EarthlyBranch
 
     @model_validator(mode="after")
     def nonzero(self) -> "ChiCun":
@@ -293,7 +295,7 @@ class ExistingCast(FateBridgeBaseRequest):
 
 class LunarTimeAddedCount(FateBridgeBaseRequest):
     method: Literal["lunar_time_added_count"]
-    year_branch: Branch = Field(
+    year_branch: EarthlyBranch = Field(
         description="Confirmed lunar year branch; not a Gregorian year or Li Chun year pillar"
     )
     lunar_month: StrictInt = Field(
@@ -306,7 +308,7 @@ class LunarTimeAddedCount(FateBridgeBaseRequest):
         le=30,
         description="Caller-confirmed lunar day; this branch alone cannot validate the actual month's length",
     )
-    hour_branch: Branch
+    hour_branch: EarthlyBranch
     added_count: Count = Field(
         description="Confirmed added count, e.g. supplied surname count(s); never inferred from modern glyph strokes. Upper raw sum includes it, lower and moving-line sum add the original hour number once"
     )
@@ -336,7 +338,7 @@ Direction = Literal[
 
 class MeihuaDayQiContext(FateBridgeBaseRequest):
     label: str = Field(min_length=1, max_length=240)
-    day_branch: Branch = Field(
+    day_branch: EarthlyBranch = Field(
         description="Caller-confirmed day branch, never the hour/year branch or lunar day number"
     )
     declared_day_boundary: Literal["local_midnight", "zi_start"] | None = Field(
@@ -710,7 +712,7 @@ class MeihuaCastRequest(MeihuaInterpretationOptions):
     casting: MeihuaCasting = Field(
         description="Confirmed casting input. Select method explicitly and supply its observed counts, trigrams or existing hexagram; the method determines the required fields.",
     )
-    season_month_branch: Branch | None = Field(
+    season_month_branch: EarthlyBranch | None = Field(
         default=None,
         description="Optional independently resolved solar-term month branch. If unknown, seasonal strength stays unavailable; no date/time is invented",
     )

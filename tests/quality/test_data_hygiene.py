@@ -55,12 +55,6 @@ def test_every_packaged_data_file_is_referenced_by_source() -> None:
     ), f"Unreferenced files in src/fatebridge/data/: {unreferenced}"
 
 
-def test_purged_audit_and_witness_files_stay_absent() -> None:
-    """Removed research-validation and witness-only files must not be reintroduced."""
-    assert not (DATA_DIR / "meihua" / "weather-research-validation-v1.json").exists()
-    assert not (DATA_DIR / "canping" / "text-witnesses-v1.json").exists()
-
-
 def test_numerology_source_catalogue_paths_exist() -> None:
     """Every entry in numerology-sources-v1.json must resolve to an existing file."""
     catalogue = json.loads(

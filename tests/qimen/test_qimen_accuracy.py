@@ -5,6 +5,7 @@ from itertools import product
 
 import pytest
 
+from fatebridge.application.execution import run_tool
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.qimen import (
     QIMEN_STAR_DISPLAY,
@@ -320,10 +321,35 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
         for p in yg["qimen"]["palaces"]
     )
 
-    # Hidden stems, horse star, and void palaces
-    assert len(zhirun["qimen"]["hidden_stems_palace_map"]) == 9
+    # Hidden stems, horse star, void palaces, and empty center door_hexagram
+    assert set(zhirun["qimen"]["hidden_stems_palace_map"]) == {
+        "kan_1",
+        "kun_2",
+        "zhen_3",
+        "xun_4",
+        "zhong_5",
+        "qian_6",
+        "dui_7",
+        "gen_8",
+        "li_9",
+    }
+    assert zhirun["qimen"]["palaces"][4]["door_hexagram"] == {}
     assert zhirun["qimen"]["horse_star"]["branch"] == "申"
     assert zhirun["qimen"]["void_palaces"]["hour"]
+
+    # Legacy camelCase palaceShift is rejected; snake_case palace_shift=0 is accepted
+    bad_shift = calculate_qimen_analysis(**common, qimen_options={"palaceShift": 0})
+    assert "error" in bad_shift
+    ok_shift = calculate_qimen_analysis(**common, qimen_options={"palace_shift": 0})
+    assert "error" not in ok_shift
+
+    from fatebridge.application.examples import evidence_views
+    from fatebridge.services.tool_catalog import CATALOG
+
+    qimen_spec = next(s for s in CATALOG if s.name == "qimen")
+    views = evidence_views(qimen_spec) or {}
+    assert "hidden_stems" in views
+    assert all(v.get("purpose") and "when" not in v for v in views.values())
 
 
 def test_sanshi_corner_lodging_modes() -> None:
@@ -343,3 +369,37 @@ def test_sanshi_corner_lodging_modes() -> None:
         )
         entries = res["synthesis"]["palace_correspondences"]["entries"]
         assert any(e["liuren"]["status"] == expected_prefix for e in entries)
+
+
+def test_qimen_request_accepts_palace_shift_zero_and_rejects_invalid() -> None:
+    base_payload = {
+        "analysis_year": 2026,
+        "analysis_month": 5,
+        "analysis_day": 15,
+        "analysis_hour": 10,
+        "analysis_timezone": "Asia/Shanghai",
+        "use_true_solar_time": False,
+    }
+    ok = run_tool(
+        SPECS["qimen"],
+        {**base_payload, "qimen_options": {"palace_shift": 0}},
+    )
+    assert not ok.failed and ok.status_code == 200
+
+    legacy = run_tool(
+        SPECS["qimen"],
+        {**base_payload, "qimen_options": {"palaceShift": 0}},
+    )
+    assert legacy.failed and legacy.status_code == 422
+    assert any(
+        issue.get("code") == "extra_forbidden"
+        and issue.get("path") == "qimen_options.palaceShift"
+        for issue in legacy.payload.get("issues", [])
+    )
+
+    for bad_val in (1, -1, False, 0.0, "0"):
+        bad = run_tool(
+            SPECS["qimen"],
+            {**base_payload, "qimen_options": {"palace_shift": bad_val}},
+        )
+        assert bad.failed and bad.status_code == 422

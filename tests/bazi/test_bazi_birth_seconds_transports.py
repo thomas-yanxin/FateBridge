@@ -66,8 +66,7 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
         assert receipt["observed_precision_certified"] is False
         spec.output_model.model_validate(data)
         if not project:
-            birth = data.get("bazi_birth", data)
-            person = birth.get("person_info", birth.get("personal_info"))
+            person = data.get("person_info", data.get("personal_info"))
             if person is not None:
                 assert (
                     ":59" in person["birth_datetime"]
@@ -77,6 +76,15 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
                 assert spec.family == "bazi" and spec.name not in {
                     "bazi_birth_chart",
                     "bazi_overview",
+                    "bazi_marriage",
+                    "bazi_career",
+                    "bazi_wealth",
+                    "bazi_health",
+                    "bazi_education",
+                    "bazi_children",
+                    "bazi_personality",
+                    "bazi_relatives",
+                    "bazi_romance",
                 }
         else:
             pass
@@ -90,7 +98,7 @@ def test_invalid_second_reaches_no_complete_report_on_every_actual_surface(
     result = asyncio.run(native(spec, payload))
     code, cli = call_cli(spec, payload, tmp_path, capsys)
     assert result.is_error and code != 0
-    assert "four_pillars" not in cli and "bazi_birth" not in cli
+    assert "four_pillars" not in cli and "person_info" not in cli
     if spec.rest_path is not None:
         response = rest.post(spec.rest_path, json=payload)
         assert response.status_code == 422, response.text

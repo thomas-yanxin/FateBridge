@@ -38,18 +38,18 @@ def test_dayun_analysis_exposes_precise_start_age_and_direction() -> None:
     # dayun_age + start_age_precise must sum to the analysis age (within 1s).
     assert abs(info["dayun_age"] + info["start_age_precise"] - 30) < 0.02
     # 1990 年干 庚 (阳) + 男 → 顺行
-    assert info["direction"] == "顺行"
+    assert info["direction"] == "forward"
 
 
 def test_unknown_gender_limits_dayun_without_losing_natal_or_liunian() -> None:
     person = create_person_info(1990, 5, 20, 10, "t", birth_place="北京")  # gender 未知
     result = bazi.calculate_bazi_career(person, analysis_year=2026)
     assert "error" not in result
-    timing = result["career_analysis"]["timing_context"]
+    timing = result["timing_context"]
     assert timing["dayun_pillar"] is None
     assert timing["dayun_status"] == "unavailable_gender_direction"
     assert timing["liunian_pillar"]
-    assert result["career_analysis"]["topic_facts"]["four_pillars"]
+    assert result["four_pillars"]
 
 
 @pytest.mark.parametrize(
@@ -64,9 +64,7 @@ def test_unknown_gender_limits_dayun_without_losing_natal_or_liunian() -> None:
 )
 def test_gender_aliases_select_dayun_direction(gender, expected_dayun) -> None:
     person = create_person_info(1990, 5, 20, 10, "t", gender, "北京")
-    tc = bazi.calculate_bazi_career(person, analysis_year=2026)["career_analysis"][
-        "timing_context"
-    ]
+    tc = bazi.calculate_bazi_career(person, analysis_year=2026)["timing_context"]
     assert tc["dayun_pillar"] == expected_dayun
 
 
@@ -97,12 +95,8 @@ def test_resolve_analysis_date_rejects_complete_invalid_date(
 def test_children_star_differs_by_gender() -> None:
     male = create_person_info(1990, 6, 15, 10, "t", "男", "北京")
     female = create_person_info(1990, 6, 15, 10, "t", "女", "北京")
-    tf_m = bazi.calculate_bazi_children(male, dayun_pillar="壬戌")["children_analysis"][
-        "topic_facts"
-    ]
-    tf_f = bazi.calculate_bazi_children(female, dayun_pillar="壬戌")[
-        "children_analysis"
-    ]["topic_facts"]
+    tf_m = bazi.calculate_bazi_children(male, dayun_pillar="壬戌")["topic_facts"]
+    tf_f = bazi.calculate_bazi_children(female, dayun_pillar="壬戌")["topic_facts"]
     cs_m = {row["ten_god"] for row in tf_m["natal_stars"]}
     cs_f = {row["ten_god"] for row in tf_f["natal_stars"]}
     assert cs_m and cs_m <= {"正官", "七杀"}  # 男命子女星 = 官杀
@@ -113,12 +107,8 @@ def test_children_star_differs_by_gender() -> None:
 def test_romance_opposite_sex_star_differs_by_gender() -> None:
     male = create_person_info(1990, 6, 15, 10, "t", "男", "北京")
     female = create_person_info(1990, 6, 15, 10, "t", "女", "北京")
-    tf_m = bazi.calculate_bazi_romance(male, dayun_pillar="壬戌")["romance_analysis"][
-        "topic_facts"
-    ]
-    tf_f = bazi.calculate_bazi_romance(female, dayun_pillar="壬戌")["romance_analysis"][
-        "topic_facts"
-    ]
+    tf_m = bazi.calculate_bazi_romance(male, dayun_pillar="壬戌")["topic_facts"]
+    tf_f = bazi.calculate_bazi_romance(female, dayun_pillar="壬戌")["topic_facts"]
     bm = {row["ten_god"] for row in tf_m["natal_stars"]}
     bf = {row["ten_god"] for row in tf_f["natal_stars"]}
     assert bm and bm <= {"正财", "偏财"}  # 男命异性缘 = 财
@@ -128,9 +118,7 @@ def test_romance_opposite_sex_star_differs_by_gender() -> None:
 
 def test_dimension_auto_derives_correct_dayun_and_liunian() -> None:
     person = create_person_info(1990, 6, 15, 10, "t", "男", "北京")
-    tc = bazi.calculate_bazi_wealth(person, analysis_year=2026)["wealth_analysis"][
-        "timing_context"
-    ]
+    tc = bazi.calculate_bazi_wealth(person, analysis_year=2026)["timing_context"]
     assert tc["liunian_pillar"] == "丙午"  # 2026 year ganzhi
     assert tc["dayun_pillar"] == "乙酉"
     assert tc["overridden"] == {"dayun_pillar": False, "liunian_pillar": False}
@@ -141,8 +129,8 @@ def test_dimension_auto_derives_correct_dayun_and_liunian() -> None:
 def test_explicit_dayun_has_no_automatic_period(gender) -> None:
     person = create_person_info(1990, 6, 15, 10, "t", gender, "北京")
     tc = bazi.calculate_bazi_wealth(person, analysis_year=2026, dayun_pillar="壬戌")[
-        "wealth_analysis"
-    ]["timing_context"]
+        "timing_context"
+    ]
     assert tc["overridden"] == {"dayun_pillar": True, "liunian_pillar": False}
     assert tc["dayun_pillar"] == "壬戌"
     assert tc["liunian_pillar"] == "丙午"

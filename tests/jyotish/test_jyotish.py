@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
@@ -10,10 +11,13 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+import fatebridge
+from fatebridge.application.description import describe_brief_spec
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.birth import build_astro_birth_info
+from fatebridge.core.contracts.astro import VedicChartOutput, VimshottariDashaOutput
 from fatebridge.core.jyotish.ashtakavarga import (
     calculate_aiyar,
     calculate_rao,
@@ -27,21 +31,14 @@ from fatebridge.core.jyotish.dasha import (
     vimshottari,
     yogini_dasha,
 )
-from fatebridge.core.jyotish.ephemeris import positions
 from fatebridge.core.jyotish.jyotish import build_india
 from fatebridge.core.jyotish.vargas import (
     GRAHAS,
-    bhava_chalit,
     dignity,
     divisional_chart,
     varga_longitude,
 )
-from fatebridge.core.jyotish.yogas import (
-    arudha_padas,
-    chara_karakas,
-    evaluate_yogas,
-    upagrahas_and_special_lagnas,
-)
+from fatebridge.core.jyotish.yogas import upagrahas_and_special_lagnas
 from fatebridge.services.jyotish import (
     calculate_vedic_chart,
     calculate_vimshottari,
@@ -405,3 +402,240 @@ def test_parallel_native_positions_are_isolated() -> None:
         assert all(
             charts == expected["charts"] for charts in pool.map(calculate, range(12))
         )
+
+
+def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
+    vedic_spec = next(s for s in CATALOG if s.name == "vedic_chart")
+    brief = describe_brief_spec(vedic_spec)
+    assert brief["output_shape"]["summary"] == "str"
+    assert "d9" in brief["evidence_views"]
+    assert "d10" in brief["evidence_views"]
+
+    payload = astro_payload()
+    default_out = fatebridge.run("vedic_chart", payload)
+    assert list(default_out["vedic_chart"]["charts"].keys()) == ["D1"]
+    assert re.search(r"\bD1\b", default_out["summary"], re.ASCII)
+    assert not re.search(r"\bD9\b", default_out["summary"], re.ASCII)
+    assert not re.search(r"\bD10\b", default_out["summary"], re.ASCII)
+    VedicChartOutput.model_validate(default_out)
+
+    d10_out = fatebridge.run("vedic_chart", payload, include=["d10"])
+    d10_bytes = len(
+        json.dumps(d10_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    )
+    assert d10_bytes <= 20480
+    assert set(d10_out["vedic_chart"]["charts"].keys()) == {"D1", "D10"}
+    assert re.search(r"\bD1\b", d10_out["summary"], re.ASCII)
+    assert re.search(r"\bD10\b", d10_out["summary"], re.ASCII)
+    assert not re.search(r"\bD9\b", d10_out["summary"], re.ASCII)
+
+    d9_d10_out = fatebridge.run("vedic_chart", payload, include=["d9", "d10"])
+    assert set(d9_d10_out["vedic_chart"]["charts"].keys()) == {"D1", "D9", "D10"}
+    assert all(
+        re.search(rf"\b{code}\b", d9_d10_out["summary"], re.ASCII)
+        for code in ("D1", "D9", "D10")
+    )
+
+    d30_out = fatebridge.run(
+        "vedic_chart",
+        {**payload, "divisions": [30]},
+        include=["vedic_chart.charts.D30"],
+    )
+    assert set(d30_out["vedic_chart"]["charts"].keys()) == {"D1", "D30"}
+    assert re.search(r"\bD1\b", d30_out["summary"], re.ASCII)
+    assert re.search(r"\bD30\b", d30_out["summary"], re.ASCII)
+    assert not re.search(r"\bD9\b", d30_out["summary"], re.ASCII)
+
+    summary_only = fatebridge.run("vedic_chart", payload, fields=["summary"])
+    assert summary_only["summary"] == "印占本命。"
+    d10_proj = fatebridge.run(
+        "vedic_chart", payload, fields=["summary", "vedic_chart.charts.D10"]
+    )
+    assert re.search(r"\bD10\b", d10_proj["summary"], re.ASCII)
+    assert not re.search(r"\bD1\b", d10_proj["summary"], re.ASCII)
+    assert not re.search(r"\bD9\b", d10_proj["summary"], re.ASCII)
+
+    polar = upagrahas_and_special_lagnas(
+        sun_longitude=25.0, ascendant=110.0, jd_ut1=2448027.0, solar_context={}
+    )
+    assert polar["gulika"] == {}
+    polar_chart = calculate_vedic_chart(
+        **{**payload, "birth_month": 12, "birth_day": 21, "birth_latitude": 75.0}
+    )
+    assert polar_chart["vedic_chart"]["upagrahas"]["gulika"] == {}
+
+
+def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
+    dasha_spec = next(s for s in CATALOG if s.name == "vimshottari_dasha")
+    brief = describe_brief_spec(dasha_spec)
+    assert brief["output_shape"]["summary"] == "str"
+    assert "birth_time_sensitivity" in brief[
+        "evidence_views"
+    ] or "birth_time_sensitivity" in brief["evidence_views"].get("_more_views", "")
+
+    payload = astro_payload()
+    as_of = "2026-10-22T12:00:00+08:00"
+    default_out = fatebridge.run("vimshottari_dasha", payload, as_of=as_of)
+    default_bytes = len(
+        json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert default_bytes <= 10240
+    assert "次运已省略" in default_out["summary"]
+    VimshottariDashaOutput.model_validate(default_out)
+
+    # Unwindowed depth=3 only attaches pratyantardashas to the active AD
+    raw_d3 = vimshottari(
+        BIRTH, 302 + 23 / 60, datetime(2026, 10, 12, tzinfo=UTC), dasha_depth=3
+    )
+    ads_with_pd = [
+        ad
+        for md in raw_d3["timeline"]
+        for ad in md["antardashas"]
+        if "pratyantardashas" in ad
+    ]
+    assert len(ads_with_pd) == 1
+    assert ads_with_pd[0]["lord"] == raw_d3["current_sub"]["lord"]
+    assert len(ads_with_pd[0]["pratyantardashas"]) == 9
+    assert ads_with_pd[0]["pratyantardashas"] == [
+        {
+            "lord": row["lord"],
+            "major_lord": row["major_lord"],
+            "antardasha_lord": ads_with_pd[0]["lord"],
+            "start": row["start"],
+            "end": row["end"],
+            "duration_years": row["duration_years"],
+        }
+        for row in raw_d3["subdivisions"]["siblings_by_level"][1]["periods"]
+    ]
+
+    # Windowed depth=3 without include directly delivers AD + PD within budget
+    w_start, w_end = "2025-01-01", "2028-12-31"
+    win_out = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            **payload,
+            "dasha_depth": 3,
+            "window_start": w_start,
+            "window_end": w_end,
+        },
+        as_of=as_of,
+    )
+    win_bytes = len(
+        json.dumps(win_out, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    )
+    assert win_bytes <= 16384
+    assert "vimshottari.timeline.*.antardashas" not in win_out.get(
+        "run_metadata", {}
+    ).get("omitted_fields", [])
+    assert f"窗口 {w_start}..{w_end}" in win_out["summary"]
+    assert "子子运" in win_out["summary"]
+    VimshottariDashaOutput.model_validate(win_out)
+    mds = win_out["vimshottari"]["timeline"]
+    assert mds and all(
+        md["end"][:10] >= w_start and md["start"][:10] <= w_end for md in mds
+    )
+    pds = [
+        pd for md in mds for ad in md["antardashas"] for pd in ad["pratyantardashas"]
+    ]
+    assert pds and all(
+        pd["end"][:10] >= w_start and pd["start"][:10] <= w_end for pd in pds
+    )
+
+    # Single-day window returns 1 MD, 1 AD, 1 PD
+    day = "2026-10-12"
+    day_out = fatebridge.run(
+        "vimshottari_dasha",
+        {**payload, "dasha_depth": 3, "window_start": day, "window_end": day},
+        as_of=as_of,
+    )
+    assert len(day_out["vimshottari"]["timeline"]) == 1
+    assert len(day_out["vimshottari"]["timeline"][0]["antardashas"]) == 1
+    assert (
+        len(day_out["vimshottari"]["timeline"][0]["antardashas"][0]["pratyantardashas"])
+        == 1
+    )
+
+    # Cycle k >= 1 (>120 years post-birth) windowing yields overlapping periods
+    cycle1_out = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            **payload,
+            "dasha_depth": 3,
+            "window_start": "2150-01-01",
+            "window_end": "2155-01-01",
+        },
+        as_of=as_of,
+    )
+    assert cycle1_out["vimshottari"]["timeline_scope"]["cycle_index"] == 1
+    c1_mds = cycle1_out["vimshottari"]["timeline"]
+    assert c1_mds and all(
+        md["end"][:10] >= "2150-01-01" and md["start"][:10] <= "2155-01-01"
+        for md in c1_mds
+    )
+    c1_pds = [
+        pd for md in c1_mds for ad in md["antardashas"] for pd in ad["pratyantardashas"]
+    ]
+    assert c1_pds and all(
+        pd["end"][:10] >= "2150-01-01" and pd["start"][:10] <= "2155-01-01"
+        for pd in c1_pds
+    )
+
+    # Pre-birth window yields empty timeline cleanly without IndexError
+    pre_out = fatebridge.run(
+        "vimshottari_dasha",
+        {**payload, "window_start": "1900-01-01", "window_end": "1905-01-01"},
+        as_of=as_of,
+    )
+    assert pre_out["vimshottari"]["timeline"] == []
+    assert "end" in pre_out["vimshottari"]["timeline_scope"]
+
+    # Boundary exact-date overlap retention
+    first_end = default_out["vimshottari"]["timeline"][0]["end"][:10]
+    second_start = default_out["vimshottari"]["timeline"][1]["start"][:10]
+    boundary_out = fatebridge.run(
+        "vimshottari_dasha",
+        {**payload, "window_start": first_end, "window_end": second_start},
+        as_of=as_of,
+    )
+    assert len(boundary_out["vimshottari"]["timeline"]) >= 1
+
+    # Defensive fields projection never crashes
+    proj_tl = fatebridge.run(
+        "vimshottari_dasha",
+        {**payload, "dasha_depth": 3, "window_start": w_start, "window_end": w_end},
+        as_of=as_of,
+        fields=["vimshottari.timeline", "summary"],
+    )
+    assert "子子运" in proj_tl["summary"]
+    proj_sum = fatebridge.run(
+        "vimshottari_dasha", payload, as_of=as_of, fields=["summary"]
+    )
+    assert proj_sum["summary"] == "印占 Vimshottari 分期。"
+
+    # Secondary dasha systems also support window filtering
+    analysis_dt = datetime(2026, 10, 12, tzinfo=UTC)
+    yg = yogini_dasha(
+        BIRTH, 302 + 23 / 60, analysis_dt, window_start=w_start, window_end=w_end
+    )
+    assert all(
+        r["end"][:10] >= w_start and r["start"][:10] <= w_end for r in yg["timeline"]
+    )
+    ash = ashtottari_dasha(
+        BIRTH, 302 + 23 / 60, analysis_dt, window_start=w_start, window_end=w_end
+    )
+    assert all(
+        r["end"][:10] >= w_start and r["start"][:10] <= w_end for r in ash["timeline"]
+    )
+    ch = chara_dasha(
+        BIRTH,
+        {p: float(i * 25) for i, p in enumerate(GRAHAS)},
+        15.0,
+        analysis_dt,
+        window_start=w_start,
+        window_end=w_end,
+    )
+    assert all(
+        r["end"][:10] >= w_start and r["start"][:10] <= w_end for r in ch["timeline"]
+    )
