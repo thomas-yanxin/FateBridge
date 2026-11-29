@@ -35,7 +35,7 @@ ALICE_PROFILE = {
     "birth_place": "上海",
     "birth_longitude": 121.4737,
     "birth_latitude": 31.2304,
-    "timezone": "Asia/Shanghai",
+    "birth_timezone": "Asia/Shanghai",
     "use_true_solar_time": True,
 }
 
@@ -50,7 +50,7 @@ BOB_PROFILE = {
     "birth_place": "北京",
     "birth_longitude": 116.4074,
     "birth_latitude": 39.9042,
-    "timezone": "Asia/Shanghai",
+    "birth_timezone": "Asia/Shanghai",
     "use_true_solar_time": False,
 }
 
@@ -253,9 +253,11 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
     # Fields projection on call 0
     bazi_res = results[0]["result"]
     assert set(bazi_res) == {"day_master", "run_metadata"}
-    # Audit override on call 1 shares the same frozen as_of
+    # Per-call run_metadata inside batch omits redundant tool_name and as_of (carried at batch level)
     ziwei_res = results[1]["result"]
-    assert ziwei_res["run_metadata"]["replay"]["as_of"] == payload["as_of"]
+    assert "as_of" not in ziwei_res["run_metadata"]
+    assert "tool_name" not in ziwei_res["run_metadata"]
+    assert "replay" not in ziwei_res["run_metadata"]
 
 
 def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
@@ -813,13 +815,21 @@ def test_batch_unseeded_random_calls_are_not_cached_even_with_explicit_seed_none
     assert res["status"] == "ok" and res["succeeded"] == 7
     by_id = {item["id"]: item["result"] for item in res["results"]}
     unseeded_seeds = [
-        by_id[f"unseeded_{idx}"]["run_metadata"]["replay"]["overrides"]["seed"]
+        by_id[f"unseeded_{idx}"]["run_metadata"]["replay_overrides"]["seed"]
         for idx in range(5)
     ]
     assert len(set(unseeded_seeds)) > 1
     assert (
-        by_id["seeded_1"]["run_metadata"]["replay"]["overrides"]["seed"]
-        == by_id["seeded_2"]["run_metadata"]["replay"]["overrides"]["seed"]
+        by_id["seeded_1"]["run_metadata"]["replay_overrides"]["seed"]
+        == by_id["seeded_2"]["run_metadata"]["replay_overrides"]["seed"]
         == 12345
     )
-    assert by_id["seeded_1"]["cast"]["tosses"] == by_id["seeded_2"]["cast"]["tosses"]
+    # Identical >=128 B cast payloads are hoisted losslessly into top-level shared
+    cast_ref_1 = by_id["seeded_1"]["cast"]
+    cast_ref_2 = by_id["seeded_2"]["cast"]
+    assert cast_ref_1 == cast_ref_2
+    if "$ref" in cast_ref_1:
+        shared_key = cast_ref_1["$ref"].removeprefix("#/shared/")
+        assert res["shared"][shared_key]["tosses"]
+    else:
+        assert cast_ref_1["tosses"] == cast_ref_2["tosses"]

@@ -12,7 +12,7 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    EvidenceViews,
+    OmitView,
     ServiceResult,
     ToolSpec,
 )
@@ -26,45 +26,6 @@ calculate_compatibility_analysis = service_ref(
 calculate_sukuyo_compatibility = service_ref(
     "fatebridge.services.divination", "calculate_sukuyo_compatibility"
 )
-
-
-def _bazi_compatibility_evidence_views(views: EvidenceViews | None, /) -> EvidenceViews:
-    merged: EvidenceViews = dict(views or {})
-    merged.setdefault(
-        "natal_details",
-        {
-            "purpose": "展开双方完整日主强弱与十二长生细节。",
-            "fields": [
-                "natal_contexts.person1.day_master",
-                "natal_contexts.person2.day_master",
-            ],
-        },
-    )
-    merged.setdefault(
-        "calendar_basis",
-        {
-            "purpose": "展开双方出生历法、节气与真太阳时上下文。",
-            "fields": [
-                "natal_contexts.person1.calendar_context",
-                "natal_contexts.person2.calendar_context",
-            ],
-        },
-    )
-    merged.setdefault(
-        "directional_ten_gods",
-        {
-            "purpose": "展开双方双向透藏十神映射。",
-            "fields": ["directional_ten_gods"],
-        },
-    )
-    merged.setdefault(
-        "directional_punishments",
-        {
-            "purpose": "展开跨盘三刑与子卯刑方向细节。",
-            "fields": ["cross_chart_relations.directional_punishments"],
-        },
-    )
-    return merged
 
 
 def _build_sukuyo_compatibility_summary(
@@ -115,15 +76,28 @@ SPECS: list[ToolSpec] = [
         summary="双人八字合婚与关系分析：四柱、喜用互补、年命纳音、鸳鸯合、跨盘干支、双向十神及神煞互照。",
         operation_label_zh="双人八字合盘",
         family="compatibility",
+        tradition="bazi",
+        intent=("compatibility",),
         rest_path="/api/bazi/compatibility",
         cpu_bound=True,
-        default_omit=(
-            "natal_contexts.*.calendar_context",
-            "natal_contexts.*.day_master",
-            "cross_chart_relations.directional_punishments",
-            "directional_ten_gods",
-        ),
-        evidence_views_builder=_bazi_compatibility_evidence_views,
+        omit_views={
+            "calendar_basis": OmitView(
+                paths=("natal_contexts.*.calendar_context",),
+                purpose="展开双方出生历法、节气与真太阳时上下文。",
+            ),
+            "natal_details": OmitView(
+                paths=("natal_contexts.*.day_master",),
+                purpose="展开双方完整日主强弱与十二长生细节。",
+            ),
+            "directional_punishments": OmitView(
+                paths=("cross_chart_relations.directional_punishments",),
+                purpose="展开跨盘三刑与子卯刑方向细节。",
+            ),
+            "directional_ten_gods": OmitView(
+                paths=("directional_ten_gods",),
+                purpose="展开双方双向透藏十神映射。",
+            ),
+        },
         batch_policy=BatchInputPolicy(
             subject_mode="pair",
             pair_prefixes=("person1_", "person2_"),
@@ -140,13 +114,19 @@ SPECS: list[ToolSpec] = [
         summary="宿曜双人相性：农历月日定二十七宿，T1299三九法双向关系；闰月保留候选。",
         operation_label_zh="宿曜合盘",
         family="compatibility",
+        tradition="sukuyo",
+        intent=("compatibility",),
         rest_path="/api/compatibility/sukuyo",
-        default_omit=(
-            "person1.calendar",
-            "person2.calendar",
-            "person1.palace_reference",
-            "person2.palace_reference",
-        ),
+        omit_views={
+            "calendar": OmitView(
+                paths=("person1.calendar", "person2.calendar"),
+                purpose="核对双方公历转农历、闰月与本命宿口径。",
+            ),
+            "palace_reference": OmitView(
+                paths=("person1.palace_reference", "person2.palace_reference"),
+                purpose="展开双方二十七宿宫位参考。",
+            ),
+        },
         summary_builder=_build_sukuyo_compatibility_summary,
         batch_policy=BatchInputPolicy(
             subject_mode="pair",

@@ -194,7 +194,7 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
     default_out = deliver_response(raw, spec=spec)
     assert len(json.dumps(default_out, ensure_ascii=False).encode("utf-8")) <= 10240
     assert "chart" not in default_out
-    assert "chart" in default_out["run_metadata"]["omitted_fields"]
+    assert "astronomical_context" in default_out["run_metadata"]["omitted_views"]
 
     sky_out = deliver_response(raw, spec=spec, include=["astronomical_context"])
     assert "chart" in sky_out

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
-from fatebridge.application.tool_spec import EvidenceViews, ServiceResult, ToolSpec
+from fatebridge.application.tool_spec import OmitView, ServiceResult, ToolSpec
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -50,15 +50,6 @@ def _place_lookup_summary(
     return "地名查询结果已按所选字段返回。"
 
 
-def _knowledge_read_views(views: EvidenceViews | None, /) -> EvidenceViews | None:
-    out: EvidenceViews = dict(views) if views else {}
-    out["provenance"] = {
-        "purpose": "查看当前条目完整来源与校勘依据（适用于所有知识域）。",
-        "fields": ["domain", "category", "key", "provenance"],
-    }
-    return out
-
-
 calculate_knowledge_read = service_ref(
     "fatebridge.services.knowledge", "calculate_knowledge_read"
 )
@@ -82,9 +73,16 @@ SPECS: list[ToolSpec] = [
         summary="列出内置知识域与分类。",
         operation_label_zh="知识目录",
         family="knowledge",
+        tradition="reference",
+        intent=("reference",),
         rest_path="/api/knowledge/catalog",
         uses_astronomy_runtime=False,
-        default_omit=("provenance",),
+        omit_views={
+            "provenance": OmitView(
+                paths=("provenance",),
+                purpose="查看内置知识域来源与版本清单。",
+            ),
+        },
     ),
     ToolSpec(
         name="knowledge_read",
@@ -96,10 +94,16 @@ SPECS: list[ToolSpec] = [
         summary="读取单条内置知识与出处依据。",
         operation_label_zh="知识读取",
         family="knowledge",
+        tradition="reference",
+        intent=("reference",),
         rest_path="/api/knowledge/read",
         uses_astronomy_runtime=False,
-        default_omit=("provenance", "reference_details"),
-        evidence_views_builder=_knowledge_read_views,
+        omit_views={
+            "provenance": OmitView(
+                paths=("provenance", "reference_details"),
+                purpose="查看当前条目完整来源与校勘依据。",
+            ),
+        },
     ),
     ToolSpec(
         name="place_lookup",
@@ -111,9 +115,10 @@ SPECS: list[ToolSpec] = [
         summary="查询内置地名坐标、时区与行政层级，同名地名返回消歧候选。",
         operation_label_zh="地名坐标查询",
         family="knowledge",
+        tradition="reference",
+        intent=("reference",),
         rest_path="/api/places/lookup",
         uses_astronomy_runtime=False,
-        default_omit=(),
         summary_builder=_place_lookup_summary,
     ),
 ]

@@ -7,25 +7,16 @@ from fatebridge.core.contracts.base import PartialOutput
 Object = dict[str, JsonValue]
 
 
-class EffectiveTime(PartialOutput):
-    as_of: str
-    clock_timezones: list[str]
-
-
-class ReplayControls(PartialOutput):
-    as_of: str
-    overrides: Object
-    requires_original_input: bool
-
-
 class RunMetadata(PartialOutput):
     run_id: str
-    tool_name: str
+    tool_name: str | None = None
     generated_at: str
     engine: str
-    engine_is_approximate: bool
+    engine_is_approximate: bool | None = None
+    as_of: str | None = None
+    clock_timezones: list[str] | None = None
+    replay_overrides: Object | None = None
     duration_ms: float | None = Field(default=None, ge=0)
-    effective_time: EffectiveTime | None = None
-    replay: ReplayControls | None = None
     warnings: list[str] | None = None
+    omitted_views: list[str] | None = None
     omitted_fields: list[str] | None = None

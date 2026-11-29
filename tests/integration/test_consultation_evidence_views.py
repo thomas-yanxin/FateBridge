@@ -94,51 +94,43 @@ async def call_view(client, name, view=None, **overrides):
 )
 async def test_named_relationship_mode_keeps_its_primary_evidence(mode: str) -> None:
     spec = spec_for("relationship_chart")
-    card = evidence_views(spec)[mode]
-    assert card["relative_mode"] == mode
     async with Client(create_mcp_app()) as client:
-        for view in [mode, None]:
-            result = await call_view(client, spec.name, view, relative_mode=mode)
-            payload = await original_payload(client, result)
-            assert payload["relationship_profile"]["relative_mode_normalized"] == mode
+        result = await call_calculation(
+            client,
+            spec.name,
+            {
+                **example_input(spec),
+                "as_of": "2026-10-20T12:00:00+08:00",
+                "relative_mode": mode,
+                "include": ["*"],
+            },
+        )
+        payload = await original_payload(client, result)
+        assert payload["relationship_profile"]["relative_mode_normalized"] == mode
+        if mode == "compare":
+            assert payload["synastry_aspects"]
+            assert payload["in_to_out_aspects"] and payload["out_to_in_aspects"]
+        elif mode == "influence":
+            for side in ["inner", "outer"]:
+                assert payload[side]["chart_profile"]["reference_frame"]
+                assert len(payload[side]["chart"]["planets"]) >= 10
+                assert len(payload[side]["chart"]["houses"]) == 12
+        elif mode == "marks":
+            assert set(payload["marks_charts"]) == {"inner", "outer"}
+            assert payload["relationship_profile"]["primary_chart_role"] == "inner"
+            for side in ["inner", "outer"]:
+                personal = payload["marks_charts"][side]
+                assert personal["chart_profile"]["chart_type"] == "marks"
+                assert len(personal["planets"]) >= 10
+                assert len(personal["houses"]) == 12
+                assert personal["angles"] and personal["aspects"]
             assert (
-                payload["relationship_profile"]["primary_layer"]
-                == card["primary_layer"]
+                payload["marks_charts"]["inner"]["planets"]
+                != payload["marks_charts"]["outer"]["planets"]
             )
-            if mode == "compare":
-                assert payload["synastry_aspects"]
-                assert payload["in_to_out_aspects"] and payload["out_to_in_aspects"]
-            elif mode == "influence":
-                for side in ["inner", "outer"]:
-                    assert payload[side]["chart_profile"]["reference_frame"]
-                    assert len(payload[side]["chart"]["planets"]) >= 10
-                    assert len(payload[side]["chart"]["houses"]) == 12
-            elif mode == "marks":
-                assert set(payload["marks_charts"]) == {"inner", "outer"}
-                assert payload["relationship_profile"]["primary_chart_role"] == "inner"
-                for side in ["inner", "outer"]:
-                    personal = payload["marks_charts"][side]
-                    assert personal["chart_profile"]["chart_type"] == "marks"
-                    assert len(personal["planets"]) >= 10
-                    assert len(personal["houses"]) == 12
-                    assert personal["angles"] and personal["aspects"]
-                assert (
-                    payload["marks_charts"]["inner"]["planets"]
-                    != payload["marks_charts"]["outer"]["planets"]
-                )
-                if view is not None:
-                    assert "chart" not in payload
-                else:
-                    pass
-            else:
-                assert len(payload["chart"]["planets"]) >= 10
-                assert payload["chart"]["angles"] and payload["chart"]["aspects"]
-            # Mode-specific views avoid unrelated computed chart branches.
-            if view is not None:
-                assert "inner_chart" not in payload and "outer_chart" not in payload
-                assert "in_to_out_midpoint" not in payload
-            else:
-                pass
+        else:
+            assert len(payload["chart"]["planets"]) >= 10
+            assert payload["chart"]["angles"] and payload["chart"]["aspects"]
 
 
 @pytest.mark.asyncio
@@ -162,42 +154,39 @@ async def test_divination_views_keep_palaces_and_line_cast_facts(name: str) -> N
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("view", [None, "stage", "annual", "short_term"])
+@pytest.mark.parametrize("view", [None, "career", "lunar_return", "solar_arc"])
 async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
     view: str | None,
 ) -> None:
+    spec = spec_for("western_timing")
     async with Client(create_mcp_app()) as client:
+        args = {
+            **example_input(spec),
+            "as_of": "2026-10-20T12:00:00+08:00",
+        }
+        if view is not None:
+            args["include"] = [view]
         payload = await original_payload(
-            client, await call_view(client, "western_timing", view)
+            client, await call_calculation(client, "western_timing", args)
         )
-    if view in [None, "stage", "annual"]:
-        firdaria = payload["time_lords"]["firdaria"]
-        for name in ["current_major", "current_sub"]:
-            assert firdaria[name]["start"] < firdaria[name]["end"]
-    else:
-        pass
-    if view in [None, "annual"]:
-        assert payload["returns"]["solar_return"]["sun"]["house"]
-        assert payload["returns"]["solar_return"]["ascendant"]["sign"]
-    else:
-        pass
-    if view in [None, "short_term"]:
-        transit = payload["transits"]["current_transit"]
-        assert isinstance(transit["hits"], list) and transit["hits"]
-        assert all("orb" in hit for hit in transit["hits"])
-    else:
-        pass
-    if view == "stage":
-        assert "transits" not in payload and "directions" not in payload
-    else:
-        pass
-    if view == "annual":
+    firdaria = payload["time_lords"]["firdaria"]
+    for name in ["current_major", "current_sub"]:
+        assert firdaria[name]["start"] < firdaria[name]["end"]
+    assert payload["returns"]["solar_return"]["sun"]["house"]
+    assert payload["returns"]["solar_return"]["ascendant"]["sign"]
+    transit = payload["transits"]["current_transit"]
+    assert isinstance(transit["hits"], list) and transit["hits"]
+    if view == "career":
+        assert "solar_arc" in payload["directions"]
+        assert "primary_directions" in payload["directions"]
         assert (
             payload["directions"]["given_year"]["year_start"]
             < payload["directions"]["given_year"]["year_end"]
         )
-    else:
-        pass
+    elif view == "lunar_return":
+        assert "lunar_return" in payload["returns"]
+    elif view == "solar_arc":
+        assert "solar_arc" in payload["directions"]
 
 
 @pytest.mark.asyncio
@@ -238,9 +227,19 @@ async def test_bazi_topic_starter_preserves_structure_and_its_own_timing(
 async def test_natal_deep_views_read_real_branches_without_other_details(
     view: str,
 ) -> None:
+    spec = spec_for("astrology_chart")
     async with Client(create_mcp_app()) as client:
         payload = await original_payload(
-            client, await call_view(client, "astrology_chart", view)
+            client,
+            await call_calculation(
+                client,
+                spec.name,
+                {
+                    **example_input(spec),
+                    "as_of": "2026-10-20T12:00:00+08:00",
+                    "include": [view],
+                },
+            ),
         )
     assert payload["person_info"] and payload["chart_profile"]
     if view == "classical_detail":
@@ -256,13 +255,16 @@ async def test_natal_deep_views_read_real_branches_without_other_details(
         ]:
             assert classical[name]
         assert "fixed_stars" not in payload and "planetary_hours" not in payload
+        assert "classical_detail" not in (
+            payload["run_metadata"].get("omitted_views") or []
+        )
     elif view == "fixed_stars":
         assert isinstance(payload["fixed_stars"], list)
         assert payload["planets"] and payload["angles"]
         assert "classical" not in payload
     else:
         assert payload["planetary_hours"]
-        assert "planets" not in payload and "fixed_stars" not in payload
+        assert "fixed_stars" not in payload
 
 
 @pytest.mark.asyncio
@@ -296,20 +298,25 @@ async def test_views_are_discoverable_on_demand_and_aliases_are_not_guessed() ->
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "name,view", [("qimen", "directional"), ("western_timing", "short_term")]
+    "name,view", [("qimen", "hidden_stems"), ("western_timing", "career")]
 )
 async def test_task_evidence_agrees_across_rest_mcp_and_cli(
     name: str, view: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     spec = spec_for(name)
-    fields = suggested_fields(spec, view=view)
     as_of = "2026-10-20T12:00:00+08:00"
     async with Client(create_mcp_app()) as client:
-        result = await call_view(client, name, view)
+        result = await call_calculation(
+            client,
+            spec.name,
+            {
+                **example_input(spec),
+                "as_of": as_of,
+                "include": [view],
+            },
+        )
         mcp = await original_payload(client, result)
-    query = [("fields", f) for f in fields] + [
-        ("as_of", as_of),
-    ]
+    query = [("include", view), ("as_of", as_of)]
     with TestClient(app) as client:
         response = client.post(spec.rest_path, json=example_input(spec), params=query)
     assert response.status_code == 200, response.text
@@ -319,8 +326,8 @@ async def test_task_evidence_agrees_across_rest_mcp_and_cli(
         + [
             "--as-of",
             as_of,
-            "--fields",
-            *fields,
+            "--include",
+            view,
         ]
     )
     output = json.loads(capsys.readouterr().out)

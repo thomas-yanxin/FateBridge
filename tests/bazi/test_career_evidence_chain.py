@@ -77,25 +77,19 @@ def test_partial_override_reports_effective_pillar_and_marks_auto_age_reference(
     assert tc["overridden"] == {"dayun_pillar": True, "liunian_pillar": False}
 
 
-@pytest.mark.parametrize("view", [None, "target_year", "depth"])
+@pytest.mark.parametrize("view", [None, "natal_context", "patterns"])
 def test_career_projection_preserves_primary_tie_and_scope_across_transports(
     view: str | None, surface_calls
 ) -> None:
     spec = SPECS["bazi_career"]
-    fields = [
-        f.removeprefix("career_analysis.")
-        for f in (suggested_fields(spec, view=view) or [])
-    ]
-    params = dict(fields=fields)
+    params = {"include": [view]} if view is not None else {}
+    flags = ["--include", view] if view is not None else []
     http, protocol, code, output = surface_calls(
         spec,
         D1,
         params=params,
         options=params,
-        flags=[
-            "--fields",
-            *fields,
-        ],
+        flags=flags,
         cli_first=False,
     )
     assert http.status_code == 200 and not protocol.is_error and code == 0
@@ -105,27 +99,27 @@ def test_career_projection_preserves_primary_tie_and_scope_across_transports(
         == business(output)
     )
     career = output
-    if view is None:
-        assert career["topic_facts"]["natal_stars"]
-    if "timing_context" in career:
-        assert (
-            career["timing_context"]["analysis_datetime"] == "2027-06-15T00:00:00+08:00"
-        )
+    assert career["topic_facts"]["natal_stars"]
+    assert career["timing_context"]["analysis_datetime"] == "2027-06-15T00:00:00+08:00"
+    if view == "natal_context":
+        assert "structure_profile" in career and "ten_gods" in career
+    elif view == "patterns":
+        assert "patterns" in career
 
 
 def test_western_career_view_keeps_phase_bounds_and_real_transit_evidence() -> None:
     spec = SPECS["western_timing"]
     fields = suggested_fields(spec, view="career")
-    assert "time_lords.firdaria.current_major" in fields
-    assert "time_lords.firdaria.current_sub" in fields
-    assert "transits.current_transit.hits" in fields
-    assert "directions.timeline" not in fields
-    assert "career" in evidence_views(spec)
+    assert fields == [
+        "directions.solar_arc",
+        "directions.primary_directions",
+        "directions.given_year",
+    ]
+    assert "career" in (evidence_views(spec) or {})
 
 
 def test_western_career_actual_evidence_agrees_across_transports(surface_calls) -> None:
     spec = SPECS["western_timing"]
-    fields = suggested_fields(spec, view="career")
     request = {
         **example_input(spec),
         "analysis_year": 2027,
@@ -135,7 +129,7 @@ def test_western_career_actual_evidence_agrees_across_transports(surface_calls) 
         "analysis_minute": 0,
     }
     params = dict(
-        fields=fields,
+        include=["career"],
         as_of="2026-10-12T02:00:00Z",
     )
     http, protocol, code, output = surface_calls(
@@ -144,8 +138,8 @@ def test_western_career_actual_evidence_agrees_across_transports(surface_calls) 
         params=params,
         options=params,
         flags=[
-            "--fields",
-            *fields,
+            "--include",
+            "career",
         ],
         cli_first=False,
     )
@@ -161,6 +155,8 @@ def test_western_career_actual_evidence_agrees_across_transports(surface_calls) 
     transit = output["transits"]["current_transit"]
     assert isinstance(transit["hits"], list)
     assert all("orb" in hit for hit in transit["hits"])
+    assert "solar_arc" in output["directions"]
+    assert "primary_directions" in output["directions"]
     assert (
         output["directions"]["given_year"]["year_start"]
         < output["directions"]["given_year"]["year_end"]
@@ -367,7 +363,7 @@ def test_career_markers_and_structure_detail_returned_with_directions(
     surface_calls,
 ) -> None:
     spec = SPECS["bazi_career"]
-    fields = suggested_fields(spec, view="markers")
+    fields = ["topic_facts.markers"]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
         spec,

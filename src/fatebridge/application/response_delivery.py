@@ -38,16 +38,75 @@ def validate_delivery_controls(
         )
 
 
-def _without_omitted_fields(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
+def _segments_overlap(a: str, b: str) -> bool:
+    return all(
+        x == y or x == "*" or y == "*" for x, y in zip(a.split("."), b.split("."))
+    )
+
+
+def _summarize_omitted(
+    spec: ToolSpec | None,
+    omitted: list[str],
+    unomit_patterns: list[str],
+) -> tuple[list[str], list[str]]:
+    """Collapse omitted paths into compact OmitView names plus exact ungrouped/partial paths."""
+    if not omitted:
+        return [], []
+    if spec is None or not spec.omit_views:
+        return [], list(omitted)
+
+    omitted_set = set(omitted)
+    indexed_views = list(enumerate(spec.omit_views.items()))
+    ordered_views = sorted(
+        indexed_views, key=lambda item: (len(item[1][1].paths), item[0])
+    )
+    selected: list[tuple[int, str]] = []
+    covered: set[str] = set()
+
+    for orig_idx, (view_name, view) in ordered_views:
+        matched = [p for p in view.paths if p in omitted_set]
+        if not matched:
+            continue
+        partially_kept = any(
+            any(_segments_overlap(p, inc) for inc in unomit_patterns)
+            or any(o.startswith(f"{p}.") for o in omitted)
+            for p in view.paths
+        )
+        if partially_kept:
+            continue
+        if any(p not in covered for p in matched):
+            selected.append((orig_idx, view_name))
+            covered.update(matched)
+
+    selected.sort(key=lambda item: item[0])
+    omitted_views = [name for _, name in selected]
+    remaining_fields = [p for p in omitted if p not in covered]
+    return omitted_views, remaining_fields
+
+
+def _slim_run_metadata(
+    payload: dict[str, JsonValue],
+    *,
+    omitted_views: list[str] = (),  # type: ignore[assignment]
+    omitted_fields: list[str] = (),  # type: ignore[assignment]
+) -> dict[str, JsonValue]:
     metadata = payload.get("run_metadata")
-    if isinstance(metadata, dict) and "omitted_fields" in metadata:
-        return {
-            **payload,
-            "run_metadata": {
-                key: value for key, value in metadata.items() if key != "omitted_fields"
-            },
-        }
-    return payload
+    if not isinstance(metadata, dict):
+        return payload
+    cleaned: dict[str, JsonValue] = {}
+    for key, value in metadata.items():
+        if key in {"omitted_views", "omitted_fields"}:
+            continue
+        if key == "engine_is_approximate" and value is False:
+            continue
+        if key in {"warnings", "clock_timezones", "replay_overrides"} and not value:
+            continue
+        cleaned[key] = value
+    if omitted_views:
+        cleaned["omitted_views"] = list(omitted_views)
+    if omitted_fields:
+        cleaned["omitted_fields"] = list(omitted_fields)
+    return {**payload, "run_metadata": cleaned}
 
 
 def _apply_summary_builder(
@@ -75,20 +134,16 @@ def deliver_response(
     """Deliver isomorphic canonical output with default_omit pruning, include, or strict fields projection."""
     validate_delivery_controls(include, fields)
     if failed:
-        return _without_omitted_fields(payload)
+        return _slim_run_metadata(payload)
 
     if fields:
-        projected = _without_omitted_fields(project_fields(payload, fields))
+        projected = _slim_run_metadata(project_fields(payload, fields))
         if "summary" in projected:
             return _apply_summary_builder(projected, spec=spec, request=request)
         return projected
 
     include_items = list(dict.fromkeys(include)) if include else []
-    omit_patterns = (
-        spec.default_omit_resolver(spec, request)
-        if spec is not None and spec.default_omit_resolver is not None
-        else (spec.default_omit if spec is not None else ())
-    )
+    omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
     unomit_patterns: list[str] = []
 
     if include_items:
@@ -103,7 +158,7 @@ def deliver_response(
             raise ParameterError("输出包含字段无效", issues)
         if "*" in include_items:
             return _apply_summary_builder(
-                _without_omitted_fields(payload), spec=spec, request=request
+                _slim_run_metadata(payload), spec=spec, request=request
             )
         for item in include_items:
             if views is not None and item in views:
@@ -115,20 +170,12 @@ def deliver_response(
 
     if not omit_patterns:
         return _apply_summary_builder(
-            _without_omitted_fields(payload), spec=spec, request=request
+            _slim_run_metadata(payload), spec=spec, request=request
         )
 
     pruned, omitted = prune_omitted_paths(payload, omit_patterns, unomit_patterns)
-    metadata = pruned.get("run_metadata")
-    if omitted and isinstance(metadata, dict):
-        omitted_json: list[JsonValue] = list(omitted)
-        delivered: dict[str, JsonValue] = {
-            **pruned,
-            "run_metadata": {
-                **metadata,
-                "omitted_fields": omitted_json,
-            },
-        }
-    else:
-        delivered = _without_omitted_fields(pruned)
+    omitted_views, omitted_fields = _summarize_omitted(spec, omitted, unomit_patterns)
+    delivered = _slim_run_metadata(
+        pruned, omitted_views=omitted_views, omitted_fields=omitted_fields
+    )
     return _apply_summary_builder(delivered, spec=spec, request=request)

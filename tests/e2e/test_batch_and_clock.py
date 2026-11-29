@@ -36,7 +36,7 @@ ALICE_SUBJECT: dict[str, Any] = {
     "birth_place": "乌鲁木齐",
     "birth_longitude": 87.6168,
     "birth_latitude": 43.8256,
-    "timezone": "Asia/Shanghai",
+    "birth_timezone": "Asia/Shanghai",
     "use_true_solar_time": True,
 }
 
@@ -51,7 +51,7 @@ BOB_SUBJECT: dict[str, Any] = {
     "birth_place": "北京",
     "birth_longitude": 116.4074,
     "birth_latitude": 39.9042,
-    "timezone": "Asia/Shanghai",
+    "birth_timezone": "Asia/Shanghai",
     "use_true_solar_time": False,
 }
 
@@ -482,10 +482,10 @@ async def test_batch_unseeded_liuyao_seed_isolation(
         call_rest(rest_client, "POST", "/api/batch", json_body=payload),
     ):
         assert out.ok and out.payload["succeeded"] == 2
-        s1 = out.payload["results"][0]["result"]["run_metadata"]["replay"]["overrides"][
+        s1 = out.payload["results"][0]["result"]["run_metadata"]["replay_overrides"][
             "seed"
         ]
-        s2 = out.payload["results"][1]["result"]["run_metadata"]["replay"]["overrides"][
+        s2 = out.payload["results"][1]["result"]["run_metadata"]["replay_overrides"][
             "seed"
         ]
         assert isinstance(s1, int) and isinstance(s2, int) and s1 != s2
@@ -543,7 +543,7 @@ async def test_multi_tradition_batch_consultation_workflow(
                 "id": "ref",
                 "tool": "knowledge_read",
                 "arguments": AUGMENTED_TOOL_INPUTS["knowledge_read"],
-                "include": ["human_design_line_reference"],
+                "include": ["provenance"],
             },
         ],
     }
@@ -552,10 +552,12 @@ async def test_multi_tradition_batch_consultation_workflow(
     assert out.ok, out.payload
     assert out.payload["status"] == "ok"
     assert out.payload["succeeded"] == 9
+    assert out.payload["as_of"] == e2e_as_of
     for item in out.payload["results"]:
         res = item["result"]
         assert find_bloat_keys(res) == []
-        assert res["run_metadata"]["replay"]["as_of"] == e2e_as_of
+        assert "as_of" not in res["run_metadata"]
+        assert "tool_name" not in res["run_metadata"]
         if item["id"] != "ref":
             assert (
                 len(json.dumps(res, ensure_ascii=False).encode("utf-8"))
@@ -613,7 +615,7 @@ async def test_frozen_as_of_dst_fold_cross_surface_parity(
 
     for out in (py_edt, py_est, mcp_est, rest_est, cli_est):
         assert out.ok, out.payload
-        assert out.payload["run_metadata"]["replay"]["as_of"] == e2e_as_of
+        assert out.payload["run_metadata"]["as_of"] == e2e_as_of
 
     assert strip_run_metadata(py_edt.payload) != strip_run_metadata(py_est.payload)
     expected_est = strip_run_metadata(py_est.payload)

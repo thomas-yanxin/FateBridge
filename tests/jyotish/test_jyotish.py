@@ -235,13 +235,13 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
     )
     vedic_default = deliver_response(deepcopy(vedic_raw), spec=vedic_spec)
     assert len(json.dumps(vedic_default, ensure_ascii=False).encode("utf-8")) <= 10240
-    assert "vedic_chart.ashtakavarga" in vedic_default["run_metadata"]["omitted_fields"]
-    assert (
-        deliver_response(deepcopy(vedic_raw), spec=vedic_spec, include=["*"])
-        == vedic_raw
-    )
+    assert "ashtakavarga" in vedic_default["run_metadata"]["omitted_views"]
+    vedic_full = deliver_response(deepcopy(vedic_raw), spec=vedic_spec, include=["*"])
+    assert {k: v for k, v in vedic_full.items() if k != "run_metadata"} == {
+        k: v for k, v in vedic_raw.items() if k != "run_metadata"
+    }
     vedic_strength = deliver_response(
-        deepcopy(vedic_raw), spec=vedic_spec, include=["strength"]
+        deepcopy(vedic_raw), spec=vedic_spec, include=["strengths"]
     )
     assert (
         vedic_strength["vedic_chart"]["strengths"]
@@ -319,15 +319,12 @@ def test_five_ayanamsas_and_all_dasha_systems() -> None:
     )
     dasha_default = deliver_response(deepcopy(dasha_raw), spec=dasha_spec)
     assert len(json.dumps(dasha_default, ensure_ascii=False).encode("utf-8")) <= 10240
-    assert (
-        "vimshottari.timeline.*.antardashas"
-        in dasha_default["run_metadata"]["omitted_fields"]
-    )
-    assert "yogini.timeline" in dasha_default["run_metadata"]["omitted_fields"]
-    assert (
-        deliver_response(deepcopy(dasha_raw), spec=dasha_spec, include=["*"])
-        == dasha_raw
-    )
+    assert "timeline" in dasha_default["run_metadata"]["omitted_views"]
+    assert "yogini_timeline" in dasha_default["run_metadata"]["omitted_views"]
+    dasha_full = deliver_response(deepcopy(dasha_raw), spec=dasha_spec, include=["*"])
+    assert {k: v for k, v in dasha_full.items() if k != "run_metadata"} == {
+        k: v for k, v in dasha_raw.items() if k != "run_metadata"
+    }
     dasha_timeline = deliver_response(
         deepcopy(dasha_raw), spec=dasha_spec, include=["timeline"]
     )

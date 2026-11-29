@@ -14,19 +14,19 @@ from tests.fixtures.transports import mcp_payload
 
 def _assert_isomorphic_subset(subset: Any, superset: Any, path: str = "$") -> None:
     if isinstance(subset, dict):
-        assert isinstance(
-            superset, dict
-        ), f"{path}: expected dict, got {type(superset)}"
+        assert isinstance(superset, dict), (
+            f"{path}: expected dict, got {type(superset)}"
+        )
         for key, value in subset.items():
             assert key in superset, f"{path}.{key}: missing from full canonical payload"
             _assert_isomorphic_subset(value, superset[key], f"{path}.{key}")
     elif isinstance(subset, list):
-        assert isinstance(
-            superset, list
-        ), f"{path}: expected list, got {type(superset)}"
-        assert len(subset) == len(
-            superset
-        ), f"{path}: list length mismatch {len(subset)} != {len(superset)}"
+        assert isinstance(superset, list), (
+            f"{path}: expected list, got {type(superset)}"
+        )
+        assert len(subset) == len(superset), (
+            f"{path}: list length mismatch {len(subset)} != {len(superset)}"
+        )
         for index, (sub_item, super_item) in enumerate(zip(subset, superset)):
             _assert_isomorphic_subset(sub_item, super_item, f"{path}[{index}]")
     else:
@@ -106,10 +106,10 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     assert "jieqi_year" in unfiltered_default
     assert len(unfiltered_default["jieqi_year"]) == 24
     assert "selected_jieqi" not in unfiltered_default
-    assert unfiltered_default["run_metadata"]["omitted_fields"] == [
-        "jieqi_year.*.civil_point",
-        "jieqi_year.*.comparison_policy",
+    assert unfiltered_default["run_metadata"]["omitted_views"] == [
+        "solar_term_precision",
     ]
+    assert "omitted_fields" not in unfiltered_default["run_metadata"]
 
     filtered = execute_with_receipt(
         spec, spec.request_model(year=2026, jieqis=["立春", "冬至"])
@@ -119,10 +119,10 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     assert "jieqi_year" in filtered_default
     assert [term["name"] for term in filtered_default["jieqi_year"]] == ["立春", "冬至"]
     assert "selected_jieqi" not in filtered_default
-    assert filtered_default["run_metadata"]["omitted_fields"] == [
-        "jieqi_year.*.civil_point",
-        "jieqi_year.*.comparison_policy",
+    assert filtered_default["run_metadata"]["omitted_views"] == [
+        "solar_term_precision",
     ]
+    assert "omitted_fields" not in filtered_default["run_metadata"]
     _assert_isomorphic_subset(_business(filtered_default), _business(filtered_full))
 
     unknown_only = execute_with_receipt(
@@ -196,9 +196,9 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
-    assert (
-        default_bytes <= 10240
-    ), f"bazi_timing before_dayun exceeded 10240 B: {default_bytes}"
+    assert default_bytes <= 10240, (
+        f"bazi_timing before_dayun exceeded 10240 B: {default_bytes}"
+    )
     assert default_payload["dayun"]["status"] == "before_dayun"
     assert len(default_payload["dayun"]["xiaoyun_timeline"]) == 10
     _assert_isomorphic_subset(
@@ -209,19 +209,9 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     assert "干支交互" not in default_payload["summary"]
     assert "干支交互" in full_payload["summary"]
 
-    omitted = default_payload["run_metadata"]["omitted_fields"]
-    assert all(path in spec.default_omit for path in omitted)
-    assert (
-        "analysis_calendar.analysis_date_context.current_solar_term.civil_point"
-        in omitted
-    )
-    assert (
-        "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi"
-        in omitted
-    )
-    assert (
-        "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi" in omitted
-    )
+    omitted_views = default_payload["run_metadata"]["omitted_views"]
+    assert "analysis_calendar" in omitted_views
+    assert "omitted_fields" not in default_payload["run_metadata"]
 
     restored = deliver_response(
         canonical,
@@ -234,13 +224,18 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     ctx = restored["analysis_calendar"]["analysis_date_context"]
     assert "civil_point" in ctx["current_solar_term"]
     assert "previous_jieqi" in ctx["lunar_calendar"]
+    assert "analysis_calendar" not in restored["run_metadata"].get("omitted_views", [])
     assert (
         "analysis_calendar.analysis_date_context.current_solar_term.civil_point"
-        not in restored["run_metadata"]["omitted_fields"]
+        not in restored["run_metadata"].get("omitted_fields", [])
     )
     assert (
         "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi"
-        not in restored["run_metadata"]["omitted_fields"]
+        not in restored["run_metadata"].get("omitted_fields", [])
+    )
+    assert (
+        "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi"
+        in restored["run_metadata"].get("omitted_fields", [])
     )
     _assert_isomorphic_subset(
         _business(restored, omit_summary=True),
@@ -274,16 +269,18 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
 
     assert birth_bytes <= 9500, f"bazi_birth_chart exceeded 9500 B: {birth_bytes}"
     assert "shensha_triggered" not in birth_default
-    assert "shensha_triggered" in birth_default["run_metadata"]["omitted_fields"]
+    assert "shensha" in birth_default["run_metadata"]["omitted_views"]
     _assert_isomorphic_subset(_business(birth_default), _business(birth_full))
 
     birth_with_triggered = deliver_response(
         birth_canonical, spec=birth_spec, include=["shensha_triggered"]
     )
     assert "shensha_triggered" in birth_with_triggered
-    assert (
-        "shensha_triggered"
-        not in birth_with_triggered["run_metadata"]["omitted_fields"]
+    assert "shensha" not in birth_with_triggered["run_metadata"].get(
+        "omitted_views", []
+    )
+    assert "shensha_triggered" not in birth_with_triggered["run_metadata"].get(
+        "omitted_fields", []
     )
 
     monthly_spec = specs["bazi_monthly_timing"]
@@ -307,9 +304,9 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
     monthly_full = deliver_response(monthly_canonical, spec=monthly_spec, include=["*"])
     monthly_bytes = len(json.dumps(monthly_default, ensure_ascii=False).encode("utf-8"))
 
-    assert (
-        monthly_bytes <= 9500
-    ), f"bazi_monthly_timing exceeded 9500 B: {monthly_bytes}"
+    assert monthly_bytes <= 9500, (
+        f"bazi_monthly_timing exceeded 9500 B: {monthly_bytes}"
+    )
     _assert_isomorphic_subset(_business(monthly_default), _business(monthly_full))
 
 
@@ -343,10 +340,10 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
-    assert (
-        default_bytes <= 10240
-    ), f"solar_term_timeline {analysis_year} {birth_timezone} exceeded 10 KiB: {default_bytes}"
+    assert default_bytes <= 10240, (
+        f"solar_term_timeline {analysis_year} {birth_timezone} exceeded 10 KiB: {default_bytes}"
+    )
     _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
-    omitted = default_payload["run_metadata"]["omitted_fields"]
-    assert isinstance(omitted, list) and len(omitted) > 0
-    assert all(path in spec.default_omit for path in omitted)
+    omitted_views = default_payload["run_metadata"]["omitted_views"]
+    assert isinstance(omitted_views, list) and len(omitted_views) > 0
+    assert all(name in spec.omit_views for name in omitted_views)

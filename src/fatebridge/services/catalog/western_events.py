@@ -13,8 +13,8 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    EvidenceViews,
-    EvidenceViewsBuilder,
+    Intent,
+    OmitView,
     ServiceResult,
     SummaryBuilder,
     ToolSpec,
@@ -43,15 +43,6 @@ calculate_mundane = service_ref(
 
 
 calculate_horary = service_ref("fatebridge.services.western_horary", "calculate_horary")
-
-
-def _merge_views(custom: EvidenceViews) -> EvidenceViewsBuilder:
-    def _builder(views: EvidenceViews | None, /) -> EvidenceViews:
-        merged: EvidenceViews = dict(views) if views else {}
-        merged.update(custom)
-        return merged
-
-    return _builder
 
 
 def _build_mundane_summary(
@@ -206,11 +197,11 @@ def _western_event_spec(
     model_name: str,
     label: str,
     *,
+    intent: tuple[Intent, ...],
     required_output_fields: tuple[str, ...] | None = None,
     batch_policy: BatchInputPolicy | None = None,
-    default_omit: tuple[str, ...] = (),
+    omit_views: dict[str, OmitView] | None = None,
     summary_builder: SummaryBuilder | None = None,
-    evidence_views_builder: EvidenceViewsBuilder | None = None,
 ) -> ToolSpec:
     """Register a western ephemeris-event technique (ingress chart / planetary return)."""
     return ToolSpec(
@@ -229,12 +220,13 @@ def _western_event_spec(
         ),
         operation_label_zh=label,
         family="western_event",
+        tradition="western",
+        intent=intent,
         cpu_bound=True,
         rest_path="/api/astrology/events/" + name.replace("_", "-"),
         cli_request_file=name == "horary_chart",
-        default_omit=default_omit,
+        omit_views=omit_views or {},
         summary_builder=summary_builder,
-        evidence_views_builder=evidence_views_builder,
         batch_policy=batch_policy or BatchInputPolicy(),
     )
 
@@ -245,29 +237,24 @@ SPECS: list[ToolSpec] = [
         calculate_mundane,
         "AstroMundaneRequest",
         "世俗入宫盘",
-        default_omit=(
-            "mundane_ingress_chart.calculation_basis.physical_ephemeris_source",
-        ),
+        intent=("timing", "event_divination"),
+        omit_views={
+            "ephemeris_source": OmitView(
+                paths=(
+                    "mundane_ingress_chart.calculation_basis.physical_ephemeris_source",
+                ),
+                purpose="查看世俗入宫盘太阳入宫计算星历源与文件指纹。",
+            ),
+        },
         summary_builder=_build_mundane_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "ephemeris_source": {
-                    "fields": [
-                        "mundane_ingress_chart.calculation_basis.physical_ephemeris_source",
-                        "summary",
-                    ],
-                    "purpose": "查看世俗入宫盘太阳入宫计算星历源与文件指纹",
-                }
-            }
-        ),
     ),
     _western_event_spec(
         "planetary_returns",
         calculate_extrareturns,
         "AstroExtraReturnsRequest",
         "多重回归",
+        intent=("timing",),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-        default_omit=(),
         summary_builder=_build_planetary_returns_summary,
     ),
     _western_event_spec(
@@ -275,85 +262,105 @@ SPECS: list[ToolSpec] = [
         calculate_horary,
         "AstroHoraryRequest",
         "卜卦证据",
+        intent=("event_divination",),
         batch_policy=BatchInputPolicy(
             context_prefixes=("question_",),
             context_clock_basis_field="question_clock_basis",
             solar_clock_bases=("local_mean_solar", "local_apparent_solar"),
         ),
-        default_omit=(
-            "calendar_conversion",
-            "clock_conversion",
-            "analysis_context.radicality_context",
-            "horary_chart.calculation_basis",
-            "horary_chart.ephemeris_source_identity",
-            "horary_chart.rule_profile",
-            "horary_chart.planets",
-            "horary_chart.significators.querent.house_assignment",
-            "horary_chart.significators.querent.house_condition",
-            "horary_chart.significators.querent.essential_condition",
-            "horary_chart.significators.quesited.house_assignment",
-            "horary_chart.significators.quesited.house_condition",
-            "horary_chart.significators.quesited.essential_condition",
-            "horary_chart.significators.moon_co_significator",
-            "horary_chart.fortitudes",
-            "horary_chart.fortune",
-            "horary_chart.chart_almuten",
-            "horary_chart.radicality.clauses",
-            "horary_chart.radicality.hour_inputs",
-            "horary_chart.radicality.reported_context",
-            "horary_chart.moon.motion_basis",
-            "horary_chart.perfection.event_history",
-            "horary_chart.perfection.lilly_conditions",
-            "horary_chart.backend_convention",
-        ),
+        omit_views={
+            "planets": OmitView(
+                paths=("horary_chart.planets",),
+                purpose="展开卜卦盘全部星体坐标与落宫明细。",
+            ),
+            "significators_detail": OmitView(
+                paths=(
+                    "horary_chart.significators.querent.house_assignment",
+                    "horary_chart.significators.querent.house_condition",
+                    "horary_chart.significators.querent.essential_condition",
+                    "horary_chart.significators.quesited.house_assignment",
+                    "horary_chart.significators.quesited.house_condition",
+                    "horary_chart.significators.quesited.essential_condition",
+                    "horary_chart.significators.moon_co_significator",
+                    "horary_chart.fortitudes",
+                    "horary_chart.fortune",
+                ),
+                purpose="展开问卦/所问象征星宫位与尊贵状态、月亮共征星与福点实力评分。",
+            ),
+            "perfection_and_lunar": OmitView(
+                paths=(
+                    "horary_chart.moon.motion_basis",
+                    "horary_chart.perfection.event_history",
+                    "horary_chart.perfection.lilly_conditions",
+                ),
+                purpose="展开月亮出宫前实测运动轨迹与 Lilly 成事/阻断事件史。",
+            ),
+            "radicality_detail": OmitView(
+                paths=(
+                    "analysis_context.radicality_context",
+                    "horary_chart.radicality.clauses",
+                    "horary_chart.radicality.hour_inputs",
+                    "horary_chart.radicality.reported_context",
+                ),
+                purpose="展开起盘有效性条款、行星时输入与上下文明细。",
+            ),
+            "chart_almuten": OmitView(
+                paths=(
+                    "horary_chart.chart_almuten",
+                    "horary_chart.ephemeris_source_identity",
+                ),
+                purpose="查看全盘三分主星积分 (Almuten Figuris) 与星历源标识。",
+            ),
+            "clock_and_basis": OmitView(
+                paths=(
+                    "calendar_conversion",
+                    "clock_conversion",
+                    "horary_chart.calculation_basis",
+                    "horary_chart.rule_profile",
+                ),
+                purpose="复核提问钟时换算、力学时/UT1 求解依据与规则配置。",
+            ),
+            "backend_convention": OmitView(
+                paths=("horary_chart.backend_convention",),
+                purpose="查看极区/未定上升卜卦盘保留的原始制宫数值参考树。",
+            ),
+        },
         summary_builder=_build_horary_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "chart_almuten": {
-                    "fields": [
-                        "horary_chart.chart_almuten",
-                        "horary_chart.ephemeris_source_identity",
-                        "summary",
-                    ],
-                    "purpose": "查看全盘三分主星积分 (Almuten Figuris) 与星历源标识",
-                },
-                "backend_convention": {
-                    "fields": [
-                        "horary_chart.backend_convention",
-                        "summary",
-                    ],
-                    "purpose": "查看极区/未定上升卜卦盘保留的原始制宫数值参考树",
-                },
-            }
-        ),
     ),
     _western_event_spec(
         "evaluate_election_time",
         calculate_election,
         "AstroElectionRequest",
         "择日",
+        intent=("event_divination", "timing"),
         required_output_fields=("election",),
         batch_policy=BatchInputPolicy(
             context_prefixes=("candidate_",),
             context_clock_basis_field="candidate_clock_basis",
             solar_clock_bases=("local_mean_solar", "local_apparent_solar"),
         ),
-        default_omit=(
-            "calendar_conversion",
-            "clock_conversion",
-            "election.calculation_basis.physical_ephemeris_source",
-            "election.planets",
-            "election.moon.motion_basis",
-            "election.marriage_significators",
-        ),
+        omit_views={
+            "planets": OmitView(
+                paths=("election.planets",),
+                purpose="展开择日候选盘全部星体坐标明细。",
+            ),
+            "lunar_motion": OmitView(
+                paths=("election.moon.motion_basis",),
+                purpose="查看择日盘月亮出宫前实测接触轨迹。",
+            ),
+            "marriage_significators": OmitView(
+                paths=("election.marriage_significators",),
+                purpose="展开婚嫁择日专项主星评估明细。",
+            ),
+            "clock_and_basis": OmitView(
+                paths=(
+                    "calendar_conversion",
+                    "clock_conversion",
+                    "election.calculation_basis.physical_ephemeris_source",
+                ),
+                purpose="复核候选时刻钟时换算与物理星历源依据。",
+            ),
+        },
         summary_builder=_build_election_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "lunar_motion": {
-                    "fields": ["election.moon.motion_basis", "summary"],
-                    "purpose": "查看择日盘月亮出宫前实测接触轨迹",
-                }
-            }
-        ),
     ),
 ]

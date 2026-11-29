@@ -41,7 +41,7 @@ def test_comprehensive_default_source_matches_its_actual_mcp_and_cli_surfaces(
         term = result["calendar_context"]["current_solar_term"]
         assert term["resolution_provider"] == "jpl_de440"
         assert term["ephemeris_model"] == de440_solar.MODEL_ID
-        assert result["run_metadata"]["engine_is_approximate"] is False
+        assert not result["run_metadata"].get("engine_is_approximate", False)
 
 
 def test_comprehensive_default_data_failure_cannot_return_a_complete_report(

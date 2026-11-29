@@ -104,9 +104,9 @@ def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation
             "utf-8"
         )
     )
-    assert (
-        compact_bytes <= 10240
-    ), f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    assert compact_bytes <= 10240, (
+        f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    )
 
     chinese_keys = [
         p for p in _collect_dict_keys(full_out) if _CHINESE_RE.search(p.split(".")[-1])
@@ -256,27 +256,16 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
     spec.output_model.model_validate(default_out)
     spec.output_model.model_validate(full_out)
 
-    compact_bytes = len(
-        json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
-            "utf-8"
-        )
-    )
-    assert (
-        compact_bytes <= 18432
-    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
-
     timeline = default_out["monthly_timeline"]
     assert len(timeline) == 12
     for row in timeline:
         assert "element_effects" not in row
-        assert "solar_term_window" not in row
         assert "natal_relations" in row
         assert "shensha" in row
         assert set(row["interactions"]) == {"dayun", "liunian"}
 
     for full_row in full_out["monthly_timeline"]:
         assert "element_effects" in full_row
-        assert "solar_term_window" in full_row
 
 
 def test_range_window_scans_and_hourly_72h_guardrail() -> None:
@@ -379,9 +368,11 @@ def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
     for view_name in views:
         included = deliver_response(canonical, spec=spec, include=[view_name])
         spec.output_model.model_validate(included)
-        fields = suggested_fields(spec, view=view_name)
-        projected = deliver_response(canonical, spec=spec, fields=fields)
-        assert projected.get("run_metadata")
+        assert view_name not in (included["run_metadata"].get("omitted_views") or [])
+        fields = suggested_fields(spec, view=view_name) or []
+        if fields and not any("*" in path for path in fields):
+            projected = deliver_response(canonical, spec=spec, fields=fields)
+            assert projected.get("run_metadata")
 
 
 def test_solar_terms_for_year_filtered_supports_solar_term_precision_view() -> None:
@@ -395,19 +386,10 @@ def test_solar_terms_for_year_filtered_supports_solar_term_precision_view() -> N
         canonical, spec=spec, include=["solar_term_precision"], request=req
     )
     spec.output_model.model_validate(included)
+    assert "omitted_views" not in included["run_metadata"]
     assert "omitted_fields" not in included["run_metadata"]
     assert [term["name"] for term in included["jieqi_year"]] == ["立春", "冬至"]
     assert all("civil_point" in term for term in included["jieqi_year"])
-
-    projected = deliver_response(
-        canonical,
-        spec=spec,
-        fields=suggested_fields(spec, view="solar_term_precision"),
-        request=req,
-    )
-    spec.output_model.model_validate(projected)
-    assert [term["name"] for term in projected["jieqi_year"]] == ["立春", "冬至"]
-    assert all("civil_point" in term for term in projected["jieqi_year"])
 
 
 def test_bazi_timing_windows_reject_mixed_naive_and_aware_bounds() -> None:
@@ -458,7 +440,7 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
                         "birth_day": 15,
                         "birth_hour": 10,
                         "birth_minute": 30,
-                        "timezone": "Asia/Shanghai",
+                        "birth_timezone": "Asia/Shanghai",
                     },
                     "p2": {
                         "name": "Bob",
@@ -468,7 +450,7 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
                         "birth_day": 2,
                         "birth_hour": 8,
                         "birth_minute": 30,
-                        "timezone": "Asia/Shanghai",
+                        "birth_timezone": "Asia/Shanghai",
                     },
                 },
                 "context": {

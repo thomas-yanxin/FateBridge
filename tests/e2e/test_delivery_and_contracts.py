@@ -79,33 +79,36 @@ def _assert_default_vs_full_invariants(
     assert find_bloat_keys(full_payload) == [], f"{label} full leaked bloat keys"
 
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
-    assert (
-        default_bytes <= DEFAULT_PAYLOAD_BUDGET_BYTES
-    ), f"{label} default payload size {default_bytes}B exceeds {DEFAULT_PAYLOAD_BUDGET_BYTES}B"
+    assert default_bytes <= DEFAULT_PAYLOAD_BUDGET_BYTES, (
+        f"{label} default payload size {default_bytes}B exceeds {DEFAULT_PAYLOAD_BUDGET_BYTES}B"
+    )
 
     default_biz = strip_run_metadata(default_payload)
     full_biz = strip_run_metadata(full_payload)
     assert_isomorphic_subset(default_biz, full_biz)
 
-    assert not full_payload.get("run_metadata", {}).get(
-        "omitted_fields"
-    ), f"{label} include=['*'] must not report omitted_fields"
+    assert not full_payload.get("run_metadata", {}).get("omitted_fields"), (
+        f"{label} include=['*'] must not report omitted_fields"
+    )
+    assert not full_payload.get("run_metadata", {}).get("omitted_views"), (
+        f"{label} include=['*'] must not report omitted_views"
+    )
 
-    default_omitted = default_payload.get("run_metadata", {}).get("omitted_fields")
+    default_meta = default_payload.get("run_metadata", {})
+    default_omitted_views = default_meta.get("omitted_views") or []
+    default_omitted_fields = default_meta.get("omitted_fields") or []
     if default_biz != full_biz:
-        assert (
-            isinstance(default_omitted, list) and len(default_omitted) > 0
-        ), f"{label}: default differs from include=['*'] without omitted_fields"
-    if default_omitted is not None:
-        assert isinstance(default_omitted, list)
-        for omitted_path in default_omitted:
-            assert isinstance(omitted_path, str) and omitted_path
-            assert not has_dotted_path(
-                default_biz, omitted_path
-            ), f"{label}: {omitted_path!r} still in default"
-            assert has_dotted_path(
-                full_biz, omitted_path
-            ), f"{label}: {omitted_path!r} missing in include=['*']"
+        assert default_omitted_views or default_omitted_fields, (
+            f"{label}: default differs from include=['*'] without omitted_views/omitted_fields"
+        )
+    for omitted_path in default_omitted_fields:
+        assert isinstance(omitted_path, str) and omitted_path
+        assert not has_dotted_path(default_biz, omitted_path), (
+            f"{label}: {omitted_path!r} still in default"
+        )
+        assert has_dotted_path(full_biz, omitted_path), (
+            f"{label}: {omitted_path!r} missing in include=['*']"
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -176,105 +179,29 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
             )
             assert inc_out.ok, f"{tool_name} include=[{view_name!r}] failed"
             assert_isomorphic_subset(inc_out.payload, full_out.payload)
-            inc_omitted = (
-                inc_out.payload.get("run_metadata", {}).get("omitted_fields") or []
+            inc_meta = inc_out.payload.get("run_metadata", {})
+            inc_omitted = inc_meta.get("omitted_fields") or []
+            inc_omitted_views = inc_meta.get("omitted_views") or []
+            assert view_name not in inc_omitted_views, (
+                f"{tool_name} include=[{view_name!r}] left view in omitted_views"
             )
-            has_wildcard = any("*" in fp for fp in fields_list)
-            fld_out = (
-                None
-                if has_wildcard
-                else call_python_run(
-                    tool_name, example_payload, as_of=e2e_as_of, fields=fields_list
-                )
-            )
-            if fld_out is not None:
-                assert fld_out.ok, f"{tool_name} fields={fields_list!r} failed"
-                assert_isomorphic_subset(fld_out.payload, full_out.payload)
             for fp in fields_list:
                 if has_dotted_path(full_out.payload, fp):
-                    assert has_dotted_path(
-                        inc_out.payload, fp
-                    ), f"{tool_name} include=[{view_name!r}] missing {fp!r}"
-                    if fld_out is not None:
-                        assert has_dotted_path(
-                            fld_out.payload, fp
-                        ), f"{tool_name} fields={fields_list!r} missing {fp!r}"
-                    assert (
-                        fp not in inc_omitted
-                    ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
+                    assert has_dotted_path(inc_out.payload, fp), (
+                        f"{tool_name} include=[{view_name!r}] missing {fp!r}"
+                    )
+                    assert fp not in inc_omitted, (
+                        f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
+                    )
 
-    conditional_overrides: dict[tuple[str, str], dict[str, Any]] = {
-        ("hamburg_midpoint_chart", "comparative_geometry"): {
-            "birth_time_uncertainty_minutes": 10
-        },
-        ("hamburg_midpoint_chart", "progression_key"): {
-            "analysis_datetime": "2026-10-12T12:00:00+08:00"
-        },
-        ("hamburg_midpoint_chart", "witte1925_table"): {
-            "analysis_datetime": "2026-10-12T12:00:00+08:00"
-        },
-        ("fengshui_assess", "natal_candidates"): {
-            "built_year": 2010,
-            "methods": ["bazhai", "jinsuo", "annual_stars", "xuankong_natal"],
-        },
-        ("fengshui_assess", "natal_patterns"): {
-            "built_year": 2010,
-            "methods": ["bazhai", "jinsuo", "annual_stars", "xuankong_natal"],
-        },
-        ("fengshui_xuankong_house_chart", "natal_interpretation"): {
-            "interpretation": {"current_period_number": 9}
-        },
-        ("knowledge_read", "human_design_line_reference"): {
-            "domain": "human_design",
-            "category": "lines",
-            "key": "1.1",
-        },
-        ("knowledge_read", "numerology_reference"): {
-            "domain": "heluo",
-            "category": "line_texts",
-            "key": "乾為天:1",
-        },
-    }
-    for (tool_name, view_name), override in sorted(conditional_overrides.items()):
-        view_card = (all_tool_specs[tool_name].get("evidence_views") or {})[view_name]
-        assert "when" in view_card
-        fields_list = list(view_card.get("fields") or [])
-        assert fields_list, f"{tool_name}.{view_name} empty fields"
-        call_payload = {**augmented_inputs_for(tool_name, all_tool_specs), **override}
-        full_out = call_python_run(
-            tool_name, call_payload, as_of=e2e_as_of, include=["*"]
-        )
-        inc_out = call_python_run(
-            tool_name, call_payload, as_of=e2e_as_of, include=[view_name]
-        )
-        fld_out = call_python_run(
-            tool_name, call_payload, as_of=e2e_as_of, fields=fields_list
-        )
-        assert full_out.ok and inc_out.ok and fld_out.ok
-        assert_isomorphic_subset(inc_out.payload, full_out.payload)
-        assert_isomorphic_subset(fld_out.payload, full_out.payload)
-        inc_omitted = (
-            inc_out.payload.get("run_metadata", {}).get("omitted_fields") or []
-        )
-        for fp in fields_list:
-            if has_dotted_path(full_out.payload, fp):
-                assert has_dotted_path(
-                    inc_out.payload, fp
-                ), f"{tool_name} include=[{view_name!r}] missing {fp!r}"
-                assert has_dotted_path(
-                    fld_out.payload, fp
-                ), f"{tool_name} fields={fields_list!r} missing {fp!r}"
-                assert (
-                    fp not in inc_omitted
-                ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
-
-    for tool_name in ("ziwei_timing", "hamburg_midpoint_chart"):
+    for tool_name, wildcard_path in (
+        ("ziwei_timing", "ziwei_horoscope.scopes.*.palace_map"),
+        ("hamburg_midpoint_chart", "midpoint_analysis.factors"),
+    ):
         payload = augmented_inputs_for(tool_name, all_tool_specs)
         default_out = call_python_run(tool_name, payload, as_of=e2e_as_of)
         full_out = call_python_run(tool_name, payload, as_of=e2e_as_of, include=["*"])
         assert default_out.ok and full_out.ok
-        omitted = default_out.payload["run_metadata"].get("omitted_fields") or []
-        wildcard_path = next((p for p in omitted if "*" in p), omitted[0])
         restored = call_python_run(
             tool_name, payload, as_of=e2e_as_of, include=[wildcard_path]
         )
@@ -312,9 +239,9 @@ async def test_five_surface_delivery_parity_across_modes(
     py_default = call_python_run(tool_name, payload, as_of=e2e_as_of)
     py_full = call_python_run(tool_name, payload, as_of=e2e_as_of, include=["*"])
     assert py_default.ok and py_full.ok
-    omitted_list = py_default.payload["run_metadata"].get("omitted_fields") or []
-    assert omitted_list
-    dotted_path = omitted_list[0]
+    omitted_views = py_default.payload["run_metadata"].get("omitted_views") or []
+    assert view_name in omitted_views
+    dotted_path = view_fields[0]
 
     modes: list[tuple[str, dict[str, Any], list[tuple[str, str]], dict[str, Any]]] = [
         ("default", {}, [("as_of", e2e_as_of)], {}),
@@ -369,23 +296,29 @@ async def test_five_surface_delivery_parity_across_modes(
         for out in (py_out, mcp_out, rest_out, cli_out, batch_out):
             assert out.ok, f"{mode_name} failed: {out.payload}"
 
+        assert batch_out.payload["as_of"] == e2e_as_of
         batch_result = batch_out.payload["results"][0]["result"]
         expected_biz = strip_run_metadata(py_out.payload)
-        for surface_payload in (
-            py_out.payload,
-            mcp_out.payload,
-            rest_out.payload,
-            cli_out.payload,
-            batch_result,
+        for is_batch, surface_payload in (
+            (False, py_out.payload),
+            (False, mcp_out.payload),
+            (False, rest_out.payload),
+            (False, cli_out.payload),
+            (True, batch_result),
         ):
             assert strip_run_metadata(surface_payload) == expected_biz
             assert_isomorphic_subset(surface_payload, py_full.payload)
             meta = surface_payload["run_metadata"]
-            assert meta["replay"]["as_of"] == e2e_as_of
+            if is_batch:
+                assert "as_of" not in meta and "tool_name" not in meta
+            else:
+                assert meta["as_of"] == e2e_as_of
             assert isinstance(meta["duration_ms"], (int, float))
             if mode_name in {"star", "fields"}:
+                assert not meta.get("omitted_views")
                 assert not meta.get("omitted_fields")
             if mode_name == "view":
+                assert view_name not in (meta.get("omitted_views") or [])
                 for fp in view_fields:
                     assert has_dotted_path(surface_payload, fp)
                     assert fp not in (meta.get("omitted_fields") or [])

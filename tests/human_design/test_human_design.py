@@ -127,13 +127,16 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
     hd_default = deliver_response(deepcopy(hd_raw), spec=hd_spec)
     default_bytes = len(json.dumps(hd_default, ensure_ascii=False).encode("utf-8"))
     assert default_bytes <= 10240
-    assert "activations" in hd_default["run_metadata"]["omitted_fields"]
-    assert "depth_evidence.line_fixings" in hd_default["run_metadata"]["omitted_fields"]
-    assert deliver_response(deepcopy(hd_raw), spec=hd_spec, include=["*"]) == hd_raw
-    hd_auth = deliver_response(deepcopy(hd_raw), spec=hd_spec, include=["authority"])
-    assert hd_auth["bodygraph"]["centers"] == hd_raw["bodygraph"]["centers"]
-    hd_profile = deliver_response(deepcopy(hd_raw), spec=hd_spec, include=["profile"])
-    assert hd_profile["profile"] == hd_raw["profile"]
+    assert "activations" in hd_default["run_metadata"]["omitted_views"]
+    assert "depth_evidence" in hd_default["run_metadata"]["omitted_views"]
+    hd_full = deliver_response(deepcopy(hd_raw), spec=hd_spec, include=["*"])
+    assert {k: v for k, v in hd_full.items() if k != "run_metadata"} == {
+        k: v for k, v in hd_raw.items() if k != "run_metadata"
+    }
+    hd_act = deliver_response(deepcopy(hd_raw), spec=hd_spec, include=["activations"])
+    assert hd_act["activations"] == hd_raw["activations"]
+    assert hd_act["bodygraph"]["centers"] == hd_raw["bodygraph"]["centers"]
+    assert hd_act["profile"] == hd_raw["profile"]
 
 
 def test_composite_transit_cycles_and_sensitivity() -> None:
@@ -192,6 +195,7 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
     )
     heavy_default = deliver_response(deepcopy(heavy_raw), spec=hd_spec)
     assert len(json.dumps(heavy_default, ensure_ascii=False).encode("utf-8")) <= 10240
-    assert (
-        deliver_response(deepcopy(heavy_raw), spec=hd_spec, include=["*"]) == heavy_raw
-    )
+    heavy_full = deliver_response(deepcopy(heavy_raw), spec=hd_spec, include=["*"])
+    assert {k: v for k, v in heavy_full.items() if k != "run_metadata"} == {
+        k: v for k, v in heavy_raw.items() if k != "run_metadata"
+    }

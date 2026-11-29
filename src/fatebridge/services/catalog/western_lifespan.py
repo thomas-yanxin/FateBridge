@@ -13,12 +13,12 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    DefaultOmitResolver,
-    EvidenceViews,
-    EvidenceViewsBuilder,
+    Intent,
+    OmitView,
     ServiceResult,
     SummaryBuilder,
     ToolSpec,
+    has_time_window,
 )
 
 if TYPE_CHECKING:
@@ -99,57 +99,17 @@ def _window_label(payload: Mapping[str, object]) -> str | None:
     return f"{ws or '..'}..{we or '..'}"
 
 
-def _window_unomitting(*unomit_paths: str) -> DefaultOmitResolver:
-    unomit_set = frozenset(unomit_paths)
-
-    def _resolver(spec: ToolSpec, request: BaseModel | None, /) -> tuple[str, ...]:
-        if request is None:
-            return spec.default_omit
-        has_window = (
-            getattr(request, "window_start", None) is not None
-            or getattr(request, "window_end", None) is not None
-        )
-        if not has_window:
-            return spec.default_omit
-        return tuple(item for item in spec.default_omit if item not in unomit_set)
-
-    return _resolver
+_NATAL_REFERENCE_VIEW = OmitView(
+    paths=("natal_reference",),
+    purpose="查看本命参照盘与四轴/行星坐标。",
+)
 
 
-def _window_adding_omit(*window_omit_paths: str) -> DefaultOmitResolver:
-    def _resolver(spec: ToolSpec, request: BaseModel | None, /) -> tuple[str, ...]:
-        if request is None:
-            return spec.default_omit
-        has_window = (
-            getattr(request, "window_start", None) is not None
-            or getattr(request, "window_end", None) is not None
-        )
-        if not has_window:
-            return spec.default_omit
-        return (*spec.default_omit, *window_omit_paths)
-
-    return _resolver
-
-
-def _merge_views(custom: EvidenceViews) -> EvidenceViewsBuilder:
-    def _builder(views: EvidenceViews | None, /) -> EvidenceViews:
-        merged: EvidenceViews = dict(views) if views else {}
-        merged.update(custom)
-        return merged
-
-    return _builder
-
-
-def _natal_views(extra: EvidenceViews | None = None) -> EvidenceViewsBuilder:
-    views: EvidenceViews = {
-        "natal_reference": {
-            "fields": ["natal_reference", "summary"],
-            "purpose": "查看本命参照盘与四轴/行星坐标",
-        }
-    }
+def _natal_omit_views(extra: dict[str, OmitView] | None = None) -> dict[str, OmitView]:
+    views: dict[str, OmitView] = {"natal_reference": _NATAL_REFERENCE_VIEW}
     if extra:
         views.update(extra)
-    return _merge_views(views)
+    return views
 
 
 def _build_harmonic_summary(
@@ -450,10 +410,9 @@ def _western_lifespan_spec(
     required_output_fields: tuple[str, ...] | None = None,
     summary: str | None = None,
     rest_path: str | None = None,
-    default_omit: tuple[str, ...] = (),
-    default_omit_resolver: DefaultOmitResolver | None = None,
+    intent: tuple[Intent, ...] = ("timing",),
+    omit_views: dict[str, OmitView] | None = None,
     summary_builder: SummaryBuilder | None = None,
-    evidence_views_builder: EvidenceViewsBuilder | None = None,
 ) -> ToolSpec:
     """Register a single-natal-chart western lifespan technique tool."""
     return ToolSpec(
@@ -464,12 +423,12 @@ def _western_lifespan_spec(
         summary=summary or f"{label}：古典全生命周期技法（不需目标时刻）。",
         operation_label_zh=label,
         family="western_lifespan",
+        tradition="western",
+        intent=intent,
         cpu_bound=True,
         rest_path=rest_path or "/api/astrology/timing/" + name.replace("_", "-"),
-        default_omit=default_omit,
-        default_omit_resolver=default_omit_resolver,
+        omit_views=omit_views if omit_views is not None else _natal_omit_views(),
         summary_builder=summary_builder,
-        evidence_views_builder=evidence_views_builder,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     )
 
@@ -482,27 +441,22 @@ SPECS: list[ToolSpec] = [
         "AstroHarmonicRequest",
         "调波盘",
         rest_path="/api/astrology/harmonic-chart",
-        default_omit=("natal_reference",),
+        intent=("natal",),
         summary_builder=_build_harmonic_summary,
-        evidence_views_builder=_natal_views(),
     ),
     _western_lifespan_spec(
         "planetary_ages",
         calculate_planetary_ages,
         "AstroPlanetaryAgesRequest",
         "行星年龄",
-        default_omit=("natal_reference",),
         summary_builder=_build_planetary_ages_summary,
-        evidence_views_builder=_natal_views(),
     ),
     _western_lifespan_spec(
         "triplicity_ruler_periods",
         calculate_triplicity_rulers,
         "AstroTriplicityRulersRequest",
         "三分主星推运",
-        default_omit=("natal_reference",),
         summary_builder=_build_triplicity_summary,
-        evidence_views_builder=_natal_views(),
     ),
     _western_lifespan_spec(
         "lunar_phase_progressions",
@@ -510,43 +464,27 @@ SPECS: list[ToolSpec] = [
         "AstroLunationPhaseRequest",
         "月相推运",
         summary="月相推运：按出生后实际日月八相交点推演象征年龄阶段。",
-        default_omit=(
-            "natal_reference",
-            "lunar_phase_progressions.physical_ephemeris_source",
-            "lunar_phase_progressions.phase_ingresses",
-        ),
-        default_omit_resolver=_window_unomitting(
-            "lunar_phase_progressions.phase_ingresses"
-        ),
-        summary_builder=_build_lunation_phase_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "phase_ingresses": {
-                    "fields": [
-                        "lunar_phase_progressions.phase_ingresses",
-                        "lunar_phase_progressions.phase_ingress_count",
-                        "summary",
-                    ],
-                    "purpose": "展开全生命周期或窗口期次限月相转换时间轴",
-                },
-                "ephemeris_source": {
-                    "fields": [
-                        "lunar_phase_progressions.physical_ephemeris_source",
-                        "summary",
-                    ],
-                    "purpose": "查看次限月相求解的星历源与文件指纹",
-                },
+                "phase_ingresses": OmitView(
+                    paths=("lunar_phase_progressions.phase_ingresses",),
+                    purpose="展开全生命周期或窗口期次限月相转换时间轴。",
+                    unomit_when=has_time_window,
+                ),
+                "ephemeris_source": OmitView(
+                    paths=("lunar_phase_progressions.physical_ephemeris_source",),
+                    purpose="查看次限月相求解的星历源与文件指纹。",
+                ),
             }
         ),
+        summary_builder=_build_lunation_phase_summary,
     ),
     _western_lifespan_spec(
         "bounds_directions",
         calculate_distributions,
         "AstroDistributionsRequest",
         "界推运",
-        default_omit=("natal_reference",),
         summary_builder=_build_bounds_summary,
-        evidence_views_builder=_natal_views(),
     ),
     _western_lifespan_spec(
         "balbillus_periods",
@@ -554,55 +492,43 @@ SPECS: list[ToolSpec] = [
         "AstroBalbillusRequest",
         "Balbillus 129年系统",
         required_output_fields=("balbillus",),
-        default_omit=(
-            "natal_reference",
-            "balbillus.reduction_model",
-            "balbillus.periods.*.subperiods",
-        ),
-        default_omit_resolver=_window_unomitting("balbillus.periods.*.subperiods"),
-        summary_builder=_build_balbillus_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "subperiods": {
-                    "fields": ["balbillus.periods", "summary"],
-                    "purpose": "展开 Balbillus 主限下含子限的完整周期链",
-                },
-                "reduction_model": {
-                    "fields": ["balbillus.reduction_model", "summary"],
-                    "purpose": "查看 Balbillus 旺距削减公式与文献校勘依据",
-                },
+                "subperiods": OmitView(
+                    paths=("balbillus.periods.*.subperiods",),
+                    purpose="展开 Balbillus 主限下含子限的完整周期链。",
+                    unomit_when=has_time_window,
+                ),
+                "reduction_model": OmitView(
+                    paths=("balbillus.reduction_model",),
+                    purpose="查看 Balbillus 旺距削减公式与文献校勘依据。",
+                ),
             }
         ),
+        summary_builder=_build_balbillus_summary,
     ),
     _western_lifespan_spec(
         "numeric_aspect_periods",
         calculate_keypoints,
         "AstroKeypointsRequest",
         "数字相位推运",
-        default_omit=("natal_reference", "numeric_aspect_periods.activations"),
-        default_omit_resolver=_window_unomitting("numeric_aspect_periods.activations"),
-        summary_builder=_build_keypoints_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "activations": {
-                    "fields": [
-                        "numeric_aspect_periods.activations",
-                        "numeric_aspect_periods.activation_count",
-                        "summary",
-                    ],
-                    "purpose": "展开 120 年数字相位推运逐年激活明细",
-                }
+                "activations": OmitView(
+                    paths=("numeric_aspect_periods.activations",),
+                    purpose="展开 120 年数字相位推运逐年激活明细。",
+                    unomit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_keypoints_summary,
     ),
     _western_lifespan_spec(
         "planetary_periods_129_years",
         calculate_yearsystem129,
         "AstroYearSystem129Request",
         "129年系统",
-        default_omit=("natal_reference",),
         summary_builder=_build_yearsystem129_summary,
-        evidence_views_builder=_natal_views(),
     ),
     _western_lifespan_spec(
         "planetary_arc_directions",
@@ -610,113 +536,87 @@ SPECS: list[ToolSpec] = [
         "AstroPlanetaryArcRequest",
         "行星弧方向",
         required_output_fields=("planetary_arc",),
-        default_omit=("natal_reference", "planetary_arc.positions"),
-        default_omit_resolver=_window_adding_omit("planetary_arc.hits"),
-        summary_builder=_build_planetary_arc_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "positions": {
-                    "fields": ["planetary_arc.positions", "summary"],
-                    "purpose": "查看行星弧推进后的全部点位黄经坐标",
-                },
-                "hits": {
-                    "fields": [
-                        "planetary_arc.hits",
-                        "planetary_arc.hits_total_count",
-                        "summary",
-                    ],
-                    "purpose": "查看当前分析日期的行星弧对本命相位列表",
-                },
+                "positions": OmitView(
+                    paths=("planetary_arc.positions",),
+                    purpose="查看行星弧推进后的全部点位黄经坐标。",
+                ),
+                "hits": OmitView(
+                    paths=("planetary_arc.hits",),
+                    purpose="查看当前分析日期的行星弧对本命相位列表。",
+                    omit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_planetary_arc_summary,
     ),
     _western_lifespan_spec(
         "persian_directions",
         calculate_persian_directed,
         "AstroPersianDirectedRequest",
         "波斯向运",
-        default_omit=("natal_reference", "persian_directions.hits"),
-        default_omit_resolver=_window_unomitting("persian_directions.hits"),
-        summary_builder=_build_persian_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "hits": {
-                    "fields": [
-                        "persian_directions.hits",
-                        "persian_directions.hit_count",
-                        "persian_directions.hits_total_count",
-                        "summary",
-                    ],
-                    "purpose": "展开波斯向运应期命中时间表",
-                }
+                "hits": OmitView(
+                    paths=("persian_directions.hits",),
+                    purpose="展开波斯向运应期命中时间表。",
+                    unomit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_persian_summary,
     ),
     _western_lifespan_spec(
         "age_point",
         calculate_age_point,
         "AstroAgePointRequest",
         "年龄推进点",
-        default_omit=("natal_reference", "age_point.points"),
-        default_omit_resolver=_window_unomitting("age_point.points"),
-        summary_builder=_build_age_point_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "points": {
-                    "fields": [
-                        "age_point.points",
-                        "age_point.point_count",
-                        "summary",
-                    ],
-                    "purpose": "展开 Huber 年龄推进点逐年宫位与度数轨迹",
-                }
+                "points": OmitView(
+                    paths=("age_point.points",),
+                    purpose="展开 Huber 年龄推进点逐年宫位与度数轨迹。",
+                    unomit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_age_point_summary,
     ),
     _western_lifespan_spec(
         "sidereal_progressions",
         calculate_vedicprog,
         "AstroVedicProgRequest",
         "恒星推运",
-        default_omit=("natal_reference", "sidereal_progressions.positions"),
-        default_omit_resolver=_window_adding_omit("sidereal_progressions.hits"),
-        summary_builder=_build_sidereal_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "positions": {
-                    "fields": ["sidereal_progressions.positions", "summary"],
-                    "purpose": "查看恒星二次推运各星体黄道坐标",
-                },
-                "hits": {
-                    "fields": [
-                        "sidereal_progressions.hits",
-                        "sidereal_progressions.hits_total_count",
-                        "summary",
-                    ],
-                    "purpose": "查看当前分析日期的恒星推运对本命相位列表",
-                },
+                "positions": OmitView(
+                    paths=("sidereal_progressions.positions",),
+                    purpose="查看恒星二次推运各星体黄道坐标。",
+                ),
+                "hits": OmitView(
+                    paths=("sidereal_progressions.hits",),
+                    purpose="查看当前分析日期的恒星推运对本命相位列表。",
+                    omit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_sidereal_summary,
     ),
     _western_lifespan_spec(
         "declination_progressions",
         calculate_jaynesprog,
         "AstroJaynesProgRequest",
         "赤纬推运",
-        default_omit=("natal_reference",),
-        default_omit_resolver=_window_adding_omit("declination_progressions.parallels"),
-        summary_builder=_build_declination_summary,
-        evidence_views_builder=_natal_views(
+        omit_views=_natal_omit_views(
             {
-                "parallels": {
-                    "fields": [
-                        "declination_progressions.parallels",
-                        "declination_progressions.parallels_total_count",
-                        "summary",
-                    ],
-                    "purpose": "查看当前分析日期的赤纬平行与反平行列表",
-                }
+                "parallels": OmitView(
+                    paths=("declination_progressions.parallels",),
+                    purpose="查看当前分析日期的赤纬平行与反平行列表。",
+                    omit_when=has_time_window,
+                ),
             }
         ),
+        summary_builder=_build_declination_summary,
     ),
 ]

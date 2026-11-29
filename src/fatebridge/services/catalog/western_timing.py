@@ -2,17 +2,17 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    EvidenceViews,
-    EvidenceViewsBuilder,
+    OmitView,
     ServiceResult,
     SummaryBuilder,
     ToolSpec,
+    has_time_window,
 )
 
 if TYPE_CHECKING:
@@ -75,9 +75,9 @@ def _zr_summary_clause(zr: Mapping[str, object]) -> str:
         l1 = track.get("current_level_1")
         if isinstance(l1, Mapping) and l1.get("sign_label"):
             return f"{lot_labels[lot_key]} 黄道释放 L1 {l1['sign_label']}"
-        wp = track.get("window_periods")
-        if isinstance(wp, list):
-            return f"{lot_labels[lot_key]} 黄道释放 窗口 {len(wp)} 段"
+        tl = track.get("level_1_timeline")
+        if isinstance(tl, list):
+            return f"{lot_labels[lot_key]} 黄道释放 L1 {len(tl)} 段"
         return f"{lot_labels[lot_key]} 黄道释放 L1 未知"
     return "黄道释放"
 
@@ -344,9 +344,9 @@ def _build_zodiacal_releasing_summary(
         l1 = track.get("current_level_1")
         if isinstance(l1, Mapping):
             return f"{head}：{lot_labels[lot_key]} L1 {l1.get('sign_label', '未知')}。"
-        wp = track.get("window_periods")
-        if isinstance(wp, list):
-            return f"{head}：{lot_labels[lot_key]} 窗口 {len(wp)} 段。"
+        tl = track.get("level_1_timeline")
+        if isinstance(tl, list):
+            return f"{head}：{lot_labels[lot_key]} L1 {len(tl)} 段。"
         return f"{head}：{lot_labels[lot_key]} L1 未知。"
     return f"{head}。"
 
@@ -386,13 +386,25 @@ def _build_decennials_summary(
     return summary + "。"
 
 
-def _merge_views(custom: EvidenceViews) -> EvidenceViewsBuilder:
-    def _builder(views: EvidenceViews | None) -> EvidenceViews:
-        merged: EvidenceViews = dict(views) if views else {}
-        merged.update(custom)
-        return merged
+def _technique_requested(*names: str) -> Callable[[BaseModel], bool]:
+    wanted = frozenset(names)
 
-    return _builder
+    def _check(request: BaseModel) -> bool:
+        techniques = getattr(request, "techniques", None)
+        return bool(techniques and any(t in wanted for t in techniques))
+
+    return _check
+
+
+def _zr_effective_max_level(request: BaseModel) -> int:
+    raw = getattr(request, "max_level", None)
+    return raw if isinstance(raw, int) else 2
+
+
+_NATAL_REFERENCE_VIEW = OmitView(
+    paths=("natal_reference",),
+    purpose="对照本命参照盘与四轴/行星坐标。",
+)
 
 
 def _western_module_spec(
@@ -400,9 +412,8 @@ def _western_module_spec(
     label: str,
     *,
     request_model_name: str = "WesternTimingBaseRequest",
-    default_omit: tuple[str, ...] = (),
+    omit_views: dict[str, OmitView] | None = None,
     summary_builder: SummaryBuilder | None = None,
-    evidence_views_builder: EvidenceViewsBuilder | None = None,
 ) -> ToolSpec:
     return ToolSpec(
         name=name,
@@ -412,11 +423,12 @@ def _western_module_spec(
         summary=f"{label}：单项西占行运（整合用 western_timing）。",
         operation_label_zh=label,
         family="western_timing",
+        tradition="western",
+        intent=("timing",),
         cpu_bound=True,
         rest_path="/api/astrology/timing/" + name.replace("_", "-"),
-        default_omit=default_omit,
+        omit_views=omit_views or {},
         summary_builder=summary_builder,
-        evidence_views_builder=evidence_views_builder,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     )
 
@@ -430,23 +442,70 @@ SPECS: list[ToolSpec] = [
         summary="西占时运聚合分析：整合返照/行运/太阳弧/小限/法达；单项用对应工具。",
         operation_label_zh="西占时运",
         family="western_timing",
+        tradition="western",
+        intent=("timing",),
         cpu_bound=True,
         rest_path="/api/astrology/timing",
-        default_omit=(
-            "natal_reference",
-            "returns.solar_return.calculation_basis",
-            "returns.lunar_return",
-            "transits.current_transit.calculation_basis",
-            "transits.current_transit.transit_reference",
-            "transits.current_transit.location",
-            "directions.given_year",
-            "directions.secondary_progression",
-            "directions.solar_arc",
-            "directions.primary_directions",
-            "directions.primary_direction_chart",
-            "time_lords.zodiacal_releasing",
-            "time_lords.decennials",
-        ),
+        omit_views={
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+            "lunar_return": OmitView(
+                paths=("returns.lunar_return",),
+                purpose="展开当月月亮返照盘与相位。",
+                unomit_when=_technique_requested("lunar_return"),
+            ),
+            "given_year": OmitView(
+                paths=("directions.given_year",),
+                purpose="展开指定年盘（Chart for Year）。",
+                unomit_when=_technique_requested("given_year"),
+            ),
+            "secondary_progression": OmitView(
+                paths=("directions.secondary_progression",),
+                purpose="展开次限推进盘与相位。",
+                unomit_when=_technique_requested("secondary_progression"),
+            ),
+            "solar_arc": OmitView(
+                paths=("directions.solar_arc",),
+                purpose="展开太阳弧推进盘与相位。",
+                unomit_when=_technique_requested("solar_arc"),
+            ),
+            "primary_directions": OmitView(
+                paths=(
+                    "directions.primary_directions",
+                    "directions.primary_direction_chart",
+                ),
+                purpose="展开主限法与主限法盘。",
+                unomit_when=_technique_requested(
+                    "primary_directions", "primary_direction_chart"
+                ),
+            ),
+            "zodiacal_releasing": OmitView(
+                paths=("time_lords.zodiacal_releasing",),
+                purpose="展开黄道释放主星周期。",
+                unomit_when=_technique_requested("zodiacal_releasing"),
+            ),
+            "decennials": OmitView(
+                paths=("time_lords.decennials",),
+                purpose="展开十年星限主星与子限。",
+                unomit_when=_technique_requested("decennials"),
+            ),
+            "career": OmitView(
+                paths=(
+                    "directions.solar_arc",
+                    "directions.primary_directions",
+                    "directions.given_year",
+                ),
+                purpose="展开事业/重大节点核对常用的太阳弧、主限与指定年盘。",
+            ),
+            "calculation_basis": OmitView(
+                paths=(
+                    "returns.solar_return.calculation_basis",
+                    "transits.current_transit.calculation_basis",
+                    "transits.current_transit.transit_reference",
+                    "transits.current_transit.location",
+                ),
+                purpose="展开太阳返照与行运历表求解明细及行运参考坐标。",
+            ),
+        },
         summary_builder=_build_western_timing_summary,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
@@ -454,335 +513,203 @@ SPECS: list[ToolSpec] = [
         "solar_return",
         "西占太阳返照",
         request_model_name="WesternReturnTimingRequest",
-        default_omit=(
-            "natal_reference",
-            "solar_return.calculation_basis.physical_ephemeris_source",
-        ),
+        omit_views={
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+            "calculation_basis": OmitView(
+                paths=("solar_return.calculation_basis.physical_ephemeris_source",),
+                purpose="查看太阳返照历表求解星历源明细。",
+            ),
+        },
         summary_builder=_build_return_summary("solar_return", "太阳"),
-        evidence_views_builder=_merge_views(
-            {
-                "natal_reference": {
-                    "purpose": "太阳返照对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-                "calculation_basis": {
-                    "purpose": "太阳返照历表求解明细",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "solar_return.calculation_basis",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "lunar_return",
         "西占月亮返照",
         request_model_name="WesternReturnTimingRequest",
-        default_omit=(
-            "natal_reference",
-            "lunar_return.calculation_basis.physical_ephemeris_source",
-        ),
+        omit_views={
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+            "calculation_basis": OmitView(
+                paths=("lunar_return.calculation_basis.physical_ephemeris_source",),
+                purpose="查看月亮返照历表求解星历源明细。",
+            ),
+        },
         summary_builder=_build_return_summary("lunar_return", "月亮"),
-        evidence_views_builder=_merge_views(
-            {
-                "natal_reference": {
-                    "purpose": "月亮返照对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-                "calculation_basis": {
-                    "purpose": "月亮返照历表求解明细",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "lunar_return.calculation_basis",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "transit_chart",
         "西占行运盘",
         request_model_name="WesternTransitRequest",
-        default_omit=(
-            "natal_reference",
-            "transit_chart.natal_reference",
-            "transit_chart.transit_reference",
-            "transit_chart.calculation_basis.physical_ephemeris_source",
-        ),
+        omit_views={
+            "transit_reference": OmitView(
+                paths=("transit_chart.transit_reference",),
+                purpose="展开行运星体全量落点。",
+            ),
+            "natal_reference": OmitView(
+                paths=("natal_reference", "transit_chart.natal_reference"),
+                purpose="展开本命星体参考落点。",
+            ),
+            "calculation_basis": OmitView(
+                paths=("transit_chart.calculation_basis.physical_ephemeris_source",),
+                purpose="查看行运盘星历源与求解依据。",
+            ),
+        },
         summary_builder=_build_transit_chart_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "transit_reference": {
-                    "purpose": "行运星体全量落点",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "transit_chart.transit_reference",
-                    ],
-                },
-                "natal_reference": {
-                    "purpose": "本命星体参考落点",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "natal_reference",
-                        "transit_chart.natal_reference",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "solar_arc",
         "西占太阳弧",
         request_model_name="WesternAspectTimingRequest",
-        default_omit=("natal_reference",),
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_solar_arc_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "directed_points": {
-                    "purpose": "太阳弧推进核心星位",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "solar_arc.sun",
-                        "solar_arc.moon",
-                        "solar_arc.ascendant",
-                        "solar_arc.medium_coeli",
-                    ],
-                },
-                "natal_reference": {
-                    "purpose": "太阳弧对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "chart_for_year",
         "西占指定年盘",
         request_model_name="WesternAspectTimingRequest",
-        default_omit=("natal_reference",),
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_chart_for_year_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "natal_reference": {
-                    "purpose": "指定年盘对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "profection",
         "西占年小限",
-        default_omit=("natal_reference",),
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_profection_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "natal_reference": {
-                    "purpose": "年小限对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "primary_directions",
         "西占主限",
         request_model_name="WesternPrimaryDirectionsRequest",
-        default_omit=(
-            "natal_reference",
-            "primary_directions.timeline",
-            "primary_directions.past_window",
-            "primary_directions.future_window",
-            "primary_directions.coordinate_diagnostics",
-            "primary_directions.coordinate_points",
-            "primary_directions.coordinate_lots",
-            "primary_directions.current_coordinate_points",
-            "primary_directions.current_coordinate_lots",
-            "primary_directions.promissors",
-            "primary_directions.significators",
-        ),
+        omit_views={
+            "timeline": OmitView(
+                paths=("primary_directions.timeline",),
+                purpose="展开主限法完整时间线。",
+                unomit_when=has_time_window,
+            ),
+            "windows": OmitView(
+                paths=(
+                    "primary_directions.past_window",
+                    "primary_directions.future_window",
+                ),
+                purpose="展开主限前后窗口事件。",
+            ),
+            "coordinates": OmitView(
+                paths=(
+                    "primary_directions.coordinate_diagnostics",
+                    "primary_directions.coordinate_points",
+                    "primary_directions.coordinate_lots",
+                    "primary_directions.current_coordinate_points",
+                    "primary_directions.current_coordinate_lots",
+                ),
+                purpose="展开主限球面赤道坐标明细。",
+            ),
+            "significators": OmitView(
+                paths=(
+                    "primary_directions.promissors",
+                    "primary_directions.significators",
+                ),
+                purpose="展开主限征象星与承诺星清单。",
+            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+        },
         summary_builder=_build_pd_summary("primary_directions", "西占主限"),
-        evidence_views_builder=_merge_views(
-            {
-                "timeline": {
-                    "purpose": "主限法完整时间线",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "primary_directions.timeline",
-                    ],
-                },
-                "windows": {
-                    "purpose": "主限前后窗口事件",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "primary_directions.past_window",
-                        "primary_directions.future_window",
-                    ],
-                },
-                "coordinates": {
-                    "purpose": "主限球面赤道坐标明细",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "primary_directions.coordinate_diagnostics",
-                        "primary_directions.coordinate_points",
-                        "primary_directions.coordinate_lots",
-                        "primary_directions.current_coordinate_points",
-                        "primary_directions.current_coordinate_lots",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "primary_directions_chart",
         "西占主限法盘",
         request_model_name="WesternPrimaryDirectionsChartRequest",
-        default_omit=(
-            "natal_reference",
-            "primary_directions_chart.coordinate_hits",
-            "primary_directions_chart.coordinate_diagnostics",
-            "primary_directions_chart.natal_coordinate_points",
-            "primary_directions_chart.natal_coordinate_lots",
-            "primary_directions_chart.directed_coordinate_points",
-            "primary_directions_chart.directed_coordinate_lots",
-            "primary_directions_chart.bounds_overlay",
-            "primary_directions_chart.directed_lots",
-            "primary_directions_chart.sign_changes",
-        ),
+        omit_views={
+            "bounds_overlay": OmitView(
+                paths=(
+                    "primary_directions_chart.bounds_overlay",
+                    "primary_directions_chart.sign_changes",
+                    "primary_directions_chart.directed_lots",
+                ),
+                purpose="展开主限推进界主星、换座与推进希腊签。",
+            ),
+            "coordinates": OmitView(
+                paths=(
+                    "primary_directions_chart.coordinate_hits",
+                    "primary_directions_chart.coordinate_diagnostics",
+                    "primary_directions_chart.natal_coordinate_points",
+                    "primary_directions_chart.natal_coordinate_lots",
+                    "primary_directions_chart.directed_coordinate_points",
+                    "primary_directions_chart.directed_coordinate_lots",
+                ),
+                purpose="展开主限法盘球面坐标与命中明细。",
+            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+        },
         summary_builder=_build_pd_summary("primary_directions_chart", "西占主限法盘"),
-        evidence_views_builder=_merge_views(
-            {
-                "bounds_overlay": {
-                    "purpose": "主限推进界主星与换座",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "primary_directions_chart.bounds_overlay",
-                        "primary_directions_chart.sign_changes",
-                    ],
-                },
-                "coordinates": {
-                    "purpose": "主限法盘坐标与落点明细",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "primary_directions_chart.coordinate_diagnostics",
-                        "primary_directions_chart.natal_coordinate_points",
-                        "primary_directions_chart.natal_coordinate_lots",
-                        "primary_directions_chart.directed_coordinate_points",
-                        "primary_directions_chart.directed_coordinate_lots",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "zodiacal_releasing",
         "西占黄道释放",
         request_model_name="WesternZodiacalReleasingRequest",
-        default_omit=(
-            "natal_reference",
-            "zodiacal_releasing.*.peak_signs",
-            "zodiacal_releasing.*.level_1_timeline",
-            "zodiacal_releasing.*.level_2_timeline",
-            "zodiacal_releasing.*.level_3_timeline",
-            "zodiacal_releasing.*.level_4_timeline",
-        ),
+        omit_views={
+            "level_1_timeline": OmitView(
+                paths=("zodiacal_releasing.*.level_1_timeline",),
+                purpose="展开黄道释放 L1 大运时间线。",
+                unomit_when=has_time_window,
+            ),
+            "level_2_timeline": OmitView(
+                paths=("zodiacal_releasing.*.level_2_timeline",),
+                purpose="展开黄道释放 L2 次运时间线。",
+                unomit_when=lambda req: has_time_window(req)
+                and _zr_effective_max_level(req) >= 2,
+            ),
+            "level_3_timeline": OmitView(
+                paths=("zodiacal_releasing.*.level_3_timeline",),
+                purpose="展开黄道释放 L3 子运时间线。",
+                unomit_when=lambda req: has_time_window(req)
+                and _zr_effective_max_level(req) >= 3,
+            ),
+            "level_4_timeline": OmitView(
+                paths=("zodiacal_releasing.*.level_4_timeline",),
+                purpose="展开黄道释放 L4 细运时间线。",
+                unomit_when=lambda req: has_time_window(req)
+                and _zr_effective_max_level(req) >= 4,
+            ),
+            "peak_signs": OmitView(
+                paths=("zodiacal_releasing.*.peak_signs",),
+                purpose="展开福点角宫高峰星座。",
+            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+        },
         summary_builder=_build_zodiacal_releasing_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "level_1_timeline": {
-                    "purpose": "黄道释放L1大运时间线",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "zodiacal_releasing.*.level_1_timeline",
-                    ],
-                },
-                "level_2_timeline": {
-                    "purpose": "黄道释放L1与L2层级时间线",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "zodiacal_releasing.*.level_1_timeline",
-                        "zodiacal_releasing.*.level_2_timeline",
-                    ],
-                },
-                "level_3_timeline": {
-                    "purpose": "黄道释放L3子运时间线",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "zodiacal_releasing.*.level_3_timeline",
-                    ],
-                },
-                "peak_signs": {
-                    "purpose": "福点角宫高峰星座",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "zodiacal_releasing.*.peak_signs",
-                    ],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "firdaria",
         "西占法达星限",
         request_model_name="WesternFirdariaRequest",
-        default_omit=("natal_reference", "firdaria.timeline"),
+        omit_views={
+            "timeline": OmitView(
+                paths=("firdaria.timeline",),
+                purpose="展开法达星限完整大运与子运时间线。",
+                unomit_when=has_time_window,
+            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+        },
         summary_builder=_build_firdaria_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "timeline": {
-                    "purpose": "法达星限完整大运与子运时间线",
-                    "fields": ["analysis_context", "summary", "firdaria.timeline"],
-                },
-                "natal_reference": {
-                    "purpose": "法达对照本命星位",
-                    "fields": ["analysis_context", "summary", "natal_reference"],
-                },
-            }
-        ),
     ),
     _western_module_spec(
         "decennials",
         "西占十年星限",
-        default_omit=(
-            "natal_reference",
-            "decennials.timeline",
-            "decennials.current_level_1.sublevel",
-            "decennials.current_level_2.sublevel",
-            "decennials.current_level_3.sublevel",
-        ),
+        omit_views={
+            "timeline": OmitView(
+                paths=("decennials.timeline",),
+                purpose="展开十年星限 L1 时间线。",
+                unomit_when=has_time_window,
+            ),
+            "sublevels": OmitView(
+                paths=(
+                    "decennials.current_level_1.sublevel",
+                    "decennials.current_level_2.sublevel",
+                    "decennials.current_level_3.sublevel",
+                ),
+                purpose="展开十年星限当前层级子运。",
+            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+        },
         summary_builder=_build_decennials_summary,
-        evidence_views_builder=_merge_views(
-            {
-                "timeline": {
-                    "purpose": "十年星限L1时间线",
-                    "fields": ["analysis_context", "summary", "decennials.timeline"],
-                },
-                "sublevels": {
-                    "purpose": "十年星限当前层级子运",
-                    "fields": [
-                        "analysis_context",
-                        "summary",
-                        "decennials.current_level_1.sublevel",
-                        "decennials.current_level_2.sublevel",
-                        "decennials.current_level_3.sublevel",
-                    ],
-                },
-            }
-        ),
     ),
 ]

@@ -169,7 +169,9 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     full = deliver_response(raw, spec=spec, include=["*"])
     size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
     assert size <= 10240
-    assert delivered["run_metadata"]["omitted_fields"] == list(spec.default_omit)
+    assert "solar_arc" in delivered["run_metadata"]["omitted_views"]
+    assert "primary_directions" in delivered["run_metadata"]["omitted_views"]
+    assert "omitted_views" not in full["run_metadata"]
     assert "omitted_fields" not in full["run_metadata"]
     assert delivered["analysis_context"] == full["analysis_context"]
     assert delivered["time_lords"]["firdaria"] == full["time_lords"]["firdaria"]
@@ -179,16 +181,18 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "太阳返照" in delivered["summary"]
     assert "法达" in delivered["summary"]
     assert "黄道释放" in full["summary"]
-    for view_name in ("stage", "annual", "short_term", "career"):
+    for view_name in ("lunar_return", "solar_arc", "career"):
         view_out = deliver_response(raw, spec=spec, include=[view_name])
         assert isinstance(view_out["summary"], str) and view_out["summary"]
         assert "黄道释放" not in view_out["summary"]
-        if view_name == "short_term":
+        if view_name == "lunar_return":
             assert "月返" in view_out["summary"]
-    from fatebridge.application.examples import suggested_fields
+        if view_name == "career":
+            assert "太阳弧" in view_out["summary"]
+            assert "主限" in view_out["summary"]
 
     stage_proj = deliver_response(
-        raw, spec=spec, fields=suggested_fields(spec, view="stage")
+        raw, spec=spec, fields=["time_lords.firdaria", "summary"]
     )
     assert "法达" in stage_proj["summary"] and "行运太阳" not in stage_proj["summary"]
 

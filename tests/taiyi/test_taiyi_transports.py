@@ -11,7 +11,6 @@ import fatebridge.api as api
 from fatebridge.application.examples import (
     evidence_views,
     example_input,
-    suggested_fields,
 )
 from fatebridge.application.execution import run_tool
 from fatebridge.cli import run
@@ -32,17 +31,12 @@ from tests.support.transports import SPECS, call_calculation
     "key,view",
     [
         ("taiyi", None),
-        ("taiyi", "counter_cycles"),
-        ("taiyi", "year_core"),
-        ("taiyi", "annual_cycles"),
-        ("taiyi", "conditions"),
-        ("taiyi", "gates"),
-        ("taiyi", "determinate"),
+        ("taiyi", "gates_and_patterns"),
+        ("taiyi", "cycles"),
+        ("taiyi", "solar_anchors"),
         ("sanshiunited", None),
-        ("sanshiunited", "annual_cycles"),
-        ("sanshiunited", "taiyi_conditions"),
         ("sanshiunited", "taiyi_gates"),
-        ("sanshiunited", "taiyi_determinate"),
+        ("sanshiunited", "taiyi_palace_marks"),
     ],
 )
 @pytest.mark.parametrize(
@@ -80,52 +74,21 @@ def test_published_first_views_preserve_evidence_and_adjudications(
         if hour_profile:
             inputs["taiyi_options"]["hour_profile"] = hour_profile
 
-    selected_fields = (
-        [
-            "analysis_context",
-            "taiyi.calendar_summary",
-            "taiyi.core_board",
-            "taiyi.pattern_summary",
-            "taiyi.ruleset",
-            "qimen.ju_text",
-            "qimen.zhifu",
-            "qimen.zhishi",
-            "qimen.stem_context.day",
-            "qimen.stem_context.hour",
-            "qimen.rule_profiles.god.id",
-            "qimen.rule_profiles.god.title",
-            "qimen.rule_profiles.season.id",
-            "qimen.rule_profiles.season.title",
-            "liuren.month_general",
-            "liuren.three_transmissions",
-            "liuren.patterns",
-            "liuren.ruleset.id",
-            "liuren.ruleset.version",
-            "liuren.ruleset.source_title",
-            "liuren.ruleset.classical_conformance",
-            "liuren.ruleset.classical_acceptance_passed",
-            "synthesis.time_scopes",
-        ]
-        if key == "sanshiunited" and view is None
-        else suggested_fields(spec, view=view)
-    )
+    call_args = {**inputs, **({"include": [view]} if view is not None else {})}
 
     async def protocol():
         async with Client(create_mcp_app()) as client:
             return await call_calculation(
                 client,
                 spec.name,
-                {
-                    **inputs,
-                    "fields": selected_fields,
-                },
+                call_args,
                 raise_on_error=False,
             )
 
     result = asyncio.run(protocol())
     assert not result.is_error, result
     body = result.structured_content
-    if view in {"conditions", "taiyi_conditions"}:
+    if view in {"gates_and_patterns", "taiyi_gates"}:
         assessment = body["taiyi"]["condition_assessment"]
         assert len(assessment["five_generals"]["clauses"]) == 3
         assert assessment["three_gates"]["status"] == "computed"
@@ -137,15 +100,13 @@ def test_published_first_views_preserve_evidence_and_adjudications(
         )
         assert body["taiyi"]["ruleset"]["classical_conformance"] == "implemented"
         assert body["taiyi"]["ruleset"]["classical_acceptance_passed"] is True
-    elif view in {"gates", "taiyi_gates"}:
         gates = body["taiyi"]["gates"]
         assert gates["status"] == "computed"
         assert gates["selected_profile"]
         assert gates["ruleset"]["classical_acceptance_passed"] is True
-    elif view in {"determinate", "taiyi_determinate"}:
+    elif view == "cycles":
         det = body["taiyi"]["determinate_calculation"]
         assert det["status"] == "computed"
-    elif view == "annual_cycles":
         cycles = body["taiyi"]["long_cycles"]
         assert cycles["time_granularity"] == "year"
         if mode == "year":
@@ -437,8 +398,10 @@ def test_taiyi_solar_anchors_view_fields_succeed_across_all_modes(mode: str) -> 
     views = evidence_views(spec) or {}
     solar_fields = list(views["solar_anchors"]["fields"])
     base = dict(example_input(spec) or {})
-    out = run_tool(spec, {**base, "calculation_mode": mode}, fields=solar_fields)
-    assert not out.failed and out.status_code == 200, out.payload
-    assert out.payload["taiyi"]["calendar_summary"]["calculation_mode"] == mode
     inc = run_tool(spec, {**base, "calculation_mode": mode}, include=["solar_anchors"])
     assert not inc.failed and inc.status_code == 200, inc.payload
+    assert inc.payload["taiyi"]["calendar_summary"]["calculation_mode"] == mode
+    if mode in {"month", "day", "hour", "minute"}:
+        out = run_tool(spec, {**base, "calculation_mode": mode}, fields=solar_fields)
+        assert not out.failed and out.status_code == 200, out.payload
+        assert "solar_anchors" in out.payload["taiyi"]

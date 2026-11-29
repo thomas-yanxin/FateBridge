@@ -71,7 +71,7 @@ TARGETED_INCLUDES: dict[str, list[str]] = {
 def _assert_isomorphic_subset(subset: object, full: object, *, path: str = "") -> None:
     if isinstance(subset, dict) and isinstance(full, dict):
         for key, value in subset.items():
-            if path == "run_metadata" and key == "omitted_fields":
+            if path == "run_metadata" and key in {"omitted_fields", "omitted_views"}:
                 continue
             if path == "" and key == "summary":
                 continue
@@ -355,9 +355,8 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     )
     bz_raw = execute_with_receipt(bz_spec, bz_req, options=options)
     bz_default = cast(dict[str, Any], deliver_response(bz_raw, spec=bz_spec))
-    bz_omitted = bz_default["run_metadata"]["omitted_fields"]
-    assert "layers.bazhai.occupants.*.time_context.timing" not in bz_omitted
-    assert "layers.bazhai.occupants.*.candidates.*.sectors" not in bz_omitted
+    bz_omitted_views = bz_default["run_metadata"].get("omitted_views") or []
+    assert "occupant_sectors" not in bz_omitted_views
     bz_inc = cast(
         dict[str, Any],
         deliver_response(
@@ -373,8 +372,8 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     xk_req = xk_spec.request_model.model_validate(payload("xuankong_natal"))
     xk_raw = execute_with_receipt(xk_spec, xk_req, options=options)
     xk_default = cast(dict[str, Any], deliver_response(xk_raw, spec=xk_spec))
-    xk_omitted = xk_default["run_metadata"]["omitted_fields"]
-    assert "layers.xuankong_natal.candidates.*.flight_details" not in xk_omitted
+    xk_omitted_fields = xk_default["run_metadata"].get("omitted_fields") or []
+    assert "layers.xuankong_natal.candidates.*.flight_details" not in xk_omitted_fields
     xk_inc = cast(
         dict[str, Any],
         deliver_response(
@@ -406,12 +405,14 @@ def test_latency_and_payload_and_schema_budgets() -> None:
         full_out = cast(dict[str, Any], deliver_response(raw, spec=spec, include=["*"]))
 
         _assert_isomorphic_subset(default_out, full_out)
+        assert "omitted_views" not in full_out["run_metadata"]
         assert "omitted_fields" not in full_out["run_metadata"]
-        omitted = default_out["run_metadata"].get("omitted_fields")
-        if omitted:
-            assert deliver_response(raw, spec=spec, include=omitted) == full_out
+        omitted_views = default_out["run_metadata"].get("omitted_views") or []
+        omitted_fields = default_out["run_metadata"].get("omitted_fields") or []
+        omitted_tokens = [*omitted_views, *omitted_fields]
+        if omitted_tokens:
+            assert deliver_response(raw, spec=spec, include=omitted_tokens) == full_out
         else:
-            assert "omitted_fields" not in default_out["run_metadata"]
             assert default_out == full_out
 
         default_kb = len(json.dumps(default_out, ensure_ascii=False).encode()) / 1024
@@ -435,9 +436,9 @@ def test_latency_and_payload_and_schema_budgets() -> None:
             "conventions",
         ):
             assert removed_key not in full_out, f"{spec.name} full leaked {removed_key}"
-            assert (
-                removed_key not in default_out
-            ), f"{spec.name} default leaked {removed_key}"
+            assert removed_key not in default_out, (
+                f"{spec.name} default leaked {removed_key}"
+            )
         for layer in full_out["layers"].values():
             assert "ruleset" not in layer
         for layer in default_out["layers"].values():
@@ -785,15 +786,9 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
                     assert isinstance(vcard, dict) and vcard.get("purpose")
         for vname, vcard in views.items():
             assert vcard.get("purpose"), f"{spec.name}.{vname} missing purpose"
-            if "when" in vcard:
-                continue
             inc = deliver_response(raw, spec=spec, include=[vname])
-            fld = deliver_response(raw, spec=spec, fields=list(vcard["fields"]))
             _assert_isomorphic_subset(
                 inc, deliver_response(raw, spec=spec, include=["*"])
-            )
-            _assert_isomorphic_subset(
-                fld, deliver_response(raw, spec=spec, include=["*"])
             )
 
     assess_spec = next(s for s in CATALOG if s.name == "fengshui_assess")

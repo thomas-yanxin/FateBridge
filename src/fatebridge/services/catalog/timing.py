@@ -12,8 +12,7 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    EvidenceViews,
-    EvidenceViewsBuilder,
+    OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -177,48 +176,6 @@ def _build_lunar_calendar_time_summary(
     return "农历时间换算结果已按所选字段返回。"
 
 
-def _with_timing_views(extra: EvidenceViews) -> EvidenceViewsBuilder:
-    def _build(views: EvidenceViews | None, /) -> EvidenceViews:
-        merged: EvidenceViews = dict(views or {})
-        for name, entry in extra.items():
-            merged.setdefault(name, dict(entry))  # type: ignore[arg-type]
-        return merged
-
-    return _build
-
-
-def _bazi_timing_evidence_views(views: EvidenceViews | None, /) -> EvidenceViews:
-    merged: EvidenceViews = dict(views or {})
-    if "interactions" in merged:
-        inter = dict(merged["interactions"])
-        raw_fields = inter.get("fields")
-        fields = (
-            [str(item) for item in raw_fields]
-            if isinstance(raw_fields, (list, tuple))
-            else []
-        )
-        for extra_field in ("liuri", "liushi"):
-            if extra_field not in fields:
-                fields.append(extra_field)
-        inter["fields"] = fields
-        merged["interactions"] = inter  # type: ignore[assignment]
-    merged.setdefault(
-        "calendar_basis",
-        {
-            "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-            "fields": ["calendar_context"],
-        },
-    )
-    merged.setdefault(
-        "element_effects",
-        {
-            "purpose": "展开各时运层叠加后的五行占比变化细节。",
-            "fields": ["combined_effects", "dayun", "liunian"],
-        },
-    )
-    return merged
-
-
 _ANALYSIS_DATE_CONTEXT_OMIT: tuple[str, ...] = (
     "analysis_calendar.analysis_date_context.current_solar_term.civil_point",
     "analysis_calendar.analysis_date_context.current_solar_term.comparison_policy",
@@ -230,6 +187,16 @@ _ANALYSIS_DATE_CONTEXT_OMIT: tuple[str, ...] = (
     "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.comparison_policy",
     "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi",
     "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi",
+)
+
+_CALENDAR_BASIS_VIEW = OmitView(
+    paths=("calendar_context",),
+    purpose="复核同次出生历法、节气来源与实际星历模型。",
+)
+
+_ANALYSIS_CALENDAR_VIEW = OmitView(
+    paths=_ANALYSIS_DATE_CONTEXT_OMIT,
+    purpose="展开分析日历法、节气主点与比较口径细节。",
 )
 
 SPECS: list[ToolSpec] = [
@@ -246,39 +213,58 @@ SPECS: list[ToolSpec] = [
         summary="时运综合：整合大运（含起运前小运/童限）/流年/流月/流日/流时及全量干支交互。",
         operation_label_zh="时运综合分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         summary_builder=build_bazi_timing_summary,
-        evidence_views_builder=_bazi_timing_evidence_views,
-        default_omit=(
-            "calendar_context",
-            "interaction_analysis",
-            "combined_effects",
-            "dayun.timing_context",
-            "dayun.element_effects",
-            "dayun.natal_relations",
-            "dayun.shensha",
-            "liunian.element_effects",
-            "liuyue.hidden_stems",
-            "liuyue.natal_relations",
-            "liuyue.shensha",
-            "liuri.hidden_stems",
-            "liuri.natal_relations",
-            "liuri.shensha",
-            "liushi.hidden_stems",
-            "liushi.natal_relations",
-            "liushi.shensha",
-            *_ANALYSIS_DATE_CONTEXT_OMIT,
-            "analysis_calendar.analysis_year_jieqi.*.civil_point",
-            "analysis_calendar.analysis_year_jieqi.*.comparison_policy",
-            "analysis_calendar.liuyue_timeline.*.start_term.civil_point",
-            "analysis_calendar.liuyue_timeline.*.start_term.comparison_policy",
-            "analysis_calendar.liuyue_timeline.*.next_term.civil_point",
-            "analysis_calendar.liuyue_timeline.*.next_term.comparison_policy",
-            "analysis_calendar.jieqi_timeline.*.jieqi.civil_point",
-            "analysis_calendar.jieqi_timeline.*.jieqi.comparison_policy",
-        ),
+        omit_views={
+            "interactions": OmitView(
+                paths=("interaction_analysis",),
+                purpose="展开大运、流年、流月、流日、流时与原局的全量干支交互明细。",
+            ),
+            "element_effects": OmitView(
+                paths=(
+                    "combined_effects",
+                    "dayun.element_effects",
+                    "liunian.element_effects",
+                ),
+                purpose="展开各时运层叠加后的五行占比变化细节。",
+            ),
+            "layer_details": OmitView(
+                paths=(
+                    "dayun.timing_context",
+                    "dayun.natal_relations",
+                    "dayun.shensha",
+                    "liuyue.hidden_stems",
+                    "liuyue.natal_relations",
+                    "liuyue.shensha",
+                    "liuri.hidden_stems",
+                    "liuri.natal_relations",
+                    "liuri.shensha",
+                    "liushi.hidden_stems",
+                    "liushi.natal_relations",
+                    "liushi.shensha",
+                ),
+                purpose="展开大运及流月/流日/流时各层的藏干、原局关系与神煞详情。",
+            ),
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "analysis_calendar": OmitView(
+                paths=(
+                    *_ANALYSIS_DATE_CONTEXT_OMIT,
+                    "analysis_calendar.analysis_year_jieqi.*.civil_point",
+                    "analysis_calendar.analysis_year_jieqi.*.comparison_policy",
+                    "analysis_calendar.liuyue_timeline.*.start_term.civil_point",
+                    "analysis_calendar.liuyue_timeline.*.start_term.comparison_policy",
+                    "analysis_calendar.liuyue_timeline.*.next_term.civil_point",
+                    "analysis_calendar.liuyue_timeline.*.next_term.comparison_policy",
+                    "analysis_calendar.jieqi_timeline.*.jieqi.civil_point",
+                    "analysis_calendar.jieqi_timeline.*.jieqi.comparison_policy",
+                ),
+                purpose="展开分析日历法与时间线节气数值主点及比较口径。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -289,22 +275,18 @@ SPECS: list[ToolSpec] = [
         summary="大运时间轴、童限倒计时(X年Y月Z日)与起运前小运；省略日期按 as_of。",
         operation_label_zh="大运分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing/luck-cycles",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
-        default_omit=("calendar_context", "timing_context"),
-        evidence_views_builder=_with_timing_views(
-            {
-                "timing_context": {
-                    "purpose": "展开完整大运起运交节、童限倒计时与时间轴边界。",
-                    "fields": ["timing_context"],
-                },
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-            }
-        ),
+        omit_views={
+            "timing_context": OmitView(
+                paths=("timing_context",),
+                purpose="展开完整大运起运交节、童限倒计时与时间轴边界。",
+            ),
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -315,18 +297,18 @@ SPECS: list[ToolSpec] = [
         summary="流年分析（含十神、刑冲合害破暗合及流年神煞）；多粒度整合用 bazi_timing。",
         operation_label_zh="流年分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing/yearly",
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         cpu_bound=True,
-        default_omit=("calendar_context", "yearly_timeline.*.element_effects"),
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-            }
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "element_effects": OmitView(
+                paths=("yearly_timeline.*.element_effects",),
+                purpose="展开流年时间轴各年份的五行占比变化细节。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -337,35 +319,28 @@ SPECS: list[ToolSpec] = [
         summary="十二节换月流月分析（含完整干支交互与神煞）；省略日期按 as_of。",
         operation_label_zh="流月分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing/monthly",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
-        default_omit=(
-            "calendar_context",
-            *_ANALYSIS_DATE_CONTEXT_OMIT,
-            "liuyue.solar_term_window.start_term.civil_point",
-            "liuyue.solar_term_window.start_term.comparison_policy",
-            "liuyue.solar_term_window.next_term.civil_point",
-            "liuyue.solar_term_window.next_term.comparison_policy",
-            "monthly_timeline.*.element_effects",
-            "monthly_timeline.*.solar_term_window",
-        ),
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-                "analysis_calendar": {
-                    "purpose": "展开分析日历法、节气主点与比较口径细节。",
-                    "fields": ["analysis_calendar"],
-                },
-                "solar_term_precision": {
-                    "purpose": "展开当月节气窗口主点与比较口径细节。",
-                    "fields": ["liuyue.solar_term_window"],
-                },
-            }
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
+            "solar_term_precision": OmitView(
+                paths=(
+                    "liuyue.solar_term_window.start_term.civil_point",
+                    "liuyue.solar_term_window.start_term.comparison_policy",
+                    "liuyue.solar_term_window.next_term.civil_point",
+                    "liuyue.solar_term_window.next_term.comparison_policy",
+                ),
+                purpose="展开当月节气窗口主点与比较口径细节。",
+            ),
+            "element_effects": OmitView(
+                paths=("monthly_timeline.*.element_effects",),
+                purpose="展开流月时间轴各月份的五行占比变化细节。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -376,26 +351,19 @@ SPECS: list[ToolSpec] = [
         summary="流日分析（含早晚子时政策、完整干支交互与神煞）；省略日期按 as_of。",
         operation_label_zh="流日分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing/daily",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
-        default_omit=(
-            "calendar_context",
-            *_ANALYSIS_DATE_CONTEXT_OMIT,
-            "daily_timeline.*.element_effects",
-        ),
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-                "analysis_calendar": {
-                    "purpose": "展开分析日历法、节气主点与比较口径细节。",
-                    "fields": ["analysis_calendar"],
-                },
-            }
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
+            "element_effects": OmitView(
+                paths=("daily_timeline.*.element_effects",),
+                purpose="展开流日时间轴各日的五行占比变化细节。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -406,26 +374,19 @@ SPECS: list[ToolSpec] = [
         summary="流时（时辰）分析（含早晚子时政策与完整干支交互）；省略日期按 as_of。",
         operation_label_zh="流时分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing",),
         rest_path="/api/bazi/timing/hourly",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
-        default_omit=(
-            "calendar_context",
-            *_ANALYSIS_DATE_CONTEXT_OMIT,
-            "hourly_timeline.*.element_effects",
-        ),
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-                "analysis_calendar": {
-                    "purpose": "展开分析日历法、节气主点与比较口径细节。",
-                    "fields": ["analysis_calendar"],
-                },
-            }
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
+            "element_effects": OmitView(
+                paths=("hourly_timeline.*.element_effects",),
+                purpose="展开流时时间轴各时辰的五行占比变化细节。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -436,46 +397,38 @@ SPECS: list[ToolSpec] = [
         summary="节气时间轴分析。",
         operation_label_zh="节气时间轴分析",
         family="timing",
+        tradition="bazi",
+        intent=("timing", "reference"),
         rest_path="/api/calendar/solar-term-timeline",
         reproducibility=ReproducibilityPolicy(current_time_fields=("analysis_year",)),
         cpu_bound=True,
-        default_omit=(
-            "calendar_context",
-            "target_year_jieqi",
-            "person_info.time_adjustment",
-            "analysis_context.scope",
-            "jieqi_timeline.*.jieqi.civil_point",
-            "jieqi_timeline.*.jieqi.comparison_policy",
-            "jieqi_timeline.*.jieqi.resolution_provider",
-            "jieqi_timeline.*.jieqi.timezone",
-            "jieqi_timeline.*.jieqi.datetime",
-            "jieqi_timeline.*.jieqi.date_key",
-            "jieqi_timeline.*.jieqi.utc_offset_seconds",
-            "jieqi_timeline.*.jieqi.fold",
-            "jieqi_timeline.*.liuyue.stem",
-            "jieqi_timeline.*.liuri.stem",
-            "jieqi_timeline.*.liuri.branch",
-        ),
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "复核同次出生历法、节气来源与实际星历模型。",
-                    "fields": ["calendar_context"],
-                },
-                "target_year_jieqi": {
-                    "purpose": "展开目标年份二十四节气完整网格。",
-                    "fields": ["target_year_jieqi"],
-                },
-                "solar_terms": {
-                    "purpose": "展开节气时间轴中各节气主点与流月流日干支细节。",
-                    "fields": ["jieqi_timeline"],
-                },
-                "analysis_clock": {
-                    "purpose": "核对目标分析年份及执行时钟上下文。",
-                    "fields": ["analysis_context"],
-                },
-            }
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "target_year_jieqi": OmitView(
+                paths=("target_year_jieqi",),
+                purpose="展开目标年份二十四节气完整网格。",
+            ),
+            "solar_terms": OmitView(
+                paths=(
+                    "jieqi_timeline.*.jieqi.civil_point",
+                    "jieqi_timeline.*.jieqi.comparison_policy",
+                    "jieqi_timeline.*.jieqi.resolution_provider",
+                    "jieqi_timeline.*.jieqi.timezone",
+                    "jieqi_timeline.*.jieqi.datetime",
+                    "jieqi_timeline.*.jieqi.date_key",
+                    "jieqi_timeline.*.jieqi.utc_offset_seconds",
+                    "jieqi_timeline.*.jieqi.fold",
+                    "jieqi_timeline.*.liuyue.stem",
+                    "jieqi_timeline.*.liuri.stem",
+                    "jieqi_timeline.*.liuri.branch",
+                ),
+                purpose="展开节气时间轴中各节气主点与流月流日干支细节。",
+            ),
+            "analysis_clock": OmitView(
+                paths=("person_info.time_adjustment", "analysis_context.scope"),
+                purpose="核对目标分析年份及执行时钟上下文。",
+            ),
+        },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -487,20 +440,19 @@ SPECS: list[ToolSpec] = [
         summary="指定年份节气时刻表。",
         operation_label_zh="节气年表",
         family="timing",
+        tradition="reference",
+        intent=("reference",),
         rest_path="/api/calendar/solar-terms",
-        default_omit=(
-            "jieqi_year.*.civil_point",
-            "jieqi_year.*.comparison_policy",
-        ),
+        omit_views={
+            "solar_term_precision": OmitView(
+                paths=(
+                    "jieqi_year.*.civil_point",
+                    "jieqi_year.*.comparison_policy",
+                ),
+                purpose="展开全年节气数值主点与比较口径细节。",
+            ),
+        },
         summary_builder=_build_solar_terms_summary,
-        evidence_views_builder=_with_timing_views(
-            {
-                "solar_term_precision": {
-                    "purpose": "展开全年节气数值主点与比较口径细节。",
-                    "fields": ["jieqi_year"],
-                },
-            }
-        ),
     ),
     ToolSpec(
         name="lunar_calendar_time",
@@ -510,35 +462,26 @@ SPECS: list[ToolSpec] = [
         summary="由公历日期与时刻换算农历、节气及干支上下文。",
         operation_label_zh="农历时间",
         family="timing",
+        tradition="reference",
+        intent=("reference",),
         rest_path="/api/calendar/lunar-time",
-        default_omit=(
-            "calendar_context",
-            "lunar_calendar.meihua",
-            "lunar_calendar.previous_jieqi.civil_point",
-            "lunar_calendar.previous_jieqi.comparison_policy",
-            "lunar_calendar.next_jieqi.civil_point",
-            "lunar_calendar.next_jieqi.comparison_policy",
-        ),
+        omit_views={
+            "calendar_basis": _CALENDAR_BASIS_VIEW,
+            "meihua": OmitView(
+                paths=("lunar_calendar.meihua",),
+                purpose="展开同次农历时间关联的梅花数理信息。",
+            ),
+            "solar_term_precision": OmitView(
+                paths=(
+                    "lunar_calendar.previous_jieqi.civil_point",
+                    "lunar_calendar.previous_jieqi.comparison_policy",
+                    "lunar_calendar.next_jieqi.civil_point",
+                    "lunar_calendar.next_jieqi.comparison_policy",
+                ),
+                purpose="展开前后节气数值主点与比较口径细节。",
+            ),
+        },
         summary_builder=_build_lunar_calendar_time_summary,
-        evidence_views_builder=_with_timing_views(
-            {
-                "calendar_basis": {
-                    "purpose": "展开完整历法上下文与节气支撑详情。",
-                    "fields": ["calendar_context"],
-                },
-                "meihua": {
-                    "purpose": "展开同次农历时间关联的梅花数理信息。",
-                    "fields": ["lunar_calendar.meihua"],
-                },
-                "solar_term_precision": {
-                    "purpose": "展开前后节气数值主点与比较口径细节。",
-                    "fields": [
-                        "lunar_calendar.previous_jieqi",
-                        "lunar_calendar.next_jieqi",
-                    ],
-                },
-            }
-        ),
         batch_policy=BatchInputPolicy(subject_mode="date_clock", context_prefixes=()),
     ),
 ]

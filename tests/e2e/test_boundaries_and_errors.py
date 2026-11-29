@@ -508,7 +508,7 @@ async def test_conflicting_delivery_controls_422_across_surfaces(
 @pytest.mark.parametrize(
     ("control", "bad_path", "expected_code", "expected_suggestion"),
     (
-        ("include", "rootz", "unknown_projection_path", "roots"),
+        ("include", "patternz", "unknown_projection_path", "patterns"),
         ("fields", "day_mastur", "unknown_projection_path", "day_master"),
         ("include", "", "invalid_projection_path", None),
         ("fields", "a..b", "invalid_projection_path", None),

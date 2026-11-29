@@ -35,18 +35,55 @@ else:
     ServicePositionalInput = Any
 
 
+Tradition = Literal[
+    "bazi",
+    "ziwei",
+    "western",
+    "vedic",
+    "guolao",
+    "sanshi",
+    "yijing",
+    "human_design",
+    "fengshui",
+    "sukuyo",
+    "psychometrics",
+    "reference",
+]
+
+Intent = Literal[
+    "natal",
+    "timing",
+    "compatibility",
+    "event_divination",
+    "spatial",
+    "reference",
+]
+
+
 class EvidenceView(TypedDict):
     fields: list[str]
-    when: NotRequired[str]
     purpose: NotRequired[str]
-    description: NotRequired[str]
-    label: NotRequired[str]
-    relative_mode: NotRequired[str]
-    primary_layer: NotRequired[str]
-    scope: NotRequired[str]
 
 
 EvidenceViews = dict[str, EvidenceView]
+
+
+@dataclass(frozen=True)
+class OmitView:
+    """Single source of truth for one omitted payload block and its include view."""
+
+    paths: tuple[str, ...]
+    purpose: str
+    unomit_when: Callable[[BaseModel], bool] | None = None
+    omit_when: Callable[[BaseModel], bool] | None = None
+
+
+def has_time_window(request: BaseModel) -> bool:
+    """Return True when a request specifies window_start or window_end."""
+    return (
+        getattr(request, "window_start", None) is not None
+        or getattr(request, "window_end", None) is not None
+    )
 
 
 @runtime_checkable
@@ -101,10 +138,6 @@ class ExecutionWrapper(Protocol):
     ) -> ServiceResult: ...
 
 
-class EvidenceViewsBuilder(Protocol):
-    def __call__(self, views: EvidenceViews | None, /) -> EvidenceViews | None: ...
-
-
 class NeedsRandomSeed(Protocol):
     def __call__(self, arguments: dict[str, ServiceInput], /) -> bool: ...
 
@@ -123,12 +156,6 @@ class SummaryBuilder(Protocol):
     def __call__(
         self, delivered: ServiceResult, request: BaseModel | None, /
     ) -> str: ...
-
-
-class DefaultOmitResolver(Protocol):
-    def __call__(
-        self, spec: ToolSpec, request: BaseModel | None, /
-    ) -> tuple[str, ...]: ...
 
 
 class OutputContractError(RuntimeError):
@@ -184,6 +211,8 @@ class ToolSpec:
     summary: str
     operation_label_zh: str
     family: str
+    tradition: Tradition | None = None
+    intent: tuple[Intent, ...] = ()
     request_model: type[BaseModel] = _UNSET_REQUEST_MODEL
     request_model_loader: Callable[[], type[BaseModel]] | None = field(
         default=None, repr=False, compare=False
@@ -208,11 +237,40 @@ class ToolSpec:
     approximate_record: ApproximationDetector | None = None
     uses_astronomy_runtime: bool = True
     execution_wrapper: ExecutionWrapper | None = None
-    evidence_views_builder: EvidenceViewsBuilder | None = None
-    default_omit: tuple[str, ...] = ()
-    default_omit_resolver: DefaultOmitResolver | None = None
+    omit_views: Mapping[str, OmitView] = field(default_factory=dict)
+    internal_omit: tuple[str, ...] = ()
     summary_builder: SummaryBuilder | None = None
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
+
+    @property
+    def default_omit(self) -> tuple[str, ...]:
+        """Derive static default-omitted paths from omit_views and internal_omit (SSoT)."""
+        paths: list[str] = []
+        for view in self.omit_views.values():
+            if view.omit_when is None:
+                paths.extend(view.paths)
+        paths.extend(self.internal_omit)
+        return tuple(dict.fromkeys(paths))
+
+    def effective_omit_paths(self, request: BaseModel | None = None) -> tuple[str, ...]:
+        """Resolve active omitted paths for a request, honoring request-intent unomit_when."""
+        unomitted: set[str] = set()
+        if request is not None:
+            for view in self.omit_views.values():
+                if view.unomit_when is not None and view.unomit_when(request):
+                    unomitted.update(view.paths)
+        active: list[str] = []
+        for view in self.omit_views.values():
+            if view.omit_when is not None:
+                if request is None or not view.omit_when(request):
+                    continue
+            for path in view.paths:
+                if path not in unomitted:
+                    active.append(path)
+        for path in self.internal_omit:
+            if path not in unomitted:
+                active.append(path)
+        return tuple(dict.fromkeys(active))
 
     def __getattribute__(self, name: str) -> Any:
         if name == "output_model":

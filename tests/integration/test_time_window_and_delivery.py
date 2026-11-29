@@ -140,9 +140,11 @@ def test_post_pruning_summary_builder_hook_and_batch_cache_isolation(
             return "full:results_present"
         return "pruned:results_omitted"
 
+    from fatebridge.application.tool_spec import OmitView
+
     omitted_spec = replace(
         SPECS["gua_lookup"],
-        default_omit=("results",),
+        omit_views={"results": OmitView(paths=("results",), purpose="test")},
         summary_builder=_build_summary,
     )
 
