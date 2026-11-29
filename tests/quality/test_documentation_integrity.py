@@ -55,12 +55,15 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
     from fatebridge.application.batch import BatchRequest, execute_batch
 
     root = check_docs.ROOT
-    doc_paths = [
-        root / "README.md",
-        root / "AGENTS.md",
-        root / "docs" / "agent-guide.md",
-        root / "docs" / "api-reference.md",
+    required_docs = [
+        "README.md",
+        "README.en.md",
+        "AGENTS.md",
+        "docs/agent-guide.md",
+        "docs/api-reference.md",
+        "docs/examples/README.md",
     ]
+    doc_paths = [root / rel for rel in required_docs]
     json_block_re = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
 
     docs_with_batch_examples: dict[str, list[dict[str, object]]] = {}
@@ -78,17 +81,29 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
         if batch_blocks:
             docs_with_batch_examples[path.relative_to(root).as_posix()] = batch_blocks
 
-    required_docs = ["README.md", "AGENTS.md", "docs/agent-guide.md"]
     missing = [doc for doc in required_docs if doc not in docs_with_batch_examples]
-    assert (
-        not missing
-    ), f"Missing copy-pasteable ```json batch example block in: {missing}"
+    assert not missing, (
+        f"Missing copy-pasteable ```json batch example block in: {missing}"
+    )
 
     specs = {spec.name: spec for spec in CATALOG}
     for rel_path, blocks in docs_with_batch_examples.items():
+        has_arguments_example = False
         for idx, batch_payload in enumerate(blocks):
             req = BatchRequest.model_validate(batch_payload)
+            raw_calls = batch_payload.get("calls")
+            if isinstance(raw_calls, list) and any(
+                isinstance(call, dict)
+                and isinstance(call.get("arguments"), dict)
+                and bool(call["arguments"])
+                for call in raw_calls
+            ):
+                has_arguments_example = True
             result = execute_batch(specs, req)
-            assert (
-                result.get("status") == "ok"
-            ), f"{rel_path} batch example #{idx} status != 'ok': {result}"
+            assert result.get("status") == "ok", (
+                f"{rel_path} batch example #{idx} status != 'ok': {result}"
+            )
+        assert has_arguments_example, (
+            f"{rel_path} canonical batch JSON example must include a non-empty "
+            '`"arguments"` dict on at least one call'
+        )

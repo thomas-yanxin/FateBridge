@@ -38,11 +38,9 @@
   },
   "default_omit": [
     "chart",
-    "astronomy",
     "params",
+    "astronomy",
     "sukuyo.activity_assessment",
-    "sukuyo.calendar",
-    "sukuyo.palace_reference",
     "sukuyo.directional_travel",
     "sukuyo.six_palace_reference",
     "sukuyo.conjunction_doctrine",
@@ -50,194 +48,44 @@
     "sukuyo.lower_methods",
     "sukuyo.taibai_direction_reference",
     "sukuyo.lower_mansion_day",
-    "sukuyo.calendar_day"
+    "sukuyo.calendar",
+    "sukuyo.calendar_day",
+    "sukuyo.palace_reference"
   ],
   "evidence_views": {
-    "activity": {
+    "activity_and_doctrines": {
       "fields": [
-        "sukuyo.palace_reference",
-        "sukuyo.calendar",
-        "sukuyo.calendar_day",
-        "sukuyo.weekday",
-        "sukuyo.personal_day",
-        "sukuyo.lower_mansion_day",
-        "sukuyo.conjunction_doctrine",
         "sukuyo.activity_assessment",
-        "validation",
-        "summary",
-        "sukuyo.lower_methods",
         "sukuyo.directional_travel",
-        "sukuyo.special_day_evidence",
         "sukuyo.six_palace_reference",
+        "sukuyo.conjunction_doctrine",
+        "sukuyo.special_day_evidence",
+        "sukuyo.lower_methods",
         "sukuyo.taibai_direction_reference",
-        "sukuyo.day_mansion",
-        "sukuyo.nature"
+        "sukuyo.lower_mansion_day"
       ],
-      "purpose": "按事项核对三九、宿性、七曜宜忌及原典冲突。",
-      "when": "按事项核对三九、宿性、七曜宜忌及原典冲突。"
+      "purpose": "展开T1299宜忌事项、出行方位、六宫及宿曜合宿杂法条文。"
     },
     "astronomy": {
       "fields": [
-        "astronomy",
-        "params",
-        "validation"
+        "astronomy"
       ],
-      "purpose": "核对当日视赤经、不等宽宿界与现代距星来源，不能用于农历本命宿。",
-      "when": "核对当日视赤经、不等宽宿界与现代距星来源，不能用于农历本命宿。"
+      "purpose": "展开现代天文 28 宿与月相参考坐标。"
     },
-    "calendar": {
-      "fields": [
-        "sukuyo",
-        "validation",
-        "summary",
-        "sukuyo.taibai_direction_reference"
-      ],
-      "purpose": "宿占历日宿、七曜与上卷宿性"
-    },
-    "calendar_date_only": {
-      "fields": [
-        "analysis_context",
-        "params",
-        "sukuyo",
-        "chart",
-        "astronomy",
-        "validation",
-        "summary"
-      ],
-      "purpose": "钟时未知时读取完整历法、日期／宿候选和事项证据；核对天文与宫位的未计算状态。",
-      "when": "钟时未知时读取完整历法、日期／宿候选和事项证据；核对天文与宫位的未计算状态。"
-    },
-    "clothing": {
+    "calendar_basis": {
       "fields": [
         "sukuyo.calendar",
-        "sukuyo.day_mansion",
-        "sukuyo.conjunction_doctrine",
-        "sukuyo.palace_reference",
         "sukuyo.calendar_day",
-        "sukuyo.weekday",
-        "sukuyo.nature",
-        "sukuyo.personal_day",
-        "sukuyo.six_palace_reference",
-        "sukuyo.taibai_direction_reference",
-        "sukuyo.activity_assessment",
-        "sukuyo.lower_mansion_day",
-        "sukuyo.lower_methods",
-        "sukuyo.directional_travel",
-        "sukuyo.special_day_evidence",
-        "analysis_context",
-        "validation",
-        "summary"
+        "sukuyo.palace_reference"
       ],
-      "purpose": "完整衣事上下文。口诀和上卷原句为单独文献见证；源注与缺项完整保留。",
-      "when": "按明确衣事动作核对专章、跨卷条文、明本未识别字及半日候选。"
+      "purpose": "复核公历转农历、历日候选与二十七宿宫位参考。"
     },
     "diagram": {
       "fields": [
         "chart",
         "params"
       ],
-      "purpose": "核对宿盘及所选天文宿位方法；现代研究宿界与legacy等分示意分开标注"
-    },
-    "lower_mansions": {
-      "fields": [
-        "sukuyo.palace_reference",
-        "sukuyo.day_mansion",
-        "sukuyo.lower_mansion_day",
-        "sukuyo.conjunction_doctrine",
-        "sukuyo.activity_assessment",
-        "analysis_context",
-        "sukuyo.lower_methods",
-        "sukuyo.directional_travel"
-      ],
-      "purpose": "下卷逐宿条文、文本归属问题及条件性事项；宿月配合分类不代替物理观测"
-    },
-    "lower_methods": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.nature",
-        "sukuyo.weekday",
-        "sukuyo.lower_methods",
-        "sukuyo.activity_assessment",
-        "analysis_context",
-        "validation",
-        "sukuyo.special_day_evidence"
-      ],
-      "purpose": "下卷七类宿性、七曜章法、主文与校记、上下卷冲突及行为分类推导"
-    },
-    "padas": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.day_mansion",
-        "sukuyo.palace_reference",
-        "analysis_context",
-        "validation"
-      ],
-      "purpose": "原典分足108格查表、跨宫候选及文献主曜；不能据历日宿补出生足位"
-    },
-    "personal_day_witnesses": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.personal_day",
-        "sukuyo.activity_assessment",
-        "analysis_context"
-      ],
-      "purpose": "本命三九日的卷别、启程与入宅范围；条件未定不代入。"
-    },
-    "profiles": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.day_mansion",
-        "analysis_context",
-        "validation"
-      ],
-      "purpose": "核对望宿两法及可选桧尾补配、半日和规则次序候选"
-    },
-    "six_palaces": {
-      "fields": [
-        "sukuyo.six_palace_reference",
-        "sukuyo.personal_day",
-        "sukuyo.calendar",
-        "analysis_context"
-      ],
-      "purpose": "核对T1299六个本命相对位置及原文例题；运行犯宿未计算，不生成当日吉凶"
-    },
-    "source_capture": {
-      "fields": [
-        "sukuyo.calendar.profile_calculation",
-        "sukuyo.calendar.candidate_su27s",
-        "analysis_context"
-      ],
-      "purpose": "核对望宿表捕获来源、缺日分支及Hinoo直接下载原段、校记与历史缓存差异"
-    },
-    "special_days": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.weekday",
-        "sukuyo.day_mansion",
-        "sukuyo.special_day_labels",
-        "sukuyo.special_day_evidence",
-        "sukuyo.activity_assessment",
-        "analysis_context"
-      ],
-      "purpose": "核对上下卷大正特殊日、明本校记及未识别宿字；不将合宿原文变成物理观测"
-    },
-    "timing_gloss": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.calendar_day",
-        "analysis_context"
-      ],
-      "purpose": "核对原典一夜省文、十一夜释义及有效时段证言；不是已定现代钟时"
-    },
-    "travel_directions": {
-      "fields": [
-        "sukuyo.calendar",
-        "sukuyo.day_mansion",
-        "sukuyo.directional_travel",
-        "sukuyo.activity_assessment",
-        "analysis_context"
-      ],
-      "purpose": "核对明确方向条件、吉时不能解除的原注、版本相反校记与逐宿章冲突；不计算地理角度或本命宫"
+      "purpose": "展开宿占对应时刻的天象星图与星图参数。"
     }
   },
   "first_view": {
@@ -253,26 +101,21 @@
     "description": "Request model for suzhan.",
     "properties": {
       "activity": {
-        "anyOf": [
-          {
-            "enum": [
-              "social",
-              "marriage",
-              "travel",
-              "relocation",
-              "commerce",
-              "study",
-              "clothing"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "按事项核对T1299三九、宿性、逐宿、七曜、日名及专章条文；clothing须区分裁缝tailoring_garments、制作making_garments、修理repairing_garments、穿着wearing_garments和穿新衣wearing_new_garments。royal_wearer仅为明确王者身份，不由穿礼服推断；衣事不等于买衣。其他事项亦读取已确认activity_details，保留冲突、版本异文及钟时缺项",
-        "title": "Activity"
+        "enum": [
+          "social",
+          "marriage",
+          "travel",
+          "relocation",
+          "commerce",
+          "study",
+          "clothing",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "activity_details": {
         "description": "已确认的事项细节，须与activity对应；不从出生资料、GPS或目的地猜测。本人启程personal_departure不等于因私出行private_journey；王公百官行旅身份royal_or_official_traveler不由出差或使节任务推断。明确结交交友forming_friendship（不限首次相识）与聚会social_gathering分别核对，不互相代填。远行人入宅long_distance_traveler_entering_residence不自动当启程；出家人请教法要monastic_dharma_request需明确身份与动作。借贷、买卖、远近、方向及技艺等条件只在给定时匹配；空列表保留条件文，未列条件不等于已排除。",
@@ -329,7 +172,6 @@
           ],
           "type": "string"
         },
-        "title": "Activity Details",
         "type": "array"
       },
       "calendar_basis": {
@@ -340,25 +182,19 @@
           "japanese_hutime_1002_1_utc09",
           "japanese_naoj_historical_utc09"
         ],
-        "title": "Calendar Basis",
         "type": "string"
       },
       "calendar_day_part": {
-        "anyOf": [
-          {
-            "enum": [
-              "first_half",
-              "second_half"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "仅Hinoo档案：已确定的原典日序前/后半；不由出生钟时自动推断，缺项保留候选",
-        "title": "Calendar Day Part"
+        "enum": [
+          "first_half",
+          "second_half",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "calendar_profile": {
         "default": "t1299_fullmoon27",
@@ -367,12 +203,10 @@
           "t1299_fullmoon27",
           "hinoo_t1299_host27"
         ],
-        "title": "Calendar Profile",
         "type": "string"
       },
       "date": {
         "description": "公历日期；历日宿按显式calendar_basis选择宿主历法与参考日界，默认现代中国农历UTC+08",
-        "title": "Date",
         "type": "string"
       },
       "distance_rule": {
@@ -383,49 +217,33 @@
           "cyclic",
           "none"
         ],
-        "title": "Distance Rule",
         "type": "string"
       },
       "doubing_su28": {
         "default": true,
         "description": "是否按当日视赤经和已声明现代距星标注七曜的不等宽天文宿位；历日本命宿单独计算",
-        "title": "Doubing Su28",
         "type": "boolean"
       },
       "house_start_mode": {
         "default": 1,
         "description": "宫位起始模式（透传至宿曜引擎；默认 1）",
-        "title": "House Start Mode",
         "type": "integer"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "D",
         "description": "Offline house system selector (0..8, SE letter, or name; default 'D'/8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "latitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "星图所需纬度，与经度成对提供。接受文本或十进制度，0有效。",
-        "title": "Latitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "leap_month_policy": {
         "default": "unresolved",
@@ -434,103 +252,63 @@
           "unresolved",
           "repeat_month"
         ],
-        "title": "Leap Month Policy",
         "type": "string"
       },
       "longitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "星图所需经度，与纬度成对提供。接受文本或十进制度，0有效。",
-        "title": "Longitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "natal_mansion": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已核定的农历二十七宿本命宿（不含牛）；提供则计算本命六宫宿位置及命宿到历日宿的三九关系；七曜运行犯宿另未计算，不从黄经星图提取本命宿",
-        "title": "Natal Mansion"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "szchart": {
         "default": 0,
         "description": "宿占盘模式开关（透传至宿曜引擎；默认 0）",
-        "title": "Szchart",
         "type": "integer"
       },
       "szshape": {
         "default": 0,
         "description": "宿占盘形态开关（透传至宿曜引擎；默认 0）",
-        "title": "Szshape",
         "type": "integer"
       },
       "textual_pada": {
-        "anyOf": [
-          {
-            "maximum": 4,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "仅按本次历日宿名查T1299分足表的显式第1..4足条件；非已排得出生足位，不能按钟时或现代月亮补造；省略保留四足候选",
-        "title": "Textual Pada"
+        "maximum": 4,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "time": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的当地钟时，用于按宿主时区定位历日。提供钟时和完整经纬度时计算星图。钟时未知时可省略，保留历法日期或半日候选。空字符串无效。",
-        "title": "Time"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "+08:00",
         "description": "Timezone spec",
-        "title": "Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "zodiac_type": {
         "default": "Tropic",
@@ -539,14 +317,12 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
     "required": [
       "date"
     ],
-    "title": "SuZhanRequest",
     "type": "object"
   },
   "tool": "suzhan"

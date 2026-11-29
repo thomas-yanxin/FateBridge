@@ -6,6 +6,9 @@
     "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；交节当日涉及钟时时，用 bazi_timing 核对实际目标时刻。"
   },
   "default_omit": [
+    "structure_profile",
+    "ten_gods",
+    "intra_month_duty",
     "calendar_context",
     "patterns"
   ],
@@ -16,52 +19,19 @@
       ],
       "purpose": "复核同次出生历法、节气来源与实际星历模型。"
     },
-    "depth": {
+    "natal_context": {
       "fields": [
-        "timing_context",
-        "four_pillars",
-        "day_master",
-        "structure_profile.dominant_structure",
-        "structure_profile.seasonal_climate",
-        "favorable_elements",
-        "avoid_elements",
-        "topic_facts.natal_stars",
-        "topic_facts.markers",
-        "topic_facts.palace_relations",
-        "topic_facts.natal_groups",
-        "topic_facts.timing_layers"
+        "structure_profile",
+        "ten_gods",
+        "intra_month_duty"
       ],
-      "purpose": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。",
-      "when": "核对星位、格局成败救应、调候喜用与目标日期大运流年触点；保留不满足和破格条件。"
-    },
-    "markers": {
-      "fields": [
-        "four_pillars",
-        "topic_facts.markers",
-        "timing_context.dayun_pillar",
-        "timing_context.liunian_pillar"
-      ],
-      "purpose": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。",
-      "when": "查看事业神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及在四柱与运年中的落位。"
+      "purpose": "展开原局格局画像、十神分布与人元司令分野。"
     },
     "patterns": {
       "fields": [
         "patterns"
       ],
-      "purpose": "查看原局三合、六冲、六害、六破、暗合与天干关系。"
-    },
-    "target_year": {
-      "fields": [
-        "timing_context",
-        "four_pillars",
-        "day_master",
-        "structure_profile.dominant_structure",
-        "favorable_elements",
-        "topic_facts.natal_stars",
-        "topic_facts.timing_layers"
-      ],
-      "purpose": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。",
-      "when": "询问指定年份或日期时读取对应大运、流年、命盘星位及流年大运触点。"
+      "purpose": "查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。"
     }
   },
   "first_view": {
@@ -76,151 +46,98 @@
     "description": "Request model for BaZi career analysis.",
     "properties": {
       "analysis_day": {
-        "anyOf": [
-          {
-            "maximum": 31,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis day (1-31)",
-        "title": "Analysis Day"
+        "maximum": 31,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_month": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis month (1-12)",
-        "title": "Analysis Month"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_year": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis year (defaults to current year)",
-        "title": "Analysis Year"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place (optional)",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已知出生秒数0–59；提供时必须显式提供birth_minute。未知请省略或传null；沿用00秒作为兼容计算参考，并返回省略分量说明，不代表已知出生在整分、不推定误差区间或记录精度。不接受闰秒60。",
-        "title": "Birth Second"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset)",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的出生民用UTC偏移，格式±HH:MM或±HH:MM:SS；用于消歧重复钟时。必须与解析出的birth_timezone在该钟时的规则一致；不据此猜测时区，不替未知的重复小时选边，不能使跳过的钟时有效。保留原IANA时区用于后续交运边界；不认证出生记录精度。未知请省略或传null。",
-        "title": "Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year (1900–2100, the existing individual-birth service range)",
         "maximum": 2100,
         "minimum": 1900,
-        "title": "Birth Year",
         "type": "integer"
       },
       "changsheng_school": {
@@ -231,24 +148,17 @@
           "water_earth_same_palace",
           "five_element_same_stage"
         ],
-        "title": "Changsheng School",
         "type": "string"
       },
       "dayun_pillar": {
-        "anyOf": [
-          {
-            "maxLength": 2,
-            "minLength": 2,
-            "pattern": "^(?:甲子|乙丑|丙寅|丁卯|戊辰|己巳|庚午|辛未|壬申|癸酉|甲戌|乙亥|丙子|丁丑|戊寅|己卯|庚辰|辛巳|壬午|癸未|甲申|乙酉|丙戌|丁亥|戊子|己丑|庚寅|辛卯|壬辰|癸巳|甲午|乙未|丙申|丁酉|戊戌|己亥|庚子|辛丑|壬寅|癸卯|甲辰|乙巳|丙午|丁未|戊申|己酉|庚戌|辛亥|壬子|癸丑|甲寅|乙卯|丙辰|丁巳|戊午|己未|庚申|辛酉|壬戌|癸亥)$",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional override: exactly one valid sexagenary pillar, e.g. '甲子'",
-        "title": "Dayun Pillar"
+        "maxLength": 2,
+        "minLength": 2,
+        "pattern": "^(?:甲子|乙丑|丙寅|丁卯|戊辰|己巳|庚午|辛未|壬申|癸酉|甲戌|乙亥|丙子|丁丑|戊寅|己卯|庚辰|辛巳|壬午|癸未|甲申|乙酉|丙戌|丁亥|戊子|己丑|庚寅|辛卯|壬辰|癸巳|甲午|乙未|丙申|丁酉|戊戌|己亥|庚子|辛丑|壬寅|癸卯|甲辰|乙巳|丙午|丁未|戊申|己酉|庚戌|辛亥|壬子|癸丑|甲寅|乙卯|丙辰|丁巳|戊午|己未|庚申|辛酉|壬戌|癸亥)$",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "duty_profile": {
         "default": "sanming",
@@ -259,55 +169,36 @@
           "6tail",
           "ditian"
         ],
-        "title": "Duty Profile",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "liunian_pillar": {
-        "anyOf": [
-          {
-            "maxLength": 2,
-            "minLength": 2,
-            "pattern": "^(?:甲子|乙丑|丙寅|丁卯|戊辰|己巳|庚午|辛未|壬申|癸酉|甲戌|乙亥|丙子|丁丑|戊寅|己卯|庚辰|辛巳|壬午|癸未|甲申|乙酉|丙戌|丁亥|戊子|己丑|庚寅|辛卯|壬辰|癸巳|甲午|乙未|丙申|丁酉|戊戌|己亥|庚子|辛丑|壬寅|癸卯|甲辰|乙巳|丙午|丁未|戊申|己酉|庚戌|辛亥|壬子|癸丑|甲寅|乙卯|丙辰|丁巳|戊午|己未|庚申|辛酉|壬戌|癸亥)$",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional override: exactly one valid sexagenary pillar, e.g. '丙寅'",
-        "title": "Liunian Pillar"
+        "maxLength": 2,
+        "minLength": 2,
+        "pattern": "^(?:甲子|乙丑|丙寅|丁卯|戊辰|己巳|庚午|辛未|壬申|癸酉|甲戌|乙亥|丙子|丁丑|戊寅|己卯|庚辰|辛巳|壬午|癸未|甲申|乙酉|丙戌|丁亥|戊子|己丑|庚寅|辛卯|壬辰|癸巳|甲午|乙未|丙申|丁酉|戊戌|己亥|庚子|辛丑|壬寅|癸卯|甲辰|乙巳|丙午|丁未|戊申|己酉|庚戌|辛亥|壬子|癸丑|甲寅|乙卯|丙辰|丁巳|戊午|己未|庚申|辛酉|壬戌|癸亥)$",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": true,
         "description": "Rebase the birth clock onto true solar time (longitude + equation of time). Default on in the current software policy; this option does not certify a classical text's clock rule. Set false for the raw civil clock.",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "zi_hour_policy": {
@@ -318,7 +209,6 @@
           "night_zi_same_day_next_hour_stem",
           "night_zi_same_day_same_hour_stem"
         ],
-        "title": "Zi Hour Policy",
         "type": "string"
       }
     },
@@ -328,7 +218,6 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "BaziCareerRequest",
     "type": "object"
   },
   "tool": "bazi_career"

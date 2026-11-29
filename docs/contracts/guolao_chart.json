@@ -11,22 +11,17 @@
     "target_instant": "Only pass analysis_datetime for an explicitly specified target instant with timezone offset, at or after recorded birth. Omission returns timing.status=not_requested."
   },
   "default_omit": [
+    "guolao.dongwei_daxian.periods",
+    "guolao.timing.dongwei_daxian.periods",
     "planets",
     "houses",
     "angles",
     "chart_profile",
+    "guolao.palaces",
     "guolao.planetary_mansions",
     "guolao.mansion_boundaries",
-    "guolao.profile",
     "guolao.si_yu_sign_index",
     "guolao.god_sign_index",
-    "guolao.validation",
-    "guolao.palaces",
-    "guolao.dongwei_daxian.periods",
-    "guolao.god_positions.branches",
-    "guolao.god_positions.aliases",
-    "guolao.god_positions.source_id",
-    "guolao.god_positions.locator",
     "guolao.bodies.*.latitude",
     "guolao.bodies.*.longitude_speed",
     "guolao.bodies.*.right_ascension",
@@ -40,6 +35,19 @@
     "guolao.bodies.*.mansion.determinative_star",
     "guolao.bodies.*.mansion.coordinate_unit",
     "guolao.bodies.*.mansion.placement_basis",
+    "guolao.timing.transit_bodies",
+    "guolao.timing.mansion_boundaries",
+    "guolao.timing.profile",
+    "guolao.timing.small_limit.source_id",
+    "guolao.timing.small_limit.locator",
+    "guolao.timing.small_limit.method",
+    "guolao.timing.small_limit.year_boundary_basis",
+    "guolao.profile",
+    "guolao.validation",
+    "guolao.god_positions.branches",
+    "guolao.god_positions.aliases",
+    "guolao.god_positions.source_id",
+    "guolao.god_positions.locator",
     "guolao.life_palace.mansion",
     "guolao.life_palace.birth_clock",
     "guolao.life_palace.clock_basis",
@@ -47,69 +55,83 @@
     "guolao.life_palace.sun_palace_basis",
     "guolao.life_palace.seasonal_anchor_policy",
     "guolao.body_palace.mansion",
-    "guolao.body_palace.basis",
-    "guolao.timing.transit_bodies",
-    "guolao.timing.mansion_boundaries",
-    "guolao.timing.profile",
-    "guolao.timing.dongwei_daxian.periods",
-    "guolao.timing.small_limit.source_id",
-    "guolao.timing.small_limit.locator",
-    "guolao.timing.small_limit.method",
-    "guolao.timing.small_limit.year_boundary_basis"
+    "guolao.body_palace.basis"
   ],
   "evidence_views": {
-    "astronomy": {
+    "body_coordinates": {
       "fields": [
-        "person_info",
-        "guolao.profile",
-        "guolao.conditions",
-        "guolao.bodies",
-        "guolao.mansion_boundaries"
+        "guolao.bodies.*.latitude",
+        "guolao.bodies.*.longitude_speed",
+        "guolao.bodies.*.right_ascension",
+        "guolao.bodies.*.declination",
+        "guolao.bodies.*.mansion.right_ascension",
+        "guolao.bodies.*.mansion.longitude",
+        "guolao.bodies.*.mansion.coordinate",
+        "guolao.bodies.*.mansion.degree_in_mansion",
+        "guolao.bodies.*.mansion.mansion_width",
+        "guolao.bodies.*.mansion.boundary_distance",
+        "guolao.bodies.*.mansion.determinative_star",
+        "guolao.bodies.*.mansion.coordinate_unit",
+        "guolao.bodies.*.mansion.placement_basis"
       ],
-      "purpose": "检查时间尺度、七政两帧模型与黄经速度分项、非物理点、距星地球观测者及研究宿度；来源和修正状态不作全域精度认证"
+      "purpose": "展开七政四余赤道/黄道精细坐标与宿度距星依据。"
     },
-    "classical": {
+    "derivation_basis": {
       "fields": [
-        "guolao.life_palace",
-        "guolao.palaces",
-        "guolao.god_positions",
-        "guolao.validation"
+        "guolao.profile",
+        "guolao.validation",
+        "guolao.god_positions.branches",
+        "guolao.god_positions.aliases",
+        "guolao.god_positions.source_id",
+        "guolao.god_positions.locator",
+        "guolao.life_palace.mansion",
+        "guolao.life_palace.birth_clock",
+        "guolao.life_palace.clock_basis",
+        "guolao.life_palace.method",
+        "guolao.life_palace.sun_palace_basis",
+        "guolao.life_palace.seasonal_anchor_policy",
+        "guolao.body_palace.mansion",
+        "guolao.body_palace.basis"
       ],
-      "purpose": "核对宫主度主归属与未验收依赖"
+      "purpose": "复核命宫/身宫起法依据、神煞来源定位与校勘档案。"
     },
     "dongwei": {
       "fields": [
-        "guolao.dongwei_daxian",
-        "guolao.life_palace"
+        "guolao.dongwei_daxian.periods",
+        "guolao.timing.dongwei_daxian.periods"
       ],
-      "purpose": "展开106年洞微大限起限童限与十二宫限段明细"
+      "purpose": "展开 106 年洞微大限起限童限与十二宫限段明细。"
     },
-    "patterns": {
+    "palaces_and_mansions": {
       "fields": [
-        "guolao.bodies",
-        "guolao.moira_patterns",
-        "guolao.validation"
+        "guolao.palaces",
+        "guolao.planetary_mansions",
+        "guolao.mansion_boundaries",
+        "guolao.si_yu_sign_index",
+        "guolao.god_sign_index"
       ],
-      "purpose": "核对政余格局的具名条件、参与星体和计算证据"
+      "purpose": "展开十二功能宫、二十八宿赤经宿界与四余/神煞宫位索引。"
     },
     "reference_chart": {
       "fields": [
-        "person_info",
-        "chart_profile",
-        "angles",
+        "planets",
         "houses",
-        "planets"
+        "angles",
+        "chart_profile"
       ],
-      "purpose": "展开参考西方黄道宫位、四角与行星坐标（非果老功能宫）"
+      "purpose": "展开参考西方黄道宫位、四角与行星坐标（非果老功能宫）。"
     },
-    "timing": {
+    "timing_details": {
       "fields": [
-        "guolao.timing",
-        "guolao.life_palace",
-        "guolao.palaces",
-        "guolao.validation"
+        "guolao.timing.transit_bodies",
+        "guolao.timing.mansion_boundaries",
+        "guolao.timing.profile",
+        "guolao.timing.small_limit.source_id",
+        "guolao.timing.small_limit.locator",
+        "guolao.timing.small_limit.method",
+        "guolao.timing.small_limit.year_boundary_basis"
       ],
-      "purpose": "显式analysis_datetime的小限逆数及当时十一曜研究位置；未给目标则not_requested，不据此生成完整流年或现实事件概率"
+      "purpose": "展开流年行运星体、宿界与小限规则出处。"
     }
   },
   "first_view": {
@@ -125,134 +147,92 @@
     "additionalProperties": false,
     "properties": {
       "analysis_datetime": {
-        "anyOf": [
-          {
-            "format": "date-time",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "可选带时区流年推运时刻（计算小限、洞微大限当前限及行运星象）",
-        "title": "Analysis Datetime"
+        "format": "date-time",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_day": {
         "description": "公历出生日",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "出生小时（0-23）",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 39.9042,
         "description": "出生地纬度",
-        "title": "Birth Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 116.4074,
         "description": "出生地经度",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "出生分钟（0-59）",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "公历出生月",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "出生地名称（可辅助解析时区）",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
         "default": 0,
         "description": "出生秒（0-60）",
         "maximum": 60,
         "minimum": 0,
-        "title": "Birth Second",
         "type": "integer"
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "IANA 时区或 UTC 偏移",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "公历出生年",
         "maximum": 2399,
         "minimum": 1800,
-        "title": "Birth Year",
         "type": "integer"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "参考天文宫位制",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string",
+          "null"
+        ]
       },
       "life_degree_method": {
         "default": "sun_degree_in_palace",
@@ -261,7 +241,6 @@
           "sun_degree_in_palace",
           "ascendant"
         ],
-        "title": "Life Degree Method",
         "type": "string"
       },
       "mansion_frame": {
@@ -273,61 +252,57 @@
           "shoushi_ecliptic",
           "shoushi_equatorial"
         ],
-        "title": "Mansion Frame",
         "type": "string"
       },
       "month_basis": {
-        "anyOf": [
-          {
-            "enum": [
-              "jie_month",
-              "chinese_lunar_utc8"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "可选月限起算标准：jie_month 或 chinese_lunar_utc8",
-        "title": "Month Basis"
+        "enum": [
+          "jie_month",
+          "chinese_lunar_utc8",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "姓名或备注标签，不参与计算",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": true,
         "description": "是否标记使用真太阳时",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
+      "window_end": {
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 120 years.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "window_start": {
+        "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "zodiac_type": {
-        "anyOf": [
-          {
-            "enum": [
-              "Tropic",
-              "Sidereal"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "黄道体制",
-        "title": "Zodiac Type"
+        "enum": [
+          "Tropic",
+          "Sidereal",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
@@ -336,8 +311,10 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "GuolaoChartRequest",
-    "type": "object"
+    "type": "object",
+    "x-window-policy": {
+      "max_span_years": 120
+    }
   },
   "tool": "guolao_chart"
 }

@@ -19,7 +19,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 
 ## 统一响应结构
 
-8 个工具共用同一顶层结构（`FengshuiOutput`），默认响应保持核心字段精简（`default_omit` 省略次级明细并记入 `run_metadata.omitted_fields`），需要完整宫位、调整建议或元素关系明细时传入 `include=["*"]`（或指定路径）：
+8 个工具共用同一顶层结构（`FengshuiOutput`），默认响应保持核心字段精简（`default_omit`/`omit_views` 省略次级明细并记入 `run_metadata.omitted_views` / `omitted_fields`），需要完整宫位、调整建议或元素关系明细时传入 `include=["*"]`（或指定视图名/路径）：
 
 | 顶层字段 | 含义与读取约定 |
 | --- | --- |

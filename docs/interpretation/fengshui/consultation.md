@@ -8,7 +8,7 @@
 
 ## 1. 八个真实工具的输入与缺项处理
 
-按用户实际问题、指定方法与已确认资料选择工具，不预设固定主题的调用组合。八个工具均支持默认核心层（通过 `default_omit` 省略次级块并记入 `run_metadata.omitted_fields`）、`include`（按需追加路径或 `include=["*"]` 无损全量）与严格 `fields` 投影，各工具实时参数以当前连接的 Schema 为准。
+按用户实际问题、指定方法与已确认资料选择工具，不预设固定主题的调用组合。八个工具均支持默认核心层（通过 `default_omit`/`omit_views` 省略次级块并记入 `run_metadata.omitted_views` / `omitted_fields`）、`include`（按需追加视图名、路径或 `include=["*"]` 无损全量）与严格 `fields` 投影，各工具实时参数以当前连接的 Schema 为准。
 
 | 工具名称 | 核心输入与口径 | 必填与互斥规则 | 缺项与 `partial` 处理 |
 | --- | --- | --- | --- |
@@ -73,4 +73,4 @@
 
 ### 4.3 默认视图与按需展开
 
-按[输出控制与结果读取](../../agent-guide.md#输出控制与结果读取)，8 个工具的默认响应与 `include=["*"]` 保持严格同构：仅当声明了 `default_omit` 的路径存在时省略（如 `fengshui_assess` 默认省略 `conflicts`、`layout_analysis.adjustment_options`、`layout_analysis.element_relationships`，并将实际省略路径记入 `run_metadata.omitted_fields`）。需要展开被省略路径或获取完整数据时，可传 `include=["*"]` 或对应点号路径/`evidence_views` 名称（或用 `fields` 严格投影所需字段）。
+按[输出控制与结果读取](../../agent-guide.md#输出控制与结果读取)，8 个工具的默认响应与 `include=["*"]` 保持严格同构：仅当声明了 `default_omit`/`omit_views` 的路径存在时省略（如 `fengshui_assess` 默认省略 `conflicts`、`layout_analysis.adjustment_options`、`layout_analysis.element_relationships`，并将省略视图/路径记入 `run_metadata.omitted_views` / `omitted_fields`）。需要展开被省略路径或获取完整数据时，可传 `include=["*"]` 或对应视图名/点号路径（或用 `fields` 严格投影所需字段）。

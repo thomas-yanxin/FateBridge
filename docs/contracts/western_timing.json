@@ -6,98 +6,85 @@
   },
   "default_omit": [
     "natal_reference",
-    "returns.solar_return.calculation_basis",
     "returns.lunar_return",
-    "transits.current_transit.calculation_basis",
-    "transits.current_transit.transit_reference",
-    "transits.current_transit.location",
     "directions.given_year",
     "directions.secondary_progression",
     "directions.solar_arc",
     "directions.primary_directions",
     "directions.primary_direction_chart",
     "time_lords.zodiacal_releasing",
-    "time_lords.decennials"
+    "time_lords.decennials",
+    "returns.solar_return.calculation_basis",
+    "transits.current_transit.calculation_basis",
+    "transits.current_transit.transit_reference",
+    "transits.current_transit.location"
   ],
   "evidence_views": {
-    "annual": {
+    "calculation_basis": {
       "fields": [
-        "analysis_context",
-        "summary",
-        "time_lords.annual_profection",
-        "time_lords.firdaria.current_major",
-        "time_lords.firdaria.current_sub",
-        "directions.given_year.year_start",
-        "directions.given_year.year_end",
-        "returns.solar_return.return_datetime",
-        "returns.solar_return.return_datetime_utc",
-        "returns.solar_return.sun",
-        "returns.solar_return.moon",
-        "returns.solar_return.ascendant",
-        "returns.solar_return.medium_coeli",
-        "returns.solar_return.solver",
-        "returns.solar_return.calculation_basis.engine_backend",
-        "returns.solar_return.calculation_basis.ephemeris_model",
-        "returns.solar_return.calculation_basis.time_scale",
-        "returns.solar_return.calculation_basis.future_leap_seconds_assumed_unchanged"
+        "returns.solar_return.calculation_basis",
+        "transits.current_transit.calculation_basis",
+        "transits.current_transit.transit_reference",
+        "transits.current_transit.location"
       ],
-      "purpose": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线",
-      "when": "年度主题，按生日年起止读小限与太阳返照位置；不是全年逐日时间线"
+      "purpose": "展开太阳返照与行运历表求解明细及行运参考坐标。"
     },
     "career": {
       "fields": [
-        "analysis_context",
-        "summary",
-        "time_lords.firdaria.sect",
-        "time_lords.firdaria.current_major",
-        "time_lords.firdaria.current_sub",
-        "time_lords.annual_profection",
-        "directions.given_year.year_start",
-        "directions.given_year.year_end",
-        "returns.solar_return.return_datetime",
-        "returns.solar_return.return_datetime_utc",
-        "returns.solar_return.sun",
-        "returns.solar_return.moon",
-        "returns.solar_return.ascendant",
-        "returns.solar_return.medium_coeli",
-        "returns.solar_return.solver",
-        "returns.solar_return.calculation_basis.engine_backend",
-        "returns.solar_return.calculation_basis.ephemeris_model",
-        "returns.solar_return.calculation_basis.time_scale",
-        "returns.solar_return.calculation_basis.future_leap_seconds_assumed_unchanged",
-        "transits.current_transit.analysis_datetime",
-        "transits.current_transit.orb_limit",
-        "transits.current_transit.house_emphasis",
-        "transits.current_transit.hits",
-        "transits.current_transit.exact_hits"
+        "directions.solar_arc",
+        "directions.primary_directions",
+        "directions.given_year"
       ],
-      "purpose": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。",
-      "when": "事业问题同时涉及阶段和目标时段，首次保留主运/分运、生日年界及目标时刻行运命中；结合本命职业配置筛选相关hits，空值不补造，也不称全年逐日扫描。"
+      "purpose": "展开事业/重大节点核对常用的太阳弧、主限与指定年盘。"
     },
-    "short_term": {
+    "decennials": {
       "fields": [
-        "analysis_context",
-        "summary",
-        "transits.current_transit.analysis_datetime",
-        "transits.current_transit.orb_limit",
-        "transits.current_transit.house_emphasis",
-        "transits.current_transit.hits",
-        "transits.current_transit.exact_hits",
+        "time_lords.decennials"
+      ],
+      "purpose": "展开十年星限主星与子限。"
+    },
+    "given_year": {
+      "fields": [
+        "directions.given_year"
+      ],
+      "purpose": "展开指定年盘（Chart for Year）。"
+    },
+    "lunar_return": {
+      "fields": [
         "returns.lunar_return"
       ],
-      "purpose": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中",
-      "when": "指定短期或钟时，读实际行运命中与月返；空 hits 也是有效结果，不编造命中"
+      "purpose": "展开当月月亮返照盘与相位。"
     },
-    "stage": {
+    "natal_reference": {
       "fields": [
-        "analysis_context",
-        "summary",
-        "time_lords.firdaria.sect",
-        "time_lords.firdaria.current_major",
-        "time_lords.firdaria.current_sub"
+        "natal_reference"
       ],
-      "purpose": "人生阶段，读法达主运／分运及真实起止；窄查法达可直接用 firdaria",
-      "when": "人生阶段，读法达主运／分运及真实起止；窄查法达可直接用 firdaria"
+      "purpose": "对照本命参照盘与四轴/行星坐标。"
+    },
+    "primary_directions": {
+      "fields": [
+        "directions.primary_directions",
+        "directions.primary_direction_chart"
+      ],
+      "purpose": "展开主限法与主限法盘。"
+    },
+    "secondary_progression": {
+      "fields": [
+        "directions.secondary_progression"
+      ],
+      "purpose": "展开次限推进盘与相位。"
+    },
+    "solar_arc": {
+      "fields": [
+        "directions.solar_arc"
+      ],
+      "purpose": "展开太阳弧推进盘与相位。"
+    },
+    "zodiacal_releasing": {
+      "fields": [
+        "time_lords.zodiacal_releasing"
+      ],
+      "purpose": "展开黄道释放主星周期。"
     }
   },
   "first_view": {
@@ -129,196 +116,125 @@
     "description": "Request model for aggregate western predictive timing analysis.",
     "properties": {
       "analysis_day": {
-        "anyOf": [
-          {
-            "maximum": 31,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis day (1-31)",
-        "title": "Analysis Day"
+        "maximum": 31,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_hour": {
-        "anyOf": [
-          {
-            "maximum": 23,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis hour (0-23)",
-        "title": "Analysis Hour"
+        "maximum": 23,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_minute": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis minute (0-59)",
-        "title": "Analysis Minute"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_month": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis month (1-12)",
-        "title": "Analysis Month"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_year": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis year",
-        "title": "Analysis Year"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth latitude (optional when birth_place is given)",
-        "title": "Birth Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional when birth_place is given)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place (optional; when coordinates/timezone are omitted, resolved lazily via supported city catalog)",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "出生秒数（0-59，可选，用于跨工具参数对称）。",
-        "title": "Birth Second"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset). Optional: when omitted, FateBridge may resolve it from a supported birth_place. Western charts and timing reject an unresolved civil timezone; coordinates alone do not establish a zone. Supply UTC explicitly when that is the confirmed recorded basis. Place inference does not certify historical clock accuracy.",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的出生民用UTC偏移（±HH:MM或±HH:MM:SS，可选，用于跨工具参数对称）。",
-        "title": "Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year, e.g., 1990",
         "maximum": 9999,
         "minimum": 1,
-        "title": "Birth Year",
         "type": "integer"
       },
       "firdaria_night_order": {
@@ -328,7 +244,6 @@
           "nodes_at_end",
           "nodes_after_mars"
         ],
-        "title": "Firdaria Night Order",
         "type": "string"
       },
       "firdaria_year_basis": {
@@ -338,21 +253,15 @@
           "fixed_365_2425",
           "calendar_anniversary"
         ],
-        "title": "Firdaria Year Basis",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "high_latitude_fallback": {
         "default": "error",
@@ -362,62 +271,42 @@
           "porphyry",
           "whole_sign"
         ],
-        "title": "High Latitude Fallback",
         "type": "string"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "P",
         "description": "House system, any convention: SE letter ('P'=Placidus, 'R'=Regiomontanus, 'W'=whole sign, 'D'=equal_mc), key ('placidus', 'equal_mc'), or integer code 0..8 (3=Placidus, 8=equal_mc). Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "include_full_timelines": {
         "default": false,
         "description": "Whether to include full multi-decade timelines; default False returns active states and bounded nearby windows.",
-        "title": "Include Full Timelines",
         "type": "boolean"
       },
       "max_hits": {
-        "anyOf": [
-          {
-            "maximum": 200,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
-        "title": "Max Hits"
+        "maximum": 200,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Name (optional)",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "orb_limit": {
         "default": 1.5,
         "description": "Maximum aspect orb in degrees (0..15, default 1.5).",
         "maximum": 15.0,
         "minimum": 0.0,
-        "title": "Orb Limit",
         "type": "number"
       },
       "pd_aspects": {
@@ -425,7 +314,6 @@
         "items": {
           "type": "integer"
         },
-        "title": "Pd Aspects",
         "type": "array"
       },
       "pd_direction_mode": {
@@ -435,7 +323,6 @@
           "zodiacal",
           "mundane"
         ],
-        "title": "Pd Direction Mode",
         "type": "string"
       },
       "pd_max_age_years": {
@@ -443,7 +330,6 @@
         "description": "Upper age bound (years) for primary directions timeline.",
         "exclusiveMinimum": 0.0,
         "maximum": 150.0,
-        "title": "Pd Max Age Years",
         "type": "number"
       },
       "pd_method": {
@@ -458,7 +344,6 @@
           "astroapp_alchabitius",
           "fatebridge_mundane_semiarc"
         ],
-        "title": "Pd Method",
         "type": "string"
       },
       "pd_nearby_years": {
@@ -466,7 +351,6 @@
         "description": "Year radius around current age when include_full_timelines is false.",
         "exclusiveMinimum": 0.0,
         "maximum": 100.0,
-        "title": "Pd Nearby Years",
         "type": "number"
       },
       "pd_time_key": {
@@ -479,7 +363,6 @@
           "Solar_Arc",
           "Van_Dam"
         ],
-        "title": "Pd Time Key",
         "type": "string"
       },
       "pd_timeline_limit": {
@@ -487,7 +370,6 @@
         "description": "Maximum nearby timeline entries when include_full_timelines is false.",
         "maximum": 500,
         "minimum": 1,
-        "title": "Pd Timeline Limit",
         "type": "integer"
       },
       "pd_type": {
@@ -495,7 +377,6 @@
         "description": "Primary direction mode: 0 for direct, 1 for converse",
         "maximum": 1,
         "minimum": 0,
-        "title": "Pd Type",
         "type": "integer"
       },
       "pd_window_size": {
@@ -503,114 +384,83 @@
         "description": "Maximum events in primary directions current/exact windows.",
         "maximum": 50,
         "minimum": 1,
-        "title": "Pd Window Size",
         "type": "integer"
       },
       "return_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Return chart latitude",
-        "title": "Return Latitude"
+        "description": "Return/relocation chart latitude",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "return_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Return chart longitude",
-        "title": "Return Longitude"
+        "description": "Return/relocation chart longitude",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "return_place": {
+        "description": "返照/重定位地点名称（支持离线地名库自动补全 return_longitude / return_latitude / return_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "return_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Return chart timezone (IANA name or UTC offset)",
-        "title": "Return Timezone"
+        "description": "Return/relocation chart timezone (IANA name or UTC offset)",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "show_pd_bounds": {
         "default": true,
         "description": "Whether to expose the bounds overlay preference for the primary direction chart",
-        "title": "Show Pd Bounds",
         "type": "boolean"
       },
       "techniques": {
-        "anyOf": [
-          {
-            "items": {
-              "enum": [
-                "firdaria",
-                "profection",
-                "solar_return",
-                "lunar_return",
-                "transit",
-                "given_year",
-                "secondary_progression",
-                "solar_arc",
-                "primary_directions",
-                "primary_direction_chart",
-                "decennials",
-                "zodiacal_releasing"
-              ],
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Optional subset of western timing techniques to compute; when omitted, computes all techniques.",
-        "title": "Techniques"
+        "description": "Optional subset of western timing techniques to compute; when omitted, computes all techniques. When 'transit' is included (or techniques is omitted), time window span is capped at 366 days.",
+        "items": {
+          "enum": [
+            "firdaria",
+            "profection",
+            "solar_return",
+            "lunar_return",
+            "transit",
+            "given_year",
+            "secondary_progression",
+            "solar_arc",
+            "primary_directions",
+            "primary_direction_chart",
+            "decennials",
+            "zodiacal_releasing"
+          ],
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "window_end": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window End"
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 20 years; default single-bound span: 366 days.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "window_start": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window Start"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "zodiac_type": {
         "default": "Tropic",
@@ -619,7 +469,6 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
@@ -629,8 +478,11 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "WesternTimingRequest",
-    "type": "object"
+    "type": "object",
+    "x-window-policy": {
+      "default_span_days": 366,
+      "max_span_years": 20
+    }
   },
   "tool": "western_timing"
 }

@@ -1,15 +1,15 @@
 {
   "default_omit": [
-    "calendar_context",
-    "descriptions",
-    "current_hexagram.classical",
-    "changed_hexagram.classical",
     "liuyao_evidence.lines",
     "liuyao_evidence.fanfu",
     "liuyao_evidence.hidden_spirits",
     "liuyao_evidence.three_harmony",
-    "liuyao_evidence.month_model_comparison",
-    "liuyao_evidence.timing_candidates"
+    "liuyao_evidence.timing_candidates",
+    "descriptions",
+    "calendar_context",
+    "current_hexagram.classical",
+    "changed_hexagram.classical",
+    "liuyao_evidence.month_model_comparison"
   ],
   "evidence_views": {
     "classical_and_calendar": {
@@ -17,68 +17,30 @@
         "descriptions",
         "calendar_context",
         "current_hexagram.classical",
-        "changed_hexagram.classical",
-        "summary"
+        "changed_hexagram.classical"
       ],
       "purpose": "查看本变卦《周易》卦辞、象曰、完整经典卦象及起卦历法上下文。"
     },
-    "focus_and_timing": {
+    "lines": {
       "fields": [
-        "analysis_context",
-        "nongli",
-        "moving_lines",
-        "hexagram_info",
-        "liuyao_evidence.focus",
         "liuyao_evidence.lines",
-        "liuyao_evidence.moving_focus_guidance",
-        "liuyao_evidence.timing_candidates",
-        "summary"
+        "liuyao_evidence.fanfu",
+        "liuyao_evidence.hidden_spirits",
+        "liuyao_evidence.three_harmony"
       ],
-      "purpose": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证",
-      "when": "已指定 focus_line/focus_kinship/focus_kind 及可选 timing_days 时，核对用神取用、生克角色（roles）、动静焦点引导与日级条件窗口；日级条件窗口不是事件发生保证"
-    },
-    "line_reading": {
-      "fields": [
-        "analysis_context",
-        "nongli",
-        "current_hexagram",
-        "changed_hexagram",
-        "moving_lines",
-        "lines",
-        "hexagram_info",
-        "liuyao_evidence",
-        "summary"
-      ],
-      "purpose": "读取逐爻纳支、世应、六亲六神与 zengshan_structural_v2 结构证据；focus_line/focus_kinship 为明确取用前提，日级候选不等于事件应期",
-      "when": "读取逐爻纳支、世应、六亲六神与 zengshan_structural_v2 结构证据；focus_line/focus_kinship 为明确取用前提，日级候选不等于事件应期"
+      "purpose": "展开六爻逐爻证据、反吟伏吟、伏神与三合局详情。"
     },
     "month_model_comparison": {
       "fields": [
-        "calendar_context",
-        "liuyao_evidence.month_model_comparison",
-        "summary"
+        "liuyao_evidence.month_model_comparison"
       ],
-      "purpose": "查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。",
-      "when": "仅在起卦日临近节气月界、存在月建口径比较时"
+      "purpose": "查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。"
     },
-    "structural_relations": {
+    "timing_candidates": {
       "fields": [
-        "analysis_context",
-        "nongli",
-        "lines",
-        "hexagram_info.gua_shen",
-        "patterns",
-        "pattern_flags",
-        "liuyao_evidence.lines",
-        "liuyao_evidence.hidden_spirits",
-        "liuyao_evidence.hidden_policy",
-        "liuyao_evidence.three_harmony",
-        "liuyao_evidence.fanfu",
-        "liuyao_evidence.shensha",
-        "summary"
+        "liuyao_evidence.timing_candidates"
       ],
-      "purpose": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖",
-      "when": "细查伏神、三合局、反吟伏吟与六冲六合格局及神煞时使用；伏神按本卦缺失六亲取本宫纯卦同位，不因变爻掩盖"
+      "purpose": "展开应期日级候选时间窗口。"
     }
   },
   "first_view": {
@@ -103,47 +65,32 @@
           "change": {
             "default": false,
             "description": "Whether the line is moving",
-            "title": "Change",
             "type": "boolean"
           },
           "god": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional six-god label",
-            "title": "God"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional line label",
-            "title": "Name"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "value": {
             "description": "0 for yin, 1 for yang",
             "maximum": 1,
             "minimum": 0,
-            "title": "Value",
             "type": "integer"
           }
         },
         "required": [
           "value"
         ],
-        "title": "SixYaoLineRequest",
         "type": "object"
       }
     },
@@ -151,128 +98,86 @@
     "description": "Request model for sixyao.",
     "properties": {
       "changed_code": {
-        "anyOf": [
-          {
-            "pattern": "^[01]{6}$",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Changed hexagram code, initial line first",
-        "title": "Changed Code"
+        "pattern": "^[01]{6}$",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "coins": {
-        "anyOf": [
-          {
-            "items": {
-              "maximum": 9,
-              "minimum": 6,
-              "type": "integer"
-            },
-            "maxItems": 6,
-            "minItems": 6,
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "摇钱起卦六掷之和（初爻→上爻），每掷为三枚铜钱之和 6/7/8/9（字面=2、背面=3）。提供则按真实摇出的铜钱结果装卦。",
-        "title": "Coins"
+        "items": {
+          "maximum": 9,
+          "minimum": 6,
+          "type": "integer"
+        },
+        "maxItems": 6,
+        "minItems": 6,
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "date": {
         "description": "Date string, e.g. 2028-04-06",
-        "title": "Date",
         "type": "string"
       },
       "focus_kind": {
-        "anyOf": [
-          {
-            "enum": [
-              "visible",
-              "changed",
-              "hidden",
-              "month",
-              "day"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "明确取本爻visible、实际变爻changed、已列伏神hidden、月建month或日辰day；日月不带爻位，未指定时保留本变候选",
-        "title": "Focus Kind"
+        "enum": [
+          "visible",
+          "changed",
+          "hidden",
+          "month",
+          "day",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "focus_kinship": {
-        "anyOf": [
-          {
-            "enum": [
-              "parent",
-              "sibling",
-              "offspring",
-              "wealth",
-              "official_ghost"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "明确选用的六亲；多现保留候选，与focus_line并用时须一致",
-        "title": "Focus Kinship"
+        "enum": [
+          "parent",
+          "sibling",
+          "offspring",
+          "wealth",
+          "official_ghost",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "focus_line": {
-        "anyOf": [
-          {
-            "maximum": 6,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "调用方明确选定的用神爻位，初爻为1；默认取本爻，focus_kind可选变爻或已列伏神",
-        "title": "Focus Line"
+        "maximum": 6,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "gua_code": {
-        "anyOf": [
-          {
-            "pattern": "^[01]{6}$",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Current hexagram code, initial line first",
-        "title": "Gua Code"
+        "pattern": "^[01]{6}$",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "latitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "31n13",
         "description": "Latitude text or decimal",
-        "title": "Latitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "lines": {
         "description": "Optional six lines, initial line first",
@@ -280,24 +185,16 @@
           "$ref": "#/$defs/SixYaoLineRequest"
         },
         "maxItems": 6,
-        "title": "Lines",
         "type": "array"
       },
       "longitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "121e28",
         "description": "Longitude text or decimal",
-        "title": "Longitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "method": {
         "default": "auto",
@@ -307,72 +204,46 @@
           "coin",
           "time"
         ],
-        "title": "Method",
         "type": "string"
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "question": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Question or topic",
-        "title": "Question"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "seed": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "随机摇钱起卦的随机种子（method=coin 且未提供 coins 时），用于复现同一卦。",
-        "title": "Seed"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "time": {
         "description": "Time string, e.g. 09:33:00",
-        "title": "Time",
         "type": "string"
       },
       "timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "+08:00",
         "description": "Timezone spec",
-        "title": "Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "timing_days": {
         "default": 0,
         "description": "按已明确的用爻列未来0至60个干支日的条件候选；0不展开，不是事件发生保证",
         "maximum": 60,
         "minimum": 0,
-        "title": "Timing Days",
         "type": "integer"
       }
     },
@@ -380,7 +251,6 @@
       "date",
       "time"
     ],
-    "title": "SixYaoRequest",
     "type": "object"
   },
   "tool": "liuyao"

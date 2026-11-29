@@ -11,90 +11,39 @@
     "ut1_source": "ut1_source默认swiss_delta_t；显式iers_c04使用固定IERS20 C04最终每日合成值，仅覆盖1962-01-01 00:00至2026-09-19 00:00 UTC，需要UT1的时刻超范围拒绝；地心TT黄经事件试算不需要UT1。连续TT上先去除62项zonal模型，对UT1-TAI作四点Lagrange插值，再恢复zonal并加入声明的日内模型；不要重复叠加回执中的zonal项。"
   },
   "default_omit": [
-    "calendar_conversion",
-    "clock_conversion",
-    "election.calculation_basis.physical_ephemeris_source",
     "election.planets",
     "election.moon.motion_basis",
-    "election.marriage_significators"
+    "election.marriage_significators",
+    "calendar_conversion",
+    "clock_conversion",
+    "election.calculation_basis.physical_ephemeris_source"
   ],
   "evidence_views": {
-    "calculation_conditions": {
+    "clock_and_basis": {
       "fields": [
-        "analysis_context",
-        "election.calculation_basis",
-        "election.planets",
-        "election.axes",
-        "election.marriage_significators",
-        "election.moon",
-        "election.ascendant",
-        "election.factors",
-        "election.unresolved_factors"
-      ],
-      "purpose": "依据明确选定的传统口径解读，并保留未决条件。",
-      "when": "逐项比较候选时刻的行星、月亮条件、实际角点与未决因素。"
-    },
-    "calendar_input": {
-      "fields": [
-        "analysis_context",
-        "calendar_conversion",
-        "clock_conversion.hour_origin_conversion",
-        "election.calculation_basis.calendar",
-        "election.calculation_basis.time_scale",
-        "election.calculation_basis.julian_day_tt",
-        "election.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "核对显式儒略历／延伸格里历日期、转换后的本地钟时与实际TT/UT1；不推断地区改历、旧式年份或历史钟时，不把日期换算当原图复现。"
-    },
-    "clock_input": {
-      "fields": [
-        "analysis_context",
         "calendar_conversion",
         "clock_conversion",
-        "election.calculation_basis.time_scale",
-        "election.calculation_basis.julian_day_tt",
-        "election.calculation_basis.julian_day_ut1"
+        "election.calculation_basis.physical_ephemeris_source"
       ],
-      "purpose": "核对已确认的整秒钟面、民用／地方平太阳／地心视太阳时、历法与正午进位及同一物理TT/UT1；省略秒沿用0不代表记录精度，不拟合未知原书钟时。"
-    },
-    "hour_origin": {
-      "fields": [
-        "analysis_context",
-        "calendar_conversion",
-        "clock_conversion.input_hour_origin",
-        "clock_conversion.hour_origin_conversion",
-        "clock_conversion.input_wall_datetime",
-        "clock_conversion.converted_utc",
-        "election.calculation_basis.julian_day_tt",
-        "election.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "核对已确认的午夜／正午起算小时标签：原历法日期、原小时与进位后的标准钟面分别读取，再看实际TT／UT1；不推断原图口径，不当作时区修正或实际持续时长。"
+      "purpose": "复核候选时刻钟时换算与物理星历源依据。"
     },
     "lunar_motion": {
       "fields": [
-        "election.moon.motion_basis",
-        "summary"
+        "election.moon.motion_basis"
       ],
-      "purpose": "查看择日盘月亮出宫前实测接触轨迹"
+      "purpose": "查看择日盘月亮出宫前实测接触轨迹。"
     },
-    "physical_epoch": {
-      "description": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。",
+    "marriage_significators": {
       "fields": [
-        "analysis_context",
-        "clock_conversion",
-        "election.calculation_basis.julian_day_tt",
-        "election.calculation_basis.julian_day_ut1"
+        "election.marriage_significators"
       ],
-      "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
+      "purpose": "展开婚嫁择日专项主星评估明细。"
     },
-    "ut1_input": {
+    "planets": {
       "fields": [
-        "analysis_context",
-        "clock_conversion",
-        "election.calculation_basis.julian_day_tt",
-        "election.calculation_basis.julian_day_ut1"
+        "election.planets"
       ],
-      "purpose": "核对明确选择的模型或IERS20 C04 UT1来源、固定覆盖期、源文件名称与版本、插值区间与未应用修正；盘面与地平计算仍要求覆盖内UT1；地心TT黄经事件不外推UT1即可跨边界搜索，未取得瞬时观测误差。"
+      "purpose": "展开择日候选盘全部星体坐标明细。"
     }
   },
   "first_view": {
@@ -122,7 +71,6 @@
           "proleptic_gregorian",
           "julian"
         ],
-        "title": "Candidate Calendar",
         "type": "string"
       },
       "candidate_clock_basis": {
@@ -133,21 +81,18 @@
           "local_mean_solar",
           "local_apparent_solar"
         ],
-        "title": "Candidate Clock Basis",
         "type": "string"
       },
       "candidate_day": {
         "description": "Day of the candidate moment (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Candidate Day",
         "type": "integer"
       },
       "candidate_hour": {
         "description": "Hour of the candidate moment (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Candidate Hour",
         "type": "integer"
       },
       "candidate_hour_origin": {
@@ -157,7 +102,6 @@
           "midnight",
           "noon"
         ],
-        "title": "Candidate Hour Origin",
         "type": "string"
       },
       "candidate_minute": {
@@ -165,14 +109,12 @@
         "description": "Minute of the candidate moment",
         "maximum": 59,
         "minimum": 0,
-        "title": "Candidate Minute",
         "type": "integer"
       },
       "candidate_month": {
         "description": "Month of the candidate moment (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Candidate Month",
         "type": "integer"
       },
       "candidate_second": {
@@ -180,118 +122,75 @@
         "description": "Confirmed whole second of the candidate clock label (0-59); omitted defaults to0. Fractional seconds and second60 are unsupported. Input resolution does not certify the original record's accuracy.",
         "maximum": 59,
         "minimum": 0,
-        "title": "Candidate Second",
         "type": "integer"
       },
       "candidate_year": {
         "description": "Year of the candidate moment being evaluated",
-        "title": "Candidate Year",
         "type": "integer"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "R",
         "description": "House system, any convention (SE letter / key / integer code 0..8); Regiomontanus (R, code 2) is traditional for horary and elections. Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Latitude where the chart is cast (optional when place is given)",
-        "title": "Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Longitude where the chart is cast (optional when place is given)",
-        "title": "Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "max_candidate_windows": {
-        "anyOf": [
-          {
-            "maximum": 169,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 5,
         "description": "Maximum candidate windows returned when search_window_hours > 0 (default 5; null returns all scanned windows).",
-        "title": "Max Candidate Windows"
+        "maximum": 169,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional chart name",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "起盘地点名称（支持离线地名库自动补全 longitude / latitude 及民用时钟下的 timezone_name）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "search_window_hours": {
         "default": 0,
         "description": "Optional candidate window scanner duration (hours, 0..168). When > 0, scans forward in steps of max(1, search_window_hours // 24) hours from candidate datetime (0..search_window_hours inclusive) for top non-VOC, benefic-supported windows.",
         "maximum": 168,
         "minimum": 0,
-        "title": "Search Window Hours",
         "type": "integer"
       },
       "timezone_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Civil timezone (IANA or UTC offset). Omitted/null with civil preserves legacy +08:00; supply the known zone explicitly. Solar clock bases must omit/null this field to prevent double correction.",
-        "title": "Timezone Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "topic_id": {
         "default": "marriage",
@@ -308,7 +207,6 @@
           "job_hunt",
           "general"
         ],
-        "title": "Topic Id",
         "type": "string"
       },
       "ut1_source": {
@@ -318,7 +216,6 @@
           "swiss_delta_t",
           "iers_c04"
         ],
-        "title": "Ut1 Source",
         "type": "string"
       },
       "zodiac_type": {
@@ -328,7 +225,6 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
@@ -338,7 +234,6 @@
       "candidate_day",
       "candidate_hour"
     ],
-    "title": "AstroElectionRequest",
     "type": "object"
   },
   "tool": "evaluate_election_time"

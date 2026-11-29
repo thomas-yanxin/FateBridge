@@ -10,15 +10,7 @@
       "fields": [
         "rule_catalogue.named_patterns"
       ],
-      "purpose": "按图号读取选定格表条文、条件角色、采用口径与明刊书影和转录身份。"
-    },
-    "sihua_source": {
-      "fields": [
-        "rule_catalogue.ruleset",
-        "rule_catalogue.sihua_by_year_stem",
-        "focused_rules"
-      ],
-      "purpose": "核对实际四化表身份、原页比较与是否显式应用；运限的各层实际四化另读同run scopes，运限复用未获原典认证。"
+      "purpose": "展开紫微古典格局完整规则目录。"
     }
   },
   "first_view": {
@@ -36,7 +28,6 @@
           "earth",
           "human"
         ],
-        "title": "Astro Type",
         "type": "string"
       },
       "brightness_source": {
@@ -51,7 +42,6 @@
           "ziwei_doushu_zz",
           "ziwei_doushu_xd2"
         ],
-        "title": "Brightness Source",
         "type": "string"
       },
       "day_divide": {
@@ -61,7 +51,6 @@
           "current",
           "forward"
         ],
-        "title": "Day Divide",
         "type": "string"
       },
       "rule_profile": {
@@ -71,7 +60,6 @@
           "iztro_2_5_8",
           "quanshu_v2_excerpt"
         ],
-        "title": "Rule Profile",
         "type": "string"
       },
       "school": {
@@ -83,7 +71,6 @@
           "quanshu",
           "feixing"
         ],
-        "title": "School",
         "type": "string"
       },
       "sihua_source": {
@@ -97,7 +84,6 @@
           "feixing_liang",
           "qintian"
         ],
-        "title": "Sihua Source",
         "type": "string"
       },
       "year_divide": {
@@ -107,24 +93,16 @@
           "normal",
           "exact"
         ],
-        "title": "Year Divide",
         "type": "string"
       },
       "year_stem": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional heavenly stem filter (甲..癸 or jia..gui), e.g. 甲 or jia",
-        "title": "Year Stem"
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
-    "title": "ZiweiRulesRequest",
     "type": "object"
   },
   "tool": "ziwei_rules"

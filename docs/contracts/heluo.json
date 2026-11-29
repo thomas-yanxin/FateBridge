@@ -20,163 +20,62 @@
   "default_omit": [
     "dayun",
     "heluo_timing.annual_rows",
-    "numerology_evidence.birth_clock",
-    "numerology_evidence.pillar_links",
-    "solar_term.boundary_context",
-    "jiehou_evidence",
-    "judge.month_affinity",
     "judge.najia",
     "judge.line_conditions",
+    "judge.month_affinity",
     "judge.nayin_fortune",
     "judge.de_ti",
     "judge.qi_phases",
     "judge.seasonal_numbers",
     "judge.body_structure",
     "judge.de_sheng",
-    "judge.de_time"
+    "judge.de_time",
+    "numerology_evidence.birth_clock",
+    "numerology_evidence.pillar_links",
+    "solar_term.boundary_context",
+    "jiehou_evidence"
   ],
   "evidence_views": {
     "annual_timeline": {
       "fields": [
-        "heluo_timing.annual_rows",
-        "summary"
+        "heluo_timing.annual_rows"
       ],
       "purpose": "查看逐年流年卦序（支持 window_start / window_end 区间过滤）。"
     },
-    "birth_clock": {
-      "fields": [
-        "analysis_context",
-        "four_pillars",
-        "numerology_evidence.birth_clock"
-      ],
-      "purpose": "核对实际民用／太阳钟面、经度来源及是否使用，不补默认出生地点。"
-    },
     "body_relations": {
       "fields": [
-        "four_pillars",
-        "judge.de_ti"
+        "judge.month_affinity",
+        "judge.nayin_fortune",
+        "judge.de_ti",
+        "judge.qi_phases",
+        "judge.seasonal_numbers",
+        "judge.body_structure",
+        "judge.de_sheng",
+        "judge.de_time"
       ],
-      "purpose": "核对年纳音、实际上下及互体的有向五行关系、无元气前提；完整得体仍未决。"
+      "purpose": "展开卦属月、纳音、得体得生得时与气数节候评判明细。"
     },
-    "body_structure": {
+    "calendar_basis": {
       "fields": [
-        "chart.xian",
-        "chart.hou",
-        "judge.body_structure"
+        "numerology_evidence.birth_clock",
+        "numerology_evidence.pillar_links",
+        "solar_term.boundary_context",
+        "jiehou_evidence"
       ],
-      "purpose": "核对渐卦原例的混合爻数结构、原爻位映射及逐阶段推演来源，避免把八条结构误当八个互体。"
-    },
-    "clock_basis": {
-      "description": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。",
-      "fields": [
-        "heluo_timing.year_context"
-      ],
-      "purpose": "岁运年上下文（heluo_timing.year_context的cycle_year/birth_ganzhi/expected_ganzhi/matches/basis）；计数可核对，物理钟面与日期桥接仍未完成。"
-    },
-    "jiehou": {
-      "description": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。",
-      "fields": [
-        "jiehou_evidence",
-        "solar_term"
-      ],
-      "purpose": "已算节气标签的四正节卦、原候卦组和未解决的六日重建差异，不自动选实际候卦或化工。"
-    },
-    "line_conditions": {
-      "fields": [
-        "chart.xian",
-        "chart.hou",
-        "judge.line_conditions",
-        "judge.yuan_tang"
-      ],
-      "purpose": "按实际先后天元堂核二五位、众宗及主本阴元堂阳应爻有援式，保留同阶段应位和阴阳事实；不把通用相应、偶数爻位或未中原句合成十体总评。"
-    },
-    "month_affinity": {
-      "fields": [
-        "judge.de_time",
-        "judge.month_affinity"
-      ],
-      "purpose": "区分卦属本月与原文另述跨月窗口，核对原页、边界月和完整判断尚未完成的范围。"
+      "purpose": "复核出生钟时、起月起时链路与节候边界证据。"
     },
     "najia": {
       "fields": [
-        "four_pillars.year",
-        "judge.de_sheng",
-        "judge.najia"
+        "judge.najia",
+        "judge.line_conditions"
       ],
-      "purpose": "逐阶段核对年命正纳与借用的实际位置（pos/trigram/direct/borrowed）、命中爻位及年干支是否得生；其余未核卦条与完整得势仍未决。"
-    },
-    "natal": {
-      "fields": [
-        "analysis_context",
-        "four_pillars",
-        "chart",
-        "solar_term",
-        "judge",
-        "numerology_evidence"
-      ],
-      "purpose": "先后天卦、元堂、实际条文及计算和原典限制。"
-    },
-    "number_conditions": {
-      "fields": [
-        "chart.tian",
-        "chart.di",
-        "judge.seasonal_numbers"
-      ],
-      "purpose": "核对原典十一数式、六个时令窗口及重叠；绝对数段与时令条件分开读取，不据此裁定综合葉否。"
+      "purpose": "展开河洛纳甲配干支与逐爻条件明细。"
     },
     "periods": {
       "fields": [
-        "chart",
-        "dayun",
-        "heluo_timing.ruleset_id",
-        "heluo_timing.selected_annual",
-        "heluo_timing.selected_month",
-        "heluo_timing.selected_day",
-        "heluo_timing.selected_texts",
-        "numerology_evidence"
+        "dayun"
       ],
-      "purpose": "指定年标签后的实际岁运卦爻与条文，保留日期桥接未决项；全量卦序仅在明确需要时展开。"
-    },
-    "pillar_links": {
-      "fields": [
-        "four_pillars",
-        "numerology_evidence.pillar_links",
-        "numerology_evidence.birth_clock"
-      ],
-      "purpose": "核对实际四柱的起月起时原句、基准干与顺行支序；保留历法边界验收范围。"
-    },
-    "qi_phases": {
-      "description": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。",
-      "fields": [
-        "chart.xian",
-        "chart.hou",
-        "judge.qi_phases",
-        "solar_term"
-      ],
-      "purpose": "按先后天与实际卦体读取正反元气、化工及得失，保留重叠与未决条件。"
-    },
-    "selected_texts": {
-      "fields": [
-        "analysis_context",
-        "numerology_evidence.birth_clock",
-        "chart.xian",
-        "chart.hou",
-        "numerology_evidence.selected_texts"
-      ],
-      "purpose": "读取本次实际先后天元堂的底本注文、条件段落、异文与独立来源状态；不自动裁定葉否。 同时保留本次归一输入与实际计算钟面，供核验所用资料。 卷三诗诀另列底本、爻组与首数；象曰不借诗诀认证，多首诗按原次序全列。"
-    },
-    "yuantang": {
-      "fields": [
-        "four_pillars",
-        "chart.gender",
-        "chart.xian",
-        "chart.hou",
-        "chart.yang_ling",
-        "chart.yang_ling_basis",
-        "chart.yuantang_derivation",
-        "judge.yuan_tang"
-      ],
-      "purpose": "核对实际元堂配时、阴阳令来源、两半年的敏感性及后天换卦；反事实不是两个出生盘。"
+      "purpose": "展开河洛先后天大限全量序列。"
     }
   },
   "first_view": {
@@ -194,87 +93,51 @@
     "description": "Request model for heluo (河洛理数).",
     "properties": {
       "analysis_year": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "可选：选择干支年对应的公历年标签，如2028；不是公历整年或精确年界区间，不填时不自动选当前年",
-        "title": "Analysis Year"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional confirmed birth UTC offset ±HH:MM[:SS]. With an IANA zone, verifies or selects the occurrence of a repeated birth clock while retaining regional rules for later boundaries. Never infer an unknown offset; cannot make a nonexistent local time valid or replace birth-record precision.",
-        "title": "Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "date": {
         "description": "Birth date YYYY-MM-DD in the proleptic Gregorian calendar, including before 1582; no automatic Julian/Gregorian cutover or historical lunar/era conversion. Historical source dates require a separately evidenced conversion.",
-        "title": "Date",
         "type": "string"
       },
       "day_index": {
-        "anyOf": [
-          {
-            "maximum": 30,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "原典三十日定式序号1..30，须传month_index；不是公历或农历生日，不提供精确应期",
-        "title": "Day Index"
+        "maximum": 30,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "gender": {
         "description": "性别 男/女 — 影响起命排运与男女条文。接受 男/女、male/female 等写法；必须明确提供，不默认性别。",
-        "title": "Gender",
         "type": "string"
       },
       "latitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Latitude text or decimal (optional)",
-        "title": "Latitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "longitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Longitude text or decimal; required when true solar time is on",
-        "title": "Longitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "month_assignment_method": {
         "default": "intro_preferred_v1",
@@ -283,86 +146,54 @@
           "intro_preferred_v1",
           "volume_one_table_v1"
         ],
-        "title": "Month Assignment Method",
         "type": "string"
       },
       "month_index": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "原典月卦序号1..12，须传analysis_year；不是公历月份，未确定实际日期映射",
-        "title": "Month Index"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "time": {
         "description": "Known birth local time HH:MM[:SS[.ffffff]], up to six fractional digits; required, blank is not midnight; timezone goes in timezone. Supplied components are retained separately from zero calculation defaults. Textual digits do not certify birth-record precision or imply an uncertainty interval.",
-        "title": "Time",
         "type": "string"
       },
       "timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "+08:00",
         "description": "IANA zone or UTC offset; omitted/null means fixed +08:00, not historical Asia/Shanghai. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
-        "title": "Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": true,
         "description": "Apply true solar time correction (needs longitude); default on — 数算 derives from the BaZi pillars",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "window_end": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window End"
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 100 years.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "window_start": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window Start"
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
@@ -370,8 +201,10 @@
       "time",
       "gender"
     ],
-    "title": "HeluoRequest",
-    "type": "object"
+    "type": "object",
+    "x-window-policy": {
+      "max_span_years": 100
+    }
   },
   "tool": "heluo"
 }

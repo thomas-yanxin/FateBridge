@@ -22,4 +22,4 @@
 - **主客、始击与数格**：`core_board` 与 `shiji_derivation` 给出天盘计神起法与主客算数，中五星标在 `core_board`／`center_marks`；无天、无地、无人等属传统数格分类。`patterns` 与 `pattern_summary` 列出掩、击、迫、囚、关、格、对等条件；`condition_assessment.three_gates`、`condition_assessment.menju_jiangfa` 与 `condition_assessment.summary` 按三值条件合取保留未决项。
 - **三式合参（`sanshi_combined_chart`）**：先读 `synthesis.time_scopes` 分清太乙计法与奇门／六壬时刻。`palace_correspondences` 按方位联接五将与奇门星门神及六壬地盘支位（中五不寄坤，四维寄支在 `sector_candidates` 保留候选），`noble_source_assessment` 区分通行与探原协纪贵人表。
 
-默认不传 `include`/`fields` 时按 `default_omit` 省略次级重型块（见 `run_metadata.omitted_fields`）；需要无损完整结果与依据时传 `include=["*"]`（省略 `fields`）。
+默认不传 `include`/`fields` 时按 `default_omit`/`omit_views` 省略次级重型块（见 `run_metadata.omitted_views` / `omitted_fields`）；需要无损完整结果与依据时传 `include=["*"]`（省略 `fields`）。

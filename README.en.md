@@ -73,14 +73,14 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata`. The default response returns the core canonical layer and records any omitted heavy paths in `run_metadata.omitted_fields`; pass `--include "*"` for the lossless full output (or specific paths / `evidence_views` names). Discover other tools and their compact contracts (`input`, `output_shape`, and `evidence_views`) with:
+On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata` (CLI outputs compact single-line JSON by default; pass `--pretty` for indented output). The default response returns the core canonical layer and records omitted heavy views in `run_metadata.omitted_views` (with any ungrouped or partial paths in `omitted_fields`); pass `--include "*"` for the lossless full output (or specific view names / dotted paths). Discover tools via the default 2D `by_intent` index, `--intent`/`--tradition` filters, or `detail=brief` (exposing all tool-own options, `window` limits, full view names, and typed `output_shape` skeletons):
 
 ```bash
-fatebridge discover --family bazi
+fatebridge discover --intent timing --tradition bazi
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
-To run multiple tools against a shared subject profile and analysis context in one call, use `fatebridge batch --request-file batch.json` (MCP `run_batch` / REST `POST /api/batch`):
+To run multiple tools against a shared subject profile and analysis context in one call, use `fatebridge batch --request-file batch.json` (MCP `run_batch` / REST `POST /api/batch`; `context` location flows to `return_*` unless overridden in `arguments`, and duplicate subtrees are hoisted into top-level `shared` `$ref`s):
 
 ```json
 {
@@ -92,14 +92,14 @@ To run multiple tools against a shared subject profile and analysis context in o
       "birth_day": 15,
       "birth_hour": 10,
       "birth_minute": 30,
-      "timezone": "Asia/Shanghai",
+      "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
   ]
 }
 ```
@@ -120,7 +120,7 @@ Start REST locally with `API_HOST=127.0.0.1 fatebridge-api`. The default port is
 ## Read and verify results
 
 - **Inputs and time:** use confirmed information, including time zone, location, and analysis time. Do not fill an unknown birth hour with a default or example. Read the actual time convention returned by each method.
-- **Summary and full output:** all three surfaces return the core canonical layer by default (listing omitted optional heavy paths in `run_metadata.omitted_fields`); pass `include` (dotted paths, `evidence_views` names, or `["*"]` for lossless full output) to expand incrementally, or pass strictly validated `fields` for targeted projection (`include` and `fields` are mutually exclusive). See [output controls and result reading](docs/agent-guide.md#输出控制与结果读取).
+- **Summary and full output:** all three surfaces return the core canonical layer by default (listing omitted optional heavy views in `run_metadata.omitted_views`, and any ungrouped/partial paths in `omitted_fields`); pass `include` (view names, dotted paths, or `["*"]` for lossless full output) to expand incrementally, or pass strictly validated `fields` for targeted projection (`include` and `fields` are mutually exclusive). See [output controls and result reading](docs/agent-guide.md#输出控制与结果读取).
 - **Ephemeris and precision:** an installed Python library does not establish that external data files were used. Check the actual model, source, and approximation flag. See [ephemeris setup](docs/ephemeris.md).
 - **Evidence and limits:** software regression, classical sources, and runtime dependencies are reported separately. A `partial` status limits its own layer. See [core concepts](docs/concepts.md).
 

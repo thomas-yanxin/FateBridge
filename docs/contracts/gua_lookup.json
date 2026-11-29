@@ -14,7 +14,6 @@
           "hexagram",
           "trigram"
         ],
-        "title": "Lookup Mode",
         "type": "string"
       },
       "queries": {
@@ -23,14 +22,12 @@
           "type": "string"
         },
         "minItems": 1,
-        "title": "Queries",
         "type": "array"
       }
     },
     "required": [
       "queries"
     ],
-    "title": "GuaLookupRequest",
     "type": "object"
   },
   "tool": "gua_lookup"

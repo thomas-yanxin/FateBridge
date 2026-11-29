@@ -9,97 +9,55 @@
     "transmission_progression_scope": "探原PDF110–111三传连茹／间断：sequence_direction只指支序；raw_branch_empty_conditional_*仅在支神本空适用假设下释读，不把坐空或天将天空替代本空。effective_direction和comprehensive_judgement仍未裁定，不从进退字样推成败、概率或应期。"
   },
   "default_omit": [
-    "calendar_context",
     "jinkou.qi_evidence",
     "jinkou.position_interactions",
     "jinkou.branch_breaks",
     "jinkou.stem_relations",
-    "jinkou.definition_evidence",
     "jinkou.combinations",
     "jinkou.relations",
     "jinkou.branch_stars",
-    "jinkou.patterns.evaluations",
     "jinkou.internal_strength.relations",
     "jinkou.overview.power_basis",
+    "jinkou.patterns.evaluations",
+    "jinkou.definition_evidence",
     "jinkou.natal_course.course",
-    "jinkou.year_fate.course"
+    "jinkou.year_fate.course",
+    "calendar_context"
   ],
   "evidence_views": {
-    "branch_stars": {
+    "calendar_basis": {
       "fields": [
-        "four_pillars",
-        "jinkou.rows",
-        "jinkou.branch_stars",
-        "jinkou.ruleset"
+        "calendar_context"
       ],
-      "purpose": "京本所选七项历法神煞的目标及三位本支匹配；驿马按月建，不借日支；名义月序与综合效力边界明确。"
+      "purpose": "复核金口诀起课历法上下文。"
     },
-    "core": {
+    "interactions": {
       "fields": [
-        "analysis_context",
-        "four_pillars",
-        "jinkou.overview",
-        "jinkou.rows",
-        "jinkou.motions",
-        "jinkou.internal_strength",
         "jinkou.qi_evidence",
         "jinkou.position_interactions",
         "jinkou.branch_breaks",
         "jinkou.stem_relations",
         "jinkou.combinations",
-        "jinkou.ruleset"
+        "jinkou.relations",
+        "jinkou.branch_stars",
+        "jinkou.internal_strength.relations",
+        "jinkou.overview.power_basis"
       ],
-      "purpose": "四位、旺衰、阴阳取用、动象、三合齐缺、原文破支配对与空破条件及来源；破局效力、合化与实际应期未裁定，保留地分回退和原典疑文。"
+      "purpose": "展开四位旺相气势、干支合冲刑破、神煞与旺衰依据。"
     },
-    "definition_witnesses": {
+    "natal_courses": {
       "fields": [
-        "four_pillars",
-        "jinkou.overview",
-        "jinkou.rows",
-        "jinkou.stem_relations.day_stem",
-        "jinkou.definition_evidence",
-        "jinkou.patterns.evaluation_counts",
-        "jinkou.patterns.unresolved",
-        "jinkou.ruleset"
+        "jinkou.natal_course.course",
+        "jinkou.year_fate.course"
       ],
-      "purpose": "六条未裁定课式的书影异文、同课昼夜换算及起丁路径候选；候选条件不进入课式命中，完整原典符合仍为false。"
+      "purpose": "展开本命与行年另起四位课盘明细。"
     },
-    "natal_absolute": {
+    "patterns": {
       "fields": [
-        "four_pillars",
-        "jinkou.rows",
-        "jinkou.relations.si_jue",
-        "jinkou.ruleset"
+        "jinkou.patterns.evaluations",
+        "jinkou.definition_evidence"
       ],
-      "purpose": "已确认本命支与本次将神的京本大绝配对；省略本命支时保留未知，不从占时或行年替代。"
-    },
-    "natal_course": {
-      "fields": [
-        "four_pillars",
-        "jinkou.overview",
-        "jinkou.rows",
-        "jinkou.natal_course",
-        "jinkou.ruleset"
-      ],
-      "purpose": "京本次客法所选本命另课：只用已确认本命支或明确出生年支作派生地分，复用本次日时月将与昼夜选择，保留原主课；与行年课分列，不以派生方位冒充观测，不判现实应验。"
-    },
-    "published_term_dates": {
-      "fields": [
-        "analysis_context",
-        "four_pillars",
-        "jinkou.calendar_policy"
-      ],
-      "purpose": "逐项读取实际solar_term_dependencies中的published_date_reference：按固定UTC+08对照香港天文台1901—2100逐日表，日期相符只表示同一天，不认证交气秒数或全部历法。date_mismatch保留两日期，不能称官方一致或移动交界凑表；outside_published_range是无资料，不能说相符或不符。与分析时区、真太阳钟、历史时间约定及未来闰秒假设分列，金口诀仍按同次四位解释。"
-    },
-    "year_fate": {
-      "fields": [
-        "four_pillars",
-        "jinkou.overview",
-        "jinkou.rows",
-        "jinkou.year_fate",
-        "jinkou.ruleset"
-      ],
-      "purpose": "按明确出生年干支与一岁起算岁序核对京本行年及另课；性别未知或资料不足保留未算，喜用条文疑义未裁。"
+      "purpose": "展开六十四课钤判定依据与条文出处。"
     }
   },
   "first_view": {
@@ -131,126 +89,84 @@
         "description": "Analysis day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Analysis Day",
         "type": "integer"
       },
       "analysis_hour": {
         "description": "Analysis hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Analysis Hour",
         "type": "integer"
       },
       "analysis_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "起课纬度（与 analysis_longitude 合用供 sunrise_sunset 昼夜界定）",
-        "title": "Analysis Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "analysis_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis longitude",
-        "title": "Analysis Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "analysis_minute": {
         "default": 0,
         "description": "Analysis minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Analysis Minute",
         "type": "integer"
       },
       "analysis_month": {
         "description": "Analysis month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Analysis Month",
         "type": "integer"
       },
       "analysis_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "起局/起课地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
-        "title": "Analysis Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_second": {
         "default": 0,
         "description": "Analysis second (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Analysis Second",
         "type": "integer"
       },
       "analysis_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis timezone (IANA name or UTC offset)",
-        "title": "Analysis Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
-        "title": "Analysis Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_year": {
         "description": "Analysis year, e.g., 2026",
-        "title": "Analysis Year",
         "type": "integer"
       },
       "birth_date": {
-        "anyOf": [
-          {
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "问课对象公历出生日期（YYYY-MM-DD），自动换算出生年干支、本命年支与行年岁序",
-        "title": "Birth Date"
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year_boundary": {
         "default": "lunar_new_year",
@@ -259,48 +175,36 @@
           "lunar_new_year",
           "lichun"
         ],
-        "title": "Birth Year Boundary",
         "type": "string"
       },
       "birth_year_ganzhi": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的完整出生年干支，须属六十甲子；供京本六甲旬起行年、本命年支和本命另课。",
-        "title": "Birth Year Ganzhi"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "di_fen": {
-        "anyOf": [
-          {
-            "enum": [
-              "zi",
-              "chou",
-              "yin",
-              "mao",
-              "chen",
-              "si",
-              "wu",
-              "wei",
-              "shen",
-              "you",
-              "xu",
-              "hai"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "地分十二地支（英文拼音：zi..hai）；不填按时支作软件回退。",
-        "title": "Di Fen"
+        "enum": [
+          "zi",
+          "chou",
+          "yin",
+          "mao",
+          "chen",
+          "si",
+          "wu",
+          "wei",
+          "shen",
+          "you",
+          "xu",
+          "hai",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "diurnal_mode": {
         "default": "clock",
@@ -309,44 +213,22 @@
           "clock",
           "sunrise_sunset"
         ],
-        "title": "Diurnal Mode",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Gender"
-      },
-      "guiren_profile": {
-        "default": "liuren_common_v1",
-        "description": "贵神本位表：liuren_common_v1 为既有表；tanyuan_xieji_v1 按探原表。",
-        "enum": [
-          "liuren_common_v1",
-          "tanyuan_xieji_v1"
-        ],
-        "title": "Guiren Profile",
-        "type": "string"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "is_diurnal": {
-        "anyOf": [
-          {
-            "type": "boolean"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "显式昼贵/夜贵：true 昼、false 夜；省略按 diurnal_mode（默认卯至申昼、酉至寅夜）。",
-        "title": "Is Diurnal"
+        "type": [
+          "boolean",
+          "null"
+        ]
       },
       "month_general_mode": {
         "default": "solar_term",
@@ -355,56 +237,43 @@
           "solar_term",
           "true_solar_longitude"
         ],
-        "title": "Month General Mode",
         "type": "string"
       },
       "natal_branch": {
-        "anyOf": [
-          {
-            "enum": [
-              "zi",
-              "chou",
-              "yin",
-              "mao",
-              "chen",
-              "si",
-              "wu",
-              "wei",
-              "shen",
-              "you",
-              "xu",
-              "hai"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "问课对象已确认的本命年支（英文拼音：zi..hai），用于京本将命大绝配对及本命另课。省略且已给birth_year_ganzhi时取其年支；两者并给须一致。",
-        "title": "Natal Branch"
+        "enum": [
+          "zi",
+          "chou",
+          "yin",
+          "mao",
+          "chen",
+          "si",
+          "wu",
+          "wei",
+          "shen",
+          "you",
+          "xu",
+          "hai",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": true,
         "description": "Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "year_fate_age": {
-        "anyOf": [
-          {
-            "maximum": 150,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "明确提供的一岁起算行年岁序，非周岁。与出生年干支及已知男/女齐备才另起行年课。",
-        "title": "Year Fate Age"
+        "maximum": 150,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       }
     },
     "required": [
@@ -413,7 +282,6 @@
       "analysis_day",
       "analysis_hour"
     ],
-    "title": "JinkouAnalysisRequest",
     "type": "object"
   },
   "tool": "jinkou"

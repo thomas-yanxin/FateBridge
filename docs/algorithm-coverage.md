@@ -29,8 +29,8 @@
 | `bazi` | 12 | 八字命盘、九大专项、综合命理及原典四柱核对 | Implemented |
 | `compatibility` | 2 | 双人配合（八字合婚 / 宿曜相性） | Implemented |
 | `timing` | 9 | 大运 / 流年 / 流月 / 流日 / 流时 / 节气 / 农历 | Implemented |
-| `divination` | 10 | 梅花、六爻、统摄法、参评数、河洛、宿占、占星骰、三式合参 | Implemented |
-| `metaphysics` | 8 | 紫微斗数、六壬、奇门、太乙、金口诀 | Implemented |
+| `divination` | 9 | 梅花、六爻、统摄法、参评数、河洛、宿占、占星骰 | Implemented |
+| `metaphysics` | 9 | 紫微斗数、六壬、奇门、太乙、金口诀、三式合参 | Implemented |
 | `astro` | 9 | 核心星盘、印占本命／分盘／达沙、果老、德国盘、人类图及关系盘 | Implemented（精度依赖星历） |
 | `western_timing` | 12 | 西占推运总览与 11 项独立推运技法（返照/行运/主限/法达等） | Implemented（依赖 backend） |
 | `western_event` | 4 | 事件占星（世俗/卜卦/择日/多重回归） | Implemented（依赖 backend） |
@@ -98,7 +98,6 @@
 | `heluo` | 河洛理数（元堂、卦序、节候与原文对照） | Implemented |
 | `suzhan` | 二十七宿占分析 | Implemented |
 | `interpret_astrology_dice` | [占星骰](astrodice.md)：十二骰面、七曜星座与喜乐宫符号解读 | Implemented |
-| `sanshi_combined_chart` | 太乙、六壬与奇门三式分层证据及位置对应 | Implemented |
 
 ### 2.5 `metaphysics` —— 中国术数独立盘（Implemented）
 
@@ -112,6 +111,7 @@
 | `qimen` | 奇门遁甲时家转盘（支持置闰/拆补、寄宫与格局证据） | Implemented |
 | `taiyi` | 《太乙金镜式经》年/月/日/时/分计及指定历史年计 | Implemented |
 | `jinkou` | 金口诀四位、阴阳用位、五动三动、得气与六十四课钤 | Implemented |
+| `sanshi_combined_chart` | 太乙、六壬与奇门三式分层证据及位置对应 | Implemented |
 
 ### 2.6 `astro` —— 离线核心星盘与关系盘（Implemented，精度依赖星历）
 

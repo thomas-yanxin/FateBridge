@@ -64,16 +64,16 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 ### 2.5 渐进发现与按需 Schema
 
-REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`family`、`q`、`tool`、`tools`、`surface`、`include_output_schema=false|true`），CLI 使用 `list` / `discover [tool ...]`（支持 `--tools`、`--detail brief|summary|full`、`--include-output-schema`，也可直接通过 `python -m fatebridge` 调用），MCP 使用 `discover_tools`。
+REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`intent`、`tradition`、`family`、`q`、`tool`、`tools`、`surface`、`include_output_schema=false|true`），CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--q`、`--tools`、`--detail brief|summary|full`、`--include-output-schema`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`。
 
-- `detail=brief`：必须配合 `tool`、`tools`、`family` 或 `q` 过滤，返回紧凑的 `input`（必填与关键可选参数）、`output_shape`（含默认省略子路径提示）与 `evidence_views` 导航（视图 `purpose` 与 `fields`），体积受控，适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
-- `detail=summary`（默认）：未传 `tool`/`tools` 时返回按 `catalog`/`family` 分组的全局 `counts`、`families` 与紧凑工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`（不再多套一层目录列表）；指定多个 `tools` 时返回精简匹配列表。
-- `detail=full`：返回完整契约（含 `output_fields`），必须配合 `tool`、`tools`、`family` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
+- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）与全部 `omit_views`/`evidence_views` 导航（无截断），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
+- `detail=summary`（默认）：未传 `tool`/`tools` 时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）与 `counts`、`families`、`traditions` 索引；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
+- `detail=full`：返回完整契约（含 `output_fields`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据
 
-三端支持 `as_of`（ISO 8601 带时区时刻）。`run_metadata` 统一包含 `run_id`、`tool_name`、`generated_at`、`engine`、`engine_is_approximate`、`effective_time`、`duration_ms`、`replay`（含 `as_of`、`overrides`、`requires_original_input`）与 `warnings`；默认或局部 `include` 响应实际省略 `default_omit` 中真实存在的可选重型块时另附 `omitted_fields`（`include=["*"]` 或无省略时不输出）。将 `replay.overrides` 与 `replay.as_of` 传回同一工具可在相同环境中复现同一计算结果。
+三端支持 `as_of`（ISO 8601 带时区时刻）。精简后的 `run_metadata` 包含 `run_id`、`generated_at`、`engine`、`duration_ms`（单工具响应另带 `tool_name` 与 `as_of`），其余字段仅在非空或生效时输出：`engine_is_approximate`（仅 `true` 时输出）、`clock_timezones`、`replay_overrides`、`warnings`、`omitted_views`（默认或局部 `include` 响应实际省略的 `OmitView` 视图名）与 `omitted_fields`（未归组或局部省略的精确路径；`include=["*"]` 或无省略时不输出）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
 
 ## 3. 共享请求族
 
@@ -172,7 +172,6 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 | `POST` | `/api/divination/heluo` | 河洛理数 |
 | `POST` | `/api/divination/suzhan` | 二十七宿占 |
 | `POST` | `/api/divination/astrology-dice/interpret` | [占星骰](astrodice.md)：`planet`/`sign`/`house` 必填（`house=0..11`） |
-| `POST` | `/api/divination/sanshi` | 三式合一 |
 
 ### 4.5 中国术数独立盘
 
@@ -186,6 +185,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 | `POST` | `/api/qimen` | 奇门遁甲（支持置闰/拆补 `qimen_options`） |
 | `POST` | `/api/taiyi` | 太乙神数（年/月/日/时计及历史年计 `year_profile`） |
 | `POST` | `/api/jinkou` | 金口诀（四位、课钤与用位证据；`overview.month_general` 为中气月将，`overview.yuejiang` 为加时将神） |
+| `POST` | `/api/divination/sanshi` | 三式合一（family `metaphysics`） |
 
 ### 4.6 核心占星盘
 
@@ -254,8 +254,8 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`famil
 | `GET` | `/health` | 存活检查，返回 `{"status":"healthy"}` |
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/tools` | 机读能力发现清单（支持 `detail`/`family`/`q`/`tool`/`surface`/`include_output_schema`） |
-| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`，批内共享缓存一次串联多工具） |
+| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent` 索引；支持 `detail`/`intent`/`tradition`/`family`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
+| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 地点透传至 `return_*`，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
 
@@ -306,7 +306,7 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
   }'
 ```
 
-`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算：
+`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算（业务选项放入 `calls[].arguments`，`context` 地点自动透传至 `return_*`，重复结果子树提升至顶层 `shared` `$ref`）：
 
 ```json
 {
@@ -318,14 +318,14 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
       "birth_day": 15,
       "birth_hour": 10,
       "birth_minute": 30,
-      "timezone": "Asia/Shanghai",
+      "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
   ]
 }
 ```
@@ -385,7 +385,6 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `heluo`
 - `suzhan`
 - `interpret_astrology_dice`
-- `sanshi_combined_chart`
 
 `heluo` 与 `canping` 的完整按需输入契约与视图字段见[河洛调用合同](contracts/heluo.json)及[参评调用合同](contracts/canping.json)。
 
@@ -399,6 +398,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `qimen`
 - `taiyi`
 - `jinkou`
+- `sanshi_combined_chart`
 
 #### 知识库（family `knowledge`）
 

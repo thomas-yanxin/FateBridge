@@ -46,178 +46,77 @@
     "midpoint_analysis.midpoint_axes",
     "midpoint_analysis.profile.physical_ephemeris_source",
     "midpoint_analysis.dials",
+    "midpoint_analysis.solar_arc_analysis.dials",
+    "midpoint_analysis.solar_arc_analysis.directed_factors",
+    "midpoint_analysis.solar_arc_analysis.original_table_1925",
+    "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
+    "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
+    "midpoint_analysis.solar_arc_analysis.daily_meridian",
+    "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry",
     "midpoint_analysis.birth_time_sensitivity.factor_spans",
     "midpoint_analysis.birth_time_sensitivity.source_pattern",
     "midpoint_analysis.birth_time_sensitivity.samples",
     "midpoint_analysis.birth_time_sensitivity.physical_ephemeris_sources",
-    "midpoint_analysis.comparative_geometry",
-    "midpoint_analysis.solar_arc_analysis.directed_factors",
-    "midpoint_analysis.solar_arc_analysis.dials",
-    "midpoint_analysis.solar_arc_analysis.original_table_1925",
-    "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
-    "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
-    "midpoint_analysis.solar_arc_analysis.daily_meridian",
-    "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry"
+    "midpoint_analysis.comparative_geometry"
   ],
   "evidence_views": {
-    "aspect_motion": {
+    "base_chart": {
       "fields": [
-        "base_chart.person_info",
-        "base_chart.planets"
+        "base_chart.chart_profile",
+        "base_chart.angles",
+        "base_chart.houses",
+        "base_chart.planets",
+        "base_chart.summary",
+        "planets"
       ],
-      "purpose": "Instantaneous longitude motion only; inspect application_policy and aspect_motion before interpreting light configurations. No future perfection or complete source-method acceptance; not an event probability. Bodily latitude status is a separate bounded Western I.24 condition, possibly missing; it does not establish full bodily application.",
-      "when": "用户询问入相／出相、精确成相或光的传递／聚集；核对当前黄经与相对速度，精确、同速和速度未知分别保留。"
+      "purpose": "展开本命基础星盘（四轴、十二宫与行星位置）。"
     },
-    "clock_basis": {
+    "birth_time_sensitivity": {
       "fields": [
-        "base_chart.person_info"
+        "midpoint_analysis.birth_time_sensitivity.factor_spans",
+        "midpoint_analysis.birth_time_sensitivity.source_pattern",
+        "midpoint_analysis.birth_time_sensitivity.samples",
+        "midpoint_analysis.birth_time_sensitivity.physical_ephemeris_sources",
+        "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
+        "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
+        "midpoint_analysis.comparative_geometry"
       ],
-      "purpose": "Explicit input civil/LMT/LAT basis and physical-time conversion only. Never infer a historical basis; numerical resolution is not record accuracy or measured EOP."
+      "purpose": "展开出生时间不确定窗口内的因素漂移、采样与比较几何。"
     },
-    "comparative_geometry": {
+    "dials": {
       "fields": [
-        "midpoint_analysis.comparative_geometry.status",
-        "midpoint_analysis.comparative_geometry.ruleset_id",
-        "midpoint_analysis.comparative_geometry.profile",
-        "midpoint_analysis.comparative_geometry.frame_summary",
-        "midpoint_analysis.comparative_geometry.birth_time_sensitivity.status",
-        "midpoint_analysis.comparative_geometry.birth_time_sensitivity.sample_count",
-        "midpoint_analysis.comparative_geometry.birth_time_sensitivity.summary",
-        "midpoint_analysis.comparative_geometry.sources"
-      ],
-      "purpose": "Selected symbolic ecliptic rotations and four-point reflection systems. Use actual native Aries Point for tropical cardinal references in either display zodiac. Assigned anchor identity does not resolve a physical ASC/MC. Append required frame paths or the whole midpoint_analysis.comparative_geometry.birth_time_sensitivity.samples array via include or fields; field projection cannot descend through an array when exact coordinates are needed; for lossless full JSON, pass include=[\"*\"]. Preserve unknown references and original source discrepancies; no Earth-house or event interpretation.",
-      "when": "用户点名Witte1924比较盘、太阳／子午线／上升等换基或四点镜像几何，且需同时传入 birth_time_uncertainty_minutes（未传生时误差范围时不生成该层；仅用已确认的本命资料，不要求新增目标日期）。"
-    },
-    "contact_evidence": {
-      "fields": [
-        "midpoint_analysis.factors",
         "midpoint_analysis.dials",
-        "midpoint_analysis.unique_two_factor_pair_count",
-        "base_chart.person_info"
+        "midpoint_analysis.solar_arc_analysis.dials"
       ],
-      "purpose": "Inspect factor kinds and contains_hypothetical for the same-run contact evidence"
+      "purpose": "展开 90°/45°/22.5° 谐波刻度盘明细。"
     },
-    "daily_meridian": {
+    "midpoint_axes": {
       "fields": [
-        "midpoint_analysis.solar_arc_analysis.daily_meridian",
-        "base_chart.person_info"
-      ],
-      "purpose": "Named 1924 ecliptic equation only. Inspect the actual tropical Sun, time policy, birth-time samples and primary formula. source_comparison distinguishes the historical 1923 phase/cusp arithmetic: its 184 arcminute difference is explained, its separate 4 arcminute residual retained, and computed_for_current_chart=false. Do not add the historical difference to current coordinates; no full-original or event-probability claim. For daily_meridian, preserve its own native MC reference qualification: unresolved dependent coordinates are null, backend_convention retains formal values, and actual Sun/arc data remain when computable. Read input_coherence for exact same-run native/grid/UTC/TT/observation-role binding, not independent astronomy. Separate unresolved_reference_sample_count from unavailable_sample_count; do not bridge unknown/unavailable adjacency or infer offsets from an unknown nominal reference. An unresolved ASC intersection alone does not restrict a resolved MC. A day_meridian_inputs503 is an internal source failure, not invalid birth data.",
-      "when": "用户明确指定带时区目标时刻并要求Witte日推运天顶；analysis_datetime为空时不计算该层"
-    },
-    "geometry": {
-      "fields": [
-        "midpoint_analysis.profile",
         "midpoint_analysis.factors",
         "midpoint_analysis.midpoint_axes",
-        "midpoint_analysis.dials",
-        "midpoint_analysis.unique_two_factor_pair_count",
-        "base_chart.person_info"
+        "midpoint_analysis.profile.physical_ephemeris_source"
       ],
-      "purpose": "Native unrounded factors and complete same-run geometry"
+      "purpose": "展开 22 因素与 253 条完整中点轴明细。"
     },
-    "meridian_houses": {
+    "midpoints": {
       "fields": [
-        "midpoint_analysis.birth_time_sensitivity",
-        "base_chart.chart_profile",
-        "base_chart.person_info"
+        "midpoints",
+        "midpoint_aspects"
       ],
-      "purpose": "Selected natal RA-divided Meridian cusps only; distinguish equatorial first cusp from physical Ascendant and base-chart house system. Check actual native angle epoch/frame and all user-confirmed birth-time samples. Missing backend stays unavailable; no full-original or event prediction claim.",
-      "when": "用户指定汉堡／Witte 1923 本命子午宫表，或追问赤经等分与实际ASC的区别"
+      "purpose": "展开七曜中点列表与中点相位。"
     },
-    "mixed_pair_sensitivity": {
+    "solar_arc_details": {
       "fields": [
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.status",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.uncertainty_minutes",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.sample_count",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.computed_arc_sample_count",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.unavailable_arc_sample_count",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.summary",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.birth_time_sensitivity.continuous_interval_proven"
+        "midpoint_analysis.solar_arc_analysis.directed_factors",
+        "midpoint_analysis.solar_arc_analysis.original_table_1925",
+        "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
+        "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
+        "midpoint_analysis.solar_arc_analysis.daily_meridian",
+        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry"
       ],
-      "purpose": "Complete declared mixed-pair domain evaluated only on the confirmed same-run finite grid. A sparse ledger lists every nominal or backend-hit group, including new-only hits; unlisted unknown groups are counted separately from established sampled absences. Counts are not probabilities. Retrieve the same-run sensitivity dials and samples only when actual relations are needed.",
-      "when": "用户明确提供德国盘太阳弧目标时刻及生时误差范围；缺少范围保持not_assessed，不补0。"
-    },
-    "mixed_pairs": {
-      "fields": [
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.status",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.profile",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.contact_counts",
-        "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry.sources"
-      ],
-      "purpose": "Mixed-pair method, grouped relation counts and invariant-vs-dependent scope; counts are not timing accuracy. Request the same-run dials separately only when the actual equations are needed.",
-      "when": "用户明确指定德国盘太阳弧目标时刻；analysis_datetime未给出时不计算。"
-    },
-    "overview": {
-      "fields": [
-        "midpoint_analysis.status",
-        "midpoint_analysis.profile",
-        "midpoint_analysis.contact_counts",
-        "midpoint_analysis.birth_time_sensitivity.status",
-        "midpoint_analysis.birth_time_sensitivity.uncertainty_minutes",
-        "midpoint_analysis.unique_two_factor_pair_count",
-        "base_chart.person_info"
-      ],
-      "purpose": "Method, counts and limitations; counts are not predictions"
-    },
-    "progression_key": {
-      "fields": [
-        "midpoint_analysis.solar_arc_analysis.profile"
-      ],
-      "purpose": "实际年长钥匙、原刊时角算术及未采纳状态",
-      "when": "需要带时区的 analysis_datetime 进行太阳弧推算时"
-    },
-    "solar_arc": {
-      "fields": [
-        "midpoint_analysis.solar_arc_analysis.status",
-        "midpoint_analysis.solar_arc_analysis.profile",
-        "midpoint_analysis.solar_arc_analysis.contact_counts",
-        "midpoint_analysis.solar_arc_analysis.interpretations",
-        "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity",
-        "base_chart.person_info"
-      ],
-      "purpose": "True solar arc with 365.25-day Julian symbolic key; natal/directed references stay distinct. Source interpretation requires actual directed-MC occupancy and carries sampled birth-time conditions. Counts are not probabilities or observed future events. Distinguish unresolved physical MC from formal backend conditions and unavailable arcs. Read resolved/unresolved condition counts; unknown applicability is not absence. Only ASC degeneracy does not restrict a resolved MC.",
-      "when": "用户明确给出带时区目标时刻，要求德国盘太阳弧推运；analysis_datetime 为空时不计算该层"
-    },
-    "solar_conditions": {
-      "fields": [
-        "base_chart.person_info",
-        "base_chart.chart_profile",
-        "base_chart.planets"
-      ],
-      "purpose": "Named Lilly solar definitions only: 17 arcminutes, same-sign 8.5-degree combustion, 17-degree beams. Keep the contradictory printed ten-degree example and explicit boundary convention unresolved; no whole-page or event-validity certification.",
-      "when": "询问日心、焦伤或日下；先核对Lilly 1647第113页的明文定义、同星座条件、实际状态及未解决的原文示例冲突。"
-    },
-    "source_meaning": {
-      "fields": [
-        "midpoint_analysis.profile",
-        "midpoint_analysis.factors",
-        "midpoint_analysis.birth_time_sensitivity",
-        "base_chart.person_info"
-      ],
-      "purpose": "Only matched source-attributed symbolic readings; claim_id deduplicates the same reading across dials. An empty list does not mean all traditional interpretations were tested. Distinguish unresolved physical MC from formal backend conditions and unavailable arcs. Read resolved/unresolved condition counts; unknown applicability is not absence. Only ASC degeneracy does not restrict a resolved MC."
-    },
-    "time_sensitivity": {
-      "fields": [
-        "midpoint_analysis.birth_time_sensitivity",
-        "base_chart.person_info"
-      ],
-      "purpose": "Recomputed user-confirmed birth-time interval on a TT grid with at most 30 SI seconds between samples. Missing interval is unknown. Sampled stability is neither a continuous interval proof nor a probability; inspect nominal interpretations/partitions separately. Distinguish unresolved physical MC from formal backend conditions and unavailable arcs. Read resolved/unresolved condition counts; unknown applicability is not absence. Only ASC degeneracy does not restrict a resolved MC."
-    },
-    "witte1925_table": {
-      "fields": [
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.status",
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.computed_for_current_chart",
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.source",
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.coverage",
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.worked_example",
-        "midpoint_analysis.solar_arc_analysis.original_table_1925.full_original_method_accepted",
-        "midpoint_analysis.solar_arc_analysis.profile.key_policy"
-      ],
-      "purpose": "Witte1925原表、未定格与分步插值算例",
-      "when": "需要带时区的 analysis_datetime 查看 Witte 1925 表格时"
+      "purpose": "展开真太阳弧推进因素、1925 原表对照、日天顶与混合对几何。"
     }
   },
   "first_view": {
@@ -236,18 +135,12 @@
     "description": "Optional target instant enables the explicit true-solar-arc layer.",
     "properties": {
       "analysis_datetime": {
-        "anyOf": [
-          {
-            "format": "date-time",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional ISO target instant with timezone offset for true-solar-arc biwheel geometry and the explicitly named Witte-1924 ecliptic day-meridian equation. Uses a 365.25-day Julian symbolic year key, within 0..150 key years after effective birth. Omit for natal only. Symbolic directions/meridians are not physical target positions or event-success probabilities.",
-        "title": "Analysis Datetime"
+        "format": "date-time",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_clock_basis": {
         "default": "civil",
@@ -257,122 +150,85 @@
           "local_mean_solar",
           "local_apparent_solar"
         ],
-        "title": "Birth Clock Basis",
         "type": "string"
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth latitude (optional)",
-        "title": "Birth Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
         "default": 0,
         "description": "Recorded birth second (0..59), if known. Omitted seconds use the start of the supplied minute; this does not certify exact recording precision. Leap-second labels are not represented.",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Second",
         "type": "integer"
       },
       "birth_time_uncertainty_minutes": {
-        "anyOf": [
-          {
-            "maximum": 120,
-            "minimum": 0,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "User-confirmed +/- minutes around the recorded birth instant. None means unknown, not exact. Recalculates factors and the published source pattern / equal13 assignments on a UTC grid no wider than 30 seconds; samples are not a continuous-interval proof or probabilities.",
-        "title": "Birth Time Uncertainty Minutes"
+        "maximum": 120,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset). Optional: when omitted, FateBridge may resolve it from a supported birth_place. Western charts and timing reject an unresolved civil timezone; coordinates alone do not establish a zone. Supply UTC explicitly when that is the confirmed recorded basis. Place inference does not certify historical clock accuracy.",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year, e.g., 1990",
         "maximum": 9999,
         "minimum": 1,
-        "title": "Birth Year",
         "type": "integer"
       },
       "dial_degrees": {
@@ -383,21 +239,15 @@
           "45",
           "22.5"
         ],
-        "title": "Dial Degrees",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "high_latitude_fallback": {
         "default": "error",
@@ -407,103 +257,66 @@
           "porphyry",
           "whole_sign"
         ],
-        "title": "High Latitude Fallback",
         "type": "string"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional offline house system override; if omitted, FateBridge keeps each chart variant's historical default. Accepts SE letters, keys, or integer codes 0..8 (0=whole_sign, 1=Alcabitus, 2=Regiomontanus, 3=Placidus, 4=Koch, 5=Vehlow Equal, 6=Polich Page, 7=Sripati, 8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string",
+          "null"
+        ]
       },
       "max_higher_factor_contacts": {
-        "anyOf": [
-          {
-            "maximum": 500,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 12,
         "description": "Maximum three-factor and four-factor contacts returned per dial, sorted by tightest orb; null returns all contacts within orb.",
-        "title": "Max Higher Factor Contacts"
+        "maximum": 500,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "max_mixed_pair_contacts": {
-        "anyOf": [
-          {
-            "maximum": 200,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 2,
         "description": "Maximum arc-dependent and arc-invariant mixed-pair relation groups returned per dial when analysis_datetime is set; null returns all groups within orb.",
-        "title": "Max Mixed Pair Contacts"
+        "maximum": 200,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Name (optional)",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "sensitive_point_query": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional sensitive point formula 'A+B-C' (e.g. 'Mars+Jupiter-Zeus') to evaluate against all chart factors.",
-        "title": "Sensitive Point Query"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": false,
         "description": "Rebase the birth clock onto true solar time (longitude + equation of time). Default OFF: western astrology conventionally casts on the recorded civil (zone) clock time. Set true to align the western chart with the BaZi engine's apparent-solar instant. Guolao and Indian charts preserve the recorded civil instant and report the solar clock separately.",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "zodiac_type": {
-        "anyOf": [
-          {
-            "enum": [
-              "Tropic",
-              "Sidereal"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional offline zodiac override ('Tropic' or 'Sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
-        "title": "Zodiac Type"
+        "enum": [
+          "Tropic",
+          "Sidereal",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
@@ -512,7 +325,6 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "AstroGermanyRequest",
     "type": "object"
   },
   "tool": "hamburg_midpoint_chart"

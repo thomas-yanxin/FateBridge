@@ -13,207 +13,39 @@
     "voids": "摘录配置自1.2.0起按原文旬中空亡列两支；软件配置仍按年干阴阳显示一支。66种星名与67条落点不同，读取ziwei_birth.reading_view.star_occurrence_count/distinct_star_count与ziwei_birth.void_systems.xun。古天空映射今地空，古本生年解神映射年解；不能同名合并。"
   },
   "default_omit": [
-    "person_info",
     "ziwei_birth.palaces",
     "ziwei_birth.flying_sihua",
     "ziwei_birth.void_systems",
+    "person_info",
     "ziwei_birth.calendar_basis",
     "ziwei_birth.calendar_cycles.year_branch_cycles"
   ],
   "evidence_views": {
-    "auxiliary_sources": {
+    "calendar_basis": {
       "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version"
+        "person_info",
+        "ziwei_birth.calendar_basis",
+        "ziwei_birth.calendar_cycles.year_branch_cycles"
       ],
-      "purpose": "核查部分辅星逐颗来源与实际星位；火铃缺生时指令、闰月月系规则未明时比较值为空，不认证全部辅星或整书。"
-    },
-    "calendar": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version",
-        "ziwei_birth.calendar_basis.method_id",
-        "ziwei_birth.calendar_basis.placement_clock",
-        "ziwei_birth.calendar_basis.placement_datetime",
-        "ziwei_birth.calendar_basis.civil_datetime",
-        "ziwei_birth.calendar_basis.civil_instant_utc",
-        "ziwei_birth.calendar_basis.apparent_solar_datetime",
-        "ziwei_birth.calendar_basis.timezone",
-        "ziwei_birth.calendar_basis.day_divide",
-        "ziwei_birth.calendar_basis.late_zi_rollover_applied",
-        "ziwei_birth.calendar_basis.date_shift_days",
-        "ziwei_birth.calendar_basis.placement_lunar_date",
-        "ziwei_birth.calendar_basis.civil_date_lunar_date",
-        "ziwei_birth.calendar_basis.reference_datetime_utc_plus_08",
-        "ziwei_birth.calendar_basis.reference_lunar_date",
-        "ziwei_birth.calendar_basis.day_boundary",
-        "ziwei_birth.calendar_basis.time_input",
-        "ziwei_birth.calendar_basis.civil_clock",
-        "ziwei_birth.calendar_rules",
-        "ziwei_birth.lunar_date",
-        "ziwei_birth.hour_branch"
-      ],
-      "purpose": "核对民用时刻、真太阳钟、晚子分日后的实际排盘标签及UTC+08参考日期。换算实现与印刷日期参照另读calendar_sources。原典时钟未认证。"
-    },
-    "calendar_sources": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version",
-        "ziwei_birth.calendar_basis.placement_clock",
-        "ziwei_birth.calendar_basis.placement_lunar_date",
-        "ziwei_birth.calendar_basis.civil_date_lunar_date",
-        "ziwei_birth.calendar_basis.reference_lunar_date"
-      ],
-      "purpose": "逐个排盘、钟表和UTC+08参考日期核实际库表／补表来源及分别发布的印刷见证；1900年参照TAM，紫台仅是所用一月补表，不把实现输入冒充独立验证或古典校时认证。"
-    },
-    "classical_condition_details": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset"
-      ],
-      "purpose": "首次需要完整五条原注与实际星对象连接时选择；长结果按该run分页读齐"
-    },
-    "classical_conditions": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset"
-      ],
-      "purpose": "所选明刊五条的必要几何前提与未判定原注，不是完整格局吉凶"
-    },
-    "contextual_symbolism": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version"
-      ],
-      "purpose": "廉贞在官禄／身命的条件及七杀遇帝的未定几何；依实际落宫核查，未新增四化或现实断言。"
-    },
-    "cycle_sources": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version",
-        "ziwei_birth.calendar_cycles.status"
-      ],
-      "purpose": "逐宫核查长生／博士与明刊的起点、顺逆、规范名及实际标记；未知性别仅保留两方向都相同的标记，余项候选不冒充已确定。"
-    },
-    "editions": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.sihua"
-      ],
-      "purpose": "核对当前四化与指定明刊本的异文及本命星位影响；compared_position不是实际新增四化，比较不等于套用另一本完整规则。"
+      "purpose": "展开出生历法口径、节气依据与年支神煞周期。"
     },
     "flying_sihua": {
       "fields": [
-        "analysis_context",
-        "ziwei_birth.sihua",
         "ziwei_birth.flying_sihua"
       ],
-      "purpose": "展开飞星四化矩阵、来因宫、离心/向心自化与禄转忌/忌转忌。"
+      "purpose": "展开飞星四化矩阵、离心/向心自化与禄转忌/忌转忌。"
     },
-    "ming_symbolism": {
+    "palaces": {
       "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version"
+        "ziwei_birth.palaces"
       ],
-      "purpose": "明刊卷三星义定义与实际本命星曜、四化、博士循环的分层连接；完整来源视图可按同run分页读取。"
+      "purpose": "展开十二宫星曜、庙旺亮度与三方四正明细。"
     },
-    "named_patterns": {
+    "void_systems": {
       "fields": [
-        "ziwei_birth.ruleset",
-        "ziwei_birth.named_patterns"
+        "ziwei_birth.void_systems"
       ],
-      "purpose": "核对选定明刊格表的必要、附加与阻断条件及实际星位。昌曲夹命列独立几何，条文及未决条件定义见 ziwei_rules 的同名证据视图。"
-    },
-    "natal": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.calendar_rules",
-        "ziwei_birth.ming_gong",
-        "ziwei_birth.shen_gong",
-        "ziwei_birth.reading_view",
-        "ziwei_birth.sihua",
-        "ziwei_birth.chart_masters",
-        "ziwei_birth.wuxing_ju",
-        "ziwei_birth.calendar_cycles.status",
-        "ziwei_birth.calendar_cycles.changsheng_rule",
-        "ziwei_birth.calendar_cycles.boshi_rule"
-      ],
-      "purpose": "全部本命星曜落点、亮度、四化与三方四正地支引用的紧凑首轮视图；摘录配置旬空两支形成67条落点，66种星名均保留。"
-    },
-    "palace_sihua": {
-      "fields": [
-        "ziwei_birth.flying_sihua"
-      ],
-      "purpose": "按化名和目标星反查十二宫宫干四化，复用所选生年四化表。逐组列出全部发出宫和本命候选星位；星位为空表示未定位，发出宫内有同星落点则记自化。生年与运限标记独立。"
-    },
-    "rules": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.calendar_rules"
-      ],
-      "purpose": "核查历法约定、原文配置与安星步骤；不扩展为全书认证。"
-    },
-    "sihua_source": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.year_stem",
-        "ziwei_birth.sihua"
-      ],
-      "purpose": "核对实际四化表身份、原页比较与是否显式应用；运限的各层实际四化另读同run scopes，运限复用未获原典认证。"
-    },
-    "structure": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.palaces",
-        "ziwei_birth.sihua",
-        "ziwei_birth.chart_masters",
-        "ziwei_birth.calendar_cycles"
-      ],
-      "purpose": "按明确结构问题展开完整宫位与三方四正星曜证据；可能触发同 run 分页。"
-    },
-    "symbolism": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset"
-      ],
-      "purpose": "原文星曜属性与实际本命落宫、亮度、四化的连接；保留多五行与古名，原文化财/化印等不是四化赋值。"
-    },
-    "time_input": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset.id",
-        "ziwei_birth.ruleset.version",
-        "ziwei_birth.calendar_basis.time_input",
-        "ziwei_birth.lunar_date",
-        "ziwei_birth.hour_branch"
-      ],
-      "purpose": "核对真太阳时是否实际应用、经纬地点精度与时区假设；未计算分量为空，不把0修正或秒数显示解释为已知天文量或出生精度。"
-    },
-    "voids": {
-      "fields": [
-        "analysis_context",
-        "ziwei_birth.ruleset",
-        "ziwei_birth.void_systems",
-        "ziwei_birth.reading_view"
-      ],
-      "purpose": "核对旬空双支和软件单支口径，以及古天空/今地空、古解神/今年解的名称映射。"
-    },
-    "year_branch_cycles": {
-      "fields": [
-        "ziwei_birth.calendar_cycles.year_branch_cycles"
-      ],
-      "purpose": "按出生排盘农历年支读取岁前与将前十二神的完整地支序列、各自起点及软件来源。与同名本命辅星和博士标记分开。"
+      "purpose": "展开截空、旬空、天空等空亡系统。"
     }
   },
   "first_view": {
@@ -244,97 +76,67 @@
           "earth",
           "human"
         ],
-        "title": "Astro Type",
         "type": "string"
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place (optional)",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset)",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "出生钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS；与解析后的birth_timezone核对，用于选择重复钟时。",
-        "title": "Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year (1900–2100, the existing individual-birth service range)",
         "maximum": 2100,
         "minimum": 1900,
-        "title": "Birth Year",
         "type": "integer"
       },
       "brightness_source": {
@@ -349,7 +151,6 @@
           "ziwei_doushu_zz",
           "ziwei_doushu_xd2"
         ],
-        "title": "Brightness Source",
         "type": "string"
       },
       "day_divide": {
@@ -359,52 +160,35 @@
           "current",
           "forward"
         ],
-        "title": "Day Divide",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "natal_leap_month_policy": {
-        "anyOf": [
-          {
-            "enum": [
-              "split_at_day_15",
-              "all_current_month",
-              "all_next_month"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
-        "title": "Natal Leap Month Policy"
+        "enum": [
+          "split_at_day_15",
+          "all_current_month",
+          "all_next_month",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "rule_profile": {
         "default": "iztro_2_5_8",
@@ -413,7 +197,6 @@
           "iztro_2_5_8",
           "quanshu_v2_excerpt"
         ],
-        "title": "Rule Profile",
         "type": "string"
       },
       "school": {
@@ -425,7 +208,6 @@
           "quanshu",
           "feixing"
         ],
-        "title": "School",
         "type": "string"
       },
       "sihua_source": {
@@ -439,13 +221,11 @@
           "feixing_liang",
           "qintian"
         ],
-        "title": "Sihua Source",
         "type": "string"
       },
       "use_true_solar_time": {
         "default": true,
         "description": "Rebase the birth clock onto true solar time (longitude + equation of time). Default on in the current software policy; this option does not certify a classical text's clock rule. Set false for the raw civil clock.",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "year_divide": {
@@ -455,7 +235,6 @@
           "normal",
           "exact"
         ],
-        "title": "Year Divide",
         "type": "string"
       }
     },
@@ -465,7 +244,6 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "ZiweiBirthRequest",
     "type": "object"
   },
   "tool": "ziwei_birth_chart"

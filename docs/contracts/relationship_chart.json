@@ -35,82 +35,68 @@
     "marks_charts.*.chart_profile.physical_ephemeris_source"
   ],
   "evidence_views": {
-    "compare": {
+    "antiscia": {
       "fields": [
-        "relationship_profile",
-        "summary",
-        "synastry_aspects",
-        "in_to_out_aspects",
-        "out_to_in_aspects"
-      ],
-      "primary_layer": "directional_synastry",
-      "purpose": "比较双方跨盘互动；按 A→B 与 B→A 分开读",
-      "relative_mode": "compare",
-      "when": "比较双方跨盘互动；按 A→B 与 B→A 分开读"
-    },
-    "composite": {
-      "fields": [
-        "relationship_profile",
-        "summary",
-        "chart"
-      ],
-      "primary_layer": "composite_chart",
-      "purpose": "用户指定组合盘，解释合成关系结构",
-      "relative_mode": "composite",
-      "when": "用户指定组合盘，解释合成关系结构"
-    },
-    "influence": {
-      "fields": [
-        "relationship_profile",
-        "summary",
-        "inner.chart_profile",
-        "inner.chart.angles",
-        "inner.chart.houses",
-        "inner.chart.planets",
-        "outer.chart_profile",
-        "outer.chart.angles",
-        "outer.chart.houses",
-        "outer.chart.planets"
-      ],
-      "primary_layer": "influence_chart_pair",
-      "purpose": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命",
-      "relative_mode": "influence",
-      "when": "用户指定影响盘（relative_mode=\"influence\"，对应西方传统 Synastry），分别读双方视角；inner/outer不是各自本命"
-    },
-    "marks": {
-      "fields": [
-        "relationship_profile",
-        "summary",
-        "marks_charts"
-      ],
-      "primary_layer": "marks_chart_pair",
-      "purpose": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名",
-      "relative_mode": "marks",
-      "when": "用户指定马克斯盘；分别读取内方与外方个人盘，chart只是内方别名"
-    },
-    "relationship_detail": {
-      "fields": [
-        "relationship_profile",
-        "in_to_out_midpoint",
-        "out_to_in_midpoint",
         "in_to_out_antiscia",
         "out_to_in_antiscia",
         "in_to_out_contra_antiscia",
         "out_to_in_contra_antiscia"
       ],
-      "purpose": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘",
-      "when": "明确问双向中点、映点或反映点；将所需字段加入所选模式主层，不替代主盘"
+      "purpose": "展开比较盘双向映点与反映点命中。"
     },
-    "timespace": {
+    "chart_details": {
       "fields": [
-        "relationship_profile",
-        "summary",
-        "chart"
+        "chart.aspect_evidence",
+        "chart.houses",
+        "chart.aspects",
+        "chart.planets.*.dignity",
+        "chart.balance_basis",
+        "chart.chart_profile.derivation_policy",
+        "chart.chart_profile.aspect_policy",
+        "chart.chart_profile.physical_ephemeris_source"
       ],
-      "primary_layer": "timespace_chart",
-      "purpose": "用户指定时空中点盘",
-      "relative_mode": "timespace",
-      "when": "用户指定时空中点盘"
+      "purpose": "展开合盘主盘宫位、相位详表、尊贵与推导口径。"
+    },
+    "composite_aspects": {
+      "fields": [
+        "composite_to_inner_aspects",
+        "composite_to_outer_aspects"
+      ],
+      "purpose": "展开组合盘对双方本命的比较相位。"
+    },
+    "influence_charts": {
+      "fields": [
+        "inner",
+        "outer"
+      ],
+      "purpose": "展开影响盘双方向单方图盘。"
+    },
+    "marks_details": {
+      "fields": [
+        "marks_charts.*.aspect_evidence",
+        "marks_charts.*.houses",
+        "marks_charts.*.aspects",
+        "marks_charts.*.planets.*.dignity",
+        "marks_charts.*.balance_basis",
+        "marks_charts.*.chart_profile.derivation_policy",
+        "marks_charts.*.chart_profile.aspect_policy",
+        "marks_charts.*.chart_profile.physical_ephemeris_source"
+      ],
+      "purpose": "展开 Marks 个人盘宫位、相位详表、尊贵与推导口径。"
+    },
+    "midpoints": {
+      "fields": [
+        "in_to_out_midpoint",
+        "out_to_in_midpoint"
+      ],
+      "purpose": "展开比较盘双向中点相位命中。"
+    },
+    "party_charts": {
+      "fields": [
+        "inner_chart",
+        "outer_chart"
+      ],
+      "purpose": "展开双人各自独立本命盘明细。"
     }
   },
   "first_view": {
@@ -143,7 +129,6 @@
           "cusp_midpoints",
           "mc_latitude"
         ],
-        "title": "Composite House Method",
         "type": "string"
       },
       "davison_variant": {
@@ -154,7 +139,6 @@
           "corrected",
           "spherical"
         ],
-        "title": "Davison Variant",
         "type": "string"
       },
       "high_latitude_fallback": {
@@ -165,48 +149,38 @@
           "porphyry",
           "whole_sign"
         ],
-        "title": "High Latitude Fallback",
         "type": "string"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "P",
         "description": "House system identifier (0..8, SE letter, or key). Defaults to Placidus ('P') to match the natal chart. Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "inner_birth_day": {
         "description": "Inner chart birth day",
         "maximum": 31,
         "minimum": 1,
-        "title": "Inner Birth Day",
         "type": "integer"
       },
       "inner_birth_hour": {
         "description": "Inner chart birth hour",
         "maximum": 23,
         "minimum": 0,
-        "title": "Inner Birth Hour",
         "type": "integer"
       },
       "inner_birth_latitude": {
         "description": "Inner latitude",
         "maximum": 90,
         "minimum": -90,
-        "title": "Inner Birth Latitude",
         "type": "number"
       },
       "inner_birth_longitude": {
         "description": "Inner longitude",
         "maximum": 180,
         "minimum": -180,
-        "title": "Inner Birth Longitude",
         "type": "number"
       },
       "inner_birth_minute": {
@@ -214,94 +188,68 @@
         "description": "Inner birth minute",
         "maximum": 59,
         "minimum": 0,
-        "title": "Inner Birth Minute",
         "type": "integer"
       },
       "inner_birth_month": {
         "description": "Inner chart birth month",
         "maximum": 12,
         "minimum": 1,
-        "title": "Inner Birth Month",
         "type": "integer"
       },
       "inner_birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Inner birth place",
-        "title": "Inner Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "inner_birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Inner timezone (IANA name or UTC offset). Optional: when omitted, FateBridge may resolve it from supported inner_birth_place; no implicit UTC is selected when unresolved. A hardcoded 'UTC' default silently treated an eastern wall-clock time as UTC and rotated the chart.",
-        "title": "Inner Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "inner_birth_year": {
         "description": "Inner chart birth year",
         "maximum": 9999,
         "minimum": 1,
-        "title": "Inner Birth Year",
         "type": "integer"
       },
       "inner_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Inner chart name",
-        "title": "Inner Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "inner_use_true_solar_time": {
         "default": false,
         "description": "Use apparent solar time for the inner chart",
-        "title": "Inner Use True Solar Time",
         "type": "boolean"
       },
       "outer_birth_day": {
         "description": "Outer chart birth day",
         "maximum": 31,
         "minimum": 1,
-        "title": "Outer Birth Day",
         "type": "integer"
       },
       "outer_birth_hour": {
         "description": "Outer chart birth hour",
         "maximum": 23,
         "minimum": 0,
-        "title": "Outer Birth Hour",
         "type": "integer"
       },
       "outer_birth_latitude": {
         "description": "Outer latitude",
         "maximum": 90,
         "minimum": -90,
-        "title": "Outer Birth Latitude",
         "type": "number"
       },
       "outer_birth_longitude": {
         "description": "Outer longitude",
         "maximum": 180,
         "minimum": -180,
-        "title": "Outer Birth Longitude",
         "type": "number"
       },
       "outer_birth_minute": {
@@ -309,85 +257,58 @@
         "description": "Outer birth minute",
         "maximum": 59,
         "minimum": 0,
-        "title": "Outer Birth Minute",
         "type": "integer"
       },
       "outer_birth_month": {
         "description": "Outer chart birth month",
         "maximum": 12,
         "minimum": 1,
-        "title": "Outer Birth Month",
         "type": "integer"
       },
       "outer_birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Outer birth place",
-        "title": "Outer Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "outer_birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Outer timezone (IANA name or UTC offset). Optional: when omitted, FateBridge may resolve it from supported outer_birth_place; no implicit UTC is selected when unresolved. A hardcoded 'UTC' default silently treated an eastern wall-clock time as UTC and rotated the chart.",
-        "title": "Outer Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "outer_birth_year": {
         "description": "Outer chart birth year",
         "maximum": 9999,
         "minimum": 1,
-        "title": "Outer Birth Year",
         "type": "integer"
       },
       "outer_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Outer chart name",
-        "title": "Outer Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "outer_use_true_solar_time": {
         "default": false,
         "description": "Use apparent solar time for the outer chart",
-        "title": "Outer Use True Solar Time",
         "type": "boolean"
       },
       "relationship_focus": {
-        "anyOf": [
-          {
-            "enum": [
-              "general",
-              "marriage",
-              "romance"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional relationship intent lens: 'general' (default, no filtering), 'marriage', or 'romance'.",
-        "title": "Relationship Focus"
+        "enum": [
+          "general",
+          "marriage",
+          "romance",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "relative_mode": {
         "default": "compare",
@@ -399,7 +320,6 @@
           "timespace",
           "marks"
         ],
-        "title": "Relative Mode",
         "type": "string"
       },
       "zodiac_type": {
@@ -409,7 +329,6 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
@@ -427,7 +346,6 @@
       "outer_birth_longitude",
       "outer_birth_latitude"
     ],
-    "title": "AstroRelativeFlatRequest",
     "type": "object"
   },
   "tool": "relationship_chart"

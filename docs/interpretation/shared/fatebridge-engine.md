@@ -2,7 +2,7 @@
 
 本页是 Agent 调用 FateBridge 引擎、读取结构化字段与处理错误的速查手册。咨询边界与范围见[硬边界](safety-boundaries.md)与[咨询核心](consultation-core.md)，时间层选择见[时间选择](timing-selection.md)，核心概念见[核心概念](../../concepts.md)。
 
-**铁律**：全部排盘、干支、十神、运限、神煞、星历坐标、卦局与风水位次都交给 FateBridge 引擎计算，AI 不手算。普通摘要沿用默认核心层（被省略的可选重型路径记入 `run_metadata.omitted_fields`）或按工具发布的 `evidence_views` 传入 `fields` / `include`；需要无损完整 JSON 或全部时间线时，首次即传 `include=["*"]`（省略 `fields`）。
+**铁律**：全部排盘、干支、十神、运限、神煞、星历坐标、卦局与风水位次都交给 FateBridge 引擎计算，AI 不手算。普通摘要沿用默认核心层（被省略的次级视图记入 `run_metadata.omitted_views`，未归组或局部省略路径记入 `omitted_fields`）或按工具发布的 `evidence_views` 传入 `fields` / `include`；需要无损完整 JSON 或全部时间线时，首次即传 `include=["*"]`（省略 `fields`）。
 
 [调用与错误](#怎么调引擎) · [参数与首轮字段](#共用参数与输出读取) · [常用工具](#常用工具速查) · [家居风水](#家居风水基础计算) · [调用样例](#典型调用样例) · [跨体系原则](#跨体系与复用原则)
 
@@ -10,10 +10,10 @@
 
 已连接 FateBridge MCP 时直接按公开工具定义调用，不先跑安装诊断或翻仓库历史；CLI 是无连接时的本地后备与可复核示例。三端控制面与通道细节见[接入指南](../../agent-guide.md#按通道接入)和[API 参考](../../api-reference.md#22-三端能力边界)。
 
-- **发现与调用**：MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch`（0 资源 URI）。查参先用 `discover_tools(tool=能力名)`；`detail="full"` 须带 `tool`/`family`/`q` 过滤，且 **`output_schema` 仅在显式传 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时返回**。多工具或多对象共享同一人物资料时优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）。已取得合同不重复发现。
+- **发现与调用**：MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch`（0 资源 URI）。无参数 `discover` 返回二维 `by_intent` 索引；查参先用 `discover_tools(tools=[...], detail="brief")` 或 `discover_tools(tool=能力名)`；支持 `intent`/`tradition`/`family`/`q` 过滤，`detail="full"` 须带过滤，且 **`output_schema` 仅在显式传 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时返回**。多工具或多对象共享同一人物资料时优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）。已取得合同不重复发现。
 - **任务视图与严格投影**：部分工具发布按任务组织的 `evidence_views`（`discover` 可读）。先选卡再把其中的 `fields` 复制到请求；卡名与 `view` 不是请求参数。三端对 `fields` 始终严格校验点号对象路径（数组整体取字段，不传数字索引、不传逗号分隔），无效路径返回 `unknown_projection_path` 并在 `constraints.available` 列出可用键名。控制面细节见[输出控制与结果读取](../../agent-guide.md#输出控制与结果读取)。
 - **本地环境与后备**：本地仓库先用 `uv sync --extra dev` 准备 `.venv`（macOS/Linux `source .venv/bin/activate`，Windows `.\.venv\Scripts\Activate.ps1`），步骤见[快速入门](../../getting-started.md#安装)。以下 `python3` 指激活环境中的解释器；`fatebridge <tool>` 与 `python3 -m fatebridge.cli <tool>` 等价。
-- **常用 CLI 开关**：`--include INCLUDE [INCLUDE ...]`（按需展开路径、`evidence_views` 名称或 `"*"`）、`--fields KEY [KEY ...]`（与 `--include` 互斥）、`--as-of AS_OF`（冻结默认当前时钟以便复现）、`--request-file PATH`（全工具支持从 JSON 文件加载输入，显式参数覆盖顶层同名字段），以及 `fatebridge list` / `fatebridge discover [tool]`。
+- **常用 CLI 开关**：`--include INCLUDE [INCLUDE ...]`（按需展开视图名、点号路径或 `"*"`）、`--fields KEY [KEY ...]`（与 `--include` 互斥）、`--as-of AS_OF`（冻结默认当前时钟以便复现）、`--pretty`（缩进 JSON，默认紧凑单行 JSON）、`--request-file PATH`（全工具支持从 JSON 文件加载输入，显式参数覆盖顶层同名字段），以及 `fatebridge list` / `fatebridge discover [tool] --intent ... --tradition ...`。
 - **错误处理**：CLI 成功与失败均输出 stdout JSON；以 exit code ≠ 0 判错，先查 `isError`、`error_code`（如 `usage_error`、`unknown_tool`、`validation_error`、`dependency_missing`、`timeout`）与 `constraints` 再修正，**仅 `retryable=true` 才重试**。完整错误表见[错误恢复与复现](../../agent-guide.md#错误恢复与复现)及[故障排除](../../troubleshooting.md)。
 
 ## 共用参数与输出读取

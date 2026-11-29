@@ -9,12 +9,6 @@
     "ut1_source": "ut1_source默认swiss_delta_t；显式iers_c04使用固定IERS20 C04最终每日合成值，仅覆盖1962-01-01 00:00至2026-09-19 00:00 UTC，需要UT1的时刻超范围拒绝；地心TT黄经事件试算不需要UT1。连续TT上先去除62项zonal模型，对UT1-TAI作四点Lagrange插值，再恢复zonal并加入声明的日内模型；不要重复叠加回执中的zonal项。"
   },
   "default_omit": [
-    "calendar_conversion",
-    "clock_conversion",
-    "analysis_context.radicality_context",
-    "horary_chart.calculation_basis",
-    "horary_chart.ephemeris_source_identity",
-    "horary_chart.rule_profile",
     "horary_chart.planets",
     "horary_chart.significators.querent.house_assignment",
     "horary_chart.significators.querent.house_condition",
@@ -25,228 +19,80 @@
     "horary_chart.significators.moon_co_significator",
     "horary_chart.fortitudes",
     "horary_chart.fortune",
-    "horary_chart.chart_almuten",
-    "horary_chart.radicality.clauses",
-    "horary_chart.radicality.hour_inputs",
-    "horary_chart.radicality.reported_context",
     "horary_chart.moon.motion_basis",
     "horary_chart.perfection.event_history",
     "horary_chart.perfection.lilly_conditions",
+    "analysis_context.radicality_context",
+    "horary_chart.radicality.clauses",
+    "horary_chart.radicality.hour_inputs",
+    "horary_chart.radicality.reported_context",
+    "horary_chart.chart_almuten",
+    "horary_chart.ephemeris_source_identity",
+    "calendar_conversion",
+    "clock_conversion",
+    "horary_chart.calculation_basis",
+    "horary_chart.rule_profile",
     "horary_chart.backend_convention"
   ],
   "evidence_views": {
     "backend_convention": {
       "fields": [
-        "horary_chart.backend_convention",
-        "summary"
+        "horary_chart.backend_convention"
       ],
-      "purpose": "查看极区/未定上升卜卦盘保留的原始制宫数值参考树"
-    },
-    "calendar_input": {
-      "fields": [
-        "analysis_context",
-        "calendar_conversion",
-        "clock_conversion.hour_origin_conversion",
-        "horary_chart.calculation_basis.calendar",
-        "horary_chart.calculation_basis.time_scale",
-        "horary_chart.calculation_basis.julian_day_tt",
-        "horary_chart.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "核对显式儒略历／延伸格里历日期、转换后的本地钟时与实际TT/UT1；不推断地区改历、旧式年份或历史钟时，不把日期换算当原图复现。"
+      "purpose": "查看极区/未定上升卜卦盘保留的原始制宫数值参考树。"
     },
     "chart_almuten": {
       "fields": [
         "horary_chart.chart_almuten",
-        "horary_chart.ephemeris_source_identity",
-        "summary"
+        "horary_chart.ephemeris_source_identity"
       ],
-      "purpose": "查看全盘三分主星积分 (Almuten Figuris) 与星历源标识"
+      "purpose": "查看全盘三分主星积分 (Almuten Figuris) 与星历源标识。"
     },
-    "clock_input": {
+    "clock_and_basis": {
       "fields": [
-        "analysis_context",
         "calendar_conversion",
         "clock_conversion",
-        "horary_chart.calculation_basis.time_scale",
-        "horary_chart.calculation_basis.julian_day_tt",
-        "horary_chart.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "核对已确认的整秒钟面、民用／地方平太阳／地心视太阳时、历法与正午进位及同一物理TT/UT1；省略秒沿用0不代表记录精度，不拟合未知原书钟时。"
-    },
-    "event_paths": {
-      "fields": [
-        "analysis_context",
         "horary_chart.calculation_basis",
-        "horary_chart.rule_profile",
-        "horary_chart.planets",
-        "horary_chart.significators",
-        "horary_chart.perfection.event_history",
-        "horary_chart.perfection.lilly_conditions.event_paths",
-        "horary_chart.perfection.status"
-      ],
-      "purpose": "Read actual seven-planet TT roots in the explicit ±30-day scan, distinct principal/principal and carrier/source prior contacts, all intervening carrier contacts, event-epoch receptions with numerical boundary uncertainty, and selected Lilly p111 prohibition/refranation patterns. Product radius and radical sect policies, unknown conditions, finite horizon, frame-specific station timing and incomplete whole-method acceptance remain explicit. A satisfied sequence subset is not a full judgement or outcome proof.",
-      "when": "核对主星、传光星与聚光星的实际历史／未来事件顺序、停滞折返及不同事件历元的接纳。"
-    },
-    "hour_origin": {
-      "fields": [
-        "analysis_context",
-        "calendar_conversion",
-        "clock_conversion.input_hour_origin",
-        "clock_conversion.hour_origin_conversion",
-        "clock_conversion.input_wall_datetime",
-        "clock_conversion.converted_utc",
-        "horary_chart.calculation_basis.julian_day_tt",
-        "horary_chart.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "核对已确认的午夜／正午起算小时标签：原历法日期、原小时与进位后的标准钟面分别读取，再看实际TT／UT1；不推断原图口径，不当作时区修正或实际持续时长。"
-    },
-    "lilly_fortitudes": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.fortitudes.method_id",
-        "horary_chart.fortitudes.summary",
-        "horary_chart.fortitudes.physical_inputs.status",
-        "horary_chart.fortitudes.physical_inputs.daily_motion_policy",
-        "horary_chart.fortitudes.physical_inputs.star_position_policy",
-        "horary_chart.fortitudes.source_method_scope",
-        "horary_chart.fortitudes.source_conflicts",
-        "horary_chart.fortitudes.full_original_text_acceptance",
-        "horary_chart.fortitudes.full_judgement_accepted"
-      ],
-      "purpose": "Read all41-row summary including inapplicable and unknown conditions. Daily displacement differs from instantaneous direction; dated stellar astrometry differs from printed1647 coordinates. Literal row sums do not reproduce every original worked total. Expand fortitudes.planets.<Planet>.rows for exact predicates; unknown rows are not zero, and points are not success probabilities or a complete judgement.",
-      "when": "逐行核对Lilly1647第115页本质／偶然尊贵表的已算条件、24小时运动与未知项。"
-    },
-    "lilly_fortune": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.fortune.method_id",
-        "horary_chart.fortune.longitude",
-        "horary_chart.fortune.formula",
-        "horary_chart.fortune.house_assignment",
-        "horary_chart.fortune.status",
-        "horary_chart.fortune.known_fortitudes",
-        "horary_chart.fortune.known_debilities",
-        "horary_chart.fortune.literal_table_balance",
-        "horary_chart.fortune.unknown_rows",
-        "horary_chart.fortune.applied_conditions",
-        "horary_chart.fortune.interpretation_policies",
-        "horary_chart.fortune.source_method_scope",
-        "horary_chart.fortune.full_original_text_acceptance"
-      ],
-      "purpose": "Lilly pp143-144 uses physical ASC+Moon-Sun day and night. Keep geometric occupancy, nearest-cusp virtue and significator roles separate. The28 p145 rows include neutral Aries and Fortune-specific sixth/eighth-house weights. Exact planetary rays and p179 stellar range transfer are disclosed policies. P180 beyond-five-degree assignment and row discrepancies remain failed controls; unknowns never equal zero; no wealth amount, success probability or complete judgement follows.",
-      "when": "核对Lilly1647福点昼夜同式、宫头五度效力归属和第145页独立强弱表。"
-    },
-    "lilly_orbs_houses": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.rule_profile",
-        "horary_chart.planets",
-        "horary_chart.significators",
-        "horary_chart.perfection.lilly_conditions.p126_127_dwelling",
-        "horary_chart.perfection.lilly_conditions.event_paths",
-        "horary_chart.perfection.status",
-        "horary_chart.moon"
-      ],
-      "purpose": "Read selected p107 full-orb column and declared equality convention; house is the significator role, occupied_house is actual chart occupancy. P48 rank assumes otherwise equal dignity; p115 house points are a separate partial row. P126-127 dwelling requires lunar transfer; finite ordered Moon contacts and current rays are necessary subconditions, not complete transfer, full judgement or reality proof. Preserve missing histories, collisions and numerical ambiguity.",
-      "when": "核对Lilly1647第107页两列容许度、第48／115页宫位事实，以及第126–127页不可仅凭居宫断成的条件。"
-    },
-    "lilly_radicality": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.radicality.method_id",
-        "horary_chart.radicality.hour_inputs",
-        "horary_chart.radicality.hour_affinity",
-        "horary_chart.radicality.reported_context",
-        "horary_chart.radicality.ascendant_degree_gate",
-        "horary_chart.radicality.clauses",
-        "horary_chart.radicality.unknown_clauses",
-        "horary_chart.radicality.safe_to_judge"
-      ],
-      "purpose": "Read all12 clauses in the pp121-123 manual inventory, actual unequal-hour geometry, selected p104 triplicity and own-nature affinity, prerequisites, exceptions and attributed variants. The Moon late-degree cutoff is unspecified; no27degree threshold or p115 weighted balance0 is invented. Optional context is caller-reported only: a known question timestamp is not a certain timed event, and no age/appearance/strength is inferred. safe_to_judge remains null for the uncertified full method, not false/true reality prediction. Compute the supplied instant without changing it to clear a caution.",
-      "when": "核对Lilly1647起盘审慎条件、时主对应、原文例外与未知定义，避免仅凭上升度数认定整盘可判断。"
-    },
-    "lilly_reception_conditions": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.calculation_basis",
-        "horary_chart.rule_profile",
-        "horary_chart.planets",
-        "horary_chart.significators",
-        "horary_chart.perfection.status",
-        "horary_chart.perfection.lilly_conditions"
-      ],
-      "purpose": "Selected Lilly1647 seven-planet dignity/reception table and p125-126 route conditions, including actual finite event sequences in event_paths. Preserve receiver/guest direction, radical chart sect, event epochs, explicit numerical boundary ambiguity and selected p107 orb column, literal occupied-house facts and incomplete full house/epoch interpretation. Sidereal is an extension, not original-edition acceptance.",
-      "when": "核对Lilly1647指定版本的本质尊贵、谁接纳谁、互纳与第125–126页路径的逐项条件；同时读取七曜原始状态与未核验项。"
-    },
-    "lilly_sign_rays": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.calculation_basis",
-        "horary_chart.rule_profile",
-        "horary_chart.significators"
-      ],
-      "purpose": "Caster-to-receiver direction from Lilly1647 pp108-109, separate from reception host/guest and Hellenistic overcoming. Preserve the32printed ordered inconjunct pairs and16pairs absent from both tables. Same-sign co-presence does not establish bodily conjunction. Compare the sign table to the selected degree/orb candidate without replacing it, adding strength points or certifying event perfection. Sidereal is an extension.",
-      "when": "核对Lilly1647第108–109页由求问者主星向所问主星发出的左相／右相、冲相、同星座和原表不相照关系，并与实际度数相位候选分别核对。"
-    },
-    "motion_conditions": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.calculation_basis",
-        "horary_chart.rule_profile",
-        "horary_chart.significators",
-        "horary_chart.planets",
-        "horary_chart.moon",
-        "horary_chart.radicality",
-        "horary_chart.perfection"
-      ],
-      "purpose": "Read actual lunar before-ingress and finite seven-planet TT event histories, nominal geometry, selected Lilly receptions and event-path conditions separately. Physical roots and named source predicates do not establish a complete source-method judgement; native failure and unsearched times remain unknown.",
-      "when": "用户按明确提问时刻询问卜卦相位与传统条件；先读实际月亮事件、各路径的具名条件与待核范围。"
-    },
-    "physical_epoch": {
-      "description": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。",
-      "fields": [
-        "analysis_context",
-        "clock_conversion",
-        "horary_chart.calculation_basis.julian_day_tt",
-        "horary_chart.calculation_basis.julian_day_ut1"
-      ],
-      "purpose": "输入钟时、原生TT/UT1及UTC显示标签；太阳时物理轴保留秒60。普通civil分支utc_representation可为null，未宣称原始资料或实测EOP已认证。"
-    },
-    "reference_points": {
-      "fields": [
-        "analysis_context",
-        "horary_chart.calculation_basis",
-        "horary_chart.perfection.event_history.status",
-        "horary_chart.perfection.event_history.unavailable_reason",
-        "horary_chart.perfection.event_history.unavailable_code",
-        "horary_chart.perfection.event_history.failed_sample",
-        "horary_chart.perfection.event_history.completeness_scope",
-        "horary_chart.perfection.event_history.ephemeris_reference_points",
-        "horary_chart.perfection.event_history.question_states",
-        "horary_chart.moon.motion_basis.status",
-        "horary_chart.perfection.status",
-        "horary_chart.perfection.lilly_conditions.event_paths.status",
         "horary_chart.rule_profile"
       ],
-      "purpose": "Read declared body/system centers and actual physical model summary separately from analytical nodes; inspect native speed and applied source-derived/display-frame corrections. Root brackets are numerical resolution. Matched-reference-point validation is not body-center accuracy, full original method or reality prediction certification. Unavailable event histories remain explicit; empty events do not establish absence.",
-      "when": "核对星历采用本体中心还是行星系统质心、物理后端与交点模型、以及成相／停滞所用日速来源。"
+      "purpose": "复核提问钟时换算、力学时/UT1 求解依据与规则配置。"
     },
-    "solar_position_model": {
+    "perfection_and_lunar": {
       "fields": [
-        "horary_chart.calculation_basis.ephemeris_model",
-        "horary_chart.calculation_basis.julian_day_tt"
+        "horary_chart.moon.motion_basis",
+        "horary_chart.perfection.event_history",
+        "horary_chart.perfection.lilly_conditions"
       ],
-      "purpose": "Read nominal-epoch finite unbent-ray geometry and the inspected native solar mass model. A background solar-disc position is a virtual continuous extension; foreground transits differ. Unknown geometry remains unknown. This is not an optical occultation, limb-contact, detectability or physical-error certificate. Never replace native positions with a no-deflection diagnostic to pass a reference comparison.",
-      "when": "核对近太阳位置的原生偏折模型、太阳后方的虚拟模型视位置与太阳前方的凌日几何。"
+      "purpose": "展开月亮出宫前实测运动轨迹与 Lilly 成事/阻断事件史。"
     },
-    "ut1_input": {
+    "planets": {
       "fields": [
-        "analysis_context",
-        "clock_conversion",
-        "horary_chart.calculation_basis.julian_day_tt",
-        "horary_chart.calculation_basis.julian_day_ut1"
+        "horary_chart.planets"
       ],
-      "purpose": "核对明确选择的模型或IERS20 C04 UT1来源、固定覆盖期、源文件名称与版本、插值区间与未应用修正；盘面与地平计算仍要求覆盖内UT1；地心TT黄经事件不外推UT1即可跨边界搜索，未取得瞬时观测误差。"
+      "purpose": "展开卜卦盘全部星体坐标与落宫明细。"
+    },
+    "radicality_detail": {
+      "fields": [
+        "analysis_context.radicality_context",
+        "horary_chart.radicality.clauses",
+        "horary_chart.radicality.hour_inputs",
+        "horary_chart.radicality.reported_context"
+      ],
+      "purpose": "展开起盘有效性条款、行星时输入与上下文明细。"
+    },
+    "significators_detail": {
+      "fields": [
+        "horary_chart.significators.querent.house_assignment",
+        "horary_chart.significators.querent.house_condition",
+        "horary_chart.significators.querent.essential_condition",
+        "horary_chart.significators.quesited.house_assignment",
+        "horary_chart.significators.quesited.house_condition",
+        "horary_chart.significators.quesited.essential_condition",
+        "horary_chart.significators.moon_co_significator",
+        "horary_chart.fortitudes",
+        "horary_chart.fortune"
+      ],
+      "purpose": "展开问卦/所问象征星宫位与尊贵状态、月亮共征星与福点实力评分。"
     }
   },
   "first_view": {
@@ -267,135 +113,75 @@
         "description": "Optional caller reports for source exceptions, never inferred facts.",
         "properties": {
           "age_degree_agreement_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Age Degree Agreement Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "equal_fortune_infortune_testimonies_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Reported testimony balance; not derived from p115 weighted score0. All context reports are unverified and optional.",
-            "title": "Equal Fortune Infortune Testimonies Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "event_time_certain_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller reports a certain event instant; a valid date or known question time does not establish this.",
-            "title": "Event Time Certain Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "figure_origin": {
-            "anyOf": [
-              {
-                "enum": [
-                  "propounded_question",
-                  "timed_event",
-                  "unknown"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional reported origin; timed_event only supplies context for the p122 exception, not a complete event-astrology method. Omission uses this API's question-instant convention.",
-            "title": "Figure Origin"
+            "enum": [
+              "propounded_question",
+              "timed_event",
+              "unknown",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "principal_significators_very_strong_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Principal Significators Very Strong Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "rising_description_agreement_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Rising Description Agreement Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "seventh_cusp_afflicted_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Seventh Cusp Afflicted Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "seventh_lord_impeded_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Seventh Lord Impeded Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "seventh_lord_unfortunate_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Seventh Lord Unfortunate Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "very_young_querent_reported": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Very Young Querent Reported"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
-        "title": "LillyRadicalityContext",
         "type": "object"
       }
     },
@@ -418,70 +204,45 @@
           "hope",
           "enemy"
         ],
-        "title": "Category",
         "type": "string"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "R",
         "description": "House system, any convention (SE letter / key / integer code 0..8); Regiomontanus (R, code 2) is traditional for horary and elections. Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "include_inactive_fortitude_rows": {
         "default": false,
         "description": "Whether audit output expands all 0-contribution inactive fortitude rows per planet (default false keeps row_catalog + active/unknown rows + inactive_row_codes).",
-        "title": "Include Inactive Fortitude Rows",
         "type": "boolean"
       },
       "latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Latitude where the chart is cast (optional when place is given)",
-        "title": "Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Longitude where the chart is cast (optional when place is given)",
-        "title": "Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional chart name",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "orb_profile": {
         "default": "lilly_1647_p107_first",
@@ -490,21 +251,14 @@
           "lilly_1647_p107_first",
           "lilly_1647_p107_second"
         ],
-        "title": "Orb Profile",
         "type": "string"
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "起盘地点名称（支持离线地名库自动补全 longitude / latitude 及民用时钟下的 timezone_name）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "question_calendar": {
         "default": "proleptic_gregorian",
@@ -513,7 +267,6 @@
           "proleptic_gregorian",
           "julian"
         ],
-        "title": "Question Calendar",
         "type": "string"
       },
       "question_clock_basis": {
@@ -524,21 +277,18 @@
           "local_mean_solar",
           "local_apparent_solar"
         ],
-        "title": "Question Clock Basis",
         "type": "string"
       },
       "question_day": {
         "description": "Day the question was asked (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Question Day",
         "type": "integer"
       },
       "question_hour": {
         "description": "Hour the question was asked (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Question Hour",
         "type": "integer"
       },
       "question_hour_origin": {
@@ -548,7 +298,6 @@
           "midnight",
           "noon"
         ],
-        "title": "Question Hour Origin",
         "type": "string"
       },
       "question_minute": {
@@ -556,14 +305,12 @@
         "description": "Minute the question was asked",
         "maximum": 59,
         "minimum": 0,
-        "title": "Question Minute",
         "type": "integer"
       },
       "question_month": {
         "description": "Month the question was asked (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Question Month",
         "type": "integer"
       },
       "question_second": {
@@ -571,12 +318,10 @@
         "description": "Confirmed whole second of the question clock label (0-59); omitted defaults to0. Fractional seconds and second60 are unsupported. Input resolution does not certify the original record's accuracy.",
         "maximum": 59,
         "minimum": 0,
-        "title": "Question Second",
         "type": "integer"
       },
       "question_year": {
         "description": "Year the question was asked",
-        "title": "Question Year",
         "type": "integer"
       },
       "radicality_context": {
@@ -588,51 +333,32 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional already-known reports for Lilly pp121-123 prerequisites and exceptions. Unknown reports remain unknown; do not infer age, appearance, affliction or event certainty to clear a caution."
       },
       "timezone_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Civil timezone (IANA or UTC offset). Omitted/null with civil preserves legacy +08:00; supply the known zone explicitly. Solar clock bases must omit/null this field to prevent double correction.",
-        "title": "Timezone Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "turned_from_house": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional base house (1-12) for derived/turned horary questions (e.g. 7 for partner).",
-        "title": "Turned From House"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "turned_house": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional derived house offset (1-12) counted from turned_from_house (or quesited_house), e.g. 5th from 7th = 11th radical house.",
-        "title": "Turned House"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "ut1_source": {
         "default": "swiss_delta_t",
@@ -641,7 +367,6 @@
           "swiss_delta_t",
           "iers_c04"
         ],
-        "title": "Ut1 Source",
         "type": "string"
       },
       "zodiac_type": {
@@ -651,7 +376,6 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
@@ -661,7 +385,6 @@
       "question_day",
       "question_hour"
     ],
-    "title": "AstroHoraryRequest",
     "type": "object"
   },
   "tool": "horary_chart"

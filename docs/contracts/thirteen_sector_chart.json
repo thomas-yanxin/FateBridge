@@ -12,16 +12,16 @@
     "houses",
     "aspects",
     "aspect_evidence",
+    "planets.*.dignity",
     "classical",
     "classical_patterns",
-    "planetary_hours",
     "fixed_stars",
+    "planetary_hours",
     "element_balance",
     "modality_balance",
     "balance_basis",
     "chart_profile.aspect_policy",
     "chart_profile.physical_ephemeris_source",
-    "planets.*.dignity",
     "planets.*.sector13_evidence",
     "birth_time_sensitivity.factor_spans",
     "birth_time_sensitivity.sector_assignments",
@@ -31,51 +31,60 @@
     "birth_time_sensitivity.physical_ephemeris_sources"
   ],
   "evidence_views": {
-    "aspect_motion": {
+    "balance_and_policy": {
       "fields": [
-        "person_info",
-        "planets",
-        "aspects",
+        "element_balance",
+        "modality_balance",
+        "balance_basis",
+        "chart_profile.aspect_policy",
+        "chart_profile.physical_ephemeris_source"
+      ],
+      "purpose": "展开元素模式分布、相位策略与星历源回执。"
+    },
+    "birth_time_sensitivity": {
+      "fields": [
+        "birth_time_sensitivity.factor_spans",
+        "birth_time_sensitivity.sector_assignments",
+        "birth_time_sensitivity.clock_policy",
+        "birth_time_sensitivity.scope",
+        "birth_time_sensitivity.samples",
+        "birth_time_sensitivity.physical_ephemeris_sources"
+      ],
+      "purpose": "展开出生时间不确定窗口内的 13 扇区漂移与采样明细。"
+    },
+    "classical_detail": {
+      "fields": [
+        "classical",
         "classical_patterns"
       ],
-      "purpose": "Instantaneous longitude motion only; inspect application_policy and aspect_motion before interpreting light configurations. No future perfection or complete source-method acceptance; not an event probability. Bodily latitude status is a separate bounded Western I.24 condition, possibly missing; it does not establish full bodily application.",
-      "when": "用户询问入相／出相、精确成相或光的传递／聚集；核对当前黄经与相对速度，精确、同速和速度未知分别保留。"
+      "purpose": "展开古典占星昼夜、定位星、希腊签与托勒密层。"
     },
-    "clock_basis": {
+    "fixed_stars": {
       "fields": [
-        "person_info"
+        "fixed_stars"
       ],
-      "purpose": "Explicit input civil/LMT/LAT basis and physical-time conversion only. Never infer a historical basis; numerical resolution is not record accuracy or measured EOP."
+      "purpose": "展开恒星合相明细。"
     },
-    "geometry": {
+    "houses_and_aspects": {
       "fields": [
-        "chart_profile",
-        "sector_profile",
-        "planets",
-        "thirteen_sectors",
-        "birth_time_sensitivity.status",
-        "birth_time_sensitivity.uncertainty_minutes",
-        "person_info"
+        "houses",
+        "aspects",
+        "aspect_evidence",
+        "planets.*.dignity"
       ],
-      "purpose": "Custom 13 equal sectors; not astronomical constellation membership"
+      "purpose": "展开十二宫、相位列表与行星尊贵明细。"
     },
-    "solar_conditions": {
+    "planetary_hours": {
       "fields": [
-        "person_info",
-        "chart_profile",
-        "planets",
-        "classical.solar_condition_policy",
-        "classical.planets"
+        "planetary_hours"
       ],
-      "purpose": "Named Lilly solar definitions only: 17 arcminutes, same-sign 8.5-degree combustion, 17-degree beams. Keep the contradictory printed ten-degree example and explicit boundary convention unresolved; no whole-page or event-validity certification.",
-      "when": "询问日心、焦伤或日下；先核对Lilly 1647第113页的明文定义、同星座条件、实际状态及未解决的原文示例冲突。"
+      "purpose": "展开行星日与行星时明细。"
     },
-    "time_sensitivity": {
+    "sector_evidence": {
       "fields": [
-        "birth_time_sensitivity",
-        "person_info"
+        "planets.*.sector13_evidence"
       ],
-      "purpose": "Recomputed user-confirmed birth-time interval on a TT grid with at most 30 SI seconds between samples. Missing interval is unknown. Sampled stability is neither a continuous interval proof nor a probability; inspect nominal interpretations/partitions separately."
+      "purpose": "展开各星体 13 等分扇区边界与落位依据。"
     }
   },
   "first_view": {
@@ -101,188 +110,126 @@
           "local_mean_solar",
           "local_apparent_solar"
         ],
-        "title": "Birth Clock Basis",
         "type": "string"
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth latitude (optional)",
-        "title": "Birth Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
         "default": 0,
         "description": "Recorded birth second (0..59), if known. Omitted seconds use the start of the supplied minute; this does not certify exact recording precision. Leap-second labels are not represented.",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Second",
         "type": "integer"
       },
       "birth_time_uncertainty_minutes": {
-        "anyOf": [
-          {
-            "maximum": 120,
-            "minimum": 0,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "User-confirmed +/- minutes around the recorded birth instant. None means unknown, not exact. Recalculates factors and the published source pattern / equal13 assignments on a UTC grid no wider than 30 seconds; samples are not a continuous-interval proof or probabilities.",
-        "title": "Birth Time Uncertainty Minutes"
+        "maximum": 120,
+        "minimum": 0,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset). Optional: when omitted, FateBridge may resolve it from a supported birth_place. Western charts and timing reject an unresolved civil timezone; coordinates alone do not establish a zone. Supply UTC explicitly when that is the confirmed recorded basis. Place inference does not certify historical clock accuracy.",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year, e.g., 1990",
         "maximum": 9999,
         "minimum": 1,
-        "title": "Birth Year",
         "type": "integer"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional offline house system override; if omitted, FateBridge keeps each chart variant's historical default. Accepts SE letters, keys, or integer codes 0..8 (0=whole_sign, 1=Alcabitus, 2=Regiomontanus, 3=Placidus, 4=Koch, 5=Vehlow Equal, 6=Polich Page, 7=Sripati, 8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Name (optional)",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "use_true_solar_time": {
         "default": false,
         "description": "Rebase the birth clock onto true solar time (longitude + equation of time). Default OFF: western astrology conventionally casts on the recorded civil (zone) clock time. Set true to align the western chart with the BaZi engine's apparent-solar instant. Guolao and Indian charts preserve the recorded civil instant and report the solar clock separately.",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "zodiac_type": {
-        "anyOf": [
-          {
-            "enum": [
-              "Tropic",
-              "Sidereal"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional offline zodiac override ('Tropic' or 'Sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
-        "title": "Zodiac Type"
+        "enum": [
+          "Tropic",
+          "Sidereal",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
@@ -291,7 +238,6 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "AstroSpecialtyRequest",
     "type": "object"
   },
   "tool": "thirteen_sector_chart"

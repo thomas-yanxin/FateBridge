@@ -12,8 +12,7 @@
   "evidence_views": {
     "calendar_basis": {
       "fields": [
-        "natal_contexts.person1.calendar_context",
-        "natal_contexts.person2.calendar_context"
+        "natal_contexts.*.calendar_context"
       ],
       "purpose": "展开双方出生历法、节气与真太阳时上下文。"
     },
@@ -31,8 +30,7 @@
     },
     "natal_details": {
       "fields": [
-        "natal_contexts.person1.day_master",
-        "natal_contexts.person2.day_master"
+        "natal_contexts.*.day_master"
       ],
       "purpose": "展开双方完整日主强弱与十二长生细节。"
     }
@@ -60,122 +58,84 @@
         "description": "First person birth day",
         "maximum": 31,
         "minimum": 1,
-        "title": "Person1 Birth Day",
         "type": "integer"
       },
       "person1_birth_hour": {
         "description": "First person birth hour",
         "maximum": 23,
         "minimum": 0,
-        "title": "Person1 Birth Hour",
         "type": "integer"
       },
       "person1_birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "First person birth longitude",
-        "title": "Person1 Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "person1_birth_minute": {
         "default": 0,
         "description": "First person birth minute",
         "maximum": 59,
         "minimum": 0,
-        "title": "Person1 Birth Minute",
         "type": "integer"
       },
       "person1_birth_month": {
         "description": "First person birth month",
         "maximum": 12,
         "minimum": 1,
-        "title": "Person1 Birth Month",
         "type": "integer"
       },
       "person1_birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "First person birth place",
-        "title": "Person1 Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_birth_second": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第一人已知出生秒数，须同时提供出生分钟",
-        "title": "Person1 Birth Second"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "person1_birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "First person birth timezone",
-        "title": "Person1 Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第一人已确认的出生 UTC 偏移，用于消歧重复钟时",
-        "title": "Person1 Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_birth_year": {
         "description": "First person birth year, e.g., 1990",
         "maximum": 2100,
         "minimum": 1900,
-        "title": "Person1 Birth Year",
         "type": "integer"
       },
       "person1_gender": {
         "default": "unknown",
         "description": "第一人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Person1 Gender",
         "type": "string"
       },
       "person1_name": {
         "description": "First person name",
-        "title": "Person1 Name",
         "type": "string"
       },
       "person1_use_true_solar_time": {
         "default": true,
         "description": "Enable true solar time for first person (八字 default on)",
-        "title": "Person1 Use True Solar Time",
         "type": "boolean"
       },
       "person1_zi_hour_policy": {
@@ -186,129 +146,90 @@
           "night_zi_same_day_next_hour_stem",
           "night_zi_same_day_same_hour_stem"
         ],
-        "title": "Person1 Zi Hour Policy",
         "type": "string"
       },
       "person2_birth_day": {
         "description": "Second person birth day",
         "maximum": 31,
         "minimum": 1,
-        "title": "Person2 Birth Day",
         "type": "integer"
       },
       "person2_birth_hour": {
         "description": "Second person birth hour",
         "maximum": 23,
         "minimum": 0,
-        "title": "Person2 Birth Hour",
         "type": "integer"
       },
       "person2_birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Second person birth longitude",
-        "title": "Person2 Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "person2_birth_minute": {
         "default": 0,
         "description": "Second person birth minute",
         "maximum": 59,
         "minimum": 0,
-        "title": "Person2 Birth Minute",
         "type": "integer"
       },
       "person2_birth_month": {
         "description": "Second person birth month",
         "maximum": 12,
         "minimum": 1,
-        "title": "Person2 Birth Month",
         "type": "integer"
       },
       "person2_birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Second person birth place",
-        "title": "Person2 Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_birth_second": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第二人已知出生秒数，须同时提供出生分钟",
-        "title": "Person2 Birth Second"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "person2_birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Second person birth timezone",
-        "title": "Person2 Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第二人已确认的出生 UTC 偏移，用于消歧重复钟时",
-        "title": "Person2 Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_birth_year": {
         "description": "Second person birth year, e.g., 1992",
         "maximum": 2100,
         "minimum": 1900,
-        "title": "Person2 Birth Year",
         "type": "integer"
       },
       "person2_gender": {
         "default": "unknown",
         "description": "第二人性别（影响大运顺逆与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Person2 Gender",
         "type": "string"
       },
       "person2_name": {
         "description": "Second person name",
-        "title": "Person2 Name",
         "type": "string"
       },
       "person2_use_true_solar_time": {
         "default": true,
         "description": "Enable true solar time for second person (八字 default on)",
-        "title": "Person2 Use True Solar Time",
         "type": "boolean"
       },
       "person2_zi_hour_policy": {
@@ -319,7 +240,6 @@
           "night_zi_same_day_next_hour_stem",
           "night_zi_same_day_same_hour_stem"
         ],
-        "title": "Person2 Zi Hour Policy",
         "type": "string"
       },
       "relationship_type": {
@@ -332,7 +252,6 @@
           "business",
           "family"
         ],
-        "title": "Relationship Type",
         "type": "string"
       }
     },
@@ -348,7 +267,6 @@
       "person2_birth_day",
       "person2_birth_hour"
     ],
-    "title": "TwoPersonCompatibilityRequest",
     "type": "object"
   },
   "tool": "bazi_compatibility"

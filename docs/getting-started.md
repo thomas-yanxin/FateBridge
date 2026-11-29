@@ -46,11 +46,11 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-退出码为 `0` 即成功，输出包含日主（`庚 / 金 / 阳`）与 `run_metadata`。三端默认返回核心层（被省略的可选重型路径记入 `run_metadata.omitted_fields`）；需要无损完整结果与方法依据时传 `--include "*"`（或按需传路径/`evidence_views` 名称，且不与 `--fields` 并用）。发现其他工具和请求定义：
+退出码为 `0` 即成功，输出包含日主（`庚 / 金 / 阳`）与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。三端默认返回核心层（被省略的次级视图记入 `run_metadata.omitted_views`，未归组或局部省略路径记入 `omitted_fields`）；需要无损完整结果与方法依据时传 `--include "*"`（或按需传视图名/点号路径，且不与 `--fields` 并用）。按二维 `by_intent` 索引、`--intent`/`--tradition` 或 `detail=brief` 发现其他工具和请求定义：
 
 ```bash
 fatebridge list
-fatebridge discover --family bazi
+fatebridge discover --intent timing --tradition bazi
 fatebridge discover bazi_birth_chart
 ```
 

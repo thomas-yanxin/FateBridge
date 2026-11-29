@@ -7,6 +7,8 @@
   },
   "default_omit": [
     "conflicts",
+    "layout_analysis.adjustment_options",
+    "layout_analysis.element_relationships",
     "layers.bazhai.house.sitting_bearing",
     "layers.bazhai.house.sectors",
     "layers.bazhai.house_candidates.*.sectors",
@@ -24,88 +26,85 @@
     "layers.monthly_stars.daily_stars.palaces",
     "layers.monthly_stars.hourly_stars.palaces",
     "layers.xuankong_natal.period_context.timing",
-    "layers.xuankong_natal.chart.flight_details",
-    "layers.xuankong_natal.chart.structure.classical_patterns",
-    "layers.xuankong_natal.chart.structure.combination_of_ten",
     "layers.xuankong_natal.candidates.*.flight_details",
     "layers.xuankong_natal.candidates.*.structure.classical_patterns",
     "layers.xuankong_natal.candidates.*.structure.combination_of_ten",
-    "layers.xuankong_natal.interpretation.candidates.*.palaces",
-    "layout_analysis.adjustment_options",
-    "layout_analysis.element_relationships"
+    "layers.xuankong_natal.chart.flight_details",
+    "layers.xuankong_natal.chart.structure.classical_patterns",
+    "layers.xuankong_natal.chart.structure.combination_of_ten",
+    "layers.xuankong_natal.interpretation.candidates.*.palaces"
   ],
   "evidence_views": {
     "annual_stars_details": {
       "fields": [
-        "status",
-        "layers.annual_stars"
+        "layers.annual_stars.time_context.timing",
+        "layers.annual_stars.palaces",
+        "layers.annual_stars.flight_path"
       ],
-      "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻"
+      "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻。"
     },
     "bazhai_details": {
       "fields": [
-        "status",
-        "layers.bazhai"
+        "layers.bazhai.house.sitting_bearing",
+        "layers.bazhai.house.sectors",
+        "layers.bazhai.house_candidates.*.sectors",
+        "layers.bazhai.occupants.*.time_context.timing",
+        "layers.bazhai.occupants.*.candidates.*.sectors",
+        "layers.bazhai.placement_findings"
       ],
-      "purpose": "八宅宅盘八方星宫、住户命卦盘及摆位明细"
+      "purpose": "八宅宅盘八方星宫、住户命卦盘及摆位明细。"
     },
     "jinsuo_details": {
       "fields": [
-        "status",
-        "layers.jinsuo"
+        "layers.jinsuo.twenty_four_mountains",
+        "layers.jinsuo.feature_findings"
       ],
-      "purpose": "金锁玉关二十四山偏好表与逐项特征判定"
+      "purpose": "金锁玉关二十四山偏好表与逐项特征判定。"
     },
     "layout_details": {
       "fields": [
-        "status",
-        "layout_analysis",
-        "conflicts"
+        "conflicts",
+        "layout_analysis.adjustment_options",
+        "layout_analysis.element_relationships"
       ],
-      "purpose": "布局调整候选方位、五行生克关系与吉凶分歧"
+      "purpose": "布局调整候选方位、五行生克关系与吉凶分歧。"
     },
     "monthly_stars_details": {
       "fields": [
-        "status",
-        "layers.monthly_stars"
+        "layers.monthly_stars.time_context.timing",
+        "layers.monthly_stars.palaces",
+        "layers.monthly_stars.flight_path",
+        "layers.monthly_stars.daily_stars.palaces",
+        "layers.monthly_stars.hourly_stars.palaces"
       ],
-      "purpose": "流月、日、时九宫紫白盘面与交节时刻详情",
-      "when": "传入 query_at 或 monthly 且 methods 包含 monthly_stars 时"
+      "purpose": "流月、日、时九宫紫白盘面与交节时刻详情。"
     },
     "natal_candidates": {
       "fields": [
-        "status",
-        "layers.xuankong_natal.status",
-        "layers.xuankong_natal.period_context",
-        "layers.xuankong_natal.orientation_context",
-        "layers.xuankong_natal.candidates",
-        "layers.xuankong_natal.missing_inputs"
+        "layers.xuankong_natal.period_context.timing",
+        "layers.xuankong_natal.candidates.*.flight_details",
+        "layers.xuankong_natal.candidates.*.structure.classical_patterns",
+        "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
       ],
-      "purpose": "玄空宅盘候选星盘与定运朝向依据",
-      "when": "传入 built_year 且 methods 包含 xuankong_natal 时"
+      "purpose": "展开玄空宅盘候选星盘的飞星轨迹、古典格局与合十明细。"
     },
     "natal_interpretation": {
       "fields": [
-        "status",
-        "layers.xuankong_natal.status",
-        "layers.xuankong_natal.interpretation",
-        "layers.xuankong_natal.missing_inputs"
+        "layers.xuankong_natal.interpretation.candidates.*.palaces"
       ],
-      "purpose": "玄空有限解释与各候选九宫当令",
-      "when": "传入 xuankong.interpretation 且 methods 包含 xuankong_natal 时"
+      "purpose": "展开玄空有限解释中各候选盘的九宫当令明细。"
     },
     "natal_patterns": {
       "fields": [
-        "status",
-        "layers.xuankong_natal.status",
-        "layers.xuankong_natal.period_context",
-        "layers.xuankong_natal.orientation_context",
-        "layers.xuankong_natal.chart",
-        "layers.xuankong_natal.candidates",
-        "layers.xuankong_natal.missing_inputs"
+        "layers.xuankong_natal.period_context.timing",
+        "layers.xuankong_natal.chart.flight_details",
+        "layers.xuankong_natal.chart.structure.classical_patterns",
+        "layers.xuankong_natal.chart.structure.combination_of_ten",
+        "layers.xuankong_natal.candidates.*.flight_details",
+        "layers.xuankong_natal.candidates.*.structure.classical_patterns",
+        "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
       ],
-      "purpose": "玄空宅盘格局与挨星盘面",
-      "when": "传入 built_year 且 methods 包含 xuankong_natal 时"
+      "purpose": "展开玄空主盘与候选盘的飞星轨迹、古典格局与合十对照。"
     }
   },
   "first_view": {
@@ -123,31 +122,19 @@
         "additionalProperties": false,
         "properties": {
           "encircling_form_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Encircling Form Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "evidence": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Evidence"
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "mountain": {
             "enum": [
@@ -176,20 +163,13 @@
               "hai",
               "ren"
             ],
-            "title": "Mountain",
             "type": "string"
           },
           "multiple_openings_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Multiple Openings Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "observation_basis": {
             "default": "user_confirmed",
@@ -198,62 +178,36 @@
               "user_confirmed",
               "image_observed"
             ],
-            "title": "Observation Basis",
             "type": "string"
           },
           "sole_opening_with_water": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Sole Opening With Water"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "three_way_water_junction_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Three Way Water Junction Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "water_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Water Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "water_reflects_towards_site": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Water Reflects Towards Site"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "mountain"
         ],
-        "title": "CityGateObservation",
         "type": "object"
       },
       "CityGateRequest": {
@@ -264,46 +218,31 @@
               "$ref": "#/$defs/CityGateObservation"
             },
             "maxItems": 24,
-            "title": "Observations",
             "type": "array"
           },
           "period_evidence": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Period Evidence"
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "reference_period_number": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Reference Period Number"
+            "maximum": 9,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "ruleset_id": {
             "const": "shen_city_gate_v1",
             "default": "shen_city_gate_v1",
-            "title": "Ruleset Id",
             "type": "string"
           }
         },
-        "title": "CityGateRequest",
         "type": "object"
       },
       "EnvironmentFeature": {
@@ -316,7 +255,6 @@
               "mixed",
               "unknown"
             ],
-            "title": "Classification",
             "type": "string"
           },
           "classification_basis": {
@@ -325,118 +263,88 @@
               "measured",
               "user_confirmed"
             ],
-            "title": "Classification Basis",
             "type": "string"
           },
           "direction": {
-            "anyOf": [
-              {
-                "enum": [
-                  "N",
-                  "NE",
-                  "E",
-                  "SE",
-                  "S",
-                  "SW",
-                  "W",
-                  "NW"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认八宫方位",
-            "title": "Direction"
+            "enum": [
+              "N",
+              "NE",
+              "E",
+              "SE",
+              "S",
+              "SW",
+              "W",
+              "NW",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "evidence": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Evidence"
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Label"
+            "maxLength": 100,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "mountain": {
-            "anyOf": [
-              {
-                "enum": [
-                  "zi",
-                  "gui",
-                  "chou",
-                  "gen",
-                  "yin",
-                  "jia",
-                  "mao",
-                  "yi",
-                  "chen",
-                  "xun",
-                  "si",
-                  "bing",
-                  "wu",
-                  "ding",
-                  "wei",
-                  "kun",
-                  "shen",
-                  "geng",
-                  "you",
-                  "xin",
-                  "xu",
-                  "qian",
-                  "hai",
-                  "ren"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认二十四山位",
-            "title": "Mountain"
+            "enum": [
+              "zi",
+              "gui",
+              "chou",
+              "gen",
+              "yin",
+              "jia",
+              "mao",
+              "yi",
+              "chen",
+              "xun",
+              "si",
+              "bing",
+              "wu",
+              "ding",
+              "wei",
+              "kun",
+              "shen",
+              "geng",
+              "you",
+              "xin",
+              "xu",
+              "qian",
+              "hai",
+              "ren",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "object_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Object Id"
+            "maxLength": 100,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "classification"
         ],
-        "title": "EnvironmentFeature",
         "type": "object"
       },
       "ExternalFormObservation": {
@@ -453,35 +361,22 @@
               "W",
               "NW"
             ],
-            "title": "Direction",
             "type": "string"
           },
           "evidence": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Evidence"
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "mountain_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Mountain Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "observation_basis": {
             "default": "user_confirmed",
@@ -490,180 +385,134 @@
               "user_confirmed",
               "image_observed"
             ],
-            "title": "Observation Basis",
             "type": "string"
           },
           "water_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Water Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "direction"
         ],
-        "title": "ExternalFormObservation",
         "type": "object"
       },
       "FixedLingzhengRequest": {
         "additionalProperties": false,
         "properties": {
           "five_period_half": {
-            "anyOf": [
-              {
-                "enum": [
-                  "first_decade",
-                  "second_decade"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "first_decade",
+              "second_decade",
+              null
             ],
-            "default": null,
-            "title": "Five Period Half"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "half_evidence": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Half Evidence"
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "observations": {
             "items": {
               "$ref": "#/$defs/LingzhengObservation"
             },
             "maxItems": 8,
-            "title": "Observations",
             "type": "array"
           },
           "ruleset_id": {
             "const": "shen_fixed_lingzheng_v1",
             "default": "shen_fixed_lingzheng_v1",
-            "title": "Ruleset Id",
             "type": "string"
           }
         },
-        "title": "FixedLingzhengRequest",
         "type": "object"
       },
       "House": {
         "additionalProperties": false,
         "properties": {
           "bearing_uncertainty_degrees": {
-            "anyOf": [
-              {
-                "maximum": 180,
-                "minimum": 0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "宅向测量误差半径（度）",
-            "title": "Bearing Uncertainty Degrees"
+            "maximum": 180,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "division_method": {
             "const": "confirmed_angular_sectors",
             "default": "confirmed_angular_sectors",
-            "title": "Division Method",
             "type": "string"
           },
           "facing_degrees": {
-            "anyOf": [
-              {
-                "maximum": 360,
-                "minimum": 0,
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "宅向角度，0°北顺时针",
-            "title": "Facing Degrees"
+            "maximum": 360,
+            "minimum": 0,
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "facing_mountain": {
-            "anyOf": [
-              {
-                "enum": [
-                  "zi",
-                  "gui",
-                  "chou",
-                  "gen",
-                  "yin",
-                  "jia",
-                  "mao",
-                  "yi",
-                  "chen",
-                  "xun",
-                  "si",
-                  "bing",
-                  "wu",
-                  "ding",
-                  "wei",
-                  "kun",
-                  "shen",
-                  "geng",
-                  "you",
-                  "xin",
-                  "xu",
-                  "qian",
-                  "hai",
-                  "ren"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认住宅朝向二十四山（未提供 facing_degrees 时可选）",
-            "title": "Facing Mountain"
+            "enum": [
+              "zi",
+              "gui",
+              "chou",
+              "gen",
+              "yin",
+              "jia",
+              "mao",
+              "yi",
+              "chen",
+              "xun",
+              "si",
+              "bing",
+              "wu",
+              "ding",
+              "wei",
+              "kun",
+              "shen",
+              "geng",
+              "you",
+              "xin",
+              "xu",
+              "qian",
+              "hai",
+              "ren",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "north_reference": {
-            "anyOf": [
-              {
-                "enum": [
-                  "magnetic",
-                  "true"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "参考北：magnetic 或 true；提供角度时默认 magnetic",
-            "title": "North Reference"
+            "enum": [
+              "magnetic",
+              "true",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "object_id": {
             "default": "house",
             "maxLength": 100,
             "minLength": 1,
-            "title": "Object Id",
             "type": "string"
           },
           "orientation_basis": {
@@ -672,133 +521,89 @@
               "measured",
               "user_confirmed"
             ],
-            "title": "Orientation Basis",
             "type": "string"
           },
           "sitting_trigram": {
-            "anyOf": [
-              {
-                "enum": [
-                  "kan",
-                  "gen",
-                  "zhen",
-                  "xun",
-                  "li",
-                  "kun",
-                  "dui",
-                  "qian"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认住宅坐山卦",
-            "title": "Sitting Trigram"
+            "enum": [
+              "kan",
+              "gen",
+              "zhen",
+              "xun",
+              "li",
+              "kun",
+              "dui",
+              "qian",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "title": "House",
         "type": "object"
       },
       "HousePeriod": {
         "additionalProperties": false,
         "properties": {
           "basis": {
-            "anyOf": [
-              {
-                "enum": [
-                  "construction_completion",
-                  "first_occupancy",
-                  "confirmed_major_renovation",
-                  "expert_confirmed"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "construction_completion",
+              "first_occupancy",
+              "confirmed_major_renovation",
+              "expert_confirmed",
+              null
             ],
-            "default": null,
-            "title": "Basis"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "event_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Event At"
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "event_year": {
-            "anyOf": [
-              {
-                "maximum": 2199,
-                "minimum": 1800,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Event Year"
+            "maximum": 2199,
+            "minimum": 1800,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "evidence": {
-            "anyOf": [
-              {
-                "maxLength": 2000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Evidence"
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "period_number": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Period Number"
+            "maximum": 9,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "qualifies_for_period_reset": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Qualifies For Period Reset"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "timezone_name": {
             "default": "Asia/Shanghai",
             "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "title": "Timezone Name",
             "type": "string"
           }
         },
-        "title": "HousePeriod",
         "type": "object"
       },
       "LingzhengObservation": {
@@ -815,47 +620,28 @@
               "W",
               "NW"
             ],
-            "title": "Direction",
             "type": "string"
           },
           "evidence": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Evidence"
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "high_solid_terrain_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "High Solid Terrain Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "low_lying_terrain_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Low Lying Terrain Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "observation_basis": {
             "default": "user_confirmed",
@@ -864,166 +650,106 @@
               "user_confirmed",
               "image_observed"
             ],
-            "title": "Observation Basis",
             "type": "string"
           },
           "river_water_present": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "River Water Present"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "direction"
         ],
-        "title": "LingzhengObservation",
         "type": "object"
       },
       "MonthlyRequest": {
         "additionalProperties": false,
         "properties": {
           "effective_solar_year": {
-            "anyOf": [
-              {
-                "maximum": 2199,
-                "minimum": 1800,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Effective Solar Year"
+            "maximum": 2199,
+            "minimum": 1800,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "include_daily_hourly": {
             "default": true,
             "description": "传入 query_at 时同步计算日紫白与时紫白",
-            "title": "Include Daily Hourly",
             "type": "boolean"
           },
           "query_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "含时区的查询时刻；按十二节换月、同时计算日/时紫白",
-            "title": "Query At"
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ruleset_id": {
             "const": "monthly_zibai_jie_v1",
             "default": "monthly_zibai_jie_v1",
-            "title": "Ruleset Id",
             "type": "string"
           },
           "solar_month_number": {
-            "anyOf": [
-              {
-                "maximum": 12,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Solar Month Number"
+            "maximum": 12,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "timezone_name": {
             "default": "Asia/Shanghai",
             "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "title": "Timezone Name",
             "type": "string"
           },
           "window_end": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-            "title": "Window End"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "window_start": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-            "title": "Window Start"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "title": "MonthlyRequest",
         "type": "object"
       },
       "Occupant": {
         "additionalProperties": false,
         "properties": {
           "birth_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "含时区的 ISO 出生时刻",
-            "title": "Birth At"
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "birth_date": {
-            "anyOf": [
-              {
-                "format": "date",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "公历出生日期；与有效生年/出生时刻三选一",
-            "title": "Birth Date"
+            "format": "date",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "birth_year": {
-            "anyOf": [
-              {
-                "maximum": 2199,
-                "minimum": 1800,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认换年后的有效生年",
-            "title": "Birth Year"
+            "maximum": 2199,
+            "minimum": 1800,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "gender": {
             "default": "unknown",
@@ -1033,34 +759,25 @@
               "female",
               "unknown"
             ],
-            "title": "Gender",
             "type": "string"
           },
           "ruleset_id": {
             "const": "bazhai_sitting_v1",
             "default": "bazhai_sitting_v1",
-            "title": "Ruleset Id",
             "type": "string"
           },
           "subject_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "住户稳定标识",
-            "title": "Subject Id"
+            "maxLength": 100,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "timezone_name": {
             "default": "Asia/Shanghai",
             "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "title": "Timezone Name",
             "type": "string"
           },
           "year_boundary": {
@@ -1070,11 +787,9 @@
               "lichun",
               "january_1"
             ],
-            "title": "Year Boundary",
             "type": "string"
           }
         },
-        "title": "Occupant",
         "type": "object"
       },
       "Placement": {
@@ -1223,82 +938,61 @@
         "description": "门床桌灶已确认方位。至少提供位置或朝向；提供朝向时可省略 facing_role 自动匹配。",
         "properties": {
           "facing_direction": {
-            "anyOf": [
-              {
-                "enum": [
-                  "N",
-                  "NE",
-                  "E",
-                  "SE",
-                  "S",
-                  "SW",
-                  "W",
-                  "NW"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认朝向",
-            "title": "Facing Direction"
+            "enum": [
+              "N",
+              "NE",
+              "E",
+              "SE",
+              "S",
+              "SW",
+              "W",
+              "NW",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "facing_role": {
-            "anyOf": [
-              {
-                "enum": [
-                  "door_facing",
-                  "headboard",
-                  "desk_facing",
-                  "fire_mouth"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "door_facing",
+              "headboard",
+              "desk_facing",
+              "fire_mouth",
+              null
             ],
-            "default": null,
-            "title": "Facing Role"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "location_direction": {
-            "anyOf": [
-              {
-                "enum": [
-                  "N",
-                  "NE",
-                  "E",
-                  "SE",
-                  "S",
-                  "SW",
-                  "W",
-                  "NW"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "已确认落宫",
-            "title": "Location Direction"
+            "enum": [
+              "N",
+              "NE",
+              "E",
+              "SE",
+              "S",
+              "SW",
+              "W",
+              "NW",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "object_id": {
-            "anyOf": [
-              {
-                "maxLength": 100,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Object Id"
+            "maxLength": 100,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "observation_basis": {
             "default": "user_confirmed",
@@ -1306,7 +1000,6 @@
               "measured",
               "user_confirmed"
             ],
-            "title": "Observation Basis",
             "type": "string"
           },
           "purpose": {
@@ -1316,68 +1009,47 @@
               "desk",
               "stove"
             ],
-            "title": "Purpose",
             "type": "string"
           },
           "subject_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Subject Id"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "subject_ids": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "maxItems": 50,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Subject Ids"
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "purpose"
         ],
-        "title": "Placement",
         "type": "object"
       },
       "XuankongInterpretationRequest": {
         "additionalProperties": false,
         "properties": {
           "current_period_number": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Current Period Number"
+            "maximum": 9,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "external_forms": {
             "items": {
               "$ref": "#/$defs/ExternalFormObservation"
             },
             "maxItems": 8,
-            "title": "External Forms",
             "type": "array"
           },
           "fixed_lingzheng": {
@@ -1388,58 +1060,43 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "host_guest_ruleset_id": {
-            "anyOf": [
-              {
-                "const": "shen_2011_host_guest_v1",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "shen_2011_host_guest_v1",
+              null
             ],
-            "default": null,
-            "title": "Host Guest Ruleset Id"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "period_evidence": {
-            "anyOf": [
-              {
-                "maxLength": 1000,
-                "minLength": 1,
-                "pattern": "\\S",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Period Evidence"
+            "maxLength": 1000,
+            "minLength": 1,
+            "pattern": "\\S",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ruleset_id": {
             "const": "xuankong_conditioned_v1",
             "default": "xuankong_conditioned_v1",
-            "title": "Ruleset Id",
             "type": "string"
           },
           "timeliness_ruleset_id": {
-            "anyOf": [
-              {
-                "const": "wang_zhongzhou_timeliness_v1",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
+            "enum": [
+              "wang_zhongzhou_timeliness_v1",
+              null
             ],
-            "default": null,
-            "title": "Timeliness Ruleset Id"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "title": "XuankongInterpretationRequest",
         "type": "object"
       },
       "XuankongRequest": {
@@ -1453,23 +1110,16 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "current_period_number": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "可选当前评价运，计算当令分布与令星入囚",
-            "title": "Current Period Number"
+            "maximum": 9,
+            "minimum": 1,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "house": {
             "anyOf": [
@@ -1479,8 +1129,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "interpretation": {
             "anyOf": [
@@ -1490,8 +1139,7 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "period": {
             "anyOf": [
@@ -1501,17 +1149,14 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "ruleset_id": {
             "const": "xuankong_zhongzhou_v1",
             "default": "xuankong_zhongzhou_v1",
-            "title": "Ruleset Id",
             "type": "string"
           }
         },
-        "title": "XuankongRequest",
         "type": "object"
       }
     },
@@ -1519,60 +1164,40 @@
     "description": "Multi-layer assessment decoupled from AnnualRequest mutual exclusion.",
     "properties": {
       "analyze_layout": {
-        "anyOf": [
-          {
-            "type": "boolean"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "是否计算跨层布局落宫与四层叠盘；默认有 placements 时自动启用",
-        "title": "Analyze Layout"
+        "type": [
+          "boolean",
+          "null"
+        ]
       },
       "annual_ruleset_id": {
         "const": "annual_zibai_lichun_v1",
         "default": "annual_zibai_lichun_v1",
-        "title": "Annual Ruleset Id",
         "type": "string"
       },
       "built_year": {
-        "anyOf": [
-          {
-            "maximum": 2199,
-            "minimum": 1800,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "住宅建成或换运有效年份（扁平简写，等效于 xuankong.period.event_year）",
-        "title": "Built Year"
+        "maximum": 2199,
+        "minimum": 1800,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "effective_year": {
-        "anyOf": [
-          {
-            "maximum": 2199,
-            "minimum": 1800,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "显式有效年覆盖（可与 query_at 并用）",
-        "title": "Effective Year"
+        "maximum": 2199,
+        "minimum": 1800,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "features": {
         "items": {
           "$ref": "#/$defs/EnvironmentFeature"
         },
         "maxItems": 500,
-        "title": "Features",
         "type": "array"
       },
       "house": {
@@ -1583,36 +1208,28 @@
           {
             "type": "null"
           }
-        ],
-        "default": null
+        ]
       },
       "jinsuo_ruleset_id": {
         "const": "jinsuo_basic_fixed_v1",
         "default": "jinsuo_basic_fixed_v1",
-        "title": "Jinsuo Ruleset Id",
         "type": "string"
       },
       "methods": {
-        "anyOf": [
-          {
-            "items": {
-              "enum": [
-                "bazhai",
-                "jinsuo",
-                "annual_stars",
-                "monthly_stars",
-                "xuankong_natal"
-              ],
-              "type": "string"
-            },
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "title": "Methods"
+        "items": {
+          "enum": [
+            "bazhai",
+            "jinsuo",
+            "annual_stars",
+            "monthly_stars",
+            "xuankong_natal"
+          ],
+          "type": "string"
+        },
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "monthly": {
         "anyOf": [
@@ -1622,63 +1239,46 @@
           {
             "type": "null"
           }
-        ],
-        "default": null
+        ]
       },
       "occupants": {
         "items": {
           "$ref": "#/$defs/Occupant"
         },
         "maxItems": 50,
-        "title": "Occupants",
         "type": "array"
       },
       "period_number": {
-        "anyOf": [
-          {
-            "maximum": 9,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "住宅元运 1–9（扁平简写，等效于 xuankong.period.period_number）",
-        "title": "Period Number"
+        "maximum": 9,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "placements": {
         "items": {
           "$ref": "#/$defs/Placement"
         },
         "maxItems": 200,
-        "title": "Placements",
         "type": "array"
       },
       "query_at": {
-        "anyOf": [
-          {
-            "format": "date-time",
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "含时区查询时刻，用于月/日/时紫白及默认年星",
-        "title": "Query At"
+        "format": "date-time",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "ruleset_id": {
         "const": "bazhai_sitting_v1",
         "default": "bazhai_sitting_v1",
-        "title": "Ruleset Id",
         "type": "string"
       },
       "timezone_name": {
         "default": "Asia/Shanghai",
-        "title": "Timezone Name",
         "type": "string"
       },
       "xuankong": {
@@ -1689,11 +1289,9 @@
           {
             "type": "null"
           }
-        ],
-        "default": null
+        ]
       }
     },
-    "title": "AssessRequest",
     "type": "object"
   },
   "tool": "fengshui_assess"

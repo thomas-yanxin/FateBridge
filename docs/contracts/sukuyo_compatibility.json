@@ -27,63 +27,17 @@
   "evidence_views": {
     "calendar": {
       "fields": [
-        "su27_basis",
-        "status",
-        "person1",
-        "person2"
+        "person1.calendar",
+        "person2.calendar"
       ],
-      "purpose": "核对双方公历转农历、闰月和本命宿口径"
+      "purpose": "核对双方公历转农历、闰月与本命宿口径。"
     },
-    "date_uncertainty": {
+    "palace_reference": {
       "fields": [
-        "status",
-        "person1",
-        "person2",
-        "candidate_relation_analysis",
-        "person1_to_person2",
-        "person2_to_person1",
-        "pair",
-        "summary"
+        "person1.palace_reference",
+        "person2.palace_reference"
       ],
-      "purpose": "未知时刻的当地日期完整映射、各中国历日候选及双向条件关系"
-    },
-    "padas": {
-      "fields": [
-        "status",
-        "person1",
-        "person2",
-        "person1_to_person2",
-        "person2_to_person1",
-        "pair"
-      ],
-      "purpose": "双方按历日宿名查原典分足表，足序未给保留全部候选，不影响三九双向关系"
-    },
-    "profiles": {
-      "fields": [
-        "status",
-        "su27_basis",
-        "person1",
-        "person2",
-        "person1_to_person2",
-        "person2_to_person1",
-        "pair",
-        "candidate_relation_analysis"
-      ],
-      "purpose": "核对双方望宿、半日及候选条件关系，不能将候选提升为主结果"
-    },
-    "relationship": {
-      "fields": [
-        "status",
-        "su27_basis",
-        "person1",
-        "person2",
-        "person1_to_person2",
-        "person2_to_person1",
-        "pair",
-        "candidate_relation_analysis",
-        "summary"
-      ],
-      "purpose": "原典三九双向关系与解释约束"
+      "purpose": "展开双方二十七宿宫位参考。"
     }
   },
   "first_view": {
@@ -111,7 +65,6 @@
           "japanese_hutime_1002_1_utc09",
           "japanese_naoj_historical_utc09"
         ],
-        "title": "Calendar Basis",
         "type": "string"
       },
       "calendar_profile": {
@@ -121,7 +74,6 @@
           "t1299_fullmoon27",
           "hinoo_t1299_host27"
         ],
-        "title": "Calendar Profile",
         "type": "string"
       },
       "distance_rule": {
@@ -132,7 +84,6 @@
           "cyclic",
           "none"
         ],
-        "title": "Distance Rule",
         "type": "string"
       },
       "leap_month_policy": {
@@ -142,167 +93,107 @@
           "unresolved",
           "repeat_month"
         ],
-        "title": "Leap Month Policy",
         "type": "string"
       },
       "person1_calendar_day_part": {
-        "anyOf": [
-          {
-            "enum": [
-              "first_half",
-              "second_half"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Hinoo档案下第一人的已确定原典日序前/后半；不按民用钟时猜测",
-        "title": "Person1 Calendar Day Part"
+        "enum": [
+          "first_half",
+          "second_half",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_date": {
         "description": "First person birth date, e.g. 1990-06-15",
-        "title": "Person1 Date",
         "type": "string"
       },
       "person1_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "First person name / label",
-        "title": "Person1 Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_textual_pada": {
-        "anyOf": [
-          {
-            "maximum": 4,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第一人仅按历日宿名查原典分足表的显式足序；不表示已排得出生足位，省略保留四足",
-        "title": "Person1 Textual Pada"
+        "maximum": 4,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "person1_time": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已知出生时间；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
-        "title": "Person1 Time"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person1_zone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "+08:00",
         "description": "第一人出生时区，默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
-        "title": "Person1 Zone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_calendar_day_part": {
-        "anyOf": [
-          {
-            "enum": [
-              "first_half",
-              "second_half"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Hinoo档案下第二人的已确定原典日序前/后半；不按民用钟时猜测",
-        "title": "Person2 Calendar Day Part"
+        "enum": [
+          "first_half",
+          "second_half",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_date": {
         "description": "Second person birth date",
-        "title": "Person2 Date",
         "type": "string"
       },
       "person2_name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Second person name / label",
-        "title": "Person2 Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_textual_pada": {
-        "anyOf": [
-          {
-            "maximum": 4,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "第二人仅按历日宿名查原典分足表的显式足序；不表示已排得出生足位，省略保留四足",
-        "title": "Person2 Textual Pada"
+        "maximum": 4,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "person2_time": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已知出生时间；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
-        "title": "Person2 Time"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "person2_zone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "+08:00",
         "description": "第二人出生时区，默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
-        "title": "Person2 Zone"
+        "type": [
+          "string",
+          "null"
+        ]
       }
     },
     "required": [
       "person1_date",
       "person2_date"
     ],
-    "title": "SukuyoCompatibilityRequest",
     "type": "object"
   },
   "tool": "sukuyo_compatibility"

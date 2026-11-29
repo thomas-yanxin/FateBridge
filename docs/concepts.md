@@ -44,13 +44,13 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 | 内容 | 用途 | 阅读时注意 |
 | --- | --- | --- |
 | 结构化业务字段 | 本次实际计算值、规则命中与分层证据 | 根键随工具变化，以输出合同或 `discover` 为准 |
-| `run_metadata` | 工具名、版本、有效时间、`duration_ms`、`replay` 与 `omitted_fields` | 始终保留；默认省略真实存在的可选重型块时在 `omitted_fields` 列出 |
+| `run_metadata` | 工具名、引擎、`as_of`、`duration_ms`、`replay_overrides` 与 `omitted_views`/`omitted_fields` | 始终保留；默认省略真实存在的可选重型块时在 `omitted_views` / `omitted_fields` 列出 |
 
 三端支持通过 `fields` 按点号对象路径严格投影，无效路径立即返回 `validation_error`（`issues[].code="unknown_projection_path"`）并在 `issues[].constraints.available` 提示当前可用键名；数组字段须选取所属父键后在客户端处理。
 
 ## 摘要与完整输出
 
-三端默认返回核心层（仅对配置了 `default_omit` 的工具省略可选重型次级块，并在 `run_metadata.omitted_fields` 列出）。若需要按需追加被省略路径或专题视图，传入 `include`（支持点号路径或 `evidence_views` 名称）；若只需要指定分支证据，传入 `fields` 精确投影（与 `include` 互斥）；若需要无损完整业务载荷与全部时间线，则传入 `include=["*"]`（REST `?include=*`、CLI `--include "*"`）。完整控制约定见[输出控制与结果读取](agent-guide.md#输出控制与结果读取)。
+三端默认返回核心层（仅对配置了 `default_omit`/`omit_views` 的工具省略可选重型次级块，并在 `run_metadata.omitted_views` 列出视图名，未归组或局部省略路径记入 `omitted_fields`）。若需要按需追加被省略路径或专题视图，传入 `include`（支持视图名或点号路径）；若只需要指定分支证据，传入 `fields` 精确投影（与 `include` 互斥）；若需要无损完整业务载荷与全部时间线，则传入 `include=["*"]`（REST `?include=*`、CLI `--include "*"`）。完整控制约定见[输出控制与结果读取](agent-guide.md#输出控制与结果读取)。
 
 ## 状态与覆盖分开阅读
 

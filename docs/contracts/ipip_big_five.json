@@ -8,11 +8,9 @@
   "evidence_views": {
     "provenance": {
       "fields": [
-        "mode",
-        "scale_id",
         "provenance"
       ],
-      "purpose": "IPIP-50 量表出处、计分规则与缺失项策略"
+      "purpose": "IPIP-50 量表出处、计分规则与缺失项策略。"
     }
   },
   "first_view": {
@@ -29,89 +27,61 @@
           "score",
           "list_items"
         ],
-        "title": "Action",
         "type": "string"
       },
       "domain": {
-        "anyOf": [
-          {
-            "enum": [
-              "extraversion",
-              "agreeableness",
-              "conscientiousness",
-              "emotional_stability",
-              "intellect"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "仅在 action=list_items 时可选筛选单个维度：extraversion / agreeableness / conscientiousness / emotional_stability / intellect。",
-        "title": "Domain"
+        "enum": [
+          "extraversion",
+          "agreeableness",
+          "conscientiousness",
+          "emotional_stability",
+          "intellect",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "include_item_breakdown": {
         "default": false,
         "description": "仅在 action=score 时为 true 返回逐题原始分、计分键与折算后分值明细。",
-        "title": "Include Item Breakdown",
         "type": "boolean"
       },
       "ratings": {
-        "anyOf": [
-          {
-            "items": {
-              "anyOf": [
-                {
-                  "maximum": 5,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "maxItems": 50,
-            "minItems": 1,
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "按第1..50题顺序提交的1-5分整数列表（CLI支持 --ratings 5 1 4 ...）；缺题可设为 null，不可与 responses 同时提供。",
-        "title": "Ratings"
+        "items": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "maxItems": 50,
+        "minItems": 1,
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "responses": {
-        "anyOf": [
-          {
-            "additionalProperties": {
-              "anyOf": [
-                {
-                  "maximum": 5,
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "type": "object"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
+        "additionalProperties": {
+          "maximum": 5,
+          "minimum": 1,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "description": "按题号（'1'..'50'）映射的1-5分整数作答（JSON对象，CLI支持 --responses '{\"1\":5,...}'）；缺题可省略或设为 null，不可与 ratings 同时提供。",
-        "title": "Responses"
+        "type": [
+          "object",
+          "null"
+        ]
       }
     },
-    "title": "IpipBigFiveRequest",
     "type": "object"
   },
   "tool": "ipip_big_five"

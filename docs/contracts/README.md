@@ -44,6 +44,6 @@
 - [ipip_big_five](ipip_big_five.json)
 
 `input` 描述 `run_calculation.arguments`。工具名和控制参数（`include`、`fields`、`as_of`）放在 `run_calculation` 的外层；`include` 与 `fields` 互斥。
-默认不传 `include` 与 `fields` 即返回核心层，并在 `run_metadata.omitted_fields` 列出实际省略的可选重型路径（对应合同中的 `default_omit`）。需要按需展开省略块时传 `include`（支持路径、`evidence_views` 名称或 `["*"]`）；需要严格只取指定子字段时按 `first_view.fields` 或 `evidence_views` 传入 `fields`。
+默认不传 `include` 与 `fields` 即返回核心层，并在 `run_metadata.omitted_views` 列出被省略的视图名（未归组或局部省略路径记入 `run_metadata.omitted_fields`，对应合同中的 `default_omit`）。需要按需展开省略块时传 `include`（支持视图名、点号路径或 `["*"]`）；需要严格只取指定子字段时按 `first_view.fields` 或 `evidence_views` 传入 `fields`。
 无损全量输出使用 `include=["*"]` 并省略 `fields`。
 输入日期使用公历；不猜生时、不套示例；出生与分析时刻、时区及太阳时策略以各工具合同为准。

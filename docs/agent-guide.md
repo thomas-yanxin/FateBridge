@@ -6,7 +6,7 @@
 
 | 环节 | 核心动作 | 跳转 |
 | --- | --- | --- |
-| 1. 发现 | 动态查询 `family`、`q`、`tool` 与按需 `output_schema` | [发现：自助发现，不硬编码工具列表](#1-发现自助发现不硬编码工具列表) |
+| 1. 发现 | 动态查询 `intent`、`tradition`、`family`、`q`、`tool` 与按需 `output_schema` | [发现：自助发现，不硬编码工具列表](#1-发现自助发现不硬编码工具列表) |
 | 2. 调用 | 选择通道并准备出生资料、控制项与业务参数 | [调用：三端控制面与按通道接入](#2-调用三端控制面与按通道接入) · [按通道接入](#按通道接入) |
 | 3. 读取 | 使用 `include` 增量展开与严格 `fields` 路径投影 | [输出控制与结果读取](#输出控制与结果读取) |
 | 4. 恢复 | 按 `error_code`、`issues[]` 与 `run_metadata` 修正或复现 | [错误恢复与复现](#错误恢复与复现) |
@@ -19,33 +19,34 @@
 | 当前状态 | 推荐动作 |
 | --- | --- |
 | 已知工具名与输入参数 | 直接调用计算入口；同一结果的后续解读无需重算或重新发现 |
-| 只知道用户主题，未定工具 | 无参数或按 `family` / `q` 检索 `detail=summary` 摘要 |
+| 只知道用户主题，未定工具 | 无参数取二维 `by_intent` 索引，或按 `intent` / `tradition` / `family` / `q` 检索 `detail=summary` 摘要 |
 | 已确定工具名，缺输入契约或视图 | REST `GET /api/tools?tool=...`、CLI `fatebridge discover <tool>` 或 MCP `discover_tools(tool=...)` |
-| 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`family` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
+| 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
 
-- `detail="brief"`：需配合 `tool`、`tools`、`family` 或 `q` 过滤，返回紧凑的 `input`（必填与关键可选参数）、`output_shape`（含默认省略子路径提示）与 `evidence_views` 导航（视图 `purpose` 与 `fields`），适合批量预检多个工具。
-- `detail="summary"`（默认）：未传 `tool`/`tools` 时返回按 `catalog`/`family` 分组的全局 `counts`、`families` 与紧凑工具摘要；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表。
-- `detail="full"`：返回完整契约（包括 `output_fields` 等），**必须**配合 `tool`、`tools`、`family` 或 `q` 之一过滤（否则返回 `validation_error` / `filter_required_for_full_detail`）。**`output_schema` 默认不返回**，仅当显式传入 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时才会附带。
-- 拼写错误时返回 `unknown_tool`（404）并在 `issues[].constraints.suggestions` 给出候选名称。
+- `detail="brief"`：需配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，返回紧凑但完整的 `input`（必填参数、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠、以及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）与全部 `omit_views`/`evidence_views` 导航（无截断），适合批量预检多个工具。
+- `detail="summary"`（默认）：未传 `tool`/`tools` 时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）与 `counts`、`families`、`traditions` 索引；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至 `shared_input_properties`）。
+- `detail="full"`：返回完整契约（包括 `output_fields` 等），**必须**配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 之一过滤（否则返回 `validation_error` / `filter_required_for_full_detail`）；多工具 `detail="full"` 自动将相同输入属性提升至顶层 `shared_input_properties`（`$ref`）。**`output_schema` 默认不返回**，仅当显式传入 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时才会附带。
+- `intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference`）与 `tradition`（`bazi`/`ziwei`/`western`/`vedic`/`guolao`/`sanshi`/`yijing`/`human_design`/`fengshui`/`sukuyo`/`psychometrics`/`reference`）均支持逗号分隔多值，在 REST、MCP、CLI 与 Python SDK 四端一致；拼写错误时返回 `unknown_tool`（404）并在 `issues[].constraints.suggestions` 给出候选名称。
 
 ```bash
 # REST 能力发现
 curl 'http://localhost:8010/api/tools'
-curl 'http://localhost:8010/api/tools?detail=summary&family=bazi'
+curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,ziwei'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart'
 curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou&detail=brief'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
 
-# CLI 能力发现与环境自检（同样支持 python -m fatebridge ...）
+# CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；同样支持 python -m fatebridge ...）
 fatebridge list
-fatebridge discover --family bazi
+fatebridge discover --intent compatibility
+fatebridge discover --tradition bazi --detail brief
 fatebridge discover qimen liuren_chart jinkou --detail brief
 fatebridge discover bazi_birth_chart
 fatebridge discover --tool bazi_birth_chart --detail full --include-output-schema
 fatebridge doctor
 ```
 
-MCP 暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（无资源 URI）；多主体或多工具串联可通过 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）共享 `subjects`、`context`（问事/分析时刻 `analysis_datetime`、`place`、`timezone`、`longitude`、`latitude`）与 `defaults`，并在同批请求内自动复用共享计算结果（所有 `extra_forbidden` 校验失败统一返回 `constraints.allowed_fields` 与近义字段建议）。可通过 `FATEBRIDGE_MCP_FAMILIES` 限制公开的 family，配置见 [MCP 部署指南](mcp-deployment.md)。
+MCP 暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（无资源 URI）；多主体或多工具串联可通过 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）共享 `subjects`（使用 `birth_timezone`、`birth_place` 等标准出生字段）、`context`（问事/分析时刻 `analysis_datetime`、`place`、`timezone`、`longitude`、`latitude`，其中地点与坐标会自动透传至 `return_*`，除非 `call.arguments` 显式覆盖）与 `defaults`，每条调用的业务选项须置于 `arguments` 对象内；批内自动复用共享计算结果，并将多条结果中重复的子树提升至顶层 `shared`（以 `{"$ref": "#/shared/<key>"}` 引用）。所有 `extra_forbidden` 校验失败统一返回 `constraints.allowed_fields` 与近义字段建议。可通过 `FATEBRIDGE_MCP_FAMILIES` 限制公开的 family，配置见 [MCP 部署指南](mcp-deployment.md)。
 
 ```json
 {
@@ -57,14 +58,14 @@ MCP 暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（�
       "birth_day": 15,
       "birth_hour": 10,
       "birth_minute": 30,
-      "timezone": "Asia/Shanghai",
+      "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
   ]
 }
 ```
@@ -75,7 +76,7 @@ REST、MCP 与 CLI 共用三项正交控制参数：
 
 | 控制项 | REST（URL 查询参数） | MCP（`run_calculation` 参数） | CLI（子命令选项） | 默认值与行为 |
 | --- | --- | --- | --- | --- |
-| `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | 默认省略 `default_omit` 中的重型次级块（见 `run_metadata.omitted_fields`）；`include` 按需增量展开点号路径、`evidence_views` 名称或 `["*"]` 无损全量（与 `fields` 互斥） |
+| `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | 默认省略 `default_omit`/`omit_views` 中的重型次级块（见 `run_metadata.omitted_views` / `omitted_fields`）；`include` 按需增量展开视图名、点号路径或 `["*"]` 无损全量（与 `fields` 互斥） |
 | `fields` | `?fields=a&fields=b.c` | `fields=["a", "b.c"]` | `--fields a b.c` | 严格校验点号对象路径替换投影；`run_metadata` 始终保留（与 `include` 互斥） |
 | `as_of` | `?as_of=2026-06-01T12:00:00+08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
 
@@ -156,7 +157,7 @@ fatebridge knowledge_read --domain bazi --category romance --key 桃花咸池
 fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
 ```
 
-全部目录命令均支持 `--request-file PATH` 读取 JSON 请求文件（命令行显式参数覆盖文件中的同名顶层字段），以及 `--include`、`--fields` 与 `--as-of`。
+全部目录命令均支持 `--request-file PATH` 读取 JSON 请求文件（命令行显式参数覆盖文件中的同名顶层字段），以及 `--include`、`--fields`、`--as-of` 与 `--pretty`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 输出缩进 JSON）。
 
 #### Python SDK（进程内直接调用）
 
@@ -176,17 +177,17 @@ Python SDK 与 REST、MCP、CLI 共用同一 `application/execution.py` 管道�
 
 ## 输出控制与结果读取
 
-### 默认核心层与增量展开：`default_omit` 与 `include`
+### 默认核心层与增量展开：`default_omit`、`omit_views` 与 `include`
 
-- 默认（不传 `include` 与 `fields`）：返回完整核心层业务字段；仅对配置了 `default_omit` 的工具省略真实存在的可选重型次级块，并将实际被省略的路径列表记录在 `run_metadata.omitted_fields`（无省略时不输出）。
-- `include` 增量展开：在核心层基础上按需追加指定点号路径、`evidence_views` 名称，或传入 `include=["*"]` 获取无损全量载荷（此时 `omitted_fields` 不输出）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效路径或视图名返回 `validation_error` 并附带 `constraints.available` 与 `suggestions`。
+- 默认（不传 `include` 与 `fields`）：返回完整核心层业务字段；仅对配置了 `default_omit`/`omit_views` 的工具省略真实存在的可选重型次级块，将完整省略的视图名记录在 `run_metadata.omitted_views`，未归组或局部省略的精确路径记录在 `run_metadata.omitted_fields`（无省略时不输出）。
+- `include` 增量展开：在核心层基础上按需追加指定视图名（`omit_views` / `evidence_views`）、点号路径，或传入 `include=["*"]` 获取无损全量载荷（此时 `omitted_views` 与 `omitted_fields` 均不输出）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效路径或视图名返回 `validation_error` 并附带 `constraints.available` 与 `suggestions`。
 
 ### 严格字段投影：`fields`
 
 - 路径从输出根开始，支持多层点号路径（如 `day_master.stem`），针对完整规范结果执行严格投影。
 - 不支持数组数字索引（传入数字索引返回 `validation_error` / `non_object_projection_path`），请先投影所属列表字段后在调用方处理。
 - 始终严格校验路径：无效路径返回 `validation_error`（`issues[].code="unknown_projection_path"`、`retryable=false`），并在 `issues[].constraints.available` 列出当前层级的可用字段名。
-- `run_metadata` 始终保留（使用 `fields` 投影时不输出 `omitted_fields`）。
+- `run_metadata` 始终保留（使用 `fields` 投影时不输出 `omitted_views` / `omitted_fields`）。
 
 ```bash
 fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
@@ -233,12 +234,12 @@ MCP 失败返回原生 `isError=true`（使用 FastMCP Python Client 读取 `str
 
 ### `run_metadata` 与结果复现
 
-成功响应均附带 `run_metadata`，始终包含 `run_id`、`tool_name`、`generated_at`、`engine`、`engine_is_approximate`、`effective_time`、`duration_ms`、`replay` 与 `warnings`；仅当默认或局部 `include` 响应实际省略了 `default_omit` 中真实存在的可选重型路径时，附带 `omitted_fields`（随机起卦同时在 `replay.overrides.seed` 保留当次种子）。将 `replay.overrides` 合并至原始请求并传入 `replay.as_of`（REST `?as_of=` / MCP `as_of` / CLI `--as-of`），即可在相同运行环境中复现同一计算结果。服务不持久化历史运行记录。
+成功响应均附带精简的 `run_metadata`，始终包含 `run_id`、`generated_at`、`engine`、`duration_ms`（单工具响应另带 `tool_name` 与 `as_of`），其余字段仅在非空或生效时输出：`engine_is_approximate`（仅 `true` 时输出）、`clock_timezones`、`replay_overrides`（如随机起卦保留当次 `seed`）、`warnings`、`omitted_views`（被省略的视图名）与 `omitted_fields`（未归组或局部省略的精确路径）。将 `replay_overrides` 合并至原始请求并传入 `as_of`（REST `?as_of=` / MCP `as_of` / CLI `--as-of`），即可在相同运行环境中复现同一计算结果。服务不持久化历史运行记录。
 
 ## Agent 接入闭环
 
-1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，按 `family` 或 `q` 检索后取目标工具的 `input_schema`、`evidence_views`、`suggested_fields` 与 `default_omit`。咨询规范见[方法参考](interpretation/README.md)、[时间选择](interpretation/shared/timing-selection.md)与[硬边界](interpretation/shared/safety-boundaries.md)。
-2. **调用**：仅收集所选方法必需的资料，未知生时禁止猜测或套用默认/示例。默认返回核心层（省略项记入 `run_metadata.omitted_fields`），需按需展开证据传入 `include`（路径或 `evidence_views` 名称），需严格只取子字段传入 `fields`，需无损全量结构与依据传入 `include=["*"]`。
+1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，按二维 `by_intent` 索引或 `intent`/`tradition`/`family`/`q` 检索，并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。咨询规范见[方法参考](interpretation/README.md)、[时间选择](interpretation/shared/timing-selection.md)与[硬边界](interpretation/shared/safety-boundaries.md)。
+2. **调用**：仅收集所选方法必需的资料，未知生时禁止猜测或套用默认/示例。默认返回核心层（被省略的视图与路径记入 `run_metadata.omitted_views` / `omitted_fields`），需按需展开证据传入 `include`（视图名或点号路径），需严格只取子字段传入 `fields`，需无损全量结构与依据传入 `include=["*"]`。
 3. **读取**：按需读取业务字段与 `status`、`coverage`、`run_metadata` 等结构化结果（`partial` 仅表示对应层缺少部分输入）。
 4. **恢复**：遇到 `isError=true`、HTTP 4xx/5xx 或 CLI 非零退出码时，依 `error_code`、`issues[].path` 与 `constraints` 精确修正；仅 `retryable=true` 才按原参数重试。
 

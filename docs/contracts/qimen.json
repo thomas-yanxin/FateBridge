@@ -1,57 +1,48 @@
 {
   "default_omit": [
-    "calendar_context",
-    "qimen.calendar_policy",
-    "qimen.assessment",
-    "qimen.fushi_hexagram",
     "qimen.hidden_stems_palace_map",
     "qimen.ju_decision",
+    "qimen.fushi_hexagram",
+    "qimen.assessment",
     "qimen.palaces.*.door_hexagram",
     "qimen.palaces.*.content_palace",
     "qimen.palaces.*.content_trigram",
     "qimen.palaces.*.heaven_origin_trigram",
-    "qimen.palaces.*.god_sequence_index"
+    "qimen.palaces.*.god_sequence_index",
+    "calendar_context",
+    "qimen.calendar_policy"
   ],
   "evidence_views": {
-    "directional": {
+    "assessment": {
       "fields": [
-        "analysis_context",
-        "four_pillars",
-        "qimen.ju_text",
-        "qimen.dun_type",
-        "qimen.xun_head",
-        "qimen.kongwang",
-        "qimen.zhifu",
-        "qimen.zhishi",
-        "qimen.palaces",
-        "qimen.ju_method",
-        "qimen.calendar_policy",
-        "qimen.stem_context",
-        "qimen.rule_profiles",
-        "qimen.structure",
-        "qimen.patterns",
-        "qimen.source_disagreements",
-        "qimen.assessment",
-        "qimen.engine"
+        "qimen.assessment"
       ],
-      "purpose": "读相关宫位与方位；局号不能代替九宫"
+      "purpose": "展开奇门格局综合评估明细。"
+    },
+    "calendar_basis": {
+      "fields": [
+        "calendar_context",
+        "qimen.calendar_policy"
+      ],
+      "purpose": "复核奇门起局历法上下文与拆补/置闰口径。"
     },
     "hidden_stems": {
       "fields": [
-        "four_pillars",
         "qimen.hidden_stems_palace_map",
         "qimen.ju_decision",
         "qimen.fushi_hexagram"
       ],
-      "purpose": "九宫暗干分布、定局依据与伏使卦象。"
+      "purpose": "展开九宫暗干分布、定局依据与伏使卦象。"
     },
-    "stem_candidates": {
+    "palace_details": {
       "fields": [
-        "four_pillars",
-        "qimen.stem_context",
-        "qimen.source_disagreements"
+        "qimen.palaces.*.door_hexagram",
+        "qimen.palaces.*.content_palace",
+        "qimen.palaces.*.content_trigram",
+        "qimen.palaces.*.heaven_origin_trigram",
+        "qimen.palaces.*.god_sequence_index"
       ],
-      "purpose": "核对伏干、飞干、岁格或月朔格：候选的共同结果与仍有分歧的宫位分别读取，不把候选当正式格局"
+      "purpose": "展开九宫门卦、寄宫八卦与八神序号扩展明细。"
     }
   },
   "first_view": {
@@ -84,7 +75,6 @@
               "yanyi_text",
               "yanyi_diagrams"
             ],
-            "title": "God Profile",
             "type": "string"
           },
           "ju_method": {
@@ -95,7 +85,6 @@
               "chaibu",
               "maoshan"
             ],
-            "title": "Ju Method",
             "type": "string"
           },
           "layout": {
@@ -106,7 +95,6 @@
               "rotating",
               "fei"
             ],
-            "title": "Layout",
             "type": "string"
           },
           "lodging_policy": {
@@ -117,7 +105,6 @@
               "gen8",
               "yin_gen_yang_kun"
             ],
-            "title": "Lodging Policy",
             "type": "string"
           },
           "palace_shift": {
@@ -125,7 +112,6 @@
             "description": "宫位偏移（当前仅支持 0）。",
             "maximum": 0,
             "minimum": 0,
-            "title": "Palace Shift",
             "type": "integer"
           },
           "season_profile": {
@@ -136,11 +122,9 @@
               "yanyi_vol3_table",
               "yanyi_vol3_prose"
             ],
-            "title": "Season Profile",
             "type": "string"
           }
         },
-        "title": "QimenOptions",
         "type": "object"
       }
     },
@@ -151,96 +135,66 @@
         "description": "Analysis day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Analysis Day",
         "type": "integer"
       },
       "analysis_hour": {
         "description": "Analysis hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Analysis Hour",
         "type": "integer"
       },
       "analysis_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis longitude",
-        "title": "Analysis Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "analysis_minute": {
         "default": 0,
         "description": "Analysis minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Analysis Minute",
         "type": "integer"
       },
       "analysis_month": {
         "description": "Analysis month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Analysis Month",
         "type": "integer"
       },
       "analysis_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "起局/起课地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
-        "title": "Analysis Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_second": {
         "default": 0,
         "description": "Analysis second (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Analysis Second",
         "type": "integer"
       },
       "analysis_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis timezone (IANA name or UTC offset)",
-        "title": "Analysis Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "已确认的民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
-        "title": "Analysis Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_year": {
         "description": "Analysis year, e.g., 2026",
-        "title": "Analysis Year",
         "type": "integer"
       },
       "qimen_options": {
@@ -250,7 +204,6 @@
       "use_true_solar_time": {
         "default": true,
         "description": "Enable true solar time correction (default on — 奇门 定局 keys off the apparent-solar 时辰)",
-        "title": "Use True Solar Time",
         "type": "boolean"
       }
     },
@@ -260,7 +213,6 @@
       "analysis_day",
       "analysis_hour"
     ],
-    "title": "QimenAnalysisRequest",
     "type": "object"
   },
   "tool": "qimen"

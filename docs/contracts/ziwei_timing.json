@@ -17,215 +17,92 @@
     "time_input": "time_input视图读取ziwei_horoscope.calendar_basis.{birth,target}.time_input、civil_datetime与civil_clock，给出原校时过程、时区来源和地点精度。默认缺经度降级、省级代表点或仅按经度假设时区均按实际条件说明；不能把没有计算的均时差当0，也不把派生秒数当出生资料秒精度。"
   },
   "default_omit": [
-    "person_info",
+    "ziwei_horoscope.scopes.*.palace_map",
+    "ziwei_horoscope.childhood_limit.palace_map",
+    "ziwei_horoscope.scopes.*.flowing_stars",
+    "ziwei_horoscope.scopes.*.flowing_star_basis",
+    "ziwei_horoscope.scopes.*.mutagen_natal_links",
     "birth_context",
+    "ziwei_horoscope.ruleset",
+    "ziwei_horoscope.interpretation_scope",
+    "ziwei_horoscope.scopes.*.scope_palace_role",
+    "ziwei_horoscope.scopes.*.branch_index",
+    "ziwei_horoscope.scopes.*.stem_origin",
+    "person_info",
     "ziwei_horoscope.annual_cycles",
     "ziwei_horoscope.natal_prerequisites",
     "ziwei_horoscope.nominal_age_calendar",
     "ziwei_horoscope.calendar_basis",
-    "ziwei_horoscope.interpretation_scope",
     "ziwei_horoscope.calendar_rules",
-    "ziwei_horoscope.ruleset",
-    "ziwei_horoscope.childhood_limit.palace_map",
-    "ziwei_horoscope.scopes.*.scope_palace_role",
-    "ziwei_horoscope.scopes.*.branch_index",
-    "ziwei_horoscope.scopes.*.stem_origin",
-    "ziwei_horoscope.scopes.*.palace_map",
-    "ziwei_horoscope.scopes.*.flowing_star_basis",
-    "ziwei_horoscope.scopes.*.flowing_stars",
-    "ziwei_horoscope.scopes.*.mutagen_natal_links"
+    "ziwei_horoscope.yearly_list",
+    "ziwei_horoscope.monthly_list",
+    "ziwei_horoscope.decadal_list"
   ],
   "evidence_views": {
-    "age_calendar": {
+    "calendar_basis": {
       "fields": [
-        "ziwei_horoscope.nominal_age",
+        "person_info",
+        "ziwei_horoscope.annual_cycles",
+        "ziwei_horoscope.natal_prerequisites",
         "ziwei_horoscope.nominal_age_calendar",
-        "ziwei_horoscope.calendar_basis.nominal_age_rule"
+        "ziwei_horoscope.calendar_basis",
+        "ziwei_horoscope.calendar_rules"
       ],
-      "purpose": "核对出生民用时区内的两端计岁钟、农历年和实际岁序，并与出生排盘年、目标原民用日期的农历年区分。原典岁首未认证。"
+      "purpose": "展开运限虚岁历法、闰月规则与本命前置依据。"
     },
-    "calendar": {
+    "decadal_list": {
       "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.calendar_basis.birth.method_id",
-        "ziwei_horoscope.calendar_basis.birth.placement_clock",
-        "ziwei_horoscope.calendar_basis.birth.placement_datetime",
-        "ziwei_horoscope.calendar_basis.birth.civil_datetime",
-        "ziwei_horoscope.calendar_basis.birth.civil_instant_utc",
-        "ziwei_horoscope.calendar_basis.birth.apparent_solar_datetime",
-        "ziwei_horoscope.calendar_basis.birth.timezone",
-        "ziwei_horoscope.calendar_basis.birth.day_divide",
-        "ziwei_horoscope.calendar_basis.birth.late_zi_rollover_applied",
-        "ziwei_horoscope.calendar_basis.birth.date_shift_days",
-        "ziwei_horoscope.calendar_basis.birth.placement_lunar_date",
-        "ziwei_horoscope.calendar_basis.birth.civil_date_lunar_date",
-        "ziwei_horoscope.calendar_basis.birth.reference_datetime_utc_plus_08",
-        "ziwei_horoscope.calendar_basis.birth.reference_lunar_date",
-        "ziwei_horoscope.calendar_basis.birth.day_boundary",
-        "ziwei_horoscope.calendar_basis.birth.time_input",
-        "ziwei_horoscope.calendar_basis.birth.civil_clock",
-        "ziwei_horoscope.calendar_basis.target.method_id",
-        "ziwei_horoscope.calendar_basis.target.placement_clock",
-        "ziwei_horoscope.calendar_basis.target.placement_datetime",
-        "ziwei_horoscope.calendar_basis.target.civil_datetime",
-        "ziwei_horoscope.calendar_basis.target.civil_instant_utc",
-        "ziwei_horoscope.calendar_basis.target.apparent_solar_datetime",
-        "ziwei_horoscope.calendar_basis.target.timezone",
-        "ziwei_horoscope.calendar_basis.target.day_divide",
-        "ziwei_horoscope.calendar_basis.target.late_zi_rollover_applied",
-        "ziwei_horoscope.calendar_basis.target.date_shift_days",
-        "ziwei_horoscope.calendar_basis.target.placement_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.civil_date_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.reference_datetime_utc_plus_08",
-        "ziwei_horoscope.calendar_basis.target.reference_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.day_boundary",
-        "ziwei_horoscope.calendar_basis.target.time_input",
-        "ziwei_horoscope.calendar_basis.target.civil_clock",
-        "ziwei_horoscope.calendar_basis.nominal_age_rule",
-        "ziwei_horoscope.calendar_rules",
-        "ziwei_horoscope.nominal_age"
+        "ziwei_horoscope.decadal_list"
       ],
-      "purpose": "核对出生与目标的民用时刻、真太阳钟、晚子分日后的实际排盘标签及UTC+08参考日期。同区计岁钟与岁序另读age_calendar，换算实施来源另读calendar_sources。原典校时未认证。"
-    },
-    "calendar_sources": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.calendar_basis.birth.placement_clock",
-        "ziwei_horoscope.calendar_basis.birth.placement_lunar_date",
-        "ziwei_horoscope.calendar_basis.birth.civil_date_lunar_date",
-        "ziwei_horoscope.calendar_basis.birth.reference_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.placement_clock",
-        "ziwei_horoscope.calendar_basis.target.placement_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.civil_date_lunar_date",
-        "ziwei_horoscope.calendar_basis.target.reference_lunar_date"
-      ],
-      "purpose": "逐个排盘、钟表和UTC+08参考日期核实际库表／补表来源及分别发布的印刷见证；1900年参照TAM，紫台仅是所用一月补表，不把实现输入冒充独立验证或古典校时认证。"
-    },
-    "childhood": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.nominal_age",
-        "ziwei_horoscope.childhood_limit"
-      ],
-      "purpose": "独立读取安童限诀明文一至六岁宫位及其真实本命星曜；后续岁序未决，未证明岁首或起大限前替代关系，不生成童限四化。"
-    },
-    "decade_activation": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.nominal_age"
-      ],
-      "purpose": "核对给定岁序是否进入所选五行局首大限；未起时明确为空，与独立童限及其他五层分开。"
+      "purpose": "展开窗口或批量大限列表。"
     },
     "flowing_stars": {
       "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset",
-        "ziwei_horoscope.scopes"
+        "ziwei_horoscope.scopes.*.flowing_stars",
+        "ziwei_horoscope.scopes.*.flowing_star_basis"
       ],
-      "purpose": "核对各层流曜、实际定位干支、规则来源、两种宫位身份及摘录年度附加星。"
+      "purpose": "展开各层流禄、流羊、流陀、流魁、流钺、流昌、流曲、流马等流曜详情。"
     },
-    "limit_subperiod_details": {
+    "monthly_list": {
       "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version"
+        "ziwei_horoscope.monthly_list"
       ],
-      "purpose": "首次请求本轮完整分段证据、南北斗定义与实际本命星位路径；双属与未分类星保留。若分页则沿同run取齐，不能将原句解释为已验证应验。"
+      "purpose": "展开窗口或批量流月运限列表。"
     },
-    "limit_subperiods": {
+    "mutagen_links": {
       "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version"
+        "ziwei_horoscope.scopes.*.mutagen_natal_links"
       ],
-      "purpose": "依当前已选虚岁及真实大限区间核上/下五年，保留未起限、南北斗原句及小限半年未定；分类不等于选出应验星曜或最终吉凶。"
-    },
-    "named_pattern_limits": {
-      "fields": [
-        "ziwei_horoscope.ruleset"
-      ],
-      "purpose": "核对目标农历年、大小限索引与本命禄存天马同宫条件，保留风云际会原文未定处。"
-    },
-    "natal_prerequisites": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.natal_prerequisites"
-      ],
-      "purpose": "核对本次运限同次计算中已生成的本命前置链：出生排盘农历与时支、命身、年干、命宫干支、纳音与局数；保留条件原文比较，不拿目标年或岁序参考年替换出生年干。未另起本命run或认证原典岁首。"
+      "purpose": "展开各层四化落回本命盘的宫位与星曜连线。"
     },
     "palace_map": {
       "fields": [
-        "ziwei_horoscope.scopes.decadal.palace_map",
-        "ziwei_horoscope.scopes.minor_limit.palace_map",
-        "ziwei_horoscope.scopes.yearly.palace_map",
-        "ziwei_horoscope.scopes.monthly.palace_map",
-        "ziwei_horoscope.scopes.daily.palace_map",
-        "ziwei_horoscope.scopes.hourly.palace_map",
-        "ziwei_horoscope.childhood_limit"
+        "ziwei_horoscope.scopes.*.palace_map",
+        "ziwei_horoscope.childhood_limit.palace_map"
       ],
-      "purpose": "展开各层运限（大限、小限、流年、流月、流日、流时）与童限的十二宫飞星宫位映射。"
+      "purpose": "展开各层运限（大限/小限/流年/流月/流日/流时）与童限的十二宫飞星宫位映射。"
     },
     "scope_details": {
       "fields": [
         "birth_context",
         "ziwei_horoscope.ruleset",
         "ziwei_horoscope.interpretation_scope",
-        "ziwei_horoscope.scopes"
+        "ziwei_horoscope.scopes.*.scope_palace_role",
+        "ziwei_horoscope.scopes.*.branch_index",
+        "ziwei_horoscope.scopes.*.stem_origin",
+        "ziwei_horoscope.scopes.*.palace_map",
+        "ziwei_horoscope.scopes.*.flowing_stars",
+        "ziwei_horoscope.scopes.*.flowing_star_basis",
+        "ziwei_horoscope.scopes.*.mutagen_natal_links",
+        "ziwei_horoscope.childhood_limit.palace_map"
       ],
-      "purpose": "展开出生上下文、规则配置、运限作用域说明及六层完整四化连线、流曜与宫位映射。"
+      "purpose": "展开出生上下文、规则配置、作用域说明及六层完整四化连线、流曜与宫位映射。"
     },
-    "sihua_source": {
+    "yearly_list": {
       "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset"
+        "ziwei_horoscope.yearly_list"
       ],
-      "purpose": "核对实际四化表身份、原页比较与是否显式应用；运限的各层实际四化另读同run scopes，运限复用未获原典认证。"
-    },
-    "source_rules": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.nominal_age"
-      ],
-      "purpose": "核对所选大限首宫、给定岁序的小限及正常生月斗君，并区分火铃年支定点读法与软件生时推进；不认证整书、年龄岁首或全部流月日时规则。"
-    },
-    "time_input": {
-      "fields": [
-        "analysis_context",
-        "birth_context",
-        "ziwei_horoscope.ruleset.id",
-        "ziwei_horoscope.ruleset.version",
-        "ziwei_horoscope.calendar_basis.birth.time_input",
-        "ziwei_horoscope.nominal_age"
-      ],
-      "purpose": "核对真太阳时是否实际应用、经纬地点精度与时区假设；未计算分量为空，不把0修正或秒数显示解释为已知天文量或出生精度。"
-    },
-    "year_branch_cycles": {
-      "fields": [
-        "ziwei_horoscope.annual_cycles"
-      ],
-      "purpose": "按目标排盘农历年支读取流年岁前与将前十二神的完整地支序列、各自起点及软件来源。与既有流年附星、运限宫位名称分开。"
+      "purpose": "展开窗口或批量流年运限列表。"
     }
   },
   "first_view": {
@@ -255,100 +132,62 @@
           "normal",
           "birthday"
         ],
-        "title": "Age Divide",
         "type": "string"
       },
       "analysis_day": {
-        "anyOf": [
-          {
-            "maximum": 31,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis day (1-31, optional)",
-        "title": "Analysis Day"
+        "maximum": 31,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_hour": {
-        "anyOf": [
-          {
-            "maximum": 23,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis hour (0-23, optional)",
-        "title": "Analysis Hour"
+        "maximum": 23,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_minute": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis minute (0-59, optional)",
-        "title": "Analysis Minute"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_month": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Analysis month (1-12, optional)",
-        "title": "Analysis Month"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_timezone": {
         "default": "Asia/Shanghai",
         "description": "分析钟表时间的时区，与出生时区独立；默认 Asia/Shanghai。",
-        "title": "Analysis Timezone",
         "type": "string"
       },
       "analysis_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS。",
-        "title": "Analysis Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_year": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析公历年（可选）；省略全部分析时间分量时按本次as_of或执行开始时刻，部分省略时缺失的年/月/日取当前值，时/分默认0。",
-        "title": "Analysis Year"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "astro_type": {
         "default": "heaven",
@@ -358,97 +197,67 @@
           "earth",
           "human"
         ],
-        "title": "Astro Type",
         "type": "string"
       },
       "birth_day": {
         "description": "Birth day (1-31)",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "Birth hour (0-23)",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth longitude (optional)",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "Birth minute (0-59)",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "Birth month (1-12)",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth place (optional)",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Birth timezone (IANA name or UTC offset)",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_utc_offset": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "出生钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS；与解析后的birth_timezone核对，用于选择重复钟时。",
-        "title": "Birth Utc Offset"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "Birth year (1900–2100, the existing individual-birth service range)",
         "maximum": 2100,
         "minimum": 1900,
-        "title": "Birth Year",
         "type": "integer"
       },
       "brightness_source": {
@@ -463,7 +272,6 @@
           "ziwei_doushu_zz",
           "ziwei_doushu_xd2"
         ],
-        "title": "Brightness Source",
         "type": "string"
       },
       "day_divide": {
@@ -473,21 +281,15 @@
           "current",
           "forward"
         ],
-        "title": "Day Divide",
         "type": "string"
       },
       "gender": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": "unknown",
         "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
-        "title": "Gender"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "horoscope_divide": {
         "default": "normal",
@@ -496,63 +298,53 @@
           "normal",
           "exact"
         ],
-        "title": "Horoscope Divide",
         "type": "string"
       },
       "include_decadal_list": {
-        "default": false,
-        "description": "是否返回十二步大限速览列表（decadal_list）。",
-        "title": "Include Decadal List",
-        "type": "boolean"
+        "description": "是否返回十二步大限速览列表（decadal_list）；省略时无窗口默认 false，窗口跨度 > 60 个月自动开启。",
+        "type": [
+          "boolean",
+          "null"
+        ]
       },
       "include_monthly_list": {
-        "default": false,
-        "description": "是否返回目标年十二流月速览列表（monthly_list）。",
-        "title": "Include Monthly List",
-        "type": "boolean"
+        "description": "是否返回流月速览列表（monthly_list）；省略时无窗口默认 false，窗口跨度 <= 60 个月时自动开启。",
+        "type": [
+          "boolean",
+          "null"
+        ]
       },
       "include_yearly_list": {
-        "default": false,
-        "description": "是否返回当前大限十年流年速览列表（yearly_list）。",
-        "title": "Include Yearly List",
-        "type": "boolean"
+        "description": "是否返回流年速览列表（yearly_list）；省略时无窗口默认 false，传入 window_start/window_end 时自动开启。",
+        "type": [
+          "boolean",
+          "null"
+        ]
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "姓名（可选，仅用于结果标识，不参与计算）",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "natal_leap_month_policy": {
-        "anyOf": [
-          {
-            "enum": [
-              "split_at_day_15",
-              "all_current_month",
-              "all_next_month"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
-        "title": "Natal Leap Month Policy"
+        "enum": [
+          "split_at_day_15",
+          "all_current_month",
+          "all_next_month",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "nominal_age_basis": {
         "const": "birth_civil_timezone",
         "default": "birth_civil_timezone",
         "description": "岁序基准时区：birth_civil_timezone（出生民用时区）。",
-        "title": "Nominal Age Basis",
         "type": "string"
       },
       "rule_profile": {
@@ -562,7 +354,6 @@
           "iztro_2_5_8",
           "quanshu_v2_excerpt"
         ],
-        "title": "Rule Profile",
         "type": "string"
       },
       "school": {
@@ -574,33 +365,26 @@
           "quanshu",
           "feixing"
         ],
-        "title": "School",
         "type": "string"
       },
       "scopes": {
-        "anyOf": [
-          {
-            "items": {
-              "enum": [
-                "decadal",
-                "minor_limit",
-                "yearly",
-                "monthly",
-                "daily",
-                "hourly"
-              ],
-              "type": "string"
-            },
-            "minItems": 1,
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional horoscope scope filter: subset of decadal, minor_limit, yearly, monthly, daily, hourly.",
-        "title": "Scopes"
+        "items": {
+          "enum": [
+            "decadal",
+            "minor_limit",
+            "yearly",
+            "monthly",
+            "daily",
+            "hourly"
+          ],
+          "type": "string"
+        },
+        "minItems": 1,
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "sihua_source": {
         "default": "rule_profile",
@@ -613,40 +397,26 @@
           "feixing_liang",
           "qintian"
         ],
-        "title": "Sihua Source",
         "type": "string"
       },
       "use_true_solar_time": {
         "default": true,
         "description": "Rebase the birth clock onto true solar time (longitude + equation of time). Default on in the current software policy; this option does not certify a classical text's clock rule. Set false for the raw civil clock.",
-        "title": "Use True Solar Time",
         "type": "boolean"
       },
       "window_end": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window End"
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 10 years; default single-bound span: 365 days.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "window_start": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window Start"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "year_divide": {
         "default": "normal",
@@ -655,7 +425,6 @@
           "normal",
           "exact"
         ],
-        "title": "Year Divide",
         "type": "string"
       }
     },
@@ -665,8 +434,11 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "ZiweiHoroscopeRequest",
-    "type": "object"
+    "type": "object",
+    "x-window-policy": {
+      "default_span_days": 365,
+      "max_span_years": 10
+    }
   },
   "tool": "ziwei_timing"
 }

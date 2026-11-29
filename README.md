@@ -73,14 +73,14 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`。默认返回核心层并在 `run_metadata.omitted_fields` 列出实际省略的可选重型路径；需要无损完整输出时传 `--include "*"`（或按需传入路径/`evidence_views` 名称）。查询其他工具及其紧凑契约（含 `input`、`output_shape` 与 `evidence_views`）：
+成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。默认返回核心层并在 `run_metadata.omitted_views` 列出被省略的次级视图（未归组或局部省略路径记入 `omitted_fields`）；需要无损完整输出时传 `--include "*"`（或按需传入视图名/点号路径）。按 `by_intent` 二维索引、`--intent`/`--tradition` 或 `detail=brief`（含全部工具自有参数、`window` 上限、完整视图与结构化 `output_shape`）发现能力：
 
 ```bash
-fatebridge discover --family bazi
+fatebridge discover --intent timing --tradition bazi
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
-多工具或跨时段共享同一出生档案时，可直接用 `fatebridge batch --request-file batch.json`（对应 MCP `run_batch` 与 REST `POST /api/batch`）：
+多工具或跨时段共享同一出生档案与分析上下文时，可直接用 `fatebridge batch --request-file batch.json`（对应 MCP `run_batch` 与 REST `POST /api/batch`；`context` 地点会自动透传至 `return_*`，重复结果子树会提升至顶层 `shared` `$ref`）：
 
 ```json
 {
@@ -92,14 +92,14 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
       "birth_day": 15,
       "birth_hour": 10,
       "birth_minute": 30,
-      "timezone": "Asia/Shanghai",
+      "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai"},
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "fields": ["ziwei_horoscope.nominal_age", "ziwei_horoscope.scopes.yearly"]}
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
   ]
 }
 ```
@@ -120,7 +120,7 @@ REST 本机启动命令为 `API_HOST=127.0.0.1 fatebridge-api`。默认端口 `8
 ## 读取与核对结果
 
 - **输入与时间**：使用已确认资料，明确时区、地点和分析时刻。未知出生小时不能用默认值或示例补齐；不同方法采用的时钟以实际返回为准。
-- **摘要与全文**：三端默认返回核心层（被省略的可选重型路径记入 `run_metadata.omitted_fields`）；需要按需展开时传 `include`（路径、`evidence_views` 名称或 `include=["*"]` 无损全量），需要严格只取指定子字段时传 `fields`（两者互斥，严格校验路径）。操作步骤见[输出控制与结果读取](docs/agent-guide.md#输出控制与结果读取)。
+- **摘要与全文**：三端默认返回核心层（被省略的次级视图记入 `run_metadata.omitted_views`，未归组或局部省略路径记入 `omitted_fields`）；需要按需展开时传 `include`（视图名、点号路径或 `include=["*"]` 无损全量），需要严格只取指定子字段时传 `fields`（两者互斥，严格校验路径）。操作步骤见[输出控制与结果读取](docs/agent-guide.md#输出控制与结果读取)。
 - **星历与精度**：安装 Python 库不保证读取了外部数据文件。核对实际模型、来源和近似标志；下载与验证见[星历数据](docs/ephemeris.md)。
 - **依据与限制**：软件回归、原典对照与运行依赖分别报告；`partial` 只限制对应层。共同术语见[核心概念](docs/concepts.md)。
 

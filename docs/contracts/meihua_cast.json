@@ -31,344 +31,26 @@
     "meihua.base_hexagram.classical",
     "meihua.changed_hexagram.classical",
     "interpretation.line_oracles",
+    "interpretation.moving_line_oracle",
     "interpretation.traditional_stage_readings",
-    "interpretation.traditional_judgement",
-    "interpretation.moving_line_oracle"
+    "interpretation.traditional_judgement"
   ],
   "evidence_views": {
-    "day_qi": {
+    "classical": {
       "fields": [
-        "analysis_context",
-        "meihua.seed",
-        "meihua.body_trigram",
-        "meihua.use_trigram",
-        "meihua.seasonal_strength",
-        "interpretation.day_qi",
-        "summary",
-        "interpretation.casting_readings"
+        "meihua.base_hexagram.classical",
+        "meihua.changed_hexagram.classical"
       ],
-      "purpose": "Selected day-qi, own-body and month/day qualifications; no full synthesis or reality claim",
-      "when": "Selected day-qi, own-body and month/day qualifications; no full synthesis or reality claim"
-    },
-    "external": {
-      "fields": [
-        "meihua.seed",
-        "meihua.body_trigram",
-        "meihua.stage_relations",
-        "interpretation.external_omens",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "核对已报外应的形色／实物资格、原体及各取数候选；保留符号关系和所选原文的不同作用类别",
-      "when": "已确认外应类别及描述且选择人事分支；未知不补，weather不支持"
-    },
-    "external_symbol": {
-      "fields": [
-        "analysis_context",
-        "meihua",
-        "interpretation.external_omens",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "所报金银世宝、兵刃的原体限定与实物资格分列；不把不凶改成吉或安全",
-      "when": "只有已报明确类别才选新manifestation，未知省略；旧金属或锐器不自动升级为新类别"
-    },
-    "general": {
-      "fields": [
-        "meihua.seed.casting_method",
-        "meihua.calendar_policy.context_status",
-        "meihua.base_hexagram.name",
-        "meihua.base_hexagram.binary_code",
-        "meihua.base_hexagram.symbol",
-        "meihua.mutual_hexagram.name",
-        "meihua.mutual_hexagram.binary_code",
-        "meihua.changed_hexagram.name",
-        "meihua.changed_hexagram.binary_code",
-        "meihua.changed_hexagram.symbol",
-        "meihua.seed.moving_line",
-        "meihua.body_trigram.name",
-        "meihua.use_trigram.name",
-        "meihua.body_use_relation",
-        "meihua.stage_relations",
-        "meihua.ruleset.id",
-        "meihua.ruleset.version",
-        "interpretation.interpretation_topic",
-        "interpretation.classical_text_reference",
-        "summary"
-      ],
-      "purpose": "首轮读取本互变、实际动爻经文及原体用生克。",
-      "when": "interpretation_topic=general（默认）。明确选天时占用weather，明确选人事题篇用topic。"
-    },
-    "internal_control": {
-      "fields": [
-        "meihua.seed",
-        "meihua.base_hexagram",
-        "meihua.changed_hexagram",
-        "meihua.mutual_hexagram",
-        "meihua.stage_relations",
-        "meihua.seasonal_strength",
-        "summary"
-      ],
-      "purpose": "查看梅花体用生克、旺衰阶段及本互变卦核心依据。"
+      "purpose": "查看本卦与变卦《周易》经文及传统典籍原文。"
     },
     "line_oracles": {
       "fields": [
-        "meihua.base_hexagram.name",
-        "meihua.changed_hexagram.name",
         "interpretation.line_oracles",
         "interpretation.moving_line_oracle",
         "interpretation.traditional_stage_readings",
-        "interpretation.traditional_judgement",
-        "summary"
+        "interpretation.traditional_judgement"
       ],
-      "purpose": "查看各爻假想变卦、实际动爻经文参照与传统体用解读。",
-      "when": "interpretation_topic=general时查看各爻假想变卦、实际动爻经文参照与传统体用解读"
-    },
-    "motion": {
-      "description": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局",
-      "fields": [
-        "analysis_context",
-        "meihua.body_trigram",
-        "interpretation.motion_context",
-        "interpretation.external_omens",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "占者坐行立、实际外应动静与内卦符号角色分列；缺吉凶判断的条件保持待定，无日期或结局"
-    },
-    "observation_source": {
-      "description": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向",
-      "fields": [
-        "analysis_context.casting",
-        "meihua.seed",
-        "meihua.ruleset",
-        "meihua.base_hexagram",
-        "meihua.changed_hexagram",
-        "meihua.mutual_hexagram",
-        "meihua.body_trigram",
-        "meihua.use_trigram",
-        "meihua.stage_relations",
-        "summary"
-      ],
-      "purpose": "核对已报端法类别、单一对象、八方参照、原例查表及实际起卦；不把来方改为相反行进方向"
-    },
-    "obstruction_days": {
-      "description": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期",
-      "fields": [
-        "analysis_context",
-        "meihua.body_trigram",
-        "meihua.stage_relations",
-        "meihua.counting_variants",
-        "interpretation.casting_readings",
-        "meihua.seasonal_strength",
-        "interpretation.day_qi",
-        "meihua.use_trigram",
-        "meihua.mutual_hexagram.upper",
-        "meihua.mutual_hexagram.lower",
-        "meihua.changed_hexagram.upper",
-        "meihua.changed_hexagram.lower",
-        "summary"
-      ],
-      "purpose": "生克并见时的条件化原文计日；明例与类推、实际角色、制约与候选分别保留，非净延迟或现实日期"
-    },
-    "quiet": {
-      "fields": [
-        "analysis_context",
-        "meihua.seed",
-        "meihua.body_trigram",
-        "meihua.use_trigram",
-        "meihua.seasonal_strength",
-        "interpretation.observation_context",
-        "interpretation.external_omens",
-        "interpretation.motion_context",
-        "summary",
-        "interpretation.casting_readings",
-        "interpretation.day_qi"
-      ],
-      "purpose": "静占已报条件与未知状态、内卦资料范围；不把未采集解释为无外应",
-      "when": "人事分支需要区别未采集与当次静室无所闻见声明时；不套天时占"
-    },
-    "reading": {
-      "fields": [
-        "analysis_context",
-        "meihua.method",
-        "meihua.seed",
-        "meihua.counting_variants",
-        "meihua.ruleset.id",
-        "meihua.ruleset.version",
-        "meihua.calendar_policy",
-        "meihua.base_hexagram",
-        "meihua.changed_hexagram",
-        "meihua.stage_relations",
-        "meihua.seasonal_strength",
-        "interpretation.topic_reading",
-        "interpretation.classical_text_reference",
-        "summary",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "interpretation.external_omens"
-      ],
-      "purpose": "按实际原始资料起卦或解释已有卦，不补钟时、字音和笔画"
-    },
-    "rules_and_calendar": {
-      "fields": [
-        "analysis_context",
-        "meihua.ruleset",
-        "meihua.seed",
-        "meihua.stage_relations",
-        "meihua.calendar_policy",
-        "meihua.counting_variants",
-        "interpretation.topic_reading",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "interpretation.external_omens"
-      ],
-      "purpose": "核对所用原法、软件约定、原始数及取爻计数分歧"
-    },
-    "situational": {
-      "fields": [
-        "meihua",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "已报同次方应、天时应、地理应、人事应与原体符号关系；多候选及异文分列",
-      "when": "仅在已提供response_context时读取；未知现场资料省略，常规reading保留原输出；不用于天时预测分支"
-    },
-    "stage_emphasis": {
-      "description": "所报原文问事情境、内卦紧次及迟速／生克条件",
-      "fields": [
-        "analysis_context",
-        "meihua.seed",
-        "meihua.body_trigram",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
-    },
-    "stage_emphasis_details": {
-      "description": "所报原文问事情境、内卦紧次及迟速／生克条件",
-      "fields": [
-        "analysis_context",
-        "meihua",
-        "interpretation.casting_readings",
-        "summary"
-      ],
-      "purpose": "所报原文问事情境、内卦紧次及迟速／生克条件"
-    },
-    "strength": {
-      "fields": [
-        "meihua.stage_relations",
-        "meihua.seasonal_strength",
-        "summary"
-      ],
-      "purpose": "查看梅花体用阶段生克与月令旺衰对照。"
-    },
-    "strength_details": {
-      "fields": [
-        "meihua",
-        "interpretation.topic_reading",
-        "summary",
-        "interpretation.casting_readings",
-        "interpretation.external_omens"
-      ],
-      "purpose": "查看梅花完整卦象、主题解读与外应细节。"
-    },
-    "text_count": {
-      "fields": [
-        "analysis_context.casting",
-        "meihua.seed",
-        "meihua.ruleset",
-        "meihua.counting_variants",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "summary"
-      ],
-      "purpose": "核对字数依据、软件扩展范围、计数候选与各自实际读法",
-      "when": "casting.method=text_count，尤其超过100或两种取爻不同；不自动用此法替换声数或笔画"
-    },
-    "text_tones": {
-      "fields": [
-        "analysis_context.casting",
-        "meihua.seed",
-        "meihua.ruleset",
-        "interpretation.traditional_judgement",
-        "summary"
-      ],
-      "purpose": "核对逐字四声、声明的音系与来源、实际原例类别比较和条件性解释",
-      "when": "casting.method=text_tones；不得以现代拼音调号或未核定古音自动填数"
-    },
-    "topic": {
-      "fields": [
-        "analysis_context",
-        "interpretation.topic_reading",
-        "meihua.seed",
-        "meihua.base_hexagram.name",
-        "meihua.calendar_policy",
-        "meihua.stage_relations",
-        "meihua.seasonal_strength",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "summary",
-        "interpretation.external_omens",
-        "interpretation.day_qi"
-      ],
-      "purpose": "核对所选文明书局本八章的初始体用条款及出行偏好、失物方位类象、行人初用参照、异文与各实际取数候选；不以通用吉凶取代章句",
-      "when": "interpretation_topic为planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler之一"
-    },
-    "topic_details": {
-      "fields": [
-        "analysis_context",
-        "meihua",
-        "interpretation.topic_reading",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "summary",
-        "interpretation.external_omens",
-        "interpretation.day_qi"
-      ],
-      "purpose": "完整所选题篇条款、异文及实际候选的原体用/互变/季令与爻辞参照",
-      "when": "显式题篇分支需要完整细节时；沿用同run参数或 include"
-    },
-    "trigram_symbols": {
-      "fields": [
-        "meihua.stage_relations",
-        "meihua.seasonal_strength"
-      ],
-      "purpose": "核对本次原体与初用、体互、用互、变用的卦名、五行生克关系及季令旺衰，保留各角色 fact_path；不能推定现实人物、姓氏、方位、灾祸、诊疗或应期。",
-      "when": "比较体用及互变各卦名、五行生克关系与季令旺衰时（含默认 general 与各人事分支；天时分支 seasonal_strength 按季节参数核对）"
-    },
-    "wealth": {
-      "fields": [
-        "meihua.seed",
-        "meihua.stage_relations",
-        "meihua.seasonal_strength",
-        "interpretation.topic_reading",
-        "interpretation.casting_readings",
-        "interpretation.casting_comparison",
-        "summary",
-        "interpretation.external_omens"
-      ],
-      "purpose": "核对所选求财初始条款与补充句关系成分、各候选及制约，保留并存关系",
-      "when": "interpretation_topic=wealth；不按问题文字自动切换"
-    },
-    "weather": {
-      "fields": [
-        "analysis_context",
-        "meihua.counting_variants",
-        "meihua.seed",
-        "summary"
-      ],
-      "purpose": "先读实际命中条文、制约资格、五/六位置计数差异及旧研究负结果；不以体用判晴雨，不把raw matched当成未受制天气断言",
-      "when": "interpretation_topic=weather时选择；需要的weather_context由已确认事实提供"
-    },
-    "weather_details": {
-      "fields": [
-        "analysis_context",
-        "meihua",
-        "interpretation.weather"
-      ],
-      "purpose": "完整天气规则、计数、条件轨迹与来源；用于核对缺项和跨章制化候选",
-      "when": "interpretation_topic=weather且需要完整细节时；沿用同run参数或 include"
+      "purpose": "查看各爻假想变卦、实际动爻经文参照与传统体用解读。"
     }
   },
   "first_view": {
@@ -403,29 +85,21 @@
           "chi": {
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Chi",
             "type": "integer"
           },
           "cun": {
             "maximum": 9,
             "minimum": 0,
-            "title": "Cun",
             "type": "integer"
           },
           "fen": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Recorded but excluded from casting by 尺寸占",
-            "title": "Fen"
+            "maximum": 9,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "hour_branch": {
             "enum": [
@@ -442,12 +116,10 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "method": {
             "const": "length_chi_cun",
-            "title": "Method",
             "type": "string"
           }
         },
@@ -457,7 +129,6 @@
           "cun",
           "hour_branch"
         ],
-        "title": "ChiCun",
         "type": "object"
       },
       "ExistingCast": {
@@ -466,19 +137,16 @@
           "hexagram_code": {
             "description": "Actual existing cast, bottom line first",
             "pattern": "^[01]{6}$",
-            "title": "Hexagram Code",
             "type": "string"
           },
           "method": {
             "const": "existing",
-            "title": "Method",
             "type": "string"
           },
           "moving_line": {
             "description": "The one actual moving line, bottom=1; never draw again",
             "maximum": 6,
             "minimum": 1,
-            "title": "Moving Line",
             "type": "integer"
           }
         },
@@ -487,7 +155,6 @@
           "hexagram_code",
           "moving_line"
         ],
-        "title": "ExistingCast",
         "type": "object"
       },
       "LunarTimeAddedCount": {
@@ -497,7 +164,6 @@
             "description": "Confirmed added count, e.g. supplied surname count(s); never inferred from modern glyph strokes. Upper raw sum includes it, lower and moving-line sum add the original hour number once",
             "maximum": 1000000,
             "minimum": 1,
-            "title": "Added Count",
             "type": "integer"
           },
           "hour_branch": {
@@ -515,26 +181,22 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "lunar_day": {
             "description": "Caller-confirmed lunar day; this branch alone cannot validate the actual month's length",
             "maximum": 30,
             "minimum": 1,
-            "title": "Lunar Day",
             "type": "integer"
           },
           "lunar_month": {
             "description": "Caller-confirmed lunar month number; no date conversion or leap-month adjudication",
             "maximum": 12,
             "minimum": 1,
-            "title": "Lunar Month",
             "type": "integer"
           },
           "method": {
             "const": "lunar_time_added_count",
-            "title": "Method",
             "type": "string"
           },
           "year_branch": {
@@ -553,7 +215,6 @@
               "xu",
               "hai"
             ],
-            "title": "Year Branch",
             "type": "string"
           }
         },
@@ -565,7 +226,6 @@
           "hour_branch",
           "added_count"
         ],
-        "title": "LunarTimeAddedCount",
         "type": "object"
       },
       "MeihuaDayQiContext": {
@@ -587,30 +247,23 @@
               "xu",
               "hai"
             ],
-            "title": "Day Branch",
             "type": "string"
           },
           "declared_day_boundary": {
-            "anyOf": [
-              {
-                "enum": [
-                  "local_midnight",
-                  "zi_start"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional caller-declared convention; without a civil date it is not verified or used to infer another date/branch",
-            "title": "Declared Day Boundary"
+            "enum": [
+              "local_midnight",
+              "zi_start",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "label": {
             "maxLength": 240,
             "minLength": 1,
-            "title": "Label",
             "type": "string"
           }
         },
@@ -618,7 +271,6 @@
           "label",
           "day_branch"
         ],
-        "title": "MeihuaDayQiContext",
         "type": "object"
       },
       "MeihuaExternalObservation": {
@@ -628,7 +280,6 @@
             "description": "Caller description/reference for this reported observation; presence and classification are not independently verified",
             "maxLength": 240,
             "minLength": 1,
-            "title": "Label",
             "type": "string"
           },
           "manifestation": {
@@ -648,49 +299,37 @@
               "gold_silver_treasure",
               "weapon"
             ],
-            "title": "Manifestation",
             "type": "string"
           },
           "motion": {
-            "anyOf": [
-              {
-                "enum": [
-                  "moving",
-                  "stationary"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional caller-reported actual motion of this external observation. Omit if unknown; never inferred from material, description, observer activity or inner symbolic roles. Moving water/carried soil and still wells/ground remain distinct. Does not determine omen valence or an event date",
-            "title": "Motion"
+            "enum": [
+              "moving",
+              "stationary",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "orientation": {
-            "anyOf": [
-              {
-                "enum": [
-                  "approaching",
-                  "departing"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller-reported movement toward or away from the observer at the same instant, for 卷二·向背. Separate from motion and compass direction. Omit if unknown.",
-            "title": "Orientation"
+            "enum": [
+              "approaching",
+              "departing",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "manifestation",
           "label"
         ],
-        "title": "MeihuaExternalObservation",
         "type": "object"
       },
       "MeihuaObservationContext": {
@@ -700,53 +339,33 @@
             "description": "Caller reference for the same casting episode and observer. Not parsed to infer any condition; presence or perception is not independently verified",
             "maxLength": 240,
             "minLength": 1,
-            "title": "Label",
             "type": "string"
           },
           "nothing_heard": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller declaration of no external 所闻 in the selected 静占 sense at this cast; omit/null if unknown. No inference from absent records or unimplemented categories",
-            "title": "Nothing Heard"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "nothing_seen": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller declaration of no external 所见 in the selected 静占 sense at this cast; omit/null if unknown. No inference from an unseen scene, empty records or unimplemented categories",
-            "title": "Nothing Seen"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "quiet_room": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller declaration of 在静室 for this cast; omit/null if unknown. Physical setting is not mental stillness or a decibel measurement",
-            "title": "Quiet Room"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "label"
         ],
-        "title": "MeihuaObservationContext",
         "type": "object"
       },
       "MeihuaQuerentPosition": {
@@ -764,14 +383,12 @@
               "west",
               "northwest"
             ],
-            "title": "Direction",
             "type": "string"
           },
           "reference_label": {
             "description": "Caller-reported reference/origin for this occupied side; not parsed or independently located",
             "maxLength": 240,
             "minLength": 1,
-            "title": "Reference Label",
             "type": "string"
           }
         },
@@ -779,85 +396,63 @@
           "direction",
           "reference_label"
         ],
-        "title": "MeihuaQuerentPosition",
         "type": "object"
       },
       "MeihuaReputationContext": {
         "additionalProperties": false,
         "properties": {
           "currently_in_office": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller-confirmed 在任 in the selected historical official-office clause, not generic modern employment, seniority or a desired promotion. Omit/null if unknown; no real personnel or hazard verdict follows",
-            "title": "Currently In Office"
+            "type": [
+              "boolean",
+              "null"
+            ]
           },
           "label": {
             "description": "Caller reference for the declared source context; never parsed to infer office status, desired result or an appointment",
             "maxLength": 240,
             "minLength": 1,
-            "title": "Label",
             "type": "string"
           },
           "seeking_official_appointment": {
-            "anyOf": [
-              {
-                "type": "boolean"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller confirms the question concerns the source's 職任之處. Not inferred from reputation, an exam, already being employed, question keywords or wishes. Omit/null if unknown; selected 方道 witnesses are not an actual location",
-            "title": "Seeking Official Appointment"
+            "type": [
+              "boolean",
+              "null"
+            ]
           }
         },
         "required": [
           "label"
         ],
-        "title": "MeihuaReputationContext",
         "type": "object"
       },
       "MeihuaResponseContext": {
         "additionalProperties": false,
         "properties": {
           "human": {
-            "anyOf": [
-              {
-                "items": {
-                  "enum": [
-                    "elderly_man",
-                    "elderly_woman",
-                    "young_boy",
-                    "young_girl",
-                    "heard_laughter",
-                    "weeping_encountered"
-                  ],
-                  "type": "string"
-                },
-                "maxItems": 6,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller-reported source classes 老人/老婦/少男/少女 or actually heard笑語/encountered哭泣. No numerical age cutoffs, automatic person classification or outcomes. Laughter/weeping do not manufacture a trigram",
-            "title": "Human"
+            "items": {
+              "enum": [
+                "elderly_man",
+                "elderly_woman",
+                "young_boy",
+                "young_girl",
+                "heard_laughter",
+                "weeping_encountered"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "label": {
             "maxLength": 240,
             "minLength": 1,
-            "title": "Label",
             "type": "string"
           },
           "querent_position": {
@@ -868,72 +463,57 @@
               {
                 "type": "null"
               }
-            ],
-            "default": null
+            ]
           },
           "same_casting_episode_confirmed": {
             "const": true,
             "description": "Caller explicitly confirms these are reported actual conditions at this casting episode, not desired/future outcomes. Presence/classification is not independently verified",
-            "title": "Same Casting Episode Confirmed",
             "type": "boolean"
           },
           "setting": {
-            "anyOf": [
-              {
-                "items": {
-                  "enum": [
-                    "bamboo_woodland",
-                    "rivers_streams_or_pools",
-                    "metal_place",
-                    "kiln_stove_or_fire",
-                    "earth_or_tiles"
-                  ],
-                  "type": "string"
-                },
-                "maxItems": 5,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Reported place at the cast: 竹林/江河溪澗池沼/五金/窰竈爐火/土瓦. Keep all source trigram candidates; never infer setting from address, objects, question or unseen scene",
-            "title": "Setting"
+            "items": {
+              "enum": [
+                "bamboo_woodland",
+                "rivers_streams_or_pools",
+                "metal_place",
+                "kiln_stove_or_fire",
+                "earth_or_tiles"
+              ],
+              "type": "string"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "weather": {
-            "anyOf": [
-              {
-                "items": {
-                  "enum": [
-                    "clear",
-                    "rain",
-                    "snow",
-                    "rain_or_snow",
-                    "wind",
-                    "thunder"
-                  ],
-                  "type": "string"
-                },
-                "maxItems": 6,
-                "minItems": 1,
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷. 雨雪皆配坎, but坎體宜雨does not uniquely establish a preference for snow; rain_or_snow keeps that condition pending. Human-matter 天時應 only; not a future weather prediction or daily rain label. Unknown omit/null; multiple observations retained without voting",
-            "title": "Weather"
+            "items": {
+              "enum": [
+                "clear",
+                "rain",
+                "snow",
+                "rain_or_snow",
+                "wind",
+                "thunder"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "label",
           "same_casting_episode_confirmed"
         ],
-        "title": "MeihuaResponseContext",
         "type": "object"
       },
       "MeihuaToneReference": {
@@ -943,7 +523,6 @@
             "const": "ping_shang_qu_ru",
             "default": "ping_shang_qu_ru",
             "description": "1/2/3/4 mean 平/上/去/入, never Mandarin pinyin tone numbers",
-            "title": "Encoding",
             "type": "string"
           },
           "reading_scope": {
@@ -952,20 +531,17 @@
               "reported_pronunciation",
               "worked_example"
             ],
-            "title": "Reading Scope",
             "type": "string"
           },
           "source": {
             "maxLength": 1000,
             "minLength": 1,
-            "title": "Source",
             "type": "string"
           },
           "system_name": {
             "description": "Caller-declared phonological system or specific worked-example reading; not automatically authenticated",
             "maxLength": 240,
             "minLength": 1,
-            "title": "System Name",
             "type": "string"
           }
         },
@@ -974,66 +550,48 @@
           "source",
           "reading_scope"
         ],
-        "title": "MeihuaToneReference",
         "type": "object"
       },
       "MeihuaWeatherContext": {
         "additionalProperties": false,
         "properties": {
           "many_min_count": {
-            "anyOf": [
-              {
-                "maximum": 6,
-                "minimum": 2,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Declared software threshold for 多, with both six-position and five-role static-once scope probes retained. The raw six-position status is qualified when scopes disagree; neither scope is claimed as uniquely classical. If absent, potentially applicable 多 conditions remain pending",
-            "title": "Many Min Count"
+            "maximum": 6,
+            "minimum": 2,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "prior_condition": {
-            "anyOf": [
-              {
-                "enum": [
-                  "prolonged_rain",
-                  "prolonged_clear",
-                  "neither_prolonged"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Caller-confirmed prior weather: prolonged_rain, prolonged_clear, or neither_prolonged only when both prolonged conditions are confirmed false. None means unknown, never confirmed neither. The original gives no number of days for 久. No rainfall alone does not establish clear sky; a completed dry day, a missing observation or a cast cannot supply this fact",
-            "title": "Prior Condition"
+            "enum": [
+              "prolonged_rain",
+              "prolonged_clear",
+              "neither_prolonged",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "season": {
-            "anyOf": [
-              {
-                "enum": [
-                  "spring",
-                  "summer",
-                  "autumn",
-                  "winter"
-                ],
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Confirmed season in the source's weather context; not inferred from a timezone or Gregorian month",
-            "title": "Season"
+            "enum": [
+              "spring",
+              "summer",
+              "autumn",
+              "winter",
+              null
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
-        "title": "MeihuaWeatherContext",
         "type": "object"
       },
       "ObjectCount": {
@@ -1043,7 +601,6 @@
             "description": "Confirmed quantity of countable objects; no inferred scene count or arbitrary replacement number",
             "maximum": 1000000,
             "minimum": 1,
-            "title": "Count",
             "type": "integer"
           },
           "hour_branch": {
@@ -1062,7 +619,6 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "line_sum_basis": {
@@ -1072,12 +628,10 @@
               "raw_counts",
               "trigram_numbers"
             ],
-            "title": "Line Sum Basis",
             "type": "string"
           },
           "method": {
             "const": "object_count",
-            "title": "Method",
             "type": "string"
           }
         },
@@ -1086,7 +640,6 @@
           "count",
           "hour_branch"
         ],
-        "title": "ObjectCount",
         "type": "object"
       },
       "ObservedCategories": {
@@ -1104,7 +657,6 @@
               "west",
               "northwest"
             ],
-            "title": "Direction",
             "type": "string"
           },
           "direction_role": {
@@ -1114,7 +666,6 @@
               "toward",
               "at"
             ],
-            "title": "Direction Role",
             "type": "string"
           },
           "hour_branch": {
@@ -1133,18 +684,15 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "method": {
             "const": "observed_categories",
-            "title": "Method",
             "type": "string"
           },
           "single_subject_confirmed": {
             "const": true,
             "description": "Caller explicitly confirms one selected subject. False, unknown and group sightings cannot enter this finite single-subject route; not an independent scene verification",
-            "title": "Single Subject Confirmed",
             "type": "boolean"
           },
           "subject_category": {
@@ -1156,14 +704,12 @@
               "chicken",
               "dry_wood"
             ],
-            "title": "Subject Category",
             "type": "string"
           },
           "subject_description": {
             "description": "Actual caller-provided description or reference for the declared subject; never parsed to override explicit source-category or direction fields",
             "maxLength": 240,
             "minLength": 1,
-            "title": "Subject Description",
             "type": "string"
           }
         },
@@ -1176,7 +722,6 @@
           "direction_role",
           "hour_branch"
         ],
-        "title": "ObservedCategories",
         "type": "object"
       },
       "ObservedTrigrams": {
@@ -1197,7 +742,6 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "lower_trigram": {
@@ -1212,12 +756,10 @@
               "gen",
               "kun"
             ],
-            "title": "Lower Trigram",
             "type": "string"
           },
           "method": {
             "const": "observed_trigrams",
-            "title": "Method",
             "type": "string"
           },
           "upper_trigram": {
@@ -1232,7 +774,6 @@
               "gen",
               "kun"
             ],
-            "title": "Upper Trigram",
             "type": "string"
           }
         },
@@ -1242,7 +783,6 @@
           "lower_trigram",
           "hour_branch"
         ],
-        "title": "ObservedTrigrams",
         "type": "object"
       },
       "SingleCharacter": {
@@ -1251,44 +791,33 @@
           "left_strokes": {
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Left Strokes",
             "type": "integer"
           },
           "method": {
             "const": "single_character_strokes",
-            "title": "Method",
             "type": "string"
           },
           "right_strokes": {
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Right Strokes",
             "type": "integer"
           },
           "script_style": {
             "const": "regular",
             "description": "The original method requires a legible regular-script glyph, not cursive",
-            "title": "Script Style",
             "type": "string"
           },
           "text": {
-            "anyOf": [
-              {
-                "maxLength": 1,
-                "minLength": 1,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Text"
+            "maxLength": 1,
+            "minLength": 1,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "total_strokes": {
             "maximum": 1000000,
             "minimum": 1,
-            "title": "Total Strokes",
             "type": "integer"
           }
         },
@@ -1299,7 +828,6 @@
           "right_strokes",
           "total_strokes"
         ],
-        "title": "SingleCharacter",
         "type": "object"
       },
       "SoundGroups": {
@@ -1309,7 +837,6 @@
             "description": "First actually heard group of sounds",
             "maximum": 1000000,
             "minimum": 1,
-            "title": "First Count",
             "type": "integer"
           },
           "hour_branch": {
@@ -1327,7 +854,6 @@
               "xu",
               "hai"
             ],
-            "title": "Hour Branch",
             "type": "string"
           },
           "line_sum_basis": {
@@ -1337,19 +863,16 @@
               "raw_counts",
               "trigram_numbers"
             ],
-            "title": "Line Sum Basis",
             "type": "string"
           },
           "method": {
             "const": "sound_groups",
-            "title": "Method",
             "type": "string"
           },
           "second_count": {
             "description": "Second actually heard group; keep the order",
             "maximum": 1000000,
             "minimum": 1,
-            "title": "Second Count",
             "type": "integer"
           }
         },
@@ -1359,7 +882,6 @@
           "second_count",
           "hour_branch"
         ],
-        "title": "SoundGroups",
         "type": "object"
       },
       "TextCount": {
@@ -1369,7 +891,6 @@
             "description": "Confirmed character count, no silent exclusions. The default fixed transcription is limited to100. Explicitnlc1925_selected_span preserves百餘字; counts above100 are labelled software extensions because its exact upper extent is unadjudicated.1million is a software guard, not a classical limit",
             "maximum": 1000000,
             "minimum": 11,
-            "title": "Character Count",
             "type": "integer"
           },
           "line_sum_basis": {
@@ -1379,12 +900,10 @@
               "raw_counts",
               "trigram_numbers"
             ],
-            "title": "Line Sum Basis",
             "type": "string"
           },
           "method": {
             "const": "text_count",
-            "title": "Method",
             "type": "string"
           },
           "text_basis": {
@@ -1394,7 +913,6 @@
               "fixed_transcription_2690596",
               "nlc1925_selected_span"
             ],
-            "title": "Text Basis",
             "type": "string"
           }
         },
@@ -1402,7 +920,6 @@
           "method",
           "character_count"
         ],
-        "title": "TextCount",
         "type": "object"
       },
       "TextStrokes": {
@@ -1410,7 +927,6 @@
         "properties": {
           "method": {
             "const": "text_strokes",
-            "title": "Method",
             "type": "string"
           },
           "strokes": {
@@ -1422,29 +938,21 @@
             },
             "maxItems": 3,
             "minItems": 2,
-            "title": "Strokes",
             "type": "array"
           },
           "text": {
-            "anyOf": [
-              {
-                "maxLength": 3,
-                "minLength": 2,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "title": "Text"
+            "maxLength": 3,
+            "minLength": 2,
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
           "method",
           "strokes"
         ],
-        "title": "TextStrokes",
         "type": "object"
       },
       "TextTones": {
@@ -1452,23 +960,16 @@
         "properties": {
           "method": {
             "const": "text_tones",
-            "title": "Method",
             "type": "string"
           },
           "text": {
-            "anyOf": [
-              {
-                "maxLength": 10,
-                "minLength": 4,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Optional original characters, only for matching the supplied categories",
-            "title": "Text"
+            "maxLength": 10,
+            "minLength": 4,
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tone_reference": {
             "anyOf": [
@@ -1479,7 +980,6 @@
                 "type": "null"
               }
             ],
-            "default": null,
             "description": "Optional declared sound system, source and reading scope; absent means unknown, supplied means caller-declared rather than independently verified. No online dictionary lookup or automatic tone assignment"
           },
           "tones": {
@@ -1491,7 +991,6 @@
             },
             "maxItems": 10,
             "minItems": 4,
-            "title": "Tones",
             "type": "array"
           }
         },
@@ -1499,7 +998,6 @@
           "method",
           "tones"
         ],
-        "title": "TextTones",
         "type": "object"
       },
       "ZhangChi": {
@@ -1508,33 +1006,24 @@
           "chi": {
             "maximum": 9,
             "minimum": 0,
-            "title": "Chi",
             "type": "integer"
           },
           "cun": {
-            "anyOf": [
-              {
-                "maximum": 9,
-                "minimum": 0,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
             "description": "Recorded but excluded from casting by 丈尺占",
-            "title": "Cun"
+            "maximum": 9,
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "method": {
             "const": "length_zhang_chi",
-            "title": "Method",
             "type": "string"
           },
           "zhang": {
             "maximum": 1000000,
             "minimum": 0,
-            "title": "Zhang",
             "type": "integer"
           }
         },
@@ -1543,7 +1032,6 @@
           "zhang",
           "chi"
         ],
-        "title": "ZhangChi",
         "type": "object"
       }
     },
@@ -1605,8 +1093,7 @@
           {
             "$ref": "#/$defs/LunarTimeAddedCount"
           }
-        ],
-        "title": "Casting"
+        ]
       },
       "day_qi_context": {
         "anyOf": [
@@ -1617,26 +1104,19 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional caller-confirmed day branch for selected NLC1925日應/month-day strength clauses. No datetime is inferred from hour/year/lunar day/question; missing stays uncollected. A declared day boundary without a civil date is not independently verified. Human branches only; no full year-month-day synthesis or validated forecast"
       },
       "external_observations": {
-        "anyOf": [
-          {
-            "items": {
-              "$ref": "#/$defs/MeihuaExternalObservation"
-            },
-            "maxItems": 12,
-            "minItems": 1,
-            "type": "array"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional caller-reported manifestations for general/planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling/marriage/dining; NLC1925 selected material-versus-appearance qualifications plus explicit gold_silver_treasure/weapon original-body symbolic cases. Traveler observations keep the original-body reference and are not automatically rebased to initial use. Omit if unknown; max 12 items.",
-        "title": "External Observations"
+        "items": {
+          "$ref": "#/$defs/MeihuaExternalObservation"
+        },
+        "maxItems": 12,
+        "minItems": 1,
+        "type": [
+          "array",
+          "null"
+        ]
       },
       "interpretation_topic": {
         "default": "general",
@@ -1657,25 +1137,19 @@
           "marriage",
           "dining"
         ],
-        "title": "Interpretation Topic",
         "type": "string"
       },
       "matter_scenario": {
-        "anyOf": [
-          {
-            "enum": [
-              "favorable_matter",
-              "unfavorable_matter"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Caller-confirmed subject category for the selected 占卦訣: 原文问吉事 or 原文问不吉之事. Not a desired answer, question sentiment, or topic classification. Omit when unknown. Human-matter branches only",
-        "title": "Matter Scenario"
+        "enum": [
+          "favorable_matter",
+          "unfavorable_matter",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "observation_context": {
         "anyOf": [
@@ -1686,39 +1160,27 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional same-cast/observer quiet-room and hearing/vision declarations for human branches. Missing is uncollected, not confirmed absent. Selected NLC1925静占 conditions only; no full year-month-day strength synthesis. Never changes old study denominators"
       },
       "observer_activity": {
-        "anyOf": [
-          {
-            "enum": [
-              "seated",
-              "walking",
-              "standing"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional caller-confirmed observer activity corresponding to selected NLC1925 我坐/我行/我立. Omit if unknown; no inference from question or external movement. Selected relative wording only. Human-matter branches only",
-        "title": "Observer Activity"
+        "enum": [
+          "seated",
+          "walking",
+          "standing",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "question": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "One question; does not alter the supplied cast",
-        "title": "Question"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "reputation_context": {
         "anyOf": [
@@ -1729,7 +1191,6 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional caller-confirmed 在任 and 職任之處 declarations, only with interpretation_topic=reputation. Unknown omit/null; no keyword inference."
       },
       "response_context": {
@@ -1741,35 +1202,29 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional caller-reported same-cast 方應/天時應/地理應/人事應 for human matters. No scene, direction or weather inferred; retain multiple trigram candidates and source variants. Not a casting method or combined ten-response verdict."
       },
       "season_month_branch": {
-        "anyOf": [
-          {
-            "enum": [
-              "zi",
-              "chou",
-              "yin",
-              "mao",
-              "chen",
-              "si",
-              "wu",
-              "wei",
-              "shen",
-              "you",
-              "xu",
-              "hai"
-            ],
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional independently resolved solar-term month branch. If unknown, seasonal strength stays unavailable; no date/time is invented",
-        "title": "Season Month Branch"
+        "enum": [
+          "zi",
+          "chou",
+          "yin",
+          "mao",
+          "chen",
+          "si",
+          "wu",
+          "wei",
+          "shen",
+          "you",
+          "xu",
+          "hai",
+          null
+        ],
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "weather_context": {
         "anyOf": [
@@ -1780,14 +1235,12 @@
             "type": "null"
           }
         ],
-        "default": null,
         "description": "Optional caller-confirmed season and weather declarations, only with interpretation_topic=weather. Omit unknown facts; these conditions qualify the selected classical weather clauses."
       }
     },
     "required": [
       "casting"
     ],
-    "title": "MeihuaCastRequest",
     "type": "object"
   },
   "tool": "meihua_cast"

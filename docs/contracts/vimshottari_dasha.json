@@ -17,49 +17,42 @@
     "chara.timeline"
   ],
   "evidence_views": {
+    "ashtottari_timeline": {
+      "fields": [
+        "ashtottari.timeline"
+      ],
+      "purpose": "展开 Ashtottari 108年分期完整时间线。"
+    },
     "birth_time_sensitivity": {
       "fields": [
-        "vimshottari.seed",
         "vimshottari.birth_time_sensitivity",
-        "summary"
+        "vimshottari.rule_ids"
       ],
-      "purpose": "展开月宿交界与出生时间敏感度摘要"
+      "purpose": "展开月宿交界与出生时间敏感度摘要及规则编号。"
     },
-    "stage": {
+    "chara_timeline": {
       "fields": [
-        "analysis_context",
-        "person_info",
-        "vimshottari.method_id",
-        "vimshottari.year_basis",
-        "vimshottari.seed",
-        "vimshottari.birth_balance",
-        "vimshottari.current_major",
-        "vimshottari.current_sub",
-        "vimshottari.timeline",
-        "summary"
+        "chara.timeline"
       ],
-      "purpose": "当前大运/子运阶段与出生剩余运"
+      "purpose": "展开 Jaimini Chara 星座大运完整时间线。"
     },
     "subdivisions": {
       "fields": [
-        "analysis_context",
-        "vimshottari.current_major",
-        "vimshottari.current_sub",
-        "vimshottari.subdivisions",
-        "summary"
+        "vimshottari.subdivisions.siblings_by_level"
       ],
-      "purpose": "展开 3–6 层递归运主链与同层九星分期",
-      "when": "dasha_depth >= 3"
+      "purpose": "展开 3–6 层递归运主链的同层九星分期。"
     },
     "timeline": {
       "fields": [
-        "analysis_context",
-        "vimshottari.seed",
-        "vimshottari.birth_balance",
-        "vimshottari.timeline",
-        "summary"
+        "vimshottari.timeline.*.antardashas"
       ],
-      "purpose": "完整120年大运/子运时间轴"
+      "purpose": "展开各大运期下的二级子运（Antardasha）完整时间线。"
+    },
+    "yogini_timeline": {
+      "fields": [
+        "yogini.timeline"
+      ],
+      "purpose": "展开 Yogini 36年分期完整时间线。"
     }
   },
   "first_view": {
@@ -80,90 +73,54 @@
     "additionalProperties": false,
     "properties": {
       "analysis_day": {
-        "anyOf": [
-          {
-            "maximum": 31,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析公历日",
-        "title": "Analysis Day"
+        "maximum": 31,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_hour": {
-        "anyOf": [
-          {
-            "maximum": 23,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析小时",
-        "title": "Analysis Hour"
+        "maximum": 23,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_minute": {
-        "anyOf": [
-          {
-            "maximum": 59,
-            "minimum": 0,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析分钟",
-        "title": "Analysis Minute"
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_month": {
-        "anyOf": [
-          {
-            "maximum": 12,
-            "minimum": 1,
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析公历月",
-        "title": "Analysis Month"
+        "maximum": 12,
+        "minimum": 1,
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "analysis_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析时刻时区",
-        "title": "Analysis Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "analysis_year": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "分析公历年",
-        "title": "Analysis Year"
+        "type": [
+          "integer",
+          "null"
+        ]
       },
       "ayanamsa": {
         "default": "lahiri",
@@ -175,107 +132,78 @@
           "kp",
           "true_pushya"
         ],
-        "title": "Ayanamsa",
         "type": "string"
       },
       "birth_day": {
         "description": "公历出生日",
         "maximum": 31,
         "minimum": 1,
-        "title": "Birth Day",
         "type": "integer"
       },
       "birth_hour": {
         "description": "出生小时（0-23）",
         "maximum": 23,
         "minimum": 0,
-        "title": "Birth Hour",
         "type": "integer"
       },
       "birth_latitude": {
-        "anyOf": [
-          {
-            "maximum": 90,
-            "minimum": -90,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 28.6139,
         "description": "出生地纬度",
-        "title": "Birth Latitude"
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_longitude": {
-        "anyOf": [
-          {
-            "maximum": 180,
-            "minimum": -180,
-            "type": "number"
-          },
-          {
-            "type": "null"
-          }
-        ],
         "default": 77.209,
         "description": "出生地经度",
-        "title": "Birth Longitude"
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "birth_minute": {
         "default": 0,
         "description": "出生分钟（0-59）",
         "maximum": 59,
         "minimum": 0,
-        "title": "Birth Minute",
         "type": "integer"
       },
       "birth_month": {
         "description": "公历出生月",
         "maximum": 12,
         "minimum": 1,
-        "title": "Birth Month",
         "type": "integer"
       },
       "birth_place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "出生地名称",
-        "title": "Birth Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_second": {
         "default": 0,
         "description": "出生秒（0-60）",
         "maximum": 60,
         "minimum": 0,
-        "title": "Birth Second",
         "type": "integer"
       },
       "birth_timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "IANA 时区或 UTC 偏移",
-        "title": "Birth Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "birth_year": {
         "description": "公历出生年",
         "maximum": 2399,
         "minimum": 1800,
-        "title": "Birth Year",
         "type": "integer"
       },
       "dasha_depth": {
@@ -283,7 +211,6 @@
         "description": "达沙递归层数（2-6）",
         "maximum": 6,
         "minimum": 2,
-        "title": "Dasha Depth",
         "type": "integer"
       },
       "ephemeris_policy": {
@@ -293,39 +220,29 @@
           "auto",
           "require_data_files"
         ],
-        "title": "Ephemeris Policy",
         "type": "string"
       },
       "include_ashtottari": {
         "default": false,
         "description": "是否附带108年Ashtottari Dasha",
-        "title": "Include Ashtottari",
         "type": "boolean"
       },
       "include_chara": {
         "default": false,
         "description": "是否附带Jaimini Chara Dasha",
-        "title": "Include Chara",
         "type": "boolean"
       },
       "include_yogini": {
         "default": false,
         "description": "是否附带36年Yogini Dasha",
-        "title": "Include Yogini",
         "type": "boolean"
       },
       "name": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "姓名或备注，不参与计算",
-        "title": "Name"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "node_mode": {
         "default": "mean",
@@ -334,34 +251,21 @@
           "mean",
           "true"
         ],
-        "title": "Node Mode",
         "type": "string"
       },
       "window_end": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
-        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window End"
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 120 years.",
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "window_start": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-        "title": "Window Start"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "year_basis": {
         "default": "julian_365_25",
@@ -372,7 +276,6 @@
           "tropical_365_2425",
           "savana_360"
         ],
-        "title": "Year Basis",
         "type": "string"
       }
     },
@@ -382,8 +285,10 @@
       "birth_day",
       "birth_hour"
     ],
-    "title": "VimshottariDashaRequest",
-    "type": "object"
+    "type": "object",
+    "x-window-policy": {
+      "max_span_years": 120
+    }
   },
   "tool": "vimshottari_dasha"
 }

@@ -4,44 +4,6 @@
     "interpretation": "当前strength_level是工程政策档；engineering_index分列工程政策档与纯数值档，classical_adjudication只交付原典力量已核结论或明确未决。保留原标签、17组历史分歧及全部集合约束，不以unknown计通过，不查命例标签回填计算。未决也不表示已判无喜用或互助。",
     "source_scope": "Exactexposedreference retrieval and currentmodel comparison, all known/unknown/conflictingrecords retained."
   },
-  "evidence_views": {
-    "branch_candidates": {
-      "fields": [
-        "analysis_context"
-      ],
-      "label": "合会候选与同次筛选回执",
-      "purpose": "保留现有v8目录中的完整局、字面六合及含旺支半合候选，包括被冲、占位或邻接条件筛掉的图形。候选、筛选与实际事件分别解释，不据候选认定合化、通关或旺衰；未提供或未知方法保留未知。视图字段复制到fields，视图名不是请求参数。"
-    },
-    "energy_sources": {
-      "fields": [
-        "four_pillars",
-        "analysis_context",
-        "current_calculation.strength_level"
-      ],
-      "label": "同次身印等五类能量来源",
-      "purpose": "分开真实藏干、支合成贡献和非日干天干，按未舍入回执核对能量闭合；不把合成贡献当物理根，不据工程分量认证原典身印轻重、月令司令或通关成立。缺失回执保留未知，不重算盘。视图字段复制到fields，视图名不是请求参数。"
-    },
-    "source_conditions": {
-      "fields": [
-        "source_comparison.status",
-        "source_comparison.computed_strength",
-        "source_comparison.calculation_overridden",
-        "source_comparison.records"
-      ],
-      "label": "具名命例的原页条件校读",
-      "purpose": "按字面四柱定位开发者原页校读，保留身印、通关、寒暖和原文时序。原局与行运分别读取。有条件校读或原文功能说明时，强弱仍可未裁。不据相对天数推定出生瞬间或司令生效。校读尚未经独立专家或模型解释验收。视图字段复制到fields，视图名不是请求参数。"
-    },
-    "source_strength": {
-      "fields": [
-        "four_pillars",
-        "analysis_context",
-        "current_calculation.strength_level",
-        "source_comparison"
-      ],
-      "label": "字面四柱与强弱编释核对",
-      "purpose": "保留原工程政策档、全部同柱来源记录和旧分歧；原典裁定未知另列，不改原标签、不以未决计通过。"
-    }
-  },
   "first_view": {
     "fields": [
       "four_pillars",
@@ -59,7 +21,6 @@
         "maxLength": 2,
         "minLength": 2,
         "pattern": "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$",
-        "title": "Day Pillar",
         "type": "string"
       },
       "hour_pillar": {
@@ -67,7 +28,6 @@
         "maxLength": 2,
         "minLength": 2,
         "pattern": "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$",
-        "title": "Hour Pillar",
         "type": "string"
       },
       "month_pillar": {
@@ -75,7 +35,6 @@
         "maxLength": 2,
         "minLength": 2,
         "pattern": "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$",
-        "title": "Month Pillar",
         "type": "string"
       },
       "year_pillar": {
@@ -83,7 +42,6 @@
         "maxLength": 2,
         "minLength": 2,
         "pattern": "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$",
-        "title": "Year Pillar",
         "type": "string"
       }
     },
@@ -93,7 +51,6 @@
       "day_pillar",
       "hour_pillar"
     ],
-    "title": "BaziSourceCompareRequest",
     "type": "object"
   },
   "tool": "compare_bazi_sources"

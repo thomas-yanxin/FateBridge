@@ -14,44 +14,16 @@
   "evidence_views": {
     "astronomical_context": {
       "fields": [
-        "method_id",
-        "planet",
-        "sign",
-        "house",
-        "analysis_context",
-        "chart",
-        "validation"
+        "chart"
       ],
-      "purpose": "完整提供实际时间地点后读取同次独立天象、输入与计算依据；分页须读回同run，不用天象补选骰面昼夜、定位星或应期。"
-    },
-    "astronomical_motion": {
-      "fields": [
-        "method_id",
-        "planet",
-        "sign",
-        "house",
-        "analysis_context",
-        "validation"
-      ],
-      "purpose": "完整提供实际时空输入后核对独立天象的瞬时黄经日速、显示黄道参考系、实际文件来源与缺失状态；原生速度缺失不得解释为顺行，零日速不定位留站，不能改写骰面条件。"
+      "purpose": "展开可选起卦时刻与地点的独立天象背景盘。"
     },
     "dice_diagram": {
       "fields": [
         "dice_chart",
-        "summary"
+        "symbolic_details.symbolic_house_ring"
       ],
-      "purpose": "查看星骰整宫示意盘（仅符号示意，无真实度数与相位）。"
-    },
-    "symbolic": {
-      "fields": [
-        "method_id",
-        "planet",
-        "sign",
-        "house",
-        "symbolic_details",
-        "validation"
-      ],
-      "purpose": "忠实解读用户已有的三骰结果，不默认抽骰或附加天象。"
+      "purpose": "查看星骰整宫示意盘与符号宫环（无真实度数与相位）。"
     }
   },
   "first_view": {
@@ -69,17 +41,11 @@
     "description": "Three actual dice faces, optionally accompanied by a separate sky chart.",
     "properties": {
       "date": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional Gregorian date for a separate sky chart; provide time/timezone/coordinates too",
-        "title": "Date"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "fortune_method": {
         "default": "sect_reversing",
@@ -88,127 +54,77 @@
           "sect_reversing",
           "ptolemy_iii10"
         ],
-        "title": "Fortune Method",
         "type": "string"
       },
       "house": {
         "description": "Actual dice house INDEX (0-11): printed house N must be submitted as N-1",
         "maximum": 11,
         "minimum": 0,
-        "title": "House",
         "type": "integer"
       },
       "house_system": {
-        "anyOf": [
-          {
-            "type": "integer"
-          },
-          {
-            "type": "string"
-          }
-        ],
         "default": "D",
         "description": "Offline house system selector (0..8, SE letter, or name; default 'D'/8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "title": "House System"
+        "type": [
+          "integer",
+          "string"
+        ]
       },
       "latitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Latitude text or decimal; no assumed location",
-        "title": "Latitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "longitude": {
-        "anyOf": [
-          {
-            "type": "number"
-          },
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Longitude text or decimal; no assumed location",
-        "title": "Longitude"
+        "type": [
+          "number",
+          "string",
+          "null"
+        ]
       },
       "place": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "title": "Place"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "planet": {
         "description": "Actual face: Sun/Moon/Mercury/Venus/Mars/Jupiter/Saturn/Uranus/Neptune/Pluto/NorthNode/SouthNode; Chinese names and glyphs accepted",
-        "title": "Planet",
         "type": "string"
       },
       "question": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Question or topic",
-        "title": "Question"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "sign": {
         "description": "Actual dice sign: English name, Chinese name or zodiac glyph; never guessed",
-        "title": "Sign",
         "type": "string"
       },
       "time": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Optional civil time for a separate sky chart",
-        "title": "Time"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "timezone": {
-        "anyOf": [
-          {
-            "type": "string"
-          },
-          {
-            "type": "null"
-          }
-        ],
-        "default": null,
         "description": "Explicit IANA timezone or UTC offset for the separate sky chart",
-        "title": "Timezone"
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "tradition": {
         "default": false,
         "description": "Exclude outer planets only from the separate sky chart; never alter the rolled face",
-        "title": "Tradition",
         "type": "boolean"
       },
       "zodiac_type": {
@@ -218,7 +134,6 @@
           "Tropic",
           "Sidereal"
         ],
-        "title": "Zodiac Type",
         "type": "string"
       }
     },
@@ -227,7 +142,6 @@
       "house",
       "planet"
     ],
-    "title": "OtherBuRequest",
     "type": "object"
   },
   "tool": "interpret_astrology_dice"
