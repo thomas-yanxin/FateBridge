@@ -23,6 +23,8 @@ __all__ = ["__version__", "__author__", "discover", "tools", "run", "batch"]
 
 def discover(
     family: str | None = None,
+    intent: str | None = None,
+    tradition: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
@@ -51,6 +53,8 @@ def discover(
     if (
         requested_exact
         and family is None
+        and intent is None
+        and tradition is None
         and q is None
         and all(name in known for name in requested_exact)
     ):
@@ -61,6 +65,8 @@ def discover(
     return discover_specs(
         source_specs,
         family=family,
+        intent=intent,
+        tradition=tradition,
         q=q,
         tool=tool,
         tools=tools,
@@ -70,21 +76,22 @@ def discover(
     )
 
 
-def tools(family: str | None = None) -> list[ServiceResult]:
-    """Return tool summary records, optionally filtered by family."""
-    manifest = discover(family=family)
-    if "tools" in manifest:
-        tool_rows = manifest["tools"]
-        assert isinstance(tool_rows, list)
+def tools(
+    family: str | None = None,
+    *,
+    intent: str | None = None,
+    tradition: str | None = None,
+) -> list[ServiceResult]:
+    """Return tool summary records, optionally filtered by family, intent, or tradition."""
+    if family is None and intent is None and tradition is None:
+        from fatebridge.application.description import summarize_spec
+        from fatebridge.services.tool_catalog import all_catalog
+
+        return [summarize_spec(spec) for spec in all_catalog()]
+    manifest = discover(family=family, intent=intent, tradition=tradition)
+    tool_rows = manifest.get("tools")
+    if isinstance(tool_rows, list):
         return [row for row in tool_rows if isinstance(row, dict)]
-    catalog = manifest.get("catalog")
-    if isinstance(catalog, dict):
-        return [
-            {"tool": name, "family": fam, "summary": summary}
-            for fam, items in catalog.items()
-            if isinstance(items, dict)
-            for name, summary in items.items()
-        ]
     return []
 
 

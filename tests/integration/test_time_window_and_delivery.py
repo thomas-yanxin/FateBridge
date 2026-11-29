@@ -256,14 +256,17 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         "liuren_yearly_timing",
     ]
 
-    # 1. Unfiltered summary CLI JSON <= 16 KiB and includes high-level tools.
+    # 1. Unfiltered summary CLI JSON <= 6 KiB and includes high-level tools via 2D by_intent index.
     capsys.readouterr()
     assert cli_run(["discover"]) == 0
     cli_unfiltered_text = capsys.readouterr().out
-    assert len(cli_unfiltered_text.encode("utf-8")) <= 16_384
+    assert len(cli_unfiltered_text.encode("utf-8")) <= 6_144
     cli_unfiltered = json.loads(cli_unfiltered_text)
     flat_names = {
-        name for items in cli_unfiltered["catalog"].values() for name in items
+        name
+        for traditions in cli_unfiltered["by_intent"].values()
+        for names in traditions.values()
+        for name in names
     }
     assert {
         "primary_directions",
@@ -320,6 +323,6 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         assert cli_brief == rest_brief.json() == mcp_brief.structured_content
 
         by_name = {item["tool"]: item for item in cli_brief["tools"]}
-        assert "D10" in by_name["vedic_chart"]["output_shape"]["vedic_chart"]
-        assert "evidence_views" in by_name["vedic_chart"]
+        assert "D1" in by_name["vedic_chart"]["output_shape"]["vedic_chart"]
+        assert "d10" in by_name["vedic_chart"]["evidence_views"]
         assert "input" in by_name["primary_directions"]

@@ -256,6 +256,8 @@ def run(argv: list[str] | None = None) -> int:
         tools_csv = ",".join(pos_tools) if len(pos_tools) > 1 else flag_tools
         filters = {
             "family": args.family,
+            "intent": args.intent,
+            "tradition": args.tradition,
             "q": args.q,
             "tool": tool_name,
             "surface": args.surface,
@@ -266,6 +268,8 @@ def run(argv: list[str] | None = None) -> int:
                     tool_name == "batch"
                     and tools_csv is None
                     and args.family is None
+                    and args.intent is None
+                    and args.tradition is None
                     and args.q is None
                     and args.surface is None
                 ):
@@ -282,6 +286,8 @@ def run(argv: list[str] | None = None) -> int:
                 if (
                     requested_exact
                     and args.family is None
+                    and args.intent is None
+                    and args.tradition is None
                     and args.q is None
                     and all(name in known for name in requested_exact)
                 ):

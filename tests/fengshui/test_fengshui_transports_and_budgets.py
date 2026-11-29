@@ -781,9 +781,9 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
             assert views, f"{spec.name} has default_omit but no evidence_views"
             brief = describe_brief_spec(spec)
             assert "evidence_views" in brief
-            for vname, vcard in brief["evidence_views"].items():
-                if vname != "_more_views":
-                    assert isinstance(vcard, dict) and vcard.get("purpose")
+            assert "_more_views" not in brief["evidence_views"]
+            for vname, purpose in brief["evidence_views"].items():
+                assert isinstance(purpose, str) and purpose, (spec.name, vname)
         for vname, vcard in views.items():
             assert vcard.get("purpose"), f"{spec.name}.{vname} missing purpose"
             inc = deliver_response(raw, spec=spec, include=[vname])

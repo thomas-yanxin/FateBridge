@@ -69,16 +69,14 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     spec = SPECS["zodiacal_releasing"]
     brief = describe_brief_spec(spec)
     assert "evidence_views" in brief
+    assert "_more_views" not in brief["evidence_views"]
     for view_name in ("level_1_timeline", "level_2_timeline", "peak_signs"):
-        assert view_name in brief["evidence_views"] or view_name in brief[
-            "evidence_views"
-        ].get("_more_views", "")
+        assert view_name in brief["evidence_views"]
 
     discovered = discover_specs(CATALOG, tool="zodiacal_releasing", detail="brief")
+    assert "_more_views" not in discovered["evidence_views"]
     for view_name in ("level_1_timeline", "level_2_timeline", "peak_signs"):
-        assert view_name in discovered["evidence_views"] or view_name in discovered[
-            "evidence_views"
-        ].get("_more_views", "")
+        assert view_name in discovered["evidence_views"]
 
     # 1. 5-year window crossing L1 boundary for CapricornLot (spirit switches L1 in 2025/2027)
     cap_profile = {

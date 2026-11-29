@@ -35,24 +35,40 @@ def test_tools_endpoint_counts_match_catalog() -> None:
     assert payload["counts"]["mcp"] == len(mcp_specs())
     assert payload["counts"]["total"] == len(CATALOG)
     assert "tools" not in payload
-    assert sum(len(items) for items in payload["catalog"].values()) == len(CATALOG)
+    assert "catalog" not in payload
+    indexed_tools = {
+        name
+        for traditions in payload["by_intent"].values()
+        for names in traditions.values()
+        for name in names
+    }
+    assert len(indexed_tools) == len(CATALOG)
     assert sum(payload["families"].values()) == len(CATALOG)
+    assert sum(payload["traditions"].values()) == len(CATALOG)
 
 
 def test_tools_endpoint_records_are_well_formed() -> None:
     payload = _tools_payload()
-    catalog_tools = {name for items in payload["catalog"].values() for name in items}
-    assert catalog_tools == {s.name for s in CATALOG}
-    for family, items in payload["catalog"].items():
-        assert family
-        assert items
-        for summary in items.values():
-            assert isinstance(summary, str) and summary
+    indexed_tools = {
+        name
+        for traditions in payload["by_intent"].values()
+        for names in traditions.values()
+        for name in names
+    }
+    assert indexed_tools == {s.name for s in CATALOG}
+    for intent_name, traditions in payload["by_intent"].items():
+        assert intent_name
+        assert traditions
+        for trad_name, names in traditions.items():
+            assert trad_name
+            assert names and all(isinstance(n, str) and n for n in names)
 
     filtered = TestClient(app).get("/api/tools", params={"family": "knowledge"}).json()
     for record in filtered["tools"]:
         assert record["summary"]
         assert record["family"] == "knowledge"
+        assert record["tradition"]
+        assert record["intent"]
         assert set(record["surfaces"]) == {"cli", "rest", "mcp"}
 
 

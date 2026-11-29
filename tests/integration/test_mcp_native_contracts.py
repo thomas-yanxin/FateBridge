@@ -175,7 +175,8 @@ async def verify_default_app():
     async with Client(app) as client:
         result = await client.call_tool('discover_tools', {})
     catalog = result.structured_content
-    assert set(catalog['catalog']) == {'bazi'}
+    assert set(catalog['families']) == {'bazi'}
+    assert catalog['by_intent']
 
 asyncio.run(verify_default_app())
 """

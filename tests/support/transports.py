@@ -88,10 +88,16 @@ async def discover_capabilities(client: Client):
     assert result.structured_content is not None
     if "tools" in result.structured_content:
         return [item["tool"] for item in result.structured_content["tools"]]
-    catalog = result.structured_content.get("catalog") or {}
-    return [
-        name for items in catalog.values() if isinstance(items, dict) for name in items
-    ]
+    by_intent = result.structured_content.get("by_intent") or {}
+    seen: list[str] = []
+    for traditions in by_intent.values():
+        if isinstance(traditions, dict):
+            for names in traditions.values():
+                if isinstance(names, list):
+                    for name in names:
+                        if name not in seen:
+                            seen.append(name)
+    return seen
 
 
 async def capability_contracts(

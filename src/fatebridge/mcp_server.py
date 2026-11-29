@@ -33,7 +33,7 @@ MCP_INSTRUCTIONS = (
     "计算前排除生死寿命、灾祸断言、临床诊断治疗和医疗择时。"
     "只用已确认资料，不猜生时、不套默认或示例；必要缺项简短追问，未知后继续已有可答部分。"
     "区分计算事实、传统解释与现实建议。"
-    "已知工具定义时直接调用 run_calculation；未知工具或参数时调用 discover_tools() 看分组目录，或用 discover_tools(q=...) / discover_tools(tools=[...], detail='brief') 看紧凑入参、output_shape 与视图导航，或 discover_tools(tool=...) 取完整输入契约。"
+    "已知工具定义时直接调用 run_calculation；未知工具或参数时调用 discover_tools() 看 intent×tradition 路由索引，或按 intent/tradition/q/tools 配合 detail='brief' 看全量可选参数、窗口上限、typed output_shape 与视图导航；仅需精确 JSON Schema 时再用 detail='full'。"
     "同一对象跨多体系计算或多人合盘时优先调用 run_batch，通过 subjects、context（共享问事/分析时刻与地点）、defaults 与 calls 一次性执行并共享同一冻结时刻 as_of，避免重复出生与地点参数。"
     "run_calculation 与 run_batch 默认返回核心业务字段，省略项见 run_metadata.omitted_fields；可用 include 追加路径、evidence_views 名称或 ['*'] 获取无损全量，或用 fields 仅返回指定路径（include 与 fields 互斥，无效路径报错并附可用字段）。"
     "isError=true 时按 error_code 和 issues[].path / constraints 修正参数后重调，仅 retryable=true 才按原参数重试。"
@@ -81,6 +81,8 @@ class _ToolValidationFeedback(Middleware):
                     else (
                         (
                             "family",
+                            "intent",
+                            "tradition",
                             "q",
                             "tool",
                             "tools",
@@ -141,14 +143,17 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     @server.tool(
         name="discover_tools",
         description=(
-            "按 family/q/tool/tools 发现计算能力与契约。无参返回按 family 分组目录；单 tool 返回完整输入 schema；"
-            "detail=brief（需过滤）返回紧凑入参、output_shape 与视图导航；full 加 include_output_schema=True 含输出 schema。"
+            "按 intent/tradition/family/q/tool/tools 发现计算能力与契约。无参返回紧凑 2D by_intent 路由索引；"
+            "detail=brief（需过滤）返回 MRO 分组入参、窗口上限、typed output_shape 与全量视图；"
+            "单 tool 返回输入 schema；full 加 include_output_schema=True 含输出 schema。"
         ),
         annotations=meta_annotations,
         tags={"meta"},
     )
     def discover_tools(
         family: str | None = None,
+        intent: str | None = None,
+        tradition: str | None = None,
         q: str | None = None,
         tool: str | None = None,
         tools: str | list[str] | None = None,
@@ -159,6 +164,8 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
             manifest = discover_specs(
                 exposed,
                 family=family,
+                intent=intent,
+                tradition=tradition,
                 q=q,
                 tool=tool,
                 tools=tools,

@@ -70,32 +70,31 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         )
         assert direct_call.is_error
 
-        # 2. Step 1: discover_tools() returns family counts and grouped catalog index.
+        # 2. Step 1: discover_tools() returns family/tradition counts and 2D by_intent index.
         overview = await client.call_tool("discover_tools", {})
         assert not overview.is_error
         body = overview.structured_content
         assert body["detail"] == "summary"
         assert sum(body["families"].values()) == len(CATALOG)
         assert len(body["families"]) == 12
+        assert sum(body["traditions"].values()) == len(CATALOG)
         assert body["matched_count"] == len(CATALOG)
         assert "tools" not in body
-        catalog_map = body["catalog"]
-        assert isinstance(catalog_map, dict)
+        by_intent = body["by_intent"]
+        assert isinstance(by_intent, dict)
         flat_tools = {
-            name: summary
-            for items in catalog_map.values()
-            for name, summary in items.items()
+            name
+            for traditions in by_intent.values()
+            for names in traditions.values()
+            for name in names
         }
         assert len(flat_tools) == len(CATALOG)
-        assert all(
-            isinstance(summary, str) and summary for summary in flat_tools.values()
-        )
         assert {
             "primary_directions",
             "solar_arc",
             "liuren_yearly_timing",
             "guolao_chart",
-        } <= set(flat_tools)
+        } <= flat_tools
 
         # 3. Step 2: q= search narrows to relevant tools.
         searched = await client.call_tool("discover_tools", {"q": "法达"})
@@ -272,9 +271,9 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert spec.name not in names
         names.add(spec.name)
         assert len(spec.operation_label_zh) <= 24, (spec.name, spec.operation_label_zh)
-        assert (
-            spec.required_output_fields
-        ), f"{spec.name} missing required_output_fields"
+        assert spec.required_output_fields, (
+            f"{spec.name} missing required_output_fields"
+        )
         out_fields = set(spec.output_model.model_fields)
         assert set(spec.required_output_fields) <= out_fields, (
             spec.name,
@@ -358,10 +357,14 @@ def test_catalog_hygiene_across_all_tools() -> None:
 
 
 def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
-    """Default discovery stays <= 16 KiB and unfiltered detail=full/brief are rejected."""
+    """Default discovery stays <= 6 KiB and unfiltered detail=full/brief are rejected."""
     summary_payload = discover_specs(CATALOG, detail="summary")
-    summary_bytes = len(json.dumps(summary_payload, ensure_ascii=False).encode("utf-8"))
-    assert summary_bytes <= 16384, f"summary discovery exceeded 16 KiB: {summary_bytes}"
+    summary_bytes = len(
+        json.dumps(summary_payload, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert summary_bytes <= 6144, f"summary discovery exceeded 6 KiB: {summary_bytes}"
 
     for detail, expected_code in (
         ("full", "filter_required_for_full_detail"),

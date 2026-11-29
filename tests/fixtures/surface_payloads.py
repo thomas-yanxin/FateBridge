@@ -519,7 +519,7 @@ REST_GET_CASES = {
     "/ready": lambda body: body["status"] == "ready",
     "/metrics": lambda body: body is None,
     "/api/tools": lambda body: body["counts"]["total"] >= 1
-    and isinstance(body.get("catalog"), dict),
+    and isinstance(body.get("by_intent"), dict),
 }
 
 MCP_CASES = {

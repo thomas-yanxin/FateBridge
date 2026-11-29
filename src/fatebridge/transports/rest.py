@@ -61,6 +61,18 @@ def _require_allowed_query_params(
 
 _CALC_QUERY_GUARD = _require_allowed_query_params(CALC_ALLOWED_QUERY_PARAMS)
 _BATCH_QUERY_GUARD = _require_allowed_query_params(())
+DISCOVER_ALLOWED_QUERY_PARAMS = (
+    "family",
+    "intent",
+    "tradition",
+    "q",
+    "tool",
+    "tools",
+    "surface",
+    "detail",
+    "include_output_schema",
+)
+DISCOVER_QUERY_GUARD = _require_allowed_query_params(DISCOVER_ALLOWED_QUERY_PARAMS)
 
 
 class RestCalculationExecutor(Protocol):

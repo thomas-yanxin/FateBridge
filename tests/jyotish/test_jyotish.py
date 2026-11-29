@@ -466,9 +466,8 @@ def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
     dasha_spec = next(s for s in CATALOG if s.name == "vimshottari_dasha")
     brief = describe_brief_spec(dasha_spec)
     assert brief["output_shape"]["summary"] == "str"
-    assert "birth_time_sensitivity" in brief[
-        "evidence_views"
-    ] or "birth_time_sensitivity" in brief["evidence_views"].get("_more_views", "")
+    assert "birth_time_sensitivity" in brief["evidence_views"]
+    assert "_more_views" not in brief["evidence_views"]
 
     payload = astro_payload()
     as_of = "2026-10-22T12:00:00+08:00"

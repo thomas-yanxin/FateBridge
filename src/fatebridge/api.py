@@ -6,7 +6,7 @@ import warnings
 from collections.abc import Collection
 from copy import deepcopy
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
@@ -55,6 +55,7 @@ from fatebridge.transports.http_runtime import (  # noqa: E402
     build_readiness_payload,
 )
 from fatebridge.transports.rest import (  # noqa: E402
+    DISCOVER_QUERY_GUARD,
     register_batch_route,
     register_rest,
 )
@@ -341,25 +342,29 @@ with warnings.catch_warnings():
     description=(
         "Machine-readable capability manifest for agents.\n\n"
         "Returns the same self-describing record as `fatebridge discover` for every\n"
-        "catalog tool — parameters, types, surfaces, family — so an agent can\n"
-        "enumerate the framework's capabilities and call conventions without scraping\n"
-        "the Markdown docs. Derived from the central ToolSpec catalog, so it never\n"
-        "drifts from the live tool set."
+        "catalog tool — 2D intent×tradition routing index, parameters, types, surfaces,\n"
+        "family — so an agent can enumerate capabilities and call conventions without\n"
+        "scraping Markdown docs. Derived from the central ToolSpec catalog."
     ),
 )
 async def list_tools(
     family: str | None = None,
+    intent: str | None = None,
+    tradition: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: str | None = None,
     surface: ToolSurface | None = None,
     detail: DiscoveryDetail = "summary",
     include_output_schema: bool = False,
+    _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
     try:
         return discover_specs(
             all_catalog(),
             family=family,
+            intent=intent,
+            tradition=tradition,
             q=q,
             tool=tool,
             tools=tools,

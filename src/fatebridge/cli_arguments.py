@@ -386,6 +386,16 @@ def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
 
 def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--family", help="工具分类，可用逗号指定多个分类")
-    parser.add_argument("--query", "--q", dest="q", help="按工具名称、分类和描述搜索")
+    parser.add_argument(
+        "--intent",
+        help="按意图筛选（natal/timing/compatibility/event_divination/spatial/reference，可逗号分隔）",
+    )
+    parser.add_argument(
+        "--tradition",
+        help="按体系筛选（bazi/ziwei/western/vedic/guolao/sanshi/yijing/human_design/fengshui/sukuyo/psychometrics/reference，可逗号分隔）",
+    )
+    parser.add_argument(
+        "--query", "--q", dest="q", help="按工具名、体系、意图、视图与描述搜索"
+    )
     parser.add_argument("--tool", help="精确选择一个工具")
     parser.add_argument("--surface", choices=("rest", "mcp", "cli"))

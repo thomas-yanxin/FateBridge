@@ -1,5 +1,7 @@
 """Schema and compact capability descriptions derived from ToolSpec."""
 
+from __future__ import annotations
+
 from types import UnionType
 from typing import Annotated, Literal, get_args, get_origin
 
@@ -12,37 +14,94 @@ from fatebridge.application.examples import (
     suggested_fields,
 )
 from fatebridge.application.tool_spec import (
-    EvidenceViews,
     ServiceResult,
     ToolSpec,
 )
 from fatebridge.core.schema_cache import model_schema
 
-_BOILERPLATE_OPTIONAL_INPUTS = frozenset(
-    {
-        "name",
-        "birth_minute",
-        "birth_second",
-        "birth_place",
-        "birth_timezone",
-        "birth_longitude",
-        "birth_latitude",
-        "birth_utc_offset",
-        "birth_date",
-        "birth_time",
-        "use_true_solar_time",
-        "ephemeris_policy",
-        "analysis_minute",
-        "analysis_second",
-        "analysis_place",
-        "analysis_timezone",
-        "analysis_longitude",
-        "analysis_latitude",
-        "analysis_utc_offset",
-    }
+UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
+
+_SHARED_META_OUTPUT_FIELDS = frozenset(
+    {"person_info", "analysis_context", "calendar_context", "chart_profile"}
 )
 
-UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
+_ITEM_KEY_PRIORITY = (
+    "id",
+    "name",
+    "key",
+    "code",
+    "order",
+    "body",
+    "source",
+    "target",
+    "aspect",
+    "kind",
+    "scope",
+    "palace_name",
+    "start",
+    "end",
+    "at",
+    "peak_at",
+    "pillar",
+    "sign",
+    "degree_in_sign",
+    "house",
+    "retrograde",
+)
+_ITEM_KEY_RANK = frozenset(_ITEM_KEY_PRIORITY)
+
+# Map canonical request mixin/base class names in a model's MRO to compact profile tokens.
+# Covered field names are read directly from each live class's `model_fields` at runtime
+# so `application` never imports domain request modules.
+_MIXIN_PROFILE_BY_CLASS: dict[str, str] = {
+    "BirthClockBase": "birth_clock",
+    "AstroBirthBase": "birth_clock",
+    "AstroBirthRequest": "birth_clock",
+    "FateBridgeRequest": "birth_clock",
+    "NumerologyBirthRequest": "birth_clock",
+    "BaziClockRequest": "bazi_clock",
+    "AnalysisDateFields": "analysis_clock",
+    "OptionalAnalysisClockFields": "analysis_clock",
+    "RequiredAnalysisClockFields": "analysis_clock",
+    "TimeWindowMixin": "time_window",
+    "ReturnLocationMixin": "return_location",
+    "WesternChartSystemFields": "chart_system",
+    "_LocalChartSystemFields": "chart_system",
+    "LocalLocationFields": "location",
+    "TimeInput": "location",
+    "WesternEventClockFields": "location",
+}
+
+_CLOCK_COMPONENT_SUFFIXES: frozenset[str] = frozenset(
+    {
+        "year",
+        "month",
+        "day",
+        "hour",
+        "minute",
+        "second",
+        "timezone",
+        "utc_offset",
+        "longitude",
+        "latitude",
+        "place",
+    }
+)
+_BIRTH_EXTRAS: frozenset[str] = frozenset({"name", "gender", "use_true_solar_time"})
+_PAIR_EXTRAS: frozenset[str] = frozenset(
+    {"name", "gender", "use_true_solar_time", "zi_hour_policy", "date", "time", "zone"}
+)
+_CHART_SYSTEM_ANCHORS: frozenset[str] = frozenset({"house_system", "zodiac_type"})
+_PROFILE_ORDER: tuple[str, ...] = (
+    "birth_clock",
+    "pair_birth_clock",
+    "bazi_clock",
+    "analysis_clock",
+    "time_window",
+    "return_location",
+    "chart_system",
+    "location",
+)
 
 
 def resolve_spec(specs: list[ToolSpec], name: str) -> ToolSpec | None:
@@ -123,14 +182,11 @@ def _describe_contract(
         "summary": spec.summary,
         "operation_label_zh": spec.operation_label_zh,
         "family": spec.family,
-        "annotations": spec.execution_hints.as_annotations(),
+        "tradition": spec.tradition,
+        "intent": list(spec.intent),
         "full_result_required_fields": list(spec.required_output_fields),
-        "execution": {
-            "cpu_bound": spec.cpu_bound,
-        },
         "surfaces": _surfaces(spec),
         "input_schema": model_schema(spec.request_model),
-        "cli_request_file": spec.cli_request_file,
     }
     if include_output_fields:
         root_fields = list(spec.output_fields)
@@ -152,6 +208,8 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
     return {
         "tool": spec.name,
         "family": spec.family,
+        "tradition": spec.tradition,
+        "intent": list(spec.intent),
         "label": spec.operation_label_zh,
         "summary": spec.summary,
         "surfaces": _surfaces(spec),
@@ -206,29 +264,115 @@ def _brief_type_label(annotation: object) -> str:
     return "json"
 
 
-def _compact_input_signature(request_model: type[BaseModel]) -> dict[str, str]:
-    required: list[str] = []
-    key_optional: list[str] = []
-    for name, field_info in request_model.model_fields.items():
-        base = _unwrap_annotated(unwrap_optional(field_info.annotation))
-        if get_origin(base) is Literal:
-            args = get_args(base)
-            enum_text = "|".join(str(a) for a in args)
-            sig = f"{name}({enum_text})" if len(enum_text) <= 20 else f"{name}:enum"
-        else:
-            sig = f"{name}:{_brief_type_label(field_info.annotation)}"
-        if field_info.is_required():
-            required.append(sig)
-        elif name not in _BOILERPLATE_OPTIONAL_INPUTS:
-            key_optional.append(sig)
-    signature: dict[str, str] = {
+def _field_signature(name: str, annotation: object) -> str:
+    base = _unwrap_annotated(unwrap_optional(annotation))
+    if get_origin(base) is Literal:
+        args = get_args(base)
+        enum_text = "|".join(str(a) for a in args)
+        return f"{name}({enum_text})" if len(enum_text) <= 20 else f"{name}:enum"
+    return f"{name}:{_brief_type_label(annotation)}"
+
+
+def _prefixed_clock_fields(model_fields: set[str], prefix: str) -> set[str]:
+    return {
+        fname
+        for fname in model_fields
+        if fname.startswith(prefix)
+        and fname[len(prefix) :] in _CLOCK_COMPONENT_SUFFIXES
+    }
+
+
+def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
+    """Derive active shared input profiles and covered fields from request MRO & batch_policy."""
+    request_model = spec.request_model
+    model_fields = set(request_model.model_fields)
+
+    matched_profiles: set[str] = set()
+    covered_fields: set[str] = set()
+
+    for cls in reversed(request_model.__mro__):
+        profile_name = _MIXIN_PROFILE_BY_CLASS.get(cls.__name__)
+        if profile_name and issubclass(cls, BaseModel):
+            matched_profiles.add(profile_name)
+            covered_fields.update(set(cls.model_fields) & model_fields)
+
+    # Flat models that declare canonical clock/system fields directly on the leaf class
+    if {"birth_year", "birth_month", "birth_day"} <= model_fields:
+        matched_profiles.add("birth_clock")
+        covered_fields.update(_prefixed_clock_fields(model_fields, "birth_"))
+        covered_fields.update(_BIRTH_EXTRAS & model_fields)
+
+    if {"analysis_year", "analysis_month", "analysis_day"} <= model_fields:
+        matched_profiles.add("analysis_clock")
+        covered_fields.update(_prefixed_clock_fields(model_fields, "analysis_"))
+
+    if _CHART_SYSTEM_ANCHORS <= model_fields:
+        matched_profiles.add("chart_system")
+        covered_fields.update(_CHART_SYSTEM_ANCHORS)
+
+    if spec.batch_policy.subject_mode == "pair" and spec.batch_policy.pair_prefixes:
+        matched_profiles.add("pair_birth_clock")
+        for prefix in spec.batch_policy.pair_prefixes:
+            covered_fields.update(
+                _prefixed_clock_fields(model_fields, prefix + "birth_")
+            )
+            for fname in model_fields:
+                if fname.startswith(prefix) and fname[len(prefix) :] in _PAIR_EXTRAS:
+                    covered_fields.add(fname)
+
+    ordered_profiles = [p for p in _PROFILE_ORDER if p in matched_profiles]
+    return ordered_profiles, covered_fields
+
+
+def _leaf_first_field_names(request_model: type[BaseModel]) -> list[str]:
+    """Return model field names ordered from most-specific subclass to base mixins."""
+    ordered: list[str] = []
+    seen: set[str] = set()
+    valid = request_model.model_fields
+    for cls in request_model.__mro__:
+        for fname in getattr(cls, "__annotations__", ()):
+            if fname in valid and fname not in seen:
+                seen.add(fname)
+                ordered.append(fname)
+    for fname in valid:
+        if fname not in seen:
+            seen.add(fname)
+            ordered.append(fname)
+    return ordered
+
+
+def _compact_input_signature(spec: ToolSpec) -> dict[str, object]:
+    """Emit required fields, MRO-derived shared input_profiles, window badge, and ALL tool-own optionals."""
+    request_model = spec.request_model
+    profiles, profiled_fields = _resolve_input_profiles(spec)
+
+    required = [
+        _field_signature(name, field_info.annotation)
+        for name, field_info in request_model.model_fields.items()
+        if field_info.is_required()
+    ]
+    optional = [
+        _field_signature(name, request_model.model_fields[name].annotation)
+        for name in _leaf_first_field_names(request_model)
+        if not request_model.model_fields[name].is_required()
+        and name not in profiled_fields
+    ]
+
+    signature: dict[str, object] = {
         "required": ", ".join(required) if required else "none",
     }
-    if key_optional:
-        shown = ", ".join(key_optional[:6])
-        if len(key_optional) > 6:
-            shown = f"{shown} (+{len(key_optional) - 6})"
-        signature["key_optional"] = shown
+    if profiles:
+        signature["input_profiles"] = profiles
+
+    window_policy = getattr(request_model, "window_policy", None)
+    compact_badge = getattr(window_policy, "compact_badge", None)
+    if callable(compact_badge):
+        badge = compact_badge()
+        if isinstance(badge, str) and badge:
+            signature["window"] = badge
+
+    if optional:
+        signature["optional"] = ", ".join(optional)
     return signature
 
 
@@ -245,147 +389,234 @@ def _build_omit_tree(omit_patterns: tuple[str, ...]) -> dict[str, object]:
     return tree
 
 
-def _format_omit_children(
-    tree: dict[str, object], *, max_items: int = 4, max_leaf: int = 7
+def _visible_model_fields(
+    model: type[BaseModel],
+    omit_tree: dict[str, object] | None,
+) -> list[tuple[str, object]]:
+    visible: list[tuple[str, object]] = []
+    for fname, field_info in model.model_fields.items():
+        if fname == "run_metadata":
+            continue
+        if omit_tree and fname in omit_tree and not omit_tree[fname]:
+            continue
+        visible.append((fname, field_info.annotation))
+    return visible
+
+
+def _select_item_keys(
+    names: list[str], *, max_keys: int, prioritize_ids: bool
+) -> list[str]:
+    if len(names) <= max_keys:
+        return names
+    selected = list(names[:max_keys])
+    if not prioritize_ids:
+        return selected
+    for candidate in names[max_keys:]:
+        if candidate not in _ITEM_KEY_RANK:
+            continue
+        for idx in range(len(selected) - 1, -1, -1):
+            if selected[idx] not in _ITEM_KEY_RANK:
+                selected[idx] = candidate
+                break
+    return selected
+
+
+def _item_model_skeleton(
+    model: type[BaseModel],
+    omit_tree: dict[str, object] | None,
+    *,
+    max_keys: int = 8,
+    prioritize_ids: bool = True,
 ) -> str:
-    items: list[str] = []
-    entries = list(tree.items())
-    limit = len(entries) if len(entries) <= 1 else max_items
-    for key, sub in entries[:limit]:
-        if isinstance(sub, dict) and sub:
-            sub_entries = list(sub.items())
-            child_parts = [
-                f"{ck}.*" if isinstance(csub, dict) and csub else ck
-                for ck, csub in sub_entries[:max_leaf]
+    visible = [fname for fname, _ in _visible_model_fields(model, omit_tree)]
+    if not visible:
+        return "{}"
+    shown = _select_item_keys(visible, max_keys=max_keys, prioritize_ids=prioritize_ids)
+    extra = len(visible) - len(shown)
+    body = ", ".join(shown)
+    if extra > 0:
+        body = f"{body}, +{extra}"
+    return "{" + body + "}"
+
+
+def _nested_child_skeleton(
+    fname: str,
+    annotation: object,
+    sub_omit: dict[str, object] | None,
+) -> str:
+    unwrapped = _unwrap_annotated(unwrap_optional(annotation))
+    origin = get_origin(unwrapped)
+    if origin is list:
+        args = get_args(unwrapped)
+        inner = _unwrap_annotated(unwrap_optional(args[0])) if args else None
+        if isinstance(inner, type) and issubclass(inner, BaseModel):
+            star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
+            return (
+                f"{fname}: ["
+                f"{_item_model_skeleton(inner, star_omit if isinstance(star_omit, dict) else None, max_keys=8)}"
+                "]"
+            )
+    if origin is dict:
+        args = get_args(unwrapped)
+        val = _unwrap_annotated(unwrap_optional(args[1])) if len(args) == 2 else None
+        if isinstance(val, type) and issubclass(val, BaseModel):
+            star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
+            return (
+                f"{fname}: dict[str, "
+                f"{_item_model_skeleton(val, star_omit if isinstance(star_omit, dict) else None, max_keys=6)}"
+                "]"
+            )
+    if isinstance(unwrapped, type) and issubclass(unwrapped, BaseModel):
+        vis = [k for k, _ in _visible_model_fields(unwrapped, sub_omit)]
+        if 1 <= len(vis) <= 4:
+            return f"{fname}: {{{', '.join(vis)}}}"
+    return fname
+
+
+def _root_type_skeleton(
+    fname: str,
+    annotation: object,
+    sub_omit: dict[str, object] | None,
+) -> str | None:
+    """Derive a typed structural skeleton from one output_model field annotation.
+
+    Returns None when a BaseModel field has zero non-omitted core children (fully omitted by default).
+    """
+    unwrapped = _unwrap_annotated(annotation)
+    if get_origin(unwrapped) in UNION_ORIGINS:
+        non_none = [a for a in get_args(unwrapped) if a is not type(None)]
+        if len(non_none) == 1:
+            return _root_type_skeleton(fname, non_none[0], sub_omit)
+        labels = list(
+            dict.fromkeys(
+                lbl
+                for a in non_none
+                if (lbl := _root_type_skeleton(fname, a, sub_omit)) is not None
+            )
+        )
+        if not labels:
+            return "union"
+        return "|".join(labels) if len(labels) <= 3 else "union"
+
+    origin = get_origin(unwrapped)
+    if origin is Literal:
+        args = get_args(unwrapped)
+        joined = "|".join(str(a) for a in args)
+        return f"enum({joined})" if len(joined) <= 20 else "enum"
+    if origin is list:
+        args = get_args(unwrapped)
+        if args:
+            inner = _unwrap_annotated(unwrap_optional(args[0]))
+            if isinstance(inner, type) and issubclass(inner, BaseModel):
+                star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
+                return (
+                    "["
+                    + _item_model_skeleton(
+                        inner,
+                        star_omit if isinstance(star_omit, dict) else None,
+                        max_keys=10,
+                    )
+                    + "]"
+                )
+            inner_lbl = _brief_type_label(args[0])
+            if len(inner_lbl) <= 12:
+                return f"list[{inner_lbl}]"
+        return "list"
+    if origin is dict:
+        args = get_args(unwrapped)
+        if len(args) == 2:
+            val = _unwrap_annotated(unwrap_optional(args[1]))
+            if isinstance(val, type) and issubclass(val, BaseModel):
+                star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
+                return (
+                    "dict[str, "
+                    + _item_model_skeleton(
+                        val,
+                        star_omit if isinstance(star_omit, dict) else None,
+                        max_keys=6,
+                    )
+                    + "]"
+                )
+        return "dict"
+    if isinstance(unwrapped, type):
+        if issubclass(unwrapped, BaseModel):
+            if fname in _SHARED_META_OUTPUT_FIELDS:
+                return _item_model_skeleton(
+                    unwrapped, sub_omit, max_keys=4, prioritize_ids=False
+                )
+            vis = _visible_model_fields(unwrapped, sub_omit)
+            if not vis:
+                return None if sub_omit else "{}"
+            parts = [
+                _nested_child_skeleton(
+                    cfn,
+                    cann,
+                    (
+                        csub
+                        if isinstance(sub_omit, dict)
+                        and isinstance(csub := sub_omit.get(cfn), dict)
+                        else None
+                    ),
+                )
+                for cfn, cann in vis[:24]
             ]
-            if len(sub_entries) > max_leaf:
-                child_parts.append(f"+{len(sub_entries) - max_leaf}")
-            items.append(f"{key}.({', '.join(child_parts)})")
-        else:
-            items.append(key)
-    if len(entries) > limit:
-        items.append(f"+{len(entries) - limit}")
-    return ", ".join(items)
+            if len(vis) > 24:
+                parts.append(f"+{len(vis) - 24}")
+            return "{" + ", ".join(parts) + "}"
+        return unwrapped.__name__
+    return "json"
 
 
 def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
     omit_tree = _build_omit_tree(spec.default_omit)
     shape: dict[str, str] = {}
     if spec.output_model is not None:
-        field_types = {
-            fname: _brief_type_label(field_info.annotation)
-            for fname, field_info in spec.output_model.model_fields.items()
-            if fname != "run_metadata"
-        }
-    else:
-        names = list(spec.output_fields) or list(omit_tree.keys())
-        field_types = {fname: "any" for fname in names}
-
-    for fname, type_label in field_types.items():
-        if fname in omit_tree:
-            sub = omit_tree[fname]
-            if isinstance(sub, dict) and sub:
-                shape[fname] = f"{type_label}; omit: {_format_omit_children(sub)}"
-            else:
-                shape[f"{fname}*"] = f"{type_label} (omit)"
-        else:
-            shape[fname] = type_label
-
-    for fname, sub in omit_tree.items():
-        if fname not in field_types:
-            if isinstance(sub, dict) and sub:
-                shape[fname] = f"omit: {_format_omit_children(sub)}"
-            else:
+        for fname, field_info in spec.output_model.model_fields.items():
+            if fname == "run_metadata":
+                continue
+            if fname in omit_tree and not omit_tree[fname]:
                 shape[f"{fname}*"] = "omit"
+                continue
+            raw_sub = omit_tree.get(fname)
+            sub_omit = raw_sub if isinstance(raw_sub, dict) else None
+            skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
+            if skeleton is None:
+                shape[f"{fname}*"] = "omit"
+            else:
+                shape[fname] = skeleton
+    else:
+        for fname in list(spec.output_fields) or list(omit_tree):
+            if fname in omit_tree and not omit_tree[fname]:
+                shape[f"{fname}*"] = "omit"
+            else:
+                shape[fname] = "any"
     return shape
 
 
-def _collapse_view_fields(fields: list[str]) -> list[str]:
-    filtered = [
-        f for f in fields if not f.endswith(".ruleset") and ".ruleset." not in f
-    ] or fields
-    prefix_counts: dict[str, int] = {}
-    for path in filtered:
-        if "." in path:
-            prefix = path.rsplit(".", 1)[0]
-            prefix_counts[prefix] = prefix_counts.get(prefix, 0) + 1
-    collapsed: list[str] = []
-    seen_prefixes: set[str] = set()
-    for path in filtered:
-        if "." in path:
-            prefix = path.rsplit(".", 1)[0]
-            if prefix_counts.get(prefix, 0) >= 3:
-                if prefix not in seen_prefixes:
-                    seen_prefixes.add(prefix)
-                    collapsed.append(f"{prefix}.*")
-                continue
-        collapsed.append(path)
-    return collapsed
-
-
-def _restores_omit(view_fields: list[str], omit_patterns: tuple[str, ...]) -> bool:
-    for vf in view_fields:
-        for pat in omit_patterns:
-            if (
-                vf == pat
-                or pat.startswith(vf + ".")
-                or vf.startswith(pat + ".")
-                or (".*." in pat and pat.split(".*.", 1)[0] == vf.split(".")[0])
-            ):
-                return True
-    return False
-
-
-def _compact_evidence_views(
-    views: EvidenceViews | None, omit_patterns: tuple[str, ...]
-) -> dict[str, object] | None:
-    if not views:
+def _compact_evidence_views(spec: ToolSpec) -> dict[str, str] | None:
+    """List ALL declared omit_views concisely as {name: purpose} with zero truncation."""
+    if not spec.omit_views:
         return None
-    prioritized = [
-        name
-        for name, view in views.items()
-        if _restores_omit(view["fields"], omit_patterns)
-    ]
-    others = [name for name in views if name not in prioritized]
-    ordered = [*prioritized, *others]
-    compact: dict[str, object] = {}
-    for name in ordered[:3]:
-        view = views[name]
-        raw_purpose = (view.get("purpose") or "").strip()
-        first_clause = raw_purpose
-        for sep in ("。", "；", ";"):
-            if sep in first_clause:
-                first_clause = first_clause.split(sep, 1)[0]
-        first_clause = first_clause.strip()
-        if len(first_clause) > 22:
-            first_clause = first_clause[:21] + "…"
-        collapsed = _collapse_view_fields(view["fields"])
-        field_text = ", ".join(collapsed[:3])
-        if len(collapsed) > 3:
-            field_text = f"{field_text} (+{len(collapsed) - 3})"
-        entry: dict[str, str] = {}
-        if first_clause:
-            entry["purpose"] = first_clause
-        entry["fields"] = field_text
-        compact[name] = entry
-    if len(ordered) > 3:
-        compact["_more_views"] = ", ".join(ordered[3:])
-    return compact
+    return {
+        name: view.purpose.strip().rstrip("。")
+        for name, view in spec.omit_views.items()
+    }
 
 
 def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
-    """Minimal call contract: compact input signature, output_shape, and evidence_views."""
-    views = evidence_views(spec)
+    """Minimal call contract: MRO-grouped inputs, typed output_shape, and all omit_views."""
     record: ServiceResult = {
         "tool": spec.name,
         "family": spec.family,
+        "tradition": spec.tradition,
+        "intent": list(spec.intent),
         "summary": spec.summary,
-        "input": _compact_input_signature(spec.request_model),
+        "input": _compact_input_signature(spec),
         "output_shape": _compact_output_shape(spec),
     }
     if not spec.rest_path or not spec.expose_mcp:
         record["surfaces"] = _surfaces(spec)
-    compact_views = _compact_evidence_views(views, spec.default_omit)
+    compact_views = _compact_evidence_views(spec)
     if compact_views is not None:
         record["evidence_views"] = compact_views
     return record
