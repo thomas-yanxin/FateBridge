@@ -18,7 +18,6 @@ from fatebridge.application.examples import (
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.services.tool_catalog import CATALOG
-from fatebridge.utils.errors import ParameterError
 
 _CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
 
@@ -104,9 +103,9 @@ def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation
             "utf-8"
         )
     )
-    assert (
-        compact_bytes <= 10240
-    ), f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    assert compact_bytes <= 10240, (
+        f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    )
 
     chinese_keys = [
         p for p in _collect_dict_keys(full_out) if _CHINESE_RE.search(p.split(".")[-1])
@@ -261,9 +260,9 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
             "utf-8"
         )
     )
-    assert (
-        compact_bytes <= 18432
-    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+    assert compact_bytes <= 18432, (
+        f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+    )
 
     timeline = default_out["monthly_timeline"]
     assert len(timeline) == 12
@@ -297,23 +296,18 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
     assert len(hourly_out["hourly_timeline"]) == 13
     assert all("element_effects" not in item for item in hourly_out["hourly_timeline"])
 
-    too_large_req = hourly_spec.request_model(
-        **{
-            **base_hourly,
-            "window_start": "2026-04-06T00:00:00+08:00",
-            "window_end": "2026-04-10T00:00:00+08:00",
-        }
-    )
-    try:
-        too_large_res = execute_with_receipt(hourly_spec, too_large_req)
-    except ParameterError as exc:
-        assert "hourly_window_too_large" in json.dumps(exc.issues)
-    else:
-        assert too_large_res.get("error")
-        assert any(
-            issue.get("code") == "hourly_window_too_large"
-            for issue in too_large_res.get("issues", [])
+    with pytest.raises(ValidationError) as exc_too_large:
+        hourly_spec.request_model(
+            **{
+                **base_hourly,
+                "window_start": "2026-04-06T00:00:00+08:00",
+                "window_end": "2026-04-10T00:00:00+08:00",
+            }
         )
+    assert any(
+        err.get("type") == "time_window_too_wide"
+        for err in exc_too_large.value.errors()
+    )
 
     daily_spec = SPECS["bazi_daily_timing"]
     base_daily = example_input(daily_spec) or {}

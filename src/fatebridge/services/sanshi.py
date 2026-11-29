@@ -402,11 +402,9 @@ def calculate_jinkou_analysis(
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",
     month_general_mode: MonthGeneralMode = "solar_term",
-    guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
     birth_date: str | None = None,
     birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
-    del guiren_profile
     if di_fen is not None and di_fen not in BRANCH_TO_ZH:
         raise ValueError(f"di_fen 须为英文地支枚举 (zi..hai)，收到: {di_fen!r}")
     if natal_branch is not None and natal_branch not in BRANCH_TO_ZH:
@@ -466,7 +464,9 @@ def calculate_jinkou_analysis(
         natal_branch_source=(
             "explicit_natal_branch"
             if natal_branch_zh is not None
-            else "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else None
+            else "explicit_birth_year_ganzhi"
+            if birth_year_ganzhi is not None
+            else None
         ),
         is_diurnal_override=is_diurnal,
         diurnal_mode=diurnal_mode,

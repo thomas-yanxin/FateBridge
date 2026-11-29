@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
 from fatebridge.core.requests.birth import FateBridgeRequest
+from fatebridge.core.time_window import WindowPolicy
 from fatebridge.core.ziwei.tables import (
     BRIGHTNESS_SOURCE_DESCRIPTION,
     DEFAULT_ZIWEI_AGE_DIVIDE,
@@ -80,6 +81,11 @@ class ZiweiBirthRequest(ZiweiSharedOptions):
 class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
     """Request model for 紫微斗数 horoscope (运限) at an analysis date-time."""
 
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=10,
+        default_span_days=365,
+    )
+
     analysis_year: int | None = Field(
         default=None,
         description="分析公历年（可选）；省略全部分析时间分量时按本次as_of或执行开始时刻，部分省略时缺失的年/月/日取当前值，时/分默认0。",
@@ -124,17 +130,17 @@ class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
         min_length=1,
         description="Optional horoscope scope filter: subset of decadal, minor_limit, yearly, monthly, daily, hourly.",
     )
-    include_decadal_list: bool = Field(
-        default=False,
-        description="是否返回十二步大限速览列表（decadal_list）。",
+    include_decadal_list: bool | None = Field(
+        default=None,
+        description="是否返回十二步大限速览列表（decadal_list）；省略时无窗口默认 false，窗口跨度 > 60 个月自动开启。",
     )
-    include_yearly_list: bool = Field(
-        default=False,
-        description="是否返回当前大限十年流年速览列表（yearly_list）。",
+    include_yearly_list: bool | None = Field(
+        default=None,
+        description="是否返回流年速览列表（yearly_list）；省略时无窗口默认 false，传入 window_start/window_end 时自动开启。",
     )
-    include_monthly_list: bool = Field(
-        default=False,
-        description="是否返回目标年十二流月速览列表（monthly_list）。",
+    include_monthly_list: bool | None = Field(
+        default=None,
+        description="是否返回流月速览列表（monthly_list）；省略时无窗口默认 false，窗口跨度 <= 60 个月时自动开启。",
     )
 
 

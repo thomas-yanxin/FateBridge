@@ -199,6 +199,19 @@ class AstroGermanyRequest(AstroSpecialtyRequest):
         description="Maximum arc-dependent and arc-invariant mixed-pair relation groups returned per dial when analysis_datetime is set; null returns all groups within orb.",
     )
 
+    @model_validator(mode="after")
+    def _validate_germany_mode_options(self) -> "AstroGermanyRequest":
+        if (
+            self.analysis_datetime is None
+            and "max_mixed_pair_contacts" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "max_mixed_pair_contacts 仅在传入 analysis_datetime 时生效，未传 analysis_datetime 时不能显式指定",
+                {"path": "max_mixed_pair_contacts"},
+            )
+        return self
+
 
 class AstroNatalChartRequest(AstroChartRequest):
     """Natal astrology chart request with optional apparent-solar position layer."""
@@ -327,3 +340,16 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
         default="error",
         description="Fallback when quadrant houses fail at high latitudes: error (default), porphyry, or whole_sign.",
     )
+
+    @model_validator(mode="after")
+    def _validate_relative_mode_options(self) -> "AstroRelativeFlatRequest":
+        if (
+            self.relative_mode != "composite"
+            and "composite_house_method" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "composite_house_method 仅在 relative_mode='composite' 时生效，不能在其他合盘模式下静默忽略",
+                {"path": "composite_house_method"},
+            )
+        return self

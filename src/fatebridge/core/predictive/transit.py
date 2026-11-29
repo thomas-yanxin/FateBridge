@@ -341,7 +341,7 @@ def _build_transit_range_scan(
                         "from_sign": SIGNS[s0],
                         "to_sign": SIGNS[s1],
                         "at": _format_tt_utc(t_cross),
-                        "is_retrograde": spd_cross < 0.0,
+                        "retrograde": spd_cross < 0.0,
                     }
                 )
 
@@ -381,7 +381,7 @@ def _build_transit_range_scan(
                             "from_house": h0,
                             "to_house": h1,
                             "at": _format_tt_utc(t_cross),
-                            "is_retrograde": spd_cross < 0.0,
+                            "retrograde": spd_cross < 0.0,
                         }
                     )
 
@@ -431,7 +431,7 @@ def _build_transit_range_scan(
                                 "aspect": aspect_key,
                                 "orb": 0.0,
                                 "is_exact": True,
-                                "is_retrograde": spd_p < 0.0,
+                                "retrograde": spd_p < 0.0,
                                 "peak_at": _format_tt_utc(t_peak),
                             }
                             if entry_at is not None:
@@ -486,7 +486,7 @@ def _build_transit_range_scan(
                                     "aspect": aspect_key,
                                     "orb": round(orb_stat, 4),
                                     "is_exact": orb_stat <= 0.01,
-                                    "is_retrograde": spd1 < 0.0,
+                                    "retrograde": spd1 < 0.0,
                                     "peak_at": _format_tt_utc(t_stat),
                                 }
                                 if entry_at is not None:
@@ -588,7 +588,12 @@ def build_transit_analysis(
         high_latitude_fallback=high_latitude_fallback,
     )
     transit_reference = extract_named_points(subject, TRANSIT_POINT_NAMES)
-    source_longitudes = extract_named_longitudes(subject, TRANSIT_POINT_NAMES)
+    source_names: list[str] = (
+        [name for name in transit_bodies if name in TRANSIT_POINT_NAMES]
+        if transit_bodies is not None
+        else TRANSIT_POINT_NAMES
+    )
+    source_longitudes = extract_named_longitudes(subject, source_names)
     target_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
     hits = collect_aspect_hits(
         source_longitudes=source_longitudes,

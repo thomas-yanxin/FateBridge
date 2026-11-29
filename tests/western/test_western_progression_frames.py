@@ -80,7 +80,7 @@ def test_declinations_use_the_civil_instants_tt_instead_of_treating_utc_as_ut1(
 
 
 def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() -> None:
-    result = calculate_vedicprog(**BIRTH_INPUTS, zodiac_type="Tropic")
+    result = calculate_vedicprog(**BIRTH_INPUTS)
     assert "error" not in result, result
     assert (
         datetime.fromisoformat(result["sidereal_progressions"]["progressed_datetime"])

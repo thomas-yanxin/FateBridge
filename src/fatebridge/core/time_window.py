@@ -1,19 +1,136 @@
-"""Shared UTC-normalized time-window parsing and interval-overlap primitives."""
+"""Shared time-window policy SSoT, bound parsing, and interval-overlap primitives."""
 
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timezone
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, ClassVar, TypeVar
+
+from dateutil.tz import resolve_imaginary
+from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
+from fatebridge.utils.timezones import parse_timezone_name
 
 WindowValue = date | datetime | str
+_ItemT = TypeVar("_ItemT")
 
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_DATETIME_RE = re.compile(
     r"^\d{4}-\d{2}-\d{2}[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?"
     r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)?$"
 )
+_HAS_TZ_OFFSET_RE = re.compile(r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)$")
+
+
+def has_tz_offset(value: str) -> bool:
+    """Return True iff the ISO string carries an explicit UTC/offset suffix."""
+    return _HAS_TZ_OFFSET_RE.search(value.strip()) is not None
+
+
+@dataclass(frozen=True)
+class WindowPolicy:
+    """Single source of truth for per-tool time-window limits, defaults, and schema metadata."""
+
+    max_span_days: int | None = None
+    max_span_hours: int | None = None
+    max_span_months: int | None = None
+    max_span_years: int | None = None
+    max_items: int | None = None
+    default_span_days: int | None = None
+    default_span_hours: int | None = None
+    require_both_bounds: bool = False
+    min_year: int | None = None
+    max_year: int | None = None
+    exclusive_with: tuple[str, ...] = ()
+    reject_mixed_timezone: bool = False
+    unomit_paths: tuple[str, ...] = ()
+
+    def default_span_timedelta(self) -> timedelta | None:
+        """Return the single-bound default span as a timedelta, if configured."""
+        if self.default_span_hours is not None:
+            return timedelta(hours=self.default_span_hours)
+        if self.default_span_days is not None:
+            return timedelta(days=self.default_span_days)
+        return None
+
+    def compact_badge(self) -> str | None:
+        """Return a short badge (e.g. '<=24m', '<=366d', '<=72h', '<=10y') for discovery."""
+        if self.max_span_hours is not None:
+            return f"<={self.max_span_hours}h"
+        if self.max_span_days is not None:
+            return f"<={self.max_span_days}d"
+        if self.max_span_months is not None:
+            return f"<={self.max_span_months}m"
+        if self.max_span_years is not None:
+            return f"<={self.max_span_years}y"
+        if self.max_items is not None:
+            return f"<={self.max_items} items"
+        return None
+
+    def to_schema_dict(self) -> dict[str, Any]:
+        """Serialize active policy constraints for JSON Schema `x-window-policy`."""
+        data: dict[str, Any] = {}
+        if self.max_span_hours is not None:
+            data["max_span_hours"] = self.max_span_hours
+        if self.max_span_days is not None:
+            data["max_span_days"] = self.max_span_days
+        if self.max_span_months is not None:
+            data["max_span_months"] = self.max_span_months
+        if self.max_span_years is not None:
+            data["max_span_years"] = self.max_span_years
+        if self.max_items is not None:
+            data["max_items"] = self.max_items
+        if self.default_span_hours is not None:
+            data["default_span_hours"] = self.default_span_hours
+        if self.default_span_days is not None:
+            data["default_span_days"] = self.default_span_days
+        if self.require_both_bounds:
+            data["require_both_bounds"] = True
+        if self.min_year is not None:
+            data["min_year"] = self.min_year
+        if self.max_year is not None:
+            data["max_year"] = self.max_year
+        if self.exclusive_with:
+            data["exclusive_with"] = list(self.exclusive_with)
+        if self.reject_mixed_timezone:
+            data["reject_mixed_timezone"] = True
+        return data
+
+    def describe(self) -> str:
+        """Build a concise human/agent constraint clause for schema descriptions."""
+        clauses: list[str] = []
+        if self.max_span_hours is not None:
+            clauses.append(f"Max span: {self.max_span_hours} hours")
+        elif self.max_span_days is not None:
+            clauses.append(f"Max span: {self.max_span_days} days")
+        elif self.max_span_months is not None:
+            clauses.append(f"Max span: {self.max_span_months} months")
+        elif self.max_span_years is not None:
+            clauses.append(f"Max span: {self.max_span_years} years")
+        if self.max_items is not None:
+            clauses.append(f"max items: {self.max_items}")
+        if self.require_both_bounds:
+            clauses.append("requires both window_start and window_end")
+        elif self.default_span_hours is not None:
+            clauses.append(
+                f"default single-bound span: {self.default_span_hours} hours"
+            )
+        elif self.default_span_days is not None:
+            clauses.append(f"default single-bound span: {self.default_span_days} days")
+        if self.min_year is not None or self.max_year is not None:
+            lo = str(self.min_year) if self.min_year is not None else "*"
+            hi = str(self.max_year) if self.max_year is not None else "*"
+            clauses.append(f"supported years: {lo}..{hi}")
+        if self.exclusive_with:
+            names = ", ".join(self.exclusive_with)
+            clauses.append(f"mutually exclusive with {names}")
+        if not clauses:
+            return ""
+        return "; ".join(clauses) + "."
 
 
 def parse_window_bound(value: WindowValue, *, is_end: bool = False) -> datetime:
@@ -78,6 +195,128 @@ def parse_window_bound(value: WindowValue, *, is_end: bool = False) -> datetime:
     raise TypeError("时间窗口边界须为 date、datetime 或 ISO 字符串")
 
 
+def parse_local_window_bound(
+    value: str, timezone_name: str, *, is_end: bool
+) -> datetime:
+    """Parse an ISO date/datetime string into a timezone-aware local datetime."""
+    from fatebridge.core.almanac import localize_datetime
+
+    text = value.strip()
+    zone = parse_timezone_name(timezone_name)
+    if _ISO_DATE_RE.fullmatch(text):
+        d = parse_strict_date_text(text)
+        wall = (
+            datetime(d.year, d.month, d.day, 23, 59, 59, 999999)
+            if is_end
+            else datetime(d.year, d.month, d.day, 0, 0, 0, 0)
+        )
+        resolved = resolve_imaginary(localize_datetime(wall, timezone_name))
+        assert isinstance(resolved, datetime)
+        return resolved
+    iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+    parsed = parse_iso_datetime(iso_text)
+    if has_tz_offset(text) and parsed.tzinfo is not None:
+        return parsed.astimezone(zone)
+    resolved = resolve_imaginary(
+        localize_datetime(parsed.replace(tzinfo=None), timezone_name)
+    )
+    assert isinstance(resolved, datetime)
+    return resolved
+
+
+@dataclass(frozen=True)
+class TimeWindow:
+    """Resolved inclusive time window with both UTC and local representations."""
+
+    start_utc: datetime
+    end_utc: datetime
+    start_local: datetime
+    end_local: datetime
+    timezone_name: str
+
+    @classmethod
+    def from_bounds(
+        cls,
+        window_start: str | None,
+        window_end: str | None,
+        *,
+        policy: WindowPolicy | None = None,
+        tz_name: str | None = None,
+        default_span: timedelta | None = None,
+    ) -> TimeWindow:
+        """Resolve optional inclusive bounds into a concrete UTC + local TimeWindow."""
+        if window_start is None and window_end is None:
+            raise ValueError("至少需要提供 window_start 或 window_end 之一")
+        resolved_tz = tz_name or "UTC"
+        zone = parse_timezone_name(resolved_tz)
+        effective_span = default_span or (
+            policy.default_span_timedelta() if policy is not None else None
+        )
+        if effective_span is None:
+            effective_span = timedelta(days=365)
+
+        def _parse(val: str, *, is_end: bool) -> datetime:
+            if tz_name is None:
+                return parse_window_bound(val, is_end=is_end)
+            return parse_local_window_bound(val, resolved_tz, is_end=is_end)
+
+        if window_start is not None and window_end is not None:
+            start_local = _parse(window_start, is_end=False)
+            end_local = _parse(window_end, is_end=True)
+        elif window_start is not None:
+            start_local = _parse(window_start, is_end=False)
+            end_local = (
+                start_local.astimezone(timezone.utc) + effective_span
+            ).astimezone(zone)
+        else:
+            assert window_end is not None
+            end_local = _parse(window_end, is_end=True)
+            start_local = (
+                end_local.astimezone(timezone.utc) - effective_span
+            ).astimezone(zone)
+
+        start_utc = start_local.astimezone(timezone.utc)
+        end_utc = end_local.astimezone(timezone.utc)
+        if start_utc > end_utc:
+            raise ValueError("window_start 不能晚于 window_end")
+        return cls(
+            start_utc=start_utc,
+            end_utc=end_utc,
+            start_local=start_local,
+            end_local=end_local,
+            timezone_name=resolved_tz,
+        )
+
+    def overlaps(self, start: WindowValue | None, end: WindowValue | None) -> bool:
+        """Return True iff [start, end] overlaps this inclusive window."""
+        return overlaps_window(start, end, self.start_utc, self.end_utc)
+
+
+def resolve_local_window_bounds(
+    window_start: str | None,
+    window_end: str | None,
+    timezone_name: str,
+    *,
+    default_span: timedelta,
+) -> tuple[datetime, datetime]:
+    """Resolve optional ISO window_start/window_end in local timezone."""
+    from fatebridge.utils.errors import ParameterError
+
+    try:
+        win = TimeWindow.from_bounds(
+            window_start,
+            window_end,
+            tz_name=timezone_name,
+            default_span=default_span,
+        )
+    except ValueError as exc:
+        raise ParameterError(
+            str(exc),
+            [{"path": "window_end", "code": "invalid_time_window"}],
+        ) from None
+    return win.start_local, win.end_local
+
+
 def overlaps_window(
     start: WindowValue | None,
     end: WindowValue | None,
@@ -102,3 +341,223 @@ def overlaps_window(
     if we is not None and s is not None and s > we:
         return False
     return True
+
+
+def filter_intervals(
+    items: Iterable[_ItemT],
+    window: TimeWindow | tuple[WindowValue | None, WindowValue | None],
+    *,
+    start_key: str | Callable[[_ItemT], WindowValue | None] = "start",
+    end_key: str | Callable[[_ItemT], WindowValue | None] = "end",
+) -> list[_ItemT]:
+    """Filter interval items whose [start, end] overlaps the given TimeWindow or bounds."""
+    if isinstance(window, TimeWindow):
+        ws: WindowValue | None = window.start_utc
+        we: WindowValue | None = window.end_utc
+    else:
+        ws, we = window
+    if ws is None and we is None:
+        return list(items)
+
+    def _extract(
+        item: _ItemT, accessor: str | Callable[[_ItemT], WindowValue | None]
+    ) -> WindowValue | None:
+        if callable(accessor):
+            return accessor(item)
+        if isinstance(item, Mapping):
+            val = item.get(accessor)
+            return val if isinstance(val, (date, datetime, str)) else None
+        val = getattr(item, accessor, None)
+        return val if isinstance(val, (date, datetime, str)) else None
+
+    return [
+        item
+        for item in items
+        if overlaps_window(_extract(item, start_key), _extract(item, end_key), ws, we)
+    ]
+
+
+class TimeWindowMixin(BaseModel):
+    """Shared optional inclusive time-window filter fields backed by SSoT WindowPolicy."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy()
+
+    window_start: str | None = Field(
+        default=None,
+        description=(
+            "Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime)."
+        ),
+    )
+    window_end: str | None = Field(
+        default=None,
+        description=(
+            "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime)."
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _validate_window_timezone_symmetry(cls, data: object) -> object:
+        if not cls.window_policy.reject_mixed_timezone or not isinstance(data, Mapping):
+            return data
+        ws = data.get("window_start")
+        we = data.get("window_end")
+        if not (isinstance(ws, str) and isinstance(we, str)):
+            return data
+        ws_text = ws.strip()
+        we_text = we.strip()
+        if not ws_text or not we_text:
+            return data
+        try:
+            parse_window_bound(ws_text)
+            parse_window_bound(we_text)
+        except ValueError:
+            return data
+        if has_tz_offset(ws_text) != has_tz_offset(we_text):
+            raise PydanticCustomError(
+                "mixed_time_window_timezone",
+                "window_start 与 window_end 不能混用含时区偏移与无时区/纯日期边界；请同时省略时区或同时显式指定时区偏移",
+                {"path": "window_end"},
+            )
+        return data
+
+    @field_validator("window_start", "window_end", mode="before")
+    @classmethod
+    def _validate_window_bound_syntax(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        if not isinstance(value, str):
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间字符串",
+            )
+        text = value.strip()
+        if not text:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                "时间窗口边界不能为空字符串；不需要过滤请省略或传 null",
+            )
+        try:
+            parse_window_bound(text)
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_time_window_bound",
+                str(exc),
+            ) from None
+        return text
+
+    @model_validator(mode="after")
+    def _validate_window_policy(self) -> TimeWindowMixin:
+        policy = self.window_policy
+        has_start = self.window_start is not None
+        has_end = self.window_end is not None
+        if not (has_start or has_end):
+            return self
+
+        for conflict_field in policy.exclusive_with:
+            if getattr(self, conflict_field, None) is not None:
+                raise PydanticCustomError(
+                    "conflicting_scan_controls",
+                    f"{conflict_field} 与 window_start/window_end 互斥，请仅指定其一",
+                    {"path": conflict_field},
+                )
+
+        if policy.require_both_bounds and has_start != has_end:
+            missing_bound = "window_end" if has_start else "window_start"
+            raise PydanticCustomError(
+                "incomplete_time_window",
+                "范围扫描须同时提供 window_start 和 window_end",
+                {"path": missing_bound},
+            )
+
+        ws = (
+            parse_window_bound(self.window_start, is_end=False)
+            if self.window_start is not None
+            else None
+        )
+        we = (
+            parse_window_bound(self.window_end, is_end=True)
+            if self.window_end is not None
+            else None
+        )
+
+        if ws is not None and we is not None and ws > we:
+            raise PydanticCustomError(
+                "invalid_time_window",
+                "window_start 不能晚于 window_end",
+                {"path": "window_end"},
+            )
+
+        if policy.min_year is not None and we is not None and we.year < policy.min_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最小 {policy.min_year} 年）",
+                {"path": "window_end"},
+            )
+        if policy.max_year is not None and ws is not None and ws.year > policy.max_year:
+            raise PydanticCustomError(
+                "time_window_out_of_range",
+                f"时间窗口年份超出支持范围（最大 {policy.max_year} 年）",
+                {"path": "window_start"},
+            )
+
+        if ws is not None and we is not None:
+            span_seconds = (we - ws).total_seconds()
+            if (
+                policy.max_span_hours is not None
+                and span_seconds > policy.max_span_hours * 3600
+            ):
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"时间窗口跨度不能超过 {policy.max_span_hours} 小时",
+                    {"path": "window_end", "max_span_hours": policy.max_span_hours},
+                )
+            if (
+                policy.max_span_days is not None
+                and span_seconds > policy.max_span_days * 86400
+            ):
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"时间窗口跨度不能超过 {policy.max_span_days} 天",
+                    {"path": "window_end", "max_span_days": policy.max_span_days},
+                )
+            if policy.max_span_months is not None:
+                span_months = (we.year - ws.year) * 12 + (we.month - ws.month) + 1
+                if span_months > policy.max_span_months:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                        {
+                            "path": "window_end",
+                            "max_span_months": policy.max_span_months,
+                        },
+                    )
+            if (
+                policy.max_span_years is not None
+                and span_seconds > policy.max_span_years * 366 * 86400
+            ):
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"时间窗口跨度不能超过 {policy.max_span_years} 年",
+                    {"path": "window_end", "max_span_years": policy.max_span_years},
+                )
+        return self
+
+    @classmethod
+    def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
+        schema = super().model_json_schema(*args, **kwargs)
+        policy = cls.window_policy
+        policy_dict = policy.to_schema_dict()
+        if policy_dict:
+            schema["x-window-policy"] = policy_dict
+        clause = policy.describe()
+        props = schema.get("properties")
+        if clause and isinstance(props, dict):
+            we_prop = props.get("window_end")
+            if isinstance(we_prop, dict):
+                base_desc = str(we_prop.get("description") or "").strip()
+                if clause not in base_desc:
+                    we_prop["description"] = (
+                        f"{base_desc} {clause}".strip() if base_desc else clause
+                    )
+        return schema

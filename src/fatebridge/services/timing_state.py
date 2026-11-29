@@ -2,11 +2,8 @@
 
 from __future__ import annotations
 
-import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any, TypedDict
-
-from dateutil.tz import resolve_imaginary
 
 from fatebridge.analysis.timing_effects import (
     ElementShareChange,
@@ -20,68 +17,64 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
+from fatebridge.core.time_window import resolve_local_window_bounds
 from fatebridge.services.birth_context import BirthComputationContext
-from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
+from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
 from fatebridge.utils.data import SEXAGENARY_INDEX
-from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.formatting import format_birth_datetime_display
 
-_ISO_DATE_ONLY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_HAS_TZ_OFFSET_RE = re.compile(r"(?:[Zz]|[+-]\d{2}:\d{2}(?::\d{2})?)$")
+__all__ = [
+    "SerializedTimingElementEffects",
+    "build_bazi_person_info",
+    "build_current_timing_state",
+    "calculate_analysis_age",
+    "derive_current_dayun_liunian_context",
+    "enrich_jieqi_timeline",
+    "format_dayun_section",
+    "resolve_local_window_bounds",
+    "serialize_element_effects",
+]
 
 
-def _parse_local_window_bound(
-    value: str, timezone_name: str, *, is_end: bool
-) -> datetime:
-    text = value.strip()
-    zone = parse_timezone_name(timezone_name)
-    if _ISO_DATE_ONLY_RE.fullmatch(text):
-        d = parse_strict_date_text(text)
-        wall = (
-            datetime(d.year, d.month, d.day, 23, 59, 59, 999999)
-            if is_end
-            else datetime(d.year, d.month, d.day, 0, 0, 0, 0)
-        )
-        resolved = resolve_imaginary(localize_datetime(wall, timezone_name))
-        assert isinstance(resolved, datetime)
-        return resolved
-    iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
-    parsed = parse_iso_datetime(iso_text)
-    if _HAS_TZ_OFFSET_RE.search(text) and parsed.tzinfo is not None:
-        return parsed.astimezone(zone)
-    resolved = resolve_imaginary(
-        localize_datetime(parsed.replace(tzinfo=None), timezone_name)
+def build_bazi_person_info(birth_context: BirthComputationContext) -> dict[str, Any]:
+    """Build the canonical person_info payload shared by all BaZi and timing services."""
+    person = birth_context.person
+    normalized = birth_context.normalized_birth_time
+    birth_datetime = normalized.input_datetime
+    corrected = normalized.corrected_datetime
+    include_minutes = (
+        person.birth_minute != 0 or normalized.applied or corrected.minute != 0
     )
-    assert isinstance(resolved, datetime)
-    return resolved
-
-
-def resolve_local_window_bounds(
-    window_start: str | None,
-    window_end: str | None,
-    timezone_name: str,
-    *,
-    default_span: timedelta,
-) -> tuple[datetime, datetime]:
-    """Resolve optional ISO window_start/window_end in local timezone."""
-    zone = parse_timezone_name(timezone_name)
-    if window_start is not None and window_end is not None:
-        start_dt = _parse_local_window_bound(window_start, timezone_name, is_end=False)
-        end_dt = _parse_local_window_bound(window_end, timezone_name, is_end=True)
-    elif window_start is not None:
-        start_dt = _parse_local_window_bound(window_start, timezone_name, is_end=False)
-        end_dt = (start_dt.astimezone(timezone.utc) + default_span).astimezone(zone)
-    else:
-        assert window_end is not None
-        end_dt = _parse_local_window_bound(window_end, timezone_name, is_end=True)
-        start_dt = (end_dt.astimezone(timezone.utc) - default_span).astimezone(zone)
-
-    if start_dt.astimezone(timezone.utc) > end_dt.astimezone(timezone.utc):
-        raise ParameterError(
-            "window_start 不能晚于 window_end",
-            [{"path": "window_end", "code": "invalid_time_window"}],
+    unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    birth_display = (
+        f"{birth_datetime.year:04d}年{birth_datetime.month:02d}月{birth_datetime.day:02d}日 (时辰未知)"
+        if unknown_hour
+        else format_birth_datetime_display(
+            birth_datetime,
+            include_minutes=include_minutes,
+            include_seconds=person.birth_second is not None,
         )
-    return start_dt, end_dt
+    )
+    normalized_display = (
+        None
+        if unknown_hour
+        else format_birth_datetime_display(
+            corrected,
+            include_minutes=True,
+            include_seconds=person.birth_second is not None,
+        )
+    )
+    return {
+        "name": person.name or "未提供",
+        "birth_datetime": birth_display,
+        "normalized_birth_datetime": normalized_display,
+        "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
+        "birth_place": person.birth_place or "未提供",
+        "birth_timezone": normalized.timezone,
+        "birth_longitude": normalized.longitude,
+        "zi_hour_policy": birth_context.zi_hour_policy,
+        "time_adjustment": normalized.as_dict(),
+    }
 
 
 def calculate_analysis_age(
@@ -389,33 +382,6 @@ def build_current_timing_state(
             combined_timing_pillars,
         )
     return state
-
-
-def enrich_liuyue_timeline(
-    birth_context: BirthComputationContext,
-    *,
-    target_year: int,
-) -> list[dict[str, Any]]:
-    timezone_name = birth_context.normalized_birth_time.timezone
-    liuyue_timeline = TimingAnalysis.calculate_liuyue_timeline(
-        target_year, timezone_name=timezone_name
-    )
-    for item in liuyue_timeline:
-        if "analysis_anchor" not in item:
-            continue
-        anchor = datetime.strptime(item["analysis_anchor"], "%Y-%m-%d %H:%M:%S")
-        liuyue_effect = TimingEffectsAnalysis.analyze_liuyue_effects(
-            birth_context.birth_pillars,
-            anchor.year,
-            anchor.month,
-            target_day=anchor.day,
-            timezone_name=timezone_name,
-            target_date=anchor,
-            liuyue_info=item["liuyue"],
-            original_element_counts=birth_context.original_element_counts,
-        )
-        item["overall_effect"] = liuyue_effect["element_effects"]["overall_effect"]
-    return liuyue_timeline
 
 
 def enrich_jieqi_timeline(

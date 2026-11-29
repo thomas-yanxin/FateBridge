@@ -316,7 +316,7 @@ def calculate_relative_chart_analysis(
     zodiac_type: str = "Tropic",
     relationship_focus: Any = None,
     davison_variant: str = "uncorrected",
-    composite_house_method: str = "midpoint",
+    composite_house_method: str = "cusp_midpoints",
     high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     """

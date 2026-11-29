@@ -111,6 +111,12 @@ class IpipBigFiveRequest(FateBridgeBaseRequest):
                     "action=list_items 时不应提供 responses 或 ratings",
                     {"path": "responses" if self.responses is not None else "ratings"},
                 )
+            if "include_item_breakdown" in self.model_fields_set:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "action=list_items 时不支持 include_item_breakdown 参数",
+                    {"path": "include_item_breakdown"},
+                )
             return self
         if self.domain is not None:
             raise PydanticCustomError(

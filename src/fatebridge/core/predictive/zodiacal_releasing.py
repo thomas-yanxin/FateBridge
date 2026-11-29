@@ -263,22 +263,6 @@ def peak_signs_from_fortune(fortune_sign: str) -> list[dict[str, str]]:
     ]
 
 
-def _compact_window_period(cleaned_period: dict[str, Any]) -> dict[str, Any]:
-    return {
-        "sign": cleaned_period["sign"],
-        "ruler": cleaned_period["ruler"],
-        "level": cleaned_period["level"],
-        "parent_sign": cleaned_period["parent_sign"],
-        "start": cleaned_period["start"],
-        "end": cleaned_period["end"],
-        "is_loosening_of_bond": cleaned_period["is_loosening_of_bond"],
-        "is_post_loosening_of_bond": cleaned_period["is_post_loosening_of_bond"],
-        "is_culmination": cleaned_period["is_culmination"],
-        "is_active": cleaned_period["is_active"],
-        "is_peak_period": cleaned_period["is_peak_period"],
-    }
-
-
 def _filter_periods_to_window(
     periods: list[dict[str, Any]],
     window_start: str | None,
@@ -600,15 +584,6 @@ def build_zodiacal_releasing_for_lot(
         else []
     )
 
-    if is_windowed:
-        target_cleaned = {
-            1: cleaned_l1,
-            2: cleaned_l2,
-            3: cleaned_l3,
-            4: cleaned_l4,
-        }[effective_max_level]
-        track["window_periods"] = [_compact_window_period(p) for p in target_cleaned]
-
     if include_full_timelines:
         track["level_1_timeline"] = cleaned_l1
         if effective_max_level >= 2:
@@ -664,8 +639,6 @@ def _unresolved_releasing_track(
         track["current_level_3"] = None
     if effective_max_level >= 4:
         track["current_level_4"] = None
-    if is_windowed:
-        track["window_periods"] = []
     if include_full_timelines:
         track["level_1_timeline"] = []
         if effective_max_level >= 2:

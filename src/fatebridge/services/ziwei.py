@@ -9,7 +9,8 @@ from typing import Any
 
 from fatebridge.core.almanac import GAN
 from fatebridge.core.execution_context import current_datetime
-from fatebridge.core.time_window import parse_window_bound
+from fatebridge.core.requests.ziwei import ZiweiHoroscopeRequest
+from fatebridge.core.time_window import TimeWindow, parse_window_bound
 from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
@@ -110,6 +111,32 @@ def _resolve_ziwei_analysis_clock(
     }
     provided = [name for name in fields if supplied[name] is not None]
     if not provided:
+        if window_start is not None or window_end is not None:
+            win = TimeWindow.from_bounds(
+                window_start,
+                window_end,
+                policy=ZiweiHoroscopeRequest.window_policy,
+                tz_name=analysis_timezone,
+            )
+            anchor_dt = win.start_local
+            return (
+                anchor_dt.year,
+                anchor_dt.month,
+                anchor_dt.day,
+                anchor_dt.hour,
+                anchor_dt.minute,
+            ), {
+                "basis": "window_anchor_start",
+                "provided_fields": [],
+                "defaulted_from_clock": [],
+                "fixed_defaults": {
+                    "analysis_year": anchor_dt.year,
+                    "analysis_month": anchor_dt.month,
+                    "analysis_day": anchor_dt.day,
+                    "analysis_hour": anchor_dt.hour,
+                    "analysis_minute": anchor_dt.minute,
+                },
+            }
         zone = parse_timezone_name(analysis_timezone)
         now = current_datetime(zone, analysis_timezone)
         return (now.year, now.month, now.day, now.hour, now.minute), {
@@ -263,25 +290,62 @@ def calculate_ziwei_horoscope(
     scopes: Sequence[ZiweiScopeName] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
-    include_decadal_list: bool = False,
-    include_yearly_list: bool = False,
-    include_monthly_list: bool = False,
+    include_decadal_list: bool | None = None,
+    include_yearly_list: bool | None = None,
+    include_monthly_list: bool | None = None,
 ) -> dict[str, Any]:
+    is_windowed = window_start is not None or window_end is not None
+    eff_window_start = window_start
+    eff_window_end = window_end
+    if is_windowed:
+        win = TimeWindow.from_bounds(
+            window_start,
+            window_end,
+            policy=ZiweiHoroscopeRequest.window_policy,
+            tz_name=analysis_timezone,
+        )
+        eff_window_start = window_start or win.start_local.isoformat()
+        eff_window_end = window_end or win.end_local.isoformat()
+        span_months = (
+            (win.end_local.year - win.start_local.year) * 12
+            + (win.end_local.month - win.start_local.month)
+            + 1
+        )
+        if span_months <= 60:
+            eff_decadal = (
+                False if include_decadal_list is None else include_decadal_list
+            )
+            eff_yearly = True if include_yearly_list is None else include_yearly_list
+            eff_monthly = True if include_monthly_list is None else include_monthly_list
+        else:
+            eff_decadal = True if include_decadal_list is None else include_decadal_list
+            eff_yearly = True if include_yearly_list is None else include_yearly_list
+            eff_monthly = (
+                False if include_monthly_list is None else include_monthly_list
+            )
+    else:
+        eff_decadal = bool(include_decadal_list)
+        eff_yearly = bool(include_yearly_list)
+        eff_monthly = bool(include_monthly_list)
+
     (
-        resolved_year,
-        resolved_month,
-        resolved_day,
-        resolved_hour,
-        resolved_minute,
-    ), clock_meta = _resolve_ziwei_analysis_clock(
+        (
+            resolved_year,
+            resolved_month,
+            resolved_day,
+            resolved_hour,
+            resolved_minute,
+        ),
+        clock_meta,
+    ) = _resolve_ziwei_analysis_clock(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
         analysis_timezone=analysis_timezone,
-        window_start=window_start,
-        window_end=window_end,
+        window_start=eff_window_start,
+        window_end=eff_window_end,
     )
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     chart = build_ziwei_chart(
@@ -316,11 +380,11 @@ def calculate_ziwei_horoscope(
         horoscope_divide=horoscope_divide,
         age_divide=age_divide,
         scopes=scopes,
-        window_start=window_start,
-        window_end=window_end,
-        include_decadal_list=include_decadal_list,
-        include_yearly_list=include_yearly_list,
-        include_monthly_list=include_monthly_list,
+        window_start=eff_window_start,
+        window_end=eff_window_end,
+        include_decadal_list=eff_decadal,
+        include_yearly_list=eff_yearly,
+        include_monthly_list=eff_monthly,
     )
     return {
         "analysis_type": "紫微斗数运限",

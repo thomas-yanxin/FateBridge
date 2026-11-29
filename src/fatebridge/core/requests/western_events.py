@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 from pydantic_core import PydanticCustomError
@@ -17,6 +17,7 @@ from fatebridge.core.requests.base import (
     apply_place_location,
 )
 from fatebridge.core.requests.western_lifespan import AstroLifespanRequest
+from fatebridge.core.time_window import WindowPolicy
 from fatebridge.utils.house_systems import TWELVE_HOUSE_SYSTEM_NOTE
 
 
@@ -71,6 +72,12 @@ class AstroExtraReturnsRequest(
     TimeWindowMixin, AnalysisDateFields, AstroLifespanRequest
 ):
     """Request model for the 多重回归 (Saturn/Jupiter/node returns) tool."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=30,
+        max_items=10,
+        default_span_days=3653,
+    )
 
 
 class LillyRadicalityContext(BaseModel):
@@ -335,5 +342,14 @@ class AstroElectionRequest(WesternEventClockFields):
                 "conflicting_solar_clock_timezone",
                 "Solar candidate clock must omit timezone_name",
                 {"path": "timezone_name"},
+            )
+        if (
+            self.search_window_hours == 0
+            and "max_candidate_windows" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "max_candidate_windows 仅在 search_window_hours > 0 时生效，请先设置 search_window_hours 或省略该参数",
+                {"path": "max_candidate_windows"},
             )
         return self

@@ -12,7 +12,8 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import ChangshengSchool, DutyProfile, ZiHourPolicy
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.requests.timing import DayunAnalysisRequest
+from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services.birth_context import (
     build_birth_computation_context,
     build_unknown_hour_coverage,
@@ -29,19 +30,19 @@ from fatebridge.services.timing_periods import (
     calculate_liuyue_analysis,
 )
 from fatebridge.services.timing_state import (
+    build_bazi_person_info,
     build_current_timing_state,
     calculate_analysis_age,
     enrich_jieqi_timeline,
-    enrich_liuyue_timeline,
     format_dayun_section,
     resolve_local_window_bounds,
     serialize_element_effects,
 )
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
-from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, PersonInfo, normalize_gender
+from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import get_shishen
-from fatebridge.utils.errors import ParameterError, calculation_guard
-from fatebridge.utils.formatting import create_pillar_dict, format_clock_datetime
+from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.formatting import create_pillar_dict
 
 __all__ = [
     "calculate_comprehensive_timing",
@@ -69,9 +70,18 @@ def calculate_comprehensive_timing(
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
-    include_timelines: bool = False,
 ) -> dict[str, Any]:
     """综合时运分析：大运（或起运前小运+童限）、流年、流月、流日、流时及完整干支交互。"""
+    date_parts = (
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        analysis_hour,
+        analysis_minute,
+    )
+    if analysis_age is not None and any(part is not None for part in date_parts):
+        raise ValueError("analysis_age年龄参考不能与analysis_*分析日期同时使用")
+
     birth_context = build_birth_computation_context(
         person,
         zi_hour_policy=zi_hour_policy,
@@ -80,7 +90,6 @@ def calculate_comprehensive_timing(
     )
     normalized_birth_time = birth_context.normalized_birth_time
     input_birth_datetime = normalized_birth_time.input_datetime
-    birth_date = normalized_birth_time.corrected_datetime
 
     resolution = resolve_analysis_moment(
         "timing_analysis",
@@ -102,49 +111,18 @@ def calculate_comprehensive_timing(
         analysis_age=analysis_age,
         year_boundary_policy=year_boundary_policy,
     )
-    current_age = timing_result["current_age"]
 
     analysis_calendar: dict[str, Any] = {
         "analysis_date_context": analysis_calendar_context,
     }
-    if include_timelines:
-        analysis_calendar["analysis_year_jieqi"] = get_jieqi_year_grid(
-            analysis_date.year, normalized_birth_time.timezone
-        )
-        analysis_calendar["liuyue_timeline"] = enrich_liuyue_timeline(
-            birth_context, target_year=analysis_date.year
-        )
-        analysis_calendar["jieqi_timeline"] = enrich_jieqi_timeline(
-            birth_context, target_year=analysis_date.year
-        )
 
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
     result: dict[str, Any] = {
         "analysis_type": "bazi_timing",
         "summary": "",
         "person_info": {
-            "name": person.name,
-            "birth_datetime": (
-                f"{input_birth_datetime:%Y-%m-%d} (时辰未知)"
-                if unknown_hour
-                else format_clock_datetime(
-                    input_birth_datetime,
-                    include_seconds=person.birth_second is not None,
-                )
-            ),
-            "normalized_birth_datetime": (
-                None
-                if unknown_hour
-                else format_clock_datetime(
-                    birth_date, include_seconds=person.birth_second is not None
-                )
-            ),
-            "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
-            "analysis_date": analysis_date.strftime("%Y-%m-%d"),
+            **build_bazi_person_info(birth_context),
             "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
-            "current_age": current_age,
-            "zi_hour_policy": zi_hour_policy,
-            "time_adjustment": normalized_birth_time.as_dict(),
         },
         "four_pillars": create_pillar_dict(birth_context.birth_pillars),
         "element_distribution": birth_context.element_analysis["element_distribution"],
@@ -253,6 +231,8 @@ def calculate_dayun_analysis(
     analysis_minute: int | None = None,
     birth_time_uncertainty_minutes: int | None = None,
     *,
+    window_start: str | None = None,
+    window_end: str | None = None,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     changsheng_school: ChangshengSchool = "fire_earth_same_palace",
     duty_profile: DutyProfile = "sanming",
@@ -265,7 +245,6 @@ def calculate_dayun_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
 
     date_parts = (
         analysis_year,
@@ -306,19 +285,7 @@ def calculate_dayun_analysis(
 
     result: dict[str, Any] = {
         "analysis_type": "bazi_luck_cycles",
-        "person_info": {
-            "name": person.name,
-            "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
-            "analysis_age": analysis_age,
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
     }
@@ -333,7 +300,7 @@ def calculate_dayun_analysis(
     timeline = dayun_result["timing_context"].get("timeline")
     if isinstance(timeline, dict) and isinstance(timeline.get("periods"), list):
         day_stem = birth_context.birth_pillars["day"][0]
-        result["dayun_timeline"] = [
+        periods = [
             {
                 "period": period["period"],
                 "pillar": period["pillar"],
@@ -347,6 +314,17 @@ def calculate_dayun_analysis(
             }
             for period in timeline["periods"]
         ]
+        if window_start is not None or window_end is not None:
+            win = TimeWindow.from_bounds(
+                window_start,
+                window_end,
+                policy=DayunAnalysisRequest.window_policy,
+                tz_name=normalized_birth_time.timezone,
+            )
+            periods = filter_intervals(
+                periods, win, start_key="start_at", end_key="end_at"
+            )
+        result["dayun_timeline"] = periods
     if birth_time_uncertainty_minutes is not None:
         result["birth_time_sensitivity"] = analyze_birth_time_range(
             person,
@@ -376,7 +354,6 @@ def calculate_jieqi_timeline_analysis(
         duty_profile=duty_profile,
     )
     normalized_birth_time = birth_context.normalized_birth_time
-    birth_date = normalized_birth_time.corrected_datetime
     timezone_name = normalized_birth_time.timezone
     resolution = resolve_analysis_moment(
         "jieqi_timeline",
@@ -392,11 +369,6 @@ def calculate_jieqi_timeline_analysis(
         )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
-        if (we_utc - ws_utc) > timedelta(days=732):
-            raise ParameterError(
-                "节气时间轴扫描窗口最多支持2年",
-                [{"path": "window_end", "code": "jieqi_window_too_large"}],
-            )
         target_year = ws_local.year
         raw_items: list[dict[str, Any]] = []
         for yr in range(ws_local.year, we_local.year + 1):
@@ -420,18 +392,7 @@ def calculate_jieqi_timeline_analysis(
     target_year_jieqi = get_jieqi_year_grid(target_year, timezone_name)
     return {
         "analysis_type": "solar_term_timeline",
-        "person_info": {
-            "name": person.name,
-            "target_year": target_year,
-            "birth_datetime": format_clock_datetime(
-                normalized_birth_time.input_datetime,
-                include_seconds=person.birth_second is not None,
-            ),
-            "normalized_birth_datetime": format_clock_datetime(
-                birth_date, include_seconds=person.birth_second is not None
-            ),
-            "time_adjustment": normalized_birth_time.as_dict(),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "calendar_context": birth_context.birth_calendar_context,
         "target_year_jieqi": target_year_jieqi,
         "jieqi_timeline": jieqi_timeline,

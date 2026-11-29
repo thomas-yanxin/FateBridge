@@ -125,46 +125,14 @@ def test_solar_term_timeline_emits_analysis_context() -> None:
     assert result["analysis_context"]["timezone"] == "Asia/Shanghai"
 
 
-def test_bazi_timing_include_timelines_default_and_summary() -> None:
-    default_out = _call_tool(
-        "bazi_timing",
-        {
-            **BIRTH_ARGS,
-            "analysis_year": 2026,
-            "analysis_month": 10,
-            "include_timelines": True,
-        },
-    )
-    cal = default_out["analysis_calendar"]
-    assert len(cal["liuyue_timeline"]) == 12
-    assert len(cal["jieqi_timeline"]) == 24
-    solar_term_default_keys = {
-        "name",
-        "resolution_provider",
-        "ephemeris_model",
-        "timezone",
-        "datetime",
-        "datetime_utc",
-        "date_key",
-        "day_ganzhi",
-        "datetime_with_offset",
-        "utc_offset_seconds",
-        "fold",
-    }
-    first_month = cal["liuyue_timeline"][0]
-    assert set(first_month["start_term"]) <= solar_term_default_keys
-    assert "civil_point" not in first_month["start_term"]
-    assert "comparison_policy" not in first_month["start_term"]
-    first_jieqi = cal["jieqi_timeline"][0]
-    assert set(first_jieqi["jieqi"]) <= solar_term_default_keys
-    assert "civil_point" not in first_jieqi["jieqi"]
-    assert "comparison_policy" not in first_jieqi["jieqi"]
-
+def test_bazi_timing_summary_and_no_redundant_timelines_dump() -> None:
     full_out = _call_tool(
         "bazi_timing",
         {**BIRTH_ARGS, "analysis_year": 2026, "analysis_month": 10},
         include=["*"],
     )
+    assert "liuyue_timeline" not in full_out["analysis_calendar"]
+    assert "jieqi_timeline" not in full_out["analysis_calendar"]
     assert isinstance(full_out["summary"], str)
     assert full_out["liunian"]["pillar"] in full_out["summary"]
     assert full_out["liuyue"]["pillar"] in full_out["summary"]

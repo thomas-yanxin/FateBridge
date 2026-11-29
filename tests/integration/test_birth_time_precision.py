@@ -223,8 +223,10 @@ def test_calculate_comprehensive_timing_uses_corrected_birth_time() -> None:
         person, analysis_year=2020, analysis_month=1
     )
 
-    assert result["person_info"]["birth_datetime"] == "2020-01-01 00:30"
-    assert result["person_info"]["normalized_birth_datetime"] == "2019-12-31 22:17"
+    assert result["person_info"]["birth_datetime"] == "2020年01月01日 00时30分"
+    assert (
+        result["person_info"]["normalized_birth_datetime"] == "2019年12月31日 22时17分"
+    )
     assert result["person_info"]["time_adjustment"]["applied"] is True
     assert result["person_info"]["time_adjustment"]["resolved_place"] == "乌鲁木齐"
     assert result["person_info"]["time_adjustment"]["resolution_level"] == "city"
@@ -245,19 +247,16 @@ def test_calculate_comprehensive_timing_supports_age_override() -> None:
 
     result = calculate_comprehensive_timing(
         person,
-        analysis_year=2028,
-        analysis_month=4,
-        analysis_day=6,
-        analysis_hour=21,
-        analysis_minute=55,
         analysis_age=42,
     )
     dayun_result = calculate_dayun_analysis(person, 42)
 
-    assert result["person_info"]["current_age"] == 42
-    assert result["person_info"]["analysis_date"] == "2028-04-06"
-    assert result["person_info"]["analysis_datetime"] == "2028-04-06 21:55"
+    assert result["dayun"]["dayun_age"] == dayun_result["dayun"]["dayun_age"]
     assert result["dayun"]["current_dayun"] == dayun_result["dayun"]["current_dayun"]
+    conflict = calculate_comprehensive_timing(
+        person, analysis_year=2028, analysis_age=42
+    )
+    assert conflict.get("error") and "analysis_age" in conflict["error"]
 
 
 def test_calculate_comprehensive_timing_supports_analysis_day_boundaries() -> None:
@@ -291,7 +290,9 @@ def test_calculate_comprehensive_timing_supports_analysis_day_boundaries() -> No
         analysis_day=6,
     )
 
-    assert timing_result["person_info"]["analysis_date"] == "2028-04-06"
+    assert timing_result["analysis_context"]["analysis_datetime"].startswith(
+        "2028-04-06"
+    )
     assert (
         timing_result["analysis_calendar"]["analysis_date_context"][
             "current_solar_term"
@@ -409,7 +410,9 @@ def test_time_precision_aligns_liuri_and_timing_with_jieqi_anchor() -> None:
         ]["name"]
         == "清明"
     )
-    assert timing_result["person_info"]["analysis_datetime"] == "2028-04-04 21:55"
+    assert timing_result["analysis_context"]["analysis_datetime"].startswith(
+        "2028-04-04T21:55"
+    )
     assert timing_result["liuyue"]["pillar"] == qingming_node["liuyue"]["pillar"]
     assert timing_result["liuri"]["pillar"] == qingming_node["liuri"]["pillar"]
     assert (
@@ -688,9 +691,13 @@ def test_comprehensive_timing_matches_specialized_timing_tools() -> None:
         analysis_year=2028,
         analysis_month=4,
         analysis_day=6,
-        analysis_age=42,
     )
-    dayun_result = calculate_dayun_analysis(person, 42)
+    dayun_result = calculate_dayun_analysis(
+        person,
+        analysis_year=2028,
+        analysis_month=4,
+        analysis_day=6,
+    )
     liunian_result = calculate_liunian_analysis(person, 2028)
     liuyue_result = calculate_liuyue_analysis(
         person,

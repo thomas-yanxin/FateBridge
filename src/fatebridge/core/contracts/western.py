@@ -631,7 +631,7 @@ class AnnualProfectionEntry(PartialOutput):
     lord_label: str | None = None
 
 
-class Profection(PartialOutput):
+class ProfectionChart(PartialOutput):
     age_years: int | None = None
     year_start: str | None = None
     year_end: str | None = None
@@ -695,7 +695,7 @@ class TransitIngress(PartialOutput):
     from_house: int | None = None
     to_house: int | None = None
     at: str | None = None
-    is_retrograde: bool | None = None
+    retrograde: bool | None = None
 
 
 class TransitAspectEvent(PartialOutput):
@@ -704,7 +704,7 @@ class TransitAspectEvent(PartialOutput):
     aspect: str | None = None
     orb: float | None = None
     is_exact: bool | None = None
-    is_retrograde: bool | None = None
+    retrograde: bool | None = None
     peak_at: str | None = None
     entry_at: str | None = None
     exit_at: str | None = None
@@ -732,31 +732,37 @@ class SolarArcEvent(PartialOutput):
     peak_at: str | None = None
 
 
-class TimingChart(PartialOutput):
+class ReturnChart(PartialOutput):
     calculation_basis: WesternCalculationBasis | None = None
-    calculation_options: (
-        ProgressionCalculationOptions | SolarArcCalculationOptions | None
-    ) = None
     solver: ReturnSolver | None = None
-    return_datetime_utc: str | None = None
-    analysis_datetime: str | None = None
     return_datetime: str | None = None
-    progressed_datetime: str | None = None
-    arc_degrees: float | None = None
+    return_datetime_utc: str | None = None
     ascendant: WesternPoint | None = None
     medium_coeli: WesternPoint | None = None
     sun: WesternPoint | None = None
     moon: WesternPoint | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    returns_in_window: list[ReturnWindowEntry] | None = None
+
+
+class TransitChart(PartialOutput):
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_datetime: str | None = None
+    location: Location | None = None
+    orb_limit: float | None = None
+    exact_orb_limit: float | None = None
+    ascendant: WesternPoint | None = None
+    medium_coeli: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    natal_reference: dict[str, WesternPoint] | None = None
+    transit_reference: dict[str, WesternPoint] | None = None
+    house_emphasis: list[HouseEmphasis] | None = None
     hits: list[AspectHit] | None = None
     hits_total_count: int | None = None
     exact_hits: list[AspectHit] | None = None
     exact_hits_total_count: int | None = None
-    location: Location | None = None
-    natal_reference: dict[str, WesternPoint] | None = None
-    transit_reference: dict[str, WesternPoint] | None = None
-    house_emphasis: list[HouseEmphasis] | None = None
-    orb_limit: float | None = None
-    exact_orb_limit: float | None = None
     scan_days: int | None = None
     window_start: str | None = None
     window_end: str | None = None
@@ -765,12 +771,49 @@ class TimingChart(PartialOutput):
     aspect_events: list[TransitAspectEvent] | None = None
     aspect_events_total_count: int | None = None
     grazing_events: list[TransitAspectEvent] | None = None
-    returns_in_window: list[ReturnWindowEntry] | None = None
+
+
+class SolarArcChart(PartialOutput):
+    calculation_options: SolarArcCalculationOptions | None = None
+    arc_degrees: float | None = None
+    ascendant: WesternPoint | None = None
+    medium_coeli: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    hits: list[AspectHit] | None = None
+    hits_total_count: int | None = None
+    window_start: str | None = None
+    window_end: str | None = None
     solar_arc_events: list[SolarArcEvent] | None = None
-    annual_profection: Profection | None = None
+
+
+class ChartForYear(PartialOutput):
+    analysis_datetime: str | None = None
+    location: Location | None = None
+    ascendant: WesternPoint | None = None
+    medium_coeli: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    hits: list[AspectHit] | None = None
+    hits_total_count: int | None = None
+    annual_profection: ProfectionChart | None = None
     monthly_profections: list[MonthlyProfection] | None = None
     year_start: str | None = None
     year_end: str | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+
+
+class SecondaryProgressionChart(PartialOutput):
+    calculation_basis: WesternCalculationBasis | None = None
+    calculation_options: ProgressionCalculationOptions | None = None
+    progressed_datetime: str | None = None
+    ascendant: WesternPoint | None = None
+    medium_coeli: WesternPoint | None = None
+    sun: WesternPoint | None = None
+    moon: WesternPoint | None = None
+    hits: list[AspectHit] | None = None
+    hits_total_count: int | None = None
 
 
 class FirdariaPeriod(PartialOutput):
@@ -900,7 +943,6 @@ class ReleasingTrack(PartialOutput):
     current_level_2: ReleasingPeriod | None = None
     current_level_3: ReleasingPeriod | None = None
     current_level_4: ReleasingPeriod | None = None
-    window_periods: list[ReleasingPeriod] | None = None
     level_1_timeline: list[ReleasingPeriod] | None = None
     level_2_timeline: list[ReleasingPeriod] | None = None
     level_3_timeline: list[ReleasingPeriod] | None = None
@@ -937,20 +979,20 @@ class ZodiacalReleasing(PartialOutput):
 
 
 class Returns(PartialOutput):
-    solar_return: TimingChart | None = None
-    lunar_return: TimingChart | None = None
+    solar_return: ReturnChart | None = None
+    lunar_return: ReturnChart | None = None
 
 
 class Directions(PartialOutput):
-    given_year: TimingChart | None = None
+    given_year: ChartForYear | None = None
     primary_directions: PrimaryDirections | None = None
     primary_direction_chart: PrimaryDirections | None = None
-    secondary_progression: TimingChart | None = None
-    solar_arc: TimingChart | None = None
+    secondary_progression: SecondaryProgressionChart | None = None
+    solar_arc: SolarArcChart | None = None
 
 
 class TimeLords(PartialOutput):
-    annual_profection: Profection | None = None
+    annual_profection: ProfectionChart | None = None
     monthly_profections: list[MonthlyProfection] | None = None
     firdaria: Firdaria | None = None
     decennials: Decennials | None = None
@@ -958,7 +1000,7 @@ class TimeLords(PartialOutput):
 
 
 class Transits(PartialOutput):
-    current_transit: TimingChart | None = None
+    current_transit: TransitChart | None = None
 
 
 class LillyDwellingClause(PartialOutput):
@@ -1892,7 +1934,7 @@ class SolarReturnOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
-    solar_return: TimingChart | None = None
+    solar_return: ReturnChart | None = None
     summary: str | None = None
 
 
@@ -1901,7 +1943,7 @@ class LunarReturnOutput(ProjectedOutput):
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
-    lunar_return: TimingChart | None = None
+    lunar_return: ReturnChart | None = None
     natal_reference: NatalReference | None = None
     summary: str | None = None
 
@@ -1913,7 +1955,7 @@ class TransitChartOutput(ProjectedOutput):
     engine: str | None = None
     natal_reference: NatalReference | None = None
     summary: str | None = None
-    transit_chart: TimingChart | None = None
+    transit_chart: TransitChart | None = None
 
 
 class SolarArcOutput(ProjectedOutput):
@@ -1922,7 +1964,7 @@ class SolarArcOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
-    solar_arc: TimingChart | None = None
+    solar_arc: SolarArcChart | None = None
     summary: str | None = None
 
 
@@ -1930,7 +1972,7 @@ class ChartForYearOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
-    chart_for_year: TimingChart | None = None
+    chart_for_year: ChartForYear | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
     summary: str | None = None
@@ -1942,7 +1984,7 @@ class ProfectionOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
-    profection: Profection | None = None
+    profection: ProfectionChart | None = None
     summary: str | None = None
 
 

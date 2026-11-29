@@ -568,13 +568,13 @@ class CompareBaziSourcesOutput(ProjectedOutput):
 class _BaziUnifiedNatalBase(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
-    avoid_elements: list[JsonValue] | None = None
+    avoid_elements: list[str] | None = None
     calendar_context: CalendarContext | None = None
     coverage: Object | None = None
     day_master: DayMaster | None = None
     element_distribution: Object | None = None
     element_seasonal_phase: Object | None = None
-    favorable_elements: list[JsonValue] | None = None
+    favorable_elements: list[str] | None = None
     favorable_elements_status: str | None = None
     four_pillars: FourPillars | None = None
     intra_month_duty: Object | None = None
@@ -683,6 +683,71 @@ class BaziTimingOutput(ProjectedOutput):
     summary: str | None = None
 
 
+class DayunAgeRange(PartialOutput):
+    start: float | None = None
+    end: float | None = None
+
+
+class DayunTimelineItem(PartialOutput):
+    period: int | None = None
+    pillar: str | None = None
+    stem: str | None = None
+    branch: str | None = None
+    stem_ten_god: str | None = None
+    nayin: str | None = None
+    age_range: DayunAgeRange | None = None
+    start_at: str | None = None
+    end_at: str | None = None
+
+
+class BaziTimelineItemBase(PartialOutput):
+    """Canonical core envelope shared across yearly, monthly, daily, and hourly BaZi timelines."""
+
+    order: int | None = None
+    start: str | None = None
+    end: str | None = None
+    pillar: str | None = None
+    stem: str | None = None
+    branch: str | None = None
+    element: str | None = None
+    nayin: str | None = None
+    stem_ten_god: str | None = None
+    overall_effect: str | None = None
+    element_effects: dict[str, OpenJsonValue] | None = None
+    natal_relations: list[dict[str, OpenJsonValue]] | None = None
+    shensha: list[dict[str, OpenJsonValue]] | None = None
+
+
+class BaziYearlyTimelineItem(BaziTimelineItemBase):
+    year: int | None = None
+    year_boundary_policy: str | None = None
+    year_boundary_basis: str | None = None
+    solar_year_window: dict[str, str] | None = None
+    hidden_stems: list[dict[str, OpenJsonValue]] | None = None
+
+
+class BaziMonthlyTimelineItem(BaziTimelineItemBase):
+    analysis_datetime: str | None = None
+    liunian_pillar: str | None = None
+    start_term: str | None = None
+    end_term: str | None = None
+    solar_term_window: dict[str, OpenJsonValue] | None = None
+    interactions: dict[str, OpenJsonValue] | None = None
+
+
+class BaziDailyTimelineItem(BaziTimelineItemBase):
+    date: str | None = None
+    weekday: str | None = None
+    late_zi_rollover_applied: bool | None = None
+
+
+class BaziHourlyTimelineItem(BaziTimelineItemBase):
+    analysis_datetime: str | None = None
+    hour: int | None = None
+    shichen: str | None = None
+    hidden_stems: list[dict[str, OpenJsonValue]] | None = None
+
+
 class BaziLuckCyclesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisReference | None = None
@@ -690,7 +755,7 @@ class BaziLuckCyclesOutput(ProjectedOutput):
     birth_time_sensitivity: BirthTimeSensitivity | None = None
     calendar_context: CalendarContext | None = None
     dayun: Object | list[JsonValue] | None = None
-    dayun_timeline: list[JsonValue] | None = None
+    dayun_timeline: list[DayunTimelineItem] | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
     person_info: PersonInfo | None = None
@@ -706,7 +771,7 @@ class BaziYearlyTimingOutput(ProjectedOutput):
     element_effects: Object | None = None
     liunian: Object | None = None
     person_info: PersonInfo | None = None
-    yearly_timeline: list[JsonValue] | None = None
+    yearly_timeline: list[BaziYearlyTimelineItem] | None = None
 
 
 class BaziMonthlyTimingOutput(ProjectedOutput):
@@ -720,7 +785,7 @@ class BaziMonthlyTimingOutput(ProjectedOutput):
     element_effects: Object | None = None
     liunian: Object | None = None
     liuyue: Object | None = None
-    monthly_timeline: list[JsonValue] | None = None
+    monthly_timeline: list[BaziMonthlyTimelineItem] | None = None
     person_info: PersonInfo | None = None
 
 
@@ -730,7 +795,7 @@ class BaziDailyTimingOutput(ProjectedOutput):
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    daily_timeline: list[JsonValue] | None = None
+    daily_timeline: list[BaziDailyTimelineItem] | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
     liuri: Object | None = None
@@ -745,7 +810,7 @@ class BaziHourlyTimingOutput(ProjectedOutput):
     calendar_context: CalendarContext | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
-    hourly_timeline: list[JsonValue] | None = None
+    hourly_timeline: list[BaziHourlyTimelineItem] | None = None
     liushi: Object | None = None
     person_info: PersonInfo | None = None
 

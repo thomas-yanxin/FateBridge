@@ -119,11 +119,10 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     for lot_name in ("spirit", "fortune", "eros"):
         track = zr[lot_name]
         assert isinstance(track["start_sign_adjusted"], bool)
-        assert track["window_periods"]
+        assert "window_periods" not in track
         for p in (
             *track["level_1_timeline"],
             *track["level_2_timeline"],
-            *track["window_periods"],
         ):
             for flag in (
                 "is_loosening_of_bond",
@@ -420,9 +419,9 @@ def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:
                     "utf-8"
                 )
             )
-            assert (
-                size_bytes <= 16384
-            ), f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
+            assert size_bytes <= 16384, (
+                f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
+            )
             tc = delivered["transit_chart"]
             assert tc["ingresses"] and tc["aspect_events"]
             for ev in tc["aspect_events"]:

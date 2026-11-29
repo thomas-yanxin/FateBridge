@@ -10,7 +10,7 @@ from datetime import date, datetime
 from decimal import Decimal
 from fractions import Fraction
 from numbers import Integral, Real
-from typing import Annotated, Any, Literal, get_args, get_origin
+from typing import Annotated, Any, ClassVar, Literal, get_args, get_origin
 
 from pydantic import (
     BaseModel,
@@ -36,7 +36,7 @@ from fatebridge.core.fengshui.directions import (
     sitting_support,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
-from fatebridge.core.time_window import parse_window_bound
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.timezones import parse_timezone_name
 
 Direction = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
@@ -702,7 +702,9 @@ class BazhaiRequest(FengshuiInput):
             for ref in (
                 p.subject_ids
                 if p.subject_ids is not None
-                else [p.subject_id] if p.subject_id is not None else []
+                else [p.subject_id]
+                if p.subject_id is not None
+                else []
             )
         ):
             raise PydanticCustomError(
@@ -778,56 +780,14 @@ class JinsuoRequest(FengshuiInput):
         return self
 
 
-class _FengshuiWindowInput(TimeInput):
-    window_start: str | None = Field(
-        default=None,
-        description="Optional inclusive window start (ISO date YYYY-MM-DD or ISO-8601 datetime).",
-    )
-    window_end: str | None = Field(
-        default=None,
-        description="Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
+class AnnualRequest(TimeWindowMixin, TimeInput):
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=50,
+        require_both_bounds=True,
+        min_year=1800,
+        max_year=2199,
     )
 
-    @field_validator("window_start", "window_end", mode="before")
-    @classmethod
-    def _validate_window_bound_syntax(cls, value: object) -> str | None:
-        if value is None:
-            return None
-        if not isinstance(value, str):
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                "时间窗口边界须为 YYYY-MM-DD 或 ISO-8601 日期时间字符串",
-            )
-        text = value.strip()
-        if not text:
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                "时间窗口边界不能为空字符串；不需要过滤请省略或传 null",
-            )
-        try:
-            parse_window_bound(text)
-        except ValueError as exc:
-            raise PydanticCustomError(
-                "invalid_time_window_bound",
-                str(exc),
-            ) from None
-        return text
-
-    @model_validator(mode="after")
-    def _validate_window_order(self) -> "_FengshuiWindowInput":
-        if self.window_start is not None and self.window_end is not None:
-            if parse_window_bound(self.window_start, is_end=False) > parse_window_bound(
-                self.window_end, is_end=True
-            ):
-                raise PydanticCustomError(
-                    "invalid_time_window",
-                    "window_start 不能晚于 window_end",
-                    {"path": "window_end"},
-                )
-        return self
-
-
-class AnnualRequest(_FengshuiWindowInput):
     effective_year: Year | None = Field(default=None, ge=1800, le=2199)
     query_at: datetime | None = None
     ruleset_id: AnnualRuleset = "annual_zibai_lichun_v1"
@@ -853,35 +813,17 @@ class AnnualRequest(_FengshuiWindowInput):
                     "query_at 支持 1801–2199 年",
                     {"path": "query_at"},
                 )
-        if self.effective_year is None and self.query_at is None:
-            if (self.window_start is None) != (self.window_end is None):
-                missing_bound = (
-                    "window_end" if self.window_start is not None else "window_start"
-                )
-                raise PydanticCustomError(
-                    "incomplete_time_window",
-                    "流年范围扫描须同时提供 window_start 和 window_end",
-                    {"path": missing_bound},
-                )
-            if self.window_start is not None and self.window_end is not None:
-                ws = parse_window_bound(self.window_start, is_end=False)
-                we = parse_window_bound(self.window_end, is_end=True)
-                if we.year < 1800 or ws.year > 2199:
-                    raise PydanticCustomError(
-                        "time_window_out_of_range",
-                        "流年范围扫描支持 1800–2199 年",
-                        {"path": "window_start"},
-                    )
-                if we.year - ws.year > 50:
-                    raise PydanticCustomError(
-                        "time_window_too_wide",
-                        "流年范围扫描窗口跨度不能超过 50 年",
-                        {"path": "window_end"},
-                    )
         return self
 
 
-class MonthlyRequest(_FengshuiWindowInput):
+class MonthlyRequest(TimeWindowMixin, TimeInput):
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_months=36,
+        require_both_bounds=True,
+        min_year=1800,
+        max_year=2199,
+    )
+
     query_at: datetime | None = Field(
         default=None, description="含时区的查询时刻；按十二节换月、同时计算日/时紫白"
     )
@@ -929,32 +871,12 @@ class MonthlyRequest(_FengshuiWindowInput):
                     "query_at支持1801–2199年",
                     {"path": "query_at"},
                 )
-        if self.query_at is None and self.effective_solar_year is None:
-            if (self.window_start is None) != (self.window_end is None):
-                missing_bound = (
-                    "window_end" if self.window_start is not None else "window_start"
-                )
-                raise PydanticCustomError(
-                    "incomplete_time_window",
-                    "流月范围扫描须同时提供 window_start 和 window_end",
-                    {"path": missing_bound},
-                )
-            if self.window_start is not None and self.window_end is not None:
-                ws = parse_window_bound(self.window_start, is_end=False)
-                we = parse_window_bound(self.window_end, is_end=True)
-                if we.year < 1800 or ws.year > 2199:
-                    raise PydanticCustomError(
-                        "time_window_out_of_range",
-                        "流月范围扫描支持 1800–2199 年",
-                        {"path": "window_start"},
-                    )
-                span_months = (we.year - ws.year) * 12 + (we.month - ws.month) + 1
-                if span_months > 36:
-                    raise PydanticCustomError(
-                        "time_window_too_wide",
-                        "流月范围扫描窗口跨度不能超过 36 个月",
-                        {"path": "window_end"},
-                    )
+        elif "include_daily_hourly" in self.model_fields_set:
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "include_daily_hourly 仅在传入 query_at 时生效，未传 query_at 时不能显式指定",
+                {"path": "include_daily_hourly"},
+            )
         return self
 
 
