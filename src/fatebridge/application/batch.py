@@ -816,7 +816,16 @@ def _map_analysis_context(
     has_context_location = context.place is not None or (
         context.longitude is not None and context.latitude is not None
     )
-    if has_context_location:
+    has_explicit_return_location = any(
+        explicit_args.get(key) is not None
+        for key in (
+            "return_place",
+            "return_longitude",
+            "return_latitude",
+            "return_timezone",
+        )
+    )
+    if has_context_location and not has_explicit_return_location:
         explicit_techniques = explicit_args.get("techniques")
         allow_return_location = not isinstance(explicit_techniques, list) or bool(
             _RELOCATION_TECHNIQUES.intersection(str(t) for t in explicit_techniques)

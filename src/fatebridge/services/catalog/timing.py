@@ -92,13 +92,10 @@ def build_bazi_timing_summary(
 ) -> str:
     """Synthesize a truthful post-pruning summary for bazi_timing."""
     parts: list[str] = []
-    person_info = delivered.get("person_info")
-    if isinstance(person_info, dict):
-        dt = person_info.get("analysis_datetime")
-        age = person_info.get("current_age")
-        if dt and age is not None:
-            parts.append(f"分析时刻 {dt}（{age}岁）")
-        elif dt:
+    ctx = delivered.get("analysis_context")
+    if isinstance(ctx, dict):
+        dt = ctx.get("analysis_datetime")
+        if dt:
             parts.append(f"分析时刻 {dt}")
 
     pillars: list[str] = []
@@ -250,20 +247,7 @@ SPECS: list[ToolSpec] = [
                 purpose="展开大运及流月/流日/流时各层的藏干、原局关系与神煞详情。",
             ),
             "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "analysis_calendar": OmitView(
-                paths=(
-                    *_ANALYSIS_DATE_CONTEXT_OMIT,
-                    "analysis_calendar.analysis_year_jieqi.*.civil_point",
-                    "analysis_calendar.analysis_year_jieqi.*.comparison_policy",
-                    "analysis_calendar.liuyue_timeline.*.start_term.civil_point",
-                    "analysis_calendar.liuyue_timeline.*.start_term.comparison_policy",
-                    "analysis_calendar.liuyue_timeline.*.next_term.civil_point",
-                    "analysis_calendar.liuyue_timeline.*.next_term.comparison_policy",
-                    "analysis_calendar.jieqi_timeline.*.jieqi.civil_point",
-                    "analysis_calendar.jieqi_timeline.*.jieqi.comparison_policy",
-                ),
-                purpose="展开分析日历法与时间线节气数值主点及比较口径。",
-            ),
+            "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
@@ -333,8 +317,9 @@ SPECS: list[ToolSpec] = [
                     "liuyue.solar_term_window.start_term.comparison_policy",
                     "liuyue.solar_term_window.next_term.civil_point",
                     "liuyue.solar_term_window.next_term.comparison_policy",
+                    "monthly_timeline.*.solar_term_window",
                 ),
-                purpose="展开当月节气窗口主点与比较口径细节。",
+                purpose="展开当月及流月时间轴节气窗口主点与比较口径细节。",
             ),
             "element_effects": OmitView(
                 paths=("monthly_timeline.*.element_effects",),

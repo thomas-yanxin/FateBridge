@@ -351,9 +351,7 @@ def _compact_evidence_views(
     compact: dict[str, object] = {}
     for name in ordered[:3]:
         view = views[name]
-        raw_purpose = (
-            view.get("purpose") or view.get("description") or view.get("label") or ""
-        ).strip()
+        raw_purpose = (view.get("purpose") or "").strip()
         first_clause = raw_purpose
         for sep in ("。", "；", ";"):
             if sep in first_clause:

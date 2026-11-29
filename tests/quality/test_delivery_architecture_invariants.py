@@ -393,3 +393,70 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
         "birth_timezone" in (issue.get("constraints", {}).get("suggestions") or [])
         for issue in tz_res["issues"]
     )
+
+
+def test_bazi_timing_person_info_hoists_identically_with_natal_tools_in_batch() -> None:
+    batch = fatebridge.batch(
+        calls=[
+            {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
+            {"id": "tm", "tool": "bazi_timing", "subject": "p1"},
+        ],
+        subjects={"p1": dict(_BIRTH_SAMPLE)},
+        context={
+            "year": 2026,
+            "month": 6,
+            "day": 15,
+            "hour": 12,
+            "minute": 0,
+            "timezone": "Asia/Shanghai",
+        },
+    )
+    assert batch["failed"] == 0
+    ov_pi = batch["results"][0]["result"]["person_info"]
+    tm_pi = batch["results"][1]["result"]["person_info"]
+    assert isinstance(ov_pi, dict) and set(ov_pi.keys()) == {"$ref"}
+    assert ov_pi == tm_pi
+    resolved_pi = _resolve_batch_refs(tm_pi, batch["shared"])
+    assert "analysis_datetime" not in resolved_pi
+    assert "分析时刻" in batch["results"][1]["result"]["summary"]
+
+
+def test_batch_explicit_return_place_overrides_context_location_atomically() -> None:
+    batch = fatebridge.batch(
+        calls=[
+            {
+                "id": "sr_ny",
+                "tool": "solar_return",
+                "subject": "p1",
+                "arguments": {"return_place": "纽约"},
+            },
+        ],
+        subjects={"p1": dict(_BIRTH_SAMPLE)},
+        context={
+            "year": 2026,
+            "month": 6,
+            "day": 15,
+            "hour": 12,
+            "minute": 0,
+            "timezone": "Asia/Shanghai",
+            "place": "上海",
+        },
+    )
+    assert batch["failed"] == 0
+    sr_standalone_ny = fatebridge.run(
+        "solar_return",
+        {
+            **_BIRTH_SAMPLE,
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "return_place": "纽约",
+        },
+    )
+    assert batch["results"][0]["result"]["solar_return"]["ascendant"][
+        "longitude"
+    ] == pytest.approx(
+        sr_standalone_ny["solar_return"]["ascendant"]["longitude"], abs=1e-4
+    )

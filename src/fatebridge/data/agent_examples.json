@@ -759,7 +759,7 @@
       "calendar_context"
     ],
     "bazi_timing": [
-      "person_info.analysis_datetime",
+      "analysis_context.analysis_datetime",
       "four_pillars",
       "dayun.current_dayun",
       "dayun.start_at",

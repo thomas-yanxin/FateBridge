@@ -268,12 +268,14 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
     assert len(timeline) == 12
     for row in timeline:
         assert "element_effects" not in row
+        assert "solar_term_window" not in row
         assert "natal_relations" in row
         assert "shensha" in row
         assert set(row["interactions"]) == {"dayun", "liunian"}
 
     for full_row in full_out["monthly_timeline"]:
         assert "element_effects" in full_row
+        assert "solar_term_window" in full_row
 
 
 def test_range_window_scans_and_hourly_72h_guardrail() -> None:

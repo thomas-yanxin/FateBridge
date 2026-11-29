@@ -120,10 +120,7 @@ def calculate_comprehensive_timing(
     result: dict[str, Any] = {
         "analysis_type": "bazi_timing",
         "summary": "",
-        "person_info": {
-            **build_bazi_person_info(birth_context),
-            "analysis_datetime": analysis_date.strftime("%Y-%m-%d %H:%M"),
-        },
+        "person_info": build_bazi_person_info(birth_context),
         "four_pillars": create_pillar_dict(birth_context.birth_pillars),
         "element_distribution": birth_context.element_analysis["element_distribution"],
         "calendar_context": birth_context.birth_calendar_context,
