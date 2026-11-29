@@ -1,5 +1,6 @@
 """Diagnostics and starter-projection schema checks for Codex integration."""
 
+import json
 import shlex
 import sys
 from pathlib import Path
@@ -147,10 +148,40 @@ def _schema_has_field_path(schema: dict, path: str) -> bool:
                 return True
             node = resolve(addl)
             continue
-        if node.get("type") == "object" and "properties" not in node:
+        node_type = node.get("type")
+        if (
+            node_type == "object"
+            or (isinstance(node_type, list) and "object" in node_type)
+        ) and "properties" not in node:
             return True
         return False
     return True
+
+
+def test_doctor_deduplicates_ephemeris_and_stays_compact() -> None:
+    full = diagnose()
+    assert "ephemeris" in full
+    assert "fengshui_calendar" not in full
+    assert "human_design" not in full
+    ephemeris = full["ephemeris"]
+    assert set(ephemeris["profiles"]) == {"fengshui_calendar", "human_design"}
+    assert "active_search_path" in ephemeris
+    assert "active_directories" in ephemeris
+    assert "user_cache_dir" in ephemeris
+    assert "--profile <profile>" in ephemeris["setup_command"]
+    compact_bytes = len(
+        json.dumps(full, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    )
+    assert compact_bytes <= 4096, f"doctor compact output too large: {compact_bytes} B"
+
+    scoped_bazi = diagnose(family="bazi")
+    assert "ephemeris" not in scoped_bazi
+
+    scoped_fs = diagnose(family="fengshui")
+    assert set(scoped_fs["ephemeris"]["profiles"]) == {"fengshui_calendar"}
+    assert scoped_fs["ephemeris"]["setup_command"].endswith(
+        "--profile fengshui_calendar"
+    )
 
 
 def test_published_starter_projection_is_valid_against_output_schemas() -> None:

@@ -24,6 +24,7 @@ from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.core.ephemeris_installation import (
     FENGSHUI_PROFILE,
     HUMAN_DESIGN_PROFILE,
+    EphemerisDirectoryStatus,
     fengshui_file_status,
     human_design_file_status,
     user_ephemeris_dir,
@@ -187,6 +188,116 @@ async def _probe_stdio(env: dict[str, str]) -> StdioProbeResult:
                 raise _StdioProbeError(stage, exc, log.read()) from exc
 
 
+def _summarize_directory_status(status: EphemerisDirectoryStatus) -> dict[str, object]:
+    files = status["files"]
+    verified_count = sum(1 for item in files.values() if item["verified"])
+    summary: dict[str, object] = {
+        "all_files_verified": status["all_files_verified"],
+        "verified": verified_count,
+        "total": len(files),
+    }
+    unverified: dict[str, str] = {}
+    for name, item in files.items():
+        if not item["verified"]:
+            reason = item.get("reason", "unverified")
+            unverified[name] = (
+                "missing"
+                if reason.startswith("[Errno 2]")
+                or "No such file or directory" in reason
+                else reason
+            )
+    if unverified:
+        summary["unverified"] = unverified
+    return summary
+
+
+def _build_ephemeris_diagnostics(
+    *,
+    has_fengshui: bool,
+    has_human_design: bool,
+) -> dict[str, object]:
+    active = effective_ephemeris_search_path()
+    active_paths = list(ephemeris_search_directories(active))
+    active_dirs = [str(item) for item in active_paths]
+    cache_path = user_ephemeris_dir()
+    cache_dir = str(cache_path)
+
+    unique_paths: list[tuple[str, Path]] = []
+    seen_dirs: set[str] = set()
+    for path in (*active_paths, cache_path):
+        key = str(path)
+        if key not in seen_dirs:
+            seen_dirs.add(key)
+            unique_paths.append((key, path))
+
+    edition = ""
+    source_commit = ""
+    profiles: dict[str, object] = {}
+
+    if has_fengshui:
+        fs_statuses = {key: fengshui_file_status(path) for key, path in unique_paths}
+        fs_sample = next(iter(fs_statuses.values()))
+        edition = fs_sample["edition"]
+        source_commit = fs_sample["source_commit"]
+        profiles[FENGSHUI_PROFILE] = {
+            "years_inclusive": fs_sample["boundary_years_inclusive"],
+            "active_ready": any(
+                fs_statuses[directory]["all_files_verified"]
+                for directory in active_dirs
+            ),
+            "user_cache_ready": fs_statuses[cache_dir]["all_files_verified"],
+            "directories": {
+                key: _summarize_directory_status(status)
+                for key, status in fs_statuses.items()
+            },
+        }
+
+    if has_human_design:
+        hd_statuses = {
+            key: human_design_file_status(path) for key, path in unique_paths
+        }
+        hd_sample = next(iter(hd_statuses.values()))
+        edition = edition or hd_sample["edition"]
+        source_commit = source_commit or hd_sample["source_commit"]
+        profiles[HUMAN_DESIGN_PROFILE] = {
+            "years_inclusive": hd_sample["computation_years_inclusive"],
+            "coverage": hd_sample["coverage"],
+            "active_ready": any(
+                hd_statuses[directory]["all_files_verified"]
+                for directory in active_dirs
+            ),
+            "user_cache_ready": hd_statuses[cache_dir]["all_files_verified"],
+            "directories": {
+                key: _summarize_directory_status(status)
+                for key, status in hd_statuses.items()
+            },
+        }
+
+    base_cmd = shlex.join([sys.executable, "-m", "fatebridge.fetch_ephe", "--profile"])
+    setup_command = (
+        f"{base_cmd} {shlex.quote(next(iter(profiles)))}"
+        if len(profiles) == 1
+        else f"{base_cmd} <profile>"
+    )
+    return {
+        "active_search_path": active,
+        "active_directories": active_dirs,
+        "user_cache_dir": cache_dir,
+        "edition": edition,
+        "source_commit": source_commit,
+        "setup_command": setup_command,
+        "astronomical_acceptance": (
+            "not_run_by_doctor; file identity does not certify one-second TT accuracy, "
+            "positions, Design roots or cycle contacts"
+        ),
+        "scope": (
+            "read_only_data_readiness; doctor ok describes package/dependencies/protocol, "
+            "not full astronomical acceptance"
+        ),
+        "profiles": profiles,
+    }
+
+
 def diagnose(
     *,
     mcp: bool = False,
@@ -265,46 +376,8 @@ def diagnose(
     has_fengshui = any(spec.family == "fengshui" for spec in selected)
     has_human_design = any(spec.name == "human_design" for spec in selected)
     if has_fengshui or has_human_design:
-        active = effective_ephemeris_search_path()
-    else:
-        active = None
-    if has_fengshui:
-        output["fengshui_calendar"] = {
-            "active_search_path": active,
-            "active_directories": [
-                fengshui_file_status(item)
-                for item in ephemeris_search_directories(active)
-            ],
-            "user_cache": fengshui_file_status(user_ephemeris_dir()),
-            "setup_argv": [
-                sys.executable,
-                "-m",
-                "fatebridge.fetch_ephe",
-                "--profile",
-                FENGSHUI_PROFILE,
-            ],
-            "setup_command": f"{shlex.quote(sys.executable)} -m fatebridge.fetch_ephe --profile fengshui_calendar",
-            "astronomical_acceptance": "not_run_by_doctor; file identity does not certify one-second TT accuracy",
-            "scope": "read_only_data_readiness; doctor ok describes package/dependencies/protocol, not full Feng Shui precision",
-        }
-    if has_human_design:
-        setup = [
-            sys.executable,
-            "-m",
-            "fatebridge.fetch_ephe",
-            "--profile",
-            HUMAN_DESIGN_PROFILE,
-        ]
-        output["human_design"] = {
-            "active_search_path": active,
-            "active_directories": [
-                human_design_file_status(item)
-                for item in ephemeris_search_directories(active)
-            ],
-            "user_cache": human_design_file_status(user_ephemeris_dir()),
-            "setup_argv": setup,
-            "setup_command": shlex.join(setup),
-            "astronomical_acceptance": "not_run_by_doctor; file identity does not certify positions, Design roots or cycle contacts",
-            "scope": "read_only_data_readiness; doctor ok describes package/dependencies/protocol, not full Human Design acceptance",
-        }
+        output["ephemeris"] = _build_ephemeris_diagnostics(
+            has_fengshui=has_fengshui,
+            has_human_design=has_human_design,
+        )
     return output

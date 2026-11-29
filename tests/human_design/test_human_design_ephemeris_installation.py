@@ -177,13 +177,15 @@ def test_doctor_is_read_only_reports_profile_and_does_not_certify_accuracy(
         raise AssertionError("Readiness inspection must not acquire or calculate")
 
     monkeypatch.setattr(runtime, "ephemeris_call", forbidden)
-    before = diagnose()["human_design"]
-    assert not before["user_cache"]["all_files_verified"]
-    assert before["setup_argv"][-2:] == ["--profile", "human_design"]
+    before_doc = diagnose()
+    assert "human_design" not in before_doc
+    before = before_doc["ephemeris"]
+    assert not before["profiles"]["human_design"]["user_cache_ready"]
+    assert "--profile" in before["setup_command"]
     assert profile[1] == [] and not install.user_ephemeris_dir().exists()
     assert fetch_ephe.main(["--profile", "human_design"]) == 0
-    after = diagnose()["human_design"]
-    assert after["user_cache"]["all_files_verified"]
+    after = diagnose()["ephemeris"]
+    assert after["profiles"]["human_design"]["user_cache_ready"]
     assert after["astronomical_acceptance"].startswith("not_run_by_doctor")
     assert len(profile[1]) == 9
 

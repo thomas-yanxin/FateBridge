@@ -217,13 +217,15 @@ def test_partial_explicit_cache_does_not_claim_automatic_discovery(
 def test_doctor_reports_identity_and_setup_without_acquisition(profile) -> None:
     from fatebridge.diagnostics import diagnose
 
-    before = diagnose(family="fengshui")["fengshui_calendar"]
-    assert not before["user_cache"]["all_files_verified"]
-    assert before["setup_argv"][-2:] == ["--profile", "fengshui_calendar"]
+    before_doc = diagnose(family="fengshui")
+    assert "fengshui_calendar" not in before_doc
+    before = before_doc["ephemeris"]
+    assert not before["profiles"]["fengshui_calendar"]["user_cache_ready"]
+    assert before["setup_command"].endswith("--profile fengshui_calendar")
     assert profile[1] == [] and not install.user_ephemeris_dir().exists()
     assert fetch_ephe.main(["--profile", "fengshui_calendar"]) == 0
-    after = diagnose(family="fengshui")["fengshui_calendar"]
-    assert after["user_cache"]["all_files_verified"]
+    after = diagnose(family="fengshui")["ephemeris"]
+    assert after["profiles"]["fengshui_calendar"]["user_cache_ready"]
     assert after["astronomical_acceptance"].startswith("not_run_by_doctor")
     assert len(profile[1]) == 4
 
@@ -282,9 +284,11 @@ def test_semicolon_search_path_agrees_in_setup_and_domain_diagnostics(
     assert fetch_ephe.main(["--profile", "fengshui_calendar", "--dest", "second"]) == 0
     assert "already includes" in capsys.readouterr().out
     output = diagnose()
+    ephemeris = output["ephemeris"]
+    assert ephemeris["active_directories"] == ["first", "second"]
     for key in ("fengshui_calendar", "human_design"):
-        assert [r["directory"] for r in output[key]["active_directories"]] == [
-            "first",
-            "second",
-        ]
-    assert output["fengshui_calendar"]["active_directories"][1]["all_files_verified"]
+        assert key not in output
+        assert set(ephemeris["profiles"][key]["directories"]) >= {"first", "second"}
+    fs_profile = ephemeris["profiles"]["fengshui_calendar"]
+    assert fs_profile["directories"]["second"]["all_files_verified"]
+    assert fs_profile["active_ready"]

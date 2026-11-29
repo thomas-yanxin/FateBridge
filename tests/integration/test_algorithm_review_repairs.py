@@ -176,7 +176,8 @@ def test_complete_nested_fact_rules_are_published_and_fingerprinted() -> None:
     field = schema["$defs"]["Qimen"]["properties"]["palaces"]
     assert field["x-fatebridge-full-result"] == "non_null"
     assert field["x-fatebridge-full-result-unique-by"] == "index"
-    assert field["anyOf"][0]["minItems"] == field["anyOf"][0]["maxItems"] == 9
+    assert field["type"] == ["array", "null"]
+    assert field["minItems"] == field["maxItems"] == 9
 
 
 @pytest.mark.parametrize("spec", CATALOG, ids=lambda spec: spec.name)

@@ -824,3 +824,74 @@ def test_cli_rejects_abbreviated_misspelled_flags(
     assert code == 2
     assert payload["error_code"] == "usage_error"
     assert bad_flag in payload["error"]
+
+
+def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    batch_file = _write(
+        tmp_path / "batch.json",
+        json.dumps(
+            {
+                "as_of": "2026-10-12T02:00:00Z",
+                "calls": [
+                    {
+                        "id": "g1",
+                        "tool": "gua_lookup",
+                        "arguments": {"queries": ["乾"]},
+                        "fields": ["results"],
+                    }
+                ],
+            }
+        ),
+    )
+    commands: list[list[str]] = [
+        ["discover"],
+        ["discover", "bazi_wealth"],
+        ["discover", "batch"],
+        ["doctor", "--family", "bazi"],
+        ["batch", "--schema"],
+        ["batch", "--example"],
+        ["batch", "--request-file", batch_file],
+        ["gua_lookup", "--queries", "乾", "--as-of", "2026-10-12T02:00:00Z"],
+    ]
+
+    for cmd in commands:
+        assert run(cmd) == 0
+        compact_out = capsys.readouterr().out.rstrip("\n")
+        assert "\n" not in compact_out, cmd
+        compact_payload = json.loads(compact_out)
+        assert compact_out == json.dumps(
+            compact_payload, ensure_ascii=False, separators=(",", ":"), default=str
+        ), cmd
+
+        assert run([*cmd, "--pretty"]) == 0
+        pretty_out = capsys.readouterr().out.rstrip("\n")
+        assert "\n" in pretty_out, cmd
+        pretty_payload = json.loads(pretty_out)
+
+        def _strip_volatile(obj: object) -> object:
+            if isinstance(obj, dict):
+                return {
+                    k: _strip_volatile(v)
+                    for k, v in obj.items()
+                    if k
+                    not in {
+                        "duration_ms",
+                        "total_duration_ms",
+                        "generated_at",
+                        "run_id",
+                    }
+                }
+            if isinstance(obj, list):
+                return [_strip_volatile(item) for item in obj]
+            return obj
+
+        assert _strip_volatile(pretty_payload) == _strip_volatile(compact_payload), cmd
+
+    # Root-level --pretty before subcommand is also honored.
+    assert run(["--pretty", "doctor", "--family", "bazi"]) == 0
+    root_pretty_out = capsys.readouterr().out.rstrip("\n")
+    assert "\n" in root_pretty_out
+    assert json.loads(root_pretty_out)["ok"] is True

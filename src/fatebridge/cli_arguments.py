@@ -29,7 +29,7 @@ BOOL_FALSE_TOKENS = {"false", "0", "no", "n", "off"}
 
 def emit_error(payload: ServiceResult, code: int) -> int:
     """Write an error envelope to stdout and return its exit status."""
-    print(json.dumps(payload, ensure_ascii=False))
+    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
     return code
 
 
@@ -245,6 +245,7 @@ def build_parser(
         prog="fatebridge",
         description="FateBridge 确定性计算 CLI（由中央工具目录动态生成）。",
     )
+    _add_pretty_flag(parser, is_root=True)
     sub = parser.add_subparsers(dest="command", metavar="<tool>")
 
     listing = sub.add_parser("list", help="以分类文本列出工具，支持筛选")
@@ -276,10 +277,12 @@ def build_parser(
         default=False,
         help="与 --detail full 联用时附带完整 output_schema",
     )
+    _add_pretty_flag(discovery)
 
     doctor = sub.add_parser("doctor", help="检查安装；--mcp 验证独立 stdio 进程")
     doctor.add_argument("--mcp", action="store_true")
     doctor.add_argument("--family", help="检查这些 MCP 分类（CSV）")
+    _add_pretty_flag(doctor)
 
     batch = sub.add_parser(
         "batch",
@@ -304,6 +307,7 @@ def build_parser(
         default=False,
         help="输出可配合 --request-file 使用的批量计算示例 JSON",
     )
+    _add_pretty_flag(batch)
 
     target_specs: list[ToolSpec]
     if command is None or command == "__root__":
@@ -351,6 +355,15 @@ def _add_execution_flags(parser: argparse.ArgumentParser) -> None:
         )
 
 
+def _add_pretty_flag(parser: argparse.ArgumentParser, *, is_root: bool = False) -> None:
+    parser.add_argument(
+        "--pretty",
+        action="store_true",
+        default=False if is_root else argparse.SUPPRESS,
+        help="以缩进 JSON 格式输出（默认紧凑单行 JSON）",
+    )
+
+
 def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
     """Attach shared execution and delivery projection controls to each tool command."""
     _add_execution_flags(parser)
@@ -368,6 +381,7 @@ def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
         metavar="KEY",
         help=FIELDS_FLAG_DESC,
     )
+    _add_pretty_flag(parser)
 
 
 def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:

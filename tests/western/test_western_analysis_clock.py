@@ -152,12 +152,16 @@ def test_every_timing_surface_exposes_the_same_clock_contract(spec) -> None:
     for field, maximum in [("analysis_hour", 23), ("analysis_minute", 59)]:
         rest_property = rest_schema["properties"][field]
         mcp_property = mcp_schema["properties"][field]
-        # OpenAPI omits a null default and adds a display title; MCP keeps the
-        # explicit default. Compare validation semantics, not annotations.
-        assert rest_property["anyOf"] == mcp_property["anyOf"]
+        # OpenAPI keeps Pydantic's anyOf form; canonical MCP schemas collapse
+        # nullable primitives to type: ["integer", "null"] and drop null default.
+        assert mcp_property["type"] == ["integer", "null"]
+        assert mcp_property["minimum"] == 0
+        assert mcp_property["maximum"] == maximum
+        assert "anyOf" not in mcp_property
+        assert "default" not in mcp_property
+        assert "title" not in mcp_property
         assert rest_property["description"] == mcp_property["description"]
         assert rest_property.get("default") is None
-        assert mcp_property["default"] is None
         assert spec.request_model.model_fields[field].default is None
         assert field not in rest_schema["required"]
         assert field not in mcp_schema["required"]

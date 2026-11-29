@@ -24,6 +24,16 @@ if TYPE_CHECKING:
 __all__ = ["build_parser", "main", "run"]
 
 
+def _emit_json(payload: object, *, pretty: bool = False) -> None:
+    """Serialize CLI JSON compactly by default, or indented with --pretty."""
+    if pretty:
+        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+    else:
+        print(
+            json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+        )
+
+
 def _cli_command_token(argv: list[str] | None) -> str:
     tokens = sys.argv[1:] if argv is None else argv
     for token in tokens:
@@ -162,16 +172,10 @@ def run(argv: list[str] | None = None) -> int:
         from fatebridge.utils.formatting import format_json_response
 
         if args.schema:
-            print(json.dumps(describe_batch_interface(), ensure_ascii=False, indent=2))
+            _emit_json(describe_batch_interface(), pretty=args.pretty)
             return 0
         if args.example:
-            print(
-                json.dumps(
-                    describe_batch_interface()["example_input"],
-                    ensure_ascii=False,
-                    indent=2,
-                )
-            )
+            _emit_json(describe_batch_interface()["example_input"], pretty=args.pretty)
             return 0
         if not args.request_file:
             return emit_error(
@@ -220,7 +224,7 @@ def run(argv: list[str] | None = None) -> int:
         if outcome.failed:
             return emit_error(outcome.payload, 1)
 
-        print(format_json_response(outcome.payload, compact=False))
+        print(format_json_response(outcome.payload, compact=not args.pretty))
         return 0
 
     if args.command in {"list", "discover"}:
@@ -265,14 +269,7 @@ def run(argv: list[str] | None = None) -> int:
                     and args.q is None
                     and args.surface is None
                 ):
-                    print(
-                        json.dumps(
-                            describe_batch_interface(),
-                            ensure_ascii=False,
-                            indent=2,
-                            default=str,
-                        )
-                    )
+                    _emit_json(describe_batch_interface(), pretty=args.pretty)
                     return 0
                 requested_exact: list[str] = []
                 if tool_name is not None:
@@ -307,7 +304,7 @@ def run(argv: list[str] | None = None) -> int:
                         catalog,
                         specs_by_name={spec.name: spec for spec in source_specs},
                     )
-                print(json.dumps(catalog, ensure_ascii=False, indent=2, default=str))
+                _emit_json(catalog, pretty=args.pretty)
             else:
                 selected = select_specs(all_catalog(), **filters)
                 _print_tools(selected, include_footer=not any(filters.values()))
@@ -322,7 +319,7 @@ def run(argv: list[str] | None = None) -> int:
             mcp=args.mcp,
             family=args.family,
         )
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        _emit_json(result, pretty=args.pretty)
         return 0 if result["ok"] else 1
 
     spec: ToolSpec | None = getattr(args, "_spec", None)
@@ -350,7 +347,7 @@ def run(argv: list[str] | None = None) -> int:
     )
     if outcome.failed:
         return emit_error(outcome.payload, 1)
-    print(format_json_response(outcome.payload, compact=False))
+    print(format_json_response(outcome.payload, compact=not args.pretty))
     return 0
 
 

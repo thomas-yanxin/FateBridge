@@ -21,6 +21,7 @@ from fatebridge.application.projection import project_fields
 from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.cli import run
 from fatebridge.core.fengshui.models import Coverage
+from fatebridge.core.schema_cache import model_schema
 from fatebridge.services.tool_catalog import CATALOG
 from tests.fixtures.fengshui import PAYLOADS, payload
 from tests.support.transports import (
@@ -72,7 +73,12 @@ def projectable_objects(
             target = target[part.replace("~1", "/").replace("~0", "~")]
         yield from projectable_objects(root, target, path, refs)
         return
-    if node.get("type") == "object" or "properties" in node:
+    node_type = node.get("type")
+    if (
+        node_type == "object"
+        or (isinstance(node_type, list) and "object" in node_type)
+        or "properties" in node
+    ):
         yield path, node
     for name, child in node.get("properties", {}).items():
         yield from projectable_objects(root, child, (*path, name), refs)
@@ -167,7 +173,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
     published = asyncio.run(native_schemas())
     assert set(published) == {spec.name for spec in CATALOG if spec.expose_mcp}
     for spec in CATALOG:
-        central = spec.output_model.model_json_schema()
+        central = model_schema(spec.output_model)
         assert (
             run(
                 [
