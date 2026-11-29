@@ -14,12 +14,12 @@ from fractions import Fraction
 from typing_extensions import TypedDict
 
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.predictive._common import (
     determine_sect,
     planet_label,
     point_absolute_position,
 )
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc

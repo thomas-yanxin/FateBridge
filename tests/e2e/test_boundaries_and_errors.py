@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for M4 (3-Pillar), M5 (Safety Boundaries), and M8 (ErrorEnvelope)."""
+"""Opaque-box E2E tests for Three-Pillar Mode, Safety Boundaries, and ErrorEnvelope."""
 
 from __future__ import annotations
 
@@ -44,7 +44,7 @@ def _assert_python_parameter_error(
 
 
 # ---------------------------------------------------------------------------
-# M4: Three-Pillar Mode (`birth_time_unknown=True`)
+# Three-Pillar Mode (`birth_time_unknown=True`)
 # ---------------------------------------------------------------------------
 
 
@@ -258,7 +258,7 @@ async def test_three_pillar_negative_cases_422_across_surfaces(
 
 
 # ---------------------------------------------------------------------------
-# M5: Hard Safety Boundaries (`consultation_restricted`)
+# Hard Safety Boundaries (`consultation_restricted`)
 # ---------------------------------------------------------------------------
 
 
@@ -426,7 +426,7 @@ async def test_consultation_neutral_control_not_blocked(
 
 
 # ---------------------------------------------------------------------------
-# M8: Unified `ErrorEnvelope` & 4-Surface Parity
+# Unified `ErrorEnvelope` & 4-Surface Parity
 # ---------------------------------------------------------------------------
 
 

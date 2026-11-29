@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal, TypedDict
+from typing import Any, Literal
 
 from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
 from fatebridge.utils.data import get_nayin
@@ -74,13 +74,6 @@ DATA_ROOT = Path(__file__).resolve().parents[2] / "data/canping"
 INHERITED_PATH = DATA_ROOT / "canpingTiaowen.json"
 COLLATION_PATH = DATA_ROOT / "text-collation-v1.json"
 KINDS = {"male": "upper_male", "female": "middle_female", "luck": "lower_shared_luck"}
-
-
-class LegacyLuckStep(TypedDict):
-    index: int
-    branch: str
-    age_start: int
-    age_end: int
 
 
 @lru_cache(maxsize=2)
@@ -415,17 +408,6 @@ def day_palace(month_branch: str, day_branch: str, method: str = "gu") -> str:
     raise ValueError("method 仅支持 gu（原典日支）或 ming（月支变法）。")
 
 
-def ming_gong(day_palace_branch: str, hour_branch: str) -> str:
-    """命宫：日宫支配卯时起，逆数至生时。"""
-    mao_branch_number = BRANCH_NUM["卯"]
-    day_palace_number = BRANCH_NUM[day_palace_branch]
-    hour_branch_number = BRANCH_NUM[hour_branch]
-    ming_gong_number = (
-        (day_palace_number - (hour_branch_number - mao_branch_number) - 1) % 12 + 12
-    ) % 12 + 1
-    return _branch_from_num(ming_gong_number)
-
-
 def compute_number(day_branch: str, hour_branch: str, element: str) -> dict[str, int]:
     """Calculate the forward and reverse Canping lookup numbers."""
     if element not in ELEMENT_ADD:
@@ -510,30 +492,6 @@ def _kind_for_gender(gender: str | None) -> Literal["male", "female"] | None:
     raise ValueError("参评本命选栏需要明确男／女；未提供时可算数，但不能默认性别。")
 
 
-def dayun_sequence(
-    day_palace_branch: str,
-    hour_branch: str,
-    qiyun_age: int = 1,
-    count: int = 9,
-) -> tuple[list[LegacyLuckStep], str]:
-    """Generate the legacy decade sequence forward from the Ming Gong branch."""
-    ming_gong_branch = ming_gong(day_palace_branch, hour_branch)
-    first_branch_number = BRANCH_NUM[ming_gong_branch]
-    steps: list[LegacyLuckStep] = []
-    for step_index in range(count):
-        branch = _branch_from_num(first_branch_number + step_index)
-        start_age_years = qiyun_age + 10 * step_index
-        steps.append(
-            {
-                "index": step_index,
-                "branch": branch,
-                "age_start": start_age_years,
-                "age_end": start_age_years + 9,
-            }
-        )
-    return steps, ming_gong_branch
-
-
 def _year_ganzhi(year: int) -> str:
     return GANS[((year - 4) % 10 + 10) % 10] + BRANCHES[((year - 4) % 12 + 12) % 12]
 
@@ -546,13 +504,9 @@ def calculate(
     hour_branch: str,
     gender: str | None = None,
     method: str = "gu",
-    qiyun_age: int = 1,
-    liunian_branch: str | None = None,
-    active_dayun_branch: str | None = None,
-    include_luck: bool = True,
     compact_verses: bool = False,
 ) -> dict[str, Any]:
-    """本命 + 大运 (+ 可选单点流年) 起数与条文。"""
+    """本命起数与条文。"""
     kind_main = _kind_for_gender(gender)
     normalized_gender = (
         None if kind_main is None else ("女" if kind_main == "female" else "男")
@@ -562,33 +516,6 @@ def calculate(
 
     benming = compute_number(dp_branch, hour_branch, element)
     benming_verses = _verses(element, benming, kind_main, compact=compact_verses)
-
-    luck_steps, ming_gong_branch = (
-        dayun_sequence(dp_branch, hour_branch, qiyun_age) if include_luck else ([], "")
-    )
-    dayun: list[dict[str, Any]] = []
-    for step in luck_steps:
-        info = compute_number(dp_branch, step["branch"], element)
-        dayun.append(
-            {
-                **step,
-                **info,
-                "verses": _verses(element, info, "luck", compact=compact_verses),
-            }
-        )
-
-    liunian: dict[str, Any] | None = None
-    if liunian_branch:
-        if active_dayun_branch is None or active_dayun_branch not in BRANCHES:
-            raise ValueError("单点流年须明确active_dayun_branch，不能默认取第一运。")
-        taisui_branch = _branch_of(liunian_branch)
-        annual_numbers = compute_number(taisui_branch, active_dayun_branch, element)
-        liunian = {
-            "taisui_branch": taisui_branch,
-            "dayun_branch": active_dayun_branch,
-            **annual_numbers,
-            "verses": _verses(element, annual_numbers, "luck", compact=compact_verses),
-        }
 
     return {
         "method": method,
@@ -602,112 +529,8 @@ def calculate(
             "hour_branch": hour_branch,
         },
         "day_palace_branch": dp_branch,
-        "ming_gong": ming_gong_branch,
         "kind_main": kind_main,
         "benming": {**benming, "verses": benming_verses},
-        "dayun": dayun,
-        "liunian": liunian,
-        "qiyun_age": qiyun_age if include_luck else None,
-        "dayun_policy": ("minggong_forward_v1" if include_luck else "not_computed"),
-    }
-
-
-def liunian_series(
-    *,
-    year_gz: str,
-    month_branch: str,
-    day_branch: str,
-    hour_branch: str,
-    gender: str | None = None,
-    method: str = "gu",
-    qiyun_age: int = 1,
-    birth_year: int | None = None,
-    start_age: int = 1,
-    end_age: int = 120,
-) -> dict[str, Any]:
-    """按虚岁与实际大运支逐岁起数；保留紧凑结构。"""
-    if (
-        type(start_age) is not int
-        or type(end_age) is not int
-        or start_age < 1
-        or end_age < start_age
-    ):
-        raise ValueError("年序年龄范围须为从1起的有序整数。")
-    if type(qiyun_age) is not int or qiyun_age < 0:
-        raise ValueError("起运年龄须为明确的非负整数。")
-    if birth_year is not None and (type(birth_year) is not int or birth_year < 1):
-        raise ValueError("公历年标签须为正整数；未知用None，不能用布尔值代替。")
-    if birth_year is not None and _year_ganzhi(birth_year) != year_gz:
-        raise ValueError("流年起始年标签须与出生年柱一致；立春前不能直接用公历出生年。")
-    result = calculate(
-        year_gz=year_gz,
-        month_branch=month_branch,
-        day_branch=day_branch,
-        hour_branch=hour_branch,
-        gender=gender,
-        method=method,
-        qiyun_age=qiyun_age,
-        include_luck=False,
-        compact_verses=True,
-    )
-    element = result["element"]
-    cycle = tuple(GANS[i % 10] + BRANCHES[i % 12] for i in range(60))
-    birth_cycle_index = cycle.index(year_gz)
-    count = max(9, (end_age - qiyun_age) // 10 + 1)
-    sequence, _ = dayun_sequence(
-        result["day_palace_branch"], hour_branch, qiyun_age, count
-    )
-    dayun: list[dict[str, Any]] = []
-    for step in sequence:
-        info = compute_number(result["day_palace_branch"], step["branch"], element)
-        dayun.append(
-            {**step, **info, "verses": _verses(element, info, "luck", compact=True)}
-        )
-
-    def dayun_at(age: int) -> dict[str, Any] | None:
-        k = (age - qiyun_age) // 10
-        if k < 0:
-            return None
-        return dayun[k]
-
-    rows: list[dict[str, Any]] = []
-    for age in range(start_age, end_age + 1):
-        year = birth_year + age - 1 if birth_year is not None else None
-        ganzhi = cycle[(birth_cycle_index + age - 1) % 60]
-        taisui = ganzhi[1]
-        row: dict[str, Any] = {
-            "age": age,
-            "year": year,
-            "ganzhi": ganzhi,
-            "taisui_branch": taisui,
-        }
-        dy = dayun_at(age)
-        if dy is None:
-            rows.append({**row, "status": "not_started"})
-            continue
-        info = compute_number(taisui, dy["branch"], element)
-        row.update(
-            {
-                "status": "active",
-                "dayun_branch": dy["branch"],
-                "num_shun": info["num_shun"],
-                "num_ni": info["num_ni"],
-            }
-        )
-        rows.append(row)
-    return {
-        "element": element,
-        "part_name": result["part_name"],
-        "dayun": dayun,
-        "rows": rows,
-        "qiyun_age": qiyun_age,
-        "birth_pillar_year": birth_year,
-        "year_boundary": (
-            "provided_year_labels_only"
-            if birth_year is not None
-            else "relative_ganzhi_year_labels_only"
-        ),
-        "age_policy": "relative_sexagenary_year_ordinal; no_actual_boundaries",
     }
 
 

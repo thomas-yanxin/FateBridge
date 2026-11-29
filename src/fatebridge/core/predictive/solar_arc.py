@@ -9,6 +9,7 @@ from typing import Any
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.geometry import longitude_float, native_lahiri_ayanamsha
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import ASPECT_DEGREES, planet_label
 from fatebridge.core.predictive._common import (
@@ -18,7 +19,6 @@ from fatebridge.core.predictive._common import (
     point_absolute_position,
     source_arc_positions,
 )
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.predictive.progressions import (
     ProgressionCalculationOptions,
     calculate_secondary_progression_clock,

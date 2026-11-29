@@ -46,3 +46,49 @@ def test_interpretation_schema_paths_valid_and_rejects_stale_qimen_evidence(
     out = capsys.readouterr().out
     assert "evidence.door_palace_relation" in out
     assert "qualification.door_palace_evidence" in out
+
+
+def test_docs_contain_valid_runnable_batch_json_examples() -> None:
+    """Published agent/API docs contain copy-pasteable batch JSON examples that execute cleanly."""
+    import re
+
+    from fatebridge.application.batch import BatchRequest, execute_batch
+
+    root = check_docs.ROOT
+    doc_paths = [
+        root / "README.md",
+        root / "AGENTS.md",
+        root / "docs" / "agent-guide.md",
+        root / "docs" / "api-reference.md",
+    ]
+    json_block_re = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
+
+    docs_with_batch_examples: dict[str, list[dict[str, object]]] = {}
+    for path in doc_paths:
+        text = path.read_text(encoding="utf-8")
+        batch_blocks: list[dict[str, object]] = []
+        for match in json_block_re.finditer(text):
+            raw = match.group(1).strip()
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(parsed, dict) and isinstance(parsed.get("calls"), list):
+                batch_blocks.append(parsed)
+        if batch_blocks:
+            docs_with_batch_examples[path.relative_to(root).as_posix()] = batch_blocks
+
+    required_docs = ["README.md", "AGENTS.md", "docs/agent-guide.md"]
+    missing = [doc for doc in required_docs if doc not in docs_with_batch_examples]
+    assert (
+        not missing
+    ), f"Missing copy-pasteable ```json batch example block in: {missing}"
+
+    specs = {spec.name: spec for spec in CATALOG}
+    for rel_path, blocks in docs_with_batch_examples.items():
+        for idx, batch_payload in enumerate(blocks):
+            req = BatchRequest.model_validate(batch_payload)
+            result = execute_batch(specs, req)
+            assert (
+                result.get("status") == "ok"
+            ), f"{rel_path} batch example #{idx} status != 'ok': {result}"

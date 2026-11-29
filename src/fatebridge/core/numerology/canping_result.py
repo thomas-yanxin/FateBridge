@@ -114,7 +114,6 @@ def build_canping_result(
         hour_branch=hour_branch,
         gender=normalized_gender,
         method=normalized_method,
-        include_luck=False,
         compact_verses=True,
     )
     timing, periods, series = build_canping_timing(
@@ -128,9 +127,7 @@ def build_canping_result(
         window_start=window_start,
         window_end=window_end,
     )
-    result.update(
-        dayun=periods, ming_gong=None, qiyun_age=None, dayun_policy=dayun_method
-    )
+    result["dayun"] = periods
     result["timing"] = timing
     analysis_context = {
         **input_normalized,
@@ -158,7 +155,7 @@ def build_canping_result(
         "element": result["element"],
         "part_name": result["part_name"],
         "day_palace_branch": result["day_palace_branch"],
-        "ming_gong": result["ming_gong"],
+        "ming_gong": None,
         "benming": result["benming"],
         "dayun": result["dayun"],
         "liunian_series": series,

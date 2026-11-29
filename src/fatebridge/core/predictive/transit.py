@@ -18,7 +18,11 @@ from fatebridge.core.astro.geometry import (
     native_lahiri_ayanamsha,
 )
 from fatebridge.core.astro.house_positions import build_ecliptic_house_projection
-from fatebridge.core.astro.native_chart import HOUSE_ATTRIBUTES, _house_for_longitude
+from fatebridge.core.astro.native_chart import (
+    HOUSE_ATTRIBUTES,
+    NativeSubject,
+    _house_for_longitude,
+)
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import ASPECT_DEGREES
@@ -29,7 +33,6 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
     extract_named_points,
 )
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name

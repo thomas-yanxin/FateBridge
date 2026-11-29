@@ -1065,7 +1065,7 @@ def test_unknown_aspect_degree_falls_back_to_generic_label() -> None:
     assert primary_direction_aspect_meta(150) == ("150deg", "150°")
 
 
-def test_m4_1_contracts_aspects_dignity_post_prune_summary_and_alias_deletion() -> None:
+def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None:
     from copy import deepcopy
 
     from fatebridge.application.examples import example_input

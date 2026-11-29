@@ -34,9 +34,9 @@
 
 参评须明确出生时刻、时区与已知性别（不默认男命）；`method=gu` 取真实日支，显式 `ming` 为月支变法，`dayun_method` 默认 `bazi_appendix_v1`，不混称河洛六九年卦运。
 
-- **首行、全运与年界（`timing_policy` / `calendar_boundaries`）**：首次按 `timing_policy` 视图取同次 `schedule_basis`、`first_row`、`first_period` 与 `selected`；旧法 `first_period=null` 仅表示无已核日期首运，不漏掉有实际编号与岁运条文的 `first_row`（`dayun[0]`）。全运读 `periods`，121 个立春读 `calendar_boundaries`。封装 DE440 独立年表登记 1700—2300 年，附法与连续法的 120 年序列另有具名有界立春许可（含 1699 年界与至 2420 年派生年界），不扩大独立年表范围或认证未来 UTC。
-- **方法条款与原典引证（`schedule_basis`）**：按 `schedule_basis.profile_id`、`policy_id`、`applied_clause_ids` 与 `future_clock_policy` 解释起运方向、折算与落点；连续法不执行整数借除，旧法不借附段认证实际日期。需要详细原文条款与出处时查 `knowledge_catalog`/`knowledge_read`，结合 `canping_timing.calendar_offset` 与 `date_mapping_statement` 说明日期适用范围。
-- **旧命宫、替支与目标查询**：显式旧命宫流年按实际出生年柱对应年标签起排（`liunian_series.birth_pillar_year/year_boundary/age_policy`）。实际时刻查询用带时区 `analysis_datetime`，读 `canping_timing.selected` 与 `numerology_evidence.selected_texts`；`not_started` 不生成流年断语，`status=split` 必须按 `segments` 边界分段说明；120 行是干支年序覆盖。
+- **首行、全运与年界（`timing_policy` / `calendar_boundaries`）**：首次按 `timing_policy` 视图取同次 `schedule_basis`、`first_row`、`first_period` 与 `selected`。全运读 `periods`，121 个立春读 `calendar_boundaries`。封装 DE440 独立年表登记 1700—2300 年，附法与连续法的 120 年序列另有具名有界立春许可（含 1699 年界与至 2420 年派生年界），不扩大独立年表范围或认证未来 UTC。
+- **方法条款与原典引证（`schedule_basis`）**：按 `schedule_basis.profile_id`、`policy_id`、`applied_clause_ids` 与 `future_clock_policy` 解释起运方向、折算与落点；连续法不执行整数借除。需要详细原文条款与出处时查 `knowledge_catalog`/`knowledge_read`，结合 `canping_timing.calendar_offset` 与 `date_mapping_statement` 说明日期适用范围。
+- **流年系列与目标查询**：120 干支年序标签按实际出生年柱对应年标签起排（`liunian_series.birth_pillar_year/year_boundary/age_policy`）。实际时刻查询用带时区 `analysis_datetime`，读 `canping_timing.selected` 与 `numerology_evidence.selected_texts`；`not_started` 不生成流年断语，`status=split` 必须按 `segments` 边界分段说明；120 行是干支年序覆盖。
 
 ## 同次交付与核验
 

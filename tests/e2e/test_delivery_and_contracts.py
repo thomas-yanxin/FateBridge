@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for M2 (91-tool delivery, isomorphism, <=10 KiB budget & R3 scope)."""
+"""Opaque-box E2E tests for 91-tool delivery, isomorphism, <=10 KiB budget & scope limits."""
 
 from __future__ import annotations
 
@@ -109,7 +109,7 @@ def _assert_default_vs_full_invariants(
 
 
 # ---------------------------------------------------------------------------
-# M2: 91-Tool & 6-Mode Isomorphism, `omitted_fields`, Hygiene & <=10 KiB Budget
+# 91-Tool & 6-Mode Isomorphism, `omitted_fields`, Hygiene & <=10 KiB Budget
 # ---------------------------------------------------------------------------
 
 
@@ -148,7 +148,7 @@ def test_supplemental_modes_default_vs_full_budget_and_hygiene(
 
 
 # ---------------------------------------------------------------------------
-# M2: Evidence Views & Wildcard `default_omit` Restoration
+# Evidence Views & Wildcard `default_omit` Restoration
 # ---------------------------------------------------------------------------
 
 
@@ -291,7 +291,7 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
 
 
 # ---------------------------------------------------------------------------
-# M2: 5-Surface Delivery Parity (default / view / dotted / * / fields)
+# 5-Surface Delivery Parity (default / view / dotted / * / fields)
 # ---------------------------------------------------------------------------
 
 
@@ -400,7 +400,7 @@ async def test_five_surface_delivery_parity_across_modes(
 
 
 # ---------------------------------------------------------------------------
-# M2 / R3: Scope Parameters & Explicit `*_total_count` Bounds
+# Scope Parameters & Explicit `*_total_count` Bounds
 # ---------------------------------------------------------------------------
 
 
@@ -464,7 +464,7 @@ def _assert_total_count_invariants(
                     assert len(items) == value
 
 
-def test_r3_astro_and_western_scope_limits_and_total_counts(
+def test_astro_and_western_scope_limits_and_total_counts(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
@@ -612,7 +612,7 @@ def test_r3_astro_and_western_scope_limits_and_total_counts(
         assert not err.ok and err.status_code == 422
 
 
-def test_r3_bazi_knowledge_and_solar_terms_scope_boundaries(
+def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:

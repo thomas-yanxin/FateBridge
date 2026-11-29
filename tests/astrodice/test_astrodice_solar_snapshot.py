@@ -75,6 +75,22 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
         policy = result["chart"]["params"]["chart_profile"]["apparent_position_policy"]
         assert policy["bodies"]["Mercury"]["unbent_ray_domain"] == "behind_solar_disc"
         assert policy["source_model_regularity"]["axis_continuity_certified"] is False
+        import re
+
+        source_contexts = policy["source_contexts"]
+        for key in source_contexts:
+            assert re.fullmatch(r"[a-z][a-z0-9_]*", key), key
+        for target in (
+            "mercury",
+            "venus",
+            "mars",
+            "jupiter",
+            "saturn",
+            "uranus",
+            "neptune",
+            "pluto",
+        ):
+            assert f"{target}_solar_policy_unbent_ray" in source_contexts
         result.pop("run_metadata")
     assert values[0] == values[1] == values[2]
 

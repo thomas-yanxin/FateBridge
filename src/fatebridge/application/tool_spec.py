@@ -44,7 +44,6 @@ class EvidenceView(TypedDict):
     relative_mode: NotRequired[str]
     primary_layer: NotRequired[str]
     scope: NotRequired[str]
-    aliases: NotRequired[list[str | int]]
 
 
 EvidenceViews = dict[str, EvidenceView]

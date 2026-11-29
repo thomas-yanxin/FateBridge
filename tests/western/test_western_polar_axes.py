@@ -7,12 +7,12 @@ import pytest
 
 from fatebridge.core.astro import ephemeris
 from fatebridge.core.astro.house_positions import build_ecliptic_house_projection
-from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.predictive.native_chart import (
+from fatebridge.core.astro.native_chart import (
     HOUSE_ATTRIBUTES,
     HOUSE_NAMES,
     build_native_subject,
 )
+from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.services.astrology import calculate_core_chart_analysis
 from tests.fixtures.western_natal import GREENWICH_EQUINOX_BIRTH as BIRTH
 

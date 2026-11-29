@@ -9,13 +9,13 @@ from typing import Any
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state, fast_swe_call
 from fatebridge.core.astro.geometry import native_lahiri_ayanamsha
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path, swe
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.predictive._common import build_subject, point_to_dict
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.civil_time import utc_calendar
 

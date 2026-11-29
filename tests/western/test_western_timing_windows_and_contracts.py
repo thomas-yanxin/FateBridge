@@ -1,4 +1,4 @@
-"""Tests for M4-3 Western timing windows, transit range scan, ZR flags/views, PD snake_case, and summaries."""
+"""Tests for Western timing windows, transit range scan, ZR flags/views, PD snake_case, and summaries."""
 
 from __future__ import annotations
 

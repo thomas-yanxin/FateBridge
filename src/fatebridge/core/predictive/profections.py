@@ -8,6 +8,7 @@ from typing import Any
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.predictive._common import (
     TIMING_POINT_NAMES,
     build_subject,
@@ -20,7 +21,6 @@ from fatebridge.core.predictive._common import (
     resolve_local_birthday_anniversary,
     sign_label,
 )
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name

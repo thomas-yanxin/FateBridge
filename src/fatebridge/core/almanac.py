@@ -439,11 +439,6 @@ class SolarTerm:
         return self.calendar.require_datetime()
 
     @property
-    def utc_key(self) -> tuple[int, int]:
-        """Legacy display-grid key; numerical boundary decisions use point.day."""
-        return self.calendar.utc.ordinal, self.calendar.utc.microseconds_of_day
-
-    @property
     def date_key(self) -> str:
         moment = self.calendar.as_datetime()
         if moment is not None:

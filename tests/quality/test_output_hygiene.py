@@ -214,17 +214,6 @@ def test_interpret_astrology_dice_sky_context_keys_are_snake_case() -> None:
         ]["source_contexts"]
         for key in source_contexts:
             assert SNAKE_CASE_RE.match(key), key
-        for target in (
-            "mercury",
-            "venus",
-            "mars",
-            "jupiter",
-            "saturn",
-            "uranus",
-            "neptune",
-            "pluto",
-        ):
-            assert f"{target}_solar_policy_unbent_ray" in source_contexts
 
 
 def test_knowledge_catalog_payload_is_concise() -> None:

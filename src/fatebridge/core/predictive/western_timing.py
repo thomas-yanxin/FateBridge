@@ -8,6 +8,7 @@ from typing import Any
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.predictive._common import (
     build_lot_payloads,
     build_natal_subject,
@@ -19,7 +20,6 @@ from fatebridge.core.predictive._common import (
 )
 from fatebridge.core.predictive.decennials import build_decennials_payload
 from fatebridge.core.predictive.firdaria import build_firdaria_payload
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.core.predictive.primary_directions import (
     build_primary_direction_analysis,
     build_primary_direction_chart_payload,

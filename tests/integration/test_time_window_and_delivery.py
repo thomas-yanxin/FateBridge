@@ -1,4 +1,4 @@
-"""M1 contract tests: time_window, TimeWindowMixin, post-pruning summary_builder, and discovery budgets."""
+"""Contract tests for time_window, TimeWindowMixin, post-pruning summary_builder, and discovery budgets."""
 
 from __future__ import annotations
 

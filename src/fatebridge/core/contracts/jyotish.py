@@ -417,10 +417,6 @@ class JyotishIndia(PartialOutput):
     interpretation_scope: str | None = None
 
 
-class India(JyotishIndia):
-    """Legacy name retained for the expanded Indian contract."""
-
-
 class DashaPeriod(PartialOutput):
     lord: str | None = None
     major_lord: str | None = None

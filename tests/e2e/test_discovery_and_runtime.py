@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for M1 (Progressive Discovery) and M7 (Ephemeris & Runtime)."""
+"""Opaque-box E2E tests for Progressive Discovery, Ephemeris & Runtime."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 
 
 # ---------------------------------------------------------------------------
-# M1: Progressive Discovery & Surface Schema Parity
+# Progressive Discovery & Surface Schema Parity
 # ---------------------------------------------------------------------------
 
 
@@ -324,7 +324,7 @@ async def test_mcp_and_openapi_schemas_parity(
 
 
 # ---------------------------------------------------------------------------
-# M7: Ephemeris & Runtime Endpoints
+# Ephemeris & Runtime Endpoints
 # ---------------------------------------------------------------------------
 
 

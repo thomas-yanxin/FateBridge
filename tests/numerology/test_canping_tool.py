@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fatebridge.core.numerology.canping import (
+    _verses,
     calculate,
     compute_number,
     lookup_record,
@@ -70,34 +71,28 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
         hour_branch="午",
         gender="男",
         method="ming",
-        qiyun_age=3,
-        liunian_branch="戌",
-        active_dayun_branch="申",
     )
-    assert (result["element"], result["day_palace_branch"], result["ming_gong"]) == (
+    assert (result["element"], result["day_palace_branch"]) == (
         "土",
         "亥",
-        "申",
     )
     # Earth adds 55 to 2000 and the two 子-origin counts, plus 100 per
     # directional count. The inclusive 亥-to-午 counts are 8 and 6.
     natal = result["benming"]
     assert (natal["num_shun"], natal["num_ni"]) == (2874, 2674)
-    # Luck substitutes each successive branch for the hour. Volume 6's
-    # same-branch example counts a full turn plus the starting position.
+    # Luck substitutes each successive branch for the hour against the day palace.
     expected_luck = [
-        (3, 12, "申", 3076, 2476),
-        (13, 22, "酉", 3177, 2377),
-        (23, 32, "戌", 3278, 2278),
-        (33, 42, "亥", 3379, 3379),
-        (43, 52, "子", 2268, 3268),
-        (53, 62, "丑", 2369, 3169),
-        (63, 72, "寅", 2470, 3070),
-        (73, 82, "卯", 2571, 2971),
-        (83, 92, "辰", 2672, 2872),
+        ("申", 3076, 2476),
+        ("酉", 3177, 2377),
+        ("戌", 3278, 2278),
+        ("亥", 3379, 3379),
+        ("子", 2268, 3268),
+        ("丑", 2369, 3169),
+        ("寅", 2470, 3070),
+        ("卯", 2571, 2971),
+        ("辰", 2672, 2872),
     ]
-    annual = result["liunian"]
-    assert (annual["taisui_branch"], annual["dayun_branch"]) == ("戌", "申")
+    annual = compute_number("戌", "申", "土")
     assert (annual["num_shun"], annual["num_ni"]) == (3175, 2375)
 
     assert natal["verses"]["text_shun"] == ""
@@ -107,7 +102,6 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
     assert natal["verses"]["selection_ni"]["column"] == "upper_male"
     assert natal["verses"]["selection_ni"]["source_pdf_page"] == 103
     assert "witnesses" not in natal["verses"]["selection_ni"]
-    luck = result["dayun"]
     # National Archives of Japan, 305-0271, volume 6. The Earth luck cells
     # are identified by their number and PDF page. Three forward rows are absent locally.
     earth_luck: dict[int, tuple[int | None, str]] = {
@@ -129,16 +123,10 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
         2278: (104, "遊舟入水中，進退不由己。"),
         3379: (104, "塞翁須失馬，反禍又成福。"),
     }
-    for step, expected in zip(luck, expected_luck, strict=True):
-        assert (
-            step["age_start"],
-            step["age_end"],
-            step["branch"],
-            step["num_shun"],
-            step["num_ni"],
-        ) == expected
-        start, end, branch, forward, reverse = expected
-        verses = step["verses"]
+    for branch, forward, reverse in expected_luck:
+        info = compute_number("亥", branch, "土")
+        assert (info["num_shun"], info["num_ni"]) == (forward, reverse)
+        verses = _verses("土", info, "luck", compact=False)
         for direction, number in (("shun", forward), ("ni", reverse)):
             page, text = earth_luck[number]
             selection = verses[f"selection_{direction}"]

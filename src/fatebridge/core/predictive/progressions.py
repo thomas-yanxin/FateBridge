@@ -7,6 +7,7 @@ from fractions import Fraction
 from typing import Any
 
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import (
     SECONDARY_PROGRESSION_YEAR_KEY as SECONDARY_PROGRESSION_YEAR_KEY,
 )
@@ -22,7 +23,6 @@ from fatebridge.core.predictive._common import (
     extract_reference_longitudes,
     point_to_dict,
 )
-from fatebridge.core.predictive.native_chart import NativeSubject
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 

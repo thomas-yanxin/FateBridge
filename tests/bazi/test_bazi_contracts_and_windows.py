@@ -1,4 +1,4 @@
-"""Focused M2 contract, English schema, compression, window scan, and evidence view tests."""
+"""BaZi and Chinese calendar contract, English schema, compression, window scan, and evidence view tests."""
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from fatebridge.utils.errors import ParameterError
 
 _CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
 
-M2_TOOLS = [
+BAZI_AND_CALENDAR_TOOLS = [
     "bazi_overview",
     "bazi_birth_chart",
     "bazi_marriage",
@@ -86,8 +86,8 @@ def _collect_dict_keys(obj: Any, prefix: str = "$") -> list[str]:
     return paths
 
 
-@pytest.mark.parametrize("tool_name", M2_TOOLS)
-def test_m2_tools_have_zero_chinese_dict_keys_and_pass_validation_within_10kib(
+@pytest.mark.parametrize("tool_name", BAZI_AND_CALENDAR_TOOLS)
+def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation_within_10kib(
     tool_name: str,
 ) -> None:
     spec = SPECS[tool_name]
@@ -365,8 +365,10 @@ def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> Non
     assert "comparison_policy" not in default_out["lunar_calendar"]["next_jieqi"]
 
 
-@pytest.mark.parametrize("tool_name", M2_TOOLS)
-def test_m2_evidence_views_work_for_both_include_and_fields(tool_name: str) -> None:
+@pytest.mark.parametrize("tool_name", BAZI_AND_CALENDAR_TOOLS)
+def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
+    tool_name: str,
+) -> None:
     spec = SPECS[tool_name]
     views = evidence_views(spec)
     if not views:

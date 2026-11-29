@@ -19,7 +19,7 @@ from fatebridge.core.contracts.common import (
     UTCDefinitionEvidence,
     WesternUTCRepresentation,
 )
-from fatebridge.core.contracts.jyotish import India, Vimshottari
+from fatebridge.core.contracts.jyotish import JyotishIndia, Vimshottari
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
@@ -1896,12 +1896,7 @@ class BirthClockConversion(PartialOutput):
 
 
 class WesternSolarTimeReference(PartialOutput):
-    method_id: (
-        Literal[
-            "western_solar_rebase_ut1_v1", "western_solar_rebase_coherent_tt_ut1_v2"
-        ]
-        | None
-    ) = None
+    method_id: Literal["western_solar_rebase_coherent_tt_ut1_v2"] | None = None
     recorded_utc: str | None = None
     recorded_julian_day_tt: float | None = Field(default=None, allow_inf_nan=False)
     equation_of_time_julian_day_ut1: float | None = Field(
@@ -2323,7 +2318,7 @@ class VedicChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     person_info: ChartPerson | None = None
     summary: str | None = None
-    vedic_chart: India | None = None
+    vedic_chart: JyotishIndia | None = None
 
 
 class VimshottariDashaOutput(ProjectedOutput):

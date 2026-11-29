@@ -23,7 +23,6 @@ DOWNGRADED_EPHEMERIS_MODELS = frozenset(
         "moshier",
         "mixed",
         "fatebridge_analytic_solar_v1",
-        "fatebridge_complete_moshier_solar_v1",
         "fatebridge_complete_moshier_solar_v2",
         # note (ephemeris): Bounded DE441 source coverage keeps the downgraded status.
         "fatebridge_de441_solar_v1",

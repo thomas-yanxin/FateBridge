@@ -372,21 +372,3 @@ def resolve_solar_epoch(
             "swisseph_version": str(runtime.swe.version),
             "source_sections": "9.2, 9.4; apparent solar hour-angle expression",
         }
-
-
-def resolve_solar_birth_clock(
-    wall: datetime,
-    longitude: float,
-    basis: str,
-    *,
-    ephemeris_policy: str = "auto",
-) -> tuple[datetime, dict[str, Any]]:
-    """Compatibility path for consumers that explicitly require datetime.
-
-    Physical-native callers use resolve_solar_epoch instead. This wrapper
-    cannot represent second60 and continues to reject it without shifting it.
-    """
-    epoch, receipt = resolve_solar_epoch(
-        wall, longitude, basis, ephemeris_policy=ephemeris_policy
-    )
-    return epoch.require_datetime(), receipt

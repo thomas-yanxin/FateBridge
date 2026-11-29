@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for M3 (`run_batch`), M6 (Clock, Timezone & Place), and Tier 4 workflows."""
+"""Opaque-box E2E tests for `run_batch`, Clock, Timezone & Place, and multi-tradition workflows."""
 
 from __future__ import annotations
 
@@ -77,7 +77,7 @@ def _call_cli_batch(batch_payload: dict[str, Any]) -> Any:
 
 
 # ---------------------------------------------------------------------------
-# M3: `run_batch` 4-Level Precedence, Subject Mapping & Boundaries
+# `run_batch` 4-Level Precedence, Subject Mapping & Boundaries
 # ---------------------------------------------------------------------------
 
 
@@ -492,11 +492,11 @@ async def test_batch_unseeded_liuyao_seed_isolation(
 
 
 @pytest.mark.asyncio
-async def test_tier4_multi_tradition_batch_consultation_workflow(
+async def test_multi_tradition_batch_consultation_workflow(
     mcp_client: Client,
     e2e_as_of: str,
 ) -> None:
-    """Tier 4: Realistic multi-tradition batch consultation under frozen clock."""
+    """Realistic multi-tradition batch consultation under frozen clock."""
     batch_payload: dict[str, Any] = {
         "subjects": {"native": ALICE_SUBJECT, "partner": BOB_SUBJECT},
         "context": CONSULTATION_CONTEXT,
@@ -564,7 +564,7 @@ async def test_tier4_multi_tradition_batch_consultation_workflow(
 
 
 # ---------------------------------------------------------------------------
-# M6: Frozen Clock (`as_of`), DST/Fold, Timezone & Place Resolution
+# Frozen Clock (`as_of`), DST/Fold, Timezone & Place Resolution
 # ---------------------------------------------------------------------------
 
 
