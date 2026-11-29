@@ -233,8 +233,7 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
         )
 
     views = evidence_views(spec) or {}
-    assert "annual_timeline" in views
-    out_view = deliver_response(
-        raw_win, spec=spec, include=["annual_timeline"], request=req_win
-    )
+    assert "board" in views and "relations" in views
+    out_view = deliver_response(raw_win, spec=spec, include=["board"], request=req_win)
     assert len(out_view["runyear"]["annual_timeline"]) == 4
+    assert "twelve_board" in out_view["liuren"]

@@ -246,7 +246,7 @@ def test_ziwei_timing_optional_and_partial_dates_with_reproducibility() -> None:
     )
     assert partial["analysis_context"]["analysis_datetime"] == "2026-01-01 00:00:00"
     assert partial["analysis_context"]["basis"] == "declared_partial_components"
-    assert "current_time_frozen" not in partial["run_metadata"]["warnings"]
+    assert "current_time_frozen" not in partial["run_metadata"].get("warnings", [])
 
     omitted = _call_tool(
         "ziwei_timing",

@@ -23,6 +23,10 @@ if TYPE_CHECKING:
 def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
     if not spec.required_output_fields:
         raise ValueError(f"ToolSpec {spec.name!r} must declare required_output_fields")
+    if spec.tradition is None:
+        raise ValueError(f"ToolSpec {spec.name!r} must declare tradition")
+    if not spec.intent:
+        raise ValueError(f"ToolSpec {spec.name!r} must declare non-empty intent")
     spec_dict = object.__getattribute__(spec, "__dict__")
     has_explicit_output = (
         spec_dict.get("output_model", _UNSET_OUTPUT_MODEL) is not _UNSET_OUTPUT_MODEL
@@ -100,14 +104,20 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         DomainPlugin("timing", tuple(TIMING_SPECS)),
         DomainPlugin("divination", tuple(DIVINATION_SPECS)),
         DomainPlugin("metaphysics", (*ZIWEI_SPECS, *SANSHI_SPECS)),
-        DomainPlugin("reference", tuple(REFERENCE_SPECS)),
-        DomainPlugin("astrology", tuple(ASTROLOGY_SPECS)),
+        DomainPlugin("knowledge", tuple(REFERENCE_SPECS)),
+        DomainPlugin("astro", tuple(ASTROLOGY_SPECS)),
         DomainPlugin("western_timing", tuple(WESTERN_TIMING_SPECS)),
         DomainPlugin("western_lifespan", tuple(WESTERN_LIFESPAN_SPECS)),
-        DomainPlugin("western_events", tuple(WESTERN_EVENTS_SPECS)),
+        DomainPlugin("western_event", tuple(WESTERN_EVENTS_SPECS)),
         DomainPlugin("fengshui", tuple(FENGSHUI_SPECS)),
         DomainPlugin("psychometrics", tuple(PSYCHOMETRICS_SPECS)),
     )
+    for plugin in plugins:
+        for spec in plugin.specs:
+            if spec.family != plugin.name:
+                raise ValueError(
+                    f"ToolSpec {spec.name!r} family {spec.family!r} != plugin {plugin.name!r}"
+                )
     catalog = [_enrich_builtin_spec(spec) for spec in assemble_catalog(plugins)]
     return plugins, catalog
 

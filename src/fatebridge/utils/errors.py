@@ -254,10 +254,17 @@ _EXTRA_FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
     "kwargs": ("arguments",),
     "birth_place_name": ("birth_place",),
     "place_name": ("place", "analysis_place", "birth_place"),
+    "timezone": ("birth_timezone", "analysis_timezone", "timezone_name"),
     "tz": ("timezone", "analysis_timezone", "birth_timezone", "timezone_name"),
     "lon": ("longitude", "analysis_longitude", "birth_longitude"),
     "lng": ("longitude", "analysis_longitude", "birth_longitude"),
     "lat": ("latitude", "analysis_latitude", "birth_latitude"),
+    "analysis_year": ("year",),
+    "analysis_month": ("month",),
+    "analysis_day": ("day",),
+    "analysis_hour": ("hour",),
+    "analysis_minute": ("minute",),
+    "analysis_second": ("second",),
 }
 
 
@@ -393,6 +400,7 @@ def validation_issues_result(
             )
             if key in context
         }
+        extra_hint: str | None = None
         if code == "extra_forbidden" and loc:
             target_fields = _resolve_model_fields_at_loc(root_model, tuple(loc))
             if target_fields is None and allowed_fields and len(loc) == 1:
@@ -413,11 +421,20 @@ def validation_issues_result(
                         unknown_name, sorted_fields, n=5, cutoff=0.5
                     )
                     suggestions = list(dict.fromkeys([*synonym_hits, *fuzzy_hits]))[:5]
+                    if {"tool", "arguments"}.issubset(
+                        target_fields
+                    ) and not synonym_hits:
+                        extra_hint = "工具专属参数应放在 calls[].arguments 对象内"
+                        constraints["hint"] = extra_hint
+                        if "arguments" not in suggestions:
+                            suggestions = ["arguments", *suggestions][:5]
                     if suggestions:
                         constraints["suggestions"] = suggestions
         if field := context.get("path"):
             path = f"{path}.{field}" if path else field
         issue_message = item["msg"]
+        if extra_hint:
+            issue_message = f"{issue_message}（{extra_hint}）"
         if code == "consultation_restricted":
             is_restricted = True
             constraints = {"policy": context["policy"]}
@@ -547,9 +564,7 @@ def calculation_guard(
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> dict[str, Any]:
             try:
                 return func(*args, **kwargs)
-            except (
-                Exception
-            ) as exc:  # noqa: BLE001 - preserve the public error envelope
+            except Exception as exc:  # noqa: BLE001 - preserve the public error envelope
                 return handle_calculation_error(exc, operation)
 
         return wrapper

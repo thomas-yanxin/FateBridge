@@ -48,19 +48,18 @@ def test_original_input_replay_and_identity_agree_across_actual_surfaces(
         receipt_path(spec),
     ]
     first = asyncio.run(native(spec, payload, **opts)).structured_content
-    replay = first["run_metadata"]["replay"]
-    # Replay uses the original input, rather than a model dump with defaults.
-    assert replay["requires_original_input"] is True and replay["as_of"] == AS_OF
-    code, cli = call_cli(
-        spec, {**payload, **replay["overrides"]}, tmp_path, capsys, flags=flags
-    )
+    as_of = first["run_metadata"]["as_of"]
+    overrides = first["run_metadata"].get("replay_overrides") or {}
+    assert as_of == AS_OF
+    assert "replay" not in first["run_metadata"]
+    code, cli = call_cli(spec, {**payload, **overrides}, tmp_path, capsys, flags=flags)
     assert code == 0
     all_values = [first, cli]
     if spec.rest_path:
         response = rest.post(
             spec.rest_path,
             json=payload,
-            params={"as_of": replay["as_of"], **opts},
+            params={"as_of": as_of, **opts},
         )
         assert response.status_code == 200
         all_values.append(response.json())
@@ -70,7 +69,7 @@ def test_original_input_replay_and_identity_agree_across_actual_surfaces(
         leaf(d, receipt_path(spec)) == leaf(first, receipt_path(spec))
         for d in all_values
     )
-    assert all(d["run_metadata"]["replay"] == replay for d in all_values)
+    assert all(d["run_metadata"]["as_of"] == as_of for d in all_values)
 
 
 def test_null_second_and_omitted_second_keep_the_same_unknown_input_identity() -> None:
@@ -82,4 +81,4 @@ def test_null_second_and_omitted_second_keep_the_same_unknown_input_identity() -
         native(spec, {**payload, "birth_second": None}, **opts)
     ).structured_content
     assert leaf(a, receipt_path(spec)) == leaf(b, receipt_path(spec))
-    assert a["run_metadata"]["replay"] == b["run_metadata"]["replay"]
+    assert a["run_metadata"]["as_of"] == b["run_metadata"]["as_of"]

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
-    EvidenceViews,
+    OmitView,
     OutputContractError,
     ServiceResult,
     ToolSpec,
@@ -37,16 +37,6 @@ def _validate_ipip_output(
             raise OutputContractError("IPIP-50 score 输出缺少完整五因子结果")
         return
     raise OutputContractError(f"IPIP-50 输出 mode 非法：{mode}")
-
-
-def _ipip_evidence_views(views: EvidenceViews | None, /) -> EvidenceViews | None:
-    return {
-        **(views or {}),
-        "provenance": {
-            "fields": ["mode", "scale_id", "provenance"],
-            "purpose": "IPIP-50 量表出处、计分规则与缺失项策略",
-        },
-    }
 
 
 def _build_ipip_big_five_summary(
@@ -120,10 +110,16 @@ SPECS: list[ToolSpec] = [
         summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，不含常模或诊断。",
         operation_label_zh="IPIP大五人格量表",
         family="psychometrics",
+        tradition="psychometrics",
+        intent=("natal",),
         rest_path="/api/psychometrics/ipip-big-five",
         uses_astronomy_runtime=False,
-        default_omit=("provenance",),
-        evidence_views_builder=_ipip_evidence_views,
+        omit_views={
+            "provenance": OmitView(
+                paths=("provenance",),
+                purpose="IPIP-50 量表出处、计分规则与缺失项策略。",
+            ),
+        },
         summary_builder=_build_ipip_big_five_summary,
     )
 ]

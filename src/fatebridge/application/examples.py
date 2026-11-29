@@ -17,7 +17,6 @@ class AgentExamples(TypedDict):
     subjects: dict[str, dict[str, JsonValue]]
     tools: dict[str, str | dict[str, JsonValue]]
     suggested_fields: NotRequired[dict[str, list[str]]]
-    evidence_views: NotRequired[dict[str, EvidenceViews]]
     call_guidance: NotRequired[dict[str, dict[str, JsonValue]]]
 
 
@@ -66,12 +65,16 @@ def suggested_fields(spec: ToolSpec, *, view: str | None = None) -> list[str] | 
 
 
 def evidence_views(spec: ToolSpec) -> EvidenceViews | None:
-    """Return independent copies of published field selections."""
-    views = deepcopy(_examples().get("evidence_views", {}).get(spec.name))
-    if spec.evidence_views_builder is not None:
-        return spec.evidence_views_builder(views)
-    else:
-        return views
+    """Derive published include views directly from ToolSpec.omit_views (SSoT)."""
+    if not spec.omit_views:
+        return None
+    return {
+        name: {
+            "purpose": view.purpose,
+            "fields": list(view.paths),
+        }
+        for name, view in spec.omit_views.items()
+    }
 
 
 def call_guidance(spec: ToolSpec) -> dict[str, JsonValue] | None:
@@ -88,8 +91,7 @@ def batch_example_input() -> dict[str, JsonValue]:
 
     subject_id, raw_subject = next(iter(subjects.items()))
     subject_profile: dict[str, JsonValue] = {
-        ("timezone" if key == "birth_timezone" else key): deepcopy(value)
-        for key, value in raw_subject.items()
+        key: deepcopy(value) for key, value in raw_subject.items()
     }
 
     subject_tools = [name for name, source in tools.items() if source == subject_id][:2]

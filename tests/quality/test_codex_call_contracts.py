@@ -98,7 +98,7 @@ def test_published_contract_keeps_required_time_and_solar_flag_constraints(
 async def test_published_stage_view_retains_actual_period_boundaries(
     published_contracts,
 ) -> None:
-    """A on-demand contract must support stage reading without rediscovery."""
+    """An on-demand contract must support career/timing expansion without rediscovery."""
     record = next(
         item for item in published_contracts if item["tool"] == "western_timing"
     )
@@ -109,7 +109,7 @@ async def test_published_stage_view_retains_actual_period_boundaries(
             record["tool"],
             {
                 **example_input(spec),
-                "fields": record["evidence_views"]["stage"]["fields"],
+                "include": ["career"],
             },
         )
         assert not result.is_error
@@ -117,6 +117,8 @@ async def test_published_stage_view_retains_actual_period_boundaries(
         firdaria = payload["time_lords"]["firdaria"]
         for period in (firdaria["current_major"], firdaria["current_sub"]):
             assert period["planet"] and period["start"] < period["end"]
+        assert "solar_arc" in payload["directions"]
+        assert "primary_directions" in payload["directions"]
 
 
 @pytest.mark.asyncio

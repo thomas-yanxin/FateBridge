@@ -145,7 +145,7 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
     windowed = run_tool(
         spec,
         {**args, "window_start": "2020-01-01", "window_end": "2030-12-31"},
-        include=["annual_timeline", "yuantang", "body_relations", "najia"],
+        include=["body_relations", "najia"],
     ).payload
     years = [row["year_label"] for row in windowed["heluo_timing"]["annual_rows"]]
     expected_years = [

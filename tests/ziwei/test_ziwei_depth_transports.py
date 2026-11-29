@@ -199,9 +199,10 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert birth_resp.status_code == 200
     assert len(birth_resp.content) <= 10240
     birth_json = birth_resp.json()
-    assert birth_json["run_metadata"]["omitted_fields"] == list(
-        by_name["ziwei_birth_chart"].default_omit
+    assert birth_json["run_metadata"]["omitted_views"] == list(
+        by_name["ziwei_birth_chart"].omit_views.keys()
     )
+    assert "omitted_fields" not in birth_json["run_metadata"]
     birth_body = birth_json["ziwei_birth"]
     assert len(birth_body["reading_view"]["palaces"]) == 12
     assert birth_body["sihua"]
@@ -210,6 +211,7 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
         "/api/ziwei/birth-chart", json=BIRTH, params=[("include", "*")]
     )
     assert birth_full.status_code == 200
+    assert "omitted_views" not in birth_full.json()["run_metadata"]
     assert "omitted_fields" not in birth_full.json()["run_metadata"]
     _assert_subset(
         {k: v for k, v in birth_json.items() if k != "run_metadata"},
@@ -221,18 +223,10 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert len(timing_resp.content) <= 10240
     timing_json = timing_resp.json()
     assert "birth_context" not in timing_json
-    assert (
-        "ziwei_horoscope.scopes.*.palace_map"
-        in timing_json["run_metadata"]["omitted_fields"]
-    )
-    assert (
-        "ziwei_horoscope.scopes.*.flowing_stars"
-        in timing_json["run_metadata"]["omitted_fields"]
-    )
-    assert (
-        "ziwei_horoscope.scopes.*.mutagen_natal_links"
-        in timing_json["run_metadata"]["omitted_fields"]
-    )
+    omitted_views = timing_json["run_metadata"]["omitted_views"]
+    assert "palace_map" in omitted_views
+    assert "flowing_stars" in omitted_views
+    assert "mutagen_links" in omitted_views
     timing_body = timing_json["ziwei_horoscope"]
     assert "ruleset" not in timing_body
     for scope in timing_body["scopes"].values():
@@ -257,7 +251,10 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
             assert len(scope["palace_map"]) == 12
     timing_views = evidence_views(by_name["ziwei_timing"])
     assert timing_views is not None and "palace_map" in timing_views
-    assert all("*" not in f for f in timing_views["palace_map"]["fields"])
+    assert timing_views["palace_map"]["fields"] == [
+        "ziwei_horoscope.scopes.*.palace_map",
+        "ziwei_horoscope.childhood_limit.palace_map",
+    ]
 
     timing_full = client.post(
         "/api/ziwei/timing", json={**BIRTH, **TARGET}, params=[("include", "*")]
@@ -295,9 +292,8 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
     assert rules_resp.status_code == 200
     assert len(rules_resp.content) <= 10240
     rules_json = rules_resp.json()
-    assert rules_json["run_metadata"]["omitted_fields"] == [
-        "rule_catalogue.named_patterns"
-    ]
+    assert rules_json["run_metadata"]["omitted_views"] == ["named_patterns"]
+    assert "omitted_fields" not in rules_json["run_metadata"]
     rules_full = client.post(
         "/api/ziwei/rules", json={"year_stem": "壬"}, params=[("include", "*")]
     )
@@ -525,10 +521,7 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         len(json.dumps(infant_2024, separators=(",", ":"), ensure_ascii=False).encode())
         <= 10240
     )
-    assert (
-        "ziwei_horoscope.childhood_limit.palace_map"
-        in infant_2024["run_metadata"]["omitted_fields"]
-    )
+    assert "palace_map" in infant_2024["run_metadata"]["omitted_views"]
 
     # 3. Zero Chinese / camelCase keys across include=['*'] on all 3 ZiWei tools + brightness sources
     for tool_name, kwargs in [

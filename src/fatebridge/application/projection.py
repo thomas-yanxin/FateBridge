@@ -204,65 +204,80 @@ def include_issues(
     return issues
 
 
+def _extend_unique(target: list[str], items: Iterable[str]) -> None:
+    seen = set(target)
+    for item in items:
+        if item not in seen:
+            target.append(item)
+            seen.add(item)
+
+
 def _project_descendants(
     value: JsonValue,
     include_rules: list[tuple[str, ...]],
-) -> tuple[JsonValue, bool, bool]:
-    """Keep only descendants matching include_rules inside an omitted container."""
+    prefix: str,
+) -> tuple[JsonValue, bool, list[str]]:
+    """Keep only descendants matching include_rules and report exact pruned child paths."""
     if () in include_rules:
-        return value, True, False
+        return value, True, []
     if isinstance(value, dict):
         out: dict[str, JsonValue] = {}
         any_matched = False
-        any_omitted = False
+        omitted_paths: list[str] = []
         for key, child in value.items():
+            child_prefix = f"{prefix}.{key}" if prefix else key
             child_rules = [
                 rule[1:] for rule in include_rules if rule and rule[0] in (key, "*")
             ]
             if not child_rules:
-                any_omitted = True
+                _extend_unique(omitted_paths, (child_prefix,))
                 continue
-            projected, matched, omitted = _project_descendants(child, child_rules)
+            projected, matched, child_omitted = _project_descendants(
+                child, child_rules, child_prefix
+            )
             if matched:
                 out[key] = projected
                 any_matched = True
-                if omitted:
-                    any_omitted = True
+                if child_omitted:
+                    _extend_unique(omitted_paths, child_omitted)
             else:
-                any_omitted = True
-        return out, any_matched, any_omitted
+                _extend_unique(omitted_paths, (child_prefix,))
+        return out, any_matched, omitted_paths
     if isinstance(value, list):
         star_rules = [rule[1:] for rule in include_rules if rule and rule[0] == "*"]
         if not star_rules:
-            return value, False, bool(value)
+            return value, False, ([prefix] if value and prefix else [])
+        elem_prefix = f"{prefix}.*" if prefix else "*"
         out_list: list[JsonValue] = []
         any_matched = False
-        any_omitted = False
+        omitted_paths = []
         for elem in value:
-            projected, matched, omitted = _project_descendants(elem, star_rules)
+            projected, matched, child_omitted = _project_descendants(
+                elem, star_rules, elem_prefix
+            )
             if matched:
                 out_list.append(projected)
                 any_matched = True
-                if omitted:
-                    any_omitted = True
+                if child_omitted:
+                    _extend_unique(omitted_paths, child_omitted)
             else:
-                any_omitted = True
-        return out_list, any_matched, any_omitted
-    return value, False, True
+                _extend_unique(omitted_paths, (elem_prefix,))
+        return out_list, any_matched, omitted_paths
+    return value, False, ([prefix] if prefix else [])
 
 
 def _omit_node(
     node: JsonValue,
     active_omit: list[tuple[str, tuple[str, ...]]],
     active_include: list[tuple[str, ...]],
-) -> tuple[JsonValue, set[str]]:
+) -> tuple[JsonValue, list[str]]:
     if () in active_include or not active_omit:
-        return node, set()
+        return node, []
 
     if isinstance(node, dict):
         changed = False
         out: dict[str, JsonValue] = {}
-        omitted: set[str] = set()
+        omitted: list[str] = []
         for key, child in node.items():
             next_omit = [
                 (pat, segs[1:])
@@ -278,19 +293,19 @@ def _omit_node(
                     out[key] = child
                 elif next_inc:
                     projected, matched, sub_omitted = _project_descendants(
-                        child, next_inc
+                        child, next_inc, terminating[0]
                     )
                     if matched:
                         out[key] = projected if sub_omitted else child
                         if sub_omitted:
                             changed = True
-                            omitted.update(terminating)
+                            _extend_unique(omitted, sub_omitted)
                     else:
                         changed = True
-                        omitted.update(terminating)
+                        _extend_unique(omitted, terminating)
                 else:
                     changed = True
-                    omitted.update(terminating)
+                    _extend_unique(omitted, terminating)
             else:
                 deeper = [(pat, segs) for pat, segs in next_omit if segs]
                 if deeper:
@@ -298,7 +313,7 @@ def _omit_node(
                     if new_child is not child:
                         changed = True
                     out[key] = new_child
-                    omitted.update(child_omitted)
+                    _extend_unique(omitted, child_omitted)
                 else:
                     out[key] = child
         return (out if changed else node), omitted
@@ -308,37 +323,42 @@ def _omit_node(
             (pat, segs[1:]) for pat, segs in active_omit if segs and segs[0] == "*"
         ]
         if not next_omit:
-            return node, set()
+            return node, []
         next_inc = [segs[1:] for segs in active_include if segs and segs[0] == "*"]
         terminating = [pat for pat, segs in next_omit if not segs]
         if terminating:
             if () in next_inc:
-                return node, set()
+                return node, []
             if next_inc:
+                list_prefix = (
+                    terminating[0][:-2]
+                    if terminating[0].endswith(".*")
+                    else ("" if terminating[0] == "*" else terminating[0])
+                )
                 projected, matched, sub_omitted = _project_descendants(
-                    node, [("*", *rule) for rule in next_inc]
+                    node, [("*", *rule) for rule in next_inc], list_prefix
                 )
                 if matched:
                     return (
                         (projected if sub_omitted else node),
-                        set(terminating) if sub_omitted else set(),
+                        sub_omitted,
                     )
             if node:
-                return [], set(terminating)
-            return node, set()
+                return [], list(dict.fromkeys(terminating))
+            return node, []
         deeper = [(pat, segs) for pat, segs in next_omit if segs]
         changed = False
         out_list: list[JsonValue] = []
-        omitted = set()
+        omitted = []
         for elem in node:
             new_elem, elem_omitted = _omit_node(elem, deeper, next_inc)
             if new_elem is not elem:
                 changed = True
             out_list.append(new_elem)
-            omitted.update(elem_omitted)
+            _extend_unique(omitted, elem_omitted)
         return (out_list if changed else node), omitted
 
-    return node, set()
+    return node, []
 
 
 def prune_omitted_paths(
@@ -354,9 +374,25 @@ def prune_omitted_paths(
     inc_rules = [
         tuple(path.split(".")) for path in dict.fromkeys(include_paths) if path
     ]
-    pruned, omitted_set = _omit_node(result, omit_rules, inc_rules)
+    pruned, raw_omitted = _omit_node(result, omit_rules, inc_rules)
     assert isinstance(pruned, dict)
-    ordered_omitted = [pattern for pattern in omit_patterns if pattern in omitted_set]
+    raw_set = set(raw_omitted)
+    ordered_omitted: list[str] = []
+    seen: set[str] = set()
+    for pattern in omit_patterns:
+        if pattern in raw_set and pattern not in seen:
+            ordered_omitted.append(pattern)
+            seen.add(pattern)
+            continue
+        prefix = f"{pattern}."
+        for item in raw_omitted:
+            if item.startswith(prefix) and item not in seen:
+                ordered_omitted.append(item)
+                seen.add(item)
+    for item in raw_omitted:
+        if item not in seen:
+            ordered_omitted.append(item)
+            seen.add(item)
     return pruned, ordered_omitted
 
 

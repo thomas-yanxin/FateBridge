@@ -1,0 +1,395 @@
+"""Enforceable architectural invariants for delivery, OmitView SSoT, metadata, and batch."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, get_args
+
+import pytest
+
+import fatebridge
+from fatebridge.application.examples import evidence_views
+from fatebridge.application.projection import prune_omitted_paths
+from fatebridge.application.tool_spec import Intent, OmitView, Tradition
+from fatebridge.services.tool_catalog import CATALOG, PLUGINS
+
+VALID_TRADITIONS = frozenset(get_args(Tradition))
+VALID_INTENTS = frozenset(get_args(Intent))
+
+_BIRTH_SAMPLE: dict[str, Any] = {
+    "gender": "male",
+    "birth_year": 1990,
+    "birth_month": 5,
+    "birth_day": 15,
+    "birth_hour": 10,
+    "birth_minute": 30,
+    "birth_timezone": "Asia/Shanghai",
+    "birth_place": "北京",
+}
+
+
+def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
+    if isinstance(value, dict):
+        if set(value.keys()) == {"$ref"} and isinstance(value["$ref"], str):
+            ref = value["$ref"]
+            assert ref.startswith("#/shared/")
+            return _resolve_batch_refs(shared[ref.removeprefix("#/shared/")], shared)
+        return {k: _resolve_batch_refs(v, shared) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_resolve_batch_refs(item, shared) for item in value]
+    return value
+
+
+# ---------------------------------------------------------------------------
+# 1. Taxonomy & Plugin/Family SSoT
+# ---------------------------------------------------------------------------
+
+
+def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
+    assert len(CATALOG) == 91
+    for plugin in PLUGINS:
+        for spec in plugin.specs:
+            assert spec.family == plugin.name, (
+                f"{spec.name}: family {spec.family!r} != plugin {plugin.name!r}"
+            )
+            assert spec.tradition in VALID_TRADITIONS, (
+                f"{spec.name}: invalid tradition {spec.tradition!r}"
+            )
+            assert spec.intent, f"{spec.name}: empty intent"
+            assert set(spec.intent) <= VALID_INTENTS, (
+                f"{spec.name}: invalid intent {spec.intent!r}"
+            )
+
+
+def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
+    raw = json.loads(
+        Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
+    )
+    for tool_name, entry in raw.items():
+        if isinstance(entry, dict):
+            assert "evidence_views" not in entry, (
+                f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
+            )
+
+
+# ---------------------------------------------------------------------------
+# 2. Zero Zombie OmitViews & SSoT Alignment
+# ---------------------------------------------------------------------------
+
+
+def test_omit_views_are_ssot_with_zero_zombies() -> None:
+    for spec in CATALOG:
+        assert isinstance(spec.omit_views, dict)
+        static_omit = set(spec.default_omit)
+        for view_name, view in spec.omit_views.items():
+            assert isinstance(view, OmitView), f"{spec.name}.{view_name} not OmitView"
+            assert view.paths, f"{spec.name}.{view_name} has empty paths"
+            assert view.purpose.strip(), f"{spec.name}.{view_name} has empty purpose"
+            if view.omit_when is None:
+                for path in view.paths:
+                    assert path in static_omit, (
+                        f"Zombie OmitView {spec.name}.{view_name}: path {path!r} not in default_omit"
+                    )
+        derived = evidence_views(spec) or {}
+        assert set(derived.keys()) == set(spec.omit_views.keys())
+        for view_name, view in spec.omit_views.items():
+            assert derived[view_name]["fields"] == list(view.paths)
+
+
+# ---------------------------------------------------------------------------
+# 3. Zero Parent/Child Omitted Contradictions
+# ---------------------------------------------------------------------------
+
+
+def test_partial_child_include_never_reemits_kept_parent_path() -> None:
+    payload = {
+        "core": 1,
+        "classical": {
+            "sect": "diurnal",
+            "ptolemy": {"terms": [1, 2]},
+            "dorotheus": {"triplicity": "fire"},
+        },
+    }
+    pruned, omitted = prune_omitted_paths(
+        payload,
+        ("classical",),
+        include_paths=("classical.sect",),
+    )
+    assert pruned == {"core": 1, "classical": {"sect": "diurnal"}}
+    assert "classical" not in omitted
+    assert omitted == ["classical.ptolemy", "classical.dorotheus"]
+
+
+def test_astrology_chart_partial_classical_include_has_no_contradiction() -> None:
+    res = fatebridge.run(
+        "astrology_chart",
+        dict(_BIRTH_SAMPLE),
+        include=["classical.sect"],
+    )
+    assert "classical" in res
+    assert "sect" in res["classical"]
+    meta = res["run_metadata"]
+    assert "classical_detail" not in meta.get("omitted_views", [])
+    omitted_fields = meta.get("omitted_fields", [])
+    assert "classical" not in omitted_fields
+    assert any(path.startswith("classical.") for path in omitted_fields)
+    assert "classical.sect" not in omitted_fields
+
+
+# ---------------------------------------------------------------------------
+# 4. Request-Intent Precedence (unomit_when)
+# ---------------------------------------------------------------------------
+
+
+def test_western_timing_explicit_techniques_auto_unomit() -> None:
+    res = fatebridge.run(
+        "western_timing",
+        {
+            **_BIRTH_SAMPLE,
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "techniques": [
+                "solar_arc",
+                "primary_directions",
+                "zodiacal_releasing",
+            ],
+        },
+    )
+    assert "solar_arc" in res["directions"]
+    assert "primary_directions" in res["directions"]
+    assert "zodiacal_releasing" in res["time_lords"]
+    omitted_views = set(res["run_metadata"].get("omitted_views", []))
+    assert not (
+        {"solar_arc", "primary_directions", "zodiacal_releasing"} & omitted_views
+    )
+
+
+def test_vedic_chart_explicit_divisions_auto_unomit() -> None:
+    vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
+    res = fatebridge.run(
+        "vedic_chart",
+        {
+            **vedic_birth,
+            "divisions": [2, 9],
+        },
+    )
+    charts = res["vedic_chart"]["charts"]
+    assert "D2" in charts
+    assert "D9" in charts
+    omitted_views = set(res["run_metadata"].get("omitted_views", []))
+    assert "d9" not in omitted_views
+    assert "divisions" not in omitted_views
+
+
+def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
+    firdaria_win = fatebridge.run(
+        "firdaria",
+        {
+            **_BIRTH_SAMPLE,
+            "window_start": "2026-01-01",
+            "window_end": "2028-12-31",
+        },
+    )
+    assert "timeline" in firdaria_win["firdaria"]
+    assert "timeline" not in firdaria_win["run_metadata"].get("omitted_views", [])
+
+    vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
+    dasha = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            **vedic_birth,
+            "include_yogini": True,
+        },
+    )
+    assert "yogini" in dasha
+    assert "timeline" in dasha["yogini"]
+    assert "yogini" not in dasha["run_metadata"].get("omitted_views", [])
+
+
+def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
+    res = fatebridge.run(
+        "astrology_chart",
+        {
+            **_BIRTH_SAMPLE,
+            "apparent_model": "opaque_solar",
+        },
+    )
+    assert "apparent_model_positions" in res
+    assert "apparent_model" not in res["run_metadata"].get("omitted_views", [])
+
+
+# ---------------------------------------------------------------------------
+# 5. Slim run_metadata Contract
+# ---------------------------------------------------------------------------
+
+
+def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
+    res = fatebridge.run("bazi_overview", dict(_BIRTH_SAMPLE))
+    meta = res["run_metadata"]
+    assert "replay" not in meta
+    assert "effective_time" not in meta
+    assert isinstance(meta["as_of"], str) and meta["as_of"]
+    assert "warnings" not in meta
+    assert "clock_timezones" not in meta
+    assert "replay_overrides" not in meta
+    assert "engine_is_approximate" not in meta
+
+
+# ---------------------------------------------------------------------------
+# 6. Batch $ref Hoisting, Redundant Metadata Strip & Ergonomics
+# ---------------------------------------------------------------------------
+
+
+def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> None:
+    batch = fatebridge.batch(
+        calls=[
+            {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
+            {"id": "car", "tool": "bazi_career", "subject": "p1"},
+            {"id": "wlt", "tool": "bazi_wealth", "subject": "p1"},
+        ],
+        subjects={"p1": dict(_BIRTH_SAMPLE)},
+    )
+    assert batch["failed"] == 0
+    assert "shared" in batch and batch["shared"]
+    assert any(
+        isinstance(val, dict) and set(val.keys()) == {"$ref"}
+        for item in batch["results"]
+        for val in item["result"].values()
+    )
+    for item in batch["results"]:
+        meta = item["result"]["run_metadata"]
+        assert "tool_name" not in meta
+        assert "as_of" not in meta
+
+    # Verify lossless resolution against standalone call
+    standalone_car = fatebridge.run("bazi_career", dict(_BIRTH_SAMPLE))
+    resolved_car = _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
+    for key, val in standalone_car.items():
+        if key != "run_metadata":
+            assert resolved_car[key] == val
+
+
+def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
+    batch = fatebridge.batch(
+        calls=[
+            {"id": "sr", "tool": "solar_return", "subject": "p1"},
+            {
+                "id": "wt",
+                "tool": "western_timing",
+                "subject": "p1",
+                "arguments": {"techniques": ["solar_return"]},
+            },
+            {"id": "ac", "tool": "astrology_chart", "subject": "p1"},
+        ],
+        subjects={"p1": dict(_BIRTH_SAMPLE)},
+        context={
+            "year": 2026,
+            "month": 6,
+            "day": 15,
+            "hour": 12,
+            "minute": 0,
+            "timezone": "Asia/Shanghai",
+            "place": "上海",
+            "use_true_solar_time": True,
+        },
+    )
+    assert batch["failed"] == 0
+    sr_standalone_bj = fatebridge.run(
+        "solar_return",
+        {
+            **_BIRTH_SAMPLE,
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+        },
+    )
+    sr_asc = batch["results"][0]["result"]["solar_return"]["ascendant"]["longitude"]
+    wt_asc = batch["results"][1]["result"]["returns"]["solar_return"]["ascendant"][
+        "longitude"
+    ]
+    bj_asc = sr_standalone_bj["solar_return"]["ascendant"]["longitude"]
+    assert sr_asc == pytest.approx(wt_asc, abs=1e-4)
+    assert abs(sr_asc - bj_asc) > 5.0  # Relocated from Beijing to Shanghai
+
+    # context.use_true_solar_time=True must NOT leak into birth_fields tool astrology_chart
+    ac_standalone = fatebridge.run("astrology_chart", dict(_BIRTH_SAMPLE))
+    assert batch["results"][2]["result"]["angles"]["ascendant"][
+        "longitude"
+    ] == pytest.approx(ac_standalone["angles"]["ascendant"]["longitude"], abs=1e-6)
+
+
+def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_hints() -> (
+    None
+):
+    # 1. subject on subject_mode="none" tool
+    sub_res = fatebridge.batch(
+        calls=[
+            {
+                "id": "st",
+                "tool": "solar_terms_for_year",
+                "subject": "p1",
+                "arguments": {"year": 2026},
+            }
+        ],
+        subjects={"p1": dict(_BIRTH_SAMPLE)},
+    )
+    assert sub_res["failed"] == 1
+    assert any(
+        issue["code"] == "unsupported_subject"
+        for issue in sub_res["results"][0]["error"]["issues"]
+    )
+
+    # 2. unused key in request.defaults
+    def_res = fatebridge.batch(
+        calls=[
+            {
+                "id": "st",
+                "tool": "solar_terms_for_year",
+                "arguments": {"year": 2026},
+            }
+        ],
+        defaults={"nonexistent_flag": True},
+    )
+    assert def_res["error_code"] == "validation_error"
+    assert any(
+        issue["code"] == "unused_default_argument" for issue in def_res["issues"]
+    )
+
+    # 3. BatchCall extra_forbidden hints "arguments"
+    call_res = fatebridge.batch(
+        calls=[
+            {
+                "id": "st",
+                "tool": "solar_terms_for_year",
+                "year": 2026,
+            }
+        ]
+    )
+    assert call_res["error_code"] == "validation_error"
+    assert any("arguments" in issue["message"] for issue in call_res["issues"])
+
+    # 4. AnalysisContext extra_forbidden hints year synonym
+    ctx_res = fatebridge.batch(
+        calls=[{"id": "st", "tool": "solar_terms_for_year"}],
+        context={"analysis_year": 2026},
+    )
+    assert ctx_res["error_code"] == "validation_error"
+    assert any(
+        "year" in (issue.get("constraints", {}).get("suggestions") or [])
+        for issue in ctx_res["issues"]
+    )
+
+    # 5. SubjectProfile timezone suggests birth_timezone
+    tz_res = fatebridge.batch(
+        calls=[{"id": "ov", "tool": "bazi_overview", "subject": "p1"}],
+        subjects={"p1": {"birth_year": 1990, "timezone": "Asia/Shanghai"}},
+    )
+    assert tz_res["error_code"] == "validation_error"
+    assert any(
+        "birth_timezone" in (issue.get("constraints", {}).get("suggestions") or [])
+        for issue in tz_res["issues"]
+    )

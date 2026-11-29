@@ -378,12 +378,12 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
     sp_out = deliver_response(sp_raw, spec=wt_spec, include=["*"])
     assert "次限太阳" in sp_out["summary"]
 
-    # Partial evidence views (annual/career) prune given_year.ascendant without false "未解析"
+    # Views (given_year/career) expand given_year cleanly without false "未解析"
     unwin_req = wt_spec.request_model.model_validate(DEMO)
     unwin_raw = execute_with_receipt(
         wt_spec, unwin_req, options=ExecutionOptions(as_of=AS_OF)
     )
-    for view_name in ("annual", "career"):
+    for view_name in ("given_year", "career"):
         view_out = deliver_response(unwin_raw, spec=wt_spec, include=[view_name])
         assert "指定年盘上升 未解析" not in view_out["summary"]
         assert "未解析" not in view_out["summary"]

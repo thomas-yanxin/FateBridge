@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import difflib
+import json
+import re
 import types
 from collections.abc import Mapping
 from copy import deepcopy
 from datetime import date, datetime, timezone
 from typing import Annotated, Literal, cast, get_args, get_origin
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -44,6 +48,8 @@ from fatebridge.utils.errors import (
 )
 
 MAX_BATCH_CALLS = 32
+MIN_HOIST_BYTES = 128
+_OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2})$")
 _UNION_ORIGINS = (types.UnionType, get_origin(Annotated[int, "u"] | None))
 
 
@@ -266,7 +272,7 @@ class SubjectProfile(BaseModel):
     birth_longitude: float | None = Field(default=None, ge=-180, le=180)
     birth_latitude: float | None = Field(default=None, ge=-90, le=90)
     birth_utc_offset: str | None = None
-    timezone: str | None = None
+    birth_timezone: str | None = None
     birth_time_unknown: bool | None = Field(default=None, description="未知时辰")
     use_true_solar_time: bool | None = None
 
@@ -506,8 +512,8 @@ def _map_subject_to_minggua(
     mapped: dict[str, object] = {}
     if include_subject_id and "subject_id" in target_fields:
         mapped["subject_id"] = subject_key
-    if "timezone_name" in target_fields and profile.timezone is not None:
-        mapped["timezone_name"] = profile.timezone
+    if "timezone_name" in target_fields and profile.birth_timezone is not None:
+        mapped["timezone_name"] = profile.birth_timezone
     if profile.gender is not None:
         if "gender" in target_fields:
             mapped["gender"] = profile.gender
@@ -563,7 +569,7 @@ def _map_subject_with_prefix(
         f"{prefix}birth_longitude": profile.birth_longitude,
         f"{prefix}birth_latitude": profile.birth_latitude,
         f"{prefix}birth_utc_offset": profile.birth_utc_offset,
-        f"{prefix}birth_timezone": profile.timezone,
+        f"{prefix}birth_timezone": profile.birth_timezone,
         f"{prefix}use_true_solar_time": profile.use_true_solar_time,
     }
     for key, value in candidate_values.items():
@@ -600,7 +606,7 @@ def _map_single_subject(
             "date": date_text,
             "time": time_text,
             "place": profile.birth_place,
-            "timezone": profile.timezone,
+            "timezone": profile.birth_timezone,
             "longitude": profile.birth_longitude,
             "latitude": profile.birth_latitude,
             "birth_utc_offset": profile.birth_utc_offset,
@@ -685,7 +691,7 @@ def _map_multi_subjects(
                 f"{prefix}name": profile.name if profile.name is not None else key,
                 f"{prefix}date": date_text,
                 f"{prefix}time": time_text,
-                f"{prefix}zone": profile.timezone,
+                f"{prefix}zone": profile.birth_timezone,
             }
             for field_name, value in pair_values.items():
                 if field_name in target_fields and value is not None:
@@ -721,37 +727,114 @@ def _context_time_string(context: AnalysisContext) -> str | None:
     return None
 
 
+def _context_aware_datetime_string(context: AnalysisContext) -> str | None:
+    """Resolve a timezone-aware ISO-8601 datetime string from AnalysisContext when possible."""
+    if context.analysis_datetime is not None and context.utc_offset is not None:
+        return context.analysis_datetime
+    date_str = _context_date_string(context)
+    time_str = _context_time_string(context)
+    if date_str is None or time_str is None:
+        return None
+    full_time = f"{time_str}:00" if len(time_str) == 5 else time_str
+    offset: str | None = context.utc_offset
+    if offset is None and context.timezone is not None:
+        if _OFFSET_RE.match(context.timezone):
+            offset = "+00:00" if context.timezone == "Z" else context.timezone
+        else:
+            try:
+                naive = datetime.fromisoformat(f"{date_str}T{full_time}")
+                tz_offset = naive.replace(tzinfo=ZoneInfo(context.timezone)).utcoffset()
+                if tz_offset is not None:
+                    total_sec = int(tz_offset.total_seconds())
+                    sign = "+" if total_sec >= 0 else "-"
+                    abs_sec = abs(total_sec)
+                    hours, rem = divmod(abs_sec, 3600)
+                    minutes = rem // 60
+                    offset = f"{sign}{hours:02d}:{minutes:02d}"
+            except (ValueError, ZoneInfoNotFoundError):
+                offset = None
+    if offset is None:
+        return None
+    return f"{date_str}T{full_time}{offset}"
+
+
+_RELOCATION_TECHNIQUES = frozenset(
+    {"solar_return", "lunar_return", "transit", "given_year"}
+)
+
+
 def _map_analysis_context(
     context: AnalysisContext,
     target_fields: Mapping[str, FieldInfo],
     *,
     policy: BatchInputPolicy,
-    is_birth_date_mapped: bool,
+    has_subject: bool,
     explicit_args: Mapping[str, object],
     defaults: Mapping[str, object],
 ) -> dict[str, object]:
     """Map shared AnalysisContext clock and location fields to a tool's contract."""
     mapped: dict[str, object] = {}
     candidate_values: dict[str, object | None] = {}
+    allow_unprefixed_context = policy.subject_mode in {"none", "subject_list"} or (
+        policy.subject_mode == "date_clock" and not has_subject
+    )
+
     for prefix in policy.context_prefixes:
+        skip_analysis_clock = (
+            prefix == "analysis_" and explicit_args.get("analysis_age") is not None
+        )
         prefixed_values: dict[str, object | None] = {
-            f"{prefix}year": context.year,
-            f"{prefix}month": context.month,
-            f"{prefix}day": context.day,
-            f"{prefix}hour": context.hour,
-            f"{prefix}minute": context.minute,
-            f"{prefix}second": context.second,
             f"{prefix}place": context.place,
             f"{prefix}timezone": context.timezone,
             f"{prefix}longitude": context.longitude,
             f"{prefix}latitude": context.latitude,
         }
-        if not is_birth_date_mapped:
+        if not skip_analysis_clock:
+            prefixed_values.update(
+                {
+                    f"{prefix}year": context.year,
+                    f"{prefix}month": context.month,
+                    f"{prefix}day": context.day,
+                    f"{prefix}hour": context.hour,
+                    f"{prefix}minute": context.minute,
+                    f"{prefix}second": context.second,
+                }
+            )
+        if allow_unprefixed_context or prefix != "":
             prefixed_values[f"{prefix}utc_offset"] = context.utc_offset
         candidate_values.update(prefixed_values)
-    if not is_birth_date_mapped:
+
+    aware_dt = _context_aware_datetime_string(context)
+    if aware_dt is not None:
+        candidate_values["analysis_datetime"] = aware_dt
+        if (
+            explicit_args.get("effective_year") is None
+            and explicit_args.get("effective_solar_year") is None
+        ):
+            candidate_values["query_at"] = aware_dt
+
+    has_context_location = context.place is not None or (
+        context.longitude is not None and context.latitude is not None
+    )
+    if has_context_location:
+        explicit_techniques = explicit_args.get("techniques")
+        allow_return_location = not isinstance(explicit_techniques, list) or bool(
+            _RELOCATION_TECHNIQUES.intersection(str(t) for t in explicit_techniques)
+        )
+        if allow_return_location:
+            candidate_values.update(
+                {
+                    "return_place": context.place,
+                    "return_longitude": context.longitude,
+                    "return_latitude": context.latitude,
+                    "return_timezone": context.timezone,
+                }
+            )
+
+    if allow_unprefixed_context:
         candidate_values.update(
             {
+                "year": context.year,
                 "date": _context_date_string(context),
                 "time": _context_time_string(context),
                 "place": context.place,
@@ -796,15 +879,13 @@ def resolve_call_arguments(
     }
 
     if context is not None:
-        is_birth_date_mapped = (
-            call.subject is not None or call.subjects is not None
-        ) and policy.subject_mode == "date_clock"
+        has_subject = call.subject is not None or call.subjects is not None
         resolved.update(
             _map_analysis_context(
                 context,
                 model_fields,
                 policy=policy,
-                is_birth_date_mapped=is_birth_date_mapped,
+                has_subject=has_subject,
                 explicit_args=call.arguments,
                 defaults=defaults,
             )
@@ -839,6 +920,11 @@ def resolve_call_arguments(
                     }
                 ],
             )
+        if policy.subject_mode == "none":
+            raise ParameterError(
+                f"工具 {spec.name} 不支持对象 subject 映射",
+                [{"path": "subject", "code": "unsupported_subject"}],
+            )
         if policy.subject_mode == "pair":
             raise ParameterError(
                 f"工具 {spec.name} 需要使用 subjects（2 个对象），不能使用单个 subject",
@@ -858,6 +944,100 @@ def resolve_call_arguments(
     for key, value in call.arguments.items():
         resolved[key] = deepcopy(value)
     return resolved
+
+
+def _validate_defaults(
+    specs_by_name: Mapping[str, ToolSpec], request: BatchRequest
+) -> None:
+    if not request.defaults:
+        return
+    known_specs = [
+        specs_by_name[call.tool] for call in request.calls if call.tool in specs_by_name
+    ]
+    if not known_specs:
+        return
+    valid_fields = {
+        field_name
+        for spec in known_specs
+        for field_name in spec.request_model.model_fields
+    }
+    sorted_valid = sorted(valid_fields)
+    issues: list[dict[str, object]] = []
+    for key in request.defaults:
+        if key not in valid_fields:
+            suggestions = difflib.get_close_matches(key, sorted_valid, n=5, cutoff=0.5)
+            issue: dict[str, object] = {
+                "path": f"defaults.{key}",
+                "code": "unused_default_argument",
+                "message": f"defaults.{key} 未匹配本批次任何调用的输入字段",
+            }
+            if suggestions:
+                issue["constraints"] = {"suggestions": suggestions}
+            issues.append(issue)
+    if issues:
+        raise ParameterError("批量请求包含未匹配任何调用的 defaults 参数", issues)
+
+
+def _strip_batch_redundant_metadata(
+    delivered: dict[str, JsonValue],
+) -> dict[str, JsonValue]:
+    metadata = delivered.get("run_metadata")
+    if not isinstance(metadata, dict):
+        return delivered
+    if "tool_name" not in metadata and "as_of" not in metadata:
+        return delivered
+    return {
+        **delivered,
+        "run_metadata": {
+            key: value
+            for key, value in metadata.items()
+            if key not in {"tool_name", "as_of"}
+        },
+    }
+
+
+def _hoist_shared_blocks(results: list[JsonValue]) -> dict[str, JsonValue]:
+    """Deterministically hoist byte-identical repeated top-level blocks (>=128 B) via JSON Pointer $ref."""
+    occurrences: dict[str, list[tuple[dict[str, JsonValue], str]]] = {}
+    first_values: dict[str, tuple[str, JsonValue]] = {}
+
+    for entry in results:
+        if not isinstance(entry, dict) or not entry.get("ok"):
+            continue
+        payload = entry.get("result")
+        if not isinstance(payload, dict):
+            continue
+        for key, value in payload.items():
+            if (
+                key == "run_metadata"
+                or not isinstance(value, (dict, list))
+                or not value
+            ):
+                continue
+            canonical = json.dumps(
+                value, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            )
+            if len(canonical.encode("utf-8")) < MIN_HOIST_BYTES:
+                continue
+            if canonical not in occurrences:
+                occurrences[canonical] = []
+                first_values[canonical] = (key, value)
+            occurrences[canonical].append((payload, key))
+
+    shared: dict[str, JsonValue] = {}
+    used_ids: dict[str, int] = {}
+    for canonical, targets in occurrences.items():
+        if len(targets) < 2:
+            continue
+        base_key, value = first_values[canonical]
+        count = used_ids.get(base_key, 0) + 1
+        used_ids[base_key] = count
+        shared_id = base_key if count == 1 else f"{base_key}#{count}"
+        shared[shared_id] = value
+        ref_obj: dict[str, JsonValue] = {"$ref": f"#/shared/{shared_id}"}
+        for payload, key in targets:
+            payload[key] = dict(ref_obj)
+    return shared
 
 
 def _validate_subject_references(request: BatchRequest) -> None:
@@ -894,6 +1074,7 @@ def execute_batch(
 ) -> dict[str, JsonValue]:
     """Validate subject references and execute batch calls under one frozen clock."""
     _validate_subject_references(request)
+    _validate_defaults(specs_by_name, request)
     shared_as_of = (
         request.as_of
         if request.as_of is not None
@@ -989,12 +1170,14 @@ def execute_batch(
                         break
                     continue
 
-                delivered = deliver_response(
-                    raw_result,
-                    spec=spec,
-                    request=tool_request,
-                    include=call.include,
-                    fields=call.fields,
+                delivered = _strip_batch_redundant_metadata(
+                    deliver_response(
+                        raw_result,
+                        spec=spec,
+                        request=tool_request,
+                        include=call.include,
+                        fields=call.fields,
+                    )
                 )
                 succeeded += 1
                 results.append(
@@ -1035,10 +1218,14 @@ def execute_batch(
     else:
         status = "partial_error"
 
-    return {
+    shared = _hoist_shared_blocks(results)
+    payload: dict[str, JsonValue] = {
         "status": status,
         "as_of": shared_as_of,
         "succeeded": succeeded,
         "failed": failed,
         "results": results,
     }
+    if shared:
+        payload["shared"] = shared
+    return payload

@@ -133,7 +133,11 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
 ) -> None:
     spec = next(s for s in CATALOG if s.name == tool)
     values = inputs("taiyi" if tool == "taiyi" else "sanshiunited", mode, profile)
-    fields = suggested_fields(spec, view="solar_anchors")
+    fields = (
+        suggested_fields(spec, view="solar_anchors")
+        if tool == "taiyi"
+        else ["taiyi.solar_anchors", "taiyi.solar_anchor_scope"]
+    )
     api._reset_runtime_state_for_tests()
     monkeypatch.setattr(
         api,

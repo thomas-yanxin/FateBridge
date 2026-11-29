@@ -649,7 +649,8 @@ def test_cli_default_supports_runtime_projection(
     assert "snapshot_text" not in standalone
     assert "runtime" not in standalone["run_metadata"]
     assert "duration_ms" in standalone["run_metadata"]
-    assert standalone["run_metadata"]["replay"]["as_of"] == "2026-10-12T04:00:00Z"
+    assert standalone["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+    assert "replay" not in standalone["run_metadata"]
 
     assert (
         run(
@@ -660,13 +661,13 @@ def test_cli_default_supports_runtime_projection(
                 "--as-of",
                 as_of,
                 "--fields",
-                "run_metadata.replay",
+                "run_metadata.as_of",
             ]
         )
         == 0
     )
     replay_payload = json.loads(capsys.readouterr().out)
-    assert replay_payload["run_metadata"]["replay"]["as_of"] == "2026-10-12T04:00:00Z"
+    assert replay_payload["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
 
     assert (
         run(

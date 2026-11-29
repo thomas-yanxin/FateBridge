@@ -248,9 +248,9 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     def assert_snake_case_keys(obj: object, path: str = "") -> None:
         if isinstance(obj, dict):
             for key, value in obj.items():
-                assert re.match(
-                    r"^[a-z][a-z0-9_]*$", key
-                ), f"Non-snake_case key: {path}.{key}"
+                assert re.match(r"^[a-z][a-z0-9_]*$", key), (
+                    f"Non-snake_case key: {path}.{key}"
+                )
                 assert_snake_case_keys(value, f"{path}.{key}")
         elif isinstance(obj, list):
             for idx, item in enumerate(obj):
@@ -294,9 +294,16 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     raw = execute_with_receipt(spec, req)
     default_out = deliver_response(deepcopy(raw), spec=spec)
     assert len(json.dumps(default_out, ensure_ascii=False).encode("utf-8")) <= 10240
-    omitted = default_out["run_metadata"]["omitted_fields"]
-    assert "guolao.planetary_mansions" in omitted
-    assert "guolao.timing.transit_bodies" in omitted
-    assert deliver_response(deepcopy(raw), spec=spec, include=["*"]) == raw
-    patterns_view = deliver_response(deepcopy(raw), spec=spec, include=["patterns"])
-    assert patterns_view["guolao"]["moira_patterns"] == raw["guolao"]["moira_patterns"]
+    omitted_views = default_out["run_metadata"]["omitted_views"]
+    assert "palaces_and_mansions" in omitted_views
+    assert "timing_details" in omitted_views
+    full_out = deliver_response(deepcopy(raw), spec=spec, include=["*"])
+    assert {k: v for k, v in full_out.items() if k != "run_metadata"} == {
+        k: v for k, v in raw.items() if k != "run_metadata"
+    }
+    dongwei_view = deliver_response(deepcopy(raw), spec=spec, include=["dongwei"])
+    assert (
+        dongwei_view["guolao"]["dongwei_daxian"]["periods"]
+        == raw["guolao"]["dongwei_daxian"]["periods"]
+    )
+    assert default_out["guolao"]["moira_patterns"] == raw["guolao"]["moira_patterns"]
