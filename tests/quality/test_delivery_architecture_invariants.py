@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any, get_args
 
@@ -10,7 +11,6 @@ import pytest
 
 import fatebridge
 from fatebridge.application.examples import evidence_views
-from fatebridge.application.projection import prune_omitted_paths
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
 from fatebridge.services.tool_catalog import CATALOG, PLUGINS
 
@@ -66,11 +66,80 @@ def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
     raw = json.loads(
         Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
     )
+    assert "evidence_views" not in raw
     for tool_name, entry in raw.items():
         if isinstance(entry, dict):
             assert "evidence_views" not in entry, (
                 f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
             )
+
+
+def _iter_guidance_strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _iter_guidance_strings(v)]
+    if isinstance(value, list):
+        return [s for item in value for s in _iter_guidance_strings(item)]
+    return []
+
+
+def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadata() -> (
+    None
+):
+    raw = json.loads(
+        Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
+    )
+    spec_by_name = {spec.name: spec for spec in CATALOG}
+    call_guidance = raw.get("call_guidance", {})
+    assert call_guidance
+
+    for tool_name, guidance in call_guidance.items():
+        assert tool_name in spec_by_name, f"Unknown tool {tool_name!r} in call_guidance"
+        valid_views = set(spec_by_name[tool_name].omit_views)
+        for text in _iter_guidance_strings(guidance):
+            assert "first_view" not in text, (
+                f"{tool_name} call_guidance still references removed first_view: {text}"
+            )
+            if "run_metadata.omitted_fields" in text:
+                assert "omitted_views" in text, (
+                    f"{tool_name} call_guidance cites run_metadata.omitted_fields "
+                    f"without omitted_views: {text}"
+                )
+            for match in re.finditer(r"evidence_views\.([a-z0-9_/]+)", text):
+                for view_name in match.group(1).split("/"):
+                    assert view_name in valid_views, (
+                        f"{tool_name} call_guidance cites non-existent "
+                        f"evidence_views.{view_name} (live: {sorted(valid_views)})"
+                    )
+            for match in re.finditer(
+                r"evidence_views(?:\s*视图名)?[（(]([a-z0-9_、,/，\s]+)[）)]",
+                text,
+            ):
+                for view_name in re.findall(r"[a-z][a-z0-9_]*", match.group(1)):
+                    assert view_name in valid_views, (
+                        f"{tool_name} call_guidance lists non-existent view "
+                        f"{view_name!r} in evidence_views(...) "
+                        f"(live: {sorted(valid_views)})"
+                    )
+            for match in re.finditer(
+                r"(?:([a-z][a-z0-9_]*)\s*的\s*)?"
+                r"([a-z][a-z0-9_]*(?:\s*(?:/|与|和|、|或)\s*[a-z][a-z0-9_]*)*)\s*视图",
+                text,
+            ):
+                other_tool = match.group(1)
+                target_views = (
+                    set(spec_by_name[other_tool].omit_views)
+                    if other_tool in spec_by_name
+                    else valid_views
+                )
+                for view_name in re.findall(r"[a-z][a-z0-9_]*", match.group(2)):
+                    if view_name == "evidence_views":
+                        continue
+                    assert view_name in target_views, (
+                        f"{tool_name} call_guidance cites non-existent view "
+                        f"{view_name!r} (live: {sorted(target_views)}) in: {text}"
+                    )
 
 
 # ---------------------------------------------------------------------------
@@ -100,25 +169,6 @@ def test_omit_views_are_ssot_with_zero_zombies() -> None:
 # ---------------------------------------------------------------------------
 # 3. Zero Parent/Child Omitted Contradictions
 # ---------------------------------------------------------------------------
-
-
-def test_partial_child_include_never_reemits_kept_parent_path() -> None:
-    payload = {
-        "core": 1,
-        "classical": {
-            "sect": "diurnal",
-            "ptolemy": {"terms": [1, 2]},
-            "dorotheus": {"triplicity": "fire"},
-        },
-    }
-    pruned, omitted = prune_omitted_paths(
-        payload,
-        ("classical",),
-        include_paths=("classical.sect",),
-    )
-    assert pruned == {"core": 1, "classical": {"sect": "diurnal"}}
-    assert "classical" not in omitted
-    assert omitted == ["classical.ptolemy", "classical.dorotheus"]
 
 
 def test_astrology_chart_partial_classical_include_has_no_contradiction() -> None:

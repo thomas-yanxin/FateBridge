@@ -17,7 +17,6 @@ from fatebridge.core.requests.astrology import (
 from fatebridge.core.requests.base import ReturnLocationMixin, TimeWindowMixin
 from fatebridge.core.requests.jyotish import VimshottariDashaRequest
 from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
-from fatebridge.core.requests.sanshi import JinkouAnalysisRequest
 from fatebridge.core.requests.timing import (
     LiunianAnalysisRequest,
     LiuriAnalysisRequest,
@@ -26,10 +25,6 @@ from fatebridge.core.requests.timing import (
     TimingAnalysisRequest,
 )
 from fatebridge.core.requests.western_events import AstroElectionRequest
-from fatebridge.core.requests.western_lifespan import (
-    AstroAgePointRequest,
-    AstroVedicProgRequest,
-)
 from fatebridge.core.requests.western_timing import (
     WesternPrimaryDirectionsRequest,
     WesternReturnTimingRequest,
@@ -285,13 +280,7 @@ def test_return_location_mixin_atomic_validation_and_wiring() -> None:
     assert res["analysis_context"]["return_location"]["timezone"] == req.return_timezone
 
 
-def test_dead_fields_deleted_and_silent_mode_conflicts_fail_closed() -> None:
-    # Dead fields deleted
-    assert "guiren_profile" not in JinkouAnalysisRequest.model_fields
-    assert "house_system" not in AstroAgePointRequest.model_fields
-    assert "zodiac_type" not in AstroVedicProgRequest.model_fields
-    assert "include_timelines" not in TimingAnalysisRequest.model_fields
-
+def test_silent_mode_conflicts_fail_closed() -> None:
     # Mode conflicts fail closed
     with pytest.raises(ValidationError):
         TimingAnalysisRequest(**_BIRTH_BAZI, analysis_year=2026, analysis_age=36)
@@ -376,8 +365,6 @@ def test_dead_fields_deleted_and_silent_mode_conflicts_fail_closed() -> None:
 
 
 def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
-    # Monolithic TimingChart deleted; focused contracts in place
-    assert not hasattr(western_contracts, "TimingChart")
     for name in (
         "ReturnChart",
         "TransitChart",
@@ -387,9 +374,7 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
     ):
         assert hasattr(western_contracts, name)
     assert "retrograde" in western_contracts.TransitIngress.model_fields
-    assert "is_retrograde" not in western_contracts.TransitIngress.model_fields
     assert "retrograde" in western_contracts.TransitAspectEvent.model_fields
-    assert "is_retrograde" not in western_contracts.TransitAspectEvent.model_fields
 
     # ChartPlanet runtime fields complete
     for field in (

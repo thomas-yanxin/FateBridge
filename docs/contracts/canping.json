@@ -1,12 +1,12 @@
 {
   "call_guidance": {
-    "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用birth_clock视图读取。",
+    "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用 timing_policy 视图读取。",
     "evidence": "按年纳音部、顺逆编号与实际男女或岁运条文解释，缺条和缺字只表示语料缺口。",
     "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
     "method": "默认gu用真实日支，ming为显式月支变法；二者规则来源与结果分别说明。",
-    "pillar_links": "pillar_links视图核numerology_evidence.pillar_links的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
+    "pillar_links": "timing_policy 视图核 numerology_evidence.pillar_links 的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
     "text_selection": "按benming或实际查询当段verses的selection_shun/selection_ni读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
-    "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算。配运先读timing_policy视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，first_period仅为已映射日期首运摘要，两者均非查询当段。",
+    "timing": "dayun_method默认bazi_appendix_v1为卷七整数借除，continuous为现代连续折算。配运先读 timing_policy 视图：schedule_basis逐原句标applied_rule／对照，区分所选附法、另书十年背景和现代落点约定；first_row为同次实际首行，first_period仅为已映射日期首运摘要，两者均非查询当段。",
     "validation": "本命起数有限核对通过不代表起运大运体系已全部核对。"
   },
   "default_omit": [

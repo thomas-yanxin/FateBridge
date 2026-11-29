@@ -1,8 +1,8 @@
 {
   "call_guidance": {
-    "delivery": "按需通过 include 或 fields 展开或投影所需分支（默认省略部分次级比对路径见 run_metadata.omitted_fields）；完整JSON使用 include=[\"*\"]。",
+    "delivery": "按需通过 include（传视图名或路径）或 fields（传点号路径）展开或投影所需分支（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）；完整JSON使用 include=[\"*\"]。",
     "marks": "Marks主层为marks_chart_pair，分别读marks_charts.inner/outer；chart仅为内方别名。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。",
-    "views": "首次按已选 relative_mode 取 evidence_views 对应 fields；suggested_fields 是未选专用视图时的安全联合，不要求每次读取全部分支。核对实际 relationship_profile.relative_mode_normalized/primary_layer。"
+    "views": "默认返回当前 relative_mode 主层核心结果，核对实际 relationship_profile.relative_mode_normalized/primary_layer；按需将 evidence_views 视图名（party_charts、influence_charts、midpoints、antiscia、composite_aspects、chart_details、marks_details）传入 include，或用 suggested_fields 做轻量投影。"
   },
   "default_omit": [
     "inner_chart",

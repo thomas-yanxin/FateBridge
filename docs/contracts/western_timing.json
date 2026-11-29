@@ -1,7 +1,7 @@
 {
   "call_guidance": {
-    "complete_export": "用户要求完整JSON、全部时间线或完整输出时，使用 include=[\"*\"]（并省略 fields）；first_view 与 evidence_views 仅用于按需摘要或专题投影。",
-    "evidence": "首次按问题选择evidence_views.stage/annual/short_term/career的fields或include；事业兼阶段与目标时段用career，结合本命职业配置筛选相关hits。默认与其他视图不强制展开全部方法；include=[\"*\"] 表示全量。",
+    "complete_export": "用户要求完整JSON、全部时间线或完整输出时，使用 include=[\"*\"]（并省略 fields）；默认返回核心摘要（省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），evidence_views 仅用于按需展开指定技法或专题。",
+    "evidence": "默认返回太阳返照、行运、小限与法达核心摘要；按需将 evidence_views 视图名（career、solar_arc、primary_directions、secondary_progression、given_year、lunar_return、zodiacal_releasing、decennials、natal_reference、calculation_basis）传入 include，或显式传 techniques 自动展开对应技法。事业兼阶段与目标时段用 include=[\"career\"]（见 evidence_views.career），结合本命职业配置筛选相关 hits；include=[\"*\"] 表示全量。",
     "target_clock": "analysis_hour/minute 是目标钟时，按 birth_timezone；显式0有效。省略分别沿用出生小时/分钟，仅兼容日期级调用。return_timezone转换同一时刻。"
   },
   "default_omit": [

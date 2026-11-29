@@ -4,7 +4,7 @@
     "cheshta_model": "cheshta_model默认simon1994_j2000（vedic_chart.strengths.cheshta_bala.method=simon1994_secular_mean），显式传unadjudicated时采用sidereal_angular_fallback。",
     "divisions": "divisions支持(2,3,4,7,9,10,12,16,20,24,27,30,40,45,60)共15种十六分盘（默认[9,10]），D1始终计算。D30不等长区段仅给星座及整宫（longitude/degree_in_sign为null）；任何分盘不套physical_state。",
     "ephemeris": "ephemeris_policy=auto|require_data_files；vedic_chart.profile.ephemeris_models、ephemeris_by_body与physical_ephemeris_source回显七个物理天体及Rahu/Ketu实际后端（平交点为swisseph_analytical_mean_node）；require_data_files拒绝七个物理天体的分析模型降级。",
-    "full_export": "完整结果使用 include=[\"*\"]（默认省略次级细节路径见 run_metadata.omitted_fields），或按evidence_views（natal、strength、divisions）传入include/fields。",
+    "full_export": "完整结果使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（d9、d10、divisions、houses、strengths、ashtakavarga、nakshatras、bhava_chalit、profile_and_sensitivity）传入 include。",
     "physical_clock": "出生资料按民用钟物理瞬间（use_true_solar_time=False，preserve_instant=True）计算，不切换真太阳钟；vedic_chart.birth_time_sensitivity保留not_assessed摘要。",
     "physical_conditions": "vedic_chart.charts.D1.planets.*.physical_state含retrograde、speed_deg_per_day、baladi_avastha、degree_zone及combustion条件；不将combustion当作真实可见性或现实失能；D9/D10及其他分盘不套physical_state。dispositor_relationship为有方向的星体定位关系（from_planet/to_planet/natural/temporary/compound）。",
     "scope": "读取vedic_chart内独立Parashari规则（vedic_chart.ruleset_id），支持ayanamsa（lahiri/true_citra/raman/kp/true_pushya）与node_mode（mean/true），固定whole_sign整宫制；不把西占入庙或容许度套入印占。",

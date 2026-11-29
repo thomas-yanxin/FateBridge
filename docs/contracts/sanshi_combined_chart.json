@@ -1,10 +1,10 @@
 {
   "call_guidance": {
-    "conditions": "五将/门具问题读取conditions视图（合参taiyi_conditions）；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
-    "count_sources": "核count_sources视图时分开当前二目/算数、所选原表字面、书影校读和源位置重算。三者不互相覆盖；两算相符不认证目位或全盘相符，原表差异仍未裁定。适用于年/月/日/时计循环核心。",
-    "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计专用daily_calendar/daily_essences视图需先设day，保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
-    "elemental_relations": "读取elemental_relations视图以核二目纳音所选十六神五行片段。天目/地目按原文语境与文昌主、始击客对应，不套六十甲子日柱纳音；空间关和五将合取不由本项覆盖。",
-    "enclosures": "提挟读取enclosures（合参taiyi_enclosures）：李法太乙与一将夹正宫、同方大小二将短弧夹太乙或对方目将分层。间神按原位读取，不并八门扇区，几何命中不认证完整挟闭。实际格局记录在taiyi.patterns、pattern_summary与condition_assessment；完整挟闭、四郭固杜未评估，未命中不代替不存在，不套用现实胜负断语。",
+    "conditions": "五将/门具问题通过 taiyi_gates 视图读取 taiyi.condition_assessment；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
+    "count_sources": "核对 taiyi.calendar_summary 中的计数来源时分开当前二目/算数、所选原表字面、书影校读和源位置重算。三者不互相覆盖；两算相符不认证目位或全盘相符，原表差异仍未裁定。适用于年/月/日/时计循环核心。",
+    "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计需先在 taiyi_options 设 day（历法规则与定计推演见 taiyi_gates 视图，摘要见 taiyi.calendar_summary），保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
+    "elemental_relations": "读取 taiyi.calendar_summary 中的五行片段以核二目纳音所选十六神五行关系。天目/地目按原文语境与文昌主、始击客对应，不套六十甲子日柱纳音；空间关和五将合取不由本项覆盖。",
+    "enclosures": "提挟格局通过 taiyi_gates 视图读取（摘要见 taiyi.pattern_summary）：李法太乙与一将夹正宫、同方大小二将短弧夹太乙或对方目将分层。间神按原位读取，不并八门扇区，几何命中不认证完整挟闭。实际格局记录在taiyi.patterns、pattern_summary与condition_assessment；完整挟闭、四郭固杜未评估，未命中不代替不存在，不套用现实胜负断语。",
     "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计（jinjing_hour_solstice_v1）按王法240门盘与定计计算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门（中五宫等未评估情形三门conditions_satisfied仍为null）。各配置不按结果择优，不借奇门门盘补齐。",
     "god_yin_scope": "类神阴神按实际天将所乘支再查上神，天乙依所选昼夜表互取；与四课第二、四课的阴神称谓分层。年命上神缺项保留未知，季节本空事实不替代有效空亡及日辰德合相生，综合类神可用性仍未裁。金口诀附带六壬盘的本层不替代金口诀四位取用。",
     "historical_dates": "输入日期统一为推算公历；儒略历日期须先明确转换。核对实际calendar_rules及积数，固定现代时区及代表钟面须明示，不代表完整古历、全盘原典符合或应验，不能把未知古例时地补造成事实。",
@@ -15,9 +15,9 @@
     "options": "taiyi_options只接受calculation_mode=year/month/day/hour及对应year_profile/month_profile/hour_profile；阴阳遁和布盘方向由实际计法与日期计算。",
     "qimen_profiles": "首读保留已选八神、九星旺相、三奇入墓配置的id、书名、来源及异文说明；具体顺序、旺相映射和未采用候选按同次qimen.rule_profiles续读。配置说明不能代替实际宫位事实，未读取不视为不存在。",
     "qimen_stem_scope": "合参首读保留日/时取用、甲日是否自动替代和来源。岁干、月朔、时干支入墓细节仍在同盘qimen.stem_context，按主题续读；首读未选这些字段不等于格局不存在。",
-    "scope": "按synthesis.time_scopes解释年/月/日/时计；palace_correspondences按真实方位联接五将与星门神，太乙宫数不可直接套奇门宫数。",
+    "scope": "按synthesis.time_scopes解释年/月/日/时计；palace_correspondences（经 synthesis_details 视图展开）按真实方位联接五将与星门神，太乙宫数不可直接套奇门宫数。",
     "sources": "首读source_profiles保留实际规则版本、作者、原典链接及未决条数；完整未决内容按source_path回原盘对应ruleset配置读取，摘要不表示已全书验收。",
-    "year_calendar": "年计核对year_calendar视图（合参taiyi_year_calendar）：civil_lunar_calendar保留输入钟表日期实际换算的年月日及本次来源；historical_calendar保留明确所选历史历表。analysis_context.lunar_display仅为校正钟面上下文，真太阳时跨日时不能替代年计日期。未单列conversion_source不补造逐日权威认证；岁首工程约定与原典裁定仍分开。"
+    "year_calendar": "年计核对 taiyi_gates 视图与 taiyi.calendar_summary：civil_lunar_calendar保留输入钟表日期实际换算的年月日及本次来源；historical_calendar保留明确所选历史历表。analysis_context.lunar_display仅为校正钟面上下文，真太阳时跨日时不能替代年计日期。未单列conversion_source不补造逐日权威认证；岁首工程约定与原典裁定仍分开。"
   },
   "default_omit": [
     "qimen.palaces",

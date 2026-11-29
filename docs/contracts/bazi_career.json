@@ -1,7 +1,7 @@
 {
   "call_guidance": {
     "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-    "evidence": "首轮按问题选 target_year、depth 或 markers（或默认全取 topic_facts 与 timing_context）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues）取证。",
+    "evidence": "默认返回 topic_facts 与 timing_context，按需通过 include 展开 evidence_views（natal_context、calendar_basis、patterns）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues，经 natal_context 视图展开）取证。",
     "interpretation": "结合已知工作经历、职责和目标解释；需要传统定义时查询 knowledge_catalog 和 knowledge_read。行业映射和实践建议由 Agent 结合语境提出。",
     "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；交节当日涉及钟时时，用 bazi_timing 核对实际目标时刻。"
   },
