@@ -71,15 +71,6 @@
     },
     "bazi_overview": "demo",
     "bazi_birth_chart": "demo",
-    "bazi_marriage": "demo",
-    "bazi_career": "demo",
-    "bazi_wealth": "demo",
-    "bazi_health": "demo",
-    "bazi_children": "demo",
-    "bazi_education": "demo",
-    "bazi_personality": "demo",
-    "bazi_relatives": "demo",
-    "bazi_romance": "demo",
     "ziwei_birth_chart": "demo",
     "ziwei_rules": {
       "year_stem": "geng",
@@ -753,11 +744,6 @@
       "four_pillars",
       "day_master"
     ],
-    "bazi_career": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
     "bazi_timing": [
       "analysis_context.analysis_datetime",
       "four_pillars",
@@ -929,11 +915,6 @@
       "source",
       "citation"
     ],
-    "bazi_wealth": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
     "relationship_chart": [
       "relationship_profile",
       "summary",
@@ -1015,41 +996,6 @@
       "analysis_context",
       "firdaria.current_major",
       "firdaria.current_sub"
-    ],
-    "bazi_health": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_marriage": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_romance": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_education": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_personality": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_relatives": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
-    ],
-    "bazi_children": [
-      "topic_facts",
-      "timing_context",
-      "calendar_context"
     ],
     "vedic_chart": [
       "summary",
@@ -1365,21 +1311,10 @@
       "field_root": "单项读 firdaria.current_major/current_sub；聚合读 time_lords.firdaria.current_major/current_sub，不复制前缀。",
       "time": "保留实际主运／分运起止、夜盘顺序和年长口径。"
     },
-    "bazi_health": {
-      "scope": "仅盘内文化分类与传统对应，不是中医体质辨识、辨证或医学评估。",
-      "scope_limits": "只解释盘内分类、传统对应与关系变化，不推疾病风险，不据喜用开调理处方。",
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
     "relationship_chart": {
       "views": "默认返回当前 relative_mode 主层核心结果，核对实际 relationship_profile.relative_mode_normalized/primary_layer；按需将 evidence_views 视图名（party_charts、influence_charts、midpoints、antiscia、composite_aspects、chart_details、marks_details）传入 include，或用 suggested_fields 做轻量投影。",
       "delivery": "按需通过 include（传视图名或路径）或 fields（传点号路径）展开或投影所需分支（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）；完整JSON使用 include=[\"*\"]。",
       "marks": "Marks主层为marks_chart_pair，分别读marks_charts.inner/outer；chart仅为内方别名。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。"
-    },
-    "bazi_career": {
-      "evidence": "默认返回 topic_facts 与 timing_context，按需通过 include 展开 evidence_views（natal_context、calendar_basis、patterns）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues，经 natal_context 视图展开）取证。",
-      "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；不包含交节当日的具体钟时切分。",
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-      "interpretation": "本工具仅输出确定性结构化计算事实；行业映射与实践建议由调用方结合语境生成。"
     },
     "knowledge_read": {
       "astro_aspect_query": {
@@ -1424,28 +1359,6 @@
       "birth_sensitivity": "vimshottari.birth_time_sensitivity（DashaGrid）输出status、nakshatra_options与sample_count。",
       "full_export": "完整JSON或时间线导出使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（timeline、subdivisions、birth_time_sensitivity、yogini_timeline、ashtottari_timeline、chara_timeline）传入 include。",
       "strength": "本工具仅输出分期时间线与宿度依据，不包含本命行星力量（Shadbala）与时标明细，不将分期直接等同于事件概率。"
-    },
-    "bazi_wealth": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-      "relations": "刑冲合害与库支冲合按 topic_facts.palace_relations、natal_groups 及 timing_layers 的 natal_relations/palace_hits 实际触点核对，不自动把库支或六冲写成开库进财。"
-    },
-    "bazi_marriage": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
-    "bazi_romance": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
-    "bazi_education": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
-    "bazi_personality": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
-    "bazi_relatives": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
-    },
-    "bazi_children": {
-      "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。"
     },
     "hamburg_midpoint_chart": {
       "native_layer": "midpoint_analysis uses unrounded 22-factor geometry and a shared UTC/TT/UT1 policy. Sensitive-point equations double the midpoint period and orb; folded-only occupancy does not activate the direct source example.",

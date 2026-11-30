@@ -435,9 +435,9 @@
         "title": "文昌贵人",
         "tips": [
           "所选《秘本子平真诠》论星辰无关格局，强调月令四柱配合；该章没有本工具的文昌十干表，不能把神煞命中当作格局成败。",
-          "本工具学业模块只按日干查四柱地支：甲巳、乙午、丙戊申、丁己酉、庚亥、辛子、壬寅、癸卯。wenchang_branch与hit_pillars分别返回目标支和全部命中柱位，不同时按年干另算。",
+          "当前命盘神煞按十干表查地支：甲巳、乙午、丙戊申、丁己酉、庚亥、辛子、壬寅、癸卯；本命盘分别列出日主文昌与年干文昌，岁运神煞按日干查 wenchang。",
           "该十干表的原始版本及异文仍待校勘；此处明确其当前程序依据。",
-          "文昌是查表标签，对应十干查表与学业专题字段。"
+          "文昌是查表标签，对应十干查地支的神煞结果，不独立裁定学业或考试结果。"
         ],
         "curation": {
           "entry_revision": 1,
@@ -461,8 +461,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -1606,7 +1606,7 @@
         "title": "五行藏象：旧术语与程序计数的区别",
         "tips": [
           "本卡以“五行藏象”整理传统配属名称；所选《素问·金匮真言论》扫描页54–57分别列木—肝、火—心、土—脾、金—肺、水—肾，只支持这一文化词义背景，不代表完整藏象体系或医学事实。",
-          "八字健康专题的element_presence记录原局天干、地支与藏干的出现位置，以及按该范围判得的缺位。",
+          "命盘的五行分布与四柱干支、藏干记录各五行在原局的出现位置及相对权重。",
           "盘内缺失、偏多或偏少不构成脏腑功能、症状或疾病结论；现实身体情况需要现实医疗评估。"
         ],
         "curation": {
@@ -1627,7 +1627,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1639,7 +1639,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1651,7 +1651,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1663,13 +1663,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1677,7 +1677,7 @@
           "definition_basis": "tip[0]为所选五行—五藏原文的限域编释；“五行藏象”为本卡整理总称，非已核同名原文，六府及完整藏象体系不在此四页的接受范围。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1708,7 +1708,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；宋史崧音释",
@@ -1725,8 +1725,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1734,7 +1734,7 @@
           "definition_basis": "tip[0]显式连接《素问》木—肝与《灵枢》肝—胆；这是跨段术语整理，未获得一句“木主肝胆”的直接原叶引文。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1765,13 +1765,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1779,7 +1779,7 @@
           "definition_basis": "tip[0]按所选原文的同段传统配属解释“主”，不把它改写为生理控制关系。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1810,7 +1810,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；宋史崧音释",
@@ -1827,8 +1827,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1836,7 +1836,7 @@
           "definition_basis": "tip[0]显式连接《素问》土—脾与《灵枢》脾—胃；这是跨段术语整理，非一句“土主脾胃”的逐字引文。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1867,13 +1867,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1881,7 +1881,7 @@
           "definition_basis": "tip[0]只解释所选原文金—肺的文化配属，不接受由命盘权重到现代人体系统的扩展。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1912,13 +1912,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件专题字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1926,7 +1926,7 @@
           "definition_basis": "tip[0]只解释所选原文水—肾的文化配属，不由盘内有无或偏多少推断实际生理状态。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; core/bazi/bazi_evidence.py; not supported by medical classics",
+            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
             "2": "editorial_delivery_boundary; no clinical validation or medical inference"
           },
           "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
@@ -1937,7 +1937,7 @@
         "tips": [
           "七杀是克日主且同阴阳的干关系。“克身”首先描述这一符号关系，并不表示身体已经受伤。",
           "所选子平原典区分食神制杀、印化、合与去留。实际分析须核对星位、根气、力量和制化，岁运触点也只说明何层关系进入讨论。",
-          "当前健康报告的health_timing保留干支触点与传统关系，不生成事故、劳损或医学风险指标。"
+          "岁运计算保留干支触点与传统关系，不生成事故、劳损或医学风险指标。"
         ],
         "curation": {
           "method_id": "bazi_health_scope_cleanup_v1",
@@ -1962,8 +1962,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "not_used_for_medical_inference",
@@ -1974,7 +1974,7 @@
         "title": "调候与当前寒暖分组的区别",
         "tips": [
           "所选《子平真诠·论用神配气候得失》要求格局取用与时令气候互参，冬金、夏木等情境分别讨论；这是命理取用语义，不是医疗调理。",
-          "当前constitution.climate按火土权重之和与水金权重之和作工程分组，差值达到3才标为偏燥热或偏寒湿；这项规则未实现上述原典的月令调候裁定。",
+          "命盘的五行权重分布与 structure_profile.seasonal_climate 仅记录盘内寒暖燥湿线索与程序范围，未替代原典的月令全局调候裁定。",
           "这些分组不表示人体寒热证候，不转成用药、调理或医疗择时方向；完整原典调候算法仍待补齐与独立验证。"
         ],
         "curation": {
@@ -1999,8 +1999,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "support_scope": "专题返回的盘内位置、五行对应与输出范围；不是医学文献或医疗效力证据。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
             }
           ],
           "legacy_correspondence_status": "not_used_for_medical_inference",
@@ -2013,8 +2013,8 @@
         "title": "子女星",
         "tips": [
           "所选《秘本子平真诠》以官杀配子女，同时明说不可拘于官杀，须另看时支、子星与全局喜忌；不能把一个星的有无当作结论。",
-          "当前模块按男命官杀、女命食伤取对应；女命食伤规则的扫描本出处本轮仍待校勘，不伪托为上述子平段落已经核准。",
-          "性别未知时并列官杀与食伤两套对应。输出保留每颗星所在柱位和透藏。",
+          "传统用法中常另按男命官杀、女命食伤取对应；女命食伤规则的扫描本出处仍待校勘，不伪托为上述子平段落已经核准。",
+          "性别未知时并列官杀与食伤两套对应；命盘十神字段保留各柱明干与藏干的实际星位。",
           "这些是命主盘内的传统对应，不判断子女性情、成就、亲疏、是否生育或何时生育；未见星也不表示亲人缺席。"
         ],
         "curation": {
@@ -2039,8 +2039,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2064,7 +2064,7 @@
         "title": "子女宫（时柱）",
         "tips": [
           "所选原典以时配子女，并将时支宫位与子星、全局喜忌分开核对；时柱不是孩子本人的命盘。",
-          "child_palace记录时支与年、月、日支的六合、六冲及本次是否命中；当前没有据此裁定合化、根损或完整子息吉凶。",
+          "命盘的地支关系记录时支与年、月、日支的六合、六冲等关系，当前不据此裁定合化、根损或完整子息吉凶。",
           "冲、合或未命中仅描述命主盘内关系，不推断孝顺、亲疏、聚散、孩子状态或晚年赡养。"
         ],
         "curation": {
@@ -2089,8 +2089,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2112,7 +2112,7 @@
         "title": "时柱十神看子女",
         "tips": [
           "原典把时支宫位、子星与全局条件分别讨论，没有把时干一个十神直接当作孩子的人格测评。",
-          "当前relationship.hour_ten_god为命主日干相对于时干的十神；trait仅承载命主时柱的传统象意。",
+          "命盘时柱十神记录命主日干相对于时干及藏干的关系，仅承载命主时柱的传统象意。",
           "表达、责任、学习或资源是讨论主题，不推出孩子温和、叛逆、孝顺、学业、理财能力或未来职业；了解孩子应依据其实际表现。"
         ],
         "curation": {
@@ -2137,8 +2137,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2160,7 +2160,7 @@
         "title": "生育时机",
         "tips": [
           "所选原典论子女须合宫分、子星与全局条件，不提供已经过现代结果验证的生育窗口；原文人数、性别及经历断言不作当前预测依据。",
-          "专题读取当期大运、流年或显式覆盖柱，列出明干与藏干子女星及其与时支的关系。",
+          "岁运计算读取大运与流年等时间柱，列出明干与藏干十神及其与原局时支的干支关系。",
           "本轮未取得时间关系不表示没有子女缘；取得传统触点也不能据此安排备孕、生育、检查或治疗日期。"
         ],
         "curation": {
@@ -2185,8 +2185,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2210,7 +2210,7 @@
         "title": "印星主学历",
         "tips": [
           "所选《秘本子平真诠》论印分印格用官、身印两旺用食伤及印重用财等条件；正偏印同格论，不把印的出现量等同有效力量。",
-          "学业专题列出正偏印的实际透藏位置及相关结构条件。",
+          "命盘十神与格局字段列出正偏印的实际透藏位置及相关结构条件。",
           "学历、记忆与学习能力需要实际学习记录和测评；不能由有印、无印或印多推出学历高低、依赖或思想保守。"
         ],
         "curation": {
@@ -2237,8 +2237,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2260,7 +2260,7 @@
         "title": "官印相生",
         "tips": [
           "所选原典的印格用官需分官印双全、印根、身印轻重与是否被财食破坏；印生身、官生印是生克方向，官印共现不自动满足路径和成格。",
-          "专题的格局条件逐项核对正官、印星、月令与根气，并保留全局力量和成格待裁定状态。",
+          "命盘格局与十神字段可核对正官、印星、月令与根气，并保留全局力量和成格待裁定状态。",
           "官印相生是传统条件术语，不由它认定高学历、考试录取、体制岗位或社会名位。"
         ],
         "curation": {
@@ -2286,8 +2286,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2309,7 +2309,7 @@
         "title": "食伤主才华",
         "tips": [
           "原典将食神、伤官分别讨论：生财、制杀、佩印或用官各有身、印、食伤的轻重、根气、季候和位置条件。身印两旺可用食伤泄气，不能一概称食伤无印便定力不足。",
-          "学业专题分别列出食神和伤官的星位、透藏与根气。",
+          "命盘十神字段分别列出食神和伤官的星位、透藏与位置。",
           "传统吐秀、文学象义不测量智力或创造力，也不能据此决定专业、深造资格或孩子的才能。"
         ],
         "curation": {
@@ -2340,8 +2340,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2363,9 +2363,9 @@
         "title": "文昌贵人",
         "tips": [
           "所选《秘本子平真诠》论星辰无关格局，强调月令四柱配合；该章没有本工具的文昌十干表，不能把神煞命中当作格局成败。",
-          "本工具学业模块只按日干查四柱地支：甲巳、乙午、丙戊申、丁己酉、庚亥、辛子、壬寅、癸卯。wenchang_branch与hit_pillars分别返回目标支和全部命中柱位，不同时按年干另算。",
+          "当前命盘神煞按十干表查地支：甲巳、乙午、丙戊申、丁己酉、庚亥、辛子、壬寅、癸卯；本命盘分别列出日主文昌与年干文昌，岁运神煞按日干查 wenchang。",
           "该十干表的原始版本及异文仍待校勘；此处明确其当前程序依据。",
-          "文昌是查表标签，对应十干查表与学业专题字段。"
+          "文昌是查表标签，对应十干查地支的神煞结果，不独立裁定学业或考试结果。"
         ],
         "curation": {
           "entry_revision": 1,
@@ -2389,8 +2389,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2414,7 +2414,7 @@
         "title": "财破印（学业破格）",
         "tips": [
           "财克印是生克关系，财是否破印仍须审所用之印、身印力量、财根、位置与合制。所选原典同时有印重身强用财、合财存印及合印存财等分支，不能把财印同现都判破格。",
-          "专题保留财、印的星位及根气，供对照位置与救应条件。",
+          "命盘保留财、印的星位与透藏位置，供对照位置与救应条件。",
           "不从这个规则条件断求学中断、经济困境或动机；现实学习计划须依据课程、资金和实际时间安排。"
         ],
         "curation": {
@@ -2441,8 +2441,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2464,7 +2464,7 @@
         "title": "伤官见官（学途波折）",
         "tips": [
           "所选原典要求分别察气候、强弱、喜忌和位置；金水伤官用官以及非金水的化伤为财、生官等变法均有具体条件，不能把见官或缺印一概判败。",
-          "专题分别交付伤官和正官的透藏位置、印星与根气，供核对其条件。",
+          "命盘分别交付伤官和正官的透藏位置与印星所在，供核对其条件。",
           "伤官见官不认证与师长冲突、学途波折或现实违规；缺印也不证明无人支持或不宜求学。"
         ],
         "curation": {
@@ -2492,8 +2492,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2524,7 +2524,7 @@
         "title": "十神定性格",
         "tips": [
           "比劫、食伤、财、官杀、印是相对日主的关系分类；行为风格映射属于本工具的现代类比。",
-          "专题保留十神的明干、藏干与根气位置。",
+          "命盘保留十神的明干与藏干位置。",
           "解释应对照用户的实际经历，不用十神标签认定他人的人格或行为。"
         ]
       },
@@ -2541,7 +2541,7 @@
         "title": "六亲取象",
         "tips": [
           "所选《秘本子平真诠》以正印配母、偏财配父、正财配妻、官杀配子女、比肩配兄弟；原文另察所在柱位、喜忌与有力无力，取象不等于现实状况。",
-          "六亲专题列出偏财、正印、比肩、劫财的实际位置。查询具名传统条目时，可按条文选取相应星位。",
+          "命盘十神字段列出偏财、正印、比肩、劫财的实际位置。查询具名传统条目时，可按条文选取相应星位。",
           "女命配偶及子女的另一套对应不由本段核准；其他原典的阴阳干取法差异也不能无声明混入当前计数，相关扫描本归属仍待校勘。",
           "同一亲属的传统星、宫位和现实关系须分开；未见对应星不能断亲人缺席，计数高也不保证获得帮助。"
         ],
@@ -2566,8 +2566,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2591,7 +2591,7 @@
         "title": "六亲宫位",
         "tips": [
           "所选子平本宫分按年、月、日、时分别配祖、父、妻、子。星的取象与宫位另分，不能把年月日时的次序或月柱一概主兄弟说成该段原文。",
-          "六亲专题保留年柱、月柱及各自在盘内的地支关系。专题选取的柱位范围不等于上述原典宫分。",
+          "命盘保留年、月、日、时四柱及各自在盘内的地支关系；查用时须区分盘内干支关系与上述原典宫分。",
           "接口的未命中只表示未检出相应关系，不代表现实关系平稳；合冲不推出离乡、聚散、刑伤或亲人遭遇。"
         ],
         "curation": {
@@ -2617,8 +2617,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -2640,7 +2640,7 @@
         "title": "比劫论兄弟姐妹",
         "tips": [
           "所选原典以比肩类比兄弟，并另审全局喜忌及有力无力；不能只凭身强弱标签就决定手足相助或分夺。",
-          "六亲专题逐项返回比肩、劫财的柱位与透藏。",
+          "命盘十神字段逐项返回比肩、劫财的柱位与透藏。",
           "传统同辈取象不换算兄弟姐妹人数、朋友品行、借贷或合伙结果；现实助力以沟通、资源和具体承诺核实。"
         ],
         "curation": {
@@ -2664,8 +2664,8 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
-              "scope": "专题的透藏星位、关系条件与输出范围。"
+              "source_path": "src/fatebridge/services/birth_payload.py",
+              "scope": "命盘的透藏星位、关系条件与输出范围。"
             }
           ],
           "source_tip_indices": [
@@ -3150,7 +3150,7 @@
           ],
           "implementation_refs": [
             {
-              "source_path": "src/fatebridge/core/bazi/bazi_evidence.py",
+              "source_path": "src/fatebridge/services/birth_payload.py",
               "support_scope": "只说明所引用程序的藏字、计数、路径或未裁定范围，不证明原典有效力量。"
             },
             {

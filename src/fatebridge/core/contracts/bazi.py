@@ -25,20 +25,7 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.utils.civil_time import ZonedCalendar, nominal_calendar_bracket
 
-TOPICS = (
-    "career",
-    "wealth",
-    "health",
-    "children",
-    "education",
-    "personality",
-    "relatives",
-    "marriage",
-    "romance",
-)
-BAZI_ANCHOR_TOOLS = frozenset(
-    ("bazi_overview", "bazi_birth_chart", *("bazi_" + t for t in TOPICS))
-)
+BAZI_ANCHOR_TOOLS = frozenset(("bazi_overview", "bazi_birth_chart"))
 POSITIONS = ("year", "month", "day", "hour")
 Grade = Literal["strong", "balanced", "weak"]
 Role = Literal["person1", "person2"]
@@ -132,53 +119,6 @@ class DayMaster(PartialOutput):
     changsheng_school: str | None = None
     classical_adjudication: Annotated[ClassicalForceSummary | None, FULL_FACT] = None
     engineering_index: dict[str, OpenJsonValue] | None = None
-
-
-class TimingOverrides(PartialOutput):
-    dayun_pillar: bool | None = None
-    liunian_pillar: bool | None = None
-
-
-class DimensionTimingContext(PartialOutput):
-    analysis_date: str | None = None
-    analysis_datetime: str | None = None
-    timezone: str | None = None
-    input_granularity: Literal["date"] | None = None
-    anchor_policy: Literal["local_midnight"] | None = None
-    year_boundary_policy: Literal["lichun_exact_moment"] | None = None
-    boundary_status: Literal["year_boundary_day", "not_year_boundary_day"] | None = None
-    boundaries_on_date: list[SolarTerm] | None = None
-    dayun_pillar: str | None = None
-    liunian_pillar: str | None = None
-    source: str | None = None
-    dayun_status: str | None = None
-    message: str | None = None
-    dayun_age: float | None = None
-    dayun_selection_basis: str | None = None
-    dayun_start_at: str | None = None
-    dayun_end_at: str | None = None
-    child_limit: dict[str, OpenJsonValue] | None = None
-    xiaoyun_pillar: str | None = None
-    xiaoyun: dict[str, OpenJsonValue] | None = None
-    overridden: TimingOverrides | None = None
-
-
-class TopicMarker(PartialOutput):
-    name: str | None = None
-    anchor: str | None = None
-    target_branch: str | None = None
-    direction: str | None = None
-    natal_positions: list[str] | None = None
-    timing_layers: list[str] | None = None
-
-
-class TopicFacts(PartialOutput):
-    topic: str | None = None
-    natal_stars: list[dict[str, OpenJsonValue]] | None = None
-    markers: list[TopicMarker] | None = None
-    palace_relations: dict[str, list[dict[str, OpenJsonValue]]] | None = None
-    natal_groups: list[dict[str, OpenJsonValue]] | None = None
-    timing_layers: list[dict[str, OpenJsonValue]] | None = None
 
 
 class PairDayMaster(PartialOutput):
@@ -483,20 +423,6 @@ def _calendar(value: object) -> None:
     _keys(c["solar_term_delta"], "days_since_current days_until_next description")
 
 
-def _timing(value: object) -> None:
-    t = _keys(
-        value,
-        "source dayun_pillar liunian_pillar overridden",
-        nullable={"dayun_pillar"},
-    )
-    _keys(t["overridden"], "dayun_pillar liunian_pillar")
-    if t["source"] != "explicit_pillar_overrides":
-        _keys(
-            t,
-            "analysis_date analysis_datetime timezone input_granularity anchor_policy year_boundary_policy boundary_status boundaries_on_date",
-        )
-
-
 def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> None:
     """Validate required anchors on full successful BaZi results."""
     if key not in BAZI_ANCHOR_TOOLS:
@@ -540,20 +466,10 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
             r,
             "three_origins taixi kongwang shensha three_origins_shensha timing_overview",
         )
-    elif key != "bazi_overview":
-        topic = key.removeprefix("bazi_")
-        _keys(r, "timing_context topic_facts")
-        _timing(r["timing_context"])
-        facts = _keys(
-            r["topic_facts"],
-            "topic natal_stars markers timing_layers",
-        )
-        if facts["topic"] != topic:
-            raise ValueError("完整专题依据须对应实际专题")
     _calendar(r["calendar_context"])
 
 
-# --- Public Tool Output Models (22 BaZi, Compatibility & Timing tools) ---
+# --- Public Tool Output Models (13 BaZi, Compatibility & Timing tools) ---
 
 
 class CompareBaziSourcesOutput(ProjectedOutput):
@@ -600,47 +516,6 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
     three_origins_shensha: list[dict[str, OpenJsonValue]] | None = None
     analysis_calendar_context: CalendarContext | None = None
     timing_overview: dict[str, OpenJsonValue] | None = None
-
-
-class _BaziDimensionOutputBase(_BaziUnifiedNatalBase):
-    timing_context: DimensionTimingContext | None = None
-    topic_facts: TopicFacts | None = None
-
-
-class BaziMarriageOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziCareerOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziWealthOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziHealthOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziChildrenOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziEducationOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziPersonalityOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziRelativesOutput(_BaziDimensionOutputBase):
-    pass
-
-
-class BaziRomanceOutput(_BaziDimensionOutputBase):
-    pass
 
 
 class BaziCompatibilityOutput(ProjectedOutput):

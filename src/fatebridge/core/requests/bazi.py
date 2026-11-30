@@ -10,9 +10,7 @@ from fatebridge.core.requests.birth import (
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
-from fatebridge.utils.data import SEXAGENARY_CYCLE
 
-PILLAR_PATTERN = "^(?:" + "|".join(SEXAGENARY_CYCLE) + ")$"
 LITERAL_PILLAR_PATTERN = "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$"
 
 
@@ -45,32 +43,6 @@ class BaziSourceCompareRequest(FateBridgeBaseRequest):
     )
 
 
-class BaziDimensionRequest(AnalysisDateFields, BaziClockRequest):
-    """Shared base for BaZi single-dimension analyses.
-
-    大运/流年默认由命盘 + 分析日期内部推算（analysis_* 缺省为今天），用户无需自己
-    知道大运；dayun_pillar / liunian_pillar 为可选覆盖。
-    """
-
-    analysis_year: int | None = Field(
-        default=None, description="Analysis year (defaults to current year)"
-    )
-    dayun_pillar: str | None = Field(
-        default=None,
-        min_length=2,
-        max_length=2,
-        pattern=PILLAR_PATTERN,
-        description="Optional override: exactly one valid sexagenary pillar, e.g. '甲子'",
-    )
-    liunian_pillar: str | None = Field(
-        default=None,
-        min_length=2,
-        max_length=2,
-        pattern=PILLAR_PATTERN,
-        description="Optional override: exactly one valid sexagenary pillar, e.g. '丙寅'",
-    )
-
-
 class BaziOverviewRequest(OptionalUnknownBirthHourMixin, BaziClockRequest):
     """Request model for BaZi overview (supports explicit birth_time_unknown=True 3-pillar mode)."""
 
@@ -83,39 +55,3 @@ class BaziBirthRequest(
     """Request model for standalone BaZi birth output."""
 
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
-
-
-class BaziMarriageRequest(BaziDimensionRequest):
-    """Request model for BaZi marriage analysis."""
-
-
-class BaziCareerRequest(BaziDimensionRequest):
-    """Request model for BaZi career analysis."""
-
-
-class BaziWealthRequest(BaziDimensionRequest):
-    """Request model for BaZi wealth analysis."""
-
-
-class BaziHealthRequest(BaziDimensionRequest):
-    """Request model for BaZi health analysis."""
-
-
-class BaziChildrenRequest(BaziDimensionRequest):
-    """Request model for BaZi children analysis."""
-
-
-class BaziEducationRequest(BaziDimensionRequest):
-    """Request model for BaZi education analysis."""
-
-
-class BaziPersonalityRequest(BaziDimensionRequest):
-    """Request model for BaZi personality analysis."""
-
-
-class BaziRelativesRequest(BaziDimensionRequest):
-    """Request model for BaZi relatives analysis."""
-
-
-class BaziRomanceRequest(BaziDimensionRequest):
-    """Request model for BaZi romance / peach-blossom analysis."""

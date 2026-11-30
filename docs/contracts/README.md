@@ -25,7 +25,6 @@
 - [sanshi_combined_chart](sanshi_combined_chart.json)
 - [vedic_chart](vedic_chart.json)
 - [vimshottari_dasha](vimshottari_dasha.json)
-- [bazi_career](bazi_career.json)
 - [compare_bazi_sources](compare_bazi_sources.json)
 - [bazi_compatibility](bazi_compatibility.json)
 - [bazi_timing](bazi_timing.json)

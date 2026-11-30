@@ -32,7 +32,6 @@ TOOLS = (
     "sanshi_combined_chart",
     "vedic_chart",
     "vimshottari_dasha",
-    "bazi_career",
     "compare_bazi_sources",
     "bazi_compatibility",
     "bazi_timing",
