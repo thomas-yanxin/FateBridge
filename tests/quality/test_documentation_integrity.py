@@ -1,6 +1,8 @@
 """Verify live documentation examples and schema paths against active tool models."""
 
 import json
+import re
+from urllib.parse import unquote, urlsplit
 
 from fatebridge.services.tool_catalog import all_catalog
 from scripts import check_docs
@@ -30,8 +32,6 @@ def test_example_json_files_validate_against_live_request_models() -> None:
 
 def test_docs_contain_valid_runnable_batch_json_examples() -> None:
     """Published agent/API docs contain copy-pasteable batch JSON examples that execute cleanly."""
-    import re
-
     from fatebridge.application.batch import BatchRequest, execute_batch
 
     root = check_docs.ROOT
@@ -39,8 +39,9 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
         "README.md",
         "README.en.md",
         "AGENTS.md",
-        "docs/agent-guide.md",
-        "docs/api-reference.md",
+        "docs/agent/quickstart.md",
+        "docs/agent/protocol.md",
+        "docs/reference/api-reference.md",
         "docs/examples/README.md",
     ]
     doc_paths = [root / rel for rel in required_docs]
@@ -87,3 +88,53 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
             f"{rel_path} canonical batch JSON example must include a non-empty "
             '`"arguments"` dict on at least one call'
         )
+
+
+def test_docs_readme_indexes_all_maintained_docs() -> None:
+    """Every maintained Markdown doc under docs/ (except contract snapshots) is linked in docs/README.md."""
+    docs_root = check_docs.ROOT / "docs"
+    readme_path = docs_root / "README.md"
+    contracts_dir = (docs_root / "contracts").resolve()
+    contracts_readme = (contracts_dir / "README.md").resolve()
+
+    maintained = {
+        path.resolve()
+        for path in docs_root.rglob("*.md")
+        if path.resolve() != readme_path.resolve()
+        and not (
+            contracts_dir in path.resolve().parents
+            and path.resolve() != contracts_readme
+        )
+    }
+
+    doc = check_docs.inspect_markdown(readme_path.read_text(encoding="utf-8"))
+    linked_targets = {
+        (readme_path.parent / unquote(url.path)).resolve()
+        for _, target in doc.links
+        for url in (urlsplit(target),)
+        if not url.scheme and not url.netloc and url.path
+    }
+    orphans = sorted(
+        path.relative_to(check_docs.ROOT).as_posix()
+        for path in maintained - linked_targets
+    )
+    assert not orphans, f"docs/README.md is missing links to maintained docs: {orphans}"
+
+
+def test_no_illegal_combined_include_and_fields_examples() -> None:
+    """No maintained Markdown doc combines mutually exclusive include= and fields= query params."""
+    illegal_query_re = re.compile(
+        r"\?[^\s\"'`)]*(?:include=[^\s\"'`)]*&[^\s\"'`)]*fields=|fields=[^\s\"'`)]*&[^\s\"'`)]*include=)"
+    )
+    violations: list[str] = []
+    for path in check_docs.markdown_paths():
+        rel_path = path.relative_to(check_docs.ROOT).as_posix()
+        for line_no, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), 1
+        ):
+            for match in illegal_query_re.finditer(line):
+                violations.append(f"{rel_path}:{line_no}: {match.group(0)}")
+    assert not violations, (
+        "Found URL query examples combining mutually exclusive include= and fields=: "
+        f"{violations}"
+    )

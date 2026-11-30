@@ -21,7 +21,7 @@ uv run --extra dev python scripts/run_ci_checks.py
 | 清理可再生的本地构建、缓存与临时文件 | [clean_repository.py](clean_repository.py)（默认预览，`--apply` 执行） |
 | PyPI 发布包与 GitHub Release 同步校验 | [check_pypi_release.py](check_pypi_release.py) · [sync_github_release.py](sync_github_release.py) |
 | 准备独立 DE440 太阳参考内核 | [astronomy/prepare_reference_kernel.py](astronomy/prepare_reference_kernel.py) |
-| 构建并校验星历系数共享档案 | [astronomy/build_coefficient_archives.py](astronomy/build_coefficient_archives.py)（见[星历说明](../docs/ephemeris.md)） |
+| 构建并校验星历系数共享档案 | [astronomy/build_coefficient_archives.py](astronomy/build_coefficient_archives.py)（见[星历说明](../docs/developer/ephemeris.md)） |
 | 维护 Swiss Ephemeris 清单配置 | [astronomy/build_ephemeris_manifest.py](astronomy/build_ephemeris_manifest.py) |
 
-维护规则、文档同步与发布流程见[开发指南](../docs/development-guide.md)。
+维护规则、文档同步与发布流程见[开发指南](../docs/developer/development-guide.md)。

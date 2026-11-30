@@ -1,6 +1,6 @@
 # 可运行请求示例
 
-[文档中心](../README.md) · [家居风水参考](../fengshui.md) · [接入指南](../agent-guide.md)
+[文档中心](../README.md) · [家居风水参考](../reference/domains/fengshui.md) · [接入协议](../agent/protocol.md)
 
 本目录提供最小的可运行虚构请求示例，用于快速核对输入结构、字段投影与结果交付。实际使用时请替换为已确认的用户事实。
 
@@ -15,7 +15,7 @@
 
 ## 运行示例
 
-按[快速入门](../getting-started.md)安装后，在仓库根目录执行 CLI（所有 91 个目录命令均支持 `--request-file`）：
+按[快速入门](../developer/getting-started.md)安装后，在仓库根目录执行 CLI（所有 91 个目录命令均支持 `--request-file`）：
 
 ```bash
 uv run --extra dev fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json \
@@ -53,4 +53,4 @@ REST 可通过 `--data-binary @docs/examples/fengshui-home.json` 发送到对应
 }
 ```
 
-核对响应时先检查协议状态与顶层错误包络，再查看各层 `status`、`coverage` 与 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）；`partial` 表示对应层范围受限但已有部分事实可解释。需要无损完整输出载荷时请省略 `--fields` 并传入 `include=["*"]`（CLI `--include "*"`），参见[输出控制与结果读取](../agent-guide.md#输出控制与结果读取)。
+核对响应时先检查协议状态与顶层错误包络，再查看各层 `status`、`coverage` 与 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）；`partial` 表示对应层范围受限但已有部分事实可解释。需要无损完整输出载荷时请省略 `--fields` 并传入 `include=["*"]`（CLI `--include "*"`），参见[输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。

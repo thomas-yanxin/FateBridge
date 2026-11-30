@@ -105,7 +105,7 @@ GeoNames geographical database
   timezones are attributed to GeoNames. This adaptation does not imply
   GeoNames endorsement. Data are supplied as is, without a representation of
   accuracy, timeliness or completeness. Source IDs, hashes, modifications
-  and selection details are retained in data/places and docs/place-catalog.md.
+  and selection details are retained in data/places and docs/reference/place-catalog.md.
 
   These third-party data retain their respective licenses independently of
   FateBridge's Apache-2.0 code license.

@@ -20,7 +20,7 @@ uv run --extra dev python -m pytest --collect-only -q
 uv run --extra dev python -m pytest -q
 ```
 
-`scripts/run_ci_checks.py` 仅运行自包含 CI 集合；完整本地运行会额外执行标记为 `local_data` 的用例，需按[星历安装说明](../docs/ephemeris.md)提前准备对应外部数据。
+`scripts/run_ci_checks.py` 仅运行自包含 CI 集合；完整本地运行会额外执行标记为 `local_data` 的用例，需按[星历安装说明](../docs/developer/ephemeris.md)提前准备对应外部数据。
 
 ## 目录结构
 
@@ -44,4 +44,4 @@ uv run --extra dev python -m pytest -q
 
 - 跨领域共享辅助统一放入 `tests/support/`（如三端调用封装 `support/transports.py`、风水传输封装 `support/fengshui_transports.py` 与空星历隔离 `support/ephemeris_context.py`）。
 - 独立测试夹具放在 `tests/fixtures/`；不得通过运行当前生产计算重新生成测试期望值或放宽断言门槛。
-- 严格嵌套输出模型检查由 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 控制，详见[开发指南](../docs/development-guide.md#设计与测试约束)。
+- 严格嵌套输出模型检查由 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 控制，详见[开发指南](../docs/developer/development-guide.md#设计与测试约束)。

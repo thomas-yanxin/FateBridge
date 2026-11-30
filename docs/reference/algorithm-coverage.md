@@ -1,6 +1,6 @@
 # FateBridge 算法与能力覆盖矩阵
 
-[文档中心](README.md) · [核心概念](concepts.md) · [API 参考](api-reference.md)
+[文档中心](../README.md) · [核心概念](../agent/concepts.md) · [API 参考](api-reference.md)
 
 本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 91 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
 
@@ -67,7 +67,7 @@
 | 工具 | 说明 | 状态 |
 | --- | --- | --- |
 | `bazi_compatibility` | 双人八字干支接触与十神配合分析 | Implemented |
-| `sukuyo_compatibility` | 宿曜双人相性（三九之秘法，二十七宿） | Implemented |
+| `sukuyo_compatibility` | [宿曜](domains/sukuyo.md)双人相性（三九之秘法，二十七宿） | Implemented |
 
 ### 2.3 `timing` —— 时运与历法（Implemented）
 
@@ -96,14 +96,14 @@
 | `liuyao` | 六爻纳甲与版本化《增删卜易》结构证据 | Implemented |
 | `canping` | 邵子参评数 / 金锁银匙（支持 `gu` / `ming` 取数与多种配运法） | Implemented |
 | `heluo` | 河洛理数（元堂、卦序、节候与原文对照） | Implemented |
-| `suzhan` | 二十七宿占分析 | Implemented |
-| `interpret_astrology_dice` | [占星骰](astrodice.md)：十二骰面、七曜星座与喜乐宫符号解读 | Implemented |
+| `suzhan` | [二十七宿占](domains/sukuyo.md)分析 | Implemented |
+| `interpret_astrology_dice` | [占星骰](domains/astrodice.md)：十二骰面、七曜星座与喜乐宫符号解读 | Implemented |
 
 ### 2.5 `metaphysics` —— 中国术数独立盘（Implemented）
 
 | 工具 | 说明 | 状态 |
 | --- | --- | --- |
-| `ziwei_birth_chart` | [紫微斗数](ziwei.md)本命十二宫、星曜、五行局与四化 | Implemented |
+| `ziwei_birth_chart` | [紫微斗数](domains/ziwei.md)本命十二宫、星曜、五行局与四化 | Implemented |
 | `ziwei_timing` | 紫微斗数运限（大限/小限/流年/流月/流日/流时与动态四化） | Implemented |
 | `ziwei_rules` | 紫微斗数规则查询 helper | Implemented |
 | `liuren_chart` | 大六壬天地盘、四课三传、天将与九宗门课名证据 | Implemented |
@@ -124,7 +124,7 @@
 | `vedic_chart` | 印占 Lahiri 本命、分盘（D1–D30）与八分法 | Implemented（需 Swiss） |
 | `vimshottari_dasha` | 印占 Moon-nakshatra 出生余运与主次运（`dasha_depth=2..6`） | Implemented（需 Swiss） |
 | `hamburg_midpoint_chart` | 德国汉堡 22 因素、253 中点轴与太阳弧派生盘 | Implemented（需 Swiss） |
-| `human_design` | [人类图](human-design.md) 88° 双时刻、26 激活、36 通道与类型权威 | Implemented（限定机制） |
+| `human_design` | [人类图](domains/human-design.md) 88° 双时刻、26 激活、36 通道与类型权威 | Implemented（限定机制） |
 | `relationship_chart` | 关系/合盘（`compare`/`composite`/`influence`/`timespace`/`marks`） | Implemented / Approximate |
 
 ### 2.7 `western_timing` —— 西占推运（Implemented，依赖 backend）
@@ -177,11 +177,11 @@
 | --- | --- | --- |
 | `knowledge_catalog` | 列出内置知识域与分类（`astro`、`bazi`、`liureng`、`qimen` 等） | Implemented |
 | `knowledge_read` | 读取单条内置知识条目 | Implemented |
-| `place_lookup` | 离线地名表解析出生地名、别名与经纬度/时区候选 | Implemented |
+| `place_lookup` | [离线地名表](place-catalog.md)解析出生地名、别名与经纬度/时区候选 | Implemented |
 
 ### 2.11 `fengshui` —— 家居风水（Implemented）
 
-详情见[家居风水参考](fengshui.md)。
+详情见[家居风水参考](domains/fengshui.md)。
 
 | 工具 | 范围 | 状态 |
 | --- | --- | --- |

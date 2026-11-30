@@ -1,14 +1,17 @@
 # FateBridge 快速入门
 
+[文档中心](../README.md) · [运行配置](configuration.md) · [星历安装](ephemeris.md) · [开发指南](development-guide.md)
+
 本页带你在 5 分钟内安装 FateBridge、完成首次本地计算，并启动 REST 或验证 MCP 入口。首次体验只需完成[安装](#安装)与本地 CLI 计算，无需常驻服务。文中人物与出生资料均为虚构示例；对话模型和界面由接入应用提供。
 
 | 你的目标 | 最短路径 |
 | --- | --- |
 | 终端完成第一次计算 | [安装](#安装) → [完成首次 CLI 计算](#完成首次-cli-计算) |
 | 应用接入 HTTP REST 服务 | [安装](#安装) → [启动 REST 并检查状态](#启动-rest-并检查状态) → [发送第一条 REST 请求](#发送第一条-rest-请求) |
-| 接入 Codex / Claude Desktop / Cursor | [安装](#安装) → [验证 MCP 入口](#验证-mcp-入口) → [MCP 部署指南](mcp-deployment.md) |
+| 接入 Codex / Claude Desktop / Cursor | [安装](#安装) → [验证 MCP 入口](#验证-mcp-入口) → [MCP 部署指南](../agent/mcp-deployment.md) |
+| Agent 快速接入调用协议 | [Agent 速查卡](../agent/quickstart.md) → [Agent 消费协议](../agent/protocol.md) |
 
-三端共用规范工具名（`spec.name`）与业务请求字段，详细契约见 [API 参考](api-reference.md)，字段投影与错误恢复见[开发者 / Agent 接入指南](agent-guide.md)。
+四端（MCP / REST / CLI / Python SDK）共用规范工具名（`spec.name`）与业务请求字段，详细契约见 [API 参考](../reference/api-reference.md)，输出控制与错误恢复见 [Agent 消费协议](../agent/protocol.md)。
 
 ## 安装
 
@@ -32,11 +35,11 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-源码环境在下方命令的 `fatebridge`、`fatebridge-api` 或 `fatebridge-mcp` 前加 `uv run --extra dev` 即可，无需手动激活虚拟环境。Windows PowerShell 写法见 [MCP 部署指南](mcp-deployment.md#windows-powershell)，未发布改动见 [CHANGELOG](../CHANGELOG.md#unreleased)。
+源码环境在下方命令的 `fatebridge`、`fatebridge-api` 或 `fatebridge-mcp` 前加 `uv run --extra dev` 即可，无需手动激活虚拟环境。Windows PowerShell 写法见 [MCP 部署指南](../agent/mcp-deployment.md#windows-powershell)，未发布改动见 [CHANGELOG](../../CHANGELOG.md#unreleased)。
 
 ## 完成首次 CLI 计算
 
-源码环境下 CLI 会自动读取仓库根目录 `.env`（进程已有环境变量优先），也无需启动后台服务。运行以下虚构八字计算：
+REST、MCP 与 CLI 启动时均会读取源码仓库根目录的 `.env`（进程已有环境变量优先，详见[运行配置](configuration.md)），无需启动后台服务即可直接执行计算：
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -46,13 +49,15 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-退出码为 `0` 即成功，输出包含日主（`庚 / 金 / 阳`）与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。三端默认返回核心层（被省略的次级视图记入 `run_metadata.omitted_views`，未归组或局部省略路径记入 `omitted_fields`）；需要无损完整结果与方法依据时传 `--include "*"`（或按需传视图名/点号路径，且不与 `--fields` 并用）。按二维 `by_intent` 索引、`--intent`/`--tradition` 或 `detail=brief` 发现其他工具和请求定义：
+退出码为 `0` 即成功，输出包含日主（`庚 / 金 / 阳`）与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。按 `intent`、`tradition`、`input_mode` 或 `detail=brief` 检索更多工具与参数定义：
 
 ```bash
 fatebridge list
 fatebridge discover --intent timing --tradition bazi
-fatebridge discover bazi_birth_chart
+fatebridge discover bazi_birth_chart --detail brief
 ```
+
+输出分层（`default_omit` / `include` / `fields`）与批量执行规则见 [Agent 消费协议](../agent/protocol.md#输出控制与结果读取)。
 
 ## 启动 REST 并检查状态
 
@@ -70,7 +75,7 @@ curl http://localhost:8010/ready
 curl http://localhost:8010/metrics
 ```
 
-`/health` 返回 `{"status":"healthy"}`，`/ready` 返回服务就绪状态与可选西占运行时检查结果（字段详情见[健康检查与能力发现](api-reference.md#410-健康检查与能力发现)）。
+`/health` 返回 `{"status":"healthy"}`，`/ready` 返回服务就绪状态与可选西占运行时检查结果（字段详情见[健康检查与能力发现](../reference/api-reference.md#410-健康检查与能力发现)）。
 
 ### 发送第一条 REST 请求
 
@@ -102,7 +107,7 @@ curl -X POST http://localhost:8010/api/astrology/chart \
   }'
 ```
 
-更多请求族字段约定、输出控制与错误处理见[接入指南](agent-guide.md)与 [API 参考](api-reference.md)。
+更多请求族字段约定、输出控制与错误处理见 [Agent 消费协议](../agent/protocol.md) 与 [API 参考](../reference/api-reference.md)。
 
 ## 验证 MCP 入口
 
@@ -112,7 +117,7 @@ MCP 默认通过 stdio 由 AI 客户端拉起子进程，暴露 `discover_tools`
 fatebridge doctor --mcp
 ```
 
-确认输出 `ok=true` 且 `mcp.ok=true`，随后按返回的 `executable` 绝对路径在 Codex、Claude Desktop 或 Cursor 中配置即可，完整配置与远程 HTTP 模式见 [MCP 部署指南](mcp-deployment.md)。
+确认输出 `ok=true` 且 `mcp.ok=true`，随后按返回的 `executable` 绝对路径在 Codex、Claude Desktop 或 Cursor 中配置即可，完整配置与远程 HTTP 模式见 [MCP 部署指南](../agent/mcp-deployment.md)。
 
 ## 星历数据与精度
 
@@ -120,6 +125,7 @@ fatebridge doctor --mcp
 
 ## 下一步
 
-- 接入应用、工具发现、严格 `fields` 投影与错误恢复：[开发者 / Agent 接入指南](agent-guide.md)
-- 按业务场景运行风水、六爻与星盘示例：[可运行请求示例](examples/README.md) · [家居风水参考](fengshui.md)
-- 查看全部 91 项能力清单与问题排查：[算法覆盖矩阵](algorithm-coverage.md) · [故障排除](troubleshooting.md)
+- Agent 消费协议、工具发现与错误恢复：[Agent 消费协议](../agent/protocol.md) · [Agent 速查卡](../agent/quickstart.md)
+- 按业务场景运行风水、六爻与星盘示例：[可运行请求示例](../examples/README.md) · [家居风水参考](../reference/domains/fengshui.md)
+- 查看全部能力清单、参数细节与排错指南：[算法覆盖矩阵](../reference/algorithm-coverage.md) · [API 参考](../reference/api-reference.md) · [故障排除](troubleshooting.md)
+- 参与源码开发与提交 PR：[开发指南](development-guide.md)

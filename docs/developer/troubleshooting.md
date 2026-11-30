@@ -1,6 +1,8 @@
 # FateBridge 故障排除
 
-本页按现象定位安装导入、服务连接、鉴权错误、字段投影与星历精度问题。排查前先保留完整的 `error_code`、`issues`、HTTP 状态码 / CLI 退出码或 MCP `isError` 标志；输入类错误修正请求参数，依赖与数据错误修正运行环境后重启进程。三端错误协议详情见[错误恢复与复现](agent-guide.md#错误恢复与复现)和 [API 参考](api-reference.md#2-公共约定)。
+[文档中心](../README.md) · [快速入门](getting-started.md) · [星历安装](ephemeris.md) · [统一错误矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)
+
+本页按现象定位安装导入、服务连接、鉴权错误、字段投影与星历精度问题。排查前先保留完整的 `error_code`、`issues`、HTTP 状态码 / CLI 退出码或 MCP `isError` 标志；输入类错误修正请求参数，依赖与数据错误修正运行环境后重启进程。三端统一错误包络与恢复矩阵单一信源见 [Agent 消费协议](../agent/protocol.md#统一错误包络与恢复矩阵)与 [API 参考](../reference/api-reference.md#2-公共约定)。
 
 ## 按现象定位
 
@@ -54,7 +56,7 @@ curl http://localhost:8011/health
 
 1. 运行 `fatebridge doctor --mcp` 验证独立 stdio 进程（MCP 默认提供 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具，0 资源，不会自动开启 HTTP URL）。
 2. 检查客户端配置的 `command` 是否为 `doctor` 输出的 `executable` 绝对路径，以及是否将普通日志写到了 `stdout`（stdio 协议要求日志只写 `stderr`）。
-3. 检查启动环境中的 `FATEBRIDGE_MCP_FAMILIES` 是否限制了公开 `family`；需要 URL 接入时须按 [HTTP 与远程部署](mcp-deployment.md#http-与远程部署)启动 FastMCP HTTP runner，REST 的 `8010` 端口不提供 MCP。
+3. 检查启动环境中的 `FATEBRIDGE_MCP_FAMILIES` 是否限制了公开 `family`；需要 URL 接入时须按 [HTTP 与远程部署](../agent/mcp-deployment.md#http-与远程部署)启动 FastMCP HTTP runner，REST 的 `8010` 端口不提供 MCP。
 
 ### Codex 桌面版与终端 CLI 不一致
 
@@ -62,27 +64,25 @@ curl http://localhost:8011/health
 
 ## 鉴权与错误码排查
 
-已知工具的模型校验与计算错误均返回统一包络（`error`、`error_code`、`retryable`、`issues`）。仅当 `retryable=true` 时才原参数重试。
+已知工具的模型校验与计算错误均返回统一包络（`error`、`error_code`、`retryable`、`issues`），仅当 `retryable=true` 时才原参数重试。请严格区分顶层 `error_code` 与 `issues[].code` 子码（完整矩阵见[统一错误包络与恢复矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)）：
 
-| `error_code` | 常见状态 / 退出码 | 原因与处理 |
-| --- | --- | --- |
-| `authentication_required` | HTTP 401 | 配置了 `FATEBRIDGE_API_KEYS` 但请求缺少或错传密钥头；`agent:secret` 配置只发送 `secret` 不含前缀，`/api/tools` 同样受保护 |
-| `unknown_tool` | HTTP 404 / CLI 2 | 工具名拼错或被 `FATEBRIDGE_MCP_FAMILIES` 排除；从 `issues[].constraints.suggestions` 选择正确工具名 |
-| `validation_error` | HTTP 422 / 400 | 缺必填字段、类型/取值越界、非法 JSON、重复钟时缺 `birth_utc_offset`（看 `constraints.expected`）、无经度显式要求真太阳时，同时传入 `include` 与 `fields`、传入已移除的 `detail` 参数，或将 `include`/`fields`/`as_of` 误放入 REST JSON 体（应放 URL 查询参数） |
-| `filter_required_for_full_detail` | HTTP 422 | 调用 `discover_tools` / `/api/tools` / `fatebridge discover` 时传了 `detail=full` 但未提供 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤 |
-| `dependency_missing` | HTTP 503 | 缺少 `swisseph` 等运行时依赖（如西占推运、事件与生命周期工具或显式非整宫宫制），不回退近似轨道 |
-| `ephemeris_calculation_failed` | HTTP 503 | 原生星历计算异常；核对运行时环境、`SE_EPHE_PATH` 与输入有效范围 |
-| `ephemeris_source_inconsistent` | HTTP 503 | 太阳交节模型与 `FATEBRIDGE_JPL_FILE` 冲突、SPK/VSOP2013/AA1996 清单或字节不一致、或计算期间文件发生变化（`retryable=false`） |
-| `de441_archive_missing` | HTTP 503 | 显式设置了 `FATEBRIDGE_DE441_DIR`（或直接调用 DE441 系数接口）但目录下缺少 DE441 连续行星系数分片；补齐对应分片或取消 `FATEBRIDGE_DE441_DIR` 改用内置降级后重启（`retryable=false`） |
-| `numerology_source_inconsistent` | HTTP 503 | 河洛/参评来源校验矛盾，不能靠改用户输入绕过，需保留输入与版本反馈维护者（`retryable=false`） |
-| `timeout` / `internal_error` | HTTP 504 / 500 | 服务端超时或未预期内部异常（`retryable=true`，可原参数有限重试并附诊断上下文） |
-| `usage_error` | CLI exit 2 | CLI 未知 flag、参数语法或 `--request-file` 读取错误（MCP 客户端注意 `raise_on_error=False` 读取结构化 `issues`） |
+| 顶层 `error_code` | 常见 `issues[].code` 子码 | 常见状态 / 退出码 | 原因与处理 |
+| --- | --- | --- | --- |
+| `authentication_required` | — | HTTP 401 | 配置了 `FATEBRIDGE_API_KEYS` 但请求缺少或错传密钥头；`agent:secret` 配置只发送 `secret` 不含前缀，`/api/tools` 与 `/api/batch` 同样受保护 |
+| `unknown_tool` | — | HTTP 404 / CLI 2 | 工具名拼错或被 `FATEBRIDGE_MCP_FAMILIES` 排除；从 `issues[].constraints.suggestions` 选择正确工具名 |
+| `validation_error` | `filter_required_for_full_detail`、`unknown_projection_path`、`non_object_projection_path`、`extra_forbidden` 等 | HTTP 422 / 400 | 缺必填字段、越界、重复钟时缺 `birth_utc_offset`、同时传入 `include` 与 `fields`、或调用 `discover_tools` / `/api/tools` / `fatebridge discover` 传 `detail=full` 时未提供过滤条件（`filter_required_for_full_detail`） |
+| `dependency_missing` | — | HTTP 503 | 缺少 `swisseph` 等运行时依赖（如西占推运、事件与生命周期工具或显式非整宫宫制），不回退近似轨道 |
+| `ephemeris_calculation_failed` | — | HTTP 503 | 原生星历计算异常；核对运行时环境、`SE_EPHE_PATH` 与输入有效范围 |
+| `ephemeris_source_inconsistent` | `de441_archive_missing`、`solar_*`、`jpl_*` 等 | HTTP 503 | 太阳交节模型与 `FATEBRIDGE_JPL_FILE` 冲突、文件校验不一致、或显式设置 `FATEBRIDGE_DE441_DIR` 但缺少 DE441 连续行星系数分片（`de441_archive_missing`，补齐分片或取消 `FATEBRIDGE_DE441_DIR` 改用内置降级后重启，`retryable=false`） |
+| `numerology_source_inconsistent` | `invalid_*`、`runtime_*` | HTTP 503 | 河洛/参评来源校验矛盾，不能靠改用户输入绕过，需保留输入与版本反馈维护者（`retryable=false`） |
+| `timeout` / `internal_error` | — | HTTP 504 / 500 | 服务端超时或未预期内部异常（`retryable=true`，可原参数有限重试并附诊断上下文） |
+| `usage_error` | — | CLI exit 2 | CLI 未知 flag、参数语法或 `--request-file` 读取错误（MCP 客户端注意 `raise_on_error=False` 读取结构化 `issues`） |
 
 浏览器遇到 CORS 错误时，先确认是否被服务端先返回了 `401`，再核对精确的协议/域名/端口格式 `ALLOWED_ORIGINS` 并重启进程。
 
 ## 出生信息与时间口径
 
-- **地点未命中或真太阳时报错**：内置地名解析使用离线静态目录（见[离线城市目录](place-catalog.md)），不做联网地理编码。中式模型默认真太阳时 `true`：缺省且无经度时回退钟表时间并附提示；显式传 `true` 且无经度返回 `400`。补传可解析城市或 `birth_longitude` 与 IANA 时区，并在 `person_info.time_adjustment` 核对校正详情。
+- **地点未命中或真太阳时报错**：内置地名解析使用离线静态索引（见[离线城市目录](../reference/place-catalog.md)），不做联网地理编码。中式模型默认真太阳时 `true`：缺省且无经度时回退钟表时间并附提示；显式传 `true` 且无经度返回 `400`。补传可解析城市或 `birth_longitude` 与 IANA 时区，并在 `person_info.time_adjustment` 核对校正详情。
 - **太阳时与民用时间差异**：经度、均时差与夏令时调整记录在 `person_info.normalized_birth_datetime`；年/月柱、节气交接与起运仍按实际民用时刻判断，不因真太阳时跨节气而提前换柱。
 - **关系盘与推运时分默认值**：`relationship_chart` 三端统一使用 `inner_birth_*` 与 `outer_birth_*`（`relative_mode` 仅接受 `compare`、`composite`、`influence`、`timespace`、`marks`，影响盘传 `influence`、比较盘传 `compare`，不接受 `synastry` 等别名）。西占推运省略 `analysis_hour` / `analysis_minute` 时沿用出生时分，需精确到某时请显式传参（零点传 `0`）。
 
@@ -94,7 +94,7 @@ curl http://localhost:8011/health
 
 ### 默认省略次级重型块而非完整结果
 
-三端默认返回核心业务字段，并通过 `run_metadata.omitted_views` 列出被省略的视图名（未归组或局部省略路径记入 `omitted_fields`）。需要按需展开指定视图名或点号路径时传 `include`，需要无损完整业务载荷与全部时间线时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`；不可与 `fields` 同时传入）。
+四端默认返回核心业务字段，并通过 `run_metadata.omitted_views` 列出被省略的视图名（未归组或局部省略路径记入 `omitted_fields`）。需要按需展开指定视图名或点号路径时传 `include`，需要无损完整业务载荷与全部时间线时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`；不可与 `fields` 同时传入）。
 
 ### 投影报 `unknown_projection_path` 或 `non_object_projection_path`
 
@@ -103,4 +103,4 @@ curl http://localhost:8011/health
 
 ## 提交最小复现材料
 
-提交问题前请用虚构资料复现，并将版本/提交、Python 路径、脱敏请求及完整的 `error_code` / `issues` 提交至 [GitHub Issues](https://github.com/thomas-yanxin/FateBridge/issues)。
+提交问题前请按[复现与定位问题](development-guide.md#2-复现与定位问题)用虚构资料复现，并将版本/提交、Python 路径、脱敏请求及完整的 `error_code` / `issues` 提交至 [GitHub Issues](https://github.com/thomas-yanxin/FateBridge/issues)。

@@ -2,7 +2,7 @@
 
 通过 MCP，可以让 AI 助手调用 FateBridge 的本地计算。完成接入需要选择传输方式、安装服务并配置客户端，最后确认一次实际调用；后续升级和停用也沿用同一套部署方式。客户端与模型根据实际工具合同理解问题和解释结果。
 
-先按下表选择部署方式，再完成对应的安装与连接验证。人物示例均为虚构资料；项目能力见[项目首页](../README.md)，接口集成见 [Agent 接入指南](agent-guide.md)。
+先按下表选择部署方式，再完成对应的安装与连接验证。人物示例均为虚构资料；项目能力见[项目首页](../../README.md)，接口集成见 [Agent 消费协议](protocol.md)。
 
 ## 选择部署方式
 
@@ -10,7 +10,7 @@
 | --- | --- | --- | --- |
 | Codex、Claude Desktop、Cursor 本机使用 | stdio | 客户端启动与关闭 | Python 绝对路径和 `-m fatebridge.mcp_server` |
 | 支持 URL 的客户端、远程机器 | Streamable HTTP | 你或服务管理器 | `http://127.0.0.1:8011/mcp`，远程可通过 SSH 隧道 |
-| 普通应用 HTTP 调用 | REST，见[快速入门](getting-started.md) | 你或服务管理器 | `http://127.0.0.1:8010/api/...` |
+| 普通应用 HTTP 调用 | REST，见[快速入门](../developer/getting-started.md) | 你或服务管理器 | `http://127.0.0.1:8010/api/...` |
 
 `fatebridge-mcp` 运行 stdio，HTTP 部署加载 `app`。两种入口使用同一套三工具接口（`discover_tools`、`run_calculation` 与 `run_batch`），不暴露 MCP 资源。REST 独立运行。
 
@@ -149,7 +149,7 @@ uv run --extra dev fatebridge doctor --mcp --family fengshui
 
 `fatebridge discover --surface mcp` 按实际目录查工具，可加 `--family`、`--q` 或 `--tool`。修改环境后重启连接，在新聊天中核对实际工具列表。
 
-源码 MCP 启动时读取仓库根目录 `.env`，已有进程环境优先。GUI 客户端应通过 `env` 注入设置，独立工具安装不要依赖当前工作目录的 `.env`。默认自动发现 `~/.fatebridge/` 下的星历目录，自定义统一根目录可设 `FATEBRIDGE_HOME`，单独指定路径可加 `SE_EPHE_PATH`，下载步骤与检查见[星历说明](ephemeris.md)。日志写 stderr，stdout 留给 stdio 协议。Codex 使用本仓库作为项目时读取 `AGENTS.md`。
+源码 MCP 启动时读取仓库根目录 `.env`，已有进程环境优先。GUI 客户端应通过 `env` 注入设置，独立工具安装不要依赖当前工作目录的 `.env`。默认自动发现 `~/.fatebridge/` 下的星历目录，自定义统一根目录可设 `FATEBRIDGE_HOME`，单独指定路径可加 `SE_EPHE_PATH`，下载步骤与检查见[星历说明](../developer/ephemeris.md)。日志写 stderr，stdout 留给 stdio 协议。Codex 使用本仓库作为项目时读取 `AGENTS.md`。
 
 ## HTTP 与远程部署
 
@@ -258,7 +258,7 @@ WantedBy=multi-user.target
 
 保存为 `/etc/systemd/system/fatebridge-mcp.service` 后运行 `sudo systemctl daemon-reload` 与 `sudo systemctl enable --now fatebridge-mcp`。用 `systemctl status fatebridge-mcp` 与 `journalctl -u fatebridge-mcp` 查看状态及日志。
 
-上述服务没有 MCP 网络鉴权，请保持回环监听并通过 SSH 使用。若要开放公网，需在 FastMCP 或前置网关实现鉴权、TLS 与访问限制；**`FATEBRIDGE_API_KEYS` 只保护 REST，不保护此 MCP 服务**。多租户场景应隔离运行用户与实例，详见[安全策略](../SECURITY.md)。
+上述服务没有 MCP 网络鉴权，请保持回环监听并通过 SSH 使用。若要开放公网，需在 FastMCP 或前置网关实现鉴权、TLS 与访问限制；**`FATEBRIDGE_API_KEYS` 只保护 REST，不保护此 MCP 服务**。多租户场景应隔离运行用户与实例，详见[安全策略](../../SECURITY.md)。
 
 ## 客户端验收与排错
 
@@ -276,7 +276,7 @@ WantedBy=multi-user.target
 | HTTP 404 | 是否使用完整 `/mcp` 路径，是否误连 REST 的 `8010` |
 | CLI 成功、聊天仍失败 | 当前聊天是否实际加载新连接；客户端工具调用错误与超时日志 |
 
-更多领域或输入错误见[故障排除](troubleshooting.md)。
+更多领域或输入错误见[故障排除](../developer/troubleshooting.md)。
 
 ## 升级、回退与停用
 

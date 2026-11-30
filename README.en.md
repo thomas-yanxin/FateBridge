@@ -20,50 +20,29 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge provides local Chinese metaphysics, astrology, and psychometrics calculations for AI applications through **MCP, REST API, and CLI**. Results include structured facts, time conventions, and execution receipts. Your application supplies the model conversation and interface; no LLM API key is required by the calculation service.
+FateBridge provides local Chinese metaphysics, astrology, and psychometrics calculations for AI applications through **MCP, REST API, CLI, and Python SDK**. Results include structured facts, time conventions, and execution receipts. Your application supplies the model conversation and interface; no LLM API key is required by the calculation service.
 
 ## Capabilities
 
 | Domain | Implemented scope | Details and limits |
 | --- | --- | --- |
-| BaZi and relationships | Four pillars, nine topics (`topic_facts`), cross-chart contacts, luck periods through hourly timing | [Coverage](docs/algorithm-coverage.md) |
-| Chinese systems and divination | Zi Wei, Qi Men, Liu Ren (720 boards), Jin Kou, Tai Yi, Mei Hua, Liu Yao, He Luo, and Canping | [Zi Wei](docs/ziwei.md) · [Coverage](docs/algorithm-coverage.md) |
-| Astrology | Western natal, relationship, timing (PD/ZR/returns), and horary; Jyotish, Guolao, Sukuyo, and other schools | [Sukuyo](docs/sukuyo.md) · [Astrodice](docs/astrodice.md) · [Coverage](docs/algorithm-coverage.md) |
-| Human Design | Dual moments separated by 88° solar longitude, gates and lines, channels, type, and authority | [Human Design reference](docs/human-design.md) |
-| Feng Shui | WMM2025/IGRF-14 geomagnetic, Eight Mansions & Yangzhai Sanyao, Jinsuo sand/water, annual/monthly/daily/hourly Zi Bai, Zhongzhou Xuan Kong charts & 4-layer layout | [Home assessment](docs/fengshui.md) |
-| Psychometrics | IPIP 50-item Big Five factor markers (Goldberg 1992 public domain) | [Coverage](docs/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
+| BaZi and relationships | Four pillars, nine topics (`topic_facts`), cross-chart contacts, luck periods through hourly timing | [Coverage](docs/reference/algorithm-coverage.md) |
+| Chinese systems and divination | Zi Wei, Qi Men, Liu Ren (720 boards), Jin Kou, Tai Yi, Mei Hua, Liu Yao, He Luo, and Canping | [Zi Wei](docs/reference/domains/ziwei.md) · [Coverage](docs/reference/algorithm-coverage.md) |
+| Astrology | Western natal, relationship, timing (PD/ZR/returns), and horary; Jyotish, Guolao, Sukuyo, and other schools | [Sukuyo](docs/reference/domains/sukuyo.md) · [Astrodice](docs/reference/domains/astrodice.md) · [Coverage](docs/reference/algorithm-coverage.md) |
+| Human Design | Dual moments separated by 88° solar longitude, gates and lines, channels, type, and authority | [Human Design reference](docs/reference/domains/human-design.md) |
+| Feng Shui | WMM2025/IGRF-14 geomagnetic, Eight Mansions & Yangzhai Sanyao, Jinsuo sand/water, annual/monthly/daily/hourly Zi Bai, Zhongzhou Xuan Kong charts & 4-layer layout | [Home assessment](docs/reference/domains/fengshui.md) |
+| Psychometrics | IPIP 50-item Big Five factor markers (Goldberg 1992 public domain) | [Coverage](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-The current source exposes **91 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **91 capabilities** across **12 families**. The central catalog contains 91 entries, with 91 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/algorithm-coverage.md).
+The current source exposes **91 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **91 capabilities** across **12 families**. The central catalog contains 91 entries, with 91 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/reference/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/reference/algorithm-coverage.md).
 
-## Quick start
+## 60-second quick start
 
-Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first. Python 3.10+ is required; the source checkout defaults to 3.12, and CI tests 3.10–3.13. Choose one installation method.
+Install [uv](https://docs.astral.sh/uv/getting-started/installation/) first (Python 3.10+ required; source defaults to 3.12 and CI tests 3.10–3.13). See [getting started](docs/developer/getting-started.md) for full installation and health checks.
 
-### Released package
+- **Released package**: `uv tool install --python 3.12 fatebridge && fatebridge doctor` (provides `fatebridge`, `fatebridge-api`, and `fatebridge-mcp`; run `uv tool update-shell` and reopen your terminal if commands are not on PATH).
+- **Current source**: `git clone https://github.com/thomas-yanxin/FateBridge.git && cd FateBridge && uv sync --extra dev && uv run --extra dev fatebridge doctor` (pending changes appear in [Changelog](CHANGELOG.md#unreleased); for released packages see the matching [Git tag](https://github.com/thomas-yanxin/FateBridge/tags)).
 
-```bash
-uv tool install --python 3.12 fatebridge
-fatebridge doctor
-```
-
-This provides `fatebridge`, `fatebridge-api`, and `fatebridge-mcp`. If they are not on your PATH, run `uv tool update-shell` and reopen the terminal.
-
-### Current source
-
-For current branch features or development:
-
-```bash
-git clone https://github.com/thomas-yanxin/FateBridge.git
-cd FateBridge
-uv sync --extra dev
-uv run --extra dev fatebridge doctor
-```
-
-This README describes the development branch. For a released package, use the documentation at its [Git tag](https://github.com/thomas-yanxin/FateBridge/tags); pending changes appear in the [Changelog](CHANGELOG.md#unreleased). The Python wheel contains calculation code and rule data.
-
-### Run a calculation
-
-The fictional example below runs in a macOS / Linux terminal without starting a service. Source users should prefix `fatebridge` with `uv run --extra dev`. See the [Windows example](docs/mcp-deployment.md#windows-powershell) for PowerShell.
+Run the fictional CLI example below without starting a server (prefix `uv run --extra dev` for source checkouts; see the [Windows example](docs/agent/mcp-deployment.md#windows-powershell) for PowerShell):
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -73,15 +52,12 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata` (CLI outputs compact single-line JSON by default; pass `--pretty` for indented output). The default response returns the core canonical layer and records omitted heavy views in `run_metadata.omitted_views` (with any ungrouped or partial paths in `omitted_fields`); pass `--include "*"` for the lossless full output (or specific view names / dotted paths). Default `discover` returns the 2D `by_intent` index, `input_modes` counts, and `tradition_profiles` (concise calculation summaries with supported `input_modes`), supporting `--intent`, `--tradition`, `--input-mode` (`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`), `--tier` (`primary`/`specialized`), multi-token ranked `--q`, or `detail=brief` (exposing all tool-own options, `window` limits, full view names, and typed `output_shape` skeletons):
+Discover tools, expand views on demand, or batch multiple tools against a shared context (`fatebridge batch --request-file batch.json`, equivalent to MCP `run_batch` and REST `POST /api/batch`):
 
 ```bash
 fatebridge discover --input-mode event_clock
-fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
-
-To run multiple tools against a shared subject profile and analysis context in one call, use `fatebridge batch --request-file batch.json` (MCP `run_batch` / REST `POST /api/batch`; `context` location flows to `return_*` unless overridden in `arguments`, and duplicate subtrees are hoisted into top-level `shared` `$ref`s):
 
 ```json
 {
@@ -107,41 +83,37 @@ To run multiple tools against a shared subject profile and analysis context in o
 }
 ```
 
+> [!TIP]
+> **Agent & integration loop**: Start with the 1-page [Agent quickstart](docs/agent/quickstart.md) and see the [Agent protocol](docs/agent/protocol.md) for the full **Discover → Call → Interpret → Recover** loop, output controls (`include` / `fields`), and unified error matrix.
+
 ## Connect an assistant or application
 
 | Goal | Connection | Guide |
 | --- | --- | --- |
-| Local Codex, Claude Desktop, or Cursor | Client-managed MCP stdio process | [MCP setup](docs/mcp-deployment.md#注册本地-stdio) |
-| MCP client accepting a URL | Independent Streamable HTTP service | [HTTP and remote deployment](docs/mcp-deployment.md#http-与远程部署) |
-| Web, mobile, or backend application | Independent REST service | [Start REST](docs/getting-started.md#启动-rest-并检查状态) · [Integration guide](docs/agent-guide.md) |
-| Scripts and batch jobs | One-shot CLI execution | [Getting started](docs/getting-started.md) · [Requests](docs/examples/README.md) |
+| Local Codex, Claude Desktop, or Cursor | Client-managed MCP stdio process | [MCP setup](docs/agent/mcp-deployment.md#注册本地-stdio) |
+| MCP client accepting a URL | Independent Streamable HTTP service | [HTTP and remote deployment](docs/agent/mcp-deployment.md#http-与远程部署) |
+| Web, mobile, or backend application | Independent REST service (`API_HOST=127.0.0.1 fatebridge-api`, port `8010`) | [Start REST](docs/developer/getting-started.md#启动-rest-并检查状态) · [API reference](docs/reference/api-reference.md) |
+| Scripts and batch jobs | One-shot CLI or batch execution | [Agent protocol](docs/agent/protocol.md) · [Examples](docs/examples/README.md) |
 
-For local MCP, run `fatebridge doctor --mcp` and register the absolute Python path returned as `executable`. The client manages the stdio process. After saving the configuration, verify tool visibility and a real call in a new chat. Reload the MCP connection after upgrading.
-
-Start REST locally with `API_HOST=127.0.0.1 fatebridge-api`. The default port is `8010`, with interactive API documentation at `/docs`. The default bind address listens on all interfaces; review [configuration](docs/configuration.md) and [security](SECURITY.md). REST API keys do not protect MCP.
-
-## Read and verify results
-
-- **Inputs and time:** use confirmed information, including time zone, location, and analysis time. Do not fill an unknown birth hour with a default or example. Read the actual time convention returned by each method.
-- **Summary and full output:** all three surfaces return the core canonical layer by default (listing omitted optional heavy views in `run_metadata.omitted_views`, and any ungrouped/partial paths in `omitted_fields`); pass `include` (view names, dotted paths, or `["*"]` for lossless full output) to expand incrementally, or pass strictly validated `fields` for targeted projection (`include` and `fields` are mutually exclusive). See [output controls and result reading](docs/agent-guide.md#输出控制与结果读取).
-- **Ephemeris and precision:** an installed Python library does not establish that external data files were used. Check the actual model, source, and approximation flag. See [ephemeris setup](docs/ephemeris.md).
-- **Evidence and limits:** software regression, classical sources, and runtime dependencies are reported separately. A `partial` status limits its own layer. See [core concepts](docs/concepts.md).
+- **MCP verification**: Run `fatebridge doctor --mcp` and register the absolute `executable` path; reload the MCP connection after upgrading. Review [configuration](docs/developer/configuration.md) and [security](SECURITY.md) before exposing REST beyond localhost (REST API keys do not protect MCP).
+- **Result verification**: Never fill an unknown birth hour with defaults or examples; all three surfaces return the core layer by default and record omitted items in `run_metadata.omitted_views` / `omitted_fields` (see [output controls and result reading](docs/agent/protocol.md#输出控制与结果读取)). Check external ephemerides in [ephemeris setup](docs/developer/ephemeris.md) and layered status semantics in [core concepts](docs/agent/concepts.md).
 
 ## Development and contributions
 
-The package uses a Python `src` layout. FastAPI, FastMCP, and CLI adapters call shared execution and domain services through a central `ToolSpec` catalog. See [architecture](docs/architecture.md). Dependencies are declared in [pyproject.toml](pyproject.toml).
+The package uses a Python `src` layout. FastAPI, FastMCP, CLI, and the Python SDK call shared execution and domain services through a central `ToolSpec` catalog (see [architecture](docs/developer/architecture.md) and [pyproject.toml](pyproject.toml)).
 
-Contributions to documentation, algorithms, interfaces, and tests are welcome. Follow [CONTRIBUTING](CONTRIBUTING.md) and select checks from the [development guide](docs/development-guide.md). See the [documentation writing guide (Chinese)](docs/development-guide.md#文档写作). Start documentation-only validation with:
+- **Maintenance loop**: Follow [CONTRIBUTING](CONTRIBUTING.md) for branch/PR workflow and the [development guide](docs/developer/development-guide.md) for the **Install → Reproduce → Modify → Verify → Contribute** loop.
+- **Documentation & validation**: See [documentation writing & SSOT rules (Chinese)](docs/developer/development-guide.md#文档写作与单一信源) and [documentation validation commands (Chinese)](docs/developer/development-guide.md#文档验证命令). Start documentation-only validation with:
 
 ```bash
 uv run --extra dev python scripts/check_docs.py
 uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py tests/quality/test_doc_tool_counts.py
 ```
 
-[Documentation maintenance](docs/development-guide.md#文档维护与验证) covers interface and generated-contract synchronization. Include the version, a minimal fictional reproduction, and the actual error in bug reports. Report vulnerabilities privately under [SECURITY.md](SECURITY.md).
+- **Reporting issues**: Include version, a minimal fictional reproduction, and the actual error. Report security vulnerabilities privately under [SECURITY.md](SECURITY.md).
 
 ## Documentation and licensing
 
-The [documentation index](docs/README.md) organizes installation, integration, domain references, and development. [Troubleshooting](docs/troubleshooting.md) starts from symptoms. Platform listings: [ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge).
+The [documentation hub](docs/README.md) organizes all maintained guides by Diátaxis quadrant and dual closed-loops; [troubleshooting](docs/developer/troubleshooting.md) starts from symptoms. Platform listings: [ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge).
 
 Project code is licensed under [Apache-2.0](LICENSE). Third-party components and materials appear in [NOTICE](NOTICE). Check the separate licenses of dependencies, downloaded ephemerides, and source materials before redistribution or commercial integration.

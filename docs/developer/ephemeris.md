@@ -1,8 +1,8 @@
 # 星历数据安装与运行模型
 
-[文档中心](README.md) · [快速入门](getting-started.md) · [运行配置](configuration.md) · [故障排除](troubleshooting.md)
+[文档中心](../README.md) · [快速入门](getting-started.md) · [运行配置](configuration.md) · [故障排除](troubleshooting.md)
 
-准备外部星历前请先完成[安装](getting-started.md#安装)。常规安装与普通计算不会自动下载外部星历；除 `--verify-only` 外，以下获取命令均需要网络连接。
+本页为 FateBridge 外部星历配置、路径解析与太阳交节模型的单一信源。准备外部星历前请先完成[安装](getting-started.md#安装)。常规安装与普通计算不会自动下载外部星历；除 `--verify-only` 外，以下获取命令均需要网络连接。
 
 ## 模型选择与降级边界
 
@@ -65,7 +65,7 @@ export FATEBRIDGE_JPL_FILE=linux_m13000p17000.441
 
 ### `FATEBRIDGE_DE441_DIR` 系数分片
 
-Git 仓库与 Python 分发包（wheel / sdist）均不包含约 600 MiB 的 `de441-planetary-*-part-*.bin.gz` 连续行星系数分片。默认未设置 `FATEBRIDGE_DE441_DIR` 时，引擎会先检查 `$FATEBRIDGE_HOME/de441/`（未设置 `FATEBRIDGE_HOME` 时为 `~/.fatebridge/de441/`）是否已放置完整分片；若不存在且缺少外部 `.se1`，`native` 太阳交节与近似行星轨道会自动采用零体积内置降级路径（`pyswisseph` 内置 Moshier / `analytic_solar` / `astronomy-engine`）。若已单独下载分片归档到其他目录，请将 `FATEBRIDGE_DE441_DIR` 设为该目录的绝对路径；显式设置了 `FATEBRIDGE_DE441_DIR` 但目录下缺少所需分片时，引擎返回不可自动重试的 `de441_archive_missing`。
+Git 仓库与 Python 分发包（wheel / sdist）均不包含约 600 MiB 的 `de441-planetary-*-part-*.bin.gz` 连续行星系数分片。默认未设置 `FATEBRIDGE_DE441_DIR` 时，引擎会先检查 `$FATEBRIDGE_HOME/de441/`（未设置 `FATEBRIDGE_HOME` 时为 `~/.fatebridge/de441/`）是否已放置完整分片；若不存在且缺少外部 `.se1`，`native` 太阳交节与近似行星轨道会自动采用零体积内置降级路径（`pyswisseph` 内置 Moshier / `analytic_solar` / `astronomy-engine`）。若已单独下载分片归档到其他目录，请将 `FATEBRIDGE_DE441_DIR` 设为该目录的绝对路径；显式设置了 `FATEBRIDGE_DE441_DIR` 但目录下缺少所需分片时，引擎返回不可自动重试的 `ephemeris_source_inconsistent`（`issues[].code="de441_archive_missing"`）。
 
 ### `FATEBRIDGE_SOLAR_TERM_MODEL` 太阳交节模型
 
@@ -79,4 +79,4 @@ Git 仓库与 Python 分发包（wheel / sdist）均不包含约 600 MiB 的 `de
 | `vsop2013` | 需先运行 `fatebridge.fetch_vsop2013`（默认写入 `~/.fatebridge/vsop2013/` 并自动发现，或用 `--output <dir>` 配合 `FATEBRIDGE_VSOP2013_MANIFEST`；1700–2300 年） |
 | `aa1996` | 需先运行 `fatebridge.fetch_aa1996`（默认写入 `~/.fatebridge/aa1996/` 并自动发现，或用 `--output <dir>` 配合 `FATEBRIDGE_AA1996_MANIFEST`） |
 
-严禁将显式 `analytic`、`spk`、`de440`、`aa1996`、`vsop2013` 与严格 `FATEBRIDGE_JPL_FILE` 混用，或在计算过程中替换外部文件，否则引擎返回 `ephemeris_source_inconsistent`（503，`retryable=false`）。如需校验或重建随包系数档案，运行 `uv run --extra dev python scripts/astronomy/build_coefficient_archives.py --check`；外部数据与三方许可见 [NOTICE](../NOTICE)。
+严禁将显式 `analytic`、`spk`、`de440`、`aa1996`、`vsop2013` 与严格 `FATEBRIDGE_JPL_FILE` 混用，或在计算过程中替换外部文件，否则引擎返回 `ephemeris_source_inconsistent`（503，`retryable=false`）。如需校验或重建随包系数档案，运行 `uv run --extra dev python scripts/astronomy/build_coefficient_archives.py --check`；外部数据与三方许可见 [NOTICE](../../NOTICE)。

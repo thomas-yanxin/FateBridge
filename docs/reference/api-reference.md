@@ -1,16 +1,16 @@
 # FateBridge API 参考
 
-[文档中心](README.md) · [接入指南](agent-guide.md) · [算法覆盖矩阵](algorithm-coverage.md) · [可运行示例](examples/README.md)
+[文档中心](../README.md) · [接入协议](../agent/protocol.md) · [算法覆盖矩阵](algorithm-coverage.md) · [可运行示例](../examples/README.md)
 
-本文列出 FateBridge 的 REST 路由、FastMCP 工具面、共享请求族与响应约定。安装步骤见[快速入门](getting-started.md)，端到端调用代码、错误恢复全表与 Agent 闭环见[接入指南](agent-guide.md)。
+本文列出 FateBridge 的 REST 路由、FastMCP 工具面、Python SDK 入口、共享请求族与响应约定。安装步骤见[快速入门](../developer/getting-started.md)，端到端调用代码、错误恢复全表与 Agent 闭环见[接入协议](../agent/protocol.md)。
 
-OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 四个共享端点。目录共有 91 条记录，CLI 可执行 91 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 91 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
+OpenAPI 发布 91 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 91 条记录，CLI 可执行 91 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 91 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
 
 ## 阅读导航
 
 | 要查什么 | 章节 |
 | --- | --- |
-| 接口命名、错误包络、发现与输出控制 | [公共约定](#2-公共约定) |
+| 接口命名、鉴权、发现、输出控制与 Python SDK | [公共约定](#2-公共约定) |
 | 输入字段与默认值 | [共享请求族](#3-共享请求族) |
 | REST 路由与风水入口 | [REST 端点家族](#4-rest-端点家族) |
 | 可复制 HTTP 调用 | [REST 调用示例](#5-rest-调用示例) |
@@ -20,7 +20,7 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 ## 1. 基础信息
 
 - **REST**：默认地址 `http://localhost:8010`（Swagger UI `/docs`、ReDoc `/redoc`、OpenAPI `/openapi.json`、能力发现 `/api/tools`）。业务参数放入 JSON 请求体，控制项（`include`、`fields`、`as_of`）放入 URL 查询参数（多个 `include` 或 `fields` 重复传参）。
-- **FastMCP**：通过 `python -m fatebridge.mcp_server` 启动（默认 stdio，HTTP 部署见 [MCP 部署指南](mcp-deployment.md)）；返回原生 `structuredContent` JSON 对象，失败时设置 `isError=true`。
+- **FastMCP**：通过 `python -m fatebridge.mcp_server` 启动（默认 stdio，HTTP 部署见 [MCP 部署指南](../agent/mcp-deployment.md)）；返回原生 `structuredContent` JSON 对象，失败时设置 `isError=true`。
 
 ## 2. 公共约定
 
@@ -28,22 +28,11 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 `FATEBRIDGE_API_KEYS` 为空时 REST 不鉴权；非空时需发送 `X-API-Key: <secret>`（请求头名可通过 `API_KEY_HEADER_NAME` 修改）。`/health`、`/ready`、`/metrics`、`/docs`、`/redoc`、`/openapi.json` 及 `OPTIONS` 免检，其余接口均受保护；MCP 与 CLI 不使用 REST API Key。
 
-模型校验与业务错误共享统一错误包络（`error`、`error_code`、`retryable`、`issues`；完整错误码对照表见[接入指南 § 错误恢复与复现](agent-guide.md#错误恢复与复现)）：
-
-| `error_code` | HTTP / CLI | 说明 |
-| --- | --- | --- |
-| `validation_error` | 400 / 422 · `1` | 字段缺失、取值非法、未知字段、无效日期（如 `birth_date`、`invalid_clock_origin_datetime`）或无效 `fields` 路径（`unknown_projection_path`） |
-| `unknown_tool` | 404 · `1` / `2` | 工具名不存在，在 `issues[].constraints.suggestions` 返回相近候选 |
-| `authentication_required` | 401 · — | 缺少或携带无效 API Key |
-| `dependency_missing` / `ephemeris_calculation_failed` | 503 · `1` | 缺少运行时依赖或 Swiss Ephemeris 计算失败 |
-| `ephemeris_source_inconsistent` | 503 · `1` | 星历/时区/参考数据文件或配置在运行时不一致，`retryable=false` |
-| `numerology_source_inconsistent` | 503 · `1` | 河洛参评原典对照数据内部一致性校验失败，`retryable=false` |
-| `timeout` / `internal_error` | 504 / 500 · `1` | 请求处理超时或服务端未预期异常 |
-| `usage_error` | — · `2` | 仅 CLI：未知 flag、参数语法或 `--request-file` 读取错误 |
+模型校验与业务错误共享统一错误包络（`error`、`error_code`、`retryable`、`issues`）。全部 10 项顶层 `error_code`（`validation_error`、`unknown_tool`、`authentication_required`、`dependency_missing`、`ephemeris_calculation_failed`、`ephemeris_source_inconsistent`、`numerology_source_inconsistent`、`timeout`、`internal_error`、`usage_error`）、`issues[].code` 子码及恢复策略详见[接入协议 § 统一错误包络与恢复矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)。
 
 ### 2.2 三端能力边界
 
-目录共有 91 条记录。REST 和 MCP 默认公开全量，CLI 可执行 91 条目录命令（另有 `list`、`discover`、`batch` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
+目录共有 91 条记录。REST 和 MCP 默认公开全量，CLI 可执行 91 条目录命令（另有 `list`、`discover`、`batch` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
@@ -54,11 +43,11 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 ### 2.3 输出控制与字段投影
 
-三端统一支持 `include`（在核心层基础上增量追加指定点号路径、`evidence_views` 名称或 `["*"]` 无损全量）、`fields`（严格点号路径替换投影，`run_metadata` 始终保留）与 `as_of`（带时区 ISO 8601 冻结时钟）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available` 与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入指南 § 输出控制与结果读取](agent-guide.md#输出控制与结果读取)。
+三端统一支持 `include`（在核心层基础上增量追加指定点号路径、`evidence_views` 名称或 `["*"]` 无损全量）、`fields`（严格点号路径替换投影，`run_metadata` 始终保留）与 `as_of`（带时区 ISO 8601 冻结时钟）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available` 与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
 
 ### 2.4 精度与依赖
 
-核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件，请核对 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`，配置方式见[星历数据安装](ephemeris.md)。
+核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件，请核对 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`，配置方式见[星历数据安装](../developer/ephemeris.md)。
 
 ### 2.5 渐进发现与按需 Schema
 
@@ -87,6 +76,17 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 三端支持 `as_of`（ISO 8601 带时区时刻）。精简后的 `run_metadata` 包含 `run_id`、`generated_at`、`engine`、`duration_ms`（单工具响应另带 `tool_name` 与 `as_of`），其余字段仅在非空或生效时输出：`engine_is_approximate`（仅 `true` 时输出）、`clock_timezones`、`replay_overrides`、`warnings`、`omitted_views`（默认或局部 `include` 响应实际省略的 `OmitView` 视图名）与 `omitted_fields`（未归组或局部省略的精确路径；`include=["*"]` 或无省略时不输出）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
 
+### 2.7 Python SDK 入口
+
+`src/fatebridge/__init__.py` 延迟导出四个与 REST / MCP / CLI 共用同一执行管道的函数（`import fatebridge` 本身不预加载中央目录）：
+
+| 函数 | 签名摘要 | 用途说明 |
+| --- | --- | --- |
+| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, tier=None, q=None, tool=None, tools=None, surface=None, detail="summary", include_output_schema=False)` | 发现工具、计数、入参 Schema 与输出契约 |
+| `fatebridge.tools` | `tools(family=None, *, intent=None, tradition=None, input_mode=None, tier=None)` | 返回按条件筛选的工具摘要记录列表 |
+| `fatebridge.run` | `run(tool, arguments=None, *, include=None, fields=None, as_of=None, **kwargs)` | 校验输入、执行确定性单工具计算并按 `include` / `fields` 投影 |
+| `fatebridge.batch` | `batch(calls, *, subjects=None, context=None, defaults=None, as_of=None, stop_on_error=False)` | 校验并执行多主体、多工具无状态批处理计算 |
+
 ## 3. 共享请求族
 
 ### 3.1 `FateBridgeRequest` 家族（`/api/bazi/*`、`/api/timing/*`）
@@ -99,7 +99,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `birth_minute` | int | 否 | 默认 `0` |
 | `birth_second` | int / null | 否 | 八字与时运入口支持已确认整秒 `0..59`（需同时显式给出分钟） |
 | `birth_utc_offset` | string / null | 否 | 已确认民用偏移 `±HH:MM[:SS]`，用于消歧重复钟时 |
-| `birth_place` / `birth_timezone` | string | 否 | 内置离线 SQLite 索引解析或 IANA 时区；`qimen`/`liuren_*`/`jinkou`/`taiyi`/`meihua_time_cast` 支持 `analysis_place`，`liuyao`/`canping`/`heluo`/`suzhan`/`interpret_astrology_dice`/`sanshi_combined_chart`/历法与部分西占事件盘支持 `place`（`planetary_returns` 使用 `birth_place`） |
+| `birth_place` / `birth_timezone` | string | 否 | 内置[离线 SQLite 地名索引](place-catalog.md)解析或 IANA 时区；`qimen`/`liuren_*`/`jinkou`/`taiyi`/`meihua_time_cast` 支持 `analysis_place`，`liuyao`/`canping`/`heluo`/`suzhan`/`interpret_astrology_dice`/`sanshi_combined_chart`/历法与部分西占事件盘支持 `place`（`planetary_returns` 使用 `birth_place`） |
 | `birth_longitude` | float | 否 | `-180..180` |
 | `use_true_solar_time` | bool | 否 | 中式出生家族默认 `true`（无经度回退钟表时间；显式 `true` 无经度报错） |
 
@@ -170,7 +170,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/divination/gua` | 批量查询八卦/六十四卦结构与《周易》经文（`queries` / `lookup_mode`） |
 | `POST` | `/api/knowledge/catalog` | 内置知识目录 |
 | `POST` | `/api/knowledge/read` | 内置知识条目读取 |
-| `POST` | `/api/places/lookup` | 离线地名表解析与经纬度/时区候选 |
+| `POST` | `/api/places/lookup` | [离线地名表](place-catalog.md)解析与经纬度/时区候选 |
 
 ### 4.4 占卜与本地技法
 
@@ -183,7 +183,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/divination/canping` | 邵子参评数 / 金锁银匙 |
 | `POST` | `/api/divination/heluo` | 河洛理数 |
 | `POST` | `/api/divination/suzhan` | 二十七宿占 |
-| `POST` | `/api/divination/astrology-dice/interpret` | [占星骰](astrodice.md)：`planet`/`sign`/`house` 必填（`house=0..11`） |
+| `POST` | `/api/divination/astrology-dice/interpret` | [占星骰](domains/astrodice.md)：`planet`/`sign`/`house` 必填（`house=0..11`） |
 
 ### 4.5 中国术数独立盘
 
@@ -191,7 +191,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | --- | --- | --- |
 | `POST` | `/api/ziwei/birth-chart` | 紫微斗数命盘 |
 | `POST` | `/api/ziwei/timing` | 紫微斗数运限（大限/小限/流年/流月/流日/流时与四化） |
-| `POST` | `/api/ziwei/rules` | 紫微规则库（详见[紫微参考](ziwei.md)） |
+| `POST` | `/api/ziwei/rules` | 紫微规则库（详见[紫微参考](domains/ziwei.md)） |
 | `POST` | `/api/liuren/chart` | 六壬起课 |
 | `POST` | `/api/liuren/timing/yearly` | 六壬虚岁行年与分析课 |
 | `POST` | `/api/qimen` | 奇门遁甲（支持置闰/拆补 `qimen_options`） |
@@ -211,7 +211,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/vimshottari-dasha` | 印占 Moon-nakshatra 达沙（可选 `dasha_depth=2..6`） |
 | `POST` | `/api/astrology/hamburg-midpoint-chart` | 德国汉堡中点 / 太阳弧派生盘 |
 | `POST` | `/api/astrology/relationship-chart` | 关系盘（`compare`/`composite`/`influence`/`timespace`/`marks`） |
-| `POST` | `/api/human-design/chart` | [人类图](human-design.md)双时刻、门线与身体图 |
+| `POST` | `/api/human-design/chart` | [人类图](domains/human-design.md)双时刻、门线与身体图 |
 
 ### 4.7 西占推运
 
@@ -282,7 +282,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `/api/fengshui/xuankong-house-chart` | `fengshui_xuankong_house_chart` | 中州派玄空运山向宅盘、替星、城门与条件解读 |
 | `/api/fengshui/assess` | `fengshui_assess` | 多层合参（四层叠盘与跨层布局分析） |
 
-三端可复制请求与状态字段语义见[家居风水参考](fengshui.md)。
+三端可复制请求与状态字段语义见[家居风水参考](domains/fengshui.md)。
 
 ### 4.12 心理测量量表（family `psychometrics`）
 
@@ -400,7 +400,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `suzhan`
 - `interpret_astrology_dice`
 
-`heluo` 与 `canping` 的完整按需输入契约与视图字段见[河洛调用合同](contracts/heluo.json)及[参评调用合同](contracts/canping.json)。
+`heluo` 与 `canping` 的完整按需输入契约与视图字段见[河洛调用合同](../contracts/heluo.json)及[参评调用合同](../contracts/canping.json)。
 
 #### 中国术数独立盘（family `metaphysics`）
 
@@ -502,4 +502,4 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 ## 8. 调试建议
 
-投影报错（`unknown_projection_path`）、星历精度降级或 `dependency_missing` 的完整排查步骤见[故障排除](troubleshooting.md)，或通过 `discover_tools(tool=..., detail="full", include_output_schema=True)` 查看完整输出结构。
+投影报错（`unknown_projection_path`）、星历精度降级或 `dependency_missing` 的完整排查步骤见[故障排除](../developer/troubleshooting.md)，或通过 `discover_tools(tool=..., detail="full", include_output_schema=True)` 查看完整输出结构。

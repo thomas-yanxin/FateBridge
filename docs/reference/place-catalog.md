@@ -1,8 +1,8 @@
 # 离线城市与行政区坐标 / Offline place catalog
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md)
+[文档中心](../README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md)
 
-FateBridge 的 REST、MCP、CLI 共用 `utils/places.py`，不需要在线地理编码服务或 API Key。`birth_place` 可补全经度、纬度和 IANA 民用时区；显式提供的 `birth_longitude`、`birth_latitude`、`birth_timezone` 各自优先。
+FateBridge 的 REST、MCP、CLI 共用 `src/fatebridge/utils/places.py` 与 `src/fatebridge/utils/place_catalog.py`（`SqlitePlaceIndex`），不需要在线地理编码服务或 API Key。`birth_place` 可补全经度、纬度和 IANA 民用时区；显式提供的 `birth_longitude`、`birth_latitude`、`birth_timezone` 各自优先。
 
 ## 覆盖范围
 
@@ -48,18 +48,26 @@ uv run --extra dev fatebridge astrology_chart \
   --birth-hour 12 --birth-minute 10 --birth-place 'Paris, France'
 ```
 
-## 数据来源与本地校验
+## 数据来源、SQLite 索引与本地校验
 
 - 中国行政区点位：[AreaCity-JsSpider-StatsGov](https://github.com/xiangyuecn/AreaCity-JsSpider-StatsGov)（MIT 许可）。
 - 海外居民点与台湾行政点：[GeoNames](https://download.geonames.org/export/dump/)（CC BY 4.0）。
-- 运行时只读取随包发布的 `src/fatebridge/data/places/` JSON，不联网且不依赖外部库；第三方许可详见 [NOTICE](../NOTICE)。
+- 运行时通过 `src/fatebridge/utils/place_catalog.py` 中的 `get_place_index()` / `SqlitePlaceIndex` 以只读不可变模式查询随包发布的预编译 SQLite 索引 `src/fatebridge/data/places/places.sqlite`（按需查询并缓存命中记录，零网络调用、不依赖外部库）。
+- `places.sqlite` 由 `scripts/build_place_index.py` 离线读取 `china.json`、`world.json`、`countries.json` 与 `manifest.json` 编译生成，并在 `meta` 表记录 `schema_version`、`entry_count`、`max_alias_length` 与源 JSON 文件的 `source_sha256` 校验和；第三方许可详见 [NOTICE](../../NOTICE)。
 
-离线回归测试命令（核对静态目录解析、坐标与边界）：
+重建、一致性校验与离线回归测试命令：
 
 ```bash
+# 仅核对 places.sqlite 与源 JSON / manifest.json 的 sha256 一致性
+uv run --extra dev python scripts/build_place_index.py --check
+
+# 如修改了源 JSON，重建 places.sqlite 并自动校验
+uv run --extra dev python scripts/build_place_index.py
+
+# 离线回归测试（核对静态目录解析、坐标与边界）
 uv run --extra dev pytest -q tests/integration/test_birth_place_resolution.py
 ```
 
 ## English note
 
-The offline catalog covers 397 mainland county-level cities, 333 prefecture-level units, Taiwan administrative units, and 6,333 overseas populated places. Coordinates are city or administrative representative points (WGS84 from GeoNames, approximate WGS84 converted from GCJ-02 for AreaCity). Supply explicit WGS84 coordinates and IANA time zones whenever exact birth location precision is required.
+The offline catalog covers 397 mainland county-level cities, 333 prefecture-level units, Taiwan administrative units, and 6,333 overseas populated places. At runtime, `src/fatebridge/utils/place_catalog.py` (`SqlitePlaceIndex`) opens the packaged read-only SQLite index `src/fatebridge/data/places/places.sqlite` (compiled offline from `china.json`, `world.json`, `countries.json`, and `manifest.json` via `scripts/build_place_index.py`) with zero network calls. Coordinates are city or administrative representative points (WGS84 from GeoNames, approximate WGS84 converted from GCJ-02 for AreaCity). Supply explicit WGS84 coordinates and IANA time zones whenever exact birth location precision is required.

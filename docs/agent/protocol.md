@@ -1,0 +1,304 @@
+# FateBridge Agent 消费协议与恢复矩阵
+
+[文档中心](../README.md) · [1 页速查](quickstart.md) · [核心概念](concepts.md) · [MCP 部署](mcp-deployment.md) · [快速入门](../developer/getting-started.md) · [API 参考](../reference/api-reference.md) · [算法覆盖矩阵](../reference/algorithm-coverage.md)
+
+应用与 Agent 宿主集成 FateBridge 遵循四步闭环：**1. 发现 → 2. 调用 → 3. 解读 → 4. 恢复**。REST（`fatebridge-api`，默认 `:8010`）、FastMCP（`fatebridge-mcp`）、CLI（`fatebridge <tool>`）与 Python SDK 共用同一中央目录与执行管道，完整能力清单见[算法覆盖矩阵](../reference/algorithm-coverage.md)。
+
+| 环节 | 核心动作 | 跳转 |
+| --- | --- | --- |
+| 1. 发现 | 按 `intent`、`tradition`、`family`、`input_mode`、`tier`、`q`、`tool` 与按需 `output_schema` 检索 | [1. 发现](#1-发现) |
+| 2. 调用 | 选择通道，准备出生/问事上下文、正交控制项与 `batch` | [2. 调用](#2-调用) |
+| 3. 解读 | 控制输出投影，核对覆盖度、流派分歧、时间口径与星历精度 | [3. 解读](#3-解读) |
+| 4. 恢复 | 严格区分 `error_code` 与 `issues[].code` 并按回执复现 | [4. 恢复](#4-恢复) |
+
+## 1. 发现
+
+工具契约由中央目录动态生成。已知工具名与输入参数时直接调用（0 跳），同一结果的后续解读无需重算或重新发现；存在不确定项时按以下渐进层级检索：
+
+### 渐进发现层级（`detail`）
+
+| `detail` | 过滤条件要求 | 返回核心内容 | 适用场景 |
+| --- | --- | --- | --- |
+| `summary`（默认） | 可不传；传单 `tool` 时直接解包 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；单 `tool` 返回 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier`、`input_modes`；多 `tools` 返回精简列表（共享输入属性提升至 `shared_input_properties`） | 全局索引浏览或单工具快速取参 |
+| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠、`window` 上限徽章）、结构化 `output_shape` 骨架（标明默认省略根）、`tier`、`input_modes` 与全部 `omit_views`/`evidence_views` 导航 | 多工具批量预检，对比参数与输出结构 |
+| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `output_fields`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`）；`output_schema` 默认不返回，仅在显式设置 `include_output_schema=True`（REST `?include_output_schema=true`、CLI `--include-output-schema`）时附带 | 需要完整字段说明或严格 JSON Output Schema |
+
+### 检索分面与多词排序
+
+所有分面均支持逗号分隔多值（四端一致）；传入无效枚举统一返回 `validation_error`（如 `unknown_family`、`unknown_intent`、`unknown_tradition`、`unknown_input_mode`、`unknown_tier`）并在 `issues[].constraints.allowed` 给出合法候选：
+
+| 分面 | 合法取值（全部枚举） | 说明 |
+| --- | --- | --- |
+| `intent`（6 类） | `natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` | 按咨询意图筛选；无参数发现时构成 `by_intent` 顶层键 |
+| `tradition`（12 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
+| `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
+| `tier`（2 级） | `primary`（综合/核心）、`specialized`（专项/细分） | 区分主盘/综合入口与细分专题工具 |
+| `family` | 12 个内部能力分类（如 `bazi`、`knowledge`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
+| `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
+
+```bash
+# REST 能力发现
+curl 'http://localhost:8010/api/tools'
+curl 'http://localhost:8010/api/tools?input_mode=event_clock'
+curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,vedic'
+curl 'http://localhost:8010/api/tools?q=%E5%A4%A7%E8%BF%90+%E5%88%86%E6%9C%9F'
+curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart'
+curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou&detail=brief'
+curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
+
+# CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；亦支持 python -m fatebridge ...）
+fatebridge list
+fatebridge discover --input-mode birth_date_only
+fatebridge discover --intent compatibility --tier primary
+fatebridge discover --q "奇门 方位"
+fatebridge discover qimen liuren_chart jinkou --detail brief
+fatebridge discover bazi_birth_chart
+fatebridge discover --tool bazi_birth_chart --detail full --include-output-schema
+fatebridge doctor
+```
+
+## 2. 调用
+
+### 三端控制面（正交参数）
+
+REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（其中 `include` 与 `fields` 严格互斥）：
+
+| 控制项 | REST（URL 查询参数） | MCP（`run_calculation` 参数） | CLI（子命令选项） | Python SDK | 行为 |
+| --- | --- | --- | --- | --- | --- |
+| `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | `include=["view"]` | 在核心层基础上增量展开视图名、点号路径或 `["*"]` 无损全量 |
+| `fields` | `?fields=a&fields=b.c` | `fields=["a", "b.c"]` | `--fields a b.c` | `fields=["a", "b.c"]` | 严格校验点号对象路径替换投影；`run_metadata` 始终保留 |
+| `as_of` | `?as_of=2026-06-01T12:00:00+08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
+
+### 出生与时空输入硬性约束
+
+命理与占星工具共用基础出生字段（各请求族详情见 [API 参考 §3](../reference/api-reference.md#3-共享请求族)）：
+
+- **公历与未知生时**：`birth_year` / `birth_month` / `birth_day` / `birth_hour` 统一采用公历（农历须先换算）；**禁止猜测未知出生时刻或填默认/示例时辰**。用户确认不知生时时，八字（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`）与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（且不得同时传 `birth_hour` / `birth_minute` / `birth_second`），按三柱模式计算并在 `coverage` 声明缺项；`jinkou` 与 `liuren_chart` 可直接传 `birth_date` 自动换算年命并附立春/春节边界提示。
+- **精细钟时与性别**：`birth_minute` 默认 `0`；八字与时运另支持 `birth_second`（`0..59`）与 `birth_utc_offset`（消歧夏令时重复钟时）。`gender` 推荐英文 `snake_case`（`male` / `female` / `unknown`），所有输出键名与过滤枚举均使用英文 `snake_case`。
+- **地点与离线解析**：`birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude` 由内置离线 SQLite 索引解析（参见[离线地名目录](../reference/place-catalog.md)）。起局/事件类工具按具体契约接收 `analysis_place` 或 `place`（批处理可在顶层 `context` 统一提供）。高精度星盘建议显式传经纬度与 IANA 时区。
+- **真太阳时策略**：中式出生模型默认 `use_true_solar_time=true`（缺经度时回退钟表时间并附提示，显式传 `true` 且缺经度时报错）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment`。
+
+### 4 通道调用示例
+
+#### REST（HTTP）
+
+业务参数放 JSON 请求体，控制参数放 URL 查询参数；若服务端启用 `FATEBRIDGE_API_KEYS`，请求头附带 `X-API-Key`：
+
+```bash
+curl -X POST 'http://localhost:8010/api/bazi/wealth?fields=topic_facts' \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: replace-me" \
+  -d '{"gender":"male","birth_year":1990,"birth_month":5,"birth_day":15,
+       "birth_hour":10,"birth_timezone":"Asia/Shanghai","birth_place":"北京","use_true_solar_time":true}'
+```
+
+Python `requests`：
+
+```python
+import requests
+
+resp = requests.post(
+    "http://localhost:8010/api/bazi/wealth",
+    headers={"X-API-Key": "replace-me"},
+    params={"fields": ["topic_facts"]},
+    json={
+        "gender": "male", "birth_year": 1990, "birth_month": 5, "birth_day": 15,
+        "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_place": "北京",
+        "use_true_solar_time": True,
+    },
+    timeout=30,
+)
+data = resp.json()
+if not resp.ok or data.get("error_code"):
+    raise RuntimeError(f"HTTP {resp.status_code}: {data.get('error_code', data)}")
+print(data["topic_facts"])
+```
+
+JavaScript `fetch`：
+
+```js
+const url = new URL("http://localhost:8010/api/bazi/wealth");
+url.searchParams.append("fields", "topic_facts");
+const res = await fetch(url, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "X-API-Key": "replace-me" },
+  body: JSON.stringify({
+    gender: "male", birth_year: 1990, birth_month: 5, birth_day: 15,
+    birth_hour: 10, birth_timezone: "Asia/Shanghai", birth_place: "北京",
+    use_true_solar_time: true,
+  }),
+});
+const data = await res.json();
+if (!res.ok || data.error_code) throw new Error(`HTTP ${res.status}: ${data.error_code ?? "request_failed"}`);
+console.log(data.topic_facts);
+```
+
+#### FastMCP（Agent Host）
+
+MCP 仅暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（无资源 URI），可通过 `FATEBRIDGE_MCP_FAMILIES` 裁剪公开 family，安装与配置见 [MCP 部署指南](mcp-deployment.md)。调用单工具使用 `run_calculation(tool=..., arguments={...}, include=[...], fields=[...], as_of=...)`，结果与错误均通过 `structuredContent` 返回，客户端必须检查 `isError`。
+
+#### CLI（脚本 / 自动化）
+
+```bash
+fatebridge ziwei_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 --birth-hour 10 --gender male
+fatebridge knowledge_read --domain bazi --category romance --key 桃花咸池
+fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
+```
+
+全部目录命令均支持 `--request-file PATH`（CLI 显式参数覆盖文件同名顶层字段）、`--include`、`--fields`、`--as-of` 与 `--pretty`（默认输出紧凑单行 JSON）。
+
+#### Python SDK（进程内直接调用）
+
+```python
+import fatebridge
+
+overview = fatebridge.discover(input_mode="event_clock")
+info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"], surface="cli")
+chart = fatebridge.run(
+    "firdaria",
+    {
+        "birth_year": 1990, "birth_month": 5, "birth_day": 15,
+        "birth_hour": 10, "birth_timezone": "Asia/Shanghai",
+        "birth_longitude": 116.4, "birth_latitude": 39.9,
+        "analysis_year": 2026, "analysis_month": 6, "analysis_day": 1,
+    },
+)
+bundle = fatebridge.batch(
+    [{"id": "c1", "tool": "bazi_birth_chart", "subject": "p1"}],
+    subjects={"p1": {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "gender": "male", "birth_place": "北京"}},
+    as_of="2026-10-12T12:00:00+08:00",
+)
+```
+
+Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)` 及 `run(...)` 中遇到未知工具名或无效交付参数（`include`/`fields`/非映射 `arguments`）直接抛出 `ParameterError`（可通过 `.as_result()` 与 `.issues` 读取同构错误包络）。
+
+### 批量执行（`batch` / `run_batch`）
+
+多主体、多工具合参或需要共享上下文时，优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`），单批支持 `1–32` 条调用：
+
+| 顶层字段 | 作用与优先级 |
+| --- | --- |
+| `subjects` | 共享对象档案字典（`birth_*`、`gender` 等），供 `calls[].subject` 或合盘 `calls[].subjects` 引用 |
+| `context` | 共享分析/问事时钟与地点（`analysis_datetime`、`date`/`time`、`year`..`second`、`place`、`timezone`、`utc_offset`、`longitude`、`latitude`、`use_true_solar_time`）；地点与坐标会自动透传至 `return_*`（除非 `call.arguments` 显式覆盖） |
+| `defaults` | 跨调用默认参数，按目标工具字段自动过滤；若某键未匹配本批任何调用字段则报 `validation_error` |
+| `calls` | 调用列表；每条业务参数须放入 `calls[].arguments`（不可放 `call` 顶层，否则报 `extra_forbidden`）。字段解析优先级：`defaults < context < subject(s) < call.arguments` |
+| `as_of` / `stop_on_error` | 共享冻结时刻；`stop_on_error=true` 时遇首个失败即终止后续调用 |
+| 响应 `status` 与 `shared` | 汇总 `status` 为 `ok` / `partial_error` / `error`；批内复用共享计算，多条结果中重复且不少于 128 字节的子树自动提升至顶层 `shared`，原位置换为 `{"$ref": "#/shared/<key>"}` |
+
+```json
+{
+  "subjects": {
+    "p1": {
+      "gender": "male",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京"
+    }
+  },
+  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "calls": [
+    {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
+    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
+  ]
+}
+```
+
+## 3. 解读
+
+### 输出控制与结果读取
+
+- **默认核心层（`default_omit` / `omit_views`）**：未传 `include` 与 `fields` 时返回完整核心层业务字段；仅对配置了 `default_omit` / `omit_views` 的工具省略真实存在的可选重型次级块，将完整省略的视图名记录在 `run_metadata.omitted_views`，未归组或局部省略的精确路径记录在 `run_metadata.omitted_fields`（无省略时不输出）。
+- **`include` 增量展开**：在核心层基础上追加视图名（`omit_views` / `evidence_views`）、点号路径（支持通配 `*`）或 `include=["*"]`（无损全量载荷，此时不输出 `omitted_views` / `omitted_fields`）。`include` 与 `fields` **互斥**，同时传入返回 `validation_error`（`conflicting_delivery_controls`）；无效路径或视图名返回 `validation_error` 并附 `constraints.available` 与 `suggestions`。
+- **`fields` 严格投影**：路径从输出根开始，支持多层点号路径（如 `day_master.stem`），针对完整规范结果执行严格替换投影。不支持数组数字索引（传入数字索引返回 `validation_error` / `non_object_projection_path`），须先投影所属列表字段后在客户端处理。无效路径返回 `validation_error`（`unknown_projection_path`、`retryable=false`）及 `constraints.available`。`run_metadata` 始终保留（使用 `fields` 时不输出 `omitted_views`/`omitted_fields`）。
+
+```bash
+fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
+  --birth-hour 10 --gender male --fields four_pillars day_master
+```
+
+### 领域状态、覆盖度与家居风水读法
+
+- **状态与覆盖分开读**：`status="partial"` 只表示对应层缺少输入，不影响已完成层（`coverage.implemented_layers`）的确定性结论；未请求（`coverage.not_requested_layers`）或缺失输入（`coverage.missing_inputs`）不等于否定判断。
+- **分歧与精度核对**：`conflicts` 中的多流派分歧应并列转述，不得平均或压成单一吉凶总分；`run_metadata.engine_is_approximate=true` 时须向用户提示星历降级；`time_adjustment` 写明真太阳时与实际时区口径。
+- **家居风水**：8 个 `fengshui_*` 工具共用统一分层响应，CLI 对嵌套请求优先使用 `--request-file`。`fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘，并按需产出九宫 `palace_overlay` 与 `layout_analysis`，详见[家居风水参考](../reference/domains/fengshui.md)。
+
+## 4. 恢复
+
+### 统一错误包络与恢复矩阵
+
+模型校验与计算失败均返回统一 JSON 错误包络（`error`、`error_code`、`retryable`，可选 `issues`；MCP 与 CLI 另带 `status_code`）：
+
+```json
+{
+  "error": "请求参数无效",
+  "error_code": "validation_error",
+  "retryable": false,
+  "issues": [
+    {
+      "path": "birth_month",
+      "code": "less_than_equal",
+      "message": "Input should be less than or equal to 12",
+      "constraints": {"le": 12}
+    }
+  ]
+}
+```
+
+#### 顶层错误码（`error_code`，共 10 种）
+
+| `error_code` | HTTP 状态 / CLI 退出 | `retryable` | 含义与处理方式 |
+| --- | --- | --- | --- |
+| `validation_error` | 400 / 422 / 404（发现路由） · CLI `1` / `2` | `false` | 字段缺失、格式/取值非法、未知参数、发现过滤缺失或无效 `include`/`fields` 路径；按 `issues[].code`、`path` 与 `constraints` 修正输入 |
+| `unknown_tool` | 404（MCP / `batch` 单条错误） · CLI `1` / `2` | `false` | 工具名不存在或未公开；读取 `issues[].constraints.suggestions` 或重新调用发现接口核对公开工具名 |
+| `authentication_required` | 401 · — | `false` | REST 启用了 `FATEBRIDGE_API_KEYS` 但请求头缺少或携带无效 `X-API-Key` |
+| `dependency_missing` | 503 · CLI `1` | `false` | 缺少必需运行时依赖（如 `swisseph`），需检查部署环境 |
+| `ephemeris_calculation_failed` | 503 · CLI `1` | `false` | 原生星历计算失败，检查星历环境与输入时间/坐标范围 |
+| `ephemeris_source_inconsistent` | 503 · CLI `1` | `false` | 星历/时区/参考数据文件或配置在运行时不一致（如 `de441_archive_missing`），先核查数据文件与环境变量 |
+| `numerology_source_inconsistent` | 503 · CLI `1` | `false` | 河洛/参评原典对照数据内部一致性失败，停止重试并交维护者排查 |
+| `timeout` | 504 · CLI `1` | `true` | 计算或请求处理超时，可按原参数适度退避重试 |
+| `internal_error` | 500 · CLI `1` | `true`（未捕获计算异常）/ `false` | 服务端内部未预期异常；可有限重试，持续出现需检查日志与输入边界 |
+| `usage_error` | — · CLI `2` | `false` | 仅 CLI：`--request-file` 读取失败、缺少必需 CLI 子命令参数或未知命令行 flag |
+
+#### 常见诊断子码（`issues[].code`）
+
+`issues[].code` 是附属在对应顶层 `error_code` 下的细分诊断码，**不是独立顶层 `error_code`**：
+
+| 所属顶层 `error_code` | `issues[].code` | 典型触发原因与恢复动作 |
+| --- | --- | --- |
+| `validation_error` | `filter_required_for_full_detail` / `filter_required_for_brief_detail` | 调用 `detail="full"` 或 `detail="brief"` 时未传任何过滤参数；补传 `constraints.require_one_of` 列出的任一参数（如 `tool`/`tools`/`intent`/`tradition`/`input_mode`/`tier`/`q`） |
+| `validation_error` | `unknown_projection_path` | `fields` 或 `include` 指定了不存在的键名；从 `constraints.available` 与 `suggestions` 选用合法键 |
+| `validation_error` | `non_object_projection_path` / `invalid_projection_path` | 投影路径试图索引非对象（如数组数字下标）或包含空段/首尾空白；改为投影父列表字段后在调用方处理 |
+| `validation_error` | `conflicting_delivery_controls` | 同时传入互斥参数 `include` 与 `fields`；仅保留其一 |
+| `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
+| `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` / `unknown_tier` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
+| `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
+| `validation_error` / `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`）或 CLI `discover` 将其包在 `validation_error`（HTTP 404 / 退出码 `2`）的 `issues[]` 中；MCP `run_calculation` 与 `batch` 单条调用将其提升为顶层 `error_code="unknown_tool"` |
+| `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
+| `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
+
+**端差异说明**：MCP 失败返回原生 `isError=true`（FastMCP Python Client 读取 `structuredContent` 须传 `raise_on_error=False`）。CLI 成功退出码为 `0`，计算/校验错误为 `1`，用法错误（及 `discover` 未知工具 404）为 `2`；结构化输出与错误 JSON 写往 stdout，诊断日志写往 stderr。更多排错见[故障排除](../developer/troubleshooting.md)。
+
+### 运行回执与复现
+
+成功响应均附带精简的 `run_metadata`：
+
+- **必有字段**：`run_id`、`generated_at`、`engine`、`duration_ms`（单工具响应另带 `tool_name` 与 `as_of`）。
+- **按需字段**（仅非空或生效时输出）：`engine_is_approximate`（仅 `true` 时输出）、`clock_timezones`、`replay_overrides`（如随机起卦保留当次 `seed`）、`warnings`、`omitted_views`（被省略的完整视图名）、`omitted_fields`（未归组或局部省略的精确路径）。
+- **复现方法**：将 `run_metadata.replay_overrides` 合并回原始请求体，并显式传入 `run_metadata.as_of`（REST `?as_of=` / MCP `as_of` / CLI `--as-of` / `batch.as_of`），即可在相同运行环境中复现同一计算结果。服务不持久化历史运行记录。
+
+## 相关文档
+
+- [1 页速查（Quickstart）](quickstart.md)：100 余行可操作闭环速查表
+- [核心概念与结果阅读](concepts.md)：计算与对话分工、时间口径与覆盖状态语义
+- [MCP 部署指南](mcp-deployment.md)：stdio、Windows PowerShell 与 Streamable HTTP 部署模板
+- [API 参考](../reference/api-reference.md)：全部 91 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
+- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 91 项计算能力覆盖及精度边界
+- [离线地名目录](../reference/place-catalog.md)：内置 SQLite 地名索引与解析口径
+- [家居风水参考](../reference/domains/fengshui.md)：家居风水 8 工具速查、坐标系与可运行示例
+- [故障排除](../developer/troubleshooting.md)：环境、星历、投影与报错排错

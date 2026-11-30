@@ -1,10 +1,10 @@
 # 家居风水计算参考
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [可运行示例](examples/README.md)
+[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [合参调用合同](../../contracts/fengshui_assess.json) · [可运行示例](../../examples/README.md)
 
 FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆盖后天方位与地磁换算、命卦、八宅与阳宅三要、金锁玉关砂水、年/月/日/时紫白、中州派玄空宅盘以及多层合参评估。引擎只产出结构化计算事实与条件匹配状态。
 
-## 8 个工具速查
+## 工具速查
 
 | 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 核心输出层（`layers.*`） | 计算内容 |
 | --- | --- | --- | --- | --- |
@@ -17,20 +17,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | `fengshui_xuankong_house_chart` | `/api/fengshui/xuankong-house-chart` | `house`（`facing_degrees` 默认 `magnetic`）、`period`、可选 `current_period_number`、`city_gate`、`interpretation` | `xuankong_natal` | 中州派历史定运、下卦/13 山替星宅盘、古典格局、城门与条件式解读 |
 | `fengshui_assess` | `/api/fengshui/assess` | `methods`（或由请求字段推断，含顶层 `built_year`/`period_number`、`query_at`）、各层参数及可选 `analyze_layout`（有 `placements` 时默认 `true`） | 所选各层 + `palace_overlay` + `layout_analysis` | 多层合参，支持四层紫白与宅盘叠宫及门床桌灶跨层布局评估 |
 
-## 统一响应结构
-
-8 个工具共用同一顶层结构（`FengshuiOutput`），默认响应保持核心字段精简（`default_omit`/`omit_views` 省略次级明细并记入 `run_metadata.omitted_views` / `omitted_fields`），需要完整宫位、调整建议或元素关系明细时传入 `include=["*"]`（或指定视图名/路径）：
-
-| 顶层字段 | 含义与读取约定 |
-| --- | --- |
-| `status` | `"complete"` 或 `"partial"`；任一已请求层存在 `missing_inputs` 即为 `"partial"`，仅限制对应层或未定分支，不否定其余已算层 |
-| `layers` | 按请求方法挂载各层计算结果（`directions`、`minggua`、`bazhai`、`jinsuo`、`annual_stars`、`monthly_stars`、`xuankong_natal`） |
-| `palace_overlay` | 仅 `fengshui_assess` 包含宅盘或年/月/日/时紫白任一层时生成，按 `C` 与八方叠加 `natal_period_star`、`natal_mountain_star`、`natal_facing_star`、`annual_star`、`monthly_star`、`daily_star`、`hourly_star` |
-| `layout_analysis` | `fengshui_assess` 传入 `analyze_layout=true`（或未显式关闭且包含 `placements`）时生成，完整包含 `status`、`calculation_scope`、`placement_findings`、`adjustment_options`、`environment_adjustments`、`element_relationships`、`missing_inputs`（默认响应通过 `default_omit` 省略 `layout_analysis.adjustment_options` 与 `layout_analysis.element_relationships`，需传 `include=["*"]`、`include` 对应路径或显式 `fields` 读取） |
-| `coverage` | 报告 `implemented_layers`、`missing_inputs`、`unavailable_layers`、`not_requested_layers`；启用布局、城门或玄空解读时附带 `requested_analysis_status` 等子状态 |
-| `conflicts` | `fengshui_bazhai` 与 `fengshui_assess` 返回坐山与命卦、或住户之间的同方位吉凶极性差异（`fengshui_assess` 默认通过 `default_omit` 省略 `conflicts`，传 `include=["conflicts"]`、`include=["*"]` 或 `--fields conflicts` 读取） |
-
-## 关键规则与坐标系约定
+## 核心规则与口径
 
 ### 方位、24 山兼向空亡与地磁换算
 
@@ -49,7 +36,20 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 - **紫白年/月/日/时四层**：年紫白按 `1 - (year - 1864)` 模 9 入中顺飞，并在 `layers.annual_stars` 中返回 `annual_afflictions`（太岁、岁破、三煞、五黄、二黑）；月紫白按年支三组（子午卯酉起 8、辰戌丑未起 5、寅申巳亥起 2）逐节月逆推入中顺飞。传入 `query_at` 且 `include_daily_hourly=true`（默认）时，同步按《紫白诀》冬至/雨水/谷雨（阳遁顺行 1/7/4）与夏至/处暑/霜降（阴遁逆行 9/3/6）六段计算日紫白，并按日支三组结合阴阳遁计算时紫白；在 `fengshui_assess` 中传入 `query_at` 会自动启用 `monthly_stars` 与 `annual_stars`。
 - **中州玄空与条件解读**：`xuankong_zhongzhou_v1` 要求磁北宅向（`north_reference="magnetic"`，提供 `facing_degrees` 时默认磁北，误差半径 `bearing_uncertainty_degrees ≤ 7.5`）与定运输入（`period_number` 默认 `basis="expert_confirmed"`；`event_year` / `event_at` 默认 `basis="construction_completion"`；`confirmed_major_renovation` 默认 `qualifies_for_period_reset=true`）。在 `fengshui_assess` 中可直接传扁平 `built_year` 或 `period_number` 自动创建 `xuankong` 并启用 `xuankong_natal`。每山正中 `9°`（`|Δ| < 4.5°`）或两侧 `3°` 同宫同阴阳用下卦（`lower`），跨宫或异阴阳用 13 山替星（`replacement`）；五黄借宅运同元龙阴阳飞布而不替。宅盘附带到山到向/上山下水/双星分布、令星入囚、父母三般卦、连珠三般卦、离/坎七星打劫及反吟伏吟数式；可选启用 `city_gate`（`shen_city_gate_v1` 正/副城门与水形）及 `interpretation`（`xuankong_conditioned_v1`、`wang_zhongzhou_timeliness_v1`、`shen_fixed_lingzheng_v1`、`shen_2011_host_guest_v1`），并可从 `XuankongRequest.current_period_number` 或 `AssessRequest.effective_year`/`query_at` 自动传递评价运。
 
-## 可运行请求示例
+## 输出与视图
+
+8 个工具共用同一顶层结构（`FengshuiOutput`），默认响应保持核心字段精简（`default_omit`/`omit_views` 省略次级明细并记入 `run_metadata.omitted_views` / `omitted_fields`），需要完整宫位、调整建议或元素关系明细时传入 `include=["*"]`（或指定视图名/路径）：
+
+| 顶层字段 | 含义与读取约定 |
+| --- | --- |
+| `status` | `"complete"` 或 `"partial"`；任一已请求层存在 `missing_inputs` 即为 `"partial"`，仅限制对应层或未定分支，不否定其余已算层 |
+| `layers` | 按请求方法挂载各层计算结果（`directions`、`minggua`、`bazhai`、`jinsuo`、`annual_stars`、`monthly_stars`、`xuankong_natal`） |
+| `palace_overlay` | 仅 `fengshui_assess` 包含宅盘或年/月/日/时紫白任一层时生成，按 `C` 与八方叠加 `natal_period_star`、`natal_mountain_star`、`natal_facing_star`、`annual_star`、`monthly_star`、`daily_star`、`hourly_star` |
+| `layout_analysis` | `fengshui_assess` 传入 `analyze_layout=true`（或未显式关闭且包含 `placements`）时生成，完整包含 `status`、`calculation_scope`、`placement_findings`、`adjustment_options`、`environment_adjustments`、`element_relationships`、`missing_inputs`（默认响应通过 `default_omit` 省略 `layout_analysis.adjustment_options` 与 `layout_analysis.element_relationships`，需传 `include=["*"]`、`include` 对应路径或显式 `fields` 读取） |
+| `coverage` | 报告 `implemented_layers`、`missing_inputs`、`unavailable_layers`、`not_requested_layers`；启用布局、城门或玄空解读时附带 `requested_analysis_status` 等子状态 |
+| `conflicts` | `fengshui_bazhai` 与 `fengshui_assess` 返回坐山与命卦、或住户之间的同方位吉凶极性差异（`fengshui_assess` 默认通过 `default_omit` 省略 `conflicts`，传 `include=["conflicts"]`、`include=["*"]` 或 `--fields conflicts` 读取） |
+
+## 调用示例
 
 ### 示例 1：方位判定与 WMM2025 地磁换算候选（CLI）
 
@@ -74,6 +74,8 @@ curl -sS -X POST 'http://localhost:8010/api/fengshui/monthly-stars' \
 ```
 
 ### 示例 3：中州玄空宅盘与多层住宅合参（CLI）
+
+示例 JSON 见 [fengshui-xuankong.json](../../examples/fengshui-xuankong.json) 与 [fengshui-home.json](../../examples/fengshui-home.json)，在仓库根目录执行：
 
 ```bash
 uv run --extra dev fatebridge fengshui_xuankong_house_chart \

@@ -57,13 +57,13 @@ CHECKS = [
         LIVE_CLI,
     ),
     (
-        "docs/api-reference.md",
+        "docs/reference/api-reference.md",
         "api-reference.md REST 业务路由",
         r"(\d+)\s*个业务\s*REST\s*路由",
         LIVE_REST,
     ),
     (
-        "docs/architecture.md",
+        "docs/developer/architecture.md",
         "architecture REST 业务路由",
         r"(\d+)\s*个业务\s*REST\s*路由",
         LIVE_REST,
@@ -75,7 +75,7 @@ CHECKS = [
         LIVE_FAMILIES,
     ),
     (
-        "docs/algorithm-coverage.md",
+        "docs/reference/algorithm-coverage.md",
         "algorithm-coverage family 数",
         r"(\d+)\s*个\s*family",
         LIVE_FAMILIES,
@@ -84,9 +84,9 @@ CHECKS = [
 
 for _path in (
     "README.md",
-    "docs/api-reference.md",
-    "docs/architecture.md",
-    "docs/algorithm-coverage.md",
+    "docs/reference/api-reference.md",
+    "docs/developer/architecture.md",
+    "docs/reference/algorithm-coverage.md",
 ):
     CHECKS.extend(
         [
@@ -114,8 +114,8 @@ for _path in (
 CHECKS.extend(
     [
         (
-            "docs/algorithm-coverage.md",
-            "docs/algorithm-coverage.md REST 数",
+            "docs/reference/algorithm-coverage.md",
+            "docs/reference/algorithm-coverage.md REST 数",
             r"REST\s*(?:公开|暴露)\s*\*{0,2}(\d+)\s*个工具",
             LIVE_REST,
         ),
@@ -138,8 +138,8 @@ CHECKS.extend(
             LIVE_CATALOG,
         ),
         (
-            "docs/configuration.md",
-            "docs/configuration.md 全量能力数",
+            "docs/developer/configuration.md",
+            "docs/developer/configuration.md 全量能力数",
             r"全量\s*(\d+)\s*项能力",
             LIVE_CATALOG,
         ),
@@ -173,7 +173,9 @@ def test_rest_and_mcp_counts_are_plausible() -> None:
 
 def test_algorithm_matrix_covers_each_published_tool_once() -> None:
     """Catch missing/repeated tool rows even when prose totals were updated."""
-    text = (REPO_ROOT / "docs/algorithm-coverage.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "docs/reference/algorithm-coverage.md").read_text(
+        encoding="utf-8"
+    )
     matrix = text.split("## 2. 逐 family 工具清单", 1)[1].split(
         "## 3. 精度与依赖说明", 1
     )[0]
@@ -188,7 +190,9 @@ def test_algorithm_matrix_covers_each_published_tool_once() -> None:
 
 
 def test_algorithm_family_counts_match_published_tools() -> None:
-    text = (REPO_ROOT / "docs/algorithm-coverage.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "docs/reference/algorithm-coverage.md").read_text(
+        encoding="utf-8"
+    )
     documented = Counter(
         {
             name: int(count)
@@ -201,7 +205,7 @@ def test_algorithm_family_counts_match_published_tools() -> None:
 
 
 def test_api_mcp_group_list_covers_each_published_tool_once() -> None:
-    text = (REPO_ROOT / "docs/api-reference.md").read_text(encoding="utf-8")
+    text = (REPO_ROOT / "docs/reference/api-reference.md").read_text(encoding="utf-8")
     groups = text.split("### 6.2 MCP 工具分组", 1)[1].split(
         "### 6.3 MCP 与 REST 的差异", 1
     )[0]
@@ -214,7 +218,9 @@ def test_api_mcp_group_list_covers_each_published_tool_once() -> None:
     assert Counter(names) == Counter(spec.name for spec in mcp_specs())
 
 
-@pytest.mark.parametrize("rel_path", ["README.md", "docs/development-guide.md"])
+@pytest.mark.parametrize(
+    "rel_path", ["README.md", "docs/developer/development-guide.md"]
+)
 def test_documented_test_commands_reference_existing_files(rel_path: str) -> None:
     """Keep copyable validation commands usable after test-module removals."""
     text = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
@@ -232,13 +238,11 @@ def test_api_md_documents_every_live_rest_route() -> None:
         if getattr(r, "include_in_schema", False)
         and getattr(r, "path", "").startswith("/api")
     }
-    api_md = (REPO_ROOT / "docs/api-reference.md").read_text(encoding="utf-8")
+    api_md = (REPO_ROOT / "docs/reference/api-reference.md").read_text(encoding="utf-8")
     documented = set(re.findall(r"/api/[A-Za-z0-9_/{}-]+", api_md))
     missing = sorted(p for p in live_routes if p not in documented)
-    assert (
-        not missing
-    ), (
-        "docs/api-reference.md 漏列以下真实 REST 路由，请补到对应 §4 端点表：\n  "
+    assert not missing, (
+        "docs/reference/api-reference.md 漏列以下真实 REST 路由，请补到对应 §4 端点表：\n  "
         + "\n  ".join(missing)
     )
 
@@ -250,17 +254,59 @@ def test_maintained_docs_reflect_three_mcp_tools_and_cli_dotenv() -> None:
     for name in ("discover_tools", "run_calculation", "run_batch"):
         assert name in readme_text, f"docs/README.md missing {name}"
 
-    config_text = (REPO_ROOT / "docs/configuration.md").read_text(encoding="utf-8")
+    config_text = (REPO_ROOT / "docs/developer/configuration.md").read_text(
+        encoding="utf-8"
+    )
     assert "REST、MCP 与 CLI 启动时会读取源码仓库根目录的 `.env`" in config_text
 
-    getting_started = (REPO_ROOT / "docs/getting-started.md").read_text(
+    getting_started = (REPO_ROOT / "docs/developer/getting-started.md").read_text(
         encoding="utf-8"
     )
     assert "CLI 不自动读取 .env" not in getting_started
 
-    troubleshooting = (REPO_ROOT / "docs/troubleshooting.md").read_text(
+    troubleshooting = (REPO_ROOT / "docs/developer/troubleshooting.md").read_text(
         encoding="utf-8"
     )
     assert "CLI 未读取 .env" not in troubleshooting
     for name in ("discover_tools", "run_calculation", "run_batch"):
-        assert name in troubleshooting, f"docs/troubleshooting.md missing {name}"
+        assert (
+            name in troubleshooting
+        ), f"docs/developer/troubleshooting.md missing {name}"
+
+
+def test_protocol_error_codes_and_issue_subcodes_separated() -> None:
+    """Ensure protocol.md documents all 10 error_code values and troubleshooting keeps subcodes distinct."""
+    protocol_text = (REPO_ROOT / "docs/agent/protocol.md").read_text(encoding="utf-8")
+    expected_error_codes = (
+        "validation_error",
+        "unknown_tool",
+        "authentication_required",
+        "dependency_missing",
+        "ephemeris_calculation_failed",
+        "ephemeris_source_inconsistent",
+        "numerology_source_inconsistent",
+        "timeout",
+        "internal_error",
+        "usage_error",
+    )
+    missing_codes = [
+        code
+        for code in expected_error_codes
+        if not re.search(rf"\b{re.escape(code)}\b", protocol_text)
+    ]
+    assert (
+        not missing_codes
+    ), f"docs/agent/protocol.md missing top-level error_code values: {missing_codes}"
+
+    troubleshooting_text = (REPO_ROOT / "docs/developer/troubleshooting.md").read_text(
+        encoding="utf-8"
+    )
+    standalone_subcode_rows = re.findall(
+        r"^\| `(de441_archive_missing|filter_required_for_full_detail)` \|",
+        troubleshooting_text,
+        re.MULTILINE,
+    )
+    assert not standalone_subcode_rows, (
+        "docs/developer/troubleshooting.md must not list issues[].code subcodes as "
+        f"standalone top-level error_code rows: {standalone_subcode_rows}"
+    )

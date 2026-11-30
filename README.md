@@ -20,50 +20,29 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API 和 CLI** 返回结构化结果、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
+FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API、CLI 与 Python SDK** 返回结构化事实、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
 
 ## 支持的能力
 
 | 领域 | 当前计算范围 | 参考与详情 |
 | --- | --- | --- |
-| 八字与关系 | 四柱、九项专题（`topic_facts`）、双人干支与十神关系、大运至流时 | [算法覆盖](docs/algorithm-coverage.md) |
-| 中国术数与易占 | 紫微、奇门、大六壬（720课）、金口诀、太乙、梅花、六爻、河洛与参评 | [紫微斗数](docs/ziwei.md) · [算法覆盖](docs/algorithm-coverage.md) |
-| 占星 | 西占本命/关系/推运（主限/黄道释放/多重回归）/卜卦；印占、果老、宿曜与七曜 | [宿曜](docs/sukuyo.md) · [占星骰](docs/astrodice.md) · [算法覆盖](docs/algorithm-coverage.md) |
-| 人类图 | 太阳 88° 双时刻、门线、通道、类型与权威 | [人类图参考](docs/human-design.md) |
-| 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/fengshui.md) |
-| 心理测量 | IPIP 50 题大五人格因子标记量表（Goldberg 1992 公有领域） | [覆盖矩阵](docs/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
+| 八字与关系 | 四柱、九项专题（`topic_facts`）、双人干支与十神关系、大运至流时 | [算法覆盖](docs/reference/algorithm-coverage.md) |
+| 中国术数与易占 | 紫微、奇门、大六壬（720课）、金口诀、太乙、梅花、六爻、河洛与参评 | [紫微斗数](docs/reference/domains/ziwei.md) · [算法覆盖](docs/reference/algorithm-coverage.md) |
+| 占星 | 西占本命/关系/推运（主限/黄道释放/多重回归）/卜卦；印占、果老、宿曜与七曜 | [宿曜](docs/reference/domains/sukuyo.md) · [占星骰](docs/reference/domains/astrodice.md) · [算法覆盖](docs/reference/algorithm-coverage.md) |
+| 人类图 | 太阳 88° 双时刻、门线、通道、类型与权威 | [人类图参考](docs/reference/domains/human-design.md) |
+| 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/reference/domains/fengshui.md) |
+| 心理测量 | IPIP 50 题大五人格因子标记量表（Goldberg 1992 公有领域） | [覆盖矩阵](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-当前源码提供 **91 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **91 项业务能力**，覆盖 **12 个 family**。目录共有 91 条记录，CLI 可执行 91 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/algorithm-coverage.md)。
+当前源码提供 **91 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **91 项业务能力**，覆盖 **12 个 family**。目录共有 91 条记录，CLI 可执行 91 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/reference/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。
 
-## 快速开始
+## 60 秒快速开始
 
-需要 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10+；源码默认 Python 3.12，CI 测试 3.10–3.13。选择一种安装方式。
+需要 [uv](https://docs.astral.sh/uv/getting-started/installation/) 和 Python 3.10+（源码默认 3.12，CI 测试 3.10–3.13）。完整安装步骤与环境自检见[环境安装与首次运行](docs/developer/getting-started.md)。
 
-### 已发布版本
+- **已发布版本**：`uv tool install --python 3.12 fatebridge && fatebridge doctor`（提供 `fatebridge`、`fatebridge-api`、`fatebridge-mcp`；找不到命令时运行 `uv tool update-shell` 并重开终端）。
+- **当前源码**：`git clone https://github.com/thomas-yanxin/FateBridge.git && cd FateBridge && uv sync --extra dev && uv run --extra dev fatebridge doctor`（未发布变化见 [CHANGELOG](CHANGELOG.md#unreleased)，已发布版本查[对应标签](https://github.com/thomas-yanxin/FateBridge/tags)）。
 
-```bash
-uv tool install --python 3.12 fatebridge
-fatebridge doctor
-```
-
-安装提供 `fatebridge`、`fatebridge-api` 和 `fatebridge-mcp` 三个命令。找不到命令时运行 `uv tool update-shell` 并重开终端。
-
-### 当前源码
-
-需要当前分支功能或参与开发时：
-
-```bash
-git clone https://github.com/thomas-yanxin/FateBridge.git
-cd FateBridge
-uv sync --extra dev
-uv run --extra dev fatebridge doctor
-```
-
-本文对应当前开发分支。已发布包查阅[对应标签](https://github.com/thomas-yanxin/FateBridge/tags)的文档，未发布变化见 [CHANGELOG](CHANGELOG.md#unreleased)。Python wheel 包含计算代码和规则数据。
-
-### 完成第一次计算
-
-下列命令使用虚构资料，在 macOS / Linux 终端执行，无需启动服务。源码用户在 `fatebridge` 前加 `uv run --extra dev`；[Windows 写法](docs/mcp-deployment.md#windows-powershell)另见部署指南。
+下列虚构示例在终端直接运行，无需启动服务（源码用户加 `uv run --extra dev`，[Windows 写法](docs/agent/mcp-deployment.md#windows-powershell)见部署指南）：
 
 ```bash
 fatebridge bazi_birth_chart \
@@ -73,15 +52,12 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。默认返回核心层并在 `run_metadata.omitted_views` 列出被省略的次级视图（未归组或局部省略路径记入 `omitted_fields`）；需要无损完整输出时传 `--include "*"`（或按需传入视图名/点号路径）。默认 `discover` 返回二维 `by_intent` 索引、`input_modes` 计数与 `tradition_profiles`（各传统纯计算职责与输入形态摘要），支持按 `--intent`、`--tradition`、`--input-mode`（`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`）、`--tier`（`primary`/`specialized`）、多词排序 `--q` 或 `detail=brief`（含全部工具自有参数、`window` 上限、完整视图与结构化 `output_shape`）发现能力：
+发现工具、增量展开视图或一次串联多工具批处理（`fatebridge batch --request-file batch.json`，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
 
 ```bash
 fatebridge discover --input-mode event_clock
-fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
-
-多工具或跨时段共享同一出生档案与分析上下文时，可直接用 `fatebridge batch --request-file batch.json`（对应 MCP `run_batch` 与 REST `POST /api/batch`；`context` 地点会自动透传至 `return_*`，重复结果子树会提升至顶层 `shared` `$ref`）：
 
 ```json
 {
@@ -107,41 +83,37 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
 }
 ```
 
+> [!TIP]
+> **Agent 与应用接入闭环**：首次消费先看 1 页速查[Agent 快速上手](docs/agent/quickstart.md)，完整**发现 → 调用 → 解读 → 恢复**协议、输出控制（`include` / `fields`）与错误矩阵见[Agent 协议规范](docs/agent/protocol.md)。
+
 ## 接入 AI 助手或应用
 
 | 目标 | 运行与连接 | 指南 |
 | --- | --- | --- |
-| 本机 Codex、Claude Desktop、Cursor | 客户端启动 MCP stdio 子进程 | [MCP 部署](docs/mcp-deployment.md#注册本地-stdio) |
-| 支持 URL 的 MCP 客户端 | 独立 Streamable HTTP 服务 | [HTTP 与远程部署](docs/mcp-deployment.md#http-与远程部署) |
-| Web、移动端或后端服务 | 独立 REST 服务 | [启动 REST](docs/getting-started.md#启动-rest-并检查状态) · [Agent 接入](docs/agent-guide.md) |
-| 批处理与终端 | CLI 单次执行 | [快速入门](docs/getting-started.md) · [请求示例](docs/examples/README.md) |
+| 本机 Codex、Claude Desktop、Cursor | 客户端启动 MCP stdio 子进程 | [MCP 部署](docs/agent/mcp-deployment.md#注册本地-stdio) |
+| 支持 URL 的 MCP 客户端 | 独立 Streamable HTTP 服务 | [HTTP 与远程部署](docs/agent/mcp-deployment.md#http-与远程部署) |
+| Web、移动端或后端服务 | 独立 REST 服务（`API_HOST=127.0.0.1 fatebridge-api`，端口 `8010`） | [启动 REST](docs/developer/getting-started.md#启动-rest-并检查状态) · [API 参考](docs/reference/api-reference.md) |
+| 批处理与终端脚本 | CLI 单次或批量执行 | [Agent 协议](docs/agent/protocol.md) · [请求示例](docs/examples/README.md) |
 
-本机 MCP 先运行 `fatebridge doctor --mcp`，用返回的 `executable` 绝对路径注册客户端。客户端管理 stdio 进程；配置保存后，在新聊天确认工具可见并试调，升级后需重新加载 MCP 连接。
-
-REST 本机启动命令为 `API_HOST=127.0.0.1 fatebridge-api`。默认端口 `8010`，交互文档在 `/docs`；默认监听所有网卡，密钥配置及网络边界见[运行配置](docs/configuration.md)和[安全策略](SECURITY.md)。REST 密钥不保护 MCP。
-
-## 读取与核对结果
-
-- **输入与时间**：使用已确认资料，明确时区、地点和分析时刻。未知出生小时不能用默认值或示例补齐；不同方法采用的时钟以实际返回为准。
-- **摘要与全文**：三端默认返回核心层（被省略的次级视图记入 `run_metadata.omitted_views`，未归组或局部省略路径记入 `omitted_fields`）；需要按需展开时传 `include`（视图名、点号路径或 `include=["*"]` 无损全量），需要严格只取指定子字段时传 `fields`（两者互斥，严格校验路径）。操作步骤见[输出控制与结果读取](docs/agent-guide.md#输出控制与结果读取)。
-- **星历与精度**：安装 Python 库不保证读取了外部数据文件。核对实际模型、来源和近似标志；下载与验证见[星历数据](docs/ephemeris.md)。
-- **依据与限制**：软件回归、原典对照与运行依赖分别报告；`partial` 只限制对应层。共同术语见[核心概念](docs/concepts.md)。
+- **MCP 验证**：运行 `fatebridge doctor --mcp` 获取 `executable` 绝对路径注册客户端，升级后需重连 MCP；网络与 REST 鉴权边界见[运行配置](docs/developer/configuration.md)与[安全策略](SECURITY.md)（REST 密钥不保护 MCP）。
+- **结果核对**：不猜测未知生时；默认返回核心层并在 `run_metadata.omitted_views` / `omitted_fields` 记入省略项，控制规则见[输出控制与结果读取](docs/agent/protocol.md#输出控制与结果读取)；外置星历核对见[星历数据](docs/developer/ephemeris.md)；分层状态语义见[核心概念](docs/agent/concepts.md)。
 
 ## 开发与贡献
 
-源码使用 Python `src` 布局。FastAPI、FastMCP 与 CLI 通过中央 `ToolSpec` 目录调用共享执行层和领域服务；分层与数据流见[架构说明](docs/architecture.md)。依赖声明在 [pyproject.toml](pyproject.toml)。
+源码采用 Python `src` 布局，FastAPI、FastMCP、CLI 与 Python SDK 通过中央 `ToolSpec` 目录共享执行层与领域服务（见[架构说明](docs/developer/architecture.md)与 [pyproject.toml](pyproject.toml)）。
 
-文档、算法、接口和测试均欢迎贡献。先按[贡献指南](CONTRIBUTING.md)准备改动，再按[开发指南](docs/development-guide.md)选择检查。文档写作要求见[维护指南](docs/development-guide.md#文档写作)。纯文档改动的起始检查：
+- **维护闭环**：先按[贡献指南](CONTRIBUTING.md)建立分支并准备环境，再按[开发指南](docs/developer/development-guide.md)的**安装 → 复现 → 修改 → 验证 → 贡献**流程开展开发与发版。
+- **文档规范与起始验证**：写作分工与单一信源规则见[文档写作与单一信源](docs/developer/development-guide.md#文档写作与单一信源)，完整校验见[文档验证命令](docs/developer/development-guide.md#文档验证命令)。纯文档改动的起始检查：
 
 ```bash
 uv run --extra dev python scripts/check_docs.py
 uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py tests/quality/test_doc_tool_counts.py
 ```
 
-接口与生成合同的同步要求见[文档维护与验证](docs/development-guide.md#文档维护与验证)。报告问题请附版本、虚构的最小复现和实际错误；安全问题按 [SECURITY.md](SECURITY.md) 私下报告。
+- **问题反馈**：请附版本、虚构最小复现与实际报错；安全漏洞请按 [SECURITY.md](SECURITY.md) 私下报告。
 
 ## 文档与许可
 
-[文档中心](docs/README.md)按任务索引安装、接入、专题和开发资料；[故障排除](docs/troubleshooting.md)按现象定位问题。平台入口：[ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge)。
+[文档中心](docs/README.md)按 Diátaxis 四象限与双闭环索引全部维护文档；现象排查见[故障排除](docs/developer/troubleshooting.md)。平台入口：[ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge)。
 
-项目代码采用 [Apache-2.0](LICENSE)。第三方组件和资料见 [NOTICE](NOTICE)；依赖、下载的星历与原典资料按各自声明核对许可。
+项目代码采用 [Apache-2.0](LICENSE)。第三方组件与资料见 [NOTICE](NOTICE)；依赖、下载的星历与原典资料按各自声明核对许可。
