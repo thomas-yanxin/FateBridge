@@ -19,7 +19,7 @@
 | 当前状态 | 推荐动作 |
 | --- | --- |
 | 已知工具名与输入参数 | 直接调用计算入口；同一结果的后续解读无需重算或重新发现 |
-| 只知道用户可用输入与主题，未定工具 | 无参数取二维 `by_intent` 与 `tradition_profiles` 索引，或按 `input_mode` / `intent` / `tradition` / `tier` / `q` 检索，避免习惯性落入单一传统 |
+| 尚未确定具体工具 | 无参数取二维 `by_intent` 与 `tradition_profiles` 索引，或按 `input_mode` / `intent` / `tradition` / `tier` / `q` 检索 |
 | 已确定工具名，缺输入契约或视图 | REST `GET /api/tools?tool=...`、CLI `fatebridge discover <tool>` 或 MCP `discover_tools(tool=...)` |
 | 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
 
@@ -250,7 +250,7 @@ MCP 失败返回原生 `isError=true`（使用 FastMCP Python Client 读取 `str
 
 ## Agent 接入闭环
 
-1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，结合 `tradition_profiles`、二维 `by_intent` 索引或 `input_mode`/`intent`/`tradition`/`tier`/`family`/多词排序 `q` 检索，按用户输入形态与计算目标选型（不默认落入少数传统），并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。
+1. **发现**：工具定义清楚时直接调用；需要检索目录时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，通过 `tradition_profiles`、二维 `by_intent` 索引或 `input_mode`/`intent`/`tradition`/`tier`/`family`/多词排序 `q` 筛选，并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。
 2. **调用**：仅收集所选方法必需的资料，未知生时禁止猜测或套用默认/示例。默认返回核心层（被省略的视图与路径记入 `run_metadata.omitted_views` / `omitted_fields`），需按需展开证据传入 `include`（视图名或点号路径），需严格只取子字段传入 `fields`，需无损全量结构与依据传入 `include=["*"]`。
 3. **读取**：按需读取业务字段与 `status`、`coverage`、`run_metadata` 等结构化结果（`partial` 仅表示对应层缺少部分输入）。
 4. **恢复**：遇到 `isError=true`、HTTP 4xx/5xx 或 CLI 非零退出码时，依 `error_code`、`issues[].path` 与 `constraints` 精确修正；仅 `retryable=true` 才按原参数重试。
