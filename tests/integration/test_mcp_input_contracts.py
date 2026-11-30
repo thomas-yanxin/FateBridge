@@ -269,12 +269,12 @@ def test_form_only_calls_need_no_compass_placeholder_and_invalid_layout_stays_re
     asyncio.run(call())
 
 
-def test_city_only_career_call_remains_callable_without_explicit_solar_flag() -> None:
+def test_city_only_bazi_call_remains_callable_without_explicit_solar_flag() -> None:
     async def call():
         async with Client(cached_mcp_app()) as client:
             result = await call_calculation(
                 client,
-                "bazi_career",
+                "bazi_overview",
                 {
                     "birth_year": 1990,
                     "birth_month": 5,
@@ -299,7 +299,7 @@ def test_unknown_birth_hour_is_rejected_instead_of_fabricated(hour_input) -> Non
         async with Client(cached_mcp_app()) as client:
             result = await call_calculation(
                 client,
-                "bazi_career",
+                "bazi_overview",
                 {
                     "birth_year": 1990,
                     "birth_month": 5,
@@ -310,6 +310,7 @@ def test_unknown_birth_hour_is_rejected_instead_of_fabricated(hour_input) -> Non
                 raise_on_error=False,
             )
             assert result.is_error
-            assert "career_analysis" not in (result.structured_content or {})
+            assert result.structured_content["error_code"] == "validation_error"
+            assert "four_pillars" not in (result.structured_content or {})
 
     asyncio.run(call())

@@ -24,8 +24,8 @@ from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 
-def career_spec() -> ToolSpec:
-    return next(spec for spec in all_catalog() if spec.name == "bazi_career")
+def bazi_overview_spec() -> ToolSpec:
+    return next(spec for spec in all_catalog() if spec.name == "bazi_overview")
 
 
 def test_civil_point_distinguishes_omitted_null_and_complete_facts() -> None:
@@ -69,7 +69,7 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
             spec.required_output_fields
         )
     by_key = {spec.name: spec for spec in all_catalog()}
-    for key in ("bazi_career", "astrology_chart", "ziwei_birth_chart"):
+    for key in ("bazi_overview", "astrology_chart", "ziwei_birth_chart"):
         spec = by_key[key]
         assert describe_spec(spec)["full_result_required_fields"] == list(
             spec.required_output_fields
@@ -80,8 +80,8 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
     "payload",
     [
         {},
-        {"analysis_type": "bazi_career"},
-        {"career_analysis": None},
+        {"day_master": {"stem": "甲"}},
+        {"four_pillars": None, "day_master": None},
         {"error": None},
         {"error": "private missing error envelope"},
         {"error": "private malformed error", "error_code": "", "retryable": False},
@@ -91,7 +91,7 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
 def test_missing_or_null_business_output_is_correlated_internal_error(
     payload: ServiceResult,
 ) -> None:
-    spec = career_spec()
+    spec = bazi_overview_spec()
     broken = replace(spec, bind=lambda _: (lambda: payload, (), {}))
     request = spec.request_model.model_validate(example_input(spec))
     with pytest.raises(execution.OutputContractError):
@@ -107,7 +107,7 @@ def test_missing_or_null_business_output_is_correlated_internal_error(
 
 
 def test_error_result_does_not_require_success_business_roots() -> None:
-    spec = career_spec()
+    spec = bazi_overview_spec()
     failure = {
         "error": "synthetic dependency failure",
         "error_code": "dependency_missing",
@@ -124,7 +124,7 @@ def test_error_result_does_not_require_success_business_roots() -> None:
 def test_missing_root_and_legal_projection_across_rest_mcp_cli(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    spec = career_spec()
+    spec = bazi_overview_spec()
     inputs = example_input(spec)
     monkeypatch.setattr(
         api,
@@ -137,25 +137,25 @@ def test_missing_root_and_legal_projection_across_rest_mcp_cli(
         async with Client(mcp_app) as connection:
             return await call_calculation(
                 connection,
-                "bazi_career",
+                "bazi_overview",
                 {**inputs, **arguments},
                 raise_on_error=False,
             )
 
-    argv = ["bazi_career"]
+    argv = ["bazi_overview"]
     for name, value in inputs.items():
         argv += ["--" + name.replace("_", "-"), str(value)]
 
     # The real service still executes and validates before projection. Omitting
-    # its primary business root from the wire output remains legitimate.
-    projected = {"fields": ["analysis_type"]}
+    # a primary business root from the wire output remains legitimate.
+    projected = {"fields": ["day_master"]}
     http = client.post(spec.rest_path, json=inputs, params=projected)
     native = asyncio.run(protocol(projected))
     assert http.status_code == 200 and not native.is_error
-    assert "career_analysis" not in http.json()
-    assert "career_analysis" not in native.structured_content
-    assert cli.run(argv + ["--fields", "analysis_type"]) == 0
-    assert "career_analysis" not in json.loads(capsys.readouterr().out)
+    assert "four_pillars" not in http.json()
+    assert "four_pillars" not in native.structured_content
+    assert cli.run(argv + ["--fields", "day_master"]) == 0
+    assert "four_pillars" not in json.loads(capsys.readouterr().out)
 
     original = execution.invoke_validated_service
 
@@ -182,7 +182,7 @@ def test_missing_root_and_legal_projection_across_rest_mcp_cli(
 def test_execution_skips_heavy_self_validation_by_default_and_runs_when_strict(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    spec = career_spec()
+    spec = bazi_overview_spec()
     request = spec.request_model.model_validate(example_input(spec))
     validator_calls = 0
 
@@ -211,7 +211,7 @@ def test_execution_skips_heavy_self_validation_by_default_and_runs_when_strict(
     monkeypatch.delenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", raising=False)
     execution.invoke_validated_service(monitored, request)
     assert called_models == 0 and validator_calls == 0
-    for bad_payload in ({}, {"career_analysis": None}, {"career_analysis": {}}):
+    for bad_payload in ({}, {"four_pillars": None}, {"four_pillars": {}}):
         broken = replace(monitored, bind=lambda _, b=bad_payload: (lambda: b, (), {}))
         with pytest.raises(execution.OutputContractError):
             execution.invoke_validated_service(broken, request)

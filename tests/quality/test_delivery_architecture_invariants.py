@@ -48,7 +48,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 91
+    assert len(all_catalog()) == 82
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
@@ -315,13 +315,15 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
 
 
 def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> None:
+    as_of = "2026-10-12T12:00:00+08:00"
     batch = fatebridge.batch(
         calls=[
             {"id": "ov", "tool": "bazi_overview", "subject": "p1"},
-            {"id": "car", "tool": "bazi_career", "subject": "p1"},
-            {"id": "wlt", "tool": "bazi_wealth", "subject": "p1"},
+            {"id": "chart", "tool": "bazi_birth_chart", "subject": "p1"},
+            {"id": "tm", "tool": "bazi_timing", "subject": "p1"},
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
+        as_of=as_of,
     )
     assert batch["failed"] == 0
     assert "shared" in batch and batch["shared"]
@@ -336,11 +338,13 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
         assert "as_of" not in meta
 
     # Verify lossless resolution against standalone call
-    standalone_car = fatebridge.run("bazi_career", dict(_BIRTH_SAMPLE))
-    resolved_car = _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
-    for key, val in standalone_car.items():
+    standalone_chart = fatebridge.run(
+        "bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of
+    )
+    resolved_chart = _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
+    for key, val in standalone_chart.items():
         if key != "run_metadata":
-            assert resolved_car[key] == val
+            assert resolved_chart[key] == val
 
 
 def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:

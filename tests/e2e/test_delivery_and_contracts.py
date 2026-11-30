@@ -1,4 +1,4 @@
-"""Opaque-box E2E tests for 91-tool delivery, isomorphism, <=10 KiB budget & scope limits."""
+"""Opaque-box E2E tests for 82-tool delivery, isomorphism, <=10 KiB budget & scope limits."""
 
 from __future__ import annotations
 
@@ -112,12 +112,12 @@ def _assert_default_vs_full_invariants(
 
 
 # ---------------------------------------------------------------------------
-# 91-Tool & 6-Mode Isomorphism, `omitted_fields`, Hygiene & <=10 KiB Budget
+# 82-Tool & 6-Mode Isomorphism, `omitted_fields`, Hygiene & <=10 KiB Budget
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("tool_name", ALL_TOOL_NAMES)
-def test_all_91_tools_default_vs_full_budget_and_hygiene(
+def test_all_82_tools_default_vs_full_budget_and_hygiene(
     tool_name: str,
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,

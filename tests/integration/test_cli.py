@@ -20,7 +20,7 @@ def test_missing_required_flag_emits_json_on_stdout(
     # A missing required flag is an argparse-level error. It must still land on
     # stdout as valid JSON (not an empty stdout + usage text on stderr), so an
     # agent that parses stdout gets actionable feedback instead of a PARSE-ERR.
-    code = run(["bazi_wealth", "--birth-year", "1990"])  # missing month/day/hour
+    code = run(["bazi_overview", "--birth-year", "1990"])  # missing month/day
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 2
@@ -33,10 +33,10 @@ def test_result_is_error_uses_shared_envelope() -> None:
     assert result_is_error({"ok": 1}) is False
 
 
-def test_cli_runs_bazi_dimension(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_runs_bazi_overview(capsys: pytest.CaptureFixture[str]) -> None:
     code = run(
         [
-            "bazi_romance",
+            "bazi_overview",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -47,15 +47,13 @@ def test_cli_runs_bazi_dimension(capsys: pytest.CaptureFixture[str]) -> None:
             "10",
             "--gender",
             "male",
-            "--dayun-pillar",
-            "壬戌",
         ]
     )
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
-    assert payload["analysis_type"] == "bazi_romance"
-    assert "topic_facts" in payload
+    assert "four_pillars" in payload
+    assert "day_master" in payload
     assert isinstance(payload.get("run_metadata"), dict)
 
 
@@ -64,7 +62,7 @@ def test_cli_fields_projection_trims_payload(
 ) -> None:
     code = run(
         [
-            "bazi_romance",
+            "bazi_overview",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -75,18 +73,16 @@ def test_cli_fields_projection_trims_payload(
             "10",
             "--gender",
             "male",
-            "--dayun-pillar",
-            "壬戌",
             "--fields",
-            "analysis_type",
+            "four_pillars",
         ]
     )
     out = capsys.readouterr().out
     payload = json.loads(out)
     assert code == 0
-    assert set(payload) <= {"analysis_type", "run_metadata"}
-    assert payload["analysis_type"] == "bazi_romance"
-    assert "topic_facts" not in payload
+    assert set(payload) <= {"four_pillars", "run_metadata"}
+    assert "four_pillars" in payload
+    assert "day_master" not in payload
 
 
 def test_cli_fields_dotted_subpath_prunes_block(
@@ -130,17 +126,17 @@ def test_cli_runs_knowledge_read(capsys: pytest.CaptureFixture[str]) -> None:
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    code = run(["discover", "bazi_wealth"])
+    code = run(["discover", "bazi_overview"])
     out = capsys.readouterr().out
     info = json.loads(out)
     assert code == 0
     assert "tools" not in info
-    assert info["tool"] == "bazi_wealth"
+    assert info["tool"] == "bazi_overview"
     assert info["surfaces"]["cli"] is True
-    assert info["surfaces"]["rest"] == "/api/bazi/wealth"
+    assert info["surfaces"]["rest"] == "/api/bazi/overview"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
     assert "birth_year" in info["input_schema"]["required"]
-    assert info["cli_example"].startswith("fatebridge bazi_wealth")
+    assert info["cli_example"].startswith("fatebridge bazi_overview")
     assert "--birth-year" in info["cli_example"]
 
 
@@ -238,7 +234,7 @@ def test_cli_validation_error_returns_nonzero(
     # Invalid month (passes argparse int parse, fails pydantic le=12) -> exit 1.
     code = run(
         [
-            "bazi_wealth",
+            "bazi_overview",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -265,7 +261,7 @@ def test_cli_invalid_input_renders_clean_error_shape(
     # use (status_code 400, validation_error) instead of a raw exception string.
     code = run(
         [
-            "bazi_wealth",
+            "bazi_overview",
             "--birth-year",
             "1990",
             "--birth-month",
@@ -849,7 +845,7 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
     )
     commands: list[list[str]] = [
         ["discover"],
-        ["discover", "bazi_wealth"],
+        ["discover", "bazi_overview"],
         ["discover", "batch"],
         ["doctor", "--family", "bazi"],
         ["batch", "--schema"],

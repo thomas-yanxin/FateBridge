@@ -50,9 +50,9 @@ def _resolve_shared_input_props(
     return {**schema, "properties": resolved_props}
 
 
-def test_brief_never_hides_optional_params_or_omit_views_across_all_91_tools() -> None:
+def test_brief_never_hides_optional_params_or_omit_views_across_all_82_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 91
+    assert len(all_catalog()) == 82
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -268,14 +268,14 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     assert mcp_bad_trad.structured_content["issues"][0]["code"] == "unknown_tradition"
 
 
-def test_all_91_tools_declare_valid_input_modes_tier_keywords_and_model_consistency() -> (
+def test_all_82_tools_declare_valid_input_modes_tier_keywords_and_model_consistency() -> (
     None
 ):
     """Every tool declares non-empty valid input_modes/keywords/tier consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     valid_tiers = set(get_args(ToolTier))
     catalog = all_catalog()
-    assert len(catalog) == 91
+    assert len(catalog) == 82
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"

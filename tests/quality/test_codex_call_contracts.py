@@ -42,7 +42,7 @@ def test_contract_publication_ignores_object_order_but_preserves_constraints(
 
     reordered = reverse_objects(published_contracts)
     assert builder.render_files(reordered) == baseline
-    birth_record = next(item for item in reordered if item["tool"] == "bazi_career")
+    birth_record = next(item for item in reordered if item["tool"] == "bazi_timing")
     birth_record["input"]["properties"]["birth_hour"]["maximum"] = 22
     assert builder.render_files(reordered) != baseline
 
@@ -82,7 +82,9 @@ async def test_contract_generation_repairs_drift_and_removes_retired_json(
 def test_published_contract_keeps_required_time_and_solar_flag_constraints(
     published_contracts,
 ) -> None:
-    record = next(item for item in published_contracts if item["tool"] == "bazi_career")
+    record = next(
+        item for item in published_contracts if item["tool"] == "ziwei_birth_chart"
+    )
     spec = next(s for s in all_catalog() if s.name == record["tool"])
     params = example_input(spec)
     validate(params, record["input"])

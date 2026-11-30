@@ -225,51 +225,6 @@ REST_POST_CASES = {
     },
     "/api/bazi/birth-chart": _birth_payload,
     "/api/bazi/overview": _birth_payload,
-    "/api/bazi/marriage": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/career": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/wealth": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/health": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/children": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/education": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/personality": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/relatives": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
-    "/api/bazi/romance": lambda: {
-        **_birth_payload(),
-        "dayun_pillar": "壬戌",
-        "liunian_pillar": "丁卯",
-    },
     "/api/bazi/compatibility": _compatibility_payload,
     "/api/bazi/timing": lambda: {
         **_birth_payload(),
@@ -534,42 +489,6 @@ MCP_CASES = {
     ),
     "bazi_overview": ("bazi_overview", _birth_payload),
     "bazi_birth_chart": ("bazi_birth_chart", _birth_payload),
-    "bazi_marriage": (
-        "bazi_marriage",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_career": (
-        "bazi_career",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_wealth": (
-        "bazi_wealth",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_health": (
-        "bazi_health",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_children": (
-        "bazi_children",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_education": (
-        "bazi_education",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_personality": (
-        "bazi_personality",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_relatives": (
-        "bazi_relatives",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
-    "bazi_romance": (
-        "bazi_romance",
-        lambda: {**_birth_payload(), "dayun_pillar": "壬戌", "liunian_pillar": "丁卯"},
-    ),
     "bazi_compatibility": ("bazi_compatibility", _compatibility_payload),
     "bazi_timing": (
         "bazi_timing",

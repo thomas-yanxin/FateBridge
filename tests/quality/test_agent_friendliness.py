@@ -261,7 +261,7 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 91
+    assert len(all_catalog()) == 82
     assert len({spec.family for spec in all_catalog()}) == 12
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
@@ -458,7 +458,7 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
                 "fengshui_annual_stars",
             },
         ),
-        ("career timing", {"western_timing", "ziwei_timing", "bazi_career"}),
+        ("career timing", {"western_timing", "ziwei_timing"}),
     ],
 )
 def test_natural_query_recall_and_non_big3_representation(

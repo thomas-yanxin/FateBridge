@@ -146,7 +146,7 @@ def test_output_models_recursive_keys_are_snake_case() -> None:
 
 
 def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() -> None:
-    """All 91 tools emit snake_case keys (plus documented entity/code maps), zero CJK keys, and truthful post-prune summary."""
+    """All 82 tools emit snake_case keys (plus documented entity/code maps), zero CJK keys, and truthful post-prune summary."""
     snake_violations: dict[str, list[str]] = {}
     cjk_violations: dict[str, list[str]] = {}
     summary_violations: list[str] = []

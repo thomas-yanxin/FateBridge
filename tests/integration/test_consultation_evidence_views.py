@@ -190,36 +190,47 @@ async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    "dimension,ten_god,visible_in,hidden_in,dayun_palace_hits",
-    [
-        ("marriage", "正财", [], ["day(辰)"], 0),
-        ("romance", "正财", [], ["day(辰)"], 0),
-        ("education", "正印", [], ["year(午)"], 3),
-        ("personality", "比肩", ["year"], ["month(巳)", "hour(巳)"], 0),
-        ("relatives", "正印", [], ["year(午)"], 3),
-        ("children", "正官", [], ["year(午)"], 3),
-    ],
-)
-async def test_bazi_topic_starter_preserves_structure_and_its_own_timing(
-    dimension: str, ten_god: str, visible_in, hidden_in, dayun_palace_hits: int
-) -> None:
+async def test_bazi_starter_and_evidence_views_preserve_structure_and_timing() -> None:
     async with Client(create_mcp_app()) as client:
-        payload = await original_payload(
-            client, await call_view(client, "bazi_" + dimension)
+        overview = await original_payload(
+            client, await call_view(client, "bazi_overview")
         )
-    assert payload["timing_context"]["analysis_date"] == "2026-10-20"
-    facts = payload["topic_facts"]
-    assert facts["natal_stars"][0] == {
-        "ten_god": ten_god,
-        "visible_in": visible_in,
-        "hidden_in": hidden_in,
-    }
-    assert [(layer["layer"], layer["pillar"]) for layer in facts["timing_layers"]] == [
-        ("dayun", "甲申"),
-        ("liunian", "丙午"),
-    ]
-    assert len(facts["timing_layers"][0]["palace_hits"]) == dayun_palace_hits
+        timing_starter = await original_payload(
+            client, await call_view(client, "bazi_timing")
+        )
+        timing_spec = spec_for("bazi_timing")
+        timing_layers = await original_payload(
+            client,
+            await call_calculation(
+                client,
+                timing_spec.name,
+                {
+                    **example_input(timing_spec),
+                    "as_of": "2026-10-20T12:00:00+08:00",
+                    "include": ["layer_details"],
+                },
+            ),
+        )
+    assert overview["day_master"]["stem"] == "庚"
+    assert overview["day_master"]["element"] == "metal"
+    assert set(overview["ten_gods"]) == {"year", "month", "day", "hour"}
+    assert overview["structure_profile"]["dominant_structure"]["key"] == "qi_sha"
+
+    assert timing_starter["analysis_context"]["analysis_datetime"].startswith(
+        "2026-10-12"
+    )
+    assert timing_starter["dayun"]["current_dayun"] == "甲申"
+    assert timing_starter["liunian"]["pillar"] == "丙午"
+    assert timing_starter["liuyue"]["pillar"]
+    assert timing_starter["liuri"]["pillar"]
+    assert timing_starter["liushi"]["pillar"]
+
+    assert timing_layers["dayun"]["hidden_stems"]
+    assert timing_layers["dayun"]["natal_relations"]
+    assert timing_layers["dayun"]["shensha"]
+    omitted_views = timing_layers["run_metadata"].get("omitted_views") or []
+    assert "layer_details" not in omitted_views
+    assert "interactions" in omitted_views
 
 
 @pytest.mark.asyncio

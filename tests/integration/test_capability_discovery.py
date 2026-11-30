@@ -412,13 +412,16 @@ def test_exact_tool_fast_path_and_filter_interaction_across_surfaces(
 
     # 4. Multi-tool fast-path also respects --tier/--input-mode filters.
     with pytest.raises(ParameterError) as multi_err:
-        fatebridge.discover(tools=["bazi_overview", "bazi_career"], tier="specialized")
+        fatebridge.discover(
+            tools=["bazi_overview", "bazi_birth_chart"], tier="specialized"
+        )
     assert multi_err.value.status_code == 404
     assert multi_err.value.issues[0]["code"] == "unknown_tool"
 
     capsys.readouterr()
     assert (
-        run(["discover", "bazi_overview", "bazi_career", "--tier", "specialized"]) == 2
+        run(["discover", "bazi_overview", "bazi_birth_chart", "--tier", "specialized"])
+        == 2
     )
     cli_multi_err = json.loads(capsys.readouterr().out)
     assert cli_multi_err["status_code"] == 404
