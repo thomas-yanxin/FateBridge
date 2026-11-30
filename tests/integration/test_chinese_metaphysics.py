@@ -188,7 +188,9 @@ def test_calculate_liureng_gods_distinguishes_liuhe_style() -> None:
     first = result["liuren"]["four_lessons"][0]
     assert "relations" not in first
     lesson_1_row = next(
-        row for row in result["liuren"]["branch_relations"]["rows"] if row["id"] == "lesson.1"
+        row
+        for row in result["liuren"]["branch_relations"]["rows"]
+        if row["id"] == "lesson.1"
     )
     assert lesson_1_row["facts"].get("liuhe") is True
     assert first["style_hint"] == "六合"

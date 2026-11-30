@@ -197,9 +197,7 @@ def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]
 def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
     tokens = list(
         dict.fromkeys(
-            tok
-            for part in _QUERY_SPLIT_RE.split(q.strip())
-            if (tok := part.casefold())
+            tok for part in _QUERY_SPLIT_RE.split(q.strip()) if (tok := part.casefold())
         )
     )
     if not tokens:

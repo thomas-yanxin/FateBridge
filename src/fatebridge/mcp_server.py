@@ -149,11 +149,11 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     )
     def discover_tools(
         family: str | None = None,
-        intent: Annotated[str | None, Field(description=_INTENT_HINT)] = None,
-        tradition: Annotated[str | None, Field(description=_TRADITION_HINT)] = None,
-        input_mode: Annotated[str | None, Field(description=_INPUT_MODE_HINT)] = None,
-        tier: Annotated[str | None, Field(description=_TIER_HINT)] = None,
-        q: Annotated[str | None, Field(description="多词搜索")] = None,
+        intent: str | None = Field(default=None, description=_INTENT_HINT),
+        tradition: str | None = Field(default=None, description=_TRADITION_HINT),
+        input_mode: str | None = Field(default=None, description=_INPUT_MODE_HINT),
+        tier: str | None = Field(default=None, description=_TIER_HINT),
+        q: str | None = Field(default=None, description="多词搜索"),
         tool: str | None = None,
         tools: str | list[str] | None = None,
         detail: DiscoveryDetail = "summary",
