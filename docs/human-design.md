@@ -1,6 +1,6 @@
 # 人类图计算参考
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md) · [调用合同](contracts/human_design.json) · [人类图解读参考](interpretation/xingpan/human-design.md)
+[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md) · [调用合同](contracts/human_design.json)
 
 `human_design` 计算出生（人格）与设计（太阳黄经倒推 88°）两个时刻的激活、门/线/Color/Tone/Base、Variable、九大中心、36 通道、类型、权威、定义、桥接方案与 Profile，并返回来源分歧与可用解释。REST 为 `POST /api/human-design/chart`，MCP 与 CLI 为 `human_design`。
 
@@ -31,4 +31,4 @@ uv run --extra dev fatebridge human_design \
 
 ## 结构与来源边界
 
-通道、类型与权威依赖同次联合见证，分离定义返回定义分群与最少桥接门集；384 线极性星体与有限公开线义条目保留原典名称与门分界差异。更多解读约定见[人类图解读参考](interpretation/xingpan/human-design.md)。
+通道、类型与权威依赖同次联合见证，分离定义返回定义分群与最少桥接门集；384 线极性星体与有限公开线义条目保留原典名称与门分界差异。

@@ -20,17 +20,17 @@
   <a href="https://www.modelscope.cn/mcp/servers/thomas/FateBridge"><img src="https://img.shields.io/badge/ModelScope-MCP%20Server-624AFF.svg" alt="ModelScope MCP Server"></a>
 </p>
 
-FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API 和 CLI** 返回结构化结果、时间口径与运行回执。对话模型和界面由接入应用提供；[方法参考](docs/interpretation/README.md)说明结果读取、来源与适用范围。计算服务无需 LLM API Key。
+FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通过 **MCP、REST API 和 CLI** 返回结构化结果、时间口径与运行回执。对话模型和界面由接入应用提供，计算服务无需 LLM API Key。
 
 ## 支持的能力
 
 | 领域 | 当前计算范围 | 参考与详情 |
 | --- | --- | --- |
-| 八字与关系 | 四柱、九项专题（`topic_facts`）、双人干支与十神关系、大运至流时 | [算法覆盖](docs/algorithm-coverage.md) · [方法参考](docs/interpretation/README.md) |
+| 八字与关系 | 四柱、九项专题（`topic_facts`）、双人干支与十神关系、大运至流时 | [算法覆盖](docs/algorithm-coverage.md) |
 | 中国术数与易占 | 紫微、奇门、大六壬（720课）、金口诀、太乙、梅花、六爻、河洛与参评 | [紫微斗数](docs/ziwei.md) · [算法覆盖](docs/algorithm-coverage.md) |
 | 占星 | 西占本命/关系/推运（主限/黄道释放/多重回归）/卜卦；印占、果老、宿曜与七曜 | [宿曜](docs/sukuyo.md) · [占星骰](docs/astrodice.md) · [算法覆盖](docs/algorithm-coverage.md) |
 | 人类图 | 太阳 88° 双时刻、门线、通道、类型与权威 | [人类图参考](docs/human-design.md) |
-| 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/fengshui.md) · [现场咨询指南](docs/interpretation/fengshui/consultation.md) |
+| 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/fengshui.md) |
 | 心理测量 | IPIP 50 题大五人格因子标记量表（Goldberg 1992 公有领域） | [覆盖矩阵](docs/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
 当前源码提供 **91 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **91 项业务能力**，覆盖 **12 个 family**。目录共有 91 条记录，CLI 可执行 91 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/algorithm-coverage.md)。
@@ -59,7 +59,7 @@ uv sync --extra dev
 uv run --extra dev fatebridge doctor
 ```
 
-本文对应当前开发分支。已发布包查阅[对应标签](https://github.com/thomas-yanxin/FateBridge/tags)的文档，未发布变化见 [CHANGELOG](CHANGELOG.md#unreleased)。Python wheel 包含计算代码和规则数据，方法范围与结果读取见[方法参考](docs/interpretation/README.md)。
+本文对应当前开发分支。已发布包查阅[对应标签](https://github.com/thomas-yanxin/FateBridge/tags)的文档，未发布变化见 [CHANGELOG](CHANGELOG.md#unreleased)。Python wheel 包含计算代码和规则数据。
 
 ### 完成第一次计算
 
@@ -142,6 +142,6 @@ uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrit
 
 ## 文档与许可
 
-[文档中心](docs/README.md)按任务索引安装、接入、专题和开发资料；[故障排除](docs/troubleshooting.md)按现象定位问题。平台入口：[ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge)。咨询硬边界见[安全边界](docs/interpretation/shared/safety-boundaries.md)。
+[文档中心](docs/README.md)按任务索引安装、接入、专题和开发资料；[故障排除](docs/troubleshooting.md)按现象定位问题。平台入口：[ModelScope MCP Server](https://www.modelscope.cn/mcp/servers/thomas/FateBridge)。
 
 项目代码采用 [Apache-2.0](LICENSE)。第三方组件和资料见 [NOTICE](NOTICE)；依赖、下载的星历与原典资料按各自声明核对许可。

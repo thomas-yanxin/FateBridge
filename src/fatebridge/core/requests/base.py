@@ -17,7 +17,6 @@ from pydantic import (
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
-from fatebridge.core.consultation_policy import POLICY_ID, restricted_intent_path
 from fatebridge.core.time_window import TimeWindowMixin as TimeWindowMixin
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.utils.house_systems import (
@@ -90,19 +89,6 @@ class FateBridgeBaseRequest(BaseModel):
     """Build request schemas on first use and reject undeclared fields."""
 
     model_config = ConfigDict(defer_build=True, extra="forbid")
-
-    @model_validator(mode="before")
-    @classmethod
-    def _validate_consultation_scope(cls, data: object) -> object:
-        if isinstance(data, dict):
-            path = restricted_intent_path(data)
-            if path:
-                raise PydanticCustomError(
-                    "consultation_restricted",
-                    "此请求超出允许的咨询范围",
-                    {"policy": POLICY_ID, "path": path},
-                )
-        return data
 
     @model_validator(mode="after")
     def _validate_calendar_dates(self) -> "FateBridgeBaseRequest":

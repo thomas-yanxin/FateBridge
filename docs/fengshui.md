@@ -1,6 +1,6 @@
 # 家居风水计算参考
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [可运行示例](examples/README.md) · [现场咨询指南](interpretation/fengshui/consultation.md) · [基础规则与来源](interpretation/fengshui/rule-sources.md) · [玄空参考](interpretation/fengshui/xuankong.md)
+[文档中心](README.md) · [API 参考](api-reference.md) · [可运行示例](examples/README.md)
 
 FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆盖后天方位与地磁换算、命卦、八宅与阳宅三要、金锁玉关砂水、年/月/日/时紫白、中州派玄空宅盘以及多层合参评估。引擎只产出结构化计算事实与条件匹配状态。
 

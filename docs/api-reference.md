@@ -11,7 +11,6 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 | 要查什么 | 章节 |
 | --- | --- |
 | 接口命名、错误包络、发现与输出控制 | [公共约定](#2-公共约定) |
-| 咨询禁区与范围校验 | [咨询范围与禁区校验](#咨询范围与禁区校验) |
 | 输入字段与默认值 | [共享请求族](#3-共享请求族) |
 | REST 路由与风水入口 | [REST 端点家族](#4-rest-端点家族) |
 | 可复制 HTTP 调用 | [REST 调用示例](#5-rest-调用示例) |
@@ -36,7 +35,6 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 | `validation_error` | 400 / 422 · `1` | 字段缺失、取值非法、未知字段、无效日期（如 `birth_date`、`invalid_clock_origin_datetime`）或无效 `fields` 路径（`unknown_projection_path`） |
 | `unknown_tool` | 404 · `1` / `2` | 工具名不存在，在 `issues[].constraints.suggestions` 返回相近候选 |
 | `authentication_required` | 401 · — | 缺少或携带无效 API Key |
-| `consultation_restricted` | 422 · `1` | 命中禁区（生死、灾祸、临床诊断或医疗择时），`retryable=false` |
 | `dependency_missing` / `ephemeris_calculation_failed` | 503 · `1` | 缺少运行时依赖或 Swiss Ephemeris 计算失败 |
 | `ephemeris_source_inconsistent` | 503 · `1` | 星历/时区/参考数据文件或配置在运行时不一致，`retryable=false` |
 | `numerology_source_inconsistent` | 503 · `1` | 河洛参评原典对照数据内部一致性校验失败，`retryable=false` |
@@ -505,7 +503,3 @@ uv run --extra dev python -m fatebridge.mcp_server
 ## 8. 调试建议
 
 投影报错（`unknown_projection_path`）、星历精度降级或 `dependency_missing` 的完整排查步骤见[故障排除](troubleshooting.md)，或通过 `discover_tools(tool=..., detail="full", include_output_schema=True)` 查看完整输出结构。
-
-## 咨询范围与禁区校验
-
-生死寿命、灾祸断言、临床诊断治疗与医疗择时不提供。卜卦 `category` 不接受 `death`、`health`、`pregnancy`，择时 `topic_id` 不接受 `surgery`；明确命中禁区的请求在计算前返回非重试错误 `consultation_restricted`。健康专项仅提供盘内传统文化分类，普通星盘亦已排除死亡点。详见[硬边界](interpretation/shared/safety-boundaries.md)。

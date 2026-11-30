@@ -1,16 +1,15 @@
 # 核心概念与结果阅读
 
-FateBridge 把确定性计算、传统依据说明与自然语言对话拆开处理。本文说明三层分工、三端同源调用载体、时间口径，以及如何按分级与覆盖状态正确解读结果。首次安装请先看[快速入门](getting-started.md)，完整接入与字段规范见[开发者 / Agent 接入指南](agent-guide.md)和 [API 参考](api-reference.md)。
+FateBridge 把确定性计算与自然语言对话拆开处理。本文说明职责分工、三端同源调用载体、时间口径，以及如何按分级与覆盖状态正确读取结果。首次安装请先看[快速入门](getting-started.md)，完整接入与字段规范见[开发者 / Agent 接入指南](agent-guide.md)和 [API 参考](api-reference.md)。
 
-## 计算、解读与对话的分工
+## 计算与对话的分工
 
 | 组成 | 负责什么 | 使用方式 |
 | --- | --- | --- |
 | FateBridge 计算引擎 | 按输入执行排盘、历法和规则计算，返回结构化结果与运行回执 | 本地运行，通过 MCP、REST 或 CLI 调用 |
-| 方法参考 | 说明结果读取口径、经典/现代来源与适用范围 | `docs/interpretation/` 按需查阅 |
 | 接入应用、Agent 客户端与模型 | 提供交互界面与对话，理解问题、调用工具并组织表达 | 由使用者或应用开发者选择和配置 |
 
-计算服务本身无需 LLM API Key；对话能力取决于接入客户端所选模型。结果解读边界与参考总览见[方法参考](interpretation/README.md)。
+计算服务本身无需 LLM API Key；对话能力取决于接入客户端所选模型。
 
 ## 工具与三端载体
 
@@ -37,7 +36,7 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 - `analysis_*` 或查询时刻（如 `query_at`、`date`/`time`）指定本次分析目标，字段名以具体工具 Schema 为准。
 - `as_of` 冻结未显式指定的当前时钟以便复现；它不能替代出生时刻，也不能覆盖工具要求显式给出的目标钟时。
 
-出生时区取决于地点与历史日期；中式命理与西占本命盘对真太阳时的默认策略不同，需以实际工具合同和返回的 `time_adjustment` 为准。传统周期边界（节气年/月、生日年、返照周期等）的比较口径见[共享时间选择](interpretation/shared/timing-selection.md)。
+出生时区取决于地点与历史日期；中式命理与西占本命盘对真太阳时的默认策略不同，需以实际工具合同和返回的 `time_adjustment` 为准。
 
 ## 一次结果包含什么
 
@@ -68,4 +67,4 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 
 ## 计算事实与解释
 
-读取与转述结果时应保持三层分离：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历精度需核对实际 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`（详见[星历数据](ephemeris.md)），咨询禁区见[硬边界](interpretation/shared/safety-boundaries.md)。
+读取与转述结果时应保持分层清晰：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历精度需核对实际 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`（详见[星历数据](ephemeris.md)）。

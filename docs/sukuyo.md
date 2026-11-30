@@ -1,6 +1,6 @@
 # 宿曜与宿占参考
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md) · [结果解读参考](interpretation/shared/sukuyo-evidence.md)
+[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md)
 
 `suzhan`（宿占）与 `sukuyo_compatibility`（宿曜双人相性）保留实际所选宿主历法、配宿档案与原典条文，完整输入契约见[宿占合同](contracts/suzhan.json)与[宿曜相性合同](contracts/sukuyo_compatibility.json)。历日宿名、天文角距与行为条文各有适用条件，不能互换身份。
 

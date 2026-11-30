@@ -1,6 +1,6 @@
 # 紫微斗数参考
 
-[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md) · [结果解读参考](interpretation/shared/ziwei-topic-evidence.md)
+[文档中心](README.md) · [API 参考](api-reference.md) · [算法覆盖](algorithm-coverage.md)
 
 紫微斗数公开入口为 `ziwei_birth_chart`、`ziwei_timing` 与 `ziwei_rules`，完整输入与字段视图见[按需调用合同](contracts/README.md)（[ziwei_birth_chart](contracts/ziwei_birth_chart.json) · [ziwei_timing](contracts/ziwei_timing.json) · [ziwei_rules](contracts/ziwei_rules.json)）。
 

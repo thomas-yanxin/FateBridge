@@ -2,7 +2,7 @@
 
 [文档中心](README.md) · [核心概念](concepts.md) · [API 参考](api-reference.md)
 
-本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 91 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)，结果解读指引见[方法参考](interpretation/README.md)。
+本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 91 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
 
 状态分类：
 
@@ -181,7 +181,7 @@
 
 ### 2.11 `fengshui` —— 家居风水（Implemented）
 
-详情见[家居风水参考](fengshui.md)与[现场咨询指南](interpretation/fengshui/consultation.md)。
+详情见[家居风水参考](fengshui.md)。
 
 | 工具 | 范围 | 状态 |
 | --- | --- | --- |

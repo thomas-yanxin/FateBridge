@@ -19,7 +19,7 @@ uv run --extra dev fatebridge doctor
 
 ## 项目结构概览
 
-源码位于 `src/fatebridge/`：领域声明放在 `services/catalog/` 并由 `services/tool_catalog.py` 装配；REST、MCP 与 CLI 经 `application/` 调用 `services/`，再进入 `core/` 与 `analysis/`；规则与知识数据位于包内 `data/`；方法解读参考位于 `docs/interpretation/`。完整分层职责见[架构说明](architecture.md#分层职责)。
+源码位于 `src/fatebridge/`：领域声明放在 `services/catalog/` 并由 `services/tool_catalog.py` 装配；REST、MCP 与 CLI 经 `application/` 调用 `services/`，再进入 `core/` 与 `analysis/`；规则与知识数据位于包内 `data/`。完整分层职责见[架构说明](architecture.md#分层职责)。
 
 ## 本地运行
 
@@ -80,7 +80,7 @@ uv run --extra dev mypy src/fatebridge/ scripts/
 
 ### 文档写作
 
-- **Diátaxis 分工**：[文档中心](README.md)按四象限组织——教程（[快速入门](getting-started.md)）完成首次运行，操作指南（[接入指南](agent-guide.md)、部署与排错）提供端到端任务步骤，技术参考（[API 参考](api-reference.md)、[算法覆盖矩阵](algorithm-coverage.md)、各领域参考与 `docs/contracts/`）维护准确契约，原理与解读（[核心概念](concepts.md)及 `docs/interpretation/`）说明边界与出处。
+- **Diátaxis 分工**：[文档中心](README.md)按四象限组织——教程（[快速入门](getting-started.md)）完成首次运行，操作指南（[接入指南](agent-guide.md)、部署与排错）提供端到端任务步骤，技术参考（[API 参考](api-reference.md)、[算法覆盖矩阵](algorithm-coverage.md)、各领域参考与 `docs/contracts/`）维护准确契约，原理与架构（[核心概念](concepts.md)与[架构说明](architecture.md)）说明设计边界与数据流。
 - **单一信源**：同一协议约定、参数表或规则只在一个主文档中维护，其余文档通过 Markdown 链接引用，避免重复拷贝产生漂移；`docs/contracts/` 由脚本自动生成，严禁手改。
 - **可运行示例与格式**：散文段落保持单行不折行；并列字段用表格，顺序操作用列表；示例 JSON（`examples/`、`docs/examples/`）须能通过对应 `request_model.model_validate`，文档中的 CLI/REST 示例须与当前公开参数及 `fields` 路径一致。删除文件或标题前须全局搜索引用，确保零断链。
 
@@ -91,13 +91,13 @@ uv run --extra dev mypy src/fatebridge/ scripts/
 ```bash
 uv run --extra dev python scripts/check_docs.py
 uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py \
-  tests/quality/test_doc_tool_counts.py tests/quality/test_interpretation_examples.py \
+  tests/quality/test_doc_tool_counts.py \
   tests/quality/test_codex_call_contracts.py
 uv run --extra dev python scripts/build_codex_call_contracts.py --check
 git diff --check
 ```
 
-`scripts/check_docs.py` 校验根目录文档、`docs/` 以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。`test_interpretation_examples.py` 提取并实际执行 `docs/interpretation/` 中的 CLI 示例。当工具参数或 `evidence_views` 变化时，先运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 更新 `docs/contracts/`，再以 `--check` 复核。
+`scripts/check_docs.py` 校验根目录文档、`docs/` 以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。当工具参数或 `evidence_views` 变化时，先运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 更新 `docs/contracts/`，再以 `--check` 复核。
 
 ## 仓库维护与打包发布
 

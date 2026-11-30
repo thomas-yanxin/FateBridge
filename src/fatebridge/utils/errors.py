@@ -353,13 +353,11 @@ def validation_issues_result(
     root_model: type[BaseModel] | None = None,
 ) -> dict[str, Any]:
     # note (Pydantic): Keep typed native source faults carried in ctx.error.
-    if not any(item["type"] == "consultation_restricted" for item in entries):
-        for item in entries:
-            cause = (item.get("ctx") or {}).get("error")
-            if isinstance(cause, EphemerisSourceError):
-                return cause.as_result()
+    for item in entries:
+        cause = (item.get("ctx") or {}).get("error")
+        if isinstance(cause, EphemerisSourceError):
+            return cause.as_result()
     issues: list[dict[str, object]] = []
-    is_restricted = False
     message = "请求参数无效"
     for item in entries:
         loc = item["loc"]
@@ -430,10 +428,7 @@ def validation_issues_result(
         issue_message = item["msg"]
         if extra_hint:
             issue_message = f"{issue_message}（{extra_hint}）"
-        if code == "consultation_restricted":
-            is_restricted = True
-            constraints = {"policy": context["policy"]}
-        elif code == "json_invalid":
+        if code == "json_invalid":
             path = "request"
             if loc:
                 constraints["position"] = loc[0]
@@ -457,10 +452,8 @@ def validation_issues_result(
             issue["constraints"] = constraints
         issues.append(issue)
     return {
-        "error": "此请求超出允许的咨询范围" if is_restricted else message,
-        "error_code": (
-            "consultation_restricted" if is_restricted else VALIDATION_ERROR_CODE
-        ),
+        "error": message,
+        "error_code": VALIDATION_ERROR_CODE,
         "status_code": 422,
         "retryable": False,
         "issues": issues,

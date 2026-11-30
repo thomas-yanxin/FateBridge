@@ -10,7 +10,7 @@
 | 2. 调用 | 选择通道并准备出生资料、控制项与业务参数 | [调用：三端控制面与按通道接入](#2-调用三端控制面与按通道接入) · [按通道接入](#按通道接入) |
 | 3. 读取 | 使用 `include` 增量展开与严格 `fields` 路径投影 | [输出控制与结果读取](#输出控制与结果读取) |
 | 4. 恢复 | 按 `error_code`、`issues[]` 与 `run_metadata` 修正或复现 | [错误恢复与复现](#错误恢复与复现) |
-| 领域接入 | 遵循咨询流程或集成 8 个家居风水工具 | [Agent 接入闭环](#agent-接入闭环) · [家居风水接入](#家居风水接入) |
+| 领域接入 | 遵循调用闭环或集成 8 个家居风水工具 | [Agent 接入闭环](#agent-接入闭环) · [家居风水接入](#家居风水接入) |
 
 ## 1. 发现：自助发现，不硬编码工具列表
 
@@ -234,7 +234,6 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `validation_error` | 400 / 422 · CLI `1` | `false` | 字段缺失、格式/取值非法、未知参数或无效 `fields` 路径；按 `issues[].path` 与 `constraints`（`available`、`expected` 等）修正输入 |
 | `unknown_tool` | 404 · CLI `1` / `2` | `false` | 工具名不存在或未公开；读取 `issues[].constraints.suggestions` 修正工具名 |
 | `authentication_required` | 401 · — | `false` | REST 启用了 `FATEBRIDGE_API_KEYS` 但请求头缺少或携带无效 API Key |
-| `consultation_restricted` | 422 · CLI `1` | `false` | 命中禁区（生死寿命、灾祸断言、临床诊断治疗、医疗择时）；停止对应计算并遵守[硬边界](interpretation/shared/safety-boundaries.md) |
 | `dependency_missing` | 503 · CLI `1` | `false` | 缺少必需运行时依赖（如 `swisseph`），需检查部署环境 |
 | `ephemeris_calculation_failed` | 503 · CLI `1` | `false` | 原生星历计算失败，检查星历环境与输入范围 |
 | `ephemeris_source_inconsistent` | 503 · CLI `1` | `false` | 星历/时区/参考数据文件或配置在运行时发生不一致，先核查数据文件完整性 |
@@ -251,14 +250,14 @@ MCP 失败返回原生 `isError=true`（使用 FastMCP Python Client 读取 `str
 
 ## Agent 接入闭环
 
-1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，结合 `tradition_profiles`、二维 `by_intent` 索引或 `input_mode`/`intent`/`tradition`/`tier`/`family`/多词排序 `q` 检索，按用户输入形态与计算目标选型（不默认落入少数传统），并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。咨询规范见[方法参考](interpretation/README.md)、[时间选择](interpretation/shared/timing-selection.md)与[硬边界](interpretation/shared/safety-boundaries.md)。
+1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，结合 `tradition_profiles`、二维 `by_intent` 索引或 `input_mode`/`intent`/`tradition`/`tier`/`family`/多词排序 `q` 检索，按用户输入形态与计算目标选型（不默认落入少数传统），并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。
 2. **调用**：仅收集所选方法必需的资料，未知生时禁止猜测或套用默认/示例。默认返回核心层（被省略的视图与路径记入 `run_metadata.omitted_views` / `omitted_fields`），需按需展开证据传入 `include`（视图名或点号路径），需严格只取子字段传入 `fields`，需无损全量结构与依据传入 `include=["*"]`。
 3. **读取**：按需读取业务字段与 `status`、`coverage`、`run_metadata` 等结构化结果（`partial` 仅表示对应层缺少部分输入）。
 4. **恢复**：遇到 `isError=true`、HTTP 4xx/5xx 或 CLI 非零退出码时，依 `error_code`、`issues[].path` 与 `constraints` 精确修正；仅 `retryable=true` 才按原参数重试。
 
 ## 家居风水接入
 
-8 个 `fengshui_*` 工具共用统一响应结构，CLI 对嵌套请求优先使用 `--request-file`。主入口 `fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘；同时计算住宅或年/月/日/时紫白时返回九宫 `palace_overlay`，传入 `placements`（或 `analyze_layout=true`）时生成 `layout_analysis`；`coverage` 明确声明已算层与缺失项（`partial` 仅限制对应层，不会合并成单一吉凶分数）。完整工具速查、坐标系与请求示例见[家居风水参考](fengshui.md)及[现场咨询指南](interpretation/fengshui/consultation.md)。
+8 个 `fengshui_*` 工具共用统一响应结构，CLI 对嵌套请求优先使用 `--request-file`。主入口 `fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘；同时计算住宅或年/月/日/时紫白时返回九宫 `palace_overlay`，传入 `placements`（或 `analyze_layout=true`）时生成 `layout_analysis`；`coverage` 明确声明已算层与缺失项（`partial` 仅限制对应层，不会合并成单一吉凶分数）。完整工具速查、坐标系与请求示例见[家居风水参考](fengshui.md)。
 
 ## 相关文档
 

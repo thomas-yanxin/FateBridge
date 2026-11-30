@@ -25,7 +25,6 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from fatebridge.core.consultation_policy import POLICY_ID, restricted_intent_path
 from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
@@ -223,22 +222,9 @@ class _NumericGuard:
 
 
 class FengshuiInput(BaseModel):
-    """Attach strict numeric/calendar guards and consultation policy to Feng Shui inputs."""
+    """Attach strict numeric/calendar guards to Feng Shui inputs."""
 
     model_config = ConfigDict(defer_build=True, extra="forbid")
-
-    @model_validator(mode="before")
-    @classmethod
-    def _validate_consultation_scope(cls, data: object) -> object:
-        if isinstance(data, dict):
-            path = restricted_intent_path(data)
-            if path:
-                raise PydanticCustomError(
-                    "consultation_restricted",
-                    "此请求超出允许的咨询范围",
-                    {"policy": POLICY_ID, "path": path},
-                )
-        return data
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:

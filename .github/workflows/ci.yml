@@ -21,7 +21,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      checks: ${{ steps.paths.outputs.code == 'true' || steps.paths.outputs.reference == 'true' }}
+      checks: ${{ steps.paths.outputs.code == 'true' }}
     steps:
       - name: Checkout push history for path filtering
         if: github.event_name != 'pull_request'
@@ -37,8 +37,6 @@ jobs:
               - '**'
               - '!README*.md'
               - '!docs/**/*.md'
-            reference:
-              - 'docs/interpretation/**'
 
   documentation:
     runs-on: ubuntu-24.04
