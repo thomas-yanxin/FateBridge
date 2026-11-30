@@ -1,15 +1,22 @@
+from datetime import datetime
 import json
 from typing import Any
 
 import pytest
 
+import fatebridge.services.bazi as bazi_service
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.services.bazi import calculate_bazi_birth
+from fatebridge.services.bazi import _resolve_analysis_date, calculate_bazi_birth
+from fatebridge.services.timing import (
+    calculate_comprehensive_timing,
+    calculate_dayun_analysis,
+)
 from fatebridge.services.tool_catalog import all_catalog
-from fatebridge.utils.birth_input import create_person_info
+from fatebridge.utils.birth_input import PersonInfo, create_person_info
 from tests.fixtures.transports import mcp_payload
+from tests.support.transports import SPECS, business
 
 
 def _assert_isomorphic_subset(subset: Any, superset: Any, path: str = "$") -> None:
@@ -340,3 +347,188 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     omitted_views = default_payload["run_metadata"]["omitted_views"]
     assert isinstance(omitted_views, list) and len(omitted_views) > 0
     assert all(name in spec.omit_views for name in omitted_views)
+
+
+def test_dayun_analysis_exposes_precise_start_age_and_direction() -> None:
+    """With the display ``start_age`` ceil-rounded to 8 for a chart whose real
+    起运 is ~7.25岁, consumers need ``start_age_precise`` to reconcile the
+    fractional ``dayun_age`` and show the correct 顺/逆行 direction."""
+    person = PersonInfo(
+        name="zhang",
+        gender="男",
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_timezone="Asia/Shanghai",
+        birth_longitude=121.47,
+        use_true_solar_time=True,
+    )
+    result = calculate_dayun_analysis(person, analysis_age=30)
+    info = result["dayun"]
+    assert info["start_age"] == 8
+    assert info["start_age_precise"] is not None
+    assert 7.0 <= info["start_age_precise"] < 8.0
+    assert abs(info["dayun_age"] + info["start_age_precise"] - 30) < 0.02
+    assert info["direction"] == "forward"
+
+
+def test_unknown_gender_limits_dayun_without_losing_natal_or_liunian() -> None:
+    person = create_person_info(1990, 5, 20, 10, "t", birth_place="北京")
+    birth_result = calculate_bazi_birth(person, analysis_year=2026)
+    assert "error" not in birth_result
+    assert birth_result["four_pillars"]
+    assert (
+        birth_result["timing_overview"]["dayun"]["status"]
+        == "unavailable_missing_gender"
+    )
+    assert birth_result["timing_overview"]["dayun"]["current_dayun"] is None
+    assert birth_result["timing_overview"]["liunian"]["pillar"] == "丙午"
+
+    timing_result = calculate_comprehensive_timing(
+        person,
+        analysis_year=2026,
+        analysis_month=6,
+        analysis_day=15,
+        analysis_hour=12,
+    )
+    assert "error" not in timing_result
+    assert timing_result["dayun"]["status"] == "unavailable_missing_gender"
+    assert timing_result["dayun"]["current_dayun"] is None
+    assert timing_result["liunian"]["pillar"] == "丙午"
+
+
+@pytest.mark.parametrize(
+    "gender, expected_dayun",
+    [
+        ("男", "乙酉"),
+        ("male", "乙酉"),
+        ("乾", "乙酉"),
+        ("female", "丁丑"),
+        ("坤", "丁丑"),
+    ],
+)
+def test_gender_aliases_select_dayun_direction(
+    gender: str, expected_dayun: str
+) -> None:
+    person = create_person_info(1990, 5, 20, 10, "t", gender, "北京")
+    birth_dayun = calculate_bazi_birth(person, analysis_year=2026)["timing_overview"][
+        "dayun"
+    ]
+    timing_dayun = calculate_comprehensive_timing(
+        person,
+        analysis_year=2026,
+        analysis_month=6,
+        analysis_day=15,
+        analysis_hour=12,
+    )["dayun"]
+    assert birth_dayun["current_dayun"] == expected_dayun
+    assert timing_dayun["current_dayun"] == expected_dayun
+
+
+def test_timing_auto_derives_correct_dayun_and_liunian() -> None:
+    person = create_person_info(1990, 6, 15, 10, "t", "男", "北京")
+    result = calculate_comprehensive_timing(
+        person,
+        analysis_year=2026,
+        analysis_month=6,
+        analysis_day=15,
+        analysis_hour=12,
+    )
+    assert result["liunian"]["pillar"] == "丙午"
+    assert result["dayun"]["current_dayun"] == "乙酉"
+    assert abs(result["dayun"]["dayun_age"] - 28.56) < 0.5
+
+
+@pytest.mark.parametrize(
+    "year, month, expected_day", [(2030, 6, 30), (2025, 2, 28), (2024, 2, 29)]
+)
+def test_resolve_analysis_date_clamps_partial_day(
+    monkeypatch: pytest.MonkeyPatch, year: int, month: int, expected_day: int
+) -> None:
+    monkeypatch.setattr(
+        bazi_service, "current_local_datetime", lambda: datetime(year, month, 15)
+    )
+    assert _resolve_analysis_date(None, month, 31) == datetime(
+        year, month, expected_day
+    )
+
+
+@pytest.mark.parametrize("year, month", [(2030, 6), (2025, 2), (2024, 2)])
+def test_resolve_analysis_date_rejects_complete_invalid_date(
+    year: int, month: int
+) -> None:
+    with pytest.raises(ValueError, match="day is out of range"):
+        _resolve_analysis_date(year, month, 31)
+
+
+@pytest.mark.parametrize(
+    "case_input,expected_strength,expected_structure,expected_status",
+    [
+        (
+            dict(
+                birth_year=1992,
+                birth_month=8,
+                birth_day=15,
+                birth_hour=14,
+                birth_minute=30,
+                birth_timezone="Asia/Shanghai",
+                birth_longitude=116.4074,
+                birth_place="北京",
+                gender="男",
+                name="虚构D1",
+                use_true_solar_time=True,
+            ),
+            "strong",
+            "正官格",
+            "broken",
+        ),
+        pytest.param(
+            dict(
+                birth_year=1965,
+                birth_month=12,
+                birth_day=17,
+                birth_hour=16,
+                name="reviewer16",
+                gender="女",
+                birth_timezone="Asia/Shanghai",
+                use_true_solar_time=False,
+            ),
+            "strong",
+            "偏印格",
+            "broken_with_rescue",
+            id="1965-winter-rootless-wood",
+        ),
+    ],
+)
+def test_bazi_overview_retains_structure_formation_and_ten_gods_across_transports(
+    case_input: dict[str, Any],
+    expected_strength: str,
+    expected_structure: str,
+    expected_status: str,
+    surface_calls,
+) -> None:
+    spec = SPECS["bazi_overview"]
+    fields = ["day_master", "structure_profile", "ten_gods"]
+    params = dict(fields=fields)
+    http, protocol, code, output = surface_calls(
+        spec,
+        case_input,
+        params={**params, "as_of": "2026-10-12T02:00:00Z"},
+        options={**params, "as_of": "2026-10-12T02:00:00Z"},
+        flags=["--fields", *fields],
+        cli_first=False,
+    )
+    assert http.status_code == 200 and not protocol.is_error and code == 0
+    assert (
+        business(http.json())
+        == business(protocol.structured_content)
+        == business(output)
+    )
+    assert output["day_master"]["strength"] == expected_strength
+    dominant = output["structure_profile"]["dominant_structure"]
+    assert dominant["label"] == expected_structure
+    assert dominant["formation_status"] == expected_status
+    assert {"formation_status", "obstructions", "rescues", "reason"} <= dominant.keys()
+    assert set(output["ten_gods"]) == {"year", "month", "day", "hour"}

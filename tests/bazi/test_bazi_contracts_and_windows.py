@@ -24,15 +24,6 @@ _CHINESE_RE = re.compile(r"[\u4e00-\u9fff]")
 BAZI_AND_CALENDAR_TOOLS = [
     "bazi_overview",
     "bazi_birth_chart",
-    "bazi_marriage",
-    "bazi_career",
-    "bazi_wealth",
-    "bazi_health",
-    "bazi_education",
-    "bazi_children",
-    "bazi_personality",
-    "bazi_relatives",
-    "bazi_romance",
     "bazi_compatibility",
     "compare_bazi_sources",
     "bazi_timing",
@@ -49,15 +40,6 @@ BAZI_AND_CALENDAR_TOOLS = [
 NATAL_TOOLS = [
     "bazi_overview",
     "bazi_birth_chart",
-    "bazi_marriage",
-    "bazi_career",
-    "bazi_wealth",
-    "bazi_health",
-    "bazi_education",
-    "bazi_children",
-    "bazi_personality",
-    "bazi_relatives",
-    "bazi_romance",
 ]
 
 TIMING_PILLAR_TOOLS = [
@@ -114,7 +96,7 @@ def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation
 
 
 @pytest.mark.parametrize("tool_name", NATAL_TOOLS)
-def test_eleven_bazi_natal_tools_share_unified_root_envelope(tool_name: str) -> None:
+def test_bazi_natal_tools_share_unified_root_envelope(tool_name: str) -> None:
     spec = SPECS[tool_name]
     payload = example_input(spec) or {}
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
@@ -160,19 +142,6 @@ def test_eleven_bazi_natal_tools_share_unified_root_envelope(tool_name: str) -> 
     }
     assert full_out["person_info"]["gender"] in {"male", "female", "unknown"}
     assert full_out["day_master"]["strength"] in {"strong", "balanced", "weak"}
-
-    if tool_name not in {"bazi_overview", "bazi_birth_chart"}:
-        topic = tool_name.removeprefix("bazi_")
-        assert full_out["topic_facts"]["topic"] == topic
-        assert set(full_out["topic_facts"]) <= {
-            "topic",
-            "natal_stars",
-            "markers",
-            "palace_relations",
-            "natal_groups",
-            "timing_layers",
-        }
-        assert "timing_context" in full_out
 
 
 @pytest.mark.parametrize("tool_name", TIMING_PILLAR_TOOLS)

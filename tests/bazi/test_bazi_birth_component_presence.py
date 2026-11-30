@@ -36,9 +36,7 @@ def test_mcp_preserves_omitted_minute_on_every_actual_bazi_and_timing_entry(
     assert "minute" not in receipt["supplied_components"]
 
 
-@pytest.mark.parametrize(
-    "key", ["bazi_overview", "bazi_birth_chart", "bazi_career", "bazi_timing"]
-)
+@pytest.mark.parametrize("key", ["bazi_overview", "bazi_birth_chart", "bazi_timing"])
 @pytest.mark.parametrize(
     "components,expected",
     [
@@ -84,7 +82,7 @@ def test_component_presence_agrees_on_actual_rest_mcp_and_cli(
 
 
 @pytest.mark.parametrize(
-    "key", ["bazi_overview", "bazi_birth_chart", "bazi_career", "bazi_luck_cycles"]
+    "key", ["bazi_overview", "bazi_birth_chart", "bazi_luck_cycles"]
 )
 def test_missing_minute_is_not_filled_before_second_validation(
     key: str, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]

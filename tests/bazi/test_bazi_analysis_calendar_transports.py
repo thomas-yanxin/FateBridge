@@ -4,7 +4,11 @@ from datetime import datetime
 
 import pytest
 
+from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.services.bazi import calculate_bazi_birth
+from fatebridge.utils.birth_input import create_person_info
 from tests.support.transports import SPECS, business
 
 STAMP = "2025-02-04T04:37:49.123456Z"
@@ -123,3 +127,70 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
     assert [
         p["stem"] + p["branch"] for p in http.json()["four_pillars"].values()
     ] == expected_pillars
+
+
+def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transports(
+    surface_calls,
+) -> None:
+    spec = SPECS["bazi_birth_chart"]
+    request = dict(
+        birth_year=1992,
+        birth_month=8,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_timezone="America/New_York",
+        birth_longitude=-74.0,
+        birth_place="New York",
+        gender="男",
+        name="虚构D1",
+        use_true_solar_time=True,
+    )
+    fields = ["analysis_date", "analysis_calendar_context.solar_datetime"]
+    params = dict(fields=fields)
+    http, protocol, code, output = surface_calls(
+        spec,
+        request,
+        params={**params, "as_of": "2026-10-12T02:00:00Z"},
+        options={**params, "as_of": "2026-10-12T02:00:00Z"},
+        flags=["--fields", *fields],
+        cli_first=False,
+    )
+    assert http.status_code == 200 and not protocol.is_error and code == 0
+    assert (
+        business(http.json())
+        == business(protocol.structured_content)
+        == business(output)
+    )
+    assert output["analysis_date"] == "2026-10-11"
+    assert (
+        output["analysis_calendar_context"]["solar_datetime"] == "2026-10-11 00:00:00"
+    )
+
+
+def test_lichun_boundary_day_keeps_midnight_and_noon_transitions_liunian() -> None:
+    person = create_person_info(
+        1992,
+        8,
+        15,
+        14,
+        "虚构D1",
+        "男",
+        "北京",
+        birth_minute=30,
+        birth_timezone="Asia/Shanghai",
+        birth_longitude=116.4074,
+    )
+    birth = calculate_bazi_birth(
+        person, analysis_year=2027, analysis_month=2, analysis_day=4
+    )
+    assert birth["analysis_date"] == "2027-02-04"
+    assert birth["analysis_calendar_context"]["solar_datetime"] == "2027-02-04 00:00:00"
+    assert birth["analysis_calendar_context"]["next_solar_term"]["name"] == "立春"
+    assert birth["timing_overview"]["liunian"]["pillar"] == "丙午"
+    noon = TimingAnalysis.calculate_liunian(
+        2027,
+        moment=localize_datetime(datetime(2027, 2, 4, 12), "Asia/Shanghai"),
+        timezone_name="Asia/Shanghai",
+    )
+    assert noon["stem"] + noon["branch"] == "丁未"

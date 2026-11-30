@@ -35,7 +35,7 @@ rest = _shared_rest
 
 
 @pytest.mark.parametrize(
-    "name", ["bazi_overview", "bazi_birth_chart", "bazi_career", "bazi_luck_cycles"]
+    "name", ["bazi_overview", "bazi_birth_chart", "bazi_luck_cycles"]
 )
 def test_original_input_replay_and_identity_agree_across_actual_surfaces(
     name: str, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]

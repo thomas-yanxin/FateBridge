@@ -11,7 +11,6 @@ from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.utils.civil_time import ZonedCalendar
 from fatebridge.utils.errors import EphemerisSourceError
-from tests.fixtures.bazi_year_cases import TOPICS
 from tests.support.transports import SPECS, inputs
 from tests.support.transports import rest as _shared_rest
 
@@ -46,8 +45,9 @@ rest = _shared_rest
 
 @pytest.mark.parametrize(
     "key",
-    ["bazi_birth_chart" if topic == "birth" else "bazi_" + topic for topic in TOPICS]
-    + [
+    [
+        "bazi_overview",
+        "bazi_birth_chart",
         "bazi_timing",
         "bazi_luck_cycles",
         "bazi_yearly_timing",

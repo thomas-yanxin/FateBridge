@@ -7,16 +7,15 @@ import pytest
 from pydantic import ValidationError
 
 from fatebridge.utils.birth_input import PersonInfo
-from tests.fixtures.bazi_year_cases import TOPICS
 from tests.support.transports import SPECS, call_cli, native
 from tests.support.transports import rest as _shared_rest
 
 rest = _shared_rest
 
 
-@pytest.mark.parametrize("topic", TOPICS)
-def test_all_ten_year_schemas_match_internal_person_limits(topic) -> None:
-    spec = SPECS["bazi_birth_chart" if topic == "birth" else "bazi_" + topic]
+@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
+def test_bazi_year_schemas_match_internal_person_limits(tool_name: str) -> None:
+    spec = SPECS[tool_name]
     internal = PersonInfo.model_json_schema()["properties"]["birth_year"]
     public = spec.request_model.model_json_schema()["properties"]["birth_year"]
     assert (public["minimum"], public["maximum"]) == (1900, 2100)
@@ -85,12 +84,16 @@ def test_boundary_years_retain_bazi_and_explicit_lunar_sources(
     }
 
 
-@pytest.mark.parametrize("topic", TOPICS)
+@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
 @pytest.mark.parametrize("year", [1899, 2101])
 def test_invalid_year_is_rejected_before_computation_on_three_surfaces(
-    topic, year: int, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tool_name: str,
+    year: int,
+    rest,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    spec = SPECS["bazi_birth_chart" if topic == "birth" else "bazi_" + topic]
+    spec = SPECS[tool_name]
     args = {
         "birth_year": year,
         "birth_month": 6,

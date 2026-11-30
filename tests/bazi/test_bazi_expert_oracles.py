@@ -414,9 +414,9 @@ def test_compact_payload_bloat_and_warm_latency_budgets() -> None:
         "birth_place": "上海",
         "use_true_solar_time": True,
     }
-    topic_inputs = {**base_birth, "analysis_year": 2026}
     timing_inputs = {
-        **topic_inputs,
+        **base_birth,
+        "analysis_year": 2026,
         "analysis_month": 5,
         "analysis_day": 15,
         "analysis_hour": 14,
@@ -425,15 +425,6 @@ def test_compact_payload_bloat_and_warm_latency_budgets() -> None:
     bazi_tools = [
         ("bazi_overview", base_birth),
         ("bazi_birth_chart", base_birth),
-        ("bazi_career", topic_inputs),
-        ("bazi_wealth", topic_inputs),
-        ("bazi_marriage", topic_inputs),
-        ("bazi_romance", topic_inputs),
-        ("bazi_health", topic_inputs),
-        ("bazi_children", topic_inputs),
-        ("bazi_education", topic_inputs),
-        ("bazi_personality", topic_inputs),
-        ("bazi_relatives", topic_inputs),
     ]
 
     def _invoke(spec, raw_inputs: dict[str, object]) -> dict[str, object]:

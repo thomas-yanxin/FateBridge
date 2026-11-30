@@ -14,7 +14,6 @@ from fatebridge.core import ephemeris_runtime as runtime
 from fatebridge.core.bazi import calendar, timing
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
-from tests.fixtures.bazi_year_cases import TOPICS
 from tests.support.transports import SPECS, business, call_cli, inputs, native
 from tests.support.transports import rest as _shared_rest
 
@@ -157,11 +156,15 @@ def test_real_file_to_bundled_source_switch_keeps_matching_pillars_and_windows(
 rest = _shared_rest
 
 
-@pytest.mark.parametrize("topic", TOPICS)
-def test_all_ten_calendar_views_publish_actual_bundled_model_on_three_surfaces(
-    topic, preserve_provider, rest, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("tool_name", ["bazi_overview", "bazi_birth_chart"])
+def test_bazi_calendar_views_publish_actual_bundled_model_on_three_surfaces(
+    tool_name: str,
+    preserve_provider,
+    rest,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    spec = SPECS["bazi_birth_chart" if topic == "birth" else "bazi_" + topic]
+    spec = SPECS[tool_name]
     payload = {**inputs(spec), "use_true_solar_time": False}
     fields = suggested_fields(spec, view="calendar_basis")
     with TemporaryDirectory(prefix="bazi-bundled-view-") as empty:

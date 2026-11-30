@@ -76,15 +76,6 @@ def test_seconds_and_component_receipt_on_every_actual_surface(
                 assert spec.family == "bazi" and spec.name not in {
                     "bazi_birth_chart",
                     "bazi_overview",
-                    "bazi_marriage",
-                    "bazi_career",
-                    "bazi_wealth",
-                    "bazi_health",
-                    "bazi_education",
-                    "bazi_children",
-                    "bazi_personality",
-                    "bazi_relatives",
-                    "bazi_romance",
                 }
         else:
             pass

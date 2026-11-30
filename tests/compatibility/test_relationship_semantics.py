@@ -1,4 +1,4 @@
-"""Relationship selection and natal evidence through the public transports."""
+"""Relationship selection and compatibility semantics through the public transports."""
 
 import asyncio
 import json
@@ -18,11 +18,7 @@ from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
-SPECS = {
-    spec.name: spec
-    for spec in all_catalog()
-    if spec.name in {"bazi_compatibility", "bazi_career"}
-}
+SPECS = {spec.name: spec for spec in all_catalog() if spec.name == "bazi_compatibility"}
 
 
 async def mcp_call(tool: str, inputs: dict[str, JsonValue]) -> CallToolResult:
@@ -125,28 +121,3 @@ def test_relationship_facts_match_across_transports(
         "cross_shensha",
     ):
         assert bodies[0][key] == bodies[1][key] == bodies[2][key]
-
-
-def test_career_semantics_match_rest_mcp_cli(
-    rest: TestClient, capsys: pytest.CaptureFixture[str]
-) -> None:
-    tool = "bazi_career"
-    inputs = {
-        **example_input(SPECS[tool]),
-        "dayun_pillar": "甲申",
-        "liunian_pillar": "丙午",
-    }
-    response = rest.post(SPECS[tool].rest_path, json=inputs, params={"include": ["*"]})
-    protocol = asyncio.run(mcp_call(tool, {**inputs, "include": ["*"]}))
-    code, cli = cli_call(tool, inputs, capsys, extra_flags=["--include", "*"])
-    assert response.status_code == 200 and not protocol.is_error and code == 0
-    career = [
-        {k: v for k, v in body.items() if k != "run_metadata"}
-        for body in (response.json(), protocol.structured_content, cli)
-    ]
-    assert career[0] == career[1] == career[2]
-    assert career[0]["timing_context"]["dayun_pillar"] == "甲申"
-    assert career[0]["timing_context"]["liunian_pillar"] == "丙午"
-    assert any(
-        star["ten_god"] == "正官" for star in career[0]["topic_facts"]["natal_stars"]
-    )
