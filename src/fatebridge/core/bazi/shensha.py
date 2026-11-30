@@ -903,6 +903,8 @@ def timing_shensha(
         stars.append({"name": "yangren", "anchor": "day_stem"})
     if layer_branch == WEN_CHANG_TARGETS[day_stem]:
         stars.append({"name": "wenchang", "anchor": "day_stem"})
+    if layer_branch == GUO_YIN_TARGETS[day_stem]:
+        stars.append({"name": "guoyin_noble", "anchor": "day_stem"})
 
     for anchor_label, anchor_branch in (
         ("year_branch", year_branch),
@@ -914,11 +916,17 @@ def timing_shensha(
             stars.append({"name": "peach_blossom", "anchor": anchor_label})
         if layer_branch == _find_group_target(anchor_branch, HUA_GAI_TARGETS):
             stars.append({"name": "hua_gai", "anchor": anchor_label})
+        if layer_branch == _find_group_target(anchor_branch, JIANG_XING_TARGETS):
+            stars.append({"name": "jiangxing", "anchor": anchor_label})
 
     if layer_branch == HONG_LUAN_TARGETS[year_branch]:
         stars.append({"name": "hongluan", "anchor": "year_branch"})
     if layer_branch == TIAN_XI_TARGETS[year_branch]:
         stars.append({"name": "tianxi", "anchor": "year_branch"})
+    if layer_branch == GU_CHEN_TARGETS[year_branch]:
+        stars.append({"name": "guchen", "anchor": "year_branch"})
+    if layer_branch == GUA_SU_TARGETS[year_branch]:
+        stars.append({"name": "guasu", "anchor": "year_branch"})
 
     day_kw = set(kongwang_for_ganzhi(f"{day_stem}{day_branch}"))
     year_kw = set(kongwang_for_ganzhi(f"{year_stem}{year_branch}"))

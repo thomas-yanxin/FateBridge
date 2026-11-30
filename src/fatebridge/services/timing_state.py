@@ -144,6 +144,7 @@ def format_dayun_section(
         }
         if not compact:
             section["start_age_unrounded"] = age_info.get("start_age_unrounded")
+            section["hidden_stems"] = dayun_info["hidden_stems"]
             section["natal_relations"] = dayun_info["natal_relations"]
             section["shensha"] = dayun_info["shensha"]
     elif dayun_analysis.get("status") == "before_dayun":

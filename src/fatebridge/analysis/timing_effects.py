@@ -121,6 +121,13 @@ def analyze_element_strength_changes(
     }
 
 
+def _hidden_stems_with_ten_gods(day_stem: str, branch: str) -> list[dict[str, str]]:
+    return [
+        {"stem": stem, "ten_god": get_shishen(day_stem, stem)}
+        for stem in BRANCH_HIDDEN_STEMS[branch]
+    ]
+
+
 class TimingEffectsAnalysis:
     """时运影响分析类"""
 
@@ -209,6 +216,9 @@ class TimingEffectsAnalysis:
             )
             day_stem = birth_pillars["day"][0]
             xiaoyun["stem_ten_god"] = get_shishen(day_stem, xiaoyun["stem"])
+            xiaoyun["hidden_stems"] = _hidden_stems_with_ten_gods(
+                day_stem, xiaoyun["branch"]
+            )
             xiaoyun["natal_relations"] = collect_target_branch_relations(
                 xiaoyun["branch"],
                 birth_pillars,
@@ -274,6 +284,9 @@ class TimingEffectsAnalysis:
             "dayun_info": {
                 **current_dayun,
                 "stem_ten_god": get_shishen(day_stem, current_dayun["stem"]),
+                "hidden_stems": _hidden_stems_with_ten_gods(
+                    day_stem, current_dayun["branch"]
+                ),
                 "natal_relations": collect_target_branch_relations(
                     current_dayun["branch"],
                     birth_pillars,
@@ -322,10 +335,9 @@ class TimingEffectsAnalysis:
         liunian_info = TimingAnalysis.calculate_liunian(target_year, **liunian_kwargs)
         day_stem = birth_pillars["day"][0]
         liunian_info["stem_ten_god"] = get_shishen(day_stem, liunian_info["stem"])
-        liunian_info["hidden_stems"] = [
-            {"stem": h, "ten_god": get_shishen(day_stem, h)}
-            for h in BRANCH_HIDDEN_STEMS[liunian_info["branch"]]
-        ]
+        liunian_info["hidden_stems"] = _hidden_stems_with_ten_gods(
+            day_stem, liunian_info["branch"]
+        )
         liunian_info["natal_relations"] = collect_target_branch_relations(
             liunian_info["branch"],
             birth_pillars,
