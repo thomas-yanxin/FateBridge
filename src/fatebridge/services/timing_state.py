@@ -11,16 +11,11 @@ from fatebridge.analysis.timing_effects import (
     TimingEffectsAnalysis,
     TimingElementEffects,
 )
-from fatebridge.core.almanac import (
-    get_solar_terms_for_year,
-    localize_datetime,
-)
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
 from fatebridge.core.time_window import resolve_local_window_bounds
 from fatebridge.services.birth_context import BirthComputationContext
 from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
-from fatebridge.utils.data import SEXAGENARY_INDEX
 from fatebridge.utils.formatting import format_birth_datetime_display
 
 __all__ = [
@@ -28,7 +23,6 @@ __all__ = [
     "build_bazi_person_info",
     "build_current_timing_state",
     "calculate_analysis_age",
-    "derive_current_dayun_liunian_context",
     "enrich_jieqi_timeline",
     "format_dayun_section",
     "resolve_local_window_bounds",
@@ -175,84 +169,6 @@ def format_dayun_section(
     if include_timing_context and "timing_context" in dayun_analysis:
         section["timing_context"] = dayun_analysis["timing_context"]
     return section
-
-
-def derive_current_dayun_liunian_context(
-    birth_context: BirthComputationContext,
-    analysis_date: datetime,
-) -> tuple[tuple[str, str] | None, tuple[str, str] | None, dict[str, Any]]:
-    """Shared current Dayun/Xiaoyun & Liunian pillar derivation for BaZi dimension tools."""
-    normalized = birth_context.normalized_birth_time
-    timezone_name = normalized.timezone
-    dayun_result = TimingEffectsAnalysis.analyze_dayun_effects(
-        birth_context.birth_pillars,
-        normalized.input_datetime,
-        birth_context.person.gender,
-        calculate_analysis_age(normalized.input_datetime, analysis_date),
-        timezone_name=timezone_name,
-        original_element_counts=birth_context.original_element_counts,
-        analysis_moment=analysis_date,
-        allow_missing_gender=True,
-    )
-    dayun_info = dayun_result.get("dayun_info", {})
-    dayun_pillar_str = dayun_info.get("pillar")
-    liunian_pillar_str = TimingAnalysis.calculate_liunian(
-        analysis_date.year, moment=analysis_date, timezone_name=timezone_name
-    )["pillar"]
-    anchor = localize_datetime(analysis_date, timezone_name)
-    year_boundaries = [
-        term
-        for term in get_solar_terms_for_year(anchor.year, timezone_name)
-        if term.name == "立春"
-        and term.has_defined_local_clock
-        and term.moment.date() == anchor.date()
-    ]
-    context: dict[str, Any] = {
-        "analysis_date": analysis_date.strftime("%Y-%m-%d"),
-        "analysis_datetime": anchor.isoformat(),
-        "timezone": timezone_name,
-        "input_granularity": "date",
-        "anchor_policy": "local_midnight",
-        "year_boundary_policy": "lichun_exact_moment",
-        "boundary_status": (
-            "year_boundary_day" if year_boundaries else "not_year_boundary_day"
-        ),
-        "boundaries_on_date": [term.as_dict() for term in year_boundaries],
-        "dayun_pillar": dayun_pillar_str,
-        "liunian_pillar": liunian_pillar_str,
-        "dayun_age": (dayun_result.get("age_info") or {}).get("dayun_age"),
-        "dayun_selection_basis": (dayun_result.get("age_info") or {}).get(
-            "selection_basis"
-        ),
-        "dayun_start_at": dayun_info.get("start_at"),
-        "dayun_end_at": dayun_info.get("end_at"),
-        "source": "auto-derived",
-    }
-    if dayun_result.get("status") == "before_dayun":
-        context["dayun_status"] = "before_dayun"
-        context["child_limit"] = dayun_result["child_limit"]
-        context["xiaoyun_pillar"] = dayun_result["xiaoyun_info"]["pillar"]
-        context["xiaoyun"] = dayun_result["xiaoyun_info"]
-    elif "status" in dayun_result:
-        context["dayun_status"] = (
-            "unavailable_gender_direction"
-            if dayun_result["status"] == "unavailable_missing_gender"
-            else dayun_result["status"]
-        )
-        context["message"] = dayun_result.get("message")
-
-    dayun_tuple = (
-        (dayun_pillar_str[0], dayun_pillar_str[1])
-        if isinstance(dayun_pillar_str, str) and dayun_pillar_str in SEXAGENARY_INDEX
-        else None
-    )
-    liunian_tuple = (
-        (liunian_pillar_str[0], liunian_pillar_str[1])
-        if isinstance(liunian_pillar_str, str)
-        and liunian_pillar_str in SEXAGENARY_INDEX
-        else None
-    )
-    return dayun_tuple, liunian_tuple, context
 
 
 def build_current_timing_state(
