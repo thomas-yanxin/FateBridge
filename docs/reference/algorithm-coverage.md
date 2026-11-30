@@ -2,7 +2,7 @@
 
 [文档中心](../README.md) · [核心概念](../agent/concepts.md) · [API 参考](api-reference.md)
 
-本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 91 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
+本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 82 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
 
 状态分类：
 
@@ -11,7 +11,7 @@
 - `Partial` / `Limited`：已实现明确子集，存在未覆盖或未裁定的规则范围。
 - `Excluded`：当前仓库不提供该能力。
 
-> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **91 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **91 项业务能力**，分为 **12 个 family**。目录共有 91 条记录，CLI 可执行 91 条。
+> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **82 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **82 项业务能力**，分为 **12 个 family**。目录共有 82 条记录，CLI 可执行 82 条。
 
 ## 怎样核对一次结果
 
@@ -22,11 +22,11 @@
 | 数值与时间精度 | `chart_profile.ephemeris_model`、`time_adjustment` 与 `engine_is_approximate` | 依赖库可导入不代表已加载外部 `.se1` 星历文件 |
 | 可追溯性 | 原输入、`run_metadata`、版本、来源与环境 | 重放需保留原输入、`as_of` 与环境设置 |
 
-## 1. 总览：12 个 family / 91 个工具
+## 1. 总览：12 个 family / 82 个工具
 
 | family | 工具数 | 主题 | 总体状态 |
 | --- | --- | --- | --- |
-| `bazi` | 12 | 八字命盘、九大专项、综合命理及原典四柱核对 | Implemented |
+| `bazi` | 3 | 八字命盘、综合命理及原典四柱核对 | Implemented |
 | `compatibility` | 2 | 双人配合（八字合婚 / 宿曜相性） | Implemented |
 | `timing` | 9 | 大运 / 流年 / 流月 / 流日 / 流时 / 节气 / 农历 | Implemented |
 | `divination` | 9 | 梅花、六爻、统摄法、参评数、河洛、宿占、占星骰 | Implemented |
@@ -45,22 +45,13 @@
 
 ### 2.1 `bazi` —— 八字与命理分析（Implemented）
 
-底层由 `fatebridge.core.bazi.calendar`、`strength`、`relations` 与 `fatebridge.services.bazi` 提供；九大专项维度默认按出生资料与分析日期内部推算大运和流年，也可用 `dayun_pillar` / `liunian_pillar` 覆盖。支持通过已知 `birth_second` 与 `birth_utc_offset` 传递精确秒数并消歧重复民用钟时。
+底层由 `fatebridge.core.bazi.calendar`、`strength`、`relations` 与 `fatebridge.services.bazi` 提供。支持通过已知 `birth_second` 与 `birth_utc_offset` 传递精确秒数并消歧重复民用钟时。
 
 | 工具 | 说明 | 状态 |
 | --- | --- | --- |
 | `bazi_overview` | 综合命理分析（八字 + 喜用 + 格局） | Implemented |
 | `bazi_birth_chart` | 离线八字命盘（四柱、三元、十神、五行、神煞与大运流年概略） | Implemented |
 | `compare_bazi_sources` | 已明确的字面四柱与登记原典编释逐项核对，不反推生日 | Implemented |
-| `bazi_marriage` | 配偶星／宫与传统婚姻象意 | Implemented，限定规则 |
-| `bazi_career` | 官杀、印、食伤、财星透藏星位，格局成败救应、调候喜用、神煞标记（天乙贵人方位、禄神、驿马、将星、国印贵人、文昌）及运年触点（现代行业与职业方向映射由消费方 Agent 推导） | Implemented |
-| `bazi_wealth` | 正偏财、食伤、比劫星位，五行强弱、格局结构、喜用五行及运年触点（求财方式与风险解读由消费方 Agent 推导） | Implemented |
-| `bazi_health` | 盘内五行权重、寒暖分类与传统文化对应（不做医疗诊断） | Implemented |
-| `bazi_children` | 命主视角的子女星／宫传统对应 | Implemented |
-| `bazi_education` | 印星／食伤／官星、文昌与学业结构 | Implemented，限定规则 |
-| `bazi_personality` | 日主心性、五行与十神结构特征 | Implemented |
-| `bazi_relatives` | 父母、兄弟姐妹星与六亲宫位 | Implemented |
-| `bazi_romance` | 桃花咸池、红鸾天喜等传统关系象意 | Implemented，限定规则 |
 
 ### 2.2 `compatibility` —— 双人配合（Implemented）
 

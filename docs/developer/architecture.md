@@ -25,7 +25,7 @@ flowchart TD
     Batch --> BatchCache["core/batch_cache.py<br/>请求内共享缓存"]
     Execution --> Bind["application/bindings.py<br/>ToolSpec.bind 绑定已校验请求"]
     Bind --> Services["services/*<br/>领域编排与响应构造"]
-    Services --> Analysis["analysis/*<br/>专项与复合分析"]
+    Services --> Analysis["analysis/*<br/>时运与复合分析"]
     Services --> Core["core/*<br/>领域计算与输出契约"]
     Services --> Utils["utils/*<br/>输入归一化、时区、错误"]
     Utils --> Places["utils/place_catalog.py<br/>SqlitePlaceIndex → data/places/places.sqlite"]
@@ -37,7 +37,7 @@ flowchart TD
 
 `services/catalog/` 按领域声明 `ToolSpec`，`services/tool_catalog.py` 将其有序装配为唯一的中央目录 `CATALOG`；请求模型位于 `core/requests/`，响应根模型懒注册表位于 `core/response_models.py`（模型基类与领域契约位于 `core/contracts/`）。
 
-目录共有 91 条记录。OpenAPI 发布 91 个业务 REST 路由，FastAPI 另提供 `/api/tools`、`/api/batch`、`/health`、`/ready` 与 `/metrics`。MCP 通过三个入口提供 91 项业务能力。CLI 可执行 91 条目录命令，并提供 `list`、`discover`、`batch` 与 `doctor`。Python SDK 通过 `src/fatebridge/__init__.py` 懒加载导出 `discover`、`tools`、`run` 与 `batch` 四个同步入口。各端入口映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)。
+目录共有 82 条记录。OpenAPI 发布 82 个业务 REST 路由，FastAPI 另提供 `/api/tools`、`/api/batch`、`/health`、`/ready` 与 `/metrics`。MCP 通过三个入口提供 82 项业务能力。CLI 可执行 82 条目录命令，并提供 `list`、`discover`、`batch` 与 `doctor`。Python SDK 通过 `src/fatebridge/__init__.py` 懒加载导出 `discover`、`tools`、`run` 与 `batch` 四个同步入口。各端入口映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)。
 
 ## 分层职责
 

@@ -26,14 +26,14 @@ FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通�
 
 | 领域 | 当前计算范围 | 参考与详情 |
 | --- | --- | --- |
-| 八字与关系 | 四柱、九项专题（`topic_facts`）、双人干支与十神关系、大运至流时 | [算法覆盖](docs/reference/algorithm-coverage.md) |
+| 八字与关系 | 四柱、格局喜用、神煞、双人干支与十神关系、大运至流时 | [算法覆盖](docs/reference/algorithm-coverage.md) |
 | 中国术数与易占 | 紫微、奇门、大六壬（720课）、金口诀、太乙、梅花、六爻、河洛与参评 | [紫微斗数](docs/reference/domains/ziwei.md) · [算法覆盖](docs/reference/algorithm-coverage.md) |
 | 占星 | 西占本命/关系/推运（主限/黄道释放/多重回归）/卜卦；印占、果老、宿曜与七曜 | [宿曜](docs/reference/domains/sukuyo.md) · [占星骰](docs/reference/domains/astrodice.md) · [算法覆盖](docs/reference/algorithm-coverage.md) |
 | 人类图 | 太阳 88° 双时刻、门线、通道、类型与权威 | [人类图参考](docs/reference/domains/human-design.md) |
 | 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/reference/domains/fengshui.md) |
 | 心理测量 | IPIP 50 题大五人格因子标记量表（Goldberg 1992 公有领域） | [覆盖矩阵](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-当前源码提供 **91 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **91 项业务能力**，覆盖 **12 个 family**。目录共有 91 条记录，CLI 可执行 91 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/reference/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。
+当前源码提供 **82 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **82 项业务能力**，覆盖 **12 个 family**。目录共有 82 条记录，CLI 可执行 82 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/reference/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。
 
 ## 60 秒快速开始
 

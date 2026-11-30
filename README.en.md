@@ -26,14 +26,14 @@ FateBridge provides local Chinese metaphysics, astrology, and psychometrics calc
 
 | Domain | Implemented scope | Details and limits |
 | --- | --- | --- |
-| BaZi and relationships | Four pillars, nine topics (`topic_facts`), cross-chart contacts, luck periods through hourly timing | [Coverage](docs/reference/algorithm-coverage.md) |
+| BaZi and relationships | Four pillars, structure and favorable elements, symbolic stars, cross-chart contacts, luck periods through hourly timing | [Coverage](docs/reference/algorithm-coverage.md) |
 | Chinese systems and divination | Zi Wei, Qi Men, Liu Ren (720 boards), Jin Kou, Tai Yi, Mei Hua, Liu Yao, He Luo, and Canping | [Zi Wei](docs/reference/domains/ziwei.md) · [Coverage](docs/reference/algorithm-coverage.md) |
 | Astrology | Western natal, relationship, timing (PD/ZR/returns), and horary; Jyotish, Guolao, Sukuyo, and other schools | [Sukuyo](docs/reference/domains/sukuyo.md) · [Astrodice](docs/reference/domains/astrodice.md) · [Coverage](docs/reference/algorithm-coverage.md) |
 | Human Design | Dual moments separated by 88° solar longitude, gates and lines, channels, type, and authority | [Human Design reference](docs/reference/domains/human-design.md) |
 | Feng Shui | WMM2025/IGRF-14 geomagnetic, Eight Mansions & Yangzhai Sanyao, Jinsuo sand/water, annual/monthly/daily/hourly Zi Bai, Zhongzhou Xuan Kong charts & 4-layer layout | [Home assessment](docs/reference/domains/fengshui.md) |
 | Psychometrics | IPIP 50-item Big Five factor markers (Goldberg 1992 public domain) | [Coverage](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-The current source exposes **91 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **91 capabilities** across **12 families**. The central catalog contains 91 entries, with 91 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/reference/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/reference/algorithm-coverage.md).
+The current source exposes **82 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **82 capabilities** across **12 families**. The central catalog contains 82 entries, with 82 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/reference/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/reference/algorithm-coverage.md).
 
 ## 60-second quick start
 

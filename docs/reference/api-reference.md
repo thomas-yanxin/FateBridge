@@ -4,7 +4,7 @@
 
 本文列出 FateBridge 的 REST 路由、FastMCP 工具面、Python SDK 入口、共享请求族与响应约定。安装步骤见[快速入门](../developer/getting-started.md)，端到端调用代码、错误恢复全表与 Agent 闭环见[接入协议](../agent/protocol.md)。
 
-OpenAPI 发布 91 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 91 条记录，CLI 可执行 91 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 91 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
+OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 82 条记录，CLI 可执行 82 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 82 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
 
 ## 阅读导航
 
@@ -32,14 +32,14 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.2 三端能力边界
 
-目录共有 91 条记录。REST 和 MCP 默认公开全量，CLI 可执行 91 条目录命令（另有 `list`、`discover`、`batch` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
+目录共有 82 条记录。REST 和 MCP 默认公开全量，CLI 可执行 82 条目录命令（另有 `list`、`discover`、`batch` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
 | 独立八字命盘 | `/api/bazi/birth-chart` | `bazi_birth_chart` | 业务字段直接位于响应根（`four_pillars`、`day_master` 等） |
 | 综合命理分析 | `/api/bazi/overview` | `bazi_overview` | 提供出生盘、喜用与格局事实 |
 | 关系盘 | `/api/astrology/relationship-chart` | `relationship_chart` | 三端统一使用 `inner_birth_*` / `outer_birth_*` |
-| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 91 个 CLI 命令均支持 `--request-file` 传入 JSON |
+| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 82 个 CLI 命令均支持 `--request-file` 传入 JSON |
 
 ### 2.3 输出控制与字段投影
 
@@ -103,7 +103,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `birth_longitude` | float | 否 | `-180..180` |
 | `use_true_solar_time` | bool | 否 | 中式出生家族默认 `true`（无经度回退钟表时间；显式 `true` 无经度报错） |
 
-九大专项追加 `analysis_year/month/day`、`dayun_pillar` 与 `liunian_pillar`；`jinkou` 与 `liuren_chart` 支持直接传入 `birth_date`（`YYYY-MM-DD`）与 `birth_year_boundary`（`lunar_new_year` | `lichun`），自动推算并校准年命与立春/春节边界差异。
+`jinkou` 与 `liuren_chart` 支持直接传入 `birth_date`（`YYYY-MM-DD`）与 `birth_year_boundary`（`lunar_new_year` | `lichun`），自动推算并校准年命与立春/春节边界差异。
 
 ### 3.2 核心占星与印度/果老请求家族
 
@@ -132,22 +132,6 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/bazi/compare-sources` | 明确四柱与已登记原典编释对照 |
 | `POST` | `/api/bazi/compatibility` | 双人八字配合分析 |
 | `POST` | `/api/compatibility/sukuyo` | 宿曜双人相性分析（三九之秘法） |
-
-#### 4.1.1 八字九大专项维度
-
-大运、流年缺省由命盘与分析日期自动推算，也可用 `dayun_pillar` / `liunian_pillar` 覆盖，扁平输出包含 `calendar_context`、`timing_context` 与 `topic_facts`：
-
-| 方法 | 路径 | 专题事实 |
-| --- | --- | --- |
-| `POST` | `/api/bazi/marriage` | 配偶星、日支关系与四墓触点 |
-| `POST` | `/api/bazi/career` | 官杀、印、食伤、财透藏与结构条件 |
-| `POST` | `/api/bazi/wealth` | 财、食伤、比劫透藏与墓库冲动 |
-| `POST` | `/api/bazi/health` | 盘内五行权重、寒暖分类与传统文化对应 |
-| `POST` | `/api/bazi/children` | 子女星、时柱及传统关系对应 |
-| `POST` | `/api/bazi/education` | 印、食伤、官杀及文昌位置 |
-| `POST` | `/api/bazi/personality` | 十神透藏、根气与位置关系 |
-| `POST` | `/api/bazi/relatives` | 偏财、正印、比劫与年月柱关系 |
-| `POST` | `/api/bazi/romance` | 咸池、红鸾、天喜及日支关系 |
 
 ### 4.2 时运分析
 
@@ -354,22 +338,13 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 ### 6.2 MCP 工具分组
 
-全部 91 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
+全部 82 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
 
 #### 基础命理（family `bazi`）
 
 - `bazi_overview`
 - `bazi_birth_chart`
 - `compare_bazi_sources`
-- `bazi_marriage`
-- `bazi_career`
-- `bazi_wealth`
-- `bazi_health`
-- `bazi_children`
-- `bazi_education`
-- `bazi_personality`
-- `bazi_relatives`
-- `bazi_romance`
 
 #### 双人配合（family `compatibility`）
 

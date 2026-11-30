@@ -32,7 +32,7 @@
 | `intent`（6 类） | `natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` | 按咨询意图筛选；无参数发现时构成 `by_intent` 顶层键 |
 | `tradition`（12 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
-| `tier`（2 级） | `primary`（综合/核心）、`specialized`（专项/细分） | 区分主盘/综合入口与细分专题工具 |
+| `tier`（2 级） | `primary`（综合/核心）、`specialized`（专项/细分） | 区分主盘/综合入口与专项/细分工具 |
 | `family` | 12 个内部能力分类（如 `bazi`、`knowledge`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
 | `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
 
@@ -85,7 +85,7 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（其中 `inc
 业务参数放 JSON 请求体，控制参数放 URL 查询参数；若服务端启用 `FATEBRIDGE_API_KEYS`，请求头附带 `X-API-Key`：
 
 ```bash
-curl -X POST 'http://localhost:8010/api/bazi/wealth?fields=topic_facts' \
+curl -X POST 'http://localhost:8010/api/bazi/overview?fields=favorable_elements' \
   -H "Content-Type: application/json" \
   -H "X-API-Key: replace-me" \
   -d '{"gender":"male","birth_year":1990,"birth_month":5,"birth_day":15,
@@ -98,9 +98,9 @@ Python `requests`：
 import requests
 
 resp = requests.post(
-    "http://localhost:8010/api/bazi/wealth",
+    "http://localhost:8010/api/bazi/overview",
     headers={"X-API-Key": "replace-me"},
-    params={"fields": ["topic_facts"]},
+    params={"fields": ["favorable_elements"]},
     json={
         "gender": "male", "birth_year": 1990, "birth_month": 5, "birth_day": 15,
         "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_place": "北京",
@@ -111,14 +111,14 @@ resp = requests.post(
 data = resp.json()
 if not resp.ok or data.get("error_code"):
     raise RuntimeError(f"HTTP {resp.status_code}: {data.get('error_code', data)}")
-print(data["topic_facts"])
+print(data["favorable_elements"])
 ```
 
 JavaScript `fetch`：
 
 ```js
-const url = new URL("http://localhost:8010/api/bazi/wealth");
-url.searchParams.append("fields", "topic_facts");
+const url = new URL("http://localhost:8010/api/bazi/overview");
+url.searchParams.append("fields", "favorable_elements");
 const res = await fetch(url, {
   method: "POST",
   headers: { "Content-Type": "application/json", "X-API-Key": "replace-me" },
@@ -130,7 +130,7 @@ const res = await fetch(url, {
 });
 const data = await res.json();
 if (!res.ok || data.error_code) throw new Error(`HTTP ${res.status}: ${data.error_code ?? "request_failed"}`);
-console.log(data.topic_facts);
+console.log(data.favorable_elements);
 ```
 
 #### FastMCP（Agent Host）
@@ -297,8 +297,8 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 - [1 页速查（Quickstart）](quickstart.md)：100 余行可操作闭环速查表
 - [核心概念与结果阅读](concepts.md)：计算与对话分工、时间口径与覆盖状态语义
 - [MCP 部署指南](mcp-deployment.md)：stdio、Windows PowerShell 与 Streamable HTTP 部署模板
-- [API 参考](../reference/api-reference.md)：全部 91 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
-- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 91 项计算能力覆盖及精度边界
+- [API 参考](../reference/api-reference.md)：全部 82 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
+- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 82 项计算能力覆盖及精度边界
 - [离线地名目录](../reference/place-catalog.md)：内置 SQLite 地名索引与解析口径
 - [家居风水参考](../reference/domains/fengshui.md)：家居风水 8 工具速查、坐标系与可运行示例
 - [故障排除](../developer/troubleshooting.md)：环境、星历、投影与报错排错
