@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from copy import deepcopy
 from dataclasses import replace
 
 import pytest
@@ -289,3 +290,78 @@ def test_output_schema_hides_internal_fields_without_weakening_internal_validati
         Output.model_validate(
             {"sources": [{"filename": "source.pdf", "sha256": "bad"}]}
         )
+
+
+@pytest.mark.parametrize(
+    "key,body",
+    [
+        ("qimen", {"qimen": {}}),
+        ("taiyi", {"taiyi": {}}),
+        ("ziwei_birth_chart", {"ziwei_birth": {}}),
+        ("astrology_chart", {"planets": [], "chart_profile": {}}),
+        (
+            "bazi_compatibility",
+            {
+                "natal_contexts": {},
+                "cross_chart_relations": {},
+                "directional_ten_gods": {},
+            },
+        ),
+    ],
+)
+def test_empty_root_counterexamples_are_internal_errors(key: str, body) -> None:
+    spec = next(item for item in CATALOG if item.name == key)
+    request = spec.request_model.model_validate(example_input(spec))
+    broken = replace(spec, bind=lambda _: (lambda: body, (), {}))
+    result = execution.execute_with_receipt(broken, request)
+    assert result["error_code"] == "internal_error"
+    assert "run_metadata" not in result
+    # An explicitly projected object may omit facts; it is not a full execution.
+    spec.output_model.model_validate({})
+
+
+@pytest.mark.parametrize(
+    "key,root,identity",
+    [
+        ("qimen", "qimen", "palaces"),
+        ("ziwei_birth_chart", "ziwei_birth", "palaces"),
+        ("astrology_chart", None, "planets"),
+    ],
+)
+def test_complete_collections_require_distinct_members_without_restricting_projection(
+    key: str, root: str | None, identity: str
+) -> None:
+    spec = next(item for item in CATALOG if item.name == key)
+    request = spec.request_model.model_validate(example_input(spec))
+    result = execution.invoke_validated_service(spec, request)
+    damaged = deepcopy(result)
+    owner = damaged[root] if root else damaged
+    owner[identity][-1] = deepcopy(owner[identity][0])
+    with pytest.raises(execution.OutputContractError):
+        execution.validate_output(spec, damaged)
+    projected = {identity: [{}]} if root is None else {root: {identity: [{}]}}
+    # Projection keeps the original array length. Object fields may disappear.
+    count = len(owner[identity])
+    (projected[root] if root else projected)[identity] = [{} for _ in range(count)]
+    spec.output_model.model_validate(projected)
+
+
+def test_complete_nested_fact_rules_are_published_and_fingerprinted() -> None:
+    from fatebridge.core.schema_cache import model_schema
+
+    qimen_spec = next(item for item in CATALOG if item.name == "qimen")
+    schema = model_schema(qimen_spec.output_model)
+    field = schema["$defs"]["Qimen"]["properties"]["palaces"]
+    assert field["x-fatebridge-full-result"] == "non_null"
+    assert field["x-fatebridge-full-result-unique-by"] == "index"
+    assert field["type"] == ["array", "null"]
+    assert field["minItems"] == field["maxItems"] == 9
+
+
+@pytest.mark.parametrize("spec", CATALOG, ids=lambda spec: spec.name)
+def test_no_catalog_tool_accepts_empty_objects_for_all_required_business_roots(
+    spec,
+) -> None:
+    body = {field: {} for field in spec.required_output_fields}
+    with pytest.raises(execution.OutputContractError):
+        execution.validate_output(spec, body)

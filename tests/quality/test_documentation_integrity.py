@@ -82,9 +82,9 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
             docs_with_batch_examples[path.relative_to(root).as_posix()] = batch_blocks
 
     missing = [doc for doc in required_docs if doc not in docs_with_batch_examples]
-    assert not missing, (
-        f"Missing copy-pasteable ```json batch example block in: {missing}"
-    )
+    assert (
+        not missing
+    ), f"Missing copy-pasteable ```json batch example block in: {missing}"
 
     specs = {spec.name: spec for spec in CATALOG}
     for rel_path, blocks in docs_with_batch_examples.items():
@@ -100,9 +100,9 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
             ):
                 has_arguments_example = True
             result = execute_batch(specs, req)
-            assert result.get("status") == "ok", (
-                f"{rel_path} batch example #{idx} status != 'ok': {result}"
-            )
+            assert (
+                result.get("status") == "ok"
+            ), f"{rel_path} batch example #{idx} status != 'ok': {result}"
         assert has_arguments_example, (
             f"{rel_path} canonical batch JSON example must include a non-empty "
             '`"arguments"` dict on at least one call'

@@ -1,13 +1,16 @@
 """Guard on-demand call contracts against interface and projection drift."""
 
 import asyncio
+import shlex
 from pathlib import Path
 
 import pytest
 from fastmcp import Client
 from jsonschema import ValidationError, validate
 
+from fatebridge import cli
 from fatebridge.application.examples import example_input, suggested_fields
+from fatebridge.core.schema_cache import model_schema
 from fatebridge.services.tool_catalog import CATALOG
 from scripts import build_codex_call_contracts as builder
 from tests.support.transports import cached_mcp_app, call_calculation
@@ -152,3 +155,75 @@ async def test_fengshui_first_views_deliver_core_layers_without_audit_bloat() ->
             assert payload["coverage"]
             for forbidden in ("rulesets", "rule_trace", "source_catalog"):
                 assert forbidden not in payload
+
+
+def _schema_has_field_path(schema: dict, path: str) -> bool:
+    defs = schema.get("$defs", {})
+
+    def resolve(node):
+        seen = set()
+        while isinstance(node, dict):
+            if "$ref" in node:
+                ref = node["$ref"]
+                if not ref.startswith("#/$defs/") or ref in seen:
+                    break
+                seen.add(ref)
+                node = defs.get(ref.removeprefix("#/$defs/"), {})
+                continue
+            for branch in ("anyOf", "oneOf", "allOf"):
+                if branch in node:
+                    opts = [
+                        o
+                        for o in node[branch]
+                        if isinstance(o, dict) and o.get("type") != "null"
+                    ]
+                    obj_opts = [
+                        o
+                        for o in opts
+                        if o.get("type") == "object" or "properties" in o or "$ref" in o
+                    ]
+                    chosen = obj_opts[0] if obj_opts else (opts[0] if opts else None)
+                    if chosen is not None and chosen is not node:
+                        node = chosen
+                        break
+            else:
+                break
+        return node if isinstance(node, dict) else {}
+
+    node = resolve(schema)
+    for part in path.split("."):
+        node = resolve(node)
+        props = node.get("properties")
+        if isinstance(props, dict) and part in props:
+            node = resolve(props[part])
+            continue
+        addl = node.get("additionalProperties")
+        if addl is True:
+            return True
+        if isinstance(addl, dict):
+            if addl.get("$ref") == "#/$defs/JsonValue":
+                return True
+            node = resolve(addl)
+            continue
+        node_type = node.get("type")
+        if (
+            node_type == "object"
+            or (isinstance(node_type, list) and "object" in node_type)
+        ) and "properties" not in node:
+            return True
+        return False
+    return True
+
+
+def test_published_starter_projection_is_valid_against_output_schemas() -> None:
+    parser = cli.build_parser()
+    starter_specs = [spec for spec in CATALOG if suggested_fields(spec) is not None]
+    for spec in starter_specs:
+        example = example_input(spec)
+        spec.request_model.model_validate(example)
+        command = shlex.split(cli._cli_example(spec, example))[1:]
+        parsed = parser.parse_args(command)
+        assert parsed._spec.name == spec.name
+        schema = model_schema(spec.output_model)
+        for field in suggested_fields(spec):
+            assert _schema_has_field_path(schema, field), (spec.name, field)

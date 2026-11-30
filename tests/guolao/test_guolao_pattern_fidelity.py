@@ -248,9 +248,9 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     def assert_snake_case_keys(obj: object, path: str = "") -> None:
         if isinstance(obj, dict):
             for key, value in obj.items():
-                assert re.match(r"^[a-z][a-z0-9_]*$", key), (
-                    f"Non-snake_case key: {path}.{key}"
-                )
+                assert re.match(
+                    r"^[a-z][a-z0-9_]*$", key
+                ), f"Non-snake_case key: {path}.{key}"
                 assert_snake_case_keys(value, f"{path}.{key}")
         elif isinstance(obj, list):
             for idx, item in enumerate(obj):

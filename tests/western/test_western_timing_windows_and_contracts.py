@@ -417,9 +417,9 @@ def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:
                     "utf-8"
                 )
             )
-            assert size_bytes <= 16384, (
-                f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
-            )
+            assert (
+                size_bytes <= 16384
+            ), f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
             tc = delivered["transit_chart"]
             assert tc["ingresses"] and tc["aspect_events"]
             for ev in tc["aspect_events"]:

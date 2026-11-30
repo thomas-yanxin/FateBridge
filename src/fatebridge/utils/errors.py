@@ -564,7 +564,9 @@ def calculation_guard(
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> dict[str, Any]:
             try:
                 return func(*args, **kwargs)
-            except Exception as exc:  # noqa: BLE001 - preserve the public error envelope
+            except (
+                Exception
+            ) as exc:  # noqa: BLE001 - preserve the public error envelope
                 return handle_calculation_error(exc, operation)
 
         return wrapper

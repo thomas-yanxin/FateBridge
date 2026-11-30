@@ -122,12 +122,12 @@ def _monthly_timeline_entry(
         "order": order,
         "start": _term_iso(start_term_obj),
         "end": _term_iso(next_term_obj),
-        "start_term": start_term_obj.get("name")
-        if isinstance(start_term_obj, dict)
-        else None,
-        "end_term": next_term_obj.get("name")
-        if isinstance(next_term_obj, dict)
-        else None,
+        "start_term": (
+            start_term_obj.get("name") if isinstance(start_term_obj, dict) else None
+        ),
+        "end_term": (
+            next_term_obj.get("name") if isinstance(next_term_obj, dict) else None
+        ),
         "analysis_datetime": step_dt.strftime("%Y-%m-%d %H:%M"),
         "pillar": liuyue_info["pillar"],
         "stem": liuyue_info["stem"],

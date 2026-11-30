@@ -79,36 +79,36 @@ def _assert_default_vs_full_invariants(
     assert find_bloat_keys(full_payload) == [], f"{label} full leaked bloat keys"
 
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
-    assert default_bytes <= DEFAULT_PAYLOAD_BUDGET_BYTES, (
-        f"{label} default payload size {default_bytes}B exceeds {DEFAULT_PAYLOAD_BUDGET_BYTES}B"
-    )
+    assert (
+        default_bytes <= DEFAULT_PAYLOAD_BUDGET_BYTES
+    ), f"{label} default payload size {default_bytes}B exceeds {DEFAULT_PAYLOAD_BUDGET_BYTES}B"
 
     default_biz = strip_run_metadata(default_payload)
     full_biz = strip_run_metadata(full_payload)
     assert_isomorphic_subset(default_biz, full_biz)
 
-    assert not full_payload.get("run_metadata", {}).get("omitted_fields"), (
-        f"{label} include=['*'] must not report omitted_fields"
-    )
-    assert not full_payload.get("run_metadata", {}).get("omitted_views"), (
-        f"{label} include=['*'] must not report omitted_views"
-    )
+    assert not full_payload.get("run_metadata", {}).get(
+        "omitted_fields"
+    ), f"{label} include=['*'] must not report omitted_fields"
+    assert not full_payload.get("run_metadata", {}).get(
+        "omitted_views"
+    ), f"{label} include=['*'] must not report omitted_views"
 
     default_meta = default_payload.get("run_metadata", {})
     default_omitted_views = default_meta.get("omitted_views") or []
     default_omitted_fields = default_meta.get("omitted_fields") or []
     if default_biz != full_biz:
-        assert default_omitted_views or default_omitted_fields, (
-            f"{label}: default differs from include=['*'] without omitted_views/omitted_fields"
-        )
+        assert (
+            default_omitted_views or default_omitted_fields
+        ), f"{label}: default differs from include=['*'] without omitted_views/omitted_fields"
     for omitted_path in default_omitted_fields:
         assert isinstance(omitted_path, str) and omitted_path
-        assert not has_dotted_path(default_biz, omitted_path), (
-            f"{label}: {omitted_path!r} still in default"
-        )
-        assert has_dotted_path(full_biz, omitted_path), (
-            f"{label}: {omitted_path!r} missing in include=['*']"
-        )
+        assert not has_dotted_path(
+            default_biz, omitted_path
+        ), f"{label}: {omitted_path!r} still in default"
+        assert has_dotted_path(
+            full_biz, omitted_path
+        ), f"{label}: {omitted_path!r} missing in include=['*']"
 
 
 # ---------------------------------------------------------------------------
@@ -182,17 +182,17 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
             inc_meta = inc_out.payload.get("run_metadata", {})
             inc_omitted = inc_meta.get("omitted_fields") or []
             inc_omitted_views = inc_meta.get("omitted_views") or []
-            assert view_name not in inc_omitted_views, (
-                f"{tool_name} include=[{view_name!r}] left view in omitted_views"
-            )
+            assert (
+                view_name not in inc_omitted_views
+            ), f"{tool_name} include=[{view_name!r}] left view in omitted_views"
             for fp in fields_list:
                 if has_dotted_path(full_out.payload, fp):
-                    assert has_dotted_path(inc_out.payload, fp), (
-                        f"{tool_name} include=[{view_name!r}] missing {fp!r}"
-                    )
-                    assert fp not in inc_omitted, (
-                        f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
-                    )
+                    assert has_dotted_path(
+                        inc_out.payload, fp
+                    ), f"{tool_name} include=[{view_name!r}] missing {fp!r}"
+                    assert (
+                        fp not in inc_omitted
+                    ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
 
     for tool_name, wildcard_path in (
         ("ziwei_timing", "ziwei_horoscope.scopes.*.palace_map"),

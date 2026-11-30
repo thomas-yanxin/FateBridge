@@ -6,6 +6,8 @@ not certify natal ephemeris accuracy, complete classical methods or prediction.
 """
 
 import math
+from datetime import datetime, timedelta
+from decimal import Decimal, localcontext
 
 import pytest
 
@@ -758,3 +760,298 @@ def test_planetary_arc_fast_path_matches_fallback_across_epochs_and_latitudes(
         assert fast_tot > 0
         assert fast_tot == slow_tot
         assert fast_ev == slow_ev
+
+
+@pytest.mark.parametrize(
+    "planet,exaltation,years",
+    [
+        ("Sun", 19.0, 19),
+        ("Moon", 33.0, 25),
+        ("Saturn", 201.0, 30),
+        ("Jupiter", 105.0, 12),
+        ("Mars", 298.0, 15),
+        ("Venus", 357.0, 8),
+        ("Mercury", 165.0, 20),
+    ],
+)
+@pytest.mark.parametrize("distance,fraction", [(0, 1), (180, 0.5)])
+def test_balbillus_matches_source_exaltation_and_129_subperiod_shares(
+    planet: str, exaltation: float, years: int, distance: int, fraction: float | int
+) -> None:
+    # Independent literal controls for the selected continuous-angle reading:
+    # CCAG VIII.4 (1921), p237.16-28 and p238.1-2:
+    # https://archive.org/download/ccagtome-08-part-3/CCAGTome08Part4.pdf
+    # Full small years at exaltation, half at the opposite degree.
+    natal = {
+        name.lower(): {"absolute_degree": longitude}
+        for name, longitude in (
+            ("Sun", 19.0),
+            ("Moon", 33.0),
+            ("Saturn", 201.0),
+            ("Jupiter", 105.0),
+            ("Mars", 298.0),
+            ("Venus", 357.0),
+            ("Mercury", 165.0),
+        )
+    }
+    natal[planet.lower()]["absolute_degree"] = (exaltation + distance) % 360
+    result = build_balbillus_payload(natal, start_planet=planet, mode="nearest")
+    first = result["periods"][0]
+    assert first["planet"] == planet
+    assert first["duration_years"] == years * fraction
+    # The critical edition corrects the manuscript total 119 to 129 and Sun 119
+    # to 19 in note 24. Each parent gives its own period these seven proportions;
+    # no child's separately reduced duration or final filler enters this rule.
+    source_years = {
+        "Sun": 19,
+        "Moon": 25,
+        "Saturn": 30,
+        "Jupiter": 12,
+        "Mars": 15,
+        "Venus": 8,
+        "Mercury": 20,
+    }
+    assert len(first["sub_periods"]) == 7
+    assert first["sub_periods"][0]["planet"] == planet
+    for child in first["sub_periods"]:
+        assert child["duration_years"] == round(
+            years * fraction * source_years[child["planet"]] / 129, 4
+        )
+    assert result["reduction_model"]["fitted_offsets_used"] is False
+    assert not result["reduction_model"]["whole_procedure_certified"]
+
+
+def test_harmonic_product_keeps_the_supplied_coordinate_on_its_side_of_each_sign() -> (
+    None
+):
+    with localcontext() as context:
+        context.prec = 100
+        for harmonic in range(1, 361):
+            for boundary in range(30, 361, 30):
+                value = boundary / harmonic
+                for longitude in (
+                    math.nextafter(value, -math.inf),
+                    value,
+                    math.nextafter(value, math.inf),
+                ):
+                    exact = Decimal.from_float(longitude) * harmonic % 360
+                    result = build_harmonic_payload(
+                        {"sun": {"absolute_degree": longitude}},
+                        harmonic=harmonic,
+                        orb=2,
+                    )
+                    displayed = result["positions"]["sun"]["absolute_degree"]
+                    assert 0 <= displayed < 360
+                    assert int(displayed // 30) == int(exact // 30)
+
+
+def test_harmonic_conjunction_orb_uses_the_product_before_float_display() -> None:
+    # 1.6 is a binary double above the exact decimal; the exact separation
+    # of these supplied values times 20 exceeds 2, although float products tie.
+    result = build_harmonic_payload(
+        {"sun": {"absolute_degree": 1.5}, "moon": {"absolute_degree": 1.6}},
+        harmonic=20,
+        orb=2,
+    )
+    assert result["resonant_conjunctions"] == []
+
+
+def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> None:
+    result = build_harmonic_payload(
+        {
+            "sun": {"absolute_degree": 0},
+            "moon": {"absolute_degree": 1.00004},
+            "mercury": {"absolute_degree": 1.00001},
+        },
+        harmonic=1,
+        orb=2,
+    )
+    assert [row["points"] for row in result["resonant_conjunctions"]] == [
+        ["Moon", "Mercury"],
+        ["Sun", "Mercury"],
+        ["Sun", "Moon"],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("tool", "field", "options"),
+    [
+        ("harmonic_chart", "harmonic_chart", {"harmonic": 7}),
+        ("age_point", "age_point", {"max_age_years": 72}),
+        ("persian_directions", "persian_directions", {"max_age_years": 90}),
+        (
+            "balbillus_periods",
+            "balbillus",
+            {"mode": "nearest", "max_age_years": 30},
+        ),
+        (
+            "balbillus_periods",
+            "balbillus",
+            {"mode": "forward", "max_age_years": 30},
+        ),
+        (
+            "zodiacal_releasing",
+            "zodiacal_releasing",
+            {"analysis_year": 2030, "analysis_month": 1, "analysis_day": 1},
+        ),
+        (
+            "zodiacal_releasing",
+            "zodiacal_releasing",
+            {
+                "birth_year": 1995,
+                "birth_month": 7,
+                "birth_day": 27,
+                "birth_hour": 12,
+                "birth_minute": 0,
+                "birth_longitude": 116.4,
+                "birth_latitude": 39.9,
+                "analysis_year": 2030,
+                "analysis_month": 1,
+                "analysis_day": 1,
+            },
+        ),
+        (
+            "zodiacal_releasing",
+            "zodiacal_releasing",
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 17,
+                "birth_hour": 15,
+                "birth_minute": 30,
+                "birth_longitude": 121.4737,
+                "birth_latitude": 31.2304,
+                "analysis_year": 2030,
+                "analysis_month": 1,
+                "analysis_day": 1,
+            },
+        ),
+        (
+            "zodiacal_releasing",
+            "zodiacal_releasing",
+            {
+                "birth_year": 1984,
+                "birth_month": 1,
+                "birth_day": 15,
+                "birth_hour": 6,
+                "birth_minute": 30,
+                "birth_timezone": "Australia/Sydney",
+                "birth_longitude": 151.2093,
+                "birth_latitude": -33.8688,
+                "analysis_year": 2030,
+                "analysis_month": 1,
+                "analysis_day": 1,
+            },
+        ),
+    ],
+)
+def test_derived_calculations_reach_all_three_transports(
+    tool: str, field: str, options, surface_calls
+) -> None:
+    spec = SPECS[tool]
+    inputs = {
+        "birth_year": 2000,
+        "birth_month": 12,
+        "birth_day": 10,
+        "birth_hour": 9,
+        "birth_minute": 55,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_longitude": 120.45,
+        "birth_latitude": 32.54,
+        **options,
+    }
+    fields = [field]
+    query = [("fields", field)]
+    http, protocol, code, cli = surface_calls(
+        spec,
+        inputs,
+        params=query,
+        options={"fields": fields},
+        flags=["--fields", *fields],
+    )
+    assert http.status_code == 200, http.text
+    assert code == 0 and not protocol.is_error
+    outputs = [http.json(), cli, protocol.structured_content]
+    assert business(outputs[0]) == business(outputs[1]) == business(outputs[2])
+    assert field in outputs[0]
+    if field == "balbillus":
+        calculation = outputs[0][field]
+        assert calculation["mode"] == options["mode"]
+        assert calculation["reduction_model"]["method_id"] == (
+            "balbillus_continuous_proportional_v3"
+        )
+        assert not calculation["reduction_model"]["fitted_offsets_used"]
+        assert not calculation["reduction_model"]["whole_procedure_certified"]
+    if field == "zodiacal_releasing":
+        # Independent Kerykeion 6.0.5 natal factories agree on Can/Leo and
+        # Lib/Lib. Brennan/Schaim episode 192 fixes Fortune as angular reference
+        # and shifts only same-sign Spirit. Kerykeion's missing shift and its
+        # tropical-year convention are not used as the historical rule oracle.
+        calculation = outputs[0][field]
+        spirit = calculation["spirit"]
+        fortune, natal_spirit, origin, peaks, relative, phase = {
+            1995: (
+                "Libra",
+                "Libra",
+                "Scorpio",
+                ["Libra", "Capricorn", "Aries", "Cancer"],
+                2,
+                "succedent",
+            ),
+            2000: (
+                "Cancer",
+                "Leo",
+                "Leo",
+                ["Cancer", "Libra", "Capricorn", "Aries"],
+                2,
+                "succedent",
+            ),
+            1990: (
+                "Gemini",
+                "Capricorn",
+                "Capricorn",
+                ["Gemini", "Virgo", "Sagittarius", "Pisces"],
+                8,
+                "succedent",
+            ),
+            1984: (
+                "Gemini",
+                "Virgo",
+                "Virgo",
+                ["Gemini", "Virgo", "Sagittarius", "Pisces"],
+                4,
+                "angular",
+            ),
+        }[inputs["birth_year"]]
+        assert spirit["lot"]["sign"] == natal_spirit
+        assert spirit["release_start_sign"] == origin
+        assert spirit["angular_reference_sign"] == fortune
+        assert [row["sign"] for row in spirit["peak_signs"]] == peaks
+        first = spirit["level_1_timeline"][0]
+        assert first["sign"] == origin
+        assert first["relative_sign_index"] == relative
+        assert first["phase"] == phase
+        assert first["is_peak_period"] == (phase == "angular")
+        # Published 20x360 days from the physical birth instant. A civil-time
+        # addition used to add an hour when the historical DST offset changed.
+        source_boundary = {
+            1990: "2010-02-01T14:30:00+08:00",
+            1984: "2003-10-02T05:30:00+10:00",
+        }.get(inputs["birth_year"])
+        if source_boundary is not None:
+            assert (
+                calculation["fortune"]["level_1_timeline"][0]["end"] == source_boundary
+            )
+        basis = calculation["calculation_basis"]
+        assert basis["year_days"] == 360.0
+        assert basis["interval_time_basis"] == "elapsed_utc_days"
+        assert basis["published_levels"] == [1, 2, 3, 4]
+        assert "whole_procedure_certified" not in basis
+        for track in (calculation["fortune"], calculation["spirit"]):
+            for period in track["level_3_timeline"]:
+                assert period["duration_unit"] == "days"
+                elapsed = (
+                    datetime.fromisoformat(period["end"])
+                    - datetime.fromisoformat(period["start"])
+                ) / timedelta(days=1)
+                assert 0 < elapsed <= period["duration_value"]

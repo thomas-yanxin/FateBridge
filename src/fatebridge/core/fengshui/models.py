@@ -702,9 +702,7 @@ class BazhaiRequest(FengshuiInput):
             for ref in (
                 p.subject_ids
                 if p.subject_ids is not None
-                else [p.subject_id]
-                if p.subject_id is not None
-                else []
+                else [p.subject_id] if p.subject_id is not None else []
             )
         ):
             raise PydanticCustomError(

@@ -908,13 +908,10 @@ MCP_CASES = {
 
 # Residential foundation tools participate in full-surface and golden coverage.
 for _fengshui_name in PAYLOADS:
-    _tool_name = (
-        "xuankong_house_chart" if _fengshui_name == "xuankong_natal" else _fengshui_name
-    )
-    REST_POST_CASES["/api/fengshui/" + _tool_name.replace("_", "-")] = (
+    REST_POST_CASES["/api/fengshui/" + _fengshui_name.replace("_", "-")] = (
         lambda name=_fengshui_name: fengshui_payload(name)
     )
-    MCP_CASES[f"fengshui_{_tool_name}"] = (
-        f"fengshui_{_tool_name}",
+    MCP_CASES[f"fengshui_{_fengshui_name}"] = (
+        f"fengshui_{_fengshui_name}",
         lambda name=_fengshui_name: fengshui_payload(name),
     )

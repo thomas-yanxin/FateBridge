@@ -97,7 +97,7 @@ uv run --extra dev python scripts/build_codex_call_contracts.py --check
 git diff --check
 ```
 
-`scripts/check_docs.py` 校验根目录文档、`docs/`（不含临时评审目录）以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。`test_interpretation_examples.py` 提取并实际执行 `docs/interpretation/` 中的 CLI 示例。当工具参数或 `evidence_views` 变化时，先运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 更新 `docs/contracts/`，再以 `--check` 复核。
+`scripts/check_docs.py` 校验根目录文档、`docs/` 以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。`test_interpretation_examples.py` 提取并实际执行 `docs/interpretation/` 中的 CLI 示例。当工具参数或 `evidence_views` 变化时，先运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 更新 `docs/contracts/`，再以 `--check` 复核。
 
 ## 仓库维护与打包发布
 

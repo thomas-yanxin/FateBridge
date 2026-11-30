@@ -320,9 +320,9 @@ def test_horary_polar_default_omits_backend_convention_and_view_restores_it() ->
                 "utf-8"
             )
         )
-        assert size <= 10240, (
-            f"{category}/{house_system} polar default size {size} > 10240"
-        )
+        assert (
+            size <= 10240
+        ), f"{category}/{house_system} polar default size {size} > 10240"
         assert "backend_convention" not in default_out["horary_chart"]
         omitted_views = default_out["run_metadata"].get("omitted_views") or []
         assert "backend_convention" in omitted_views

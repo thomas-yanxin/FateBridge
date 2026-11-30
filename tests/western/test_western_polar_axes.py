@@ -6,6 +6,7 @@ from datetime import datetime, timezone
 import pytest
 
 from fatebridge.core.astro import ephemeris
+from fatebridge.core.astro.house_axes import canonical_house_geometry
 from fatebridge.core.astro.house_positions import build_ecliptic_house_projection
 from fatebridge.core.astro.native_chart import (
     HOUSE_ATTRIBUTES,
@@ -13,8 +14,10 @@ from fatebridge.core.astro.native_chart import (
     build_native_subject,
 )
 from fatebridge.core.astro.time_scales import ephemeris_time
+from fatebridge.core.ephemeris_runtime import ephemeris_call, preserve_ephemeris_path
 from fatebridge.services.astrology import calculate_core_chart_analysis
 from tests.fixtures.western_natal import GREENWICH_EQUINOX_BIRTH as BIRTH
+from tests.support.horizon_reference import horizon_vector_reference
 
 
 def separation(a: float, b: float) -> float:
@@ -143,3 +146,28 @@ def test_sunshine_projection_retains_its_own_declination(code: bytes) -> None:
 
     assert coordinates(waiting_a) == expected_a
     assert coordinates(frame_b) == expected_b
+
+
+@pytest.mark.parametrize("code", [b"A", b"E"])
+def test_equal_house_aliases_match_independent_polar_vector(code: bytes) -> None:
+    # The 100-digit vector oracle uses the actual reported angle model.
+    # Swiss documents A/E as the same method, with cusp 1 at the Ascendant:
+    # https://www.astro.com/swisseph/swephprg.htm
+    jd_ut1, latitude, longitude = 2415020.5208333335, -89.0, -105.40281632765013
+    with preserve_ephemeris_path():
+        cusps, axes = ephemeris_call("houses_ex", jd_ut1, latitude, longitude, code)
+        cusps, axes, receipt = canonical_house_geometry(
+            julian_day_ut1=jd_ut1,
+            latitude=latitude,
+            longitude=longitude,
+            house_code=code,
+            native_cusps=cusps,
+            native_angles=axes,
+        )
+    precision = receipt["eastern_direction_precision"]
+    expected_asc = horizon_vector_reference(
+        latitude, axes[2], precision["true_obliquity"]
+    )["ascendant"]
+    assert abs(math.remainder(axes[0] - expected_asc, 360)) * 3600 <= 1
+    for index, cusp in enumerate(cusps):
+        assert abs(math.remainder(cusp - (expected_asc + index * 30), 360)) * 3600 <= 1

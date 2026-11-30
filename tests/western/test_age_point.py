@@ -10,7 +10,14 @@ Ascendant after 72 years. We verify exactly those invariants on a synthetic char
 
 from __future__ import annotations
 
-from fatebridge.core.astro.astrology_lifespan import build_age_point_payload
+import math
+
+import pytest
+
+from fatebridge.core.astro.astrology_lifespan import (
+    _house_containing,
+    build_age_point_payload,
+)
 from fatebridge.services.western_lifespan import calculate_age_point
 
 # Whole-sign-like synthetic Koch cusps: 12 equal 30° houses from 0° Aries, so the
@@ -89,3 +96,36 @@ def test_end_to_end_age_point() -> None:
     assert all(1 <= p["house"] <= 12 for p in points)
     # Forced Koch regardless of any requested house system.
     assert result["analysis_context"]["house_system"] == "K"
+
+
+@pytest.mark.parametrize("ascendant", [0, 1, 3.038038378856752, 60, 120])
+def test_age_point_keeps_the_preceding_float_in_the_preceding_house(
+    ascendant: float | int,
+) -> None:
+    cusps = [(ascendant + index * 30) % 360 for index in range(12)]
+    for house, cusp in enumerate(cusps):
+        assert _house_containing(cusp, cusps)[0] == house
+        containing, fraction = _house_containing(math.nextafter(cusp, -math.inf), cusps)
+        assert containing == (house - 1) % 12
+        assert 0 < fraction < 1
+
+
+def test_age_point_orders_near_cycle_end_before_the_exact_cycle_closure() -> None:
+    cusps = [1 + index * 30 for index in range(12)]
+    result = build_age_point_payload(
+        {"Sun": 1, "Moon": math.nextafter(1.0, -math.inf)},
+        cusps,
+        max_age_years=72,
+    )
+    assert [row["body"] for row in result["contacts"]] == ["Moon", "Sun"]
+
+
+def test_age_point_year_annotation_does_not_round_the_contact_twice() -> None:
+    # Equal 30-degree houses advance 5 degrees/year: 12.505 degrees is 2.501 years.
+    # Its two-decimal label 2.50 must not promote the actual contact to age 2.
+    result = build_age_point_payload(
+        {"Sun": 12.505}, [index * 30 for index in range(12)], max_age_years=6
+    )
+    assert result["contacts"][0]["age"] == 2.5
+    assert result["points"][2]["aspect_to"] is None
+    assert result["points"][3]["aspect_to"] == "Sun"

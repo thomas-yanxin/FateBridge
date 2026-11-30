@@ -464,9 +464,7 @@ def calculate_jinkou_analysis(
         natal_branch_source=(
             "explicit_natal_branch"
             if natal_branch_zh is not None
-            else "explicit_birth_year_ganzhi"
-            if birth_year_ganzhi is not None
-            else None
+            else "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else None
         ),
         is_diurnal_override=is_diurnal,
         diurnal_mode=diurnal_mode,

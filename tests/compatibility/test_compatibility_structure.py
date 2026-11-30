@@ -1,5 +1,12 @@
 """Check natal structure and cross-participant BaZi evidence."""
 
+from copy import deepcopy
+
+import pytest
+from fastapi.testclient import TestClient
+
+from fatebridge.application import execution
+from fatebridge.application.examples import example_input
 from fatebridge.core.bazi.compatibility import (
     analyze_cross_shensha,
     analyze_day_pillar_synergy,
@@ -13,6 +20,7 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.services.bazi import calculate_bazi_overview
+from fatebridge.services.tool_catalog import CATALOG
 from fatebridge.utils.birth_input import create_person_info
 
 
@@ -197,3 +205,100 @@ def test_cross_chart_day_stem_control_and_branch_clash_are_two_facts() -> None:
         for row in relations["pairs"]
         if row["positions"] == ["person1.day", "person2.day"]
     } >= {"six_clash", "stem_control"}
+
+
+def _bazi_compatibility_spec():
+    return next(spec for spec in CATALOG if spec.name == "bazi_compatibility")
+
+
+def _unresolved_pair() -> dict[str, object]:
+    spec = _bazi_compatibility_spec()
+    inputs = example_input(spec)
+    for index, day in ((1, 2), (2, 17)):
+        for key, value in {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": day,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "use_true_solar_time": False,
+        }.items():
+            inputs[f"person{index}_{key}"] = value
+    return inputs
+
+
+@pytest.mark.parametrize("preference_state", ["neutral", "unknown"])
+def test_empty_preferences_do_not_become_penalty_support_or_definite_match(
+    preference_state: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fatebridge.services import compatibility
+
+    build_payload = compatibility.build_destiny_payload
+
+    def empty_preferences(context):
+        payload = deepcopy(build_payload(context))
+        profile = payload["structure_profile"]
+        preferences = dict(
+            useful_elements=[],
+            avoid_elements=[],
+            conditional_elements=[],
+            neutral_elements=(
+                ["金", "木", "水", "火", "土"] if preference_state == "neutral" else []
+            ),
+            useful_ten_gods=[],
+            assessment_status="partial",
+        )
+        profile.update(preferences)
+        payload["favorable_elements"] = []
+        return payload
+
+    monkeypatch.setattr(compatibility, "build_destiny_payload", empty_preferences)
+    spec = _bazi_compatibility_spec()
+    result = execution.execute_with_receipt(
+        spec, spec.request_model.model_validate(_unresolved_pair())
+    )
+    assert "error" not in result
+    preferences_neutral = (
+        ["金", "木", "水", "火", "土"] if preference_state == "neutral" else []
+    )
+    for person in result["natal_contexts"].values():
+        profile = person["preference_assessment"]
+        assert profile["useful_elements"] == profile["avoid_elements"] == []
+        assert profile["neutral_elements"] == preferences_neutral
+    assert result["element_relationship"]["relationship_type"]
+
+
+def test_compatibility_reports_both_out_of_range_birth_years(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import fatebridge.api as api
+
+    monkeypatch.setattr(
+        api,
+        "API_KEY_AUTHENTICATOR",
+        api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
+    )
+    spec = _bazi_compatibility_spec()
+    inputs = example_input(spec) | {
+        "person1_birth_year": 1899,
+        "person2_birth_year": 2101,
+    }
+
+    response = TestClient(api.app).post(spec.rest_path, json=inputs)
+
+    assert response.status_code == 422
+    assert response.json()["issues"] == [
+        {
+            "path": "person1_birth_year",
+            "code": "greater_than_equal",
+            "message": "Input should be greater than or equal to 1900",
+            "constraints": {"ge": 1900},
+        },
+        {
+            "path": "person2_birth_year",
+            "code": "less_than_equal",
+            "message": "Input should be less than or equal to 2100",
+            "constraints": {"le": 2100},
+        },
+    ]

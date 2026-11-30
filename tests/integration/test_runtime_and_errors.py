@@ -515,3 +515,45 @@ def test_request_service_drift_is_not_silently_ignored() -> None:
     )
     with pytest.raises(TypeError, match="new_option"):
         invoke_validated_service(spec, Request(value=1))
+
+
+def test_missing_required_timing_layer_fails_on_every_transport(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from fatebridge.core.bazi.timing import TimingAnalysis
+    from fatebridge.services.tool_catalog import CATALOG
+
+    def unavailable(*args, **kwargs):
+        raise EphemerisSourceError("solar_de440_invalid")
+
+    monkeypatch.setattr(TimingAnalysis, "calculate_liushi", unavailable)
+    monkeypatch.setattr(
+        api_module,
+        "API_KEY_AUTHENTICATOR",
+        api_module.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
+    )
+    spec = next(item for item in CATALOG if item.name == "bazi_hourly_timing")
+    inputs = REST_POST_CASES[spec.rest_path]()
+    http = TestClient(api_module.app).post(spec.rest_path, json=inputs)
+
+    async def native():
+        async with Client(mcp.app) as client:
+            return await call_calculation(
+                client,
+                "bazi_hourly_timing",
+                inputs,
+                raise_on_error=False,
+            )
+
+    protocol = asyncio.run(native())
+    argv = ["bazi_hourly_timing"]
+    for key, value in inputs.items():
+        argv += [
+            "--" + key.replace("_", "-"),
+            str(value).lower() if isinstance(value, bool) else str(value),
+        ]
+    assert cli_run(argv) == 1
+    local = json.loads(capsys.readouterr().out)
+    assert http.status_code == 503 and protocol.is_error
+    for result in [http.json(), protocol.structured_content, local]:
+        assert "error" in result and "liushi" not in result

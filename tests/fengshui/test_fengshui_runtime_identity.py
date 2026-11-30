@@ -62,7 +62,7 @@ def test_used_calendar_fallback_reaches_outer_receipt_even_away_from_boundary(
     elif kind == "birth_date":
         result = calculate_minggua(birth_date="2000-07-01", gender="male")
     else:
-        request = payload("xuankong_natal")
+        request = payload("xuankong_house_chart")
         request["period"] = {
             "basis": "construction_completion",
             "event_year": 2004,

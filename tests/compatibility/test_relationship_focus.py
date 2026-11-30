@@ -97,9 +97,9 @@ def test_bazi_compatibility_dense_cross_chart_adversarial_budget_and_isomorphism
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
-    assert default_bytes <= 10240, (
-        f"bazi_compatibility dense+district exceeded 10240 B: {default_bytes}"
-    )
+    assert (
+        default_bytes <= 10240
+    ), f"bazi_compatibility dense+district exceeded 10240 B: {default_bytes}"
     _assert_compat_subset(
         {k: v for k, v in default_payload.items() if k != "run_metadata"},
         {k: v for k, v in full_payload.items() if k != "run_metadata"},

@@ -183,3 +183,17 @@ def test_hits_are_sorted_by_age() -> None:
     result = calculate_persian_directed(**_BIRTH_1998)
     ages = [h["age"] for h in result["persian_directions"]["hits"]]
     assert ages == sorted(ages)
+
+
+def test_persian_hit_limit_keeps_the_first_actual_age_with_equal_display_labels() -> (
+    None
+):
+    result = build_persian_directed_payload(
+        {"Sun": 0, "Uranus": 1.004, "Neptune": 1.001},
+        [],
+        max_age_years=2,
+        limit=1,
+    )
+    assert result["hit_count"] == 1
+    assert result["hits"][0]["age"] == 1
+    assert result["hits"][0]["significator"] == "Neptune"

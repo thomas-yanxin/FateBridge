@@ -222,9 +222,9 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
     )
     assert "error" not in pd_chart, pd_chart
     hits = pd_chart["primary_directions_chart"]["hits"]
-    assert hits, (
-        "Expected PD chart hits in 2045..2050 window far from 2026 analysis_datetime"
-    )
+    assert (
+        hits
+    ), "Expected PD chart hits in 2045..2050 window far from 2026 analysis_datetime"
     assert all("2045-01-01" <= h["event_datetime"][:10] <= "2050-12-31" for h in hits)
 
     # bazi_luck_cycles window pushdown
@@ -436,7 +436,7 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
         assert out["person_info"] == overview["person_info"]
         assert out[key]
         first = out[key][0]
-        assert core_keys.issubset(first.keys()), (
-            f"{key} missing {core_keys - first.keys()}"
-        )
+        assert core_keys.issubset(
+            first.keys()
+        ), f"{key} missing {core_keys - first.keys()}"
         model_cls.model_validate(first)

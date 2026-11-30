@@ -63,7 +63,9 @@ TARGETED_INCLUDES: dict[str, list[str]] = {
     "jinsuo": ["layers.jinsuo.twenty_four_mountains"],
     "annual_stars": ["layers.annual_stars.time_context.timing"],
     "monthly_stars": ["layers.monthly_stars.daily_stars.palaces"],
-    "xuankong_natal": ["layers.xuankong_natal.chart.structure.classical_patterns"],
+    "xuankong_house_chart": [
+        "layers.xuankong_natal.chart.structure.classical_patterns"
+    ],
     "assess": ["layout_analysis.element_relationships"],
 }
 
@@ -99,7 +101,7 @@ def _assert_isomorphic_subset(subset: object, full: object, *, path: str = "") -
         "jinsuo",
         "annual_stars",
         "monthly_stars",
-        "xuankong_natal",
+        "xuankong_house_chart",
         "assess",
     ],
 )
@@ -277,7 +279,7 @@ def test_include_and_fields_mutex_returns_422(
 
 
 def test_xuankong_evidence_views_via_include() -> None:
-    spec = SPECS["xuankong_natal"]
+    spec = SPECS["xuankong_house_chart"]
     options = ExecutionOptions(as_of=AS_OF)
     req = spec.request_model.model_validate(
         {
@@ -368,8 +370,8 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     assert bz_inc["layers"]["bazhai"]["occupants"] == []
 
     # Empty candidates=[] on uniquely resolved fengshui_xuankong_house_chart behaves identically.
-    xk_spec = SPECS["xuankong_natal"]
-    xk_req = xk_spec.request_model.model_validate(payload("xuankong_natal"))
+    xk_spec = SPECS["xuankong_house_chart"]
+    xk_req = xk_spec.request_model.model_validate(payload("xuankong_house_chart"))
     xk_raw = execute_with_receipt(xk_spec, xk_req, options=options)
     xk_default = cast(dict[str, Any], deliver_response(xk_raw, spec=xk_spec))
     xk_omitted_fields = xk_default["run_metadata"].get("omitted_fields") or []
@@ -436,9 +438,9 @@ def test_latency_and_payload_and_schema_budgets() -> None:
             "conventions",
         ):
             assert removed_key not in full_out, f"{spec.name} full leaked {removed_key}"
-            assert removed_key not in default_out, (
-                f"{spec.name} default leaked {removed_key}"
-            )
+            assert (
+                removed_key not in default_out
+            ), f"{spec.name} default leaked {removed_key}"
         for layer in full_out["layers"].values():
             assert "ruleset" not in layer
         for layer in default_out["layers"].values():
@@ -738,7 +740,7 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
         execute_with_receipt(
             specs["fengshui_xuankong_house_chart"],
             specs["fengshui_xuankong_house_chart"].request_model.model_validate(
-                payload("xuankong_natal")
+                payload("xuankong_house_chart")
             ),
             options=options,
         ),

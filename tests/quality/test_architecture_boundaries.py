@@ -68,8 +68,6 @@ def test_domain_and_shared_utilities_do_not_depend_on_outer_layers(
         *ADAPTERS,
         "fatebridge.application",
         "fatebridge.services",
-        "validation",
-        "fatebridge.validation",
     )
     violations = []
     for module, imports in dependency_graph.items():
@@ -160,17 +158,6 @@ def test_domain_catalogs_do_not_import_assembly_or_domain_services(
             }, module
         else:
             pass
-
-
-def test_runtime_does_not_import_offline_validation(dependency_graph) -> None:
-    violations = [
-        f"{module} -> {dep}"
-        for module, imports in dependency_graph.items()
-        if not matches(module, ("validation", "fatebridge.validation"))
-        for dep in imports
-        if matches(dep, ("validation", "fatebridge.validation"))
-    ]
-    assert not violations, "\n".join(sorted(violations))
 
 
 def test_shared_execution_layer_has_no_domain_specific_imports(

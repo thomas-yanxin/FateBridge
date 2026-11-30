@@ -271,9 +271,9 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert spec.name not in names
         names.add(spec.name)
         assert len(spec.operation_label_zh) <= 24, (spec.name, spec.operation_label_zh)
-        assert spec.required_output_fields, (
-            f"{spec.name} missing required_output_fields"
-        )
+        assert (
+            spec.required_output_fields
+        ), f"{spec.name} missing required_output_fields"
         out_fields = set(spec.output_model.model_fields)
         assert set(spec.required_output_fields) <= out_fields, (
             spec.name,

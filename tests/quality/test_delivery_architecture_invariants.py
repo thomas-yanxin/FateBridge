@@ -11,6 +11,7 @@ import pytest
 
 import fatebridge
 from fatebridge.application.examples import evidence_views
+from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
 from fatebridge.services.tool_catalog import CATALOG, PLUGINS
 
@@ -50,16 +51,16 @@ def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
     assert len(CATALOG) == 91
     for plugin in PLUGINS:
         for spec in plugin.specs:
-            assert spec.family == plugin.name, (
-                f"{spec.name}: family {spec.family!r} != plugin {plugin.name!r}"
-            )
-            assert spec.tradition in VALID_TRADITIONS, (
-                f"{spec.name}: invalid tradition {spec.tradition!r}"
-            )
+            assert (
+                spec.family == plugin.name
+            ), f"{spec.name}: family {spec.family!r} != plugin {plugin.name!r}"
+            assert (
+                spec.tradition in VALID_TRADITIONS
+            ), f"{spec.name}: invalid tradition {spec.tradition!r}"
             assert spec.intent, f"{spec.name}: empty intent"
-            assert set(spec.intent) <= VALID_INTENTS, (
-                f"{spec.name}: invalid intent {spec.intent!r}"
-            )
+            assert (
+                set(spec.intent) <= VALID_INTENTS
+            ), f"{spec.name}: invalid intent {spec.intent!r}"
 
 
 def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
@@ -69,9 +70,9 @@ def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
     assert "evidence_views" not in raw
     for tool_name, entry in raw.items():
         if isinstance(entry, dict):
-            assert "evidence_views" not in entry, (
-                f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
-            )
+            assert (
+                "evidence_views" not in entry
+            ), f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
 
 
 def _iter_guidance_strings(value: Any) -> list[str]:
@@ -98,9 +99,9 @@ def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadat
         assert tool_name in spec_by_name, f"Unknown tool {tool_name!r} in call_guidance"
         valid_views = set(spec_by_name[tool_name].omit_views)
         for text in _iter_guidance_strings(guidance):
-            assert "first_view" not in text, (
-                f"{tool_name} call_guidance still references removed first_view: {text}"
-            )
+            assert (
+                "first_view" not in text
+            ), f"{tool_name} call_guidance still references removed first_view: {text}"
             if "run_metadata.omitted_fields" in text:
                 assert "omitted_views" in text, (
                     f"{tool_name} call_guidance cites run_metadata.omitted_fields "
@@ -157,9 +158,9 @@ def test_omit_views_are_ssot_with_zero_zombies() -> None:
             assert view.purpose.strip(), f"{spec.name}.{view_name} has empty purpose"
             if view.omit_when is None:
                 for path in view.paths:
-                    assert path in static_omit, (
-                        f"Zombie OmitView {spec.name}.{view_name}: path {path!r} not in default_omit"
-                    )
+                    assert (
+                        path in static_omit
+                    ), f"Zombie OmitView {spec.name}.{view_name}: path {path!r} not in default_omit"
         derived = evidence_views(spec) or {}
         assert set(derived.keys()) == set(spec.omit_views.keys())
         for view_name, view in spec.omit_views.items():
@@ -259,15 +260,36 @@ def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
 
 
 def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
-    res = fatebridge.run(
-        "astrology_chart",
-        {
-            **_BIRTH_SAMPLE,
-            "apparent_model": "opaque_solar",
-        },
+    spec = next(item for item in CATALOG if item.name == "astrology_chart")
+    native_req = spec.request_model(**_BIRTH_SAMPLE, apparent_model="native")
+    opaque_req = spec.request_model(**_BIRTH_SAMPLE, apparent_model="opaque_solar")
+
+    assert "apparent_model_positions" in spec.effective_omit_paths(native_req)
+    assert "apparent_model_positions" not in spec.effective_omit_paths(opaque_req)
+
+    sample_payload: dict[str, Any] = {
+        "planets": {"Sun": {"longitude": 54.0, "sign": "Taurus"}},
+        "houses": {"1": {"cusp": 120.0}},
+        "aspects": [],
+        "apparent_model_positions": {"model": "opaque_solar", "planets": {}},
+        "run_metadata": {"as_of": "2026-01-01T00:00:00Z"},
+    }
+
+    native_delivered = deliver_response(
+        dict(sample_payload), spec=spec, request=native_req
     )
-    assert "apparent_model_positions" in res
-    assert "apparent_model" not in res["run_metadata"].get("omitted_views", [])
+    assert "apparent_model_positions" not in native_delivered
+    assert "apparent_model_positions" in native_delivered["run_metadata"].get(
+        "omitted_views", []
+    )
+
+    opaque_delivered = deliver_response(
+        dict(sample_payload), spec=spec, request=opaque_req
+    )
+    assert "apparent_model_positions" in opaque_delivered
+    assert "apparent_model_positions" not in opaque_delivered["run_metadata"].get(
+        "omitted_views", []
+    )
 
 
 # ---------------------------------------------------------------------------

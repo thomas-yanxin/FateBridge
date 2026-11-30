@@ -129,7 +129,7 @@ def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() ->
 def test_vedic_progression_from_extended_utc_analysis_clock(
     zone: str, hour: int, minute: int, target, expected: str
 ) -> None:
-    # Fixed TZif offsets and exact rational nominal-day quotient from R133.
+    # Fixed TZif offsets and exact rational nominal-day quotient.
     year, month, day = target
     result = calculate_vedicprog(
         birth_year=1900,
@@ -176,7 +176,7 @@ def test_progressions_from_birth_at_utc_year_zero(
         analysis_month=1,
         analysis_day=1,
     )
-    # R161: fixed integer Gregorian clock, with coordinates verified per source.
+    # Fixed integer Gregorian clock, with coordinates verified per source.
     progressed = datetime(1, 2, 4, 23, 57, 7, 245885, tzinfo=timezone.utc)
     with nullcontext() if use_files else empty_ephemeris_path():
         vedic = calculate_vedicprog(**inputs)

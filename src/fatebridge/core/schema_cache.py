@@ -53,9 +53,11 @@ def _merge_types(existing: object, extra: str) -> str | list[str]:
     types: list[str] = (
         [existing]
         if isinstance(existing, str)
-        else [item for item in existing if isinstance(item, str)]
-        if isinstance(existing, list)
-        else []
+        else (
+            [item for item in existing if isinstance(item, str)]
+            if isinstance(existing, list)
+            else []
+        )
     )
     if extra not in types:
         types.append(extra)

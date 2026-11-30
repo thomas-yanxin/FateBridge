@@ -16,16 +16,11 @@ ARTIFACT_DIRECTORIES = (
     ".ruff_cache",
     "htmlcov",
     "__pycache__",
-    "ci-evidence",
 )
 ARTIFACT_FILES = (
     ".coverage",
     ".DS_Store",
-    "ci-selection.json",
-    "cache-status.txt",
     "pytest-results.xml",
-    "nonuniform-reference-results.xml",
-    "resolved-dependencies.txt",
 )
 
 

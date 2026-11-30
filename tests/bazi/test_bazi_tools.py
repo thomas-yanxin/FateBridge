@@ -14,19 +14,19 @@ from tests.fixtures.transports import mcp_payload
 
 def _assert_isomorphic_subset(subset: Any, superset: Any, path: str = "$") -> None:
     if isinstance(subset, dict):
-        assert isinstance(superset, dict), (
-            f"{path}: expected dict, got {type(superset)}"
-        )
+        assert isinstance(
+            superset, dict
+        ), f"{path}: expected dict, got {type(superset)}"
         for key, value in subset.items():
             assert key in superset, f"{path}.{key}: missing from full canonical payload"
             _assert_isomorphic_subset(value, superset[key], f"{path}.{key}")
     elif isinstance(subset, list):
-        assert isinstance(superset, list), (
-            f"{path}: expected list, got {type(superset)}"
-        )
-        assert len(subset) == len(superset), (
-            f"{path}: list length mismatch {len(subset)} != {len(superset)}"
-        )
+        assert isinstance(
+            superset, list
+        ), f"{path}: expected list, got {type(superset)}"
+        assert len(subset) == len(
+            superset
+        ), f"{path}: list length mismatch {len(subset)} != {len(superset)}"
         for index, (sub_item, super_item) in enumerate(zip(subset, superset)):
             _assert_isomorphic_subset(sub_item, super_item, f"{path}[{index}]")
     else:
@@ -189,9 +189,9 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
-    assert default_bytes <= 10240, (
-        f"bazi_timing before_dayun exceeded 10240 B: {default_bytes}"
-    )
+    assert (
+        default_bytes <= 10240
+    ), f"bazi_timing before_dayun exceeded 10240 B: {default_bytes}"
     assert default_payload["dayun"]["status"] == "before_dayun"
     assert len(default_payload["dayun"]["xiaoyun_timeline"]) == 10
     _assert_isomorphic_subset(
@@ -297,9 +297,9 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
     monthly_full = deliver_response(monthly_canonical, spec=monthly_spec, include=["*"])
     monthly_bytes = len(json.dumps(monthly_default, ensure_ascii=False).encode("utf-8"))
 
-    assert monthly_bytes <= 9500, (
-        f"bazi_monthly_timing exceeded 9500 B: {monthly_bytes}"
-    )
+    assert (
+        monthly_bytes <= 9500
+    ), f"bazi_monthly_timing exceeded 9500 B: {monthly_bytes}"
     _assert_isomorphic_subset(_business(monthly_default), _business(monthly_full))
 
 
@@ -333,9 +333,9 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     full_payload = deliver_response(canonical, spec=spec, include=["*"])
     default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
 
-    assert default_bytes <= 10240, (
-        f"solar_term_timeline {analysis_year} {birth_timezone} exceeded 10 KiB: {default_bytes}"
-    )
+    assert (
+        default_bytes <= 10240
+    ), f"solar_term_timeline {analysis_year} {birth_timezone} exceeded 10 KiB: {default_bytes}"
     _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
     omitted_views = default_payload["run_metadata"]["omitted_views"]
     assert isinstance(omitted_views, list) and len(omitted_views) > 0

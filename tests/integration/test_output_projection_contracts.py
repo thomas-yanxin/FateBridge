@@ -213,16 +213,11 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    spec_key = (
-        "fengshui_xuankong_house_chart"
-        if name == "xuankong_natal"
-        else f"fengshui_{name}"
-    )
-    spec = SPECS[spec_key]
+    spec = SPECS[f"fengshui_{name}"]
     inputs = payload(name)
     # Assess exposes several independent rule layers, including the natal one.
     if name == "assess":
-        natal = payload("xuankong_natal")
+        natal = payload("xuankong_house_chart")
         inputs["house"] = natal.pop("house")
         inputs["xuankong"] = natal
         inputs["methods"] = ["bazhai", "jinsuo", "annual_stars", "xuankong_natal"]

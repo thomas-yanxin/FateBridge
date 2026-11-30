@@ -61,7 +61,7 @@ def test_integer_ceiling_keeps_submicrosecond_source_remainders(integer, ticks) 
 def test_explicit_age_uses_retained_span_at_all_three_boundaries(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    # Fixed R28 N03_K+1 source point. It is just after three nominal years.
+    # Source point just past three nominal years (9 days + 1 sub-microsecond tick).
     # Integer ages 3, 13 and 123 fall before start, in period 1 and in period 12.
     birth = datetime(2000, 1, 1, tzinfo=timezone.utc)
     span = 9 + Fraction(1, 16384 * 86400 * 1_000_000)

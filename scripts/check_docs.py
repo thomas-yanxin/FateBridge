@@ -311,11 +311,7 @@ def markdown_paths() -> list[Path]:
     )
     for current, directories, files in os.walk(ROOT / "docs", followlinks=False):
         directories[:] = [
-            name
-            for name in directories
-            if name != "reviews"
-            and name != "validation"
-            and not (Path(current) / name).is_symlink()
+            name for name in directories if not (Path(current) / name).is_symlink()
         ]
         paths.update(Path(current) / name for name in files if name.endswith(".md"))
     return sorted(paths)
