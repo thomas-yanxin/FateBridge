@@ -104,7 +104,7 @@ def test_extra_returns_service_uses_native_lahiri_for_natal_and_events() -> None
         if row["body"] == "Jupiter"
     )
     target = native_longitude(swe.JUPITER, BIRTH, True)
-    assert row["natal_longitude"]["absolute_degree"] == pytest.approx(target, abs=1e-10)
+    assert row["natal_longitude"]["longitude"] == pytest.approx(target, abs=1e-10)
     at = datetime.fromisoformat(row["next_return"]["datetime_utc"])
     assert (at.year, at.month, at.day) == (2002, 4, 25)
     assert (
@@ -360,9 +360,7 @@ def test_nearest_return_and_zodiac_agree_across_rest_mcp_cli(
             if row["body"] == "Jupiter"
         )
         target = native_longitude(swe.JUPITER, BIRTH, zodiac == "Sidereal")
-        assert row["natal_longitude"]["absolute_degree"] == pytest.approx(
-            target, abs=1e-10
-        )
+        assert row["natal_longitude"]["longitude"] == pytest.approx(target, abs=1e-10)
         at = datetime.fromisoformat(row["next_return"]["datetime_utc"])
         assert (at.year, at.month, at.day) == (2002, 4, expected_day)
         assert (

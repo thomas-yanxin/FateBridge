@@ -22,7 +22,7 @@ from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.cli import run
 from fatebridge.core.fengshui.models import Coverage
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.fengshui import PAYLOADS, payload
 from tests.support.transports import (
     cached_output_validator,
@@ -30,7 +30,7 @@ from tests.support.transports import (
     capability_contracts,
 )
 
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 AS_OF = "2026-10-12T02:00:00Z"
 
 
@@ -39,7 +39,7 @@ class CurrentBusiness(Protocol):
 
 
 def test_tool_specific_nested_contracts_are_published_at_the_catalog_root() -> None:
-    for spec in CATALOG:
+    for spec in all_catalog():
         assert "run_metadata" in spec.output_model.model_fields, spec.name
         assert set(spec.required_output_fields) <= set(
             spec.output_model.model_fields
@@ -149,7 +149,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
                 "include_output_schema": True,
             },
         ).json()["output_schema"]
-        for spec in CATALOG
+        for spec in all_catalog()
     }
     openapi = rest.get("/openapi.json").json()
 
@@ -171,8 +171,8 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
             }
 
     published = asyncio.run(native_schemas())
-    assert set(published) == {spec.name for spec in CATALOG if spec.expose_mcp}
-    for spec in CATALOG:
+    assert set(published) == {spec.name for spec in all_catalog() if spec.expose_mcp}
+    for spec in all_catalog():
         central = model_schema(spec.output_model)
         assert (
             run(

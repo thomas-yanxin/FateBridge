@@ -66,13 +66,13 @@ from fatebridge.core.metaphysics.jinkou.year_fate import (
     ordinal_year_fate,
 )
 from fatebridge.utils.data import (
+    BRANCH_COMBINATIONS,
+    BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
     ELEMENT_GENERATES,
     HEAVENLY_STEMS,
     SEXAGENARY_INDEX,
-    SIX_CLASH_BRANCHES,
-    SIX_HARMONY_BRANCHES,
     STEM_ELEMENTS,
     branch_element_text,
     sexagenary_index_for,
@@ -1142,7 +1142,7 @@ def defeat_check(position: str, phase: str, seat: str) -> dict[str, object]:
 
 
 def calendar_target(rid: str, ref: str) -> str:
-    return ref if rid.endswith("build") else SIX_CLASH_BRANCHES[ref]
+    return ref if rid.endswith("build") else BRANCH_CONFLICTS[ref]
 
 
 def calendar_check(rid: str, position: str, a: str, b: str) -> dict[str, object]:
@@ -1209,7 +1209,7 @@ def _same_rel(value: Mapping[str, object], key: str, expected: object) -> None:
 
 def _branch_rel(value: Mapping[str, object], key: str) -> str | None:
     v = value.get(key)
-    if v is not None and (not isinstance(v, str) or v not in SIX_CLASH_BRANCHES):
+    if v is not None and (not isinstance(v, str) or v not in BRANCH_CONFLICTS):
         raise ValueError("京本结构关系须使用单个明确地支")
     return v if isinstance(v, str) else None
 
@@ -1714,9 +1714,9 @@ def ganzhi_pair_facts(left: str, right: str) -> dict[str, object]:
         "stem_harmony_matched": el is not None,
         "canonical_stem_pair": canonical_pair,
         "candidate_element": el,
-        "branch_harmony_matched": SIX_HARMONY_BRANCHES[left[1]] == right[1],
+        "branch_harmony_matched": BRANCH_COMBINATIONS[left[1]] == right[1],
         "both_harmonies_matched": el is not None
-        and SIX_HARMONY_BRANCHES[left[1]] == right[1],
+        and BRANCH_COMBINATIONS[left[1]] == right[1],
         "left_ganzhi_xun_head": lx,
         "right_ganzhi_xun_head": rx,
         "same_ganzhi_xun": lx == rx,

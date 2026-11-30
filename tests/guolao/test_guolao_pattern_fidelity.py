@@ -12,7 +12,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.guolao import moira as m
 from fatebridge.services.guolao import calculate_guolao_chart
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 
 ALONE = dict(zip(m.MOIRA_PLANET_ORDER, range(11)))
@@ -275,7 +275,7 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
         == "shoushi_du_365_2575"
     )
 
-    spec = next(s for s in CATALOG if s.name == "guolao_chart")
+    spec = next(s for s in all_catalog() if s.name == "guolao_chart")
     req = spec.request_model.model_validate(
         {
             "birth_year": 1990,

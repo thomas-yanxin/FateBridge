@@ -16,7 +16,7 @@ from fatebridge.core.requests.western_events import (
     AstroElectionRequest,
     AstroHoraryRequest,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import MCP_CASES
 from tests.support.transports import call_calculation
 
@@ -187,7 +187,7 @@ def test_restrictions_match_rest_mcp_cli_and_never_reach_services(
     import fatebridge.application.execution as execution
     from fatebridge.mcp_server import create_mcp_app
 
-    spec = resolve_spec(CATALOG, tool)
+    spec = resolve_spec(all_catalog(), tool)
     assert spec is not None
 
     # The adapters must reject raw input before execution, independent of backend availability.
@@ -221,7 +221,7 @@ def test_restrictions_match_rest_mcp_cli_and_never_reach_services(
 
 
 def test_health_is_cultural_and_has_no_disease_or_treatment_recommendations() -> None:
-    spec = resolve_spec(CATALOG, "bazi_health")
+    spec = resolve_spec(all_catalog(), "bazi_health")
     assert spec is not None
     request = spec.request_model.model_validate(MCP_CASES["bazi_health"][1]())
     result = invoke_validated_service(spec, request)
@@ -251,7 +251,7 @@ def test_health_output_contract_excludes_clinical_claim_fields() -> None:
 
 
 def test_parent_child_rules_do_not_recommend_reproduction_or_predict_count() -> None:
-    spec = resolve_spec(CATALOG, "bazi_children")
+    spec = resolve_spec(all_catalog(), "bazi_children")
     assert spec is not None
     request = spec.request_model.model_validate(
         {**MCP_CASES["bazi_children"][1](), "gender": "female"}

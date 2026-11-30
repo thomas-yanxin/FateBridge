@@ -11,12 +11,12 @@ from fatebridge.core.metaphysics.common import (
     LIURENG_GUIREN_NIGHT,
 )
 from fatebridge.utils.data import (
+    BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
     ELEMENT_GENERATES,
     HEAVENLY_STEMS,
     SEXAGENARY_INDEX,
-    SIX_CLASH_BRANCHES,
     branch_element_text,
     kongwang_for_ganzhi,
     rotate_sequence,
@@ -342,7 +342,7 @@ def _evaluate_patterns(
             if op == "equal_branch":
                 return bool(a == b)
             if op == "clash":
-                return bool(SIX_CLASH_BRANCHES[a] == b)
+                return bool(BRANCH_CONFLICTS[a] == b)
             return bool(BRANCH_COMBINES[a] == b)
         if op == "stem_combine":
             a = by_role[parts[0]]["content"]
@@ -790,8 +790,8 @@ CALENDAR_CONTEXTS = (
 def natal_absolute(
     general_branch: str, natal_branch: str | None, *, input_source: str | None = None
 ) -> dict[str, Any]:
-    if general_branch not in SIX_CLASH_BRANCHES or (
-        natal_branch is not None and natal_branch not in SIX_CLASH_BRANCHES
+    if general_branch not in BRANCH_CONFLICTS or (
+        natal_branch is not None and natal_branch not in BRANCH_CONFLICTS
     ):
         raise ValueError("大绝需要有效将神支及明确的本命十二地支")
     source = input_source or (
@@ -866,7 +866,7 @@ def structural_relations(
             == (
                 (year_branch if anchor == "year" else day_branch)
                 if rule_id.endswith("build")
-                else SIX_CLASH_BRANCHES[year_branch if anchor == "year" else day_branch]
+                else BRANCH_CONFLICTS[year_branch if anchor == "year" else day_branch]
             ),
         }
         for rule_id, name, positions, anchor in CALENDAR_CONTEXTS

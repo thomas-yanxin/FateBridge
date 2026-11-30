@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Literal, TypedDict, cast
+from typing import Literal, TypedDict, cast
 
 from typing_extensions import NotRequired
 
@@ -343,23 +343,3 @@ def get_place_index() -> SqlitePlaceIndex:
             "Run scripts/build_place_index.py to generate it."
         )
     return SqlitePlaceIndex(db_path)
-
-
-_EXPORTED_ATTRS = {
-    "KNOWN_BIRTH_PLACE_ENTRIES": "entries",
-    "PLACE_BY_ID": "place_by_id",
-    "COUNTRIES": "countries",
-    "MANIFEST": "manifest",
-    "PLACE_ALIAS_INDEX": "alias_index",
-    "PLACE_CONTEXT_INDEX": "context_index",
-    "PLACE_CONTEXT_COMMAS": "context_commas",
-    "MAX_PLACE_ALIAS_LENGTH": "max_alias_length",
-    "PREFERRED_PLACE_ALIASES": "preferred_aliases",
-}
-
-
-def __getattr__(name: str) -> Any:
-    field_name = _EXPORTED_ATTRS.get(name)
-    if field_name is not None:
-        return getattr(get_place_catalog(), field_name)
-    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

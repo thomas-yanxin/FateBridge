@@ -314,14 +314,12 @@ def build_native_subject(
     selected_path = configured_ephemeris_path()
     models: dict[str, str] = {}
     source_trace = PhysicalEphemerisTrace()
-    motion_metadata: dict[str, Any] = {}
     states = {}
     for planet in PLANET_SEQUENCE:
         result = _swisseph_planet_state(
             planet,
             julian_day_tt=native_tt,
             source_trace=source_trace,
-            motion_metadata=motion_metadata,
         )
         if result is None:
             raise ValueError(

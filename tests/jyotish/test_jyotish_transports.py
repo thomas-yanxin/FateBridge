@@ -19,11 +19,11 @@ from fatebridge.cli import run
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.jyotish.dasha import YEAR_DAYS
 from fatebridge.core.requests.jyotish import VedicChartRequest, VimshottariDashaRequest
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 from tests.support.transports import cached_mcp_app, call_calculation
 
-SPECS = {s.name: s for s in CATALOG}
+SPECS = {s.name: s for s in all_catalog()}
 AS_OF = "2026-10-22T12:00:00+08:00"
 SHARED_YEAR_BASES = ("sidereal_365_25636", "tropical_365_2425", "savana_360")
 

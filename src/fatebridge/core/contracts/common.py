@@ -234,9 +234,6 @@ class SolarTerm(CivilPointLabelEvidence):
     ephemeris_model: str | None = None
     solar_model_details: dict[str, OpenJsonValue] | None = None
     date_key: str | None = None
-    datetime: str | None = Field(
-        None, description="兼容本地钟面标签；不含偏移，重复小时不能仅据此复原瞬间"
-    )
     datetime_with_offset: str | None = Field(
         None,
         description="实际民用钟时的带偏移ISO表示；沿用声明时标政策，不认证绝对UTC精度",
@@ -267,7 +264,6 @@ class SolarTerm(CivilPointLabelEvidence):
         if self.datetime_utc is not None and any(
             value is not None
             for value in (
-                self.datetime,
                 self.utc_offset_seconds,
                 self.fold,
                 self.date_key,
@@ -285,9 +281,6 @@ class SolarTerm(CivilPointLabelEvidence):
             and offset.total_seconds() != self.utc_offset_seconds
         ):
             raise ValueError("节气时间字符串与utc_offset_seconds不一致")
-        if self.datetime is not None:
-            if not clock.matches_wall_label(self.datetime):
-                raise ValueError("节气旧钟面标签与带偏移时间不一致")
         return self
 
 
@@ -300,7 +293,6 @@ class LunarCalendar(PartialOutput):
     year_cn: str | None = None
     month_cn: str | None = None
     day_cn: str | None = None
-    birth: str | None = None
     display: str | None = None
     day_ganzhi: str | None = None
     month_ganzhi: str | None = None

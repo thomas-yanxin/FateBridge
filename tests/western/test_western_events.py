@@ -257,7 +257,7 @@ def test_cardinal_ingress_cast_is_on_the_entered_side_of_each_sign_boundary() ->
         sun = result["mundane_ingress_chart"]["points"]["sun"]
         assert sun["sign"] == sign
         assert 0 <= (sun["longitude"] - target) % 360 < 1e-6
-        assert 0 <= sun["absolute_degree"] < 360
+        assert 0 <= sun["longitude"] < 360
         assert 0 <= sun["degree"] < 30
         assert (
             result["mundane_ingress_chart"]["calculation_basis"]["julian_day_tt"]
@@ -272,9 +272,9 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
     from fatebridge.application.response_delivery import deliver_response
     from fatebridge.core.contracts.western import PlanetaryReturnsOutput
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(s for s in CATALOG if s.name == "planetary_returns")
+    spec = next(s for s in all_catalog() if s.name == "planetary_returns")
     w_start, w_end = "2025-01-01", "2028-12-31"
     req = spec.request_model.model_validate(
         {

@@ -479,7 +479,7 @@ def _calendar(value: object) -> None:
         if evidence.get("datetime_utc") is not None:
             _keys(evidence, "datetime_utc civil_point comparison_policy")
         else:
-            _keys(evidence, "datetime datetime_with_offset utc_offset_seconds fold")
+            _keys(evidence, "datetime_with_offset utc_offset_seconds fold")
     _keys(c["solar_term_delta"], "days_since_current days_until_next description")
 
 
@@ -855,4 +855,3 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     summary: str | None = None
     time_ganzhi: str | None = None
     year_ganzhi: str | None = None
-    year_jieqi: str | None = None

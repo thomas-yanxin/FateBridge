@@ -43,7 +43,7 @@ from fatebridge.services.jyotish import (
     calculate_vedic_chart,
     calculate_vimshottari,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 
 UTC = timezone.utc
@@ -215,7 +215,7 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
     assert "yogas" in india["yogas"]
 
     # Default delivery size check (<=10 KiB) & lossless include=["*"]
-    vedic_spec = next(s for s in CATALOG if s.name == "vedic_chart")
+    vedic_spec = next(s for s in all_catalog() if s.name == "vedic_chart")
     vedic_raw = execute_with_receipt(
         vedic_spec,
         vedic_spec.request_model.model_validate(
@@ -293,7 +293,7 @@ def test_five_ayanamsas_and_all_dasha_systems() -> None:
     assert "yogini" in dasha_res and len(dasha_res["yogini"]["timeline"]) == 8
     assert "ashtottari" in dasha_res and len(dasha_res["ashtottari"]["timeline"]) == 8
     assert "chara" in dasha_res and len(dasha_res["chara"]["timeline"]) == 12
-    dasha_spec = next(s for s in CATALOG if s.name == "vimshottari_dasha")
+    dasha_spec = next(s for s in all_catalog() if s.name == "vimshottari_dasha")
     dasha_raw = execute_with_receipt(
         dasha_spec,
         dasha_spec.request_model.model_validate(
@@ -402,7 +402,7 @@ def test_parallel_native_positions_are_isolated() -> None:
 
 
 def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
-    vedic_spec = next(s for s in CATALOG if s.name == "vedic_chart")
+    vedic_spec = next(s for s in all_catalog() if s.name == "vedic_chart")
     brief = describe_brief_spec(vedic_spec)
     assert brief["output_shape"]["summary"] == "str"
     assert "d9" in brief["evidence_views"]
@@ -463,7 +463,7 @@ def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
 
 
 def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
-    dasha_spec = next(s for s in CATALOG if s.name == "vimshottari_dasha")
+    dasha_spec = next(s for s in all_catalog() if s.name == "vimshottari_dasha")
     brief = describe_brief_spec(dasha_spec)
     assert brief["output_shape"]["summary"] == "str"
     assert "birth_time_sensitivity" in brief["evidence_views"]

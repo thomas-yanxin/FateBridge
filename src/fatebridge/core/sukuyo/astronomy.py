@@ -110,7 +110,6 @@ def build_equatorial_mansions(birth: AstroBirthInfo) -> dict[str, Any]:
         hsys=0,
         zodiacal=0,
         observer_geometry=False,
-        correct_motion=False,
     )
     bodies = [
         {

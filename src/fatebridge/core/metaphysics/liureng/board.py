@@ -35,7 +35,6 @@ from fatebridge.core.metaphysics.ren_calendar import (
     MonthGeneralMode,
     compact_calendar_policy,
     compute_month_general,
-    month_general_for_term,
     ruleset_metadata,
     symbolic_calendar_policy,
     xun_dun_stems,
@@ -48,13 +47,13 @@ from fatebridge.core.metaphysics.ren_gods import (
 )
 from fatebridge.utils.birth_input import normalize_gender_en
 from fatebridge.utils.data import (
+    BRANCH_COMBINATIONS,
+    BRANCH_CONFLICTS,
+    BRANCH_HARMS,
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
     ELEMENT_GENERATES,
     HEAVENLY_STEMS,
-    SIX_CLASH_BRANCHES,
-    SIX_HARM_BRANCHES,
-    SIX_HARMONY_BRANCHES,
     branch_element_text,
     ganzhi_text,
     kongwang_for_ganzhi,
@@ -120,11 +119,11 @@ def _branch_relation(
 ) -> str:
     if left_branch == right_branch:
         return same_label
-    if SIX_HARMONY_BRANCHES.get(left_branch) == right_branch:
+    if BRANCH_COMBINATIONS.get(left_branch) == right_branch:
         return "六合"
-    if SIX_CLASH_BRANCHES.get(left_branch) == right_branch:
+    if BRANCH_CONFLICTS.get(left_branch) == right_branch:
         return "六冲"
-    if SIX_HARM_BRANCHES.get(left_branch) == right_branch:
+    if BRANCH_HARMS.get(left_branch) == right_branch:
         return "六害"
     return "平"
 
@@ -509,7 +508,7 @@ def build_liureng_board(
         "classification": classification,
         "board_order": "天盘顺布",
         "guiren_order": "逆" if guiren_reverse else "顺",
-        "ruleset": ruleset_metadata("liureng", guiren_profile=guiren_profile),
+        "ruleset": ruleset_metadata("liureng"),
         "kongwang": kongwang,
         "xun_head": xun_head,
         "month_building_element": branch_element_text(month_branch),
@@ -578,7 +577,6 @@ __all__ = [
     "LIURENG_GUIREN_REVERSED_EARTH",
     "LIURENG_MONTH_GENERAL_BY_TERM",
     "TwelveGodLayout",
-    "_liureng_month_general_for_term",
     "_liureng_month_general_on_hour",
     "_liureng_upper_lower_relation",
     "build_liureng_board",
@@ -587,5 +585,3 @@ __all__ = [
     "derive_selection",
     "twelve_god_layout",
 ]
-
-_liureng_month_general_for_term = month_general_for_term

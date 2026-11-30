@@ -17,9 +17,9 @@ from fatebridge.core.fengshui.models import MingguaRequest
 from fatebridge.core.requests.birth import AstroBirthRequest
 from fatebridge.core.requests.timing import LiunianAnalysisRequest
 from fatebridge.core.response_models import output_model_for
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 
 BIRTH_ARGS = {
     "name": "测试甲",

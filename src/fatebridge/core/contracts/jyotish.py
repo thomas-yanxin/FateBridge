@@ -122,7 +122,7 @@ class JyotishProfile(PartialOutput):
     nonphysical_factor_models: dict[str, str] | None = None
     native_node_return_flags: dict[str, int] | None = None
     ephemeris_quality: Object | None = None
-    julian_day_ut: float | None = None
+    julian_day_ut1: float | None = None
     julian_day_tt: float | None = None
     julian_day_utc: float | None = None
     time_scale_context: Object | None = None

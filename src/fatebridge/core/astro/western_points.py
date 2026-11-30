@@ -185,7 +185,6 @@ def point_to_dict(point_name: str, point: NativePoint) -> dict[str, Any]:
         "sign": sign_name,
         "sign_label": sign_label(sign_name),
         "degree": float(point.position),
-        "absolute_degree": float(point.abs_pos),
         "longitude": float(point.abs_pos),
         "house": house_number(house_name),
         "house_label": house_label(house_name),
@@ -212,7 +211,6 @@ def longitude_to_point_dict(point_name: str, absolute_degree: Angle) -> dict[str
         "sign": sign_name,
         "sign_label": sign_label(sign_name),
         "degree": displayed_degree,
-        "absolute_degree": normalized_degree,
         "longitude": normalized_degree,
     }
 

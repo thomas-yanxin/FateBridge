@@ -52,13 +52,13 @@ BIRTH = dict(
 )
 
 
-def _point(absolute_degree: float, sign: str = "Aries", **extra) -> dict:
+def _point(longitude: float, sign: str = "Aries", **extra) -> dict:
     """Minimal natal_reference point stub for unit-testing builders directly."""
     return {
-        "absolute_degree": absolute_degree,
+        "longitude": longitude,
         "sign": sign,
         "sign_label": sign,
-        "degree": absolute_degree % 30.0,
+        "degree": longitude % 30.0,
         "house": extra.get("house"),
         "house_label": extra.get("house_label"),
         "retrograde": extra.get("retrograde", False),
@@ -75,8 +75,8 @@ def test_harmonic_multiplies_longitude_mod_360() -> None:
     }
     payload = build_harmonic_payload(natal, harmonic=9, orb=2.0)
     # 40 * 9 = 360 -> 0 ; 60 * 9 = 540 -> 180
-    assert payload["positions"]["sun"]["absolute_degree"] == 0.0
-    assert payload["positions"]["moon"]["absolute_degree"] == 180.0
+    assert payload["positions"]["sun"]["longitude"] == 0.0
+    assert payload["positions"]["moon"]["longitude"] == 180.0
     # 0 vs 180 are 180° apart -> not a conjunction within orb 2.
     assert payload["resonant_conjunctions"] == []
 
@@ -311,8 +311,8 @@ def test_planetary_arc_directs_whole_chart_by_source_arc() -> None:
     # arc_source=Moon -> arc = 130-100 = 30; every point advances 30°.
     payload = build_planetary_arc_payload(natal, progressed, arc_source="Moon", orb=1.0)
     assert payload["arc_degrees"] == 30.0
-    assert payload["positions"]["sun"]["absolute_degree"] == 40.0
-    assert payload["positions"]["mars"]["absolute_degree"] == 230.0
+    assert payload["positions"]["sun"]["longitude"] == 40.0
+    assert payload["positions"]["mars"]["longitude"] == 230.0
 
 
 def test_planetary_arc_with_sun_source_equals_solar_arc() -> None:
@@ -357,7 +357,7 @@ def test_harmonic_natal_longitude_matches_chart_engine() -> None:
     result = calculate_harmonic_chart(**BIRTH, harmonic=7)
     sun = result["harmonic_chart"]["positions"]["sun"]
     expected = (sun["natal_absolute_degree"] * 7) % 360.0
-    assert abs(sun["absolute_degree"] - round(expected, 4)) < 1e-3
+    assert abs(sun["longitude"] - round(expected, 4)) < 1e-3
 
 
 def test_planetary_ages_pre_birth_date_reports_pre_birth_status() -> None:
@@ -783,7 +783,7 @@ def test_balbillus_matches_source_exaltation_and_129_subperiod_shares(
     # https://archive.org/download/ccagtome-08-part-3/CCAGTome08Part4.pdf
     # Full small years at exaltation, half at the opposite degree.
     natal = {
-        name.lower(): {"absolute_degree": longitude}
+        name.lower(): {"longitude": longitude}
         for name, longitude in (
             ("Sun", 19.0),
             ("Moon", 33.0),
@@ -794,7 +794,7 @@ def test_balbillus_matches_source_exaltation_and_129_subperiod_shares(
             ("Mercury", 165.0),
         )
     }
-    natal[planet.lower()]["absolute_degree"] = (exaltation + distance) % 360
+    natal[planet.lower()]["longitude"] = (exaltation + distance) % 360
     result = build_balbillus_payload(natal, start_planet=planet, mode="nearest")
     first = result["periods"][0]
     assert first["planet"] == planet
@@ -836,11 +836,11 @@ def test_harmonic_product_keeps_the_supplied_coordinate_on_its_side_of_each_sign
                 ):
                     exact = Decimal.from_float(longitude) * harmonic % 360
                     result = build_harmonic_payload(
-                        {"sun": {"absolute_degree": longitude}},
+                        {"sun": {"longitude": longitude}},
                         harmonic=harmonic,
                         orb=2,
                     )
-                    displayed = result["positions"]["sun"]["absolute_degree"]
+                    displayed = result["positions"]["sun"]["longitude"]
                     assert 0 <= displayed < 360
                     assert int(displayed // 30) == int(exact // 30)
 
@@ -849,7 +849,7 @@ def test_harmonic_conjunction_orb_uses_the_product_before_float_display() -> Non
     # 1.6 is a binary double above the exact decimal; the exact separation
     # of these supplied values times 20 exceeds 2, although float products tie.
     result = build_harmonic_payload(
-        {"sun": {"absolute_degree": 1.5}, "moon": {"absolute_degree": 1.6}},
+        {"sun": {"longitude": 1.5}, "moon": {"longitude": 1.6}},
         harmonic=20,
         orb=2,
     )
@@ -859,9 +859,9 @@ def test_harmonic_conjunction_orb_uses_the_product_before_float_display() -> Non
 def test_harmonic_contacts_are_ordered_before_rounding_four_decimal_labels() -> None:
     result = build_harmonic_payload(
         {
-            "sun": {"absolute_degree": 0},
-            "moon": {"absolute_degree": 1.00004},
-            "mercury": {"absolute_degree": 1.00001},
+            "sun": {"longitude": 0},
+            "moon": {"longitude": 1.00004},
+            "mercury": {"longitude": 1.00001},
         },
         harmonic=1,
         orb=2,

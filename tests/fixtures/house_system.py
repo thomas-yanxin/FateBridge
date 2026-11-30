@@ -7,15 +7,15 @@ from fatebridge.core.requests.base import (
     AstroHouseValidatorMixin,
     OfflineHouseValidatorMixin,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import MCP_CASES, REST_POST_CASES
 
 HOUSE_SYSTEM_SPECS = tuple(
-    spec for spec in CATALOG if issubclass(spec.request_model, AstroHouseValidatorMixin)
+    spec for spec in all_catalog() if issubclass(spec.request_model, AstroHouseValidatorMixin)
 )
 HOUSE_CODE_SPECS = tuple(
     spec
-    for spec in CATALOG
+    for spec in all_catalog()
     if issubclass(spec.request_model, OfflineHouseValidatorMixin)
 )
 

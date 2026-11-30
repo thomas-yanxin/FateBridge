@@ -9,8 +9,6 @@ from fatebridge.core.heluo.chart import da_yun as _heluo_da_yun
 from fatebridge.core.heluo.judgment import (
     DEFAULT_MONTH_ASSIGNMENT,
     MonthAssignmentMethod,
-    attach_jiehou_evidence,
-    attach_solar_context,
     bind_seasonal_context,
     bind_solar_context,
     heluo_evidence,
@@ -192,12 +190,10 @@ def build_heluo_result(
         birth_utc_offset=confirmed_offset,
         input_clock=birth_clock,
     )
-    evidence = heluo_evidence(chart, judgment, st, four_pillars)
-    attach_solar_context(evidence, st)
+    evidence = heluo_evidence(chart)
     attach_birth_clock(evidence, clock)
     attach_pillar_links(evidence, pillar_links)
     jiehou = jiehou_evidence(st)
-    attach_jiehou_evidence(evidence, jiehou)
     # Slim solar boundary_context dependencies after cross-validation
     st["boundary_context"]["dependencies"] = [
         {

@@ -30,13 +30,10 @@ def native_lahiri_positions(
     *,
     julian_day_ut1: float,
     julian_day_tt: float | TTInstant | None,
-    lunar_adjustments: dict[str, Any] | None = None,
-    motion_metadata: dict[str, Any] | None = None,
     source_trace: PhysicalEphemerisTrace | None = None,
     node_mode: str = "mean",
 ) -> dict[str, dict[str, float]]:
     """Native zodiac coordinates/speeds; physical states remain for horizon."""
-    del lunar_adjustments, motion_metadata
     if runtime.swe is None:
         raise ValueError("原生Lahiri黄道转换需要Swiss Ephemeris")
     operation = "calc" if julian_day_tt is not None else "calc_ut"

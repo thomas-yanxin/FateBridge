@@ -136,9 +136,9 @@ def test_timeline_window_does_not_floor_a_fractional_computed_boundary(
     monkeypatch.setattr(timing, "require_calculated_solar_term", lambda term: None)
     result = TimingAnalysis.calculate_liuyue_timeline(2028)
     window = result[0]["gregorian_window"]
-    assert datetime.fromisoformat(window["start"]) == first.replace(tzinfo=None)
-    assert datetime.fromisoformat(window["end"]) == second.replace(tzinfo=None)
-    assert window["start"] == result[0]["start_term"]["datetime"]
+    assert datetime.fromisoformat(window["start"]) == first
+    assert datetime.fromisoformat(window["end"]) == second
+    assert window["start"] == result[0]["start_term"]["datetime_with_offset"]
 
 
 def test_actual_provider_lidong_replays_new_month_on_rest_native_mcp_and_cli(

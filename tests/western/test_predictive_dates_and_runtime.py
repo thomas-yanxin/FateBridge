@@ -77,7 +77,7 @@ def test_timing_aggregate_validates_age_and_preserves_far_future_layers(
     assert result["transits"]["current_transit"]["analysis_datetime"].startswith(
         str(analysis_year)
     )
-    assert result["directions"]["secondary_progression"]["sun"]["absolute_degree"] >= 0
+    assert result["directions"]["secondary_progression"]["sun"]["longitude"] >= 0
 
 
 def test_partial_analysis_date_preserves_every_supplied_field(

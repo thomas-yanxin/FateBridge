@@ -1,4 +1,4 @@
-"""Consolidated Sukuyo cached source loaders, compact textual evidence, and compatibility helpers."""
+"""Consolidated Sukuyo cached source loaders and compact textual evidence."""
 
 from __future__ import annotations
 
@@ -234,12 +234,8 @@ def _special_day_index() -> dict[tuple[str, int], list[dict[str, Any]]]:
 def special_day_evidence(
     mansion: str | None,
     weekday: int,
-    candidates: Sequence[str] = (),
-    *,
-    weekday_basis: str = "modern_utc_plus08_civil_midnight",
 ) -> dict[str, Any]:
     """Return slim special-day witness matches (甘露/金刚峰/罗刹), without editorial walls."""
-    del candidates, weekday_basis
     bundle = load_source(SPECIAL_DAYS_SOURCE)
     idx = _special_day_index()
     upper_rows = idx.get(("upper_taisho", weekday), [])
@@ -298,11 +294,8 @@ def special_day_evidence(
     }
 
 
-def calendar_day_evidence(
-    lunar_day: int, *, host_calendar_label: str = "中国农历"
-) -> dict[str, Any]:
+def calendar_day_evidence(lunar_day: int) -> dict[str, Any]:
     """Return slim T1299 lunar day classification (no 96 KB clock doctrine)."""
-    del host_calendar_label
     if type(lunar_day) is not int or not 1 <= lunar_day <= 30:
         raise ValueError("黑白月入月日须为1至30的整数")
     named = load_source(CALENDAR_DAY_SOURCE)["named_days"][(lunar_day - 1) % 15]
@@ -492,10 +485,7 @@ def clothing_reference(calendar: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def travel_direction_evidence(
-    mansion: str | None, candidates: Sequence[str] = ()
-) -> dict[str, Any]:
-    del candidates
+def travel_direction_evidence(mansion: str | None) -> dict[str, Any]:
     bundle = load_source(TRAVEL_SOURCE)
     records = (
         [with_text_layers(r) for r in bundle["rules"] if mansion in r["selectors"]]
@@ -563,10 +553,7 @@ def lower_methods_evidence(
     }
 
 
-def conjunction_doctrine(
-    mansion: str | None, candidates: Sequence[str] = ()
-) -> dict[str, Any]:
-    del candidates
+def conjunction_doctrine(mansion: str | None) -> dict[str, Any]:
     bundle = load_source(LOWER_MANSIONS_SOURCE)
     doctrine = bundle["conjunction_doctrine"]
     group = (
@@ -673,12 +660,6 @@ def assess_activity(
     }
 
 
-def candidate_compatibility_reading(*args: Any, **kwargs: Any) -> str:
-    """Compatibility helper for untouched services/divination.py; prose walls omitted."""
-    del args, kwargs
-    return ""
-
-
 def joint_reconstruction_contract(analysis: dict[str, Any]) -> str:
     """Describe the join actually returned, including states with no row filter."""
     shared = analysis.get("shared_reconstruction_analysis")
@@ -719,18 +700,3 @@ def joint_reconstruction_contract(analysis: dict[str, Any]) -> str:
         "未知日期、半日各自保留，不拆散完整联合支持记录再交叉；"
         "未获共同支持不等于历史绝对不可能，未裁定原典优先次序。"
     )
-
-
-def compatibility_reference_notes(*args: Any, **kwargs: Any) -> str:
-    del args, kwargs
-    return ""
-
-
-def research_scope(*args: Any, **kwargs: Any) -> dict[str, Any]:
-    del args, kwargs
-    return {"unknown_direction_rows": []}
-
-
-def scope_lines(*args: Any, **kwargs: Any) -> list[str]:
-    del args, kwargs
-    return [""]

@@ -96,7 +96,7 @@ def build_india(
         solar_context=solar_ctx,
         sun_speed=raw["speeds"]["Sun"],
         moon_speed=raw["speeds"]["Moon"],
-        jd_ut1=raw["julian_day_ut"],
+        jd_ut1=raw["julian_day_ut1"],
     )
     yogas = evaluate_yogas(raw["longitudes"], raw["ascendant"])
     karakas = chara_karakas(raw["longitudes"])
@@ -104,7 +104,7 @@ def build_india(
     upagrahas = upagrahas_and_special_lagnas(
         sun_longitude=raw["longitudes"]["Sun"],
         ascendant=raw["ascendant"],
-        jd_ut1=raw["julian_day_ut"],
+        jd_ut1=raw["julian_day_ut1"],
         solar_context=solar_ctx,
     )
 
@@ -185,7 +185,7 @@ def build_india(
             "ephemeris_models": raw["ephemeris_models"],
             "ephemeris_by_body": raw["ephemeris_by_body"],
             "physical_ephemeris_source": raw["physical_ephemeris_source"],
-            "julian_day_ut": raw["julian_day_ut"],
+            "julian_day_ut1": raw["julian_day_ut1"],
             "julian_day_tt": raw["julian_day_tt"],
             "julian_day_utc": raw["julian_day_utc"],
             "time_scale_context": raw["time_scale_context"],

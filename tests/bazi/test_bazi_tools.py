@@ -7,7 +7,7 @@ from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.services.bazi import calculate_bazi_birth
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import create_person_info
 from tests.fixtures.transports import mcp_payload
 
@@ -98,7 +98,7 @@ def test_fastmcp_bazi_birth_omits_deleted_snapshot_fields() -> None:
 
 
 def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     spec = specs["solar_terms_for_year"]
 
     unfiltered = execute_with_receipt(spec, spec.request_model(year=2026))
@@ -136,7 +136,7 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
 
 
 def test_bazi_timing_slims_nested_nodes_and_stays_isomorphic() -> None:
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     spec = specs["bazi_timing"]
     inputs = dict(example_input(spec) or {})
     canonical = execute_with_receipt(spec, spec.request_model(**inputs))
@@ -167,7 +167,7 @@ def test_bazi_timing_slims_nested_nodes_and_stays_isomorphic() -> None:
 def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
     extra_inputs: dict[str, Any],
 ) -> None:
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     spec = specs["bazi_timing"]
     req = spec.request_model(
         birth_year=2024,
@@ -241,7 +241,7 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
 def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism() -> (
     None
 ):
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     birth_spec = specs["bazi_birth_chart"]
     birth_req = birth_spec.request_model(
         name="测试超长名字边界",
@@ -315,7 +315,7 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     analysis_year: int,
     birth_timezone: str,
 ) -> None:
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     spec = specs["solar_term_timeline"]
     ex = example_input(spec) or {}
     req = spec.request_model(

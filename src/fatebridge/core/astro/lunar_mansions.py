@@ -368,12 +368,10 @@ def seven_luminary_mansion_positions(
     hsys: int | str | None = None,
     zodiacal: int | str | None = None,
     observer_geometry: bool = True,
-    correct_motion: bool = False,
     mansion_frame: MansionFrame = "modern_equatorial",
     chart_variant: str = "guolao_chart",
 ) -> dict[str, Any]:
     """Compute the 7 luminaries, optional observer house geometry, and 28-mansion boundaries."""
-    del correct_motion
     if runtime.swe is None:
         raise ValueError("果老研究盘需要 Swiss Ephemeris")
     swe = runtime.swe

@@ -24,7 +24,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app
 
@@ -75,10 +75,10 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert not overview.is_error
         body = overview.structured_content
         assert body["detail"] == "summary"
-        assert sum(body["families"].values()) == len(CATALOG)
+        assert sum(body["families"].values()) == len(all_catalog())
         assert len(body["families"]) == 12
-        assert sum(body["traditions"].values()) == len(CATALOG)
-        assert body["matched_count"] == len(CATALOG)
+        assert sum(body["traditions"].values()) == len(all_catalog())
+        assert body["matched_count"] == len(all_catalog())
         assert "tools" not in body
         by_intent = body["by_intent"]
         assert isinstance(by_intent, dict)
@@ -88,7 +88,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             for names in traditions.values()
             for name in names
         }
-        assert len(flat_tools) == len(CATALOG)
+        assert len(flat_tools) == len(all_catalog())
         assert {
             "primary_directions",
             "solar_arc",
@@ -165,7 +165,7 @@ def test_three_surface_parity_on_default_delivery(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """Default delivery produces identical business payload across REST, MCP, CLI."""
-    spec = next(s for s in CATALOG if s.name == tool_name)
+    spec = next(s for s in all_catalog() if s.name == tool_name)
     example = example_input(spec)
     assert example is not None
     as_of = "2026-10-12T12:00:00+08:00"
@@ -219,7 +219,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     }
     assert all("cli" in row["surfaces"] for row in selected["tools"])
 
-    spec = next(s for s in CATALOG if s.name == "firdaria")
+    spec = next(s for s in all_catalog() if s.name == "firdaria")
     example = example_input(spec)
     assert example is not None
     err_payload = fatebridge.run("firdaria", {**example, "birth_place_name": "北京"})
@@ -259,15 +259,15 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(CATALOG) == 91
-    assert len({spec.family for spec in CATALOG}) == 12
+    assert len(all_catalog()) == 91
+    assert len({spec.family for spec in all_catalog()}) == 12
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
     names: set[str] = set()
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     assert "gua_lookup" in specs
 
-    for spec in CATALOG:
+    for spec in all_catalog():
         assert spec.name not in names
         names.add(spec.name)
         assert len(spec.operation_label_zh) <= 24, (spec.name, spec.operation_label_zh)
@@ -353,12 +353,12 @@ def test_catalog_hygiene_across_all_tools() -> None:
                 spec.family,
                 expected_family,
             )
-    assert catalog_total == len(CATALOG)
+    assert catalog_total == len(all_catalog())
 
 
 def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
     """Default discovery stays <= 6 KiB and unfiltered detail=full/brief are rejected."""
-    summary_payload = discover_specs(CATALOG, detail="summary")
+    summary_payload = discover_specs(all_catalog(), detail="summary")
     summary_bytes = len(
         json.dumps(summary_payload, ensure_ascii=False, separators=(",", ":")).encode(
             "utf-8"
@@ -371,14 +371,14 @@ def test_discovery_summary_budget_and_full_detail_filter_guard() -> None:
         ("brief", "filter_required_for_brief_detail"),
     ):
         with pytest.raises(ParameterError) as exc_info:
-            discover_specs(CATALOG, detail=detail)
+            discover_specs(all_catalog(), detail=detail)
         assert exc_info.value.issues[0]["code"] == expected_code
 
 
 def test_every_tool_delivers_default_within_budget() -> None:
     """Every tool delivers a compact isomorphic default payload <= 10 KiB."""
     options = ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
-    for spec in CATALOG:
+    for spec in all_catalog():
         request = spec.request_model.model_validate(example_input(spec))
         raw = execute_with_receipt(spec, request, options=options)
         delivered = deliver_response(raw, spec=spec)

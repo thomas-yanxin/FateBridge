@@ -4,7 +4,7 @@ import json
 import time
 
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.ziwei import (
     calculate_ziwei_birth,
     calculate_ziwei_horoscope,
@@ -201,7 +201,7 @@ def test_warm_latency_and_payload_budgets() -> None:
 
     assert birth_ms < 3.0
     assert timing_ms < 5.0
-    by_name = {spec.name: spec for spec in CATALOG}
+    by_name = {spec.name: spec for spec in all_catalog()}
     assert (
         len(
             json.dumps(

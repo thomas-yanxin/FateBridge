@@ -17,12 +17,12 @@ from fatebridge.application.examples import (
     suggested_fields,
 )
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 
 def spec_for(name):
-    return next(s for s in CATALOG if s.name == name)
+    return next(s for s in all_catalog() if s.name == name)
 
 
 @pytest.mark.asyncio

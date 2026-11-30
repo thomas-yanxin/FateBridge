@@ -344,9 +344,9 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
     assert "error" not in ok_shift
 
     from fatebridge.application.examples import evidence_views
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    qimen_spec = next(s for s in CATALOG if s.name == "qimen")
+    qimen_spec = next(s for s in all_catalog() if s.name == "qimen")
     views = evidence_views(qimen_spec) or {}
     assert "hidden_stems" in views
     assert all(v.get("purpose") and "when" not in v for v in views.values())

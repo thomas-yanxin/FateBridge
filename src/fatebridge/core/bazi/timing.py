@@ -744,8 +744,8 @@ class TimingAnalysis:
                 )
             }
             for key, record in (("start", start), ("end", end)):
-                if "datetime" in record:
-                    window[key] = record["datetime"]
+                if "datetime_with_offset" in record:
+                    window[key] = record["datetime_with_offset"]
                 else:
                     window[f"{key}_utc"] = record["datetime_utc"]
             item: dict[str, Any] = {

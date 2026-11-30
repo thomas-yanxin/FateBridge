@@ -427,7 +427,6 @@ def _build_liureng_house_entry(
             "di_branch": di,
         },
         "title": jiang_name or normalized_name,
-        "tips": tips,
         "lines": [line for line in tips if line and line != "=="],
         "rendered_text": _tips_to_rendered_text(jiang_name or normalized_name, tips),
         "source": "xingque_hover_docs",
@@ -640,7 +639,6 @@ def read_knowledge_entry(
             "key": normalized_key,
             "query_normalized": query,
             "title": title,
-            "tips": tips,
             "lines": tips,
             "rendered_text": _tips_to_rendered_text(title, tips),
             "source": RULE_REFERENCE_SOURCE,
@@ -668,7 +666,6 @@ def read_knowledge_entry(
                 "key": normalized_key,
                 "query_normalized": {"key": normalized_key},
                 "title": entry.get("title", normalized_key),
-                "tips": tips,
                 "lines": [tip for tip in tips if tip and tip != "=="],
                 "rendered_text": _tips_to_rendered_text(
                     entry.get("title", normalized_key), tips
@@ -726,7 +723,6 @@ def read_knowledge_entry(
             "key": key,
             "query_normalized": {"key": key},
             "title": entry.get("title", key),
-            "tips": tips,
             "lines": [tip for tip in tips if tip and tip != "=="],
             "rendered_text": _tips_to_rendered_text(entry.get("title", key), tips),
             "source": "fatebridge_knowledge",

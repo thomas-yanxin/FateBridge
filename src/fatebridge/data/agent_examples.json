@@ -1408,7 +1408,7 @@
     "vedic_chart": {
       "scope": "读取vedic_chart内独立Parashari规则（vedic_chart.ruleset_id），支持ayanamsa（lahiri/true_citra/raman/kp/true_pushya）与node_mode（mean/true），固定whole_sign整宫制；不把西占入庙或容许度套入印占。",
       "physical_conditions": "vedic_chart.charts.D1.planets.*.physical_state含retrograde、speed_deg_per_day、baladi_avastha、degree_zone及combustion条件；不将combustion当作真实可见性或现实失能；D9/D10及其他分盘不套physical_state。dispositor_relationship为有方向的星体定位关系（from_planet/to_planet/natural/temporary/compound）。",
-      "time_scales": "vedic_chart.profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合vedic_chart.profile.julian_day_utc/julian_day_tt/julian_day_ut解释。",
+      "time_scales": "vedic_chart.profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合vedic_chart.profile.julian_day_utc/julian_day_tt/julian_day_ut1解释。",
       "ephemeris": "ephemeris_policy=auto|require_data_files；vedic_chart.profile.ephemeris_models、ephemeris_by_body与physical_ephemeris_source回显七个物理天体及Rahu/Ketu实际后端（平交点为swisseph_analytical_mean_node）；require_data_files拒绝七个物理天体的分析模型降级。",
       "full_export": "完整结果使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（d9、d10、divisions、houses、strengths、ashtakavarga、nakshatras、bhava_chalit、profile_and_sensitivity）传入 include。",
       "strength": "Sthana五分量用Virupa，60=1Rupa；saptavargaja_profile（santhanam_27/raman_30）与drekkana_profile（santhanam_27_6/raman_36）独立控制七分盘与三分盘力量表，见vedic_chart.profile与vedic_chart.strengths.sthana_bala；ashtakavarga_profile支持rao/aiyar。",

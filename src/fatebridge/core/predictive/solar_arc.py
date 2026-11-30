@@ -33,7 +33,6 @@ def _unresolved_ascendant_point() -> dict[str, Any]:
         "sign": None,
         "sign_label": None,
         "degree": None,
-        "absolute_degree": None,
         "longitude": None,
         "status": "underdetermined_ascendant",
     }

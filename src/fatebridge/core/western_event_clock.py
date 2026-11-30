@@ -67,8 +67,8 @@ def build_event_subject(
 ) -> tuple[NativeSubject, dict[str, Any]]:
     """Keep the input wall label separate from the resolved physical instant.
 
-    Civil omission preserves the API's legacy +08:00 convention. Solar labels
-    require an explicit basis and no timezone. No source's clock is inferred.
+    Civil clocks require an explicit timezone_name. Solar labels require an
+    explicit basis and no timezone. No source's clock is inferred.
     """
     if clock_basis not in {"civil", *SOLAR_BASES}:
         raise ValueError("Unknown event clock basis")
@@ -80,11 +80,11 @@ def build_event_subject(
         raise ValueError(
             "Solar event clock must omit timezone_name; no civil zone is applied"
         )
-    civil_zone = (
-        ("+08:00" if timezone_name is None else timezone_name)
-        if clock_basis == "civil"
-        else None
-    )
+    if clock_basis == "civil" and (
+        timezone_name is None or not str(timezone_name).strip()
+    ):
+        raise ValueError("Civil event clock requires an explicit timezone_name")
+    civil_zone = timezone_name if clock_basis == "civil" else None
     chart_zone = civil_zone if civil_zone is not None else "UTC"
     solar = None
     comparison = {"status": "no_solar_position_dependency"}
@@ -136,9 +136,7 @@ def build_event_subject(
             "timezone_selection_source": (
                 "not_applicable_solar_label"
                 if civil_zone is None
-                else (
-                    "legacy_api_default" if timezone_name is None else "caller_supplied"
-                )
+                else "caller_supplied"
             ),
             "chart_timezone": chart_zone,
             "converted_utc": subject.iso_formatted_utc_datetime,

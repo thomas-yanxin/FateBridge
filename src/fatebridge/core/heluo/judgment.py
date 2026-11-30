@@ -1501,14 +1501,8 @@ def judge(
     }
 
 
-def heluo_evidence(
-    chart: dict[str, Any],
-    judgment: dict[str, Any],
-    solar: dict[str, Any],
-    four_pillars: dict[str, str],
-) -> dict[str, Any]:
+def heluo_evidence(chart: dict[str, Any]) -> dict[str, Any]:
     """Build compact non-duplicated evidence metadata for Heluo."""
-    del four_pillars
     return {
         "selected_texts": [
             {
@@ -1520,11 +1514,3 @@ def heluo_evidence(
             for phase in ("xian", "hou")
         ],
     }
-
-
-def attach_solar_context(evidence: dict[str, Any], solar: dict[str, Any]) -> None:
-    del evidence, solar
-
-
-def attach_jiehou_evidence(evidence: dict[str, Any], jiehou: dict[str, Any]) -> None:
-    del evidence, jiehou

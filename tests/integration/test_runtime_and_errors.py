@@ -521,7 +521,7 @@ def test_missing_required_timing_layer_fails_on_every_transport(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from fatebridge.core.bazi.timing import TimingAnalysis
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
     def unavailable(*args, **kwargs):
         raise EphemerisSourceError("solar_de440_invalid")
@@ -532,7 +532,7 @@ def test_missing_required_timing_layer_fails_on_every_transport(
         "API_KEY_AUTHENTICATOR",
         api_module.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
-    spec = next(item for item in CATALOG if item.name == "bazi_hourly_timing")
+    spec = next(item for item in all_catalog() if item.name == "bazi_hourly_timing")
     inputs = REST_POST_CASES[spec.rest_path]()
     http = TestClient(api_module.app).post(spec.rest_path, json=inputs)
 

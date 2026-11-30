@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from scripts import check_docs
 
 EXAMPLE_TOOL_MAP = {
@@ -25,7 +25,7 @@ def test_example_json_files_validate_against_live_request_models() -> None:
         for path in folder.rglob("*.json")
     }
     assert discovered == set(EXAMPLE_TOOL_MAP)
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     for rel_path, tool_name in sorted(EXAMPLE_TOOL_MAP.items()):
         payload = json.loads((root / rel_path).read_text(encoding="utf-8"))
         specs[tool_name].request_model.model_validate(payload)
@@ -86,7 +86,7 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
         not missing
     ), f"Missing copy-pasteable ```json batch example block in: {missing}"
 
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     for rel_path, blocks in docs_with_batch_examples.items():
         has_arguments_example = False
         for idx, batch_payload in enumerate(blocks):

@@ -371,10 +371,8 @@ def calculate_jieqi_timeline_analysis(
         for yr in range(ws_local.year, we_local.year + 1):
             for item in enrich_jieqi_timeline(birth_context, target_year=yr):
                 jieqi_dict = item["jieqi"]
-                term_stamp = (
-                    jieqi_dict.get("datetime_with_offset")
-                    or jieqi_dict.get("datetime_utc")
-                    or jieqi_dict.get("datetime")
+                term_stamp = jieqi_dict.get("datetime_with_offset") or jieqi_dict.get(
+                    "datetime_utc"
                 )
                 if term_stamp is not None and overlaps_window(
                     term_stamp, term_stamp, ws_utc, we_utc

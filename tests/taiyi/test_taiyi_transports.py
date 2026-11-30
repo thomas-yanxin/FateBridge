@@ -23,7 +23,7 @@ from fatebridge.core.metaphysics.taiyi import (
     yearly_core,
 )
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import SPECS, call_calculation
 
 
@@ -58,7 +58,7 @@ def test_published_first_views_preserve_evidence_and_adjudications(
     month_profile: str | None,
 ) -> None:
     target_name = "taiyi" if key == "taiyi" else "sanshi_combined_chart"
-    spec = next(s for s in CATALOG if s.name == target_name)
+    spec = next(s for s in all_catalog() if s.name == target_name)
     inputs = example_input(spec)
     assert inputs is not None
     if key == "taiyi":
@@ -338,7 +338,7 @@ def test_taiyi_optional_modes_omit_solar_anchors_within_10kb_and_validate() -> N
     from fatebridge.core.contracts.taiyi import Taiyi
     from fatebridge.core.execution_context import ExecutionOptions
 
-    taiyi_spec = next(entry for entry in CATALOG if entry.name == "taiyi")
+    taiyi_spec = next(entry for entry in all_catalog() if entry.name == "taiyi")
     taiyi_base = dict(example_input(taiyi_spec) or {})
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
     for mode in ("day", "month", "hour"):

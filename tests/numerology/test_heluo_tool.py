@@ -124,9 +124,9 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
 
     from fatebridge.application.execution import run_tool
     from fatebridge.services.knowledge import calculate_knowledge_read
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(s for s in CATALOG if s.name == "heluo")
+    spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
         "date": "1984-02-14",
         "time": "04:00:00",
@@ -184,9 +184,9 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
 def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:
     """Verify period yang/yin line parity uses pre-flip period['yang'] so 9/6-year spans align."""
     from fatebridge.application.execution import run_tool
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(s for s in CATALOG if s.name == "heluo")
+    spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
         "date": "1990-06-15",
         "time": "10:30:00",

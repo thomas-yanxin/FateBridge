@@ -14,7 +14,7 @@ from fatebridge.application.description import describe_input_spec
 from fatebridge.application.examples import example_input
 from fatebridge.cli import run as cli_run
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation, describe_capability
 
 KEYS = [
@@ -53,7 +53,7 @@ KEYS = [
     "horary_chart",
     "evaluate_election_time",
 ]
-SPECS = {s.name: s for s in CATALOG}
+SPECS = {s.name: s for s in all_catalog()}
 AS_OF = "2026-10-12T12:00:00+08:00"
 
 

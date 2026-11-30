@@ -60,11 +60,7 @@ def is_ascendant_resolved(source: object) -> bool:
         ascendant = source.get("ascendant")
         if isinstance(ascendant, Mapping) and not is_ascendant_resolved(ascendant):
             return False
-        if (
-            ("absolute_degree" in source or "longitude" in source)
-            and source.get("absolute_degree") is None
-            and source.get("longitude") is None
-        ):
+        if "longitude" in source and source.get("longitude") is None:
             return False
         return True
     for attr in ("calculation_basis", "chart_profile", "angle_definition"):

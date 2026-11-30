@@ -578,7 +578,6 @@ def native_planetary_events(
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
     question_tt = getattr(subject, "julian_day_tt", None)
-    question_motion: dict[str, Any] = {}
     failed_sample: dict[str, Any] = {}
     question_states: dict[str, SampledPlanetMotion] = {}
     sidereal = getattr(subject, "zodiac_type", None) == "Sidereal"
@@ -636,8 +635,6 @@ def native_planetary_events(
                 planet,
                 julian_day_tt=at,
                 source_trace=trace,
-                motion_metadata=question_motion if at == question_tt else None,
-                correct_motion=(at == question_tt),
                 include_declination=(at == question_tt),
             )
         except EphemerisSourceError as error:
@@ -697,8 +694,6 @@ def native_planetary_events(
                 planet,
                 julian_day_tt=at,
                 source_trace=trace,
-                motion_metadata=None,
-                correct_motion=False,
                 include_declination=False,
             )
         except EphemerisSourceError as error:

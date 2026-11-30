@@ -7,9 +7,9 @@ import pytest
 from fatebridge.application.execution import OutputContractError, validate_output
 from fatebridge.core.requests.divination import SuZhanRequest
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
-SPEC = next(s for s in CATALOG if s.name == "suzhan")
+SPEC = next(s for s in all_catalog() if s.name == "suzhan")
 
 
 @pytest.fixture(scope="module")

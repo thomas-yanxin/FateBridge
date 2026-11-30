@@ -143,9 +143,9 @@ def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    jinkou_spec = next(entry for entry in CATALOG if entry.name == "jinkou")
+    jinkou_spec = next(entry for entry in all_catalog() if entry.name == "jinkou")
     jinkou_req = jinkou_spec.request_model.model_validate(
         {
             "analysis_year": 2026,
@@ -176,7 +176,7 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
     from fatebridge.application.examples import evidence_views
     from fatebridge.core.requests.sanshi import JinkouAnalysisRequest
     from fatebridge.services.sanshi import calculate_jinkou_analysis
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
     with pytest.raises(ValidationError):
         JinkouAnalysisRequest(
@@ -229,6 +229,6 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
         assert isinstance(row["source_written_pair"], list)
     assert isinstance(jk["stem_relations"]["pair_facts"]["canonical_stem_pair"], list)
 
-    jinkou_spec = next(entry for entry in CATALOG if entry.name == "jinkou")
+    jinkou_spec = next(entry for entry in all_catalog() if entry.name == "jinkou")
     views = evidence_views(jinkou_spec) or {}
     assert not any(k.startswith("liuren_") for k in views)

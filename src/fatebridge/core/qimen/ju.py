@@ -103,7 +103,6 @@ def build_qimen_board(
         "ju_number": ju_number,
         "ju_text": ju_text,
         "yuan": yuan,
-        "yuan_order": yuan,
         "fu_tou": fu_tou,
         "xun_head": xun_head_for_ganzhi(time_ganzhi),
         "kongwang": kongwang_for_ganzhi(time_ganzhi),

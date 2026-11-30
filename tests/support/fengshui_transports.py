@@ -3,10 +3,12 @@
 from fastmcp import Client
 
 import fatebridge.mcp_server as mcp
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
-SPECS = {s.name.removeprefix("fengshui_"): s for s in CATALOG if s.family == "fengshui"}
+SPECS = {
+    s.name.removeprefix("fengshui_"): s for s in all_catalog() if s.family == "fengshui"
+}
 
 _PUBLIC_NAMES = {key: spec.name for key, spec in SPECS.items()}
 

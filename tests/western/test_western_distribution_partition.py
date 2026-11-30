@@ -47,7 +47,7 @@ def test_ordinary_origin_does_not_skip_mars_and_saturn_bound_periods() -> None:
 
 def test_body_on_a_bound_boundary_belongs_to_the_entered_half_open_period() -> None:
     value = build_distributions_payload(
-        {"ascendant": {"absolute_degree": ASCENDANT}, "sun": {"absolute_degree": 20.0}},
+        {"ascendant": {"longitude": ASCENDANT}, "sun": {"longitude": 20.0}},
         time_key="Ptolemy",
         max_age_years=30,
     )
@@ -115,7 +115,7 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
         time_key=time_key,
         max_age_years=90,
     )
-    fields = ["bounds_directions", "natal_reference.ascendant.absolute_degree"]
+    fields = ["bounds_directions", "natal_reference.ascendant.longitude"]
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
@@ -143,7 +143,7 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
         ]
         rate = value["bounds_directions"]["rate_deg_per_year"]
         assert aries[3]["start_age_years"] == round(
-            (20 - value["natal_reference"]["ascendant"]["absolute_degree"]) / rate, 3
+            (20 - value["natal_reference"]["ascendant"]["longitude"]) / rate, 3
         )
 
 

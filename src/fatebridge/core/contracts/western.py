@@ -36,7 +36,6 @@ from fatebridge.core.receipt_models import RunMetadata
 class WesternPoint(PartialOutput):
     point: str | None = None
     point_label: str | None = None
-    absolute_degree: float | None = Field(default=None, ge=0, lt=360)
     degree: float | None = Field(default=None, ge=0, lt=30)
     longitude: float | None = Field(default=None, ge=0, lt=360)
     sign: str | None = None

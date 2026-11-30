@@ -628,9 +628,7 @@ def _extract_all_natal_points(
         )
         for lot_key, payload in lots.items():
             p_name = LOT_POINT_NAMES[lot_key]
-            longitudes[p_name] = float(
-                payload.get("longitude", payload["absolute_degree"])
-            )
+            longitudes[p_name] = float(payload["longitude"])
             latitudes[p_name] = 0.0
     for cusp_name in PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS:
         pt = getattr(natal_subject, cusp_name.lower(), None)
@@ -1191,7 +1189,7 @@ def build_primary_direction_chart_payload(
 
     directed_lots: dict[str, dict[str, Any]] = {}
     for lot_key, lot_data in resolved_natal_lots.items():
-        base_lon = float(lot_data.get("longitude", lot_data["absolute_degree"]))
+        base_lon = float(lot_data["longitude"])
         lot_point_name = LOT_POINT_NAMES[lot_key]
         if resolved_context is not None and swe is not None:
             if equatorial is not None and lot_point_name in equatorial:

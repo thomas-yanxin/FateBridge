@@ -13,7 +13,7 @@ import fatebridge
 from fatebridge.application.description import describe_brief_spec, describe_spec
 from fatebridge.cli import run as cli_run
 from fatebridge.core.time_window import WindowPolicy
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app, rest
 
@@ -49,8 +49,8 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_91_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(CATALOG) == 91
-    for spec in CATALOG:
+    assert len(all_catalog()) == 91
+    for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
         optional_text = str(input_sig.get("optional", ""))
@@ -72,7 +72,7 @@ def test_brief_never_hides_optional_params_or_omit_views_across_all_91_tools() -
 
 def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() -> None:
     """Key agent controls, window badges, omit_views, and typed output_shape keys are directly visible."""
-    by_name = {spec.name: describe_brief_spec(spec) for spec in CATALOG}
+    by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
     # Window badges from WindowPolicy SSoT
     assert by_name["bazi_monthly_timing"]["input"]["window"] == "<=24m"
@@ -147,7 +147,7 @@ def test_full_detail_trims_boilerplate_and_factors_shared_input_properties_lossl
     shared = multi.get("shared_input_properties")
     assert isinstance(shared, dict) and shared
 
-    by_name = {spec.name: spec for spec in CATALOG}
+    by_name = {spec.name: spec for spec in all_catalog()}
     raw_records = [describe_spec(by_name[name]) for name in tool_names]
     assert _compact_bytes(multi) < _compact_bytes(
         {"matched_count": len(raw_records), "detail": "full", "tools": raw_records}

@@ -97,11 +97,11 @@ def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() ->
     ):
         expected_natal = native_coordinates(planet, BIRTH, sidereal=True)[0]
         expected_progressed = native_coordinates(planet, PROGRESSED, sidereal=True)[0]
-        assert result["natal_reference"][body]["absolute_degree"] == pytest.approx(
+        assert result["natal_reference"][body]["longitude"] == pytest.approx(
             expected_natal, abs=1e-8
         )
         assert result["sidereal_progressions"]["positions"][body][
-            "absolute_degree"
+            "longitude"
         ] == pytest.approx(expected_progressed, abs=1e-8)
     assert result["analysis_context"]["zodiac_type"] == "Sidereal"
 
@@ -193,7 +193,7 @@ def test_progressions_from_birth_at_utc_year_zero(
         == "0001-02-05T13:57:07.245885+14:00"
     )
     assert vedic["sidereal_progressions"]["positions"]["moon"][
-        "absolute_degree"
+        "longitude"
     ] == pytest.approx(expected_moon, rel=0, abs=1e-9)
     declination = jayne["declination_progressions"]
     assert declination["progressed_datetime"] == "0001-02-04T23:57:07.245885+00:00"
@@ -263,9 +263,9 @@ def test_correct_progression_frames_reach_rest_mcp_cli(
         assert result[key]["calculation_options"]["year_key_denominator"] == 100000
         if key == "sidereal_progressions":
             expected = native_coordinates(swe.MOON, BIRTH, sidereal=True)[0]
-            assert result["natal_reference"]["moon"][
-                "absolute_degree"
-            ] == pytest.approx(expected, abs=1e-8)
+            assert result["natal_reference"]["moon"]["longitude"] == pytest.approx(
+                expected, abs=1e-8
+            )
             assert result["analysis_context"]["zodiac_type"] == "Sidereal"
         else:
             assert result[key]["parallels"]
@@ -303,7 +303,7 @@ def test_planetary_arc_uses_independent_secondary_clock_on_all_surfaces(
         native_coordinates(planet, PROGRESSED)[0] - native_coordinates(planet, BIRTH)[0]
     ) % 360
     assert progression["arc_degrees"] == pytest.approx(arc, abs=0.00005)
-    natal_sun = result["natal_reference"]["sun"]["absolute_degree"]
-    assert progression["positions"]["sun"]["absolute_degree"] == pytest.approx(
+    natal_sun = result["natal_reference"]["sun"]["longitude"]
+    assert progression["positions"]["sun"]["longitude"] == pytest.approx(
         (natal_sun + arc) % 360, abs=1e-8
     )

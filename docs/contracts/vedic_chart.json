@@ -9,7 +9,7 @@
     "physical_conditions": "vedic_chart.charts.D1.planets.*.physical_state含retrograde、speed_deg_per_day、baladi_avastha、degree_zone及combustion条件；不将combustion当作真实可见性或现实失能；D9/D10及其他分盘不套physical_state。dispositor_relationship为有方向的星体定位关系（from_planet/to_planet/natural/temporary/compound）。",
     "scope": "读取vedic_chart内独立Parashari规则（vedic_chart.ruleset_id），支持ayanamsa（lahiri/true_citra/raman/kp/true_pushya）与node_mode（mean/true），固定whole_sign整宫制；不把西占入庙或容许度套入印占。",
     "strength": "Sthana五分量用Virupa，60=1Rupa；saptavargaja_profile（santhanam_27/raman_30）与drekkana_profile（santhanam_27_6/raman_36）独立控制七分盘与三分盘力量表，见vedic_chart.profile与vedic_chart.strengths.sthana_bala；ashtakavarga_profile支持rao/aiyar。",
-    "time_scales": "vedic_chart.profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合vedic_chart.profile.julian_day_utc/julian_day_tt/julian_day_ut解释。"
+    "time_scales": "vedic_chart.profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合vedic_chart.profile.julian_day_utc/julian_day_tt/julian_day_ut1解释。"
   },
   "default_omit": [
     "vedic_chart.charts.D9",

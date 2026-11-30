@@ -13,7 +13,7 @@ from fatebridge.application.compute_limits import (
     heavy_calculation_budget,
 )
 from fatebridge.application.tool_spec import ToolSpec
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 
 class Value(BaseModel):
@@ -83,7 +83,7 @@ def test_heavy_shared_execution_is_bounded_across_callers(
 
 
 def test_expensive_astronomical_and_interval_tools_declare_the_budget() -> None:
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     for key in [
         "human_design",
         "vedic_chart",

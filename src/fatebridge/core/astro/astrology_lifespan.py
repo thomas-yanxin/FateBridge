@@ -279,7 +279,7 @@ def _natal_longitudes(natal_reference: dict[str, dict[str, Any]]) -> dict[str, f
         elif point_name == "Ascendant" and not is_ascendant_resolved(natal_reference):
             continue
         else:
-            longitudes[point_name] = float(point["absolute_degree"])
+            longitudes[point_name] = float(point["longitude"])
     return longitudes
 
 
@@ -627,7 +627,6 @@ def build_lunation_phase_payload(
                     name,
                     julian_day_tt=jd_tt,
                     source_trace=trace,
-                    correct_motion=False,
                     include_declination=False,
                 )
                 if result is None:
@@ -789,7 +788,7 @@ def build_distributions_payload(
     is_windowed = window_start is not None or window_end is not None
     rate = DISTRIBUTION_TIME_KEY_RATES.get(time_key, 1.0)
     asc_point = natal_reference.get("ascendant", {})
-    asc_raw = asc_point.get("absolute_degree")
+    asc_raw = asc_point.get("longitude")
     if asc_raw is None or not is_ascendant_resolved(natal_reference):
         payload: dict[str, Any] = {
             "system": "distributions_through_bounds",
@@ -988,7 +987,7 @@ def build_balbillus_payload(
 
     longitudes: dict[str, float | None] = {
         p: (
-            float(natal_reference[p.lower()]["absolute_degree"])
+            float(natal_reference[p.lower()]["longitude"])
             if p.lower() in natal_reference
             else None
         )
@@ -1143,7 +1142,7 @@ def build_keypoints_payload(
 
     release_key = "ascendant" if release_mode == "body" else "moon"
     release_point = natal_reference.get(release_key, {})
-    release_longitude = release_point.get("absolute_degree")
+    release_longitude = release_point.get("longitude")
     if release_mode == "body" and (
         release_longitude is None or not is_ascendant_resolved(natal_reference)
     ):
@@ -1190,7 +1189,7 @@ def build_keypoints_payload(
         point = natal_reference.get(planet.lower())
         if point is None:
             continue
-        sign_index = int(_wrap360(float(point["absolute_degree"])) // 30)
+        sign_index = int(_wrap360(float(point["longitude"])) // 30)
         position_number = ((sign_index - release_sign) % 12 + 12) % 12 + 1
         positions.append(
             {
@@ -1279,7 +1278,7 @@ def build_yearsystem129_payload(
     )
     longitudes: dict[str, float | None] = {
         p: (
-            float(natal_reference[p.lower()]["absolute_degree"])
+            float(natal_reference[p.lower()]["longitude"])
             if p.lower() in natal_reference
             else None
         )
@@ -1603,7 +1602,7 @@ def build_age_point_payload(
             )
             point_row: dict[str, Any] = {
                 "age": age,
-                "longitude": point["absolute_degree"],
+                "longitude": point["longitude"],
                 "sign": point["sign"],
                 "sign_label": point["sign_label"],
                 "signlon": point["degree"],

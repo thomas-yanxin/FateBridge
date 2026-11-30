@@ -427,7 +427,6 @@ def read_reference(*, category: str | None, key: str | None) -> dict[str, Any]:
         "key": normalized,
         "query_normalized": {"key": normalized},
         "title": title,
-        "tips": tips,
         "lines": list(tips),
         "rendered_text": "\n".join([title, *tips]),
         "source": SOURCE,

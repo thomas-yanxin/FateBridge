@@ -259,7 +259,7 @@ def enrich_specialty_sensitivity(
     )
     if kind == "germany":
         layer = payload["midpoint_analysis"]
-        layer["time_sensitivity"] = sensitivity
+        layer["birth_time_sensitivity"] = sensitivity
         if "meridian_houses" in layer:
             attach_meridian_sensitivity(layer["meridian_houses"], sensitivity)
         if sensitivity["status"] != "sampled":
@@ -291,7 +291,7 @@ def enrich_specialty_sensitivity(
                 if "source_interpretation" in row:
                     row["source_interpretation"]["birth_time_sampled_status"] = state
     else:
-        payload["time_sensitivity"] = sensitivity
+        payload["birth_time_sensitivity"] = sensitivity
         if sensitivity["status"] != "sampled":
             return None
         # Native sample coherence alone does not cover the already computed
@@ -347,6 +347,6 @@ def enrich_specialty_sensitivity(
             )
             planet["sector13_evidence"][
                 "birth_time_uncertainty"
-            ] = "sampled; see time_sensitivity; not a continuous interval proof"
+            ] = "sampled; see birth_time_sensitivity; not a continuous interval proof"
         sensitivity["sector_assignments"] = sectors
     return times

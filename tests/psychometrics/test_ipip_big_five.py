@@ -25,7 +25,7 @@ from fatebridge.core.psychometrics.ipip_big_five import (
     score_ipip_big_five,
 )
 from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import (
     call_calculation,
     describe_capability,
@@ -313,7 +313,7 @@ def test_output_stays_within_psychometric_engine_boundary() -> None:
 def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    spec = next(s for s in CATALOG if s.name == "ipip_big_five")
+    spec = next(s for s in all_catalog() if s.name == "ipip_big_five")
     client = _client(monkeypatch)
 
     tools_manifest = client.get("/api/tools", params={"family": "psychometrics"}).json()

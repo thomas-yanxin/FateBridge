@@ -19,7 +19,7 @@ from fatebridge.cli import run
 from fatebridge.core.response_models import output_model_for
 from fatebridge.core.ziwei.tables import FLOWING_STAR_ZH_TO_EN
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 BIRTH = dict(
@@ -81,7 +81,7 @@ def test_profiles_and_evidence_match_all_public_surfaces(
         "API_KEY_AUTHENTICATOR",
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
-    spec = next(entry for entry in CATALOG if entry.name == tool_name)
+    spec = next(entry for entry in all_catalog() if entry.name == tool_name)
     inputs = {**inputs, "rule_profile": profile}
     options = dict(
         as_of="2026-10-22T12:00:00+08:00",
@@ -193,7 +193,7 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
     client = TestClient(api.app)
-    by_name = {entry.name: entry for entry in CATALOG}
+    by_name = {entry.name: entry for entry in all_catalog()}
 
     birth_resp = client.post("/api/ziwei/birth-chart", json=BIRTH)
     assert birth_resp.status_code == 200
@@ -384,7 +384,7 @@ def test_unknown_gender_only_withholds_direction_dependent_mcp_scopes() -> None:
 def test_published_natal_reading_fits_default_mcp_budget_without_losing_stars(
     profile: str,
 ) -> None:
-    spec = next(s for s in CATALOG if s.name == "ziwei_birth_chart")
+    spec = next(s for s in all_catalog() if s.name == "ziwei_birth_chart")
 
     async def call():
         async with Client(create_mcp_app(families="metaphysics")) as client:

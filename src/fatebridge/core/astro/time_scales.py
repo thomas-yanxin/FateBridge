@@ -447,7 +447,6 @@ def utc_point_from_tt(
     julian_day_tt: float | TTInstant,
     *,
     exact_epoch: bool | None = None,
-    legacy_pre_utc: bool = False,
 ) -> CivilPoint:
     """Invert atomic offsets without a second large-JD rounding.
 
@@ -523,7 +522,7 @@ def utc_point_from_tt(
         raise ModuleNotFoundError(
             "Swiss Ephemeris is required for pre-UTC TT conversion"
         )
-    if not exact_epoch or legacy_pre_utc:
+    if not exact_epoch:
         year, month, day, hour, minute, seconds = runtime.ephemeris_call(
             "jdet_to_utc", julian_day_tt, runtime.swe.GREG_CAL
         )
@@ -558,12 +557,9 @@ def utc_calendar_from_tt(
     julian_day_tt: float | TTInstant,
     *,
     exact_epoch: bool | None = None,
-    legacy_pre_utc: bool = False,
 ) -> UTCCalendar:
     """Format the shared inverse point, preserving scalar nominal aliases."""
-    return utc_point_from_tt(
-        julian_day_tt, exact_epoch=exact_epoch, legacy_pre_utc=legacy_pre_utc
-    ).as_calendar()
+    return utc_point_from_tt(julian_day_tt, exact_epoch=exact_epoch).as_calendar()
 
 
 def datetime_from_tt(

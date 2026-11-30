@@ -160,7 +160,6 @@ class Qimen(PartialOutput):
     reference: str | None = None
     xun_head: str | None = None
     yuan: str | None = None
-    yuan_order: str | None = None
     zhifu: QimenLeader | None = None
     zhishi: QimenLeader | None = None
 

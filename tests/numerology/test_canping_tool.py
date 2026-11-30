@@ -192,9 +192,9 @@ def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
     from fatebridge.application.execution import run_tool
     from fatebridge.core.contracts.numerology import CanpingOutput
     from fatebridge.core.requests.divination import CanpingRequest
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(s for s in CATALOG if s.name == "canping")
+    spec = next(s for s in all_catalog() if s.name == "canping")
     base_args = {
         "date": "1990-06-15",
         "time": "09:33:00",

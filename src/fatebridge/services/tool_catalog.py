@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from functools import partial
-from typing import TYPE_CHECKING, cast
+from functools import lru_cache, partial
 
 from fatebridge.application.domain_plugin import DomainPlugin, assemble_catalog
 from fatebridge.application.tool_spec import (
@@ -14,10 +13,6 @@ from fatebridge.application.tool_spec import (
     ToolSpec,
 )
 from fatebridge.core.response_models import output_model_for
-
-if TYPE_CHECKING:
-    PLUGINS: tuple[DomainPlugin, ...]
-    CATALOG: list[ToolSpec]
 
 
 def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
@@ -48,12 +43,9 @@ def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
     )
 
 
+@lru_cache(maxsize=1)
 def _specs_by_name() -> dict[str, ToolSpec]:
-    cached = globals().get("_SPECS_BY_NAME")
-    if cached is not None:
-        return cast(dict[str, ToolSpec], cached)
-    all_catalog()
-    return cast(dict[str, ToolSpec], globals()["_SPECS_BY_NAME"])
+    return {spec.name: spec for spec in all_catalog()}
 
 
 def get_spec(name: str) -> ToolSpec | None:
@@ -81,6 +73,7 @@ def known_tool_names() -> tuple[str, ...]:
     return tuple(sorted(_specs_by_name()))
 
 
+@lru_cache(maxsize=1)
 def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     from fatebridge.services.catalog.astrology import SPECS as ASTROLOGY_SPECS
     from fatebridge.services.catalog.bazi import SPECS as BAZI_SPECS
@@ -122,23 +115,14 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     return plugins, catalog
 
 
+def all_plugins() -> tuple[DomainPlugin, ...]:
+    """Return the registered domain plugins, materializing them on first access."""
+    return _load_full_catalog()[0]
+
+
 def all_catalog() -> list[ToolSpec]:
     """Return the full enriched catalog, materializing it on first access."""
-    cached = globals().get("CATALOG")
-    if cached is not None:
-        return cast(list[ToolSpec], cached)
-    plugins, catalog = _load_full_catalog()
-    globals()["PLUGINS"] = plugins
-    globals()["CATALOG"] = catalog
-    globals()["_SPECS_BY_NAME"] = {spec.name: spec for spec in catalog}
-    return catalog
-
-
-def __getattr__(name: str) -> object:
-    if name in {"PLUGINS", "CATALOG"}:
-        all_catalog()
-        return globals()[name]
-    raise AttributeError(name)
+    return _load_full_catalog()[1]
 
 
 def rest_specs() -> list[ToolSpec]:

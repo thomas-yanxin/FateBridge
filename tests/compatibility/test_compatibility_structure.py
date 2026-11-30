@@ -20,7 +20,7 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.services.bazi import calculate_bazi_overview
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import create_person_info
 
 
@@ -208,7 +208,7 @@ def test_cross_chart_day_stem_control_and_branch_clash_are_two_facts() -> None:
 
 
 def _bazi_compatibility_spec():
-    return next(spec for spec in CATALOG if spec.name == "bazi_compatibility")
+    return next(spec for spec in all_catalog() if spec.name == "bazi_compatibility")
 
 
 def _unresolved_pair() -> dict[str, object]:

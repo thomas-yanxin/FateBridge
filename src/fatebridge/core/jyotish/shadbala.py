@@ -244,7 +244,7 @@ def compute_kala_and_cheshta(
     cheshta_model: str = "simon1994_j2000",
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, float]]:
     longitudes = raw["longitudes"]
-    jd_ut1 = raw["julian_day_ut"]
+    jd_ut1 = raw["julian_day_ut1"]
     jd_tt = raw["julian_day_tt"]
     natures = _planet_natures(longitudes)
 
@@ -470,7 +470,7 @@ def calculate_shadbala_bundle(
     naisargika = compute_naisargika_bala()
     drik = compute_drik_bala(longitudes)
     solar_ctx = fast_solar_context(
-        raw["julian_day_ut"], birth_longitude, birth_latitude
+        raw["julian_day_ut1"], birth_longitude, birth_latitude
     )
     kala, cheshta, cheshta_summary = compute_kala_and_cheshta(
         raw, solar_ctx, sthana, dig, birth_longitude, cheshta_model=cheshta_model

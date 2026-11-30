@@ -371,7 +371,7 @@ def enrich_solar_arc(
             "reason": "Native natal factors are required",
             "mixed_pair_geometry": unavailable_mixed_pairs(
                 "Native natal factors are required",
-                uncertainty_minutes=layer.get("time_sensitivity", {}).get(
+                uncertainty_minutes=layer.get("birth_time_sensitivity", {}).get(
                     "uncertainty_minutes"
                 ),
             ),
@@ -382,7 +382,7 @@ def enrich_solar_arc(
             },
         }
         return
-    uncertainty = layer["time_sensitivity"]
+    uncertainty = layer["birth_time_sensitivity"]
     sample_states: list[SolarArcState | SolarArcSampleUnavailable] = []
     analysis_scales = ephemeris_time(analysis_datetime)
     nominal_clock = (

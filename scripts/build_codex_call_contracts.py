@@ -8,7 +8,7 @@ from pathlib import Path
 from fastmcp import Client
 
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 TARGET = ROOT / "docs/contracts"
@@ -54,7 +54,7 @@ TOOLS = (
 
 async def call_contracts() -> list[dict[str, object]]:
     """Derive definitions from the same public MCP interface clients receive."""
-    specs = {spec.name: spec for spec in CATALOG}
+    specs = {spec.name: spec for spec in all_catalog()}
     records = []
     async with Client(create_mcp_app()) as client:
         for name in TOOLS:

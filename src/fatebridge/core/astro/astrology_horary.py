@@ -161,7 +161,6 @@ def _planet_state(subject: Any, planet: str) -> dict[str, Any]:
         "sign": sign,
         "sign_label": sign_label(sign),
         "degree": longitude % 30.0,
-        "absolute_degree": longitude,
         "longitude": longitude,
         "speed": speed,
         "retrograde": None if speed is None else speed < 0.0,

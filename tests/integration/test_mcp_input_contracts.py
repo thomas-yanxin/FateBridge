@@ -19,7 +19,7 @@ from fatebridge.core.requests.astrology import (
 )
 from fatebridge.core.schema_cache import model_schema
 from fatebridge.mcp_server import _register_mcp_tools
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import (
     cached_mcp_app,
     call_calculation,
@@ -34,7 +34,7 @@ def test_every_mcp_input_preserves_canonical_constraints_and_examples() -> None:
             return await capability_contracts(client)
 
     tools = asyncio.run(fetch())
-    for spec in CATALOG:
+    for spec in all_catalog():
         if not spec.expose_mcp:
             continue
         else:

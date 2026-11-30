@@ -228,13 +228,10 @@ class MeihuaCountingVariant(PartialOutput):
 
 class Trigram(PartialOutput):
     name: str | None = None
-    cname: str | None = None
     element: str | None = None
-    elem: str | None = None
     lines: list[int] | None = None
     nature: str | None = None
     symbol: str | None = None
-    value: list[int] | None = None
 
 
 class Hexagram(PartialOutput):

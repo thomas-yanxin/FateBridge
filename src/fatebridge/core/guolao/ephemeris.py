@@ -65,7 +65,6 @@ def positions(
     hsys: int | str | None = None,
     zodiacal: int | str | None = None,
     observer_geometry: bool = True,
-    correct_motion: bool = False,
     mansion_frame: MansionFrame = "modern_equatorial",
 ) -> dict[str, Any]:
     """Compute Guolao 7 luminaries, 4 extras (罗计孛炁), and 28-mansion boundaries (<3 ms)."""
@@ -74,7 +73,6 @@ def positions(
         hsys=hsys,
         zodiacal=zodiacal,
         observer_geometry=observer_geometry,
-        correct_motion=correct_motion,
         mansion_frame=mansion_frame,
         chart_variant="guolao_chart",
     )

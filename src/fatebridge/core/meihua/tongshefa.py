@@ -15,11 +15,8 @@ from fatebridge.core.hexagram_relations import ELEMENT_CONTROLS, ELEMENT_GENERAT
 
 class TrigramPayload(TypedDict):
     name: str
-    cname: str
     nature: str
-    elem: str
     element: str
-    value: list[int]
     lines: list[int]
     symbol: str
 
@@ -29,7 +26,6 @@ class HexagramPayload(TypedDict):
     upper: TrigramPayload
     lower: TrigramPayload
     lines: list[int]
-    value: list[int]
     binary_code: str
     symbol: str
 
@@ -63,11 +59,8 @@ def _bagua(name: str) -> TrigramPayload:
     source = BAGUA_BY_NAME[name]
     return {
         "name": name,
-        "cname": source["nature"],
         "nature": source["nature"],
-        "elem": source["element"],
         "element": source["element"],
-        "value": list(source["lines"]),
         "lines": list(source["lines"]),
         "symbol": source["symbol"],
     }
@@ -82,7 +75,6 @@ def _to_tongshefa_hexagram(raw: dict[str, Any]) -> HexagramPayload:
         "upper": upper,
         "lower": lower,
         "lines": lines,
-        "value": lines,
         "binary_code": raw["binary_code"],
         "symbol": raw["symbol"],
     }
@@ -110,8 +102,12 @@ def _hexagram_pair_relations(
     left: HexagramPayload, right: HexagramPayload
 ) -> dict[str, str]:
     return {
-        "upper": _element_relationship(left["upper"]["elem"], right["upper"]["elem"]),
-        "lower": _element_relationship(left["lower"]["elem"], right["lower"]["elem"]),
+        "upper": _element_relationship(
+            left["upper"]["element"], right["upper"]["element"]
+        ),
+        "lower": _element_relationship(
+            left["lower"]["element"], right["lower"]["element"]
+        ),
     }
 
 
@@ -143,10 +139,10 @@ def build_tongshefa_result(
     opposite_left = _to_tongshefa_hexagram(build_opposite_hexagram(raw_left))
     opposite_right = _to_tongshefa_hexagram(build_opposite_hexagram(raw_right))
 
-    left_element = base_left["upper"]["elem"]
-    right_element = base_right["upper"]["elem"]
-    lower_left_element = base_left["lower"]["elem"]
-    lower_right_element = base_right["lower"]["elem"]
+    left_element = base_left["upper"]["element"]
+    right_element = base_right["upper"]["element"]
+    lower_left_element = base_left["lower"]["element"]
+    lower_right_element = base_right["lower"]["element"]
     main_relation = _element_relationship(left_element, right_element)
     lower_relation = _element_relationship(lower_left_element, lower_right_element)
     mutual_relations = _hexagram_pair_relations(mutual_left, mutual_right)

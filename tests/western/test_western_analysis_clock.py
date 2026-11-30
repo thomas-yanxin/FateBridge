@@ -291,16 +291,16 @@ def test_exact_clock_changes_computed_transit_and_matches_standalone() -> None:
     }
     assert noon["natal_reference"]["sun"] == legacy["natal_reference"]["sun"]
     assert (
-        standalone["transit_chart"]["moon"]["absolute_degree"]
-        != legacy["transit_chart"]["moon"]["absolute_degree"]
+        standalone["transit_chart"]["moon"]["longitude"]
+        != legacy["transit_chart"]["moon"]["longitude"]
     )
     assert (
-        later["transit_chart"]["moon"]["absolute_degree"]
-        != standalone["transit_chart"]["moon"]["absolute_degree"]
+        later["transit_chart"]["moon"]["longitude"]
+        != standalone["transit_chart"]["moon"]["longitude"]
     )
     assert (
-        later["transit_chart"]["ascendant"]["absolute_degree"]
-        != standalone["transit_chart"]["ascendant"]["absolute_degree"]
+        later["transit_chart"]["ascendant"]["longitude"]
+        != standalone["transit_chart"]["ascendant"]["longitude"]
     )
 
 

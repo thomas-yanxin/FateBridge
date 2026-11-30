@@ -469,7 +469,6 @@ class SolarTerm:
         }
         if self.has_defined_local_clock:
             result.update(
-                datetime=self.calendar.isoformat(sep=" ", include_offset=False),
                 date_key=self.date_key,
                 day_ganzhi=self.day_ganzhi,
                 datetime_with_offset=self.calendar.isoformat(),
@@ -1413,7 +1412,6 @@ def get_lunar_context(
     context: dict[str, object] = {
         "solar_datetime": label.isoformat(sep=" "),
         "timezone": timezone_name,
-        "birth": label.isoformat(sep=" "),
         "year": lunar.year,
         "month": lunar.month,
         "day": lunar.day,

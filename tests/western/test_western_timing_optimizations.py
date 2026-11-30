@@ -14,7 +14,7 @@ from fatebridge.core.requests.western_timing import (
     WesternTimingRequest,
     WesternTransitRequest,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.western_lifespan import calculate_jaynesprog
 from fatebridge.services.western_timing import (
     calculate_timing_tool,
@@ -136,7 +136,7 @@ def test_western_timing_selective_techniques_and_validate_output(
     monkeypatch.setattr(wt, "build_zodiacal_releasing_payload", fail_called)
     monkeypatch.setattr(wt, "build_decennials_payload", fail_called)
 
-    spec = next(s for s in CATALOG if s.name == "western_timing")
+    spec = next(s for s in all_catalog() if s.name == "western_timing")
     req = WesternTimingRequest(**DEMO, techniques=["firdaria", "transit"])
     raw = execute_with_receipt(
         spec,
@@ -158,7 +158,7 @@ def test_western_timing_selective_techniques_and_validate_output(
 
 
 def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
-    spec = next(s for s in CATALOG if s.name == "western_timing")
+    spec = next(s for s in all_catalog() if s.name == "western_timing")
     req = spec.request_model.model_validate(DEMO)
     raw = execute_with_receipt(
         spec,
@@ -374,7 +374,7 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
 def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
     import json
 
-    spec = next(s for s in CATALOG if s.name == "transit_chart")
+    spec = next(s for s in all_catalog() if s.name == "transit_chart")
     payload = {**DEMO, "scan_days": 5}
     http, protocol, code, cli = surface_calls(
         spec,

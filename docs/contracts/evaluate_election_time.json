@@ -186,7 +186,7 @@
         "type": "integer"
       },
       "timezone_name": {
-        "description": "Civil timezone (IANA or UTC offset). Omitted/null with civil preserves legacy +08:00; supply the known zone explicitly. Solar clock bases must omit/null this field to prevent double correction.",
+        "description": "Civil timezone (IANA or UTC offset). Required under civil clock_basis unless resolved from place. Solar clock bases must omit/null this field to prevent double correction.",
         "type": [
           "string",
           "null"

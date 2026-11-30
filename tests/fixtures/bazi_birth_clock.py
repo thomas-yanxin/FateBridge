@@ -4,7 +4,7 @@ from pydantic import JsonValue
 
 from fatebridge.application.tool_spec import ToolSpec
 from fatebridge.core.requests.birth import BaziClockRequest
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import inputs
 
 TIMING_NAMES = {
@@ -18,7 +18,7 @@ TIMING_NAMES = {
 }
 SPECS = [
     s
-    for s in CATALOG
+    for s in all_catalog()
     if (s.family == "bazi" and issubclass(s.request_model, BaziClockRequest))
     or s.name in TIMING_NAMES
 ]

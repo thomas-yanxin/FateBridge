@@ -174,7 +174,6 @@ def _prenatal_syzygy(
                 "tropical_longitude": tropical_longitude,
                 "sign": _sign_name(longitude),
                 "degree_in_sign": _degree_in_sign(longitude),
-                "julian_day": event_ut1,
                 "julian_day_ut1": event_ut1,
                 "julian_day_tt": right,
                 "event_datetime_utc": label,

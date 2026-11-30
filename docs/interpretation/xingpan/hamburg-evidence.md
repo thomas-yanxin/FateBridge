@@ -10,7 +10,7 @@
 | --- | --- |
 | 方法与范围 | `overview`：`midpoint_analysis.status/profile/contact_counts/birth_time_sensitivity.status`；计数只是几何联系数量 |
 | 一条原文解释为什么适用 | `source_meaning`：实际 `midpoint_analysis.profile`、`factors`、`birth_time_sensitivity` 与可选 `interpretations` |
-| 确认的生时误差范围 | `time_sensitivity`：完整重排样点、记录／计算 UTC、`source_pattern`，不能用概览中的状态代替条件 |
+| 确认的生时误差范围 | `birth_time_sensitivity`：完整重排样点、记录／计算 UTC、`source_pattern`，不能用概览中的状态代替条件 |
 | 用户指定带时区目标时刻的太阳弧 | 传 `analysis_datetime` 并选 `solar_arc`：实际 `profile`、`interpretations`、`birth_time_sensitivity`、`sources` |
 | Witte 日推运天顶 | 同样传明确目标时刻并选 `daily_meridian`：读取 `solar_arc_analysis.daily_meridian` 的实际上下天顶、目标太阳、时间口径及自身样点 |
 | 要核对某条两／三／四因素式 | `geometry` 或 `contact_evidence`：因素种类、原始经度、实际度盘及命中式 |

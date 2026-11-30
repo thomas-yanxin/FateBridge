@@ -35,12 +35,12 @@ from fatebridge.core.metaphysics.ren_calendar import (
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode, resolve_diurnal
 from fatebridge.utils.birth_input import normalize_gender_en
 from fatebridge.utils.data import (
+    BRANCH_COMBINATIONS,
+    BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
     ELEMENT_CONTROLS,
     ELEMENT_GENERATES,
     HEAVENLY_STEMS,
-    SIX_CLASH_BRANCHES,
-    SIX_HARMONY_BRANCHES,
     branch_element_text,
     ganzhi_text,
     kongwang_for_ganzhi,
@@ -245,7 +245,7 @@ def build_stem_relations(
             "stem_harmony_matched": pair is not None,
             "canonical_stem_pair": list(pair[0]) if pair else [],
             "candidate_element": pair[1] if pair else None,
-            "branch_harmony_matched": SIX_HARMONY_BRANCHES[left_gz[1]] == right_gz[1],
+            "branch_harmony_matched": BRANCH_COMBINATIONS[left_gz[1]] == right_gz[1],
             "left_ganzhi_xun_head": left_xun,
             "right_ganzhi_xun_head": right_xun,
             "same_ganzhi_xun": left_xun == right_xun,
@@ -445,7 +445,7 @@ def build_jinkou_board(
                 "xun_kong": content in empty[:2] if label != "人元" else False,
                 "si_da_kong": element == empty_element,
                 "month_break": (
-                    content == SIX_CLASH_BRANCHES[month_branch]
+                    content == BRANCH_CONFLICTS[month_branch]
                     if label != "人元"
                     else False
                 ),
@@ -569,6 +569,6 @@ def build_jinkou_board(
         "shensha": [
             {"label": "旬空", "value": empty},
             {"label": "四大空亡", "value": overview["si_da_kong"]},
-            {"label": "月破", "value": SIX_CLASH_BRANCHES[month_branch]},
+            {"label": "月破", "value": BRANCH_CONFLICTS[month_branch]},
         ],
     }

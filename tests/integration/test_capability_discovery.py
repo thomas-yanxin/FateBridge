@@ -18,7 +18,7 @@ from fatebridge.api import app
 from fatebridge.application.description import describe_spec
 from fatebridge.cli import run
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import CATALOG, mcp_specs, rest_specs
+from fatebridge.services.tool_catalog import all_catalog, mcp_specs, rest_specs
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app, discover_capabilities, rest
 
@@ -33,7 +33,7 @@ def test_tools_endpoint_counts_match_catalog() -> None:
     payload = _tools_payload()
     assert payload["counts"]["rest"] == len(rest_specs())
     assert payload["counts"]["mcp"] == len(mcp_specs())
-    assert payload["counts"]["total"] == len(CATALOG)
+    assert payload["counts"]["total"] == len(all_catalog())
     assert "tools" not in payload
     assert "catalog" not in payload
     indexed_tools = {
@@ -42,9 +42,9 @@ def test_tools_endpoint_counts_match_catalog() -> None:
         for names in traditions.values()
         for name in names
     }
-    assert len(indexed_tools) == len(CATALOG)
-    assert sum(payload["families"].values()) == len(CATALOG)
-    assert sum(payload["traditions"].values()) == len(CATALOG)
+    assert len(indexed_tools) == len(all_catalog())
+    assert sum(payload["families"].values()) == len(all_catalog())
+    assert sum(payload["traditions"].values()) == len(all_catalog())
 
 
 def test_tools_endpoint_records_are_well_formed() -> None:
@@ -55,7 +55,7 @@ def test_tools_endpoint_records_are_well_formed() -> None:
         for names in traditions.values()
         for name in names
     }
-    assert indexed_tools == {s.name for s in CATALOG}
+    assert indexed_tools == {s.name for s in all_catalog()}
     for intent_name, traditions in payload["by_intent"].items():
         assert intent_name
         assert traditions
@@ -73,7 +73,7 @@ def test_tools_endpoint_records_are_well_formed() -> None:
 
 
 def test_every_tool_declares_the_same_public_name_across_surfaces() -> None:
-    for spec in CATALOG:
+    for spec in all_catalog():
         surfaces = describe_spec(spec)["surfaces"]
         assert surfaces["rest"] == spec.rest_path
         assert surfaces["mcp"] is spec.expose_mcp
@@ -235,7 +235,7 @@ def test_calculate_knowledge_registry_and_read_match_reference_samples() -> None
     assert "休门属水，本宫为坎" in qimen["rendered_text"]
     assert "卷二·门迫宫迫" in qimen["citation"]
     assert astro["title"].startswith("太阳 - 木星")
-    assert "相位角：90°" in astro["tips"]
+    assert "相位角：90°" in astro["lines"]
     assert "snapshot_text" not in qimen and "snapshot_export" not in qimen
 
 

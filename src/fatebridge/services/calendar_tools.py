@@ -159,7 +159,6 @@ def calculate_nongli_time(
         "ad": ad,
         "input_datetime": input_datetime.isoformat(sep=" "),
         "corrected_datetime": clock.isoformat(sep=" "),
-        "effective_datetime": clock.isoformat(sep=" "),
         "time_algorithm": time_algorithm_label,
         "total_correction_minutes": round(total_correction_minutes, 2),
     }
@@ -181,7 +180,6 @@ def calculate_nongli_time(
         "person_info": person_payload,
         "nongli": nongli_display,
         "year_ganzhi": year_ganzhi,
-        "year_jieqi": lunar_calendar.get("year_jieqi_ganzhi", year_ganzhi),
         "month_ganzhi": lunar_calendar.get("month_ganzhi", month_ganzhi),
         "day_ganzhi": lunar_calendar.get("day_ganzhi", day_ganzhi),
         "time_ganzhi": lunar_calendar.get("time_ganzhi", time_ganzhi),

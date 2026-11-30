@@ -575,7 +575,6 @@ def read_reference(
             "key": key,
             "query_normalized": {"key": key},
             "title": title,
-            "tips": tips,
             "lines": list(tips),
             "rendered_text": "\n".join([f"[{title}]", *tips]),
             "source": SOURCE,

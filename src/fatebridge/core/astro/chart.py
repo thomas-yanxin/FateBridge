@@ -185,13 +185,11 @@ def _build_core_chart_payload(
         None if house_system_info["key"] == "whole_sign" else layout["house_cusps"]
     )
     physical_trace = PhysicalEphemerisTrace()
-    motion_metadata: dict[str, Any] = {}
     batch = _build_planet_states(
         chart_variant,
         times.jd_ut1,
         julian_day_tt=times.tt,
         source_trace=physical_trace,
-        motion_metadata=motion_metadata,
         node_mode=node_mode,
         extra_bodies=extra_bodies,
     )
@@ -225,7 +223,6 @@ def _build_core_chart_payload(
             native_planets,
             julian_day_ut1=times.jd_ut1,
             julian_day_tt=times.tt,
-            motion_metadata=motion_metadata,
             source_trace=physical_trace,
             node_mode=node_mode,
         )
@@ -657,9 +654,6 @@ def _build_core_chart_payload(
                 "lahiri_sidereal_ecliptic_of_date"
                 if sidereal
                 else "tropical_ecliptic_of_date"
-            ),
-            motion_derivative_policies=motion_metadata.get(
-                "complete_position_derivatives", {}
             ),
         )
     if chart_variant == "chart13":

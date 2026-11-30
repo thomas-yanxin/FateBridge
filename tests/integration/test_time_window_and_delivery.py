@@ -28,11 +28,11 @@ from fatebridge.core.requests.base import (
     TrigramSlug,
 )
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import validation_error_result
 from tests.support.transports import cached_mcp_app
 
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 
 
 class _WindowedRequest(TimeWindowMixin):

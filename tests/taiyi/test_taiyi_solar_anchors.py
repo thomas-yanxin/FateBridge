@@ -18,7 +18,7 @@ from fatebridge.core.ephemeris_runtime import ephemeris_call
 from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.divination import calculate_sanshiunited_analysis
 from fatebridge.services.sanshi import calculate_taiyi_analysis
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 PROFILES = [
@@ -131,7 +131,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    spec = next(s for s in CATALOG if s.name == tool)
+    spec = next(s for s in all_catalog() if s.name == tool)
     values = inputs("taiyi" if tool == "taiyi" else "sanshiunited", mode, profile)
     fields = (
         suggested_fields(spec, view="solar_anchors")

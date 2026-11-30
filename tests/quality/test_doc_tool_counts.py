@@ -12,15 +12,15 @@ from pathlib import Path
 import pytest
 
 from fatebridge.api import app
-from fatebridge.services.tool_catalog import CATALOG, mcp_specs, rest_specs
+from fatebridge.services.tool_catalog import all_catalog, mcp_specs, rest_specs
 
 REPO_ROOT = Path(__file__).resolve().parents[1].parent
 
 LIVE_REST = len(rest_specs())
 LIVE_MCP = len(mcp_specs())
 LIVE_FAMILIES = len({spec.family for spec in mcp_specs()})
-LIVE_CATALOG = len(CATALOG)
-LIVE_CLI = len(CATALOG)
+LIVE_CATALOG = len(all_catalog())
+LIVE_CLI = len(all_catalog())
 
 # (相对路径, 人类可读标签, 抽取数字的正则, 期望的实时计数)
 # 正则用 (\d+) 捕获文档当前声称的数字；期望值取自实时目录。

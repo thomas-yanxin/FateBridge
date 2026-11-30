@@ -4,7 +4,7 @@ import pytest
 from pydantic import ValidationError
 
 from fatebridge.core.astro.profiles import _coerce_house_system_code
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.house_systems import (
     InvalidHouseCodeError,
     InvalidHouseSystemError,
@@ -156,11 +156,11 @@ def test_previously_unlabelled_codes_have_named_metadata_and_distinct_sunshine_m
 def test_every_representative_request_and_optional_missing_house_system_remains_valid() -> (
     None
 ):
-    for spec in CATALOG:
+    for spec in all_catalog():
         spec.request_model.model_validate(inputs(spec))
     from fatebridge.core.requests.astrology import AstroChartRequest
 
-    spec = next(s for s in CATALOG if s.name == "astrology_chart")
+    spec = next(s for s in all_catalog() if s.name == "astrology_chart")
     assert (
         AstroChartRequest.model_validate(
             {**inputs(spec), "house_system": None}

@@ -604,7 +604,6 @@ def _unresolved_lot_payload(lot_key: str) -> dict[str, Any]:
         "sign": None,
         "sign_label": None,
         "degree": None,
-        "absolute_degree": None,
         "longitude": None,
         "house": None,
         "house_label": None,

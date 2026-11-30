@@ -33,9 +33,7 @@ def _chart_calculation_notes(payload: dict[str, Any]) -> list[str]:
         qualification = payload.get("chart_profile", {}).get(field) or {}
         note = qualification.get("note_zh")
         if field == "orbital_fallback" and not note:
-            fb = qualification.get("approximate_planets") or qualification.get(
-                "fallback_planets"
-            )
+            fb = qualification.get("approximate_planets")
             if fb:
                 note = f"轨道近似天体：{'、'.join(fb)}。"
         if note and note not in notes:
@@ -214,8 +212,6 @@ def calculate_core_chart_analysis(
             kind="chart13",
             uncertainty_minutes=birth_time_uncertainty_minutes,
         )
-        if "time_sensitivity" in result:
-            result["birth_time_sensitivity"] = result.pop("time_sensitivity")
     if apparent_model == "opaque_solar":
         result["apparent_model_positions"] = opaque_solar_positions(
             result["chart_profile"]["julian_day_tt"]
@@ -300,9 +296,6 @@ def calculate_germany_chart_analysis(
         max_higher_factor_contacts=max_higher_factor_contacts,
         max_mixed_pair_contacts=max_mixed_pair_contacts,
     )
-    layer = result.get("midpoint_analysis")
-    if isinstance(layer, dict) and "time_sensitivity" in layer:
-        layer["birth_time_sensitivity"] = layer.pop("time_sensitivity")
     return result
 
 

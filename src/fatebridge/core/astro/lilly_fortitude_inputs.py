@@ -58,7 +58,6 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
     sidereal = zodiac == "Sidereal"
     selected = configured_ephemeris_path()
     trace = PhysicalEphemerisTrace()
-    contexts: dict[float, dict[str, Any]] = {}
     models: dict[str, str] = {}
     basis = getattr(subject, "calculation_basis", None) or {}
     expected = (basis.get("physical_ephemeris_source") or {}).get("factors") or {}
@@ -89,8 +88,6 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
                     planet,
                     julian_day_tt=epoch,
                     source_trace=trace,
-                    motion_metadata=contexts.setdefault(epoch, {}),
-                    correct_motion=False,
                     include_declination=False,
                 )
                 assert_physical_configuration(selected)

@@ -1109,7 +1109,6 @@ class SyzygyEphemerisSource(PartialOutput):
 
 class Syzygy(PartialOutput):
     degree_in_sign: float | None = Field(default=None, ge=0, lt=30)
-    julian_day: float | None = None
     julian_day_ut1: float | None = None
     julian_day_tt: float | None = None
     event_datetime_utc: str | None = None

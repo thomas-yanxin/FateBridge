@@ -406,7 +406,6 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
     selected = configured_ephemeris_path()
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
-    motion_contexts: dict[float, dict[str, Any]] = {}
     sidereal = subject.zodiac_type == "Sidereal"
     use_fast = (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
@@ -448,8 +447,6 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
             planet,
             julian_day_tt=at,
             source_trace=trace,
-            motion_metadata=motion_contexts.setdefault(at, {}),
-            correct_motion=at == subject.julian_day_tt,
             include_declination=at == subject.julian_day_tt,
         )
         if result is None:

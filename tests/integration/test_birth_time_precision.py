@@ -14,7 +14,7 @@ from fatebridge.services.timing import (
     calculate_liuyue_analysis,
 )
 from fatebridge.utils.birth_input import create_person_info
-from fatebridge.utils.place_catalog import KNOWN_BIRTH_PLACE_ENTRIES
+from fatebridge.utils.place_catalog import get_place_catalog
 from fatebridge.utils.places import resolve_birth_place_context
 from fatebridge.utils.solar_time import normalize_birth_time
 from fatebridge.utils.timezones import parse_timezone_name
@@ -593,7 +593,9 @@ def test_liuyue_timeline_anchor_is_minute_safe_and_replayable() -> None:
 
     for item in timeline:
         anchor = datetime.strptime(item["analysis_anchor"], "%Y-%m-%d %H:%M:%S")
-        start_term = datetime.fromisoformat(item["start_term"]["datetime"])
+        start_term = datetime.fromisoformat(
+            item["start_term"]["datetime_with_offset"]
+        ).replace(tzinfo=None)
         assert anchor.second == 0
         assert timedelta(0) < anchor - start_term <= timedelta(minutes=1)
 
@@ -634,7 +636,9 @@ def test_jieqi_timeline_anchor_is_minute_safe_and_replayable() -> None:
 
     for item in timeline:
         anchor = datetime.strptime(item["analysis_anchor"], "%Y-%m-%d %H:%M:%S")
-        term = datetime.fromisoformat(item["jieqi"]["datetime"])
+        term = datetime.fromisoformat(item["jieqi"]["datetime_with_offset"]).replace(
+            tzinfo=None
+        )
         assert anchor.second == 0
         assert timedelta(0) < anchor - term <= timedelta(minutes=1)
 
@@ -834,7 +838,7 @@ def test_every_catalogued_place_has_latitude() -> None:
 
     missing = [
         entry["canonical_name"]
-        for entry in KNOWN_BIRTH_PLACE_ENTRIES
+        for entry in get_place_catalog().entries
         if entry.get("latitude") is None
     ]
     assert missing == [], f"places missing latitude: {missing}"

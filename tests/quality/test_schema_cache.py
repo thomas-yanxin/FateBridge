@@ -10,7 +10,7 @@ from jsonschema import Draft202012Validator
 from pydantic import BaseModel, ConfigDict, Field
 
 from fatebridge.core.schema_cache import clear_contract_caches, model_schema
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 
 class _SampleEnum(str, Enum):
@@ -159,7 +159,7 @@ def test_all_catalog_schemas_are_valid_draft_2020_12_and_compact() -> None:
 
     input_bytes = 0
     output_bytes = 0
-    for spec in CATALOG:
+    for spec in all_catalog():
         in_schema = model_schema(spec.request_model)
         Draft202012Validator.check_schema(in_schema)
         assert not _has_schema_title(in_schema), f"{spec.name} input leaked title"

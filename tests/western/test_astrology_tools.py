@@ -19,7 +19,7 @@ from fatebridge.services.astrology import (
 )
 from fatebridge.services.guolao import calculate_guolao_chart
 from fatebridge.services.jyotish import calculate_vedic_chart
-from fatebridge.utils.place_catalog import KNOWN_BIRTH_PLACE_ENTRIES
+from fatebridge.utils.place_catalog import get_place_catalog
 from tests.fixtures.surface_payloads import astro_payload
 
 
@@ -85,7 +85,7 @@ def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
     # Integration with the published representative point, not an assertion
     # that every birth in Beijing occurred at one surveyed location. AreaCity's
     # GCJ-02 source point must not silently travel to the engine as WGS84.
-    beijing = next(r for r in KNOWN_BIRTH_PLACE_ENTRIES if r["id"] == "CN:110000")
+    beijing = next(r for r in get_place_catalog().entries if r["id"] == "CN:110000")
     assert beijing["source"] == "areacity"
     assert beijing["coordinate_system"] == "WGS84_approx"
     assert beijing["source_coordinates"] == [116.407387, 39.904179]
@@ -1072,9 +1072,9 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
     from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    specs = {s.name: s for s in CATALOG}
+    specs = {s.name: s for s in all_catalog()}
 
     # 1. Post-pruning summary truthfulness & canonical aspect/dignity on natal charts
     for tool_name, omitted_terms, present_terms in (
@@ -1142,9 +1142,9 @@ def test_hellenistic_and_core_chart_summary_reflects_retained_layers_and_chart_t
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    specs = {s.name: s for s in CATALOG}
+    specs = {s.name: s for s in all_catalog()}
 
     for tool_name, expected_label in (
         ("astrology_chart", "chart。"),
@@ -1178,9 +1178,9 @@ def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> Non
     from fatebridge.application.examples import example_input
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    specs = {s.name: s for s in CATALOG}
+    specs = {s.name: s for s in all_catalog()}
     rel_spec = specs["relationship_chart"]
     rel_ex = example_input(rel_spec)
 

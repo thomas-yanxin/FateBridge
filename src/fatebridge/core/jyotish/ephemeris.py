@@ -137,7 +137,7 @@ def moon_longitude(
         "ayanamsha": float(ayan_val),
         "ephemeris_model": model,
         "julian_day_tt": jd_tt,
-        "julian_day_ut": times.ut1.as_float(),
+        "julian_day_ut1": times.ut1.as_float(),
     }
 
 
@@ -281,7 +281,6 @@ def positions(
         "ephemeris_models": sorted(models),
         "ephemeris_by_body": body_models,
         "physical_ephemeris_source": models.pop() if len(models) == 1 else "mixed",
-        "julian_day_ut": jd_ut1,
         "julian_day_ut1": jd_ut1,
         "julian_day_tt": jd_tt,
         "julian_day_utc": float(birth.utc_calendar.julian_day()),

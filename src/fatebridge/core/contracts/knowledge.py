@@ -131,7 +131,6 @@ class KnowledgeReadOutput(ProjectedOutput):
     ) = None
     rendered_text: str | None = None
     source: str | None = None
-    tips: list[str] | None = None
     title: str | None = None
 
 

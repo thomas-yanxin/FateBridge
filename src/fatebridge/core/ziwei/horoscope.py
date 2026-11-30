@@ -17,7 +17,6 @@ from fatebridge.core.ziwei.calendar import (
     resolve_ziwei_clock_state,
 )
 from fatebridge.core.ziwei.stars import (
-    ZiweiFlowingScope,
     annual_sansha,
     annual_text_stars,
     compute_doujun_branch,
@@ -616,7 +615,7 @@ def build_ziwei_horoscope(
         day_origin,
         hour_origin,
     )
-    star_inputs: dict[ZiweiFlowingScope, tuple[str | None, str]] = {
+    star_inputs: dict[ZiweiScopeName, tuple[str | None, str]] = {
         "decadal": (daxian["branch"], "decadal_palace"),
         "yearly": (target_year_branch, "target_lunar_year_pillar"),
         "monthly": (

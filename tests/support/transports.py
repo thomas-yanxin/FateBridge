@@ -13,9 +13,9 @@ AS_OF = "2026-10-12T02:00:00Z"
 
 @lru_cache(maxsize=1)
 def _specs():
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
-    return {spec.name: spec for spec in CATALOG}
+    return {spec.name: spec for spec in all_catalog()}
 
 
 def __getattr__(name: str):

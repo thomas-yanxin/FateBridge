@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.requests.bazi import BaziBirthRequest
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_clock import birth_clock_input_receipt
 from fatebridge.utils.birth_input import PersonInfo, create_person_info
 from fatebridge.utils.solar_time import normalize_birth_time
@@ -196,7 +196,7 @@ def test_minute_grid_uses_each_derived_instant_offset_across_clock_rollback(
     "key", ["ziwei_birth_chart", "ziwei_timing", "liuren_yearly_timing"]
 )
 def test_existing_public_offset_consumers_keep_their_explicit_keyword(key: str) -> None:
-    spec = next(s for s in CATALOG if s.name == key)
+    spec = next(s for s in all_catalog() if s.name == key)
     values = {**inputs(spec), **SHANGHAI, "birth_utc_offset": "+09:00"}
     values.pop("birth_second")
     _, args, kwargs = spec.bind(spec.request_model.model_validate(values))

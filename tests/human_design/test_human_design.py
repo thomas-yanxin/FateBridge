@@ -11,7 +11,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.human_design import depth, mechanics
 from fatebridge.services.human_design import calculate_human_design
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 
 def test_rave_mandala_exact_boundaries() -> None:
@@ -109,7 +109,7 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
     assert "interpretation" not in res
     assert all("reading" not in row for row in res["depth_evidence"]["line_fixings"])
 
-    hd_spec = next(s for s in CATALOG if s.name == "human_design")
+    hd_spec = next(s for s in all_catalog() if s.name == "human_design")
     hd_raw = execute_with_receipt(
         hd_spec,
         hd_spec.request_model.model_validate(
@@ -168,7 +168,7 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
     assert "newly_activated_channels" in res["transit_overlay"]
     assert "electromagnetic" in res["composite"]["connection_channels"]
 
-    hd_spec = next(s for s in CATALOG if s.name == "human_design")
+    hd_spec = next(s for s in all_catalog() if s.name == "human_design")
     heavy_raw = execute_with_receipt(
         hd_spec,
         hd_spec.request_model.model_validate(

@@ -13,7 +13,7 @@ import fatebridge
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
-from fatebridge.services.tool_catalog import CATALOG, PLUGINS
+from fatebridge.services.tool_catalog import all_catalog, all_plugins
 
 VALID_TRADITIONS = frozenset(get_args(Tradition))
 VALID_INTENTS = frozenset(get_args(Intent))
@@ -48,8 +48,8 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(CATALOG) == 91
-    for plugin in PLUGINS:
+    assert len(all_catalog()) == 91
+    for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
                 spec.family == plugin.name
@@ -91,7 +91,7 @@ def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadat
     raw = json.loads(
         Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
     )
-    spec_by_name = {spec.name: spec for spec in CATALOG}
+    spec_by_name = {spec.name: spec for spec in all_catalog()}
     call_guidance = raw.get("call_guidance", {})
     assert call_guidance
 
@@ -149,7 +149,7 @@ def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadat
 
 
 def test_omit_views_are_ssot_with_zero_zombies() -> None:
-    for spec in CATALOG:
+    for spec in all_catalog():
         assert isinstance(spec.omit_views, dict)
         static_omit = set(spec.default_omit)
         for view_name, view in spec.omit_views.items():
@@ -260,7 +260,7 @@ def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
 
 
 def test_astrology_chart_non_native_apparent_model_auto_unomits() -> None:
-    spec = next(item for item in CATALOG if item.name == "astrology_chart")
+    spec = next(item for item in all_catalog() if item.name == "astrology_chart")
     native_req = spec.request_model(**_BIRTH_SAMPLE, apparent_model="native")
     opaque_req = spec.request_model(**_BIRTH_SAMPLE, apparent_model="opaque_solar")
 

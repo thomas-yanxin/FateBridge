@@ -29,7 +29,7 @@ from fatebridge.core.fengshui.models import (
 )
 from fatebridge.core.fengshui.zibai import annual_stars, monthly_stars
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.fengshui import payload
 from tests.support.fengshui_transports import SPECS, mcp_call
 from tests.support.transports import business as without_transport
@@ -389,7 +389,7 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
 
 def test_latency_and_payload_and_schema_budgets() -> None:
     options = ExecutionOptions(as_of=AS_OF)
-    for spec in [s for s in CATALOG if s.family == "fengshui"]:
+    for spec in [s for s in all_catalog() if s.family == "fengshui"]:
         ex = example_input(spec)
         if ex is None:
             ex = {"query_at": "2026-02-04T12:00:00+08:00"}
@@ -629,7 +629,7 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
 
 def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> None:
     options = ExecutionOptions(as_of=AS_OF)
-    specs = {s.name: s for s in CATALOG if s.family == "fengshui"}
+    specs = {s.name: s for s in all_catalog() if s.family == "fengshui"}
     scenarios: list[tuple[str, dict[str, Any]]] = [
         ("fengshui_directions", {}),
         (
@@ -773,7 +773,7 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
 
 def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
     options = ExecutionOptions(as_of=AS_OF)
-    for spec in [s for s in CATALOG if s.family == "fengshui"]:
+    for spec in [s for s in all_catalog() if s.family == "fengshui"]:
         ex = example_input(spec)
         assert ex is not None
         req = spec.request_model.model_validate(ex)
@@ -793,7 +793,7 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
                 inc, deliver_response(raw, spec=spec, include=["*"])
             )
 
-    assess_spec = next(s for s in CATALOG if s.name == "fengshui_assess")
+    assess_spec = next(s for s in all_catalog() if s.name == "fengshui_assess")
     assess_req = assess_spec.request_model.model_validate(payload("assess"))
     assess_raw = execute_with_receipt(assess_spec, assess_req, options=options)
 
@@ -813,7 +813,7 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
     )
     assert proj_status["summary"] == "status: complete"
 
-    annual_spec = next(s for s in CATALOG if s.name == "fengshui_annual_stars")
+    annual_spec = next(s for s in all_catalog() if s.name == "fengshui_annual_stars")
     annual_scan_raw = execute_with_receipt(
         annual_spec,
         annual_spec.request_model.model_validate(

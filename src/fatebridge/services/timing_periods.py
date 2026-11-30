@@ -78,11 +78,7 @@ def _yearly_timeline_entry(
 def _term_iso(term: dict[str, Any] | None) -> str | None:
     if not isinstance(term, dict):
         return None
-    stamp = (
-        term.get("datetime_with_offset")
-        or term.get("datetime_utc")
-        or term.get("datetime")
-    )
+    stamp = term.get("datetime_with_offset") or term.get("datetime_utc")
     if stamp is None:
         return None
     text = str(stamp)

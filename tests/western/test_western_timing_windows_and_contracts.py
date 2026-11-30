@@ -27,7 +27,7 @@ from fatebridge.core.requests.western_timing import (
     WesternTransitRequest,
     WesternZodiacalReleasingRequest,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.services.western_timing import calculate_timing_tool
 from fatebridge.utils.civil_time import utc_calendar
 
@@ -43,7 +43,7 @@ DEMO = dict(
     birth_latitude=39.9042,
 )
 AS_OF = "2026-10-12T12:00:00+08:00"
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 SNAKE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
 
@@ -73,7 +73,9 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     for view_name in ("level_1_timeline", "level_2_timeline", "peak_signs"):
         assert view_name in brief["evidence_views"]
 
-    discovered = discover_specs(CATALOG, tool="zodiacal_releasing", detail="brief")
+    discovered = discover_specs(
+        all_catalog(), tool="zodiacal_releasing", detail="brief"
+    )
     assert "_more_views" not in discovered["evidence_views"]
     for view_name in ("level_1_timeline", "level_2_timeline", "peak_signs"):
         assert view_name in discovered["evidence_views"]

@@ -216,20 +216,6 @@ def source_clock_evidence() -> dict[str, Any]:
     }
 
 
-def attach_clock_evidence(
-    evidence: dict[str, Any], profile: dict[str, Any], context: dict[str, Any]
-) -> None:
-    del context
-    evidence["rulesets"].append(
-        {
-            "ruleset_id": profile["ruleset_id"],
-            "version": profile["version"],
-            "source_title": profile["source_title"],
-            "source_status": profile["review_status"],
-        }
-    )
-
-
 def year_context(chart: dict[str, Any], birth_ganzhi: str) -> dict[str, Any]:
     cycle_year = chart.get("cycle_year")
     if type(cycle_year) is not int or birth_ganzhi not in CYCLE:

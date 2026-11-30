@@ -99,7 +99,9 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
     assert (lunar["year"], lunar["month"], lunar["day"]) == lunar_date
     if expected_date == "2024-02-04":
         assert context["next_solar_term"]["name"] == "立春"
-        assert context["next_solar_term"]["datetime"].startswith(expected_date)
+        assert context["next_solar_term"]["datetime_with_offset"].startswith(
+            expected_date
+        )
 
     # The public calendar entry must deliver the same complete calendar facts.
     controls["fields"] = ["calendar_context", "four_pillars"]

@@ -973,12 +973,7 @@ def day_evidence(
         context["calendar_date"], context.get("calendar_timezone", "UTC+08:00")
     )
     weekday = weekday_ref["index_sunday_zero"]
-    special_ev = special_day_evidence(
-        mansion,
-        weekday,
-        context.get("candidate_su27s", []),
-        weekday_basis=weekday_ref["basis"],
-    )
+    special_ev = special_day_evidence(mansion, weekday)
     special_labels = special_ev["primary"]["matched_labels"]
 
     first_day_civil = (
@@ -1021,12 +1016,8 @@ def day_evidence(
             nature,
             weekday_basis=weekday_ref["basis"],
         ),
-        "directional_travel": travel_direction_evidence(
-            mansion, context.get("candidate_su27s", [])
-        ),
-        "conjunction_doctrine": conjunction_doctrine(
-            mansion, context.get("candidate_su27s", [])
-        ),
+        "directional_travel": travel_direction_evidence(mansion),
+        "conjunction_doctrine": conjunction_doctrine(mansion),
         "palace_reference": palace_reference(context, textual_pada),
     }
     if birth_year is not None:

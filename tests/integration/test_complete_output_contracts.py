@@ -20,12 +20,12 @@ from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.core.contracts.common import CivilPointEvidence
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import app as mcp_app
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
 
 def career_spec() -> ToolSpec:
-    return next(spec for spec in CATALOG if spec.name == "bazi_career")
+    return next(spec for spec in all_catalog() if spec.name == "bazi_career")
 
 
 def test_civil_point_distinguishes_omitted_null_and_complete_facts() -> None:
@@ -57,7 +57,7 @@ def test_civil_point_distinguishes_omitted_null_and_complete_facts() -> None:
 
 
 def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
-    for spec in CATALOG:
+    for spec in all_catalog():
         assert spec.required_output_fields, spec.name
         assert set(spec.required_output_fields) <= set(spec.output_model.model_fields)
         assert not set(spec.required_output_fields) & {
@@ -68,7 +68,7 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
         assert describe_input_spec(spec)["full_result_required_fields"] == list(
             spec.required_output_fields
         )
-    by_key = {spec.name: spec for spec in CATALOG}
+    by_key = {spec.name: spec for spec in all_catalog()}
     for key in ("bazi_career", "astrology_chart", "ziwei_birth_chart"):
         spec = by_key[key]
         assert describe_spec(spec)["full_result_required_fields"] == list(
@@ -310,7 +310,7 @@ def test_output_schema_hides_internal_fields_without_weakening_internal_validati
     ],
 )
 def test_empty_root_counterexamples_are_internal_errors(key: str, body) -> None:
-    spec = next(item for item in CATALOG if item.name == key)
+    spec = next(item for item in all_catalog() if item.name == key)
     request = spec.request_model.model_validate(example_input(spec))
     broken = replace(spec, bind=lambda _: (lambda: body, (), {}))
     result = execution.execute_with_receipt(broken, request)
@@ -331,7 +331,7 @@ def test_empty_root_counterexamples_are_internal_errors(key: str, body) -> None:
 def test_complete_collections_require_distinct_members_without_restricting_projection(
     key: str, root: str | None, identity: str
 ) -> None:
-    spec = next(item for item in CATALOG if item.name == key)
+    spec = next(item for item in all_catalog() if item.name == key)
     request = spec.request_model.model_validate(example_input(spec))
     result = execution.invoke_validated_service(spec, request)
     damaged = deepcopy(result)
@@ -349,7 +349,7 @@ def test_complete_collections_require_distinct_members_without_restricting_proje
 def test_complete_nested_fact_rules_are_published_and_fingerprinted() -> None:
     from fatebridge.core.schema_cache import model_schema
 
-    qimen_spec = next(item for item in CATALOG if item.name == "qimen")
+    qimen_spec = next(item for item in all_catalog() if item.name == "qimen")
     schema = model_schema(qimen_spec.output_model)
     field = schema["$defs"]["Qimen"]["properties"]["palaces"]
     assert field["x-fatebridge-full-result"] == "non_null"
@@ -358,7 +358,7 @@ def test_complete_nested_fact_rules_are_published_and_fingerprinted() -> None:
     assert field["minItems"] == field["maxItems"] == 9
 
 
-@pytest.mark.parametrize("spec", CATALOG, ids=lambda spec: spec.name)
+@pytest.mark.parametrize("spec", all_catalog(), ids=lambda spec: spec.name)
 def test_no_catalog_tool_accepts_empty_objects_for_all_required_business_roots(
     spec,
 ) -> None:

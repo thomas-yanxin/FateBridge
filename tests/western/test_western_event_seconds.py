@@ -109,3 +109,37 @@ def test_subsecond_event_label_is_rejected_instead_of_silently_truncated() -> No
             latitude=40,
             timezone_name="UTC",
         )
+
+
+def test_civil_event_clock_rejects_missing_timezone_without_silent_default() -> None:
+    with pytest.raises(ValueError, match="timezone_name"):
+        build_event_subject(
+            name="Missing zone",
+            local_datetime=datetime(2024, 6, 1, 14, 30),
+            longitude=116.4,
+            latitude=39.9,
+        )
+    with pytest.raises(ValidationError):
+        AstroHoraryRequest.model_validate(
+            {
+                "question_year": 2024,
+                "question_month": 6,
+                "question_day": 1,
+                "question_hour": 14,
+                "question_minute": 30,
+                "longitude": 116.4,
+                "latitude": 39.9,
+            }
+        )
+    with pytest.raises(ValidationError):
+        AstroElectionRequest.model_validate(
+            {
+                "candidate_year": 2025,
+                "candidate_month": 3,
+                "candidate_day": 15,
+                "candidate_hour": 10,
+                "candidate_minute": 0,
+                "longitude": 116.4,
+                "latitude": 39.9,
+            }
+        )

@@ -36,7 +36,6 @@ def _longitude_tt(
         state = _swisseph_planet_state(
             "Sun" if body_id == swe.SUN else "Moon",
             julian_day_tt=julian_day_tt,
-            correct_motion=False,
             include_declination=False,
         )
         if state is None:

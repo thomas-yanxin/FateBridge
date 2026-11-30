@@ -11,7 +11,7 @@ import pytest
 from fatebridge.application.execution import result_is_error
 from fatebridge.cli import run
 from fatebridge.cli_arguments import _BooleanFlagAction
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 
 def test_missing_required_flag_emits_json_on_stdout(
@@ -165,7 +165,7 @@ def test_discover_multi_tool_brief_mode_and_lazy_catalog_parity(
 
     from fatebridge.services.tool_catalog import known_tool_names
 
-    assert set(known_tool_names()) == {spec.name for spec in CATALOG}
+    assert set(known_tool_names()) == {spec.name for spec in all_catalog()}
 
     assert (
         run(["discover", "qimen", "liuren_chart", "jinkou", "--detail", "brief"]) == 0
@@ -228,8 +228,8 @@ def test_discover_without_tool_returns_summary_manifest(
     code = run(["discover"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 0
-    assert payload["counts"]["total"] == len(CATALOG)
-    assert sum(payload["families"].values()) == len(CATALOG)
+    assert payload["counts"]["total"] == len(all_catalog())
+    assert sum(payload["families"].values()) == len(all_catalog())
 
 
 def test_cli_validation_error_returns_nonzero(

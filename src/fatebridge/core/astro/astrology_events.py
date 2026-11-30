@@ -664,7 +664,7 @@ def _longitude_crossings(
                     point = TTInstant.from_float(high)
                     if point == last_point:
                         continue
-                    label, moment, leap = utc_from_tt(point, legacy_pre_utc=True)
+                    label, moment, leap = utc_from_tt(point)
                     original_display = label, moment, leap
                     for _ in range(8):
                         if moment is not None:
@@ -698,9 +698,7 @@ def _longitude_crossings(
                             label, moment, leap = original_display
                             break
                         high = following
-                        label, moment, leap = utc_from_tt(
-                            TTInstant.from_float(high), legacy_pre_utc=True
-                        )
+                        label, moment, leap = utc_from_tt(TTInstant.from_float(high))
                     else:
                         raise EphemerisUnavailableError(
                             "Civil crossing instant could not preserve its crossing side"

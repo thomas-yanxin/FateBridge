@@ -710,12 +710,10 @@ FLOWING_STEM_TABLE = {
     "文曲": "酉申午巳午巳卯寅子亥",
 }
 
-ZiweiFlowingScope = ZiweiScopeName
-
 
 class FlowingStarPlacement(TypedDict):
     star: str
-    scope: ZiweiFlowingScope
+    scope: ZiweiScopeName
     branch: str
     scope_palace_name: str
     natal_palace_name: str
@@ -728,7 +726,7 @@ class FlowingStarPlacement(TypedDict):
 def flowing_horoscope_stars(
     scope_palaces: Sequence[Mapping[str, str]] | Mapping[str, str],
     *,
-    scope: ZiweiFlowingScope,
+    scope: ZiweiScopeName,
     stem: str,
     pillar_branch: str,
 ) -> list[dict[str, Any]]:

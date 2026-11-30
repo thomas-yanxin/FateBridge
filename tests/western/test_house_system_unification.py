@@ -94,6 +94,7 @@ def test_western_models_accept_every_convention(value: int | str) -> None:
         question_month=12,
         question_day=10,
         question_hour=9,
+        timezone_name="Asia/Shanghai",
         longitude=121.47,
         latitude=31.23,
         house_system=value,
@@ -121,6 +122,7 @@ def test_western_default_house_system_unchanged() -> None:
         question_month=12,
         question_day=10,
         question_hour=9,
+        timezone_name="Asia/Shanghai",
         longitude=121.47,
         latitude=31.23,
     )
@@ -155,6 +157,7 @@ def test_western_results_report_house_system_code_and_label() -> None:
         question_month=12,
         question_day=10,
         question_hour=9,
+        timezone_name="Asia/Shanghai",
         longitude=121.47,
         latitude=31.23,
     )

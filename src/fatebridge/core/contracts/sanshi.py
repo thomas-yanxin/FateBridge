@@ -71,9 +71,9 @@ from fatebridge.core.metaphysics.ren_diurnal import resolve_diurnal
 from fatebridge.core.metaphysics.ren_gods import noble_start
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.utils.data import (
+    BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
-    SIX_CLASH_BRANCHES,
     branch_element_text,
     kongwang_for_ganzhi,
     rotate_sequence,
@@ -363,7 +363,7 @@ def _jinkou(board: object, pillars: object, liuren: object) -> None:
             _same(
                 row,
                 "month_break",
-                label != "人元" and value == SIX_CLASH_BRANCHES[month],
+                label != "人元" and value == BRANCH_CONFLICTS[month],
             )
         if day is not None:
             empty_phase = {"甲子": "水", "甲午": "水", "甲寅": "金", "甲申": "金"}.get(

@@ -58,8 +58,6 @@ def _build_context(
     nongli = {
         "solar_datetime": calendar_context["solar_datetime"],
         "nongli": lunar.get("display"),
-        "year_jieqi": f"{pillars['year'][0]}{pillars['year'][1]}",
-        "year": f"{pillars['year'][0]}{pillars['year'][1]}",
         "year_ganzhi": f"{pillars['year'][0]}{pillars['year'][1]}",
         "month_ganzhi": f"{pillars['month'][0]}{pillars['month'][1]}",
         "day_ganzhi": f"{pillars['day'][0]}{pillars['day'][1]}",

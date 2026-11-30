@@ -10,7 +10,7 @@ from fatebridge import run as run_tool_api
 from fatebridge.application.examples import example_input
 from fatebridge.core.response_models import output_model_for
 from fatebridge.services.knowledge import calculate_knowledge_registry
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 CJK_RE = re.compile(r"[\u4e00-\u9fff]")
@@ -136,7 +136,7 @@ def _path_exists(node: Any, dotted_path: str) -> bool:
 def test_output_models_recursive_keys_are_snake_case() -> None:
     """Every output_model schema property at any depth must be English snake_case."""
     bad: dict[str, list[str]] = {}
-    for spec in CATALOG:
+    for spec in all_catalog():
         model = output_model_for(spec.name)
         schema = model.model_json_schema()
         hits = sorted(set(_walk_schema_non_snake_keys(schema, schema.get("$defs", {}))))
@@ -151,7 +151,7 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
     cjk_violations: dict[str, list[str]] = {}
     summary_violations: list[str] = []
 
-    for spec in CATALOG:
+    for spec in all_catalog():
         args = example_input(spec) or {}
         default_out = run_tool_api(spec.name, args)
         full_out = run_tool_api(spec.name, args, include=["*"])
@@ -176,7 +176,7 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
 
     vedic_default = run_tool_api(
         "vedic_chart",
-        example_input(next(s for s in CATALOG if s.name == "vedic_chart")) or {},
+        example_input(next(s for s in all_catalog() if s.name == "vedic_chart")) or {},
     )
     assert "D9" not in vedic_default.get("summary", "")
     assert "D10" not in vedic_default.get("summary", "")
@@ -243,7 +243,7 @@ def test_gender_output_values_and_summary_builders_are_canonical() -> None:
     gender_leaks: list[tuple[str, str, str]] = []
     missing_builders: list[str] = []
 
-    for spec in CATALOG:
+    for spec in all_catalog():
         args = dict(example_input(spec) or {})
         default_out = run_tool_api(spec.name, args)
         if "summary" in default_out and spec.summary_builder is None:

@@ -171,7 +171,7 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     from fatebridge.core.execution_context import ExecutionOptions
     from fatebridge.core.metaphysics.common import BRANCH_ZH_TO_SLUG
     from fatebridge.core.time_window import overlaps_window
-    from fatebridge.services.tool_catalog import CATALOG
+    from fatebridge.services.tool_catalog import all_catalog
 
     slugs = set(BRANCH_ZH_TO_SLUG.values())
     seed = build_analysis_seed(
@@ -202,7 +202,7 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     for trine in incomplete_trines:
         assert trine["nominal_seasonal_evidence"] == {}
 
-    spec = next(s for s in CATALOG if s.name == "liuren_yearly_timing")
+    spec = next(s for s in all_catalog() if s.name == "liuren_yearly_timing")
     base = dict(example_input(spec) or {})
     opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
 

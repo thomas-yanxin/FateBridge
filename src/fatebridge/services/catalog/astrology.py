@@ -55,9 +55,7 @@ def _chart_profile_notes(delivered: ServiceResult) -> list[str]:
             continue
         note = qualification.get("note_zh")
         if field == "orbital_fallback" and not note:
-            fb = qualification.get("approximate_planets") or qualification.get(
-                "fallback_planets"
-            )
+            fb = qualification.get("approximate_planets")
             if isinstance(fb, list) and fb:
                 note = f"轨道近似天体：{'、'.join(str(x) for x in fb)}。"
         if isinstance(note, str) and note and note not in notes:

@@ -128,7 +128,7 @@ def _leap_spans_for(
 
 
 def utc_from_tt(
-    jd_tt: float | TTInstant, *, legacy_pre_utc: bool = False
+    jd_tt: float | TTInstant,
 ) -> tuple[str | None, datetime | None, bool]:
     """Frozen UTC policy, retaining second60 and historical nonunique labels.
 
@@ -137,8 +137,6 @@ def utc_from_tt(
     nominal rounded-midnight aliases belong to datetime_from_tt(float).
     The label's microseconds express numerical formatting, not observed clock
     accuracy. A scalar input's fractional part is limited by its double JD.
-    Legacy event displays can retain Swiss's pre-UTC calendar conversion
-    while using exact transition membership on the atomic and drift scales.
     """
     point = TTInstant.from_value(jd_tt)
     scalar_tt = point.as_float()
@@ -161,7 +159,7 @@ def utc_from_tt(
                 )
                 return label, None, True
     try:
-        calendar = utc_calendar_from_tt(point, legacy_pre_utc=legacy_pre_utc)
+        calendar = utc_calendar_from_tt(point)
     except EphemerisSourceError:
         raise
     except HistoricalUTCAdjustment:

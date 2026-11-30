@@ -11,7 +11,7 @@ from jsonschema import ValidationError, validate
 from fatebridge import cli
 from fatebridge.application.examples import example_input, suggested_fields
 from fatebridge.core.schema_cache import model_schema
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from scripts import build_codex_call_contracts as builder
 from tests.support.transports import cached_mcp_app, call_calculation
 
@@ -83,7 +83,7 @@ def test_published_contract_keeps_required_time_and_solar_flag_constraints(
     published_contracts,
 ) -> None:
     record = next(item for item in published_contracts if item["tool"] == "bazi_career")
-    spec = next(s for s in CATALOG if s.name == record["tool"])
+    spec = next(s for s in all_catalog() if s.name == record["tool"])
     params = example_input(spec)
     validate(params, record["input"])
     for invalid in [
@@ -105,7 +105,7 @@ async def test_published_stage_view_retains_actual_period_boundaries(
     record = next(
         item for item in published_contracts if item["tool"] == "western_timing"
     )
-    spec = next(s for s in CATALOG if s.name == record["tool"])
+    spec = next(s for s in all_catalog() if s.name == record["tool"])
     async with Client(cached_mcp_app()) as client:
         result = await call_calculation(
             client,
@@ -128,7 +128,7 @@ async def test_published_stage_view_retains_actual_period_boundaries(
 async def test_fengshui_first_views_deliver_core_layers_without_audit_bloat() -> None:
     """A successful calculation delivers layers and coverage without ruleset/trace bloat."""
     async with Client(cached_mcp_app(families="fengshui")) as client:
-        for spec in CATALOG:
+        for spec in all_catalog():
             if spec.family != "fengshui" or not spec.expose_mcp:
                 continue
             else:
@@ -217,7 +217,9 @@ def _schema_has_field_path(schema: dict, path: str) -> bool:
 
 def test_published_starter_projection_is_valid_against_output_schemas() -> None:
     parser = cli.build_parser()
-    starter_specs = [spec for spec in CATALOG if suggested_fields(spec) is not None]
+    starter_specs = [
+        spec for spec in all_catalog() if suggested_fields(spec) is not None
+    ]
     for spec in starter_specs:
         example = example_input(spec)
         spec.request_model.model_validate(example)

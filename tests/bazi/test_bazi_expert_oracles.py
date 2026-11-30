@@ -39,11 +39,11 @@ from fatebridge.services.timing_periods import (
     calculate_liushi_analysis,
     calculate_liuyue_analysis,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.solar_time import normalize_birth_time
 
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 
 
 def test_solar_term_and_dst_astronomical_oracles() -> None:

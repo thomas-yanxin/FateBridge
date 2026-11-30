@@ -21,11 +21,11 @@ from fatebridge.application.batch import (
     execute_batch,
     resolve_call_arguments,
 )
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app
 
-SPECS = {spec.name: spec for spec in CATALOG}
+SPECS = {spec.name: spec for spec in all_catalog()}
 
 ALICE_PROFILE = {
     "name": "Alice",

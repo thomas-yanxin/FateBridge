@@ -403,10 +403,7 @@ def symbolic_calendar_policy() -> dict[str, Any]:
     }
 
 
-def ruleset_metadata(
-    technique: str, *, guiren_profile: str = "liuren_common_v1"
-) -> dict[str, Any]:
-    del guiren_profile
+def ruleset_metadata(technique: str) -> dict[str, Any]:
     jinkou = technique == "jinkou"
     if jinkou:
         return {

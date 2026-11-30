@@ -119,7 +119,7 @@ class WesternEventClockFields(
     )
     timezone_name: str | None = Field(
         default=None,
-        description="Civil timezone (IANA or UTC offset). Omitted/null with civil preserves legacy +08:00; supply the known zone explicitly. Solar clock bases must omit/null this field to prevent double correction.",
+        description="Civil timezone (IANA or UTC offset). Required under civil clock_basis unless resolved from place. Solar clock bases must omit/null this field to prevent double correction.",
     )
     longitude: float | None = Field(
         default=None,
@@ -160,6 +160,14 @@ class WesternEventClockFields(
                 "missing_coordinates",
                 "需要 longitude / latitude，或提供 FateBridge 支持的 place 以补全坐标",
                 {"path": missing_path},
+            )
+        if clock_basis == "civil" and not (
+            self.timezone_name and self.timezone_name.strip()
+        ):
+            raise PydanticCustomError(
+                "missing_timezone",
+                "民用时钟需要明确提供 timezone_name，或提供 FateBridge 支持的 place 以补全时区",
+                {"path": "timezone_name"},
             )
         return self
 

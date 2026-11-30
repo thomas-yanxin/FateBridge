@@ -157,13 +157,10 @@ def _swisseph_planet_state(
     *,
     julian_day_tt: float | TTInstant | None = None,
     source_trace: PhysicalEphemerisTrace | None = None,
-    motion_metadata: dict[str, Any] | None = None,
-    correct_motion: bool = True,
     include_declination: bool = True,
     node_mode: str = "mean",
 ) -> tuple[dict[str, float], str] | None:
     """One coherent physical state, with optional shared batch file tracing."""
-    del motion_metadata, correct_motion  # Instantaneous FLG_SPEED is used directly.
     if runtime.swe is None:
         return None
     if planet == "South Node":
@@ -271,7 +268,6 @@ def _build_planet_states(
     *,
     julian_day_tt: float | TTInstant | None = None,
     source_trace: PhysicalEphemerisTrace | None = None,
-    motion_metadata: dict[str, Any] | None = None,
     node_mode: str = "mean",
     extra_bodies: tuple[str, ...] | list[str] = (),
     include_declination: bool = True,
@@ -295,7 +291,6 @@ def _build_planet_states(
                 julian_day,
                 julian_day_tt=julian_day_tt,
                 source_trace=trace,
-                motion_metadata=motion_metadata,
                 include_declination=include_declination,
                 node_mode=node_mode,
             )

@@ -13,11 +13,11 @@ import fatebridge.api as api
 from fatebridge.cli import run
 from fatebridge.core.astro import runtime
 from fatebridge.services.guolao import calculate_guolao_chart
-from fatebridge.services.tool_catalog import CATALOG
+from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
 from tests.support.transports import cached_mcp_app, call_calculation
 
-SPEC = next(spec for spec in CATALOG if spec.name == "guolao_chart")
+SPEC = next(spec for spec in all_catalog() if spec.name == "guolao_chart")
 
 
 def polar_payload(**changes):
