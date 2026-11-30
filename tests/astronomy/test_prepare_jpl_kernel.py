@@ -212,3 +212,48 @@ def test_full_file_and_span_cli_parameters_are_explicitly_separated(
     with pytest.raises(SystemExit) as error:
         prepare.main(arguments)
     assert error.value.code == 2
+
+
+def test_jpl_default_dest_and_auto_discovery_guidance(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert prepare.default_dest() == tmp_path / ".fatebridge/jpl-de441"
+
+    home = tmp_path / "custom-home"
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(home))
+    assert prepare.default_dest() == home / "jpl-de441"
+
+    default_file = prepare.default_dest() / prepare.DE441.filename
+    default_file.parent.mkdir(parents=True)
+    default_file.write_bytes(b"stub")
+    monkeypatch.setattr(
+        prepare,
+        "verify_de441",
+        lambda path: {
+            "filename": path.name,
+            "bytes": 4,
+            "time_scale": "TDB",
+            "start_julian_day_tdb": 0.0,
+            "end_julian_day_tdb": 1.0,
+            "de_number": 441,
+            "file_content_verified": True,
+            "astronomical_accuracy_certified": False,
+        },
+    )
+    assert prepare.main(["--verify-only"]) == 0
+    out = capsys.readouterr().out
+    assert "auto-discovers" in out
+    assert "FATEBRIDGE_JPL_FILE=linux_m13000p17000.441" in out
+
+    custom_dir = tmp_path / "other-jpl"
+    custom_dir.mkdir()
+    (custom_dir / prepare.DE441.filename).write_bytes(b"stub")
+    assert prepare.main(["--dest", str(custom_dir), "--verify-only"]) == 0
+    out_custom = capsys.readouterr().out
+    assert f"SE_EPHE_PATH={custom_dir}" in out_custom
+    assert "auto-discovers" not in out_custom

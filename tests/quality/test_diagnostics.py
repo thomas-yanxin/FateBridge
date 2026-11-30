@@ -261,3 +261,18 @@ def test_directory_status_keeps_unverified_details_for_partial_or_corrupt_files(
         }
     )
     assert corrupt["unverified"] == {"a.se1": "sha256_mismatch", "b.se1": "missing"}
+
+
+def test_doctor_forwards_fatebridge_home_when_configured(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    without_home = diagnose(family="fengshui")
+    assert "FATEBRIDGE_HOME" not in without_home["codex"]["config"]["env"]
+
+    custom_home = tmp_path / "fb-home"
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(custom_home))
+    with_home = diagnose(family="fengshui")
+    assert with_home["codex"]["config"]["env"]["FATEBRIDGE_HOME"] == str(custom_home)
+    assert f"FATEBRIDGE_HOME={custom_home}" in with_home["codex"]["add_command"]
+    assert with_home["ephemeris"]["user_cache_dir"] == str(custom_home / "ephe")

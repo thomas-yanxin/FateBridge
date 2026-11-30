@@ -25,6 +25,7 @@ from fatebridge.core.astro.chebyshev import chebyshev_kinematics
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.de441_storage import BASENAME, MODEL_ID
 from fatebridge.core.astro.tdb import geocentric_tdb_state
+from fatebridge.core.ephemeris_installation import default_de441_dir
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.runtime import get_de441_dir
 
@@ -93,12 +94,27 @@ def de441_dir_explicitly_configured() -> bool:
     return get_de441_dir() is not None
 
 
+def resolved_archive_dir() -> Path | None:
+    """Return explicit FATEBRIDGE_DE441_DIR, else complete default dir, else None."""
+    if (explicit := get_de441_dir()) is not None:
+        return Path(explicit).expanduser()
+    try:
+        candidate = default_de441_dir()
+        if candidate.is_dir() and all(
+            (candidate / chunk["file"]).is_file() for chunk in _parameters()["chunks"]
+        ):
+            return candidate
+    except (EphemerisSourceError, OSError, ValueError):
+        return None
+    return None
+
+
 def coefficient_files_available() -> bool:
     """Check whether every coefficient chunk is present before loading any."""
-    archive_dir = get_de441_dir()
+    archive_dir = resolved_archive_dir()
     base = (
-        Path(archive_dir)
-        if archive_dir
+        archive_dir
+        if archive_dir is not None
         else files("fatebridge").joinpath("data/astronomy")
     )
     try:
@@ -167,7 +183,8 @@ def barycentric_state(
         p["record_count"] - 1,
     )
     chunk, local = divmod(index, p["records_per_chunk"])
-    words = _coefficients(chunk, get_de441_dir())
+    archive_dir = resolved_archive_dir()
+    words = _coefficients(chunk, str(archive_dir) if archive_dir is not None else None)
     elapsed = epoch - Fraction(start + index * span)
     states = []
     names = (

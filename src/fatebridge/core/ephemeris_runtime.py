@@ -26,6 +26,8 @@ from typing import Any, Iterator
 from fatebridge.core.astro_models import native_rotation_call
 from fatebridge.core.compressed_ephemeris import compressed_endpoint_call
 from fatebridge.core.ephemeris_installation import (
+    default_jpl_dir,
+    ephemeris_path_fits,
     has_project_ephemeris_files,
     verified_user_ephemeris_dir,
 )
@@ -40,6 +42,7 @@ from fatebridge.core.jpl_ephemeris import (
     prepare_jpl_call,
 )
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.runtime import get_configured_fatebridge_home, get_jpl_file
 
 try:  # pragma: no cover - optional runtime dependency
     import swisseph as swe
@@ -106,19 +109,38 @@ def _validated_ephemeris_path(path: str | None) -> str | None:
     return path or None
 
 
-def default_ephe_dir() -> str | None:
-    """Prefer project-local files, then a complete verified user-cache profile.
+def _default_jpl_ephe_dir() -> str | None:
+    raw = get_jpl_file()
+    if not raw or Path(raw).name != raw or raw in {".", ".."}:
+        return None
+    directory = default_jpl_dir()
+    candidate = directory / raw
+    if (
+        ephemeris_path_fits(directory, filename=raw)
+        and candidate.is_file()
+        and not candidate.is_symlink()
+    ):
+        return str(directory)
+    return None
 
-    Lets a checkout that ran python -m fatebridge.fetch_ephe pick up full
-    precision with zero configuration — no environment variable required. The
-    directory is only reported when it actually contains .se1 files, so an
-    empty folder does not mask cache discovery or the Moshier fallback. Explicit
-    environment or function paths are handled by configure_ephemeris_path first.
+
+def default_ephe_dir() -> str | None:
+    """Prefer verified default FateBridge data directories, then repo ephe/.
+
+    Precedence when SE_EPHE_PATH is unset:
+    1. $FATEBRIDGE_HOME/jpl-de441 (or ~/.fatebridge/jpl-de441) when FATEBRIDGE_JPL_FILE is set and present.
+    2. $FATEBRIDGE_HOME/ephe (or ~/.fatebridge/ephe) when verified .se1 files exist.
+    3. <repo>/ephe when FATEBRIDGE_HOME is not explicitly set.
     """
-    candidate = PROJECT_ROOT / "ephe"
-    if has_project_ephemeris_files(candidate):
-        return str(candidate)
-    return verified_user_ephemeris_dir()
+    if (jpl_dir := _default_jpl_ephe_dir()) is not None:
+        return jpl_dir
+    if (user_dir := verified_user_ephemeris_dir()) is not None:
+        return user_dir
+    if get_configured_fatebridge_home() is None:
+        candidate = PROJECT_ROOT / "ephe"
+        if has_project_ephemeris_files(candidate):
+            return str(candidate)
+    return None
 
 
 def configured_ephemeris_path() -> str | None:

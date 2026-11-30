@@ -23,8 +23,8 @@ from typing import Final, Literal, Protocol, TypedDict
 import certifi
 
 from fatebridge.core.ephemeris_installation import (
+    default_jpl_dir,
     ephemeris_path_fits,
-    user_ephemeris_dir,
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
 from fatebridge.core.jpl_ephemeris import jpl_header
@@ -116,7 +116,7 @@ def verify_de441(path: Path) -> KernelVerification:
 
 
 def default_dest() -> Path:
-    return user_ephemeris_dir() / "jpl-de441"
+    return default_jpl_dir()
 
 
 def _acquire(
@@ -424,7 +424,12 @@ def verify(output: Path) -> dict[str, object]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dest", type=Path, default=None)
+    parser.add_argument(
+        "--dest",
+        type=Path,
+        default=None,
+        help="target directory (default: $FATEBRIDGE_HOME/jpl-de441 or ~/.fatebridge/jpl-de441)",
+    )
     parser.add_argument(
         "--output", type=Path, help="prepare or verify a continuous span at this path"
     )
@@ -450,8 +455,9 @@ def main(argv: Sequence[str] | None = None) -> int:
                     "span --verify-only uses the saved manifest, not year arguments"
                 )
         try:
+            output_path = args.output.expanduser()
             if args.verify_only:
-                result = verify(args.output)
+                result = verify(output_path)
             else:
                 start_year: int | None = args.start_year
                 end_year: int | None = args.end_year
@@ -459,7 +465,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     parser.error(
                         "span preparation requires --start-year and --end-year"
                     )
-                result = prepare(args.output, start_year, end_year)
+                result = prepare(output_path, start_year, end_year)
         except (OSError, ValueError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
@@ -467,8 +473,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0
     if args.start_year is not None or args.end_year is not None:
         parser.error("year arguments require --output span mode")
-    destination = args.dest if args.dest is not None else default_dest()
+    ca_file = args.ca_file.expanduser() if args.ca_file is not None else None
     try:
+        destination = (
+            args.dest.expanduser() if args.dest is not None else default_dest()
+        )
         path = destination / DE441.filename
         if args.verify_only:
             verify_de441(path)
@@ -482,7 +491,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     print(f"DE441 {received_bytes}/{total_bytes} bytes", flush=True)
                     last_milestone = milestone
 
-            path = fetch_de441(destination, ca_file=args.ca_file, progress=progress)
+            path = fetch_de441(destination, ca_file=ca_file, progress=progress)
     except (OSError, ValueError) as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
@@ -493,6 +502,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             "Swiss Ephemeris cannot load the file from this path. "
             "Copy the verified file to a Swiss-compatible directory before use."
+        )
+    elif (
+        destination.resolve() == default_jpl_dir().resolve()
+        and not os.environ.get("SE_EPHE_PATH")
+        and ephemeris_path_fits(destination, filename=DE441.filename)
+    ):
+        print(
+            f"Select explicitly with FATEBRIDGE_JPL_FILE={DE441.filename} (FateBridge auto-discovers {destination} when SE_EPHE_PATH is unset); restart the client before use."
         )
     else:
         print(

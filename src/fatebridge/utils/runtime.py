@@ -139,6 +139,21 @@ def get_de441_dir() -> str | None:
     return raw or None
 
 
+def get_configured_fatebridge_home() -> str | None:
+    raw = os.getenv("FATEBRIDGE_HOME", "").strip()
+    if not raw:
+        return None
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        raise ValueError("FATEBRIDGE_HOME must be an absolute path")
+    return str(candidate)
+
+
+def get_fatebridge_home() -> Path:
+    configured = get_configured_fatebridge_home()
+    return Path(configured) if configured is not None else Path.home() / ".fatebridge"
+
+
 def get_jpl_file() -> str | None:
     return os.getenv("FATEBRIDGE_JPL_FILE") or None
 

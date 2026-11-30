@@ -12,6 +12,7 @@ from pathlib import Path
 from threading import RLock
 from typing import Any
 
+from fatebridge.core.ephemeris_installation import default_aa1996_dir
 from fatebridge.core.native_solar_loader import (
     NativeSolarSourceBase,
     bisect_forward_crossing,
@@ -61,6 +62,7 @@ class _Source(NativeSolarSourceBase):
             manifest_env=MANIFEST_ENV,
             unavailable_reason="solar_aa1996_unavailable",
             changed_reason="solar_aa1996_changed",
+            default_path=_default_manifest_path,
         )
         try:
             self.profile = _profile()
@@ -151,11 +153,16 @@ def _load(path: Path, signature: tuple[int, ...]) -> _Source:
     return _Source(path, signature)
 
 
+def _default_manifest_path() -> Path:
+    return default_aa1996_dir() / "manifest.json"
+
+
 def _selected() -> _Source:
     return select_env_backed_source(
         MANIFEST_ENV,
         _load,
         "solar_aa1996_unavailable",
+        default_path=_default_manifest_path,
         retry_changed_reason="solar_aa1996_changed",
         clear_cache_fn=_load.cache_clear,
     )

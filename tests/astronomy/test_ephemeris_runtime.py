@@ -22,6 +22,8 @@ def preserve_configured_path(monkeypatch):
         ephemeris_runtime, "_configured_path", ephemeris_runtime._configured_path
     )
     monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
     monkeypatch.setattr(ephemeris_runtime, "verified_user_ephemeris_dir", lambda: None)
 
 
@@ -139,6 +141,46 @@ def test_default_ephe_dir_absent(
     monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path)
 
     assert ephemeris_runtime.default_ephe_dir() is None
+
+
+def test_default_ephe_dir_prefers_verified_user_dir_over_project_ephe(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ephe = tmp_path / "ephe"
+    ephe.mkdir()
+    (ephe / "sepl_18.se1").write_bytes(b"SWdata")
+    user_dir = tmp_path / "home/ephe"
+    monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(
+        ephemeris_runtime, "verified_user_ephemeris_dir", lambda: str(user_dir)
+    )
+
+    assert ephemeris_runtime.default_ephe_dir() == str(user_dir)
+
+
+def test_default_ephe_dir_does_not_fall_back_to_project_when_fatebridge_home_set(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ephe = tmp_path / "ephe"
+    ephe.mkdir()
+    (ephe / "sepl_18.se1").write_bytes(b"SWdata")
+    monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "custom-home"))
+
+    assert ephemeris_runtime.default_ephe_dir() is None
+
+
+def test_default_ephe_dir_discovers_default_jpl_dir_when_jpl_file_present(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    jpl_dir = home / "jpl-de441"
+    jpl_dir.mkdir(parents=True)
+    (jpl_dir / "linux_m13000p17000.441").write_bytes(b"JPL")
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(home))
+    monkeypatch.setenv("FATEBRIDGE_JPL_FILE", "linux_m13000p17000.441")
+
+    assert ephemeris_runtime.default_ephe_dir() == str(jpl_dir)
 
 
 def test_ephemeris_model_from_retflag_maps_known_flags() -> None:

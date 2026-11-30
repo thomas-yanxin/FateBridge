@@ -36,6 +36,7 @@ from fatebridge.core.ephemeris_paths import (
     ephemeris_search_path_fits,
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
+from fatebridge.utils.runtime import get_configured_fatebridge_home
 
 # note (mirror): This URL serves raw files where the astro.com front serves HTML.
 BASE_URL = load_ephemeris_manifest()["base_url"]
@@ -48,8 +49,8 @@ logger = logging.getLogger(__name__)
 
 
 def default_dest() -> Path:
-    """Return the checkout-local data directory discovered by the runtime."""
-    return Path(__file__).resolve().parents[2] / "ephe"
+    """Return the default Swiss Ephemeris directory ($FATEBRIDGE_HOME/ephe or ~/.fatebridge/ephe)."""
+    return user_ephemeris_dir()
 
 
 def _download(url: str, timeout: int = TIMEOUT_SECONDS) -> bytes:
@@ -132,7 +133,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dest",
         type=Path,
         default=None,
-        help="target directory (default: <repo>/ephe)",
+        help="target directory (default: $FATEBRIDGE_HOME/ephe or ~/.fatebridge/ephe)",
     )
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument(
@@ -197,20 +198,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     except ValueError as error:
         parser.error(str(error))
 
-    project_directory = default_dest()
-    profile_destination = (
-        project_directory
-        if has_project_ephemeris_files(project_directory)
-        else user_ephemeris_dir()
-    )
-    destination: Path = (
-        args.dest
-        if args.dest is not None
-        else profile_destination if args.profile else project_directory
-    )
-    action = "Verifying" if args.verify_only else "Acquiring"
-    print(f"{action} {len(files)} ephemeris file(s) in {destination}")
+    project_directory = Path(__file__).resolve().parents[2] / "ephe"
     try:
+        destination: Path = (
+            args.dest.expanduser() if args.dest is not None else default_dest()
+        )
+        action = "Verifying" if args.verify_only else "Acquiring"
+        print(f"{action} {len(files)} ephemeris file(s) in {destination}")
         if args.profile and not ephemeris_path_fits(destination):
             raise ValueError(
                 "Profile directory is not a literal Swiss Ephemeris search directory; "
@@ -261,10 +255,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(
             "Done. SE_EPHE_PATH selects another directory. Set SE_EPHE_PATH to include this directory before starting FateBridge to use these files."
         )
-    elif resolved_destination == project_directory.resolve() or (
+    elif (
         (cached := verified_user_ephemeris_dir()) is not None
         and resolved_destination == Path(cached).resolve()
-        and not has_project_ephemeris_files(project_directory)
+    ) or (
+        get_configured_fatebridge_home() is None
+        and verified_user_ephemeris_dir() is None
+        and resolved_destination == project_directory.resolve()
+        and has_project_ephemeris_files(project_directory)
     ):
         print("Done. FateBridge auto-discovers this directory on the next run.")
     else:

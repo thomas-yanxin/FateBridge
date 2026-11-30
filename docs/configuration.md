@@ -33,13 +33,14 @@ cp -n .env.example .env
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `SE_EPHE_PATH` | 未设置 | 自定义 Swiss `.se1` 或 JPL 内核搜索目录；优先级高于代码内置路径，整串须小于 242 编码字节 |
-| `FATEBRIDGE_JPL_FILE` | 未设置 | 显式启用的严格 DE441 内核短文件名（如 `linux_m13000p17000.441`），须位于 `SE_EPHE_PATH` 内 |
-| `FATEBRIDGE_DE441_DIR` | 未设置 | 可选 DE441 连续行星系数分片目录的绝对路径；未设置且缺失分片时自动使用内置 Moshier／`analytic_solar`／`astronomy-engine` 零体积降级，显式设置但缺少分片时报错 `de441_archive_missing`（详见[星历说明](ephemeris.md)） |
+| `FATEBRIDGE_HOME` | `~/.fatebridge` | 外部星历数据统一根目录（支持 `~`，展开后须为绝对路径）；旗下自动发现 `ephe/`、`jpl-de441/`、`de441/`、`vsop2013/`、`aa1996/` 子目录 |
+| `SE_EPHE_PATH` | 未设置 | 自定义 Swiss `.se1` 或 JPL 内核搜索目录；优先级高于 `FATEBRIDGE_HOME` 与代码内置路径，整串须小于 242 编码字节 |
+| `FATEBRIDGE_JPL_FILE` | 未设置 | 显式启用的严格 DE441 内核短文件名（如 `linux_m13000p17000.441`），优先从 `SE_EPHE_PATH` 查找，未设时自动查找 `$FATEBRIDGE_HOME/jpl-de441/`（默认 `~/.fatebridge/jpl-de441/`） |
+| `FATEBRIDGE_DE441_DIR` | 未设置 | 可选 DE441 连续行星系数分片目录的绝对路径；未设置时先自动发现 `$FATEBRIDGE_HOME/de441/`（默认 `~/.fatebridge/de441/`），缺失分片时自动使用内置 Moshier／`analytic_solar`／`astronomy-engine` 零体积降级；显式设置但缺少分片时报错 `de441_archive_missing`（详见[星历说明](ephemeris.md)） |
 | `FATEBRIDGE_SOLAR_TERM_MODEL` | `auto` | 太阳交节模型；`auto` 在 1700–2300 年默认使用随包 DE440（`FATEBRIDGE_JPL_FILE` 优先），可选 `native`、`swiss`、`analytic`、`spk`、`de440`、`aa1996`、`vsop2013` |
 | `FATEBRIDGE_SOLAR_SPK_FILE` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=spk` 时读取的外部 SPK 文件路径（需安装 `jpl` 可选依赖） |
-| `FATEBRIDGE_VSOP2013_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=vsop2013` 时读取的本地构建 `manifest.json` 路径（1700–2300 年） |
-| `FATEBRIDGE_AA1996_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=aa1996` 时读取的本地构建 `manifest.json` 路径 |
+| `FATEBRIDGE_VSOP2013_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=vsop2013` 时读取的本地构建 `manifest.json` 路径（1700–2300 年）；未设置时自动查找 `$FATEBRIDGE_HOME/vsop2013/manifest.json`（默认 `~/.fatebridge/vsop2013/manifest.json`） |
+| `FATEBRIDGE_AA1996_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=aa1996` 时读取的本地构建 `manifest.json` 路径；未设置时自动查找 `$FATEBRIDGE_HOME/aa1996/manifest.json`（默认 `~/.fatebridge/aa1996/manifest.json`） |
 
 ### 运行时、校验与诊断
 

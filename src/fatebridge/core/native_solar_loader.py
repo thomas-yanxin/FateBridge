@@ -132,12 +132,26 @@ def load_astronomy_json(filename: str, *, label: str) -> dict[str, Any]:
     return data
 
 
+def _configured_source_path(
+    env_var: str,
+    default_path: Callable[[], Path] | None,
+    unavailable_reason: str,
+) -> Path:
+    configured = os.environ.get(env_var, "").strip()
+    if configured:
+        return Path(configured).expanduser().resolve()
+    if default_path is not None:
+        return default_path().expanduser().resolve()
+    raise EphemerisSourceError(unavailable_reason)
+
+
 class NativeSolarSourceBase:
     """Shared path/signature/environment tracking and temp cleanup for native solar libs."""
 
     _manifest_env: str
     _unavailable_reason: str
     _changed_reason: str
+    _default_path: Callable[[], Path] | None
 
     def __init__(
         self,
@@ -147,12 +161,14 @@ class NativeSolarSourceBase:
         manifest_env: str,
         unavailable_reason: str,
         changed_reason: str,
+        default_path: Callable[[], Path] | None = None,
     ) -> None:
         self.path = path
         self.signature = signature
         self._manifest_env = manifest_env
         self._unavailable_reason = unavailable_reason
         self._changed_reason = changed_reason
+        self._default_path = default_path
         self.binary_path = path
         self.binary_signature: tuple[int, ...] = ()
         self._temporary: tempfile.TemporaryDirectory[str] | None = None
@@ -164,7 +180,13 @@ class NativeSolarSourceBase:
     def check_unchanged(self, *, check_environment: bool = True) -> None:
         try:
             configured = (
-                Path(os.environ.get(self._manifest_env, "")).expanduser().resolve()
+                _configured_source_path(
+                    self._manifest_env,
+                    self._default_path,
+                    self._unavailable_reason,
+                )
+                if check_environment
+                else self.path
             )
             if (
                 (check_environment and configured != self.path)
@@ -189,13 +211,11 @@ def select_env_backed_source(
     load_fn: Callable[[Path, tuple[int, ...]], _T],
     unavailable_reason: str,
     *,
+    default_path: Callable[[], Path] | None = None,
     retry_changed_reason: str | None = None,
     clear_cache_fn: Callable[[], None] | None = None,
 ) -> _T:
-    configured = os.environ.get(env_var, "").strip()
-    if not configured:
-        raise EphemerisSourceError(unavailable_reason)
-    path = Path(configured).expanduser().resolve()
+    path = _configured_source_path(env_var, default_path, unavailable_reason)
     source = load_fn(path, file_signature(path, unavailable_reason))
     if retry_changed_reason is None or not isinstance(source, NativeSolarSourceBase):
         return source

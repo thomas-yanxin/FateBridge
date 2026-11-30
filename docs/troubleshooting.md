@@ -89,7 +89,7 @@ curl http://localhost:8011/health
 
 ## 占星与星历排查
 
-同时核对 `chart_profile.engine_backend`、`engine_precision`、`ephemeris_model` 与 `run_metadata.engine_is_approximate`。若 `swisseph` 可用但仍回退 Moshier，通常是未设置 `SE_EPHE_PATH`（或独立安装工具未在启动环境注入）、或 `SE_EPHE_PATH` 超过 242 编码字节被底层静默忽略；按[星历安装指南](ephemeris.md)修正路径并重启进程即可。
+同时核对 `chart_profile.engine_backend`、`engine_precision`、`ephemeris_model` 与 `run_metadata.engine_is_approximate`。若 `swisseph` 可用但仍回退 Moshier，通常是未将星历下载到默认 `~/.fatebridge/ephe/`（或 `FATEBRIDGE_HOME` 指定目录）、未设置 `SE_EPHE_PATH`（或独立安装工具未在启动环境注入）、或 `SE_EPHE_PATH` 超过 242 编码字节被底层静默忽略；按[星历安装指南](ephemeris.md)修正路径并重启进程即可。
 
 ## 输出分级与字段投影
 

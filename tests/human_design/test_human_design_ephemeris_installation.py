@@ -28,8 +28,9 @@ def preserve_operator_ephemeris_configuration():
 
 @pytest.fixture
 def profile(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "fatebridge"))
     monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
     monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path / "checkout")
     payloads = {
         name: b"SW-test-human-design-" + name.encode()
@@ -41,7 +42,6 @@ def profile(tmp_path, monkeypatch):
     monkeypatch.setattr(
         fetch_ephe, "load_ephemeris_manifest", lambda path=None: manifest
     )
-    monkeypatch.setattr(fetch_ephe, "default_dest", lambda: tmp_path / "checkout/ephe")
     calls = []
     monkeypatch.setattr(
         fetch_ephe,
@@ -121,16 +121,19 @@ def test_each_missing_file_keeps_full_human_design_profile_incomplete(
     assert not status["all_files_verified"]
     assert not status["files"][missing]["verified"]
     assert sum(row["verified"] for row in status["files"].values()) == 8
-    # A complete older Feng Shui cache may still be discovered. Discovery must
-    # never be interpreted as a complete Human Design data/accuracy certificate.
-    assert (install.verified_user_ephemeris_dir() is not None) == (
-        missing not in install.FENGSHUI_FILES
+    # Paired planet+moon segments remain auto-discoverable when only an
+    # optional asteroid file is absent. Discovery must never be interpreted as a
+    # complete Human Design data/accuracy certificate.
+    assert (install.verified_user_ephemeris_dir() is not None) == missing.startswith(
+        "seas_"
     )
 
 
-def test_existing_partial_checkout_is_completed_in_place(profile) -> None:
+def test_existing_partial_directory_is_completed_in_place(
+    profile, tmp_path: Path
+) -> None:
     payloads, calls = profile
-    directory = fetch_ephe.default_dest()
+    directory = install.user_ephemeris_dir()
     directory.mkdir(parents=True)
     for name in ("sepl_18.se1", "semo_18.se1"):
         (directory / name).write_bytes(payloads[name])
@@ -138,7 +141,13 @@ def test_existing_partial_checkout_is_completed_in_place(profile) -> None:
     assert len(calls) == 7
     assert install.human_design_file_status(directory)["all_files_verified"]
     assert ephemeris_runtime.default_ephe_dir() == str(directory)
-    assert not install.user_ephemeris_dir().exists()
+
+    explicit = tmp_path / "explicit-partial"
+    explicit.mkdir()
+    (explicit / "sepl_18.se1").write_bytes(payloads["sepl_18.se1"])
+    assert fetch_ephe.main(["--profile", "human_design", "--dest", str(explicit)]) == 0
+    assert len(calls) == 15
+    assert install.human_design_file_status(explicit)["all_files_verified"]
 
 
 def test_other_profile_does_not_claim_human_design_ready(profile) -> None:

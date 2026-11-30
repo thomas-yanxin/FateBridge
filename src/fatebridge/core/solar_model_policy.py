@@ -18,7 +18,7 @@ from fatebridge.core.spk_solar import MODEL_ID as SPK_MODEL_ID
 from fatebridge.core.spk_solar import cache_key as spk_cache_key
 from fatebridge.core.vsop2013_solar import MODEL_ID as VSOP2013_MODEL_ID
 from fatebridge.core.vsop2013_solar import cache_key as vsop2013_cache_key
-from fatebridge.utils.runtime import get_de441_dir, get_solar_term_model
+from fatebridge.utils.runtime import get_solar_term_model
 
 ENVIRONMENT_NAME = "FATEBRIDGE_SOLAR_TERM_MODEL"
 MODES = frozenset(
@@ -85,11 +85,11 @@ def solar_context_input_years(year: int) -> tuple[int, int]:
 
 
 def _de441_fallback_cache_token() -> tuple[Any, ...]:
-    de441_dir = get_de441_dir()
+    resolved = de441_source.resolved_archive_dir()
     if de441_source.coefficient_files_available():
-        return (*CACHE_IDENTITY, de441_dir or "bundled")
+        return (*CACHE_IDENTITY, str(resolved) if resolved is not None else "bundled")
     if de441_source.de441_dir_explicitly_configured():
-        return (*CACHE_IDENTITY, "explicit_missing", de441_dir)
+        return (*CACHE_IDENTITY, "explicit_missing", str(resolved))
     return ("moshier_or_analytic", MODEL_ID)
 
 

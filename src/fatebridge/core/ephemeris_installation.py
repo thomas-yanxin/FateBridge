@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import platform
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -19,6 +18,7 @@ from fatebridge.core.ephemeris_paths import (
     ephemeris_search_directories,
     ephemeris_search_path_fits,
 )
+from fatebridge.utils.runtime import get_fatebridge_home
 
 FENGSHUI_PROFILE = "fengshui_calendar"
 # note (coverage): Include full ephemeris intervals around event years 1800–2199.
@@ -44,23 +44,34 @@ HUMAN_DESIGN_FILES = tuple(
 )
 
 
+def fatebridge_data_dir() -> Path:
+    """Return the configured FATEBRIDGE_HOME or default ~/.fatebridge root."""
+    return get_fatebridge_home()
+
+
 def user_ephemeris_dir() -> Path:
-    """Use an explicit absolute XDG cache override, then the platform cache."""
-    supplied = os.environ.get("XDG_CACHE_HOME")
-    if supplied and Path(supplied).is_absolute():
-        root = Path(supplied)
-    elif platform.system() == "Windows":
-        supplied = os.environ.get("LOCALAPPDATA")
-        root = (
-            Path(supplied)
-            if supplied and Path(supplied).is_absolute()
-            else Path.home() / "AppData/Local"
-        )
-    elif platform.system() == "Darwin":
-        root = Path.home() / "Library/Caches"
-    else:
-        root = Path.home() / ".cache"
-    return root / "fatebridge/ephe"
+    """Return the default Swiss Ephemeris directory under FateBridge home."""
+    return fatebridge_data_dir() / "ephe"
+
+
+def default_jpl_dir() -> Path:
+    """Return the default strict JPL DE441 directory under FateBridge home."""
+    return fatebridge_data_dir() / "jpl-de441"
+
+
+def default_de441_dir() -> Path:
+    """Return the default DE441 planetary chunk directory under FateBridge home."""
+    return fatebridge_data_dir() / "de441"
+
+
+def default_vsop2013_dir() -> Path:
+    """Return the default VSOP2013 solar library directory under FateBridge home."""
+    return fatebridge_data_dir() / "vsop2013"
+
+
+def default_aa1996_dir() -> Path:
+    """Return the default AA1996 solar library directory under FateBridge home."""
+    return fatebridge_data_dir() / "aa1996"
 
 
 class EphemerisFileStatus(TypedDict):
@@ -131,15 +142,39 @@ def human_design_file_status(directory: Path) -> HumanDesignEphemerisStatus:
     }
 
 
+def _segment_tags(names: Sequence[str], prefix: str) -> set[str]:
+    return {
+        name.removeprefix(prefix).removesuffix(".se1")
+        for name in names
+        if name.startswith(prefix) and name.endswith(".se1")
+    }
+
+
 def verified_user_ephemeris_dir() -> str | None:
     directory = user_ephemeris_dir()
     if not ephemeris_path_fits(directory) or not directory.is_dir():
         return None
-    return (
-        str(directory)
-        if fengshui_file_status(directory)["all_files_verified"]
-        else None
-    )
+    candidates = sorted(p for p in directory.glob("*.se1") if p.is_file())
+    if not candidates:
+        return None
+    manifest = load_ephemeris_manifest()
+    names: list[str] = []
+    for path in candidates:
+        try:
+            verify_ephemeris_bytes(path.name, path.read_bytes(), manifest)
+        except (OSError, ValueError):
+            return None
+        names.append(path.name)
+    planet_segments = _segment_tags(names, "sepl_")
+    moon_segments = _segment_tags(names, "semo_")
+    asteroid_segments = _segment_tags(names, "seas_")
+    if (
+        bool(planet_segments)
+        and planet_segments == moon_segments
+        and asteroid_segments.issubset(planet_segments)
+    ):
+        return str(directory)
+    return None
 
 
 def has_project_ephemeris_files(directory: Path) -> bool:

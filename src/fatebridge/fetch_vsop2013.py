@@ -13,10 +13,12 @@ import subprocess
 import sys
 import tarfile
 import urllib.request
+from collections.abc import Sequence
 from importlib.resources import files
 from pathlib import Path
 from typing import TypedDict
 
+from fatebridge.core.ephemeris_installation import default_vsop2013_dir
 from fatebridge.core.vsop2013_solar import (
     MODEL_ID,
     Vsop2013SourceProfile,
@@ -228,8 +230,12 @@ def _prepare_sources(
     return parsed
 
 
+def default_output() -> Path:
+    return default_vsop2013_dir()
+
+
 def build(
-    output: Path,
+    output: Path | None = None,
     *,
     source_dir: Path | None = None,
     compiler: str | None = None,
@@ -241,10 +247,16 @@ def build(
             "VSOP2013 builder currently requires macOS/Linux little-endian"
         )
     profile = source_profile()
-    output = output.expanduser().resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    upstream, source = output / "upstream", output / "source"
-    _acquire(profile["sources"], upstream, source_dir)
+    resolved_output = (
+        (output if output is not None else default_output()).expanduser().resolve()
+    )
+    resolved_output.mkdir(parents=True, exist_ok=False)
+    upstream, source = resolved_output / "upstream", resolved_output / "source"
+    _acquire(
+        profile["sources"],
+        upstream,
+        source_dir.expanduser() if source_dir is not None else None,
+    )
     parsed = _prepare_sources(profile, upstream, source)
     marker = f"""#define FB_API __attribute__((visibility("default")))
 FB_API const char *fatebridge_vsop2013_model_id(void) {{ return "{MODEL_ID}"; }}
@@ -254,7 +266,7 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
     compiler = compiler or shutil.which("cc")
     if not compiler:
         raise ValueError("A C compiler is required for the optional VSOP2013 library")
-    library = output / (
+    library = resolved_output / (
         "vsop2013-solar.dylib" if system == "Darwin" else "vsop2013-solar.so"
     )
     flags = (
@@ -290,7 +302,7 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
         "-o",
         str(library),
     ]
-    with (output / "build-console.txt").open("x") as log:
+    with (resolved_output / "build-console.txt").open("x") as log:
         result = subprocess.run(command, cwd=source, stdout=log, stderr=log)
     record = dict(
         command=command,
@@ -300,7 +312,7 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
         exported_api="checked Sun only",
         erfa_runtime_dependency="compiled into this binary",
     )
-    (output / "build.json").write_text(json.dumps(record, indent=2) + "\n")
+    (resolved_output / "build.json").write_text(json.dumps(record, indent=2) + "\n")
     if result.returncode:
         raise RuntimeError(
             "VSOP2013 compilation failed; original sources and log retained"
@@ -334,7 +346,7 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
     after = probe.fatebridge_vsop2013_solar(2451545.0, values, error)
     if after != 260 or not all(math.isfinite(x) for x in values):
         raise ValueError("Built VSOP2013 initialized calculation failed")
-    (output / "probe.json").write_text(
+    (resolved_output / "probe.json").write_text(
         json.dumps(
             dict(
                 uninitialized_returncode=before,
@@ -357,17 +369,24 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
         source_url=profile["reference"],
         source_identity_scope="Local pinned-source build and actual image identity; not an upstream signature or all-epoch physical/civil certification",
     )
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (resolved_output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n"
+    )
     return manifest
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="new output directory (default: $FATEBRIDGE_HOME/vsop2013 or ~/.fatebridge/vsop2013); failed builds are retained",
+    )
     parser.add_argument("--source-dir", type=Path)
     parser.add_argument("--compiler")
     parser.add_argument("--linker")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     print(
         json.dumps(
             build(

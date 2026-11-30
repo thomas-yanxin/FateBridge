@@ -12,11 +12,22 @@ def _stub_manifest(monkeypatch: pytest.MonkeyPatch, payload: bytes) -> None:
     manifest = manifest_for_payloads(
         {
             name: payload
-            for name in ["sepl_18.se1", "semo_18.se1", "a.se1", "b.se1", "x.se1"]
+            for name in [
+                "sepl_18.se1",
+                "semo_18.se1",
+                "seas_18.se1",
+                "a.se1",
+                "b.se1",
+                "x.se1",
+            ]
         }
     )
     monkeypatch.setattr(
         fetch_ephe, "load_ephemeris_manifest", lambda path=None: manifest
+    )
+    monkeypatch.setattr(
+        "fatebridge.core.ephemeris_installation.load_ephemeris_manifest",
+        lambda path=None: manifest,
     )
 
 
@@ -88,8 +99,57 @@ def test_fetch_ephemeris_downloads_each_file(
     assert all(p.exists() for p in paths)
 
 
-def test_default_dest_is_project_ephe_dir() -> None:
-    assert fetch_ephe.default_dest().name == "ephe"
+def test_default_dest_uses_fatebridge_home_or_dot_fatebridge(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    assert fetch_ephe.default_dest() == tmp_path / ".fatebridge/ephe"
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", "~/custom-fb")
+    assert fetch_ephe.default_dest() == tmp_path / "custom-fb/ephe"
+
+    explicit = tmp_path / "explicit-home"
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(explicit))
+    assert fetch_ephe.default_dest() == explicit / "ephe"
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", "relative/path")
+    with pytest.raises(ValueError, match="absolute path"):
+        fetch_ephe.default_dest()
+
+
+def test_main_without_dest_downloads_to_default_and_auto_discovers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home = tmp_path / "fb-home"
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(home))
+    monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    _stub_download(monkeypatch, b"SW-default")
+
+    rc = fetch_ephe.main([])
+
+    assert rc == 0
+    dest = home / "ephe"
+    assert all(
+        (dest / name).read_bytes() == b"SW-default" for name in fetch_ephe.DEFAULT_FILES
+    )
+    assert "auto-discovers" in capsys.readouterr().out
+
+
+def test_main_expands_tilde_in_dest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    _stub_download(monkeypatch, b"SW-tilde")
+
+    rc = fetch_ephe.main(["--dest", "~/my-ephe", "--files", "x.se1"])
+
+    assert rc == 0
+    assert (tmp_path / "my-ephe/x.se1").read_bytes() == b"SW-tilde"
 
 
 def test_main_reports_success(

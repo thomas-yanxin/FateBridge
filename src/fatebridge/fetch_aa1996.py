@@ -11,9 +11,11 @@ import subprocess
 import tarfile
 import urllib.request
 import zipfile
+from collections.abc import Sequence
 from pathlib import Path
 
 from fatebridge.core.aa1996_solar import MODEL_ID, source_profile
+from fatebridge.core.ephemeris_installation import default_aa1996_dir
 
 
 def _archive(source: dict[str, str], supplied: Path | None, target: Path) -> Path:
@@ -26,8 +28,12 @@ def _archive(source: dict[str, str], supplied: Path | None, target: Path) -> Pat
     return target
 
 
+def default_output() -> Path:
+    return default_aa1996_dir()
+
+
 def build(
-    output: Path,
+    output: Path | None = None,
     *,
     swiss_archive: Path | None = None,
     aa56_archive: Path | None = None,
@@ -37,16 +43,24 @@ def build(
     if system not in {"Darwin", "Linux"}:
         raise ValueError("AA1996 source builder currently supports macOS and Linux")
     profile = source_profile()
-    output = output.expanduser().resolve()
-    output.mkdir(parents=True, exist_ok=False)
-    source = output / "source"
+    resolved_output = (
+        (output if output is not None else default_output()).expanduser().resolve()
+    )
+    resolved_output.mkdir(parents=True, exist_ok=False)
+    source = resolved_output / "source"
     source.mkdir()
-    archives = output / "archives"
+    archives = resolved_output / "archives"
     archives.mkdir()
     swiss = _archive(
-        profile["sources"]["swiss"], swiss_archive, archives / "pyswisseph.tar.gz"
+        profile["sources"]["swiss"],
+        swiss_archive.expanduser() if swiss_archive is not None else None,
+        archives / "pyswisseph.tar.gz",
     )
-    aa56 = _archive(profile["sources"]["aa56"], aa56_archive, archives / "aa56.zip")
+    aa56 = _archive(
+        profile["sources"]["aa56"],
+        aa56_archive.expanduser() if aa56_archive is not None else None,
+        archives / "aa56.zip",
+    )
     expected: set[str] = set(profile["calculation_files"])
     with tarfile.open(swiss) as bundle:
         for archive_member in bundle:
@@ -105,7 +119,7 @@ int fatebridge_aa1996_solar(double tt, double *out, char *error) {{
         raise ValueError(
             "A C compiler is required to build the optional AA1996 library"
         )
-    library = output / (
+    library = resolved_output / (
         "aa1996-solar.dylib" if system == "Darwin" else "aa1996-solar.so"
     )
     core = [
@@ -154,13 +168,15 @@ int fatebridge_aa1996_solar(double tt, double *out, char *error) {{
     ]
     if system == "Linux":
         command += ["-lm", "-ldl"]
-    with (output / "build-console.txt").open("x") as log:
+    with (resolved_output / "build-console.txt").open("x") as log:
         result = subprocess.run(command, stdout=log, stderr=log)
     build_record = dict(
         command=command,
         returncode=result.returncode,
     )
-    (output / "build.json").write_text(json.dumps(build_record, indent=2) + "\n")
+    (resolved_output / "build.json").write_text(
+        json.dumps(build_record, indent=2) + "\n"
+    )
     if result.returncode:
         raise RuntimeError(
             "AA1996 compilation failed; original sources and log retained"
@@ -181,22 +197,24 @@ int fatebridge_aa1996_solar(double tt, double *out, char *error) {{
         source_url=profile["reference"],
         source_identity_scope="Local pinned-source build receipt; not upstream signature or all-epoch accuracy certification",
     )
-    (output / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    (resolved_output / "manifest.json").write_text(
+        json.dumps(manifest, indent=2) + "\n"
+    )
     return manifest
 
 
-def main() -> None:
+def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--output",
         type=Path,
-        required=True,
-        help="New output directory; failed builds are retained",
+        default=None,
+        help="New output directory (default: $FATEBRIDGE_HOME/aa1996 or ~/.fatebridge/aa1996); failed builds are retained",
     )
     parser.add_argument("--swiss-archive", type=Path)
     parser.add_argument("--aa56-archive", type=Path)
     parser.add_argument("--compiler")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     result = build(
         args.output,
         swiss_archive=args.swiss_archive,

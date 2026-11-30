@@ -13,8 +13,9 @@ from tests.support.ephemeris_context import manifest_for_payloads
 
 @pytest.fixture
 def profile(tmp_path, monkeypatch):
-    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "fatebridge"))
     monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
     monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", tmp_path / "checkout")
     monkeypatch.setattr(
         ephemeris_runtime, "_configured_path", ephemeris_runtime._configured_path
@@ -28,7 +29,6 @@ def profile(tmp_path, monkeypatch):
     monkeypatch.setattr(
         fetch_ephe, "load_ephemeris_manifest", lambda path=None: manifest
     )
-    monkeypatch.setattr(fetch_ephe, "default_dest", lambda: tmp_path / "checkout/ephe")
     calls = []
     monkeypatch.setattr(
         fetch_ephe,
@@ -91,12 +91,18 @@ def test_partial_or_unverified_cache_is_never_selected(profile, fault: str) -> N
     assert ephemeris_runtime.default_ephe_dir() is None
 
 
-def test_existing_checkout_is_preserved_and_completed(profile) -> None:
+def test_existing_checkout_is_preserved_and_completed_with_explicit_dest(
+    profile, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     payloads, calls = profile
-    project = fetch_ephe.default_dest()
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "empty-home")
+    project = tmp_path / "checkout/ephe"
     project.mkdir(parents=True)
     (project / "sepl_18.se1").write_bytes(payloads["sepl_18.se1"])
-    assert fetch_ephe.main(["--profile", "fengshui_calendar"]) == 0
+    assert (
+        fetch_ephe.main(["--profile", "fengshui_calendar", "--dest", str(project)]) == 0
+    )
     assert len(calls) == 3
     assert ephemeris_runtime.default_ephe_dir() == str(project)
     assert install.fengshui_file_status(project)["all_files_verified"]
@@ -112,7 +118,6 @@ def test_unusable_checkout_path_does_not_hide_verified_cache(
     project.mkdir(parents=True)
     (project / "sepl_18.se1").write_bytes(payloads["sepl_18.se1"])
     monkeypatch.setattr(ephemeris_runtime, "PROJECT_ROOT", checkout)
-    monkeypatch.setattr(fetch_ephe, "default_dest", lambda: project)
     cached = install.user_ephemeris_dir()
     cached.mkdir(parents=True)
     for name, data in payloads.items():
@@ -140,18 +145,18 @@ def test_explicit_destination_and_explicit_runtime_path_remain_authoritative(
     assert ephemeris_runtime.configure_ephemeris_path() == str(directory)
 
 
-def test_cache_does_not_override_existing_project_or_environment(
-    profile, monkeypatch: pytest.MonkeyPatch
+def test_verified_user_dir_beats_project_and_env_overrides_all(
+    profile, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     payloads, _ = profile
     directory = install.user_ephemeris_dir()
     directory.mkdir(parents=True)
     for name, data in payloads.items():
         (directory / name).write_bytes(data)
-    project = fetch_ephe.default_dest()
+    project = tmp_path / "checkout/ephe"
     project.mkdir(parents=True)
     (project / "custom.se1").write_bytes(b"SW-user-managed-edition")
-    assert ephemeris_runtime.default_ephe_dir() == str(project)
+    assert ephemeris_runtime.default_ephe_dir() == str(directory)
     monkeypatch.setenv("SE_EPHE_PATH", "/explicit/operator/path")
     assert ephemeris_runtime.configure_ephemeris_path() == "/explicit/operator/path"
 
@@ -169,22 +174,21 @@ def test_profile_selection_rejects_conflicting_modes_and_bad_download(
     assert "not Swiss" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "system,suffix",
-    [
-        ("Darwin", "Library/Caches/fatebridge/ephe"),
-        ("Linux", ".cache/fatebridge/ephe"),
-        ("Windows", "AppData/Local/fatebridge/ephe"),
-    ],
-)
-def test_platform_cache_location_and_relative_xdg_rejection(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, system: str, suffix: str
+def test_default_fatebridge_home_location_and_relative_rejection(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setenv("XDG_CACHE_HOME", "relative-and-not-usable")
-    monkeypatch.delenv("LOCALAPPDATA", raising=False)
-    monkeypatch.setattr(install.platform, "system", lambda: system)
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    assert install.user_ephemeris_dir() == tmp_path / suffix
+    assert install.user_ephemeris_dir() == tmp_path / ".fatebridge/ephe"
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", "~/custom-home")
+    assert install.user_ephemeris_dir() == tmp_path / "custom-home/ephe"
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", "relative-and-not-usable")
+    with pytest.raises(ValueError, match="absolute path"):
+        install.user_ephemeris_dir()
 
 
 def test_unsupported_cache_path_cannot_claim_ready_or_download(
@@ -230,25 +234,33 @@ def test_doctor_reports_identity_and_setup_without_acquisition(profile) -> None:
     assert len(profile[1]) == 4
 
 
-def test_explicit_cache_behind_project_precedence_requires_explicit_path(
-    profile, capsys: pytest.CaptureFixture[str]
+def test_explicit_project_dest_behind_user_dir_precedence_requires_explicit_path(
+    profile,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    project = fetch_ephe.default_dest()
-    project.mkdir(parents=True)
-    (project / "user-managed.se1").write_bytes(b"SW-custom-unchanged")
+    payloads, _ = profile
+    monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+    user_dir = install.user_ephemeris_dir()
+    user_dir.mkdir(parents=True)
+    for name, data in payloads.items():
+        (user_dir / name).write_bytes(data)
+    project = tmp_path / "checkout/ephe"
     assert (
         fetch_ephe.main(
             [
                 "--profile",
                 "fengshui_calendar",
                 "--dest",
-                str(install.user_ephemeris_dir()),
+                str(project),
             ]
         )
         == 0
     )
-    assert install.verified_user_ephemeris_dir() is not None
-    assert ephemeris_runtime.default_ephe_dir() == str(project)
+    assert install.verified_user_ephemeris_dir() == str(user_dir)
+    assert ephemeris_runtime.default_ephe_dir() == str(user_dir)
     assert "Set SE_EPHE_PATH" in capsys.readouterr().out
 
 

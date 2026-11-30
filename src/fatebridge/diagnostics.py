@@ -35,6 +35,7 @@ from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
     get_codex_cli_path,
+    get_configured_fatebridge_home,
     get_de441_dir,
     get_mcp_families,
     is_codex_desktop_originator,
@@ -317,6 +318,8 @@ def diagnose(
     except ParameterError as exc:
         return {"ok": False, **exc.as_result()}
     env = {"FATEBRIDGE_MCP_FAMILIES": family}
+    if home_dir := get_configured_fatebridge_home():
+        env["FATEBRIDGE_HOME"] = home_dir
     if archive_dir := get_de441_dir():
         env["FATEBRIDGE_DE441_DIR"] = archive_dir
     dependencies: dict[str, DependencyStatus] = {}
