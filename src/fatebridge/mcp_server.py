@@ -3,7 +3,7 @@
 
 import logging
 from functools import cache
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, get_args
 
 from fastmcp import FastMCP
 from fastmcp.exceptions import ValidationError as MCPValidationError
@@ -13,10 +13,7 @@ from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError
 
 from fatebridge import __version__ as APP_VERSION
-from fatebridge.application.delivery_flags import (
-    FIELDS_FLAG_DESC,
-    INCLUDE_FLAG_DESC,
-)
+from fatebridge.application.tool_spec import InputMode, Intent, ToolTier, Tradition
 from fatebridge.utils.errors import error_response_payload
 from fatebridge.utils.runtime import get_log_level, get_mcp_families, load_runtime_env
 
@@ -27,16 +24,18 @@ __all__ = ["app", "create_mcp_app", "main"]
 
 app: FastMCP
 
+_INTENT_HINT = "|".join(get_args(Intent))
+_TRADITION_HINT = "|".join(get_args(Tradition))
+_INPUT_MODE_HINT = "|".join(get_args(InputMode))
+_TIER_HINT = "|".join(get_args(ToolTier))
 
 MCP_INSTRUCTIONS = (
-    "FateBridge 提供本地确定性计算，公开 discover_tools、run_calculation 与 run_batch 三个入口。"
-    "计算前排除生死寿命、灾祸断言、临床诊断治疗和医疗择时。"
-    "只用已确认资料，不猜生时、不套默认或示例；必要缺项简短追问，未知后继续已有可答部分。"
-    "区分计算事实、传统解释与现实建议。"
-    "已知工具定义时直接调用 run_calculation；未知工具或参数时调用 discover_tools() 看 intent×tradition 路由索引，或按 intent/tradition/q/tools 配合 detail='brief' 看全量可选参数、窗口上限、typed output_shape 与视图导航；仅需精确 JSON Schema 时再用 detail='full'。"
-    '同一对象跨多体系计算或多人合盘时优先调用 run_batch，通过 subjects（如 birth_timezone 等）、context（共享问事/分析时刻与地点，自动透传至 return_*）、defaults 与 calls（工具专属参数放 calls[].arguments）一次性执行并共享同一冻结时刻 as_of，重复子树自动提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
-    "run_calculation 与 run_batch 默认返回核心业务字段，省略视图见 run_metadata.omitted_views（未归组或局部省略路径另见 run_metadata.omitted_fields）；可用 include 追加路径、evidence_views 视图名或 ['*'] 获取无损全量，或用 fields 仅返回指定点号路径（include 与 fields 互斥，无效路径报错并附可用字段与建议）。"
-    "isError=true 时按 error_code 和 issues[].path / constraints 修正参数后重调，仅 retryable=true 才按原参数重试。"
+    "FateBridge 是覆盖 12 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
+    "勿惯性默认熟悉体系；先按可用输入与问题在 discover_tools 中用 intent、input_mode（无生时选 birth_date_only，无生辰用 event_clock/explicit_casting，另有 pair_birth/spatial/questionnaire/reference_lookup）、tier='primary' 或多词 q 发现匹配工具与 tradition_profiles。"
+    "计算前排除生死寿命、灾祸断言、临床诊断治疗与医疗择时。只用已确认资料，不猜生时、不套默认或示例；必要缺项简短追问，未知后继续已有可答部分。区分计算事实、传统来源与现实建议。"
+    "已知契约直接 run_calculation；未知参数用 discover_tools(detail='brief') 看全量可选开关、窗口上限、output_shape 与视图，仅需 JSON Schema 时用 detail='full'。"
+    '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 return_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
+    "默认返回核心字段，省略视图见 run_metadata.omitted_views（局部见 omitted_fields）；用 include 追加视图/路径/'*'，或用 fields 仅取点号路径（互斥）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
 )
 
 
@@ -83,6 +82,8 @@ class _ToolValidationFeedback(Middleware):
                             "family",
                             "intent",
                             "tradition",
+                            "input_mode",
+                            "tier",
                             "q",
                             "tool",
                             "tools",
@@ -142,19 +143,17 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="discover_tools",
-        description=(
-            "按 intent/tradition/family/q/tool/tools 发现计算能力与契约。无参返回紧凑 2D by_intent 路由索引；"
-            "detail=brief（需过滤）返回 MRO 分组入参、窗口上限、typed output_shape 与全量视图；"
-            "单 tool 返回输入 schema；full 加 include_output_schema=True 含输出 schema。"
-        ),
+        description="发现工具与契约；无参返回索引与 tradition_profiles，detail=brief/full 需筛选。",
         annotations=meta_annotations,
         tags={"meta"},
     )
     def discover_tools(
         family: str | None = None,
-        intent: str | None = None,
-        tradition: str | None = None,
-        q: str | None = None,
+        intent: Annotated[str | None, Field(description=_INTENT_HINT)] = None,
+        tradition: Annotated[str | None, Field(description=_TRADITION_HINT)] = None,
+        input_mode: Annotated[str | None, Field(description=_INPUT_MODE_HINT)] = None,
+        tier: Annotated[str | None, Field(description=_TIER_HINT)] = None,
+        q: Annotated[str | None, Field(description="多词搜索")] = None,
         tool: str | None = None,
         tools: str | list[str] | None = None,
         detail: DiscoveryDetail = "summary",
@@ -166,6 +165,8 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
                 family=family,
                 intent=intent,
                 tradition=tradition,
+                input_mode=input_mode,
+                tier=tier,
                 q=q,
                 tool=tool,
                 tools=tools,
@@ -180,18 +181,19 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_calculation",
-        description=(
-            "按工具名与参数执行确定性计算。"
-            "支持 include（追加路径/视图名/'*'）、fields（严格投影，与 include 互斥）与 as_of（冻结时刻）。"
-        ),
+        description="执行确定性计算；支持 include/fields/as_of。",
         annotations=meta_annotations,
         tags={"meta"},
     )
     def run_calculation(
         tool: str,
         arguments: dict[str, object] | None = None,
-        include: list[str] | None = Field(default=None, description=INCLUDE_FLAG_DESC),
-        fields: list[str] | None = Field(default=None, description=FIELDS_FLAG_DESC),
+        include: list[str] | None = Field(
+            default=None, description="追加路径/视图名/'*'，与 fields 互斥"
+        ),
+        fields: list[str] | None = Field(
+            default=None, description="仅返回点号路径，与 include 互斥"
+        ),
         as_of: str | None = None,
     ) -> ToolResult:
         spec = exposed_by_name.get(tool)
@@ -212,34 +214,18 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_batch",
-        description=(
-            "单次无状态批量执行（1-32 calls），自动映射 subjects、context、defaults 与 arguments，"
-            "共享 as_of。支持单条 include/fields 与 stop_on_error。"
-        ),
+        description="无状态批量执行(1-32 calls)，共享 subjects/context/defaults/as_of。",
         annotations=meta_annotations,
         tags={"meta"},
     )
     def run_batch(
         calls: Annotated[
             list[BatchCall],
-            Field(
-                min_length=1,
-                max_length=32,
-                description="计算调用列表",
-            ),
+            Field(min_length=1, max_length=32),
         ],
-        subjects: Annotated[
-            dict[str, SubjectProfile] | None,
-            Field(description="共享对象档案字典"),
-        ] = None,
-        context: Annotated[
-            AnalysisContext | None,
-            Field(description="共享分析时刻与地点上下文"),
-        ] = None,
-        defaults: Annotated[
-            dict[str, object] | None,
-            Field(description="共享默认参数"),
-        ] = None,
+        subjects: dict[str, SubjectProfile] | None = None,
+        context: AnalysisContext | None = None,
+        defaults: dict[str, object] | None = None,
         as_of: str | None = None,
         stop_on_error: bool = False,
     ) -> ToolResult:

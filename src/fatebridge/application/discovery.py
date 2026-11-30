@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from functools import partial
@@ -25,7 +26,14 @@ from fatebridge.application.description import (
     summarize_spec,
 )
 from fatebridge.application.examples import batch_example_input
-from fatebridge.application.tool_spec import Intent, ServiceResult, ToolSpec, Tradition
+from fatebridge.application.tool_spec import (
+    InputMode,
+    Intent,
+    ServiceResult,
+    ToolSpec,
+    ToolTier,
+    Tradition,
+)
 from fatebridge.utils.errors import (
     ParameterError,
     unknown_tool_error,
@@ -39,6 +47,27 @@ _CANONICAL_INTENTS: tuple[str, ...] = tuple(get_args(Intent))
 _VALID_INTENTS: frozenset[str] = frozenset(_CANONICAL_INTENTS)
 _CANONICAL_TRADITIONS: tuple[str, ...] = tuple(get_args(Tradition))
 _VALID_TRADITIONS: frozenset[str] = frozenset(_CANONICAL_TRADITIONS)
+_CANONICAL_INPUT_MODES: tuple[str, ...] = tuple(get_args(InputMode))
+_VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
+_CANONICAL_TIERS: tuple[str, ...] = tuple(get_args(ToolTier))
+_VALID_TIERS: frozenset[str] = frozenset(_CANONICAL_TIERS)
+
+_QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
+
+_TRADITION_COMPUTES: dict[str, str] = {
+    "bazi": "四柱干支/十神/大运流年",
+    "ziwei": "十二宫/四化/运限格局",
+    "western": "回归黄道星盘/合盘/推运/卜卦择时",
+    "vedic": "恒星黄道/十六分盘(D9/D10)/Dasha分期",
+    "guolao": "七政四余/赤经28宿/洞微大限",
+    "human_design": "88°双时刻门线/通道/权威/合盘",
+    "sukuyo": "农历27宿双向相性/日宿占(无需生时)",
+    "sanshi": "奇门/大六壬/金口诀/太乙事件与方位(无需生辰)",
+    "yijing": "六爻/梅花起卦与河洛/参评象数",
+    "fengshui": "罗盘/命卦/八宅/金锁/玄空/紫白飞星(无需生时)",
+    "psychometrics": "Goldberg 50题大五人格计分(无需生辰)",
+    "reference": "节气/农历/原典词条/离线地名查表",
+}
 
 
 class DiscoveryQuery(BaseModel):
@@ -46,6 +75,8 @@ class DiscoveryQuery(BaseModel):
     family: str | None = None
     intent: str | None = None
     tradition: str | None = None
+    input_mode: str | None = None
+    tier: str | None = None
     q: str | None = None
     tool: str | None = None
     tools: list[str] | None = None
@@ -57,7 +88,10 @@ class DiscoveryQuery(BaseModel):
     @classmethod
     def _normalize_q(cls, value: object) -> object:
         if isinstance(value, str):
-            return value.strip() or None
+            stripped = value.strip()
+            if not stripped:
+                return None
+            return stripped if any(_QUERY_SPLIT_RE.split(stripped)) else None
         return value
 
     @field_validator("tools", mode="before")
@@ -116,21 +150,104 @@ def _parse_csv_facet(
     return values
 
 
-def _search_corpus(spec: ToolSpec) -> str:
-    view_terms = " ".join(
-        f"{view_name} {view.purpose}" for view_name, view in spec.omit_views.items()
+def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]:
+    """Score one tool against deduplicated query tokens across 3 weighted tiers."""
+    spec_name_cf = spec.name.casefold()
+    normalized_keywords = tuple(
+        dict.fromkeys(kw.casefold() for kw in spec.keywords if kw)
     )
-    return " ".join(
+    tier_a = " ".join(
         (
             spec.name,
-            spec.summary,
             spec.operation_label_zh,
-            spec.family,
             spec.tradition or "",
             " ".join(spec.intent),
-            view_terms,
+            " ".join(spec.input_modes),
+            " ".join(spec.keywords),
         )
     ).casefold()
+    tier_b = " ".join((spec.summary, spec.family)).casefold()
+    tier_c = " ".join(
+        f"{view_name} {view.purpose}" for view_name, view in spec.omit_views.items()
+    ).casefold()
+
+    score = 0
+    matched_tokens = 0
+    for tok in tokens:
+        tok_score = 0
+        if tok == spec_name_cf or tok in normalized_keywords:
+            tok_score += 12
+        elif tok in tier_a:
+            tok_score += 6
+        elif tok in tier_b:
+            tok_score += 3
+        elif tok in tier_c:
+            tok_score += 1
+        if len(tok) >= 3:
+            reverse_hits = sum(
+                1 for kw in normalized_keywords if len(kw) >= 2 and kw in tok
+            )
+            tok_score += 5 * reverse_hits
+        if tok_score > 0:
+            score += tok_score
+            matched_tokens += 1
+    return matched_tokens, score
+
+
+def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
+    tokens = list(
+        dict.fromkeys(
+            tok
+            for part in _QUERY_SPLIT_RE.split(q.strip())
+            if (tok := part.casefold())
+        )
+    )
+    if not tokens:
+        return specs
+
+    scored: list[tuple[ToolSpec, int, int]] = []
+    for spec in specs:
+        matched_tokens, score = _score_spec_for_tokens(spec, tokens)
+        if score > 0:
+            scored.append((spec, matched_tokens, score))
+
+    full_matches = [item for item in scored if item[1] == len(tokens)]
+    candidates = full_matches if full_matches else scored
+    candidates.sort(
+        key=lambda item: (
+            -item[1],
+            -item[2],
+            0 if item[0].tier == "primary" else 1,
+            item[0].tradition or "",
+            item[0].name,
+        )
+    )
+    return [item[0] for item in candidates]
+
+
+def _build_input_mode_counts(pool: list[ToolSpec]) -> dict[str, int]:
+    counts: Counter[str] = Counter()
+    for spec in pool:
+        for mode in set(spec.input_modes):
+            counts[mode] += 1
+    return dict(sorted(counts.items()))
+
+
+def _build_tradition_profiles(pool: list[ToolSpec]) -> dict[str, str]:
+    tradition_modes: dict[str, set[str]] = defaultdict(set)
+    for spec in pool:
+        if spec.tradition:
+            tradition_modes[spec.tradition].update(spec.input_modes)
+    ordered = [trad for trad in _CANONICAL_TRADITIONS if trad in tradition_modes]
+    ordered.extend(
+        sorted(trad for trad in tradition_modes if trad not in _VALID_TRADITIONS)
+    )
+    profiles: dict[str, str] = {}
+    for trad in ordered:
+        desc = _TRADITION_COMPUTES.get(trad, trad)
+        modes = sorted(tradition_modes[trad])
+        profiles[trad] = f"{desc} [{','.join(modes)}]" if modes else desc
+    return profiles
 
 
 def _build_by_intent_index(specs: list[ToolSpec]) -> dict[str, dict[str, list[str]]]:
@@ -243,6 +360,8 @@ def select_specs(
     family: str | None = None,
     intent: str | None = None,
     tradition: str | None = None,
+    input_mode: str | None = None,
+    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | None = None,
@@ -286,6 +405,30 @@ def select_specs(
         )
         tradition_set = set(traditions)
         selected = [spec for spec in selected if spec.tradition in tradition_set]
+    if input_mode is not None:
+        input_modes = _parse_csv_facet(
+            input_mode,
+            allowed=_VALID_INPUT_MODES,
+            ordered_allowed=list(_CANONICAL_INPUT_MODES),
+            path="input_mode",
+            code="unknown_input_mode",
+            message="工具输入形态分类无效",
+        )
+        input_mode_set = set(input_modes)
+        selected = [
+            spec for spec in selected if input_mode_set.intersection(spec.input_modes)
+        ]
+    if tier is not None:
+        tiers = _parse_csv_facet(
+            tier,
+            allowed=_VALID_TIERS,
+            ordered_allowed=list(_CANONICAL_TIERS),
+            path="tier",
+            code="unknown_tier",
+            message="工具层级分类无效",
+        )
+        tier_set = set(tiers)
+        selected = [spec for spec in selected if spec.tier in tier_set]
     if surface:
         available = {
             "rest": lambda spec: bool(spec.rest_path),
@@ -312,9 +455,7 @@ def select_specs(
                 seen.add(name)
         selected = ordered
     if q:
-        needle = q.strip().casefold()
-        if needle:
-            selected = [spec for spec in selected if needle in _search_corpus(spec)]
+        selected = _filter_and_rank_by_query(selected, q)
     return selected
 
 
@@ -324,6 +465,8 @@ def discover_specs(
     family: str | None = None,
     intent: str | None = None,
     tradition: str | None = None,
+    input_mode: str | None = None,
+    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
@@ -338,6 +481,8 @@ def discover_specs(
                 family=family,
                 intent=intent,
                 tradition=tradition,
+                input_mode=input_mode,
+                tier=tier,
                 q=q,
                 tool=tool,
                 tools=tools,
@@ -358,6 +503,8 @@ def discover_specs(
             query.family,
             query.intent,
             query.tradition,
+            query.input_mode,
+            query.tier,
             query.q,
         )
     )
@@ -368,7 +515,7 @@ def discover_specs(
             else "filter_required_for_brief_detail"
         )
         raise ParameterError(
-            f"detail={query.detail} 需配合 tool、tools、family、intent、tradition 或 q 过滤，避免全量输出超出上下文预算",
+            f"detail={query.detail} 需配合 tool、tools、family、intent、tradition、input_mode、tier 或 q 过滤，避免全量输出超出上下文预算",
             [
                 {
                     "path": "detail",
@@ -380,6 +527,8 @@ def discover_specs(
                             "family",
                             "intent",
                             "tradition",
+                            "input_mode",
+                            "tier",
                             "q",
                         ]
                     },
@@ -415,6 +564,8 @@ def discover_specs(
         and query.family is None
         and query.intent is None
         and query.tradition is None
+        and query.input_mode is None
+        and query.tier is None
         and query.q is None
     ):
         return {
@@ -436,6 +587,8 @@ def discover_specs(
             "counts": counts,
             "families": families,
             "traditions": traditions,
+            "input_modes": _build_input_mode_counts(pool),
+            "tradition_profiles": _build_tradition_profiles(pool),
             "matched_count": len(selected),
             "detail": query.detail,
             "by_intent": _build_by_intent_index(selected),

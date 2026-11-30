@@ -129,21 +129,20 @@ def _branch_relation(
 
 
 def _liureng_judge_lesson(
-    *, upper_branch: str, lower_branch: str, day_branch: str, relation: str
-) -> tuple[str, str, str, str]:
-    with_day = _branch_relation(upper_branch, day_branch, same_label="比和")
+    *, upper_branch: str, lower_branch: str, relation: str
+) -> tuple[str, str]:
     with_lower = _branch_relation(upper_branch, lower_branch, same_label="伏吟")
     if with_lower == "伏吟":
-        return "伏吟", "上神与下神同位，伏吟取象。", with_day, with_lower
+        return "伏吟", "上神与下神同位，伏吟取象。"
     if with_lower == "六冲":
-        return "返吟", "上神与下神相冲，取返吟往复之象。", with_day, with_lower
+        return "返吟", "上神与下神相冲，取返吟往复之象。"
     if with_lower == "六害":
-        return "六害", "上下见六害关系。", with_day, with_lower
+        return "六害", "上下见六害关系。"
     if relation == "官鬼":
-        return "官鬼", "上神与日干为官鬼关系。", with_day, with_lower
+        return "官鬼", "上神与日干为官鬼关系。"
     if with_lower == "六合":
-        return "六合", "上下六合。", with_day, with_lower
-    return "课内关系", "本课关系供取传参照。", with_day, with_lower
+        return "六合", "上下六合。"
+    return "课内关系", "本课关系供取传参照。"
 
 
 def _liureng_upper_lower_relation(upper_branch: str, lower_branch: str) -> str:
@@ -198,10 +197,9 @@ def derive_selection(
         lesson_specs, start=1
     ):
         relation = liuqin_against_day(day_element, branch_element_text(upper_branch))
-        style_hint, style_basis, with_day, with_lower = _liureng_judge_lesson(
+        style_hint, style_basis = _liureng_judge_lesson(
             upper_branch=upper_branch,
             lower_branch=lower_branch,
-            day_branch=day_branch,
             relation=relation,
         )
         four_lessons.append(
@@ -217,10 +215,6 @@ def derive_selection(
                     upper_branch,
                     day_stem if lesson_index == 1 else lower_branch,
                 ),
-                "relations": {
-                    "with_day_branch": with_day,
-                    "with_lower_branch": with_lower,
-                },
                 "style_hint": style_hint,
                 "style_basis": style_basis,
                 "use_candidate": False,

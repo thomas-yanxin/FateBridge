@@ -2383,10 +2383,6 @@ class LiurenLesson(PartialOutput):
     upper_branch: str | None = None
     upper_day_stem_life_stage: LiurenLifeStage | None = None
     relation: str | None = None
-    relations: dict[str, str] | None = Field(
-        default=None,
-        description="兼容优先标签仅列同支、合、冲、害；平不表示无刑破。并存支位条件见liuren.branch_relations。",
-    )
     style_basis: str | None = None
     style_hint: str | None = None
     text: str | None = None

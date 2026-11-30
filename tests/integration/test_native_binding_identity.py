@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from fatebridge.core.astro import longitude_motion, runtime
+from fatebridge.core.astro import physical_sources, runtime
 from fatebridge.core.astro.native_identity import binding_distribution_version
 
 
@@ -77,20 +77,15 @@ def test_warmed_identity_cache_does_not_bypass_unknown_version_guard(
 ) -> None:
     swe = runtime.swe
     assert swe is not None
-    monkeypatch.setattr(longitude_motion, "version", lambda name: "2.10.3.2")
-    # Also warm the same-epoch correction, then invalidate its version identity.
-    context = {}
-    assert longitude_motion.nutation_obliquity_rate(2451545.0, context) is not None
-    assert context["tropical_rotation"]["status"] == "applied"
+    monkeypatch.setattr(physical_sources, "version", lambda name: "2.10.3.2")
+    verified = physical_sources.jpl_time_scale_policy()
+    assert verified["status"] == "source_inspected"
+    assert verified["tt_tdb_conversion_applied"] is False
     if problem == "binding":
-        monkeypatch.setattr(longitude_motion, "version", lambda name: "unverified")
+        monkeypatch.setattr(physical_sources, "version", lambda name: "unverified")
     else:
         monkeypatch.setattr(swe, "version", "unverified")
 
-    def must_not_apply(*args, **kwargs):
-        raise AssertionError("unknown version performed a correction")
-
-    monkeypatch.setattr(runtime, "ephemeris_call", must_not_apply)
-    assert longitude_motion.nutation_obliquity_rate(2451545.0, context) is None
-    assert context["tropical_rotation"]["status"] == "not_applied"
-    assert context["tropical_rotation"]["reason"] == "unverified_native_version"
+    unverified = physical_sources.jpl_time_scale_policy()
+    assert unverified["status"] == "unverified_native_version"
+    assert unverified["tt_tdb_conversion_applied"] is None

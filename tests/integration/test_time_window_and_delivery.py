@@ -305,11 +305,11 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
             == "filter_required_for_brief_detail"
         )
 
-        # 3. 7-tool brief <= 12 KiB CLI JSON and parity across CLI, REST, MCP.
+        # 3. 7-tool brief <= 13 KiB CLI JSON and parity across CLI, REST, MCP.
         capsys.readouterr()
         assert cli_run(["discover", *sample_tools, "--detail", "brief"]) == 0
         cli_brief_text = capsys.readouterr().out
-        assert len(cli_brief_text.encode("utf-8")) <= 12_288
+        assert len(cli_brief_text.encode("utf-8")) <= 13_312
         cli_brief = json.loads(cli_brief_text)
 
         rest_brief = rest.get(

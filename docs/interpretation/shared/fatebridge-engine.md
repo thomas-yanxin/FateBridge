@@ -10,7 +10,7 @@
 
 已连接 FateBridge MCP 时直接按公开工具定义调用，不先跑安装诊断或翻仓库历史；CLI 是无连接时的本地后备与可复核示例。三端控制面与通道细节见[接入指南](../../agent-guide.md#按通道接入)和[API 参考](../../api-reference.md#22-三端能力边界)。
 
-- **发现与调用**：MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch`（0 资源 URI）。无参数 `discover` 返回二维 `by_intent` 索引；查参先用 `discover_tools(tools=[...], detail="brief")` 或 `discover_tools(tool=能力名)`；支持 `intent`/`tradition`/`family`/`q` 过滤，`detail="full"` 须带过滤，且 **`output_schema` 仅在显式传 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时返回**。多工具或多对象共享同一人物资料时优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）。已取得合同不重复发现。
+- **发现与调用**：MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch`（0 资源 URI）。无参数 `discover` 返回二维 `by_intent` 索引、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`（每套传统的纯计算职责及实际支持的 `input_modes` 摘要）；查参先用 `discover_tools(tools=[...], detail="brief")` 或 `discover_tools(tool=能力名)`；支持 `intent`/`tradition`/`family`/`input_mode`（8 种输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup`）/`tier`（`primary` 主入口 / `specialized` 专题细分）/`q`（多词排序检索，按名称/标签/关键词/摘要/视图权重、全词命中与 `primary` 优先排序）过滤，`detail="full"` 须带过滤，且 **`output_schema` 仅在显式传 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时返回**。多工具或多对象共享同一人物资料时优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`）。已取得合同不重复发现。
 - **任务视图与严格投影**：部分工具发布按任务组织的 `evidence_views`（`discover` 可读）。先选卡再把其中的 `fields` 复制到请求；卡名与 `view` 不是请求参数。三端对 `fields` 始终严格校验点号对象路径（数组整体取字段，不传数字索引、不传逗号分隔），无效路径返回 `unknown_projection_path` 并在 `constraints.available` 列出可用键名。控制面细节见[输出控制与结果读取](../../agent-guide.md#输出控制与结果读取)。
 - **本地环境与后备**：本地仓库先用 `uv sync --extra dev` 准备 `.venv`（macOS/Linux `source .venv/bin/activate`，Windows `.\.venv\Scripts\Activate.ps1`），步骤见[快速入门](../../getting-started.md#安装)。以下 `python3` 指激活环境中的解释器；`fatebridge <tool>` 与 `python3 -m fatebridge.cli <tool>` 等价。
 - **常用 CLI 开关**：`--include INCLUDE [INCLUDE ...]`（按需展开视图名、点号路径或 `"*"`）、`--fields KEY [KEY ...]`（与 `--include` 互斥）、`--as-of AS_OF`（冻结默认当前时钟以便复现）、`--pretty`（缩进 JSON，默认紧凑单行 JSON）、`--request-file PATH`（全工具支持从 JSON 文件加载输入，显式参数覆盖顶层同名字段），以及 `fatebridge list` / `fatebridge discover [tool] --intent ... --tradition ...`。
@@ -38,6 +38,15 @@
 | `astrology_chart` | `angles`, `chart_profile`, `planets`, `aspect_evidence`, `classical`, `person_info` | 深入读[西占主题参考](western-topic-evidence.md) |
 | `relationship_chart` | `relationship_profile`, `summary`, `synastry_aspects`, `in_to_out_aspects`, `out_to_in_aspects`, `chart`, `inner`, `outer`, `marks_charts` | 按盘型选同名 `evidence_views`，见[关系盘读法](../xingpan/relationship-reading.md) |
 | `sukuyo_compatibility` | `person1/2.natal_su27`, `person1_to_person2`, `person2_to_person1` | 有方向性；候选项与异文保留，见[宿曜取证](sukuyo-evidence.md) |
+| `vedic_chart` | `vedic_chart`（含 `moon_nakshatra`, `rising_nakshatra`, `charts`, `yogas`, `coverage`）, `person_info`, `summary` | 恒星黄道 Lahiri；`d9`/`d10`/`strengths`/`ashtakavarga`/`nakshatras` 默认省略，可按 `omit_views` 展开，见[印占取证](vedic-evidence.md) |
+| `vimshottari_dasha` | `vimshottari.current_major`, `vimshottari.current_sub`, `vimshottari.birth_balance`, `analysis_context`, `summary` | Moon-nakshatra 分期；另有 `yogini`/`ashtottari`/`chara` 及 `timeline`/`subdivisions` 视图，支持 `window_start`/`window_end` |
+| `guolao_chart` | `guolao.life_palace`, `guolao.body_palace`, `guolao.hua_yao`, `guolao.dongwei_daxian`, `guolao.palaces`, `person_info` | 七政四余与洞微大限；默认省略 `dongwei`/`reference_chart` 等次级视图 |
+| `human_design` | `bodygraph.type`, `bodygraph.authority`, `bodygraph.strategy`, `bodygraph.definition`, `bodygraph.centers`, `bodygraph.channels`, `profile`, `incarnation_cross`, `variables` | 太阳 88° 双时刻计算；`activations`/`depth_evidence`/`cycle_context` 等默认省略 |
+| `qimen` | `qimen.ju_text`, `qimen.dun_type`, `qimen.zhifu`, `qimen.zhishi`, `qimen.palaces`, `analysis_context`, `calendar_context` | 事件时钟与九宫局象；`hidden_stems`/`assessment`/`palace_details` 可按 `omit_views` 展开，见[奇门取证](../zhanbu/qimen-evidence.md) |
+| `liuren_chart` | `liuren.overview`, `liuren.four_lessons`, `liuren.three_transmissions`, `liuren.twelve_board`, `analysis_context`, `calendar_context` | 四课三传十二神将；支持 `birth_date` 自动推导年命，`board`/`relations` 可按需展开 |
+| `liuyao` | `cast`, `current_code`, `current_hexagram`, `changed_hexagram`, `moving_lines`, `liuyao_evidence`, `summary` | 纳甲六爻与动变结构；`lines`/`timing_candidates` 等可按 `omit_views` 展开 |
+| `fengshui_assess` | `status`, `coverage`, `layers`, `palace_overlay`, `layout_analysis`, `conflicts`, `summary` | 多层风水合参主入口；各 `*_details` 默认省略，保留 `coverage` 与逐人差异 |
+| `ipip_big_five` | `mode`, `scale_id`, `status`, `items`（拉题） / `domains`, `answered_count`, `summary`（计分）, `provenance` | Goldberg 1992 50 题大五人格量表；无需生辰，`action=list_items` 取题、`action=score` 计分 |
 
 ## 常用工具速查
 

@@ -1,4 +1,4 @@
-"""Phase 5b tests: ninth-part (九分部 / navamsa) sign.
+"""Ninth-part (九分部 / navamsa) sign geometry tests.
 
 Pure degree-geometry twin of the dodekatemorion: each sign's nine 3°20′ parts
 open on the cardinal sign of the placement's triplicity (the dominant Parashari

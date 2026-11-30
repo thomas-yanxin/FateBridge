@@ -22,6 +22,10 @@ def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
         raise ValueError(f"ToolSpec {spec.name!r} must declare tradition")
     if not spec.intent:
         raise ValueError(f"ToolSpec {spec.name!r} must declare non-empty intent")
+    if not spec.input_modes:
+        raise ValueError(f"ToolSpec {spec.name!r} must declare non-empty input_modes")
+    if not spec.keywords:
+        raise ValueError(f"ToolSpec {spec.name!r} must declare non-empty keywords")
     spec_dict = object.__getattribute__(spec, "__dict__")
     has_explicit_output = (
         spec_dict.get("output_model", _UNSET_OUTPUT_MODEL) is not _UNSET_OUTPUT_MODEL

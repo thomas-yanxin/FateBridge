@@ -73,10 +73,11 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata` (CLI outputs compact single-line JSON by default; pass `--pretty` for indented output). The default response returns the core canonical layer and records omitted heavy views in `run_metadata.omitted_views` (with any ungrouped or partial paths in `omitted_fields`); pass `--include "*"` for the lossless full output (or specific view names / dotted paths). Discover tools via the default 2D `by_intent` index, `--intent`/`--tradition` filters, or `detail=brief` (exposing all tool-own options, `window` limits, full view names, and typed `output_shape` skeletons):
+On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata` (CLI outputs compact single-line JSON by default; pass `--pretty` for indented output). The default response returns the core canonical layer and records omitted heavy views in `run_metadata.omitted_views` (with any ungrouped or partial paths in `omitted_fields`); pass `--include "*"` for the lossless full output (or specific view names / dotted paths). Default `discover` returns the 2D `by_intent` index, `input_modes` counts, and `tradition_profiles` (concise calculation summaries with supported `input_modes`), supporting `--intent`, `--tradition`, `--input-mode` (`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`), `--tier` (`primary`/`specialized`), multi-token ranked `--q`, or `detail=brief` (exposing all tool-own options, `window` limits, full view names, and typed `output_shape` skeletons):
 
 ```bash
-fatebridge discover --intent timing --tradition bazi
+fatebridge discover --input-mode event_clock --tier primary
+fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
@@ -99,7 +100,9 @@ To run multiple tools against a shared subject profile and analysis context in o
   "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
+    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
 ```

@@ -6,7 +6,7 @@
 
 | 环节 | 核心动作 | 跳转 |
 | --- | --- | --- |
-| 1. 发现 | 动态查询 `intent`、`tradition`、`family`、`q`、`tool` 与按需 `output_schema` | [发现：自助发现，不硬编码工具列表](#1-发现自助发现不硬编码工具列表) |
+| 1. 发现 | 动态查询 `intent`、`tradition`、`family`、`input_mode`、`tier`、`q`、`tool` 与按需 `output_schema` | [发现：自助发现，不硬编码工具列表](#1-发现自助发现不硬编码工具列表) |
 | 2. 调用 | 选择通道并准备出生资料、控制项与业务参数 | [调用：三端控制面与按通道接入](#2-调用三端控制面与按通道接入) · [按通道接入](#按通道接入) |
 | 3. 读取 | 使用 `include` 增量展开与严格 `fields` 路径投影 | [输出控制与结果读取](#输出控制与结果读取) |
 | 4. 恢复 | 按 `error_code`、`issues[]` 与 `run_metadata` 修正或复现 | [错误恢复与复现](#错误恢复与复现) |
@@ -19,27 +19,37 @@
 | 当前状态 | 推荐动作 |
 | --- | --- |
 | 已知工具名与输入参数 | 直接调用计算入口；同一结果的后续解读无需重算或重新发现 |
-| 只知道用户主题，未定工具 | 无参数取二维 `by_intent` 索引，或按 `intent` / `tradition` / `family` / `q` 检索 `detail=summary` 摘要 |
+| 只知道用户可用输入与主题，未定工具 | 无参数取二维 `by_intent` 与 `tradition_profiles` 索引，或按 `input_mode` / `intent` / `tradition` / `tier` / `q` 检索，避免习惯性落入单一传统 |
 | 已确定工具名，缺输入契约或视图 | REST `GET /api/tools?tool=...`、CLI `fatebridge discover <tool>` 或 MCP `discover_tools(tool=...)` |
-| 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
+| 需要完整输出 Schema | 传入 `detail=full` 并配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，且显式设置 `include_output_schema=True` |
 
-- `detail="brief"`：需配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，返回紧凑但完整的 `input`（必填参数、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠、以及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）与全部 `omit_views`/`evidence_views` 导航（无截断），适合批量预检多个工具。
-- `detail="summary"`（默认）：未传 `tool`/`tools` 时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）与 `counts`、`families`、`traditions` 索引；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至 `shared_input_properties`）。
-- `detail="full"`：返回完整契约（包括 `output_fields` 等），**必须**配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 之一过滤（否则返回 `validation_error` / `filter_required_for_full_detail`）；多工具 `detail="full"` 自动将相同输入属性提升至顶层 `shared_input_properties`（`$ref`）。**`output_schema` 默认不返回**，仅当显式传入 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时才会附带。
-- `intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference`）与 `tradition`（`bazi`/`ziwei`/`western`/`vedic`/`guolao`/`sanshi`/`yijing`/`human_design`/`fengshui`/`sukuyo`/`psychometrics`/`reference`）均支持逗号分隔多值，在 REST、MCP、CLI 与 Python SDK 四端一致；拼写错误时返回 `unknown_tool`（404）并在 `issues[].constraints.suggestions` 给出候选名称。
+- `detail="brief"`：需配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，返回紧凑但完整的 `input`（必填参数、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠、以及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）、`tier`、`input_modes` 与全部 `omit_views`/`evidence_views` 导航（无截断），适合批量预检多个工具。
+- `detail="summary"`（默认）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（每套传统的纯计算能力摘要及其实际支持的 `input_modes`）；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier` 与 `input_modes`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至 `shared_input_properties`）。
+- `detail="full"`：返回完整契约（包括 `output_fields`、`tier` 与 `input_modes` 等），**必须**配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 之一过滤（否则返回 `validation_error` / `filter_required_for_full_detail`）；多工具 `detail="full"` 自动将相同输入属性提升至顶层 `shared_input_properties`（`$ref`）。**`output_schema` 默认不返回**，仅当显式传入 `include_output_schema=True`（REST `?include_output_schema=true`，CLI `--include-output-schema`）时才会附带。
+- 过滤分面与排序检索引擎（四端一致）：
+  - `intent`：`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference`
+  - `tradition`：`bazi`/`ziwei`/`western`/`vedic`/`guolao`/`sanshi`/`yijing`/`human_design`/`fengshui`/`sukuyo`/`psychometrics`/`reference`
+  - `input_mode`：`birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需个人生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表）
+  - `tier`：`primary`（各传统主入口）或 `specialized`（专项/细分/衍生入口）
+  - 以上分面均支持逗号分隔多值；无效枚举统一返回校验错误（如 `unknown_tool`、`unknown_input_mode`、`unknown_tier`）并在 `issues[].constraints` 给出合法候选。
+  - `q`：支持空格、逗号与常见标点分词的多词排序检索，按名称/中文标签/关键词/摘要/视图权重与全词覆盖度排序，`primary` 层级优先。
 
 ```bash
 # REST 能力发现
 curl 'http://localhost:8010/api/tools'
-curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,ziwei'
+curl 'http://localhost:8010/api/tools?input_mode=event_clock&tier=primary'
+curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,vedic'
+curl 'http://localhost:8010/api/tools?q=%E5%A4%A7%E8%BF%90+%E5%88%86%E6%9C%9F&tier=primary'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart'
 curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou&detail=brief'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
 
 # CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；同样支持 python -m fatebridge ...）
 fatebridge list
+fatebridge discover --input-mode birth_date_only --tier primary
 fatebridge discover --intent compatibility
 fatebridge discover --tradition bazi --detail brief
+fatebridge discover --q "奇门 方位"
 fatebridge discover qimen liuren_chart jinkou --detail brief
 fatebridge discover bazi_birth_chart
 fatebridge discover --tool bazi_birth_chart --detail full --include-output-schema
@@ -65,7 +75,9 @@ MCP 暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（�
   "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
+    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
 ```
@@ -164,6 +176,7 @@ fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
 ```python
 import fatebridge
 
+overview = fatebridge.discover(input_mode="event_clock", tier="primary")
 info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"], surface="cli")
 chart = fatebridge.run("firdaria", {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_longitude": 116.4, "birth_latitude": 39.9, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 1})
 bundle = fatebridge.batch(
@@ -238,7 +251,7 @@ MCP 失败返回原生 `isError=true`（使用 FastMCP Python Client 读取 `str
 
 ## Agent 接入闭环
 
-1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，按二维 `by_intent` 索引或 `intent`/`tradition`/`family`/`q` 检索，并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。咨询规范见[方法参考](interpretation/README.md)、[时间选择](interpretation/shared/timing-selection.md)与[硬边界](interpretation/shared/safety-boundaries.md)。
+1. **发现**：工具定义清楚时直接调用；存在缺口时调用 `discover_tools` / `GET /api/tools` / `fatebridge discover`，结合 `tradition_profiles`、二维 `by_intent` 索引或 `input_mode`/`intent`/`tradition`/`tier`/`family`/多词排序 `q` 检索，按用户输入形态与计算目标选型（不默认落入少数传统），并用 `detail="brief"` 批量预检全部自有参数、`window` 上限、结构化 `output_shape` 与视图名。咨询规范见[方法参考](interpretation/README.md)、[时间选择](interpretation/shared/timing-selection.md)与[硬边界](interpretation/shared/safety-boundaries.md)。
 2. **调用**：仅收集所选方法必需的资料，未知生时禁止猜测或套用默认/示例。默认返回核心层（被省略的视图与路径记入 `run_metadata.omitted_views` / `omitted_fields`），需按需展开证据传入 `include`（视图名或点号路径），需严格只取子字段传入 `fields`，需无损全量结构与依据传入 `include=["*"]`。
 3. **读取**：按需读取业务字段与 `status`、`coverage`、`run_metadata` 等结构化结果（`partial` 仅表示对应层缺少部分输入）。
 4. **恢复**：遇到 `isError=true`、HTTP 4xx/5xx 或 CLI 非零退出码时，依 `error_code`、`issues[].path` 与 `constraints` 精确修正；仅 `retryable=true` 才按原参数重试。

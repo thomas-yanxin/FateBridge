@@ -73,10 +73,11 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。默认返回核心层并在 `run_metadata.omitted_views` 列出被省略的次级视图（未归组或局部省略路径记入 `omitted_fields`）；需要无损完整输出时传 `--include "*"`（或按需传入视图名/点号路径）。按 `by_intent` 二维索引、`--intent`/`--tradition` 或 `detail=brief`（含全部工具自有参数、`window` 上限、完整视图与结构化 `output_shape`）发现能力：
+成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。默认返回核心层并在 `run_metadata.omitted_views` 列出被省略的次级视图（未归组或局部省略路径记入 `omitted_fields`）；需要无损完整输出时传 `--include "*"`（或按需传入视图名/点号路径）。默认 `discover` 返回二维 `by_intent` 索引、`input_modes` 计数与 `tradition_profiles`（各传统纯计算职责与输入形态摘要），支持按 `--intent`、`--tradition`、`--input-mode`（`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`）、`--tier`（`primary`/`specialized`）、多词排序 `--q` 或 `detail=brief`（含全部工具自有参数、`window` 上限、完整视图与结构化 `output_shape`）发现能力：
 
 ```bash
-fatebridge discover --intent timing --tradition bazi
+fatebridge discover --input-mode event_clock --tier primary
+fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```
 
@@ -99,7 +100,9 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
   "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
+    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
 ```

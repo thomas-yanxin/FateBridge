@@ -65,6 +65,8 @@ DISCOVER_ALLOWED_QUERY_PARAMS = (
     "family",
     "intent",
     "tradition",
+    "input_mode",
+    "tier",
     "q",
     "tool",
     "tools",

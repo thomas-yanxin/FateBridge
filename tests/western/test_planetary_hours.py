@@ -1,14 +1,4 @@
-"""Phase 3b (part 1) tests: planetary hours (行星时).
-
-The sunrise→sunset / sunset→sunrise arc division uses
-the physical solar horizon solver (Moshier fallback in its supported range). Pure
-hour-sequence chaining is tested directly; the arc geometry + weekday ruler are
-pinned against the Dec-2000 natal chart (a Sunday → Sun day-ruler, 4th day hour
-→ Moon).
-
-Fixed stars (the other half of Phase 3b) are deferred: they need the
-``sefstars.txt`` catalog, an optional-AGPL data file the repo never ships.
-"""
+"""Planetary hours (行星时) unequal arc geometry and weekday-ruler tests."""
 
 from __future__ import annotations
 
@@ -22,7 +12,6 @@ from fatebridge.core.astro.time_scales import resolve_ut1_from_tt
 from fatebridge.core.classical_western import planetary_hour_sequence
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.services.astrology import calculate_core_chart_analysis
-from tests.support.solar_events import fixed_crossings
 
 _SWE_AVAILABLE = swe is not None
 _requires_swe = pytest.mark.skipif(
@@ -150,8 +139,10 @@ def test_solar_weekday_retains_opening_sunrise_in_a_utc_leap_second(
     assert PhysicalEpoch.from_ut1(sunrise_ut1).utc_is_leap_second
     monkeypatch.setattr(
         classical,
-        "solar_crossings_in_window",
-        fixed_crossings((sunrise_ut1,), (sunrise_ut1 + 0.5,)),
+        "_collect_solar_events",
+        lambda start, end, lon, lat, *, rising: (
+            [(sunrise_ut1, True)] if rising else [(sunrise_ut1 + 0.5, False)]
+        ),
     )
 
     hours = classical._planetary_hours(

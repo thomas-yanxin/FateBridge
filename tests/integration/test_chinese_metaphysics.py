@@ -186,7 +186,11 @@ def test_calculate_liureng_gods_distinguishes_liuhe_style() -> None:
         gender="男",
     )
     first = result["liuren"]["four_lessons"][0]
-    assert first["relations"]["with_lower_branch"] == "六合"
+    assert "relations" not in first
+    lesson_1_row = next(
+        row for row in result["liuren"]["branch_relations"]["rows"] if row["id"] == "lesson.1"
+    )
+    assert lesson_1_row["facts"].get("liuhe") is True
     assert first["style_hint"] == "六合"
     assert result["liuren"]["board_style"] == "涉害"
 

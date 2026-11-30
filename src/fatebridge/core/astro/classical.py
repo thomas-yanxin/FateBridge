@@ -198,9 +198,6 @@ def _prenatal_syzygy(
     return None
 
 
-solar_crossings_in_window: Any = None
-
-
 def _collect_solar_events(
     window_start: float,
     window_end: float,
@@ -285,28 +282,19 @@ def _resolve_planetary_hour(
             upper = math.nextafter(upper, -math.inf)
         window_start, window_end = max(window_start, lower), min(window_end, upper)
 
-    if solar_crossings_in_window is not None:
-        crossings = solar_crossings_in_window(
-            window_start, window_end, longitude=longitude, latitude=latitude
+    try:
+        rises = _collect_solar_events(
+            window_start, window_end, longitude, latitude, rising=True
         )
-        events = sorted(
-            ((float(e.julian_day_ut1), bool(e.rising)) for e in crossings),
-            key=lambda item: item[0],
+        sets = _collect_solar_events(
+            window_start, window_end, longitude, latitude, rising=False
         )
-    else:
-        try:
-            rises = _collect_solar_events(
-                window_start, window_end, longitude, latitude, rising=True
-            )
-            sets = _collect_solar_events(
-                window_start, window_end, longitude, latitude, rising=False
-            )
-        except EphemerisSourceError:
-            raise
-        except runtime.native_ephemeris_errors() as error:
-            runtime._log_swe_runtime_failure("rise_trans(planetary_hours)", error)
-            return None
-        events = sorted(rises + sets, key=lambda item: item[0])
+    except EphemerisSourceError:
+        raise
+    except runtime.native_ephemeris_errors() as error:
+        runtime._log_swe_runtime_failure("rise_trans(planetary_hours)", error)
+        return None
+    events = sorted(rises + sets, key=lambda item: item[0])
     before = [event for event in events if Fraction(event[0]) <= query.days]
     after = [event for event in events if Fraction(event[0]) > query.days]
     opening_rises = [event for event in before if event[1]]

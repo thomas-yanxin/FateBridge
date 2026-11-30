@@ -64,11 +64,25 @@ OpenAPI 发布 91 个业务 REST 路由，另有 `/api/batch`（多主体多工�
 
 ### 2.5 渐进发现与按需 Schema
 
-REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`intent`、`tradition`、`family`、`q`、`tool`、`tools`、`surface`、`include_output_schema=false|true`），CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--q`、`--tools`、`--detail brief|summary|full`、`--include-output-schema`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`。
+REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--input-mode`、`--tier`、`--q`、`--tools`、`--detail brief|summary|full`、`--include-output-schema`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`，Python SDK 使用 `fatebridge.discover(...)` / `fatebridge.tools(...)`（四端分面参数对齐）。
 
-- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤，返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）与全部 `omit_views`/`evidence_views` 导航（无截断），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
-- `detail=summary`（默认）：未传 `tool`/`tools` 时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）与 `counts`、`families`、`traditions` 索引；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields` 与 `default_omit`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
-- `detail=full`：返回完整契约（含 `output_fields`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
+| `/api/tools` 查询参数 | 类型 | 默认值 | 说明 |
+| --- | --- | --- | --- |
+| `detail` | string | `summary` | 契约粒度：`brief`、`summary`、`full` |
+| `intent` | string | `null` | 逗号分隔计算意图：`natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` |
+| `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` |
+| `family` | string | `null` | 逗号分隔目录族名（12 个 family 之一） |
+| `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
+| `tier` | string | `null` | 逗号分隔工具层级：`primary`（主入口）、`specialized`（专项/细分） |
+| `q` | string | `null` | 多词排序检索（空格/标点分词，优先全词命中与 `primary` 层级） |
+| `tool` | string | `null` | 单个规范工具名；`detail=summary` 无其他过滤时直接解包返回单工具契约 |
+| `tools` | string | `null` | 逗号分隔工具名列表，共享入参属性提升至顶层 `shared_input_properties` |
+| `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
+| `include_output_schema` | bool | `false` | 仅在 `true` 时附加完整输出 JSON Schema |
+
+- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）、`tier`、`input_modes` 与全部 `omit_views`/`evidence_views` 导航（无截断），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
+- `detail=summary`（默认）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier` 与 `input_modes`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
+- `detail=full`：返回完整契约（含 `output_fields`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据
@@ -254,7 +268,7 @@ REST 使用 `GET /api/tools`（查询参数 `detail=brief|summary|full`、`inten
 | `GET` | `/health` | 存活检查，返回 `{"status":"healthy"}` |
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent` 索引；支持 `detail`/`intent`/`tradition`/`family`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
+| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
 | `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 地点透传至 `return_*`，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
@@ -325,7 +339,9 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
   "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
+    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
 ```

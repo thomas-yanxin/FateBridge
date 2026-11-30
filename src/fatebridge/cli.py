@@ -258,6 +258,8 @@ def run(argv: list[str] | None = None) -> int:
             "family": args.family,
             "intent": args.intent,
             "tradition": args.tradition,
+            "input_mode": args.input_mode,
+            "tier": args.tier,
             "q": args.q,
             "tool": tool_name,
             "surface": args.surface,
@@ -270,6 +272,8 @@ def run(argv: list[str] | None = None) -> int:
                     and args.family is None
                     and args.intent is None
                     and args.tradition is None
+                    and args.input_mode is None
+                    and args.tier is None
                     and args.q is None
                     and args.surface is None
                 ):
@@ -288,6 +292,8 @@ def run(argv: list[str] | None = None) -> int:
                     and args.family is None
                     and args.intent is None
                     and args.tradition is None
+                    and args.input_mode is None
+                    and args.tier is None
                     and args.q is None
                     and all(name in known for name in requested_exact)
                 ):

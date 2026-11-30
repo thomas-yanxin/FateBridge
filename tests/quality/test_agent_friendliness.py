@@ -8,6 +8,7 @@ import importlib
 import json
 import shlex
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
@@ -22,8 +23,9 @@ from fatebridge.application.discovery import discover_specs
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.tool_spec import InputMode, Intent, ToolTier, Tradition
 from fatebridge.core.execution_context import ExecutionOptions
-from fatebridge.mcp_server import create_mcp_app
+from fatebridge.mcp_server import MCP_INSTRUCTIONS, create_mcp_app
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app
@@ -396,3 +398,123 @@ def test_package_imports_are_absolute() -> None:
             if isinstance(node, ast.ImportFrom) and node.level > 0:
                 relative_imports.append((str(path.relative_to(src_root)), node.level))
     assert not relative_imports, relative_imports
+
+
+def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
+    """canping and heluo summaries stay neutral without referencing bazi_overview."""
+    by_name = {spec.name: spec for spec in all_catalog()}
+    for name in ("canping", "heluo"):
+        assert "bazi_overview" not in by_name[name].summary
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_tools"),
+    [
+        ("跳槽", {"qimen", "liuren_chart", "liuyao", "horary_chart"}),
+        (
+            "性格",
+            {
+                "ipip_big_five",
+                "human_design",
+                "vedic_chart",
+                "astrology_chart",
+                "bazi_overview",
+                "ziwei_birth_chart",
+            },
+        ),
+        (
+            "感情",
+            {
+                "relationship_chart",
+                "sukuyo_compatibility",
+                "bazi_compatibility",
+                "liuyao",
+            },
+        ),
+        (
+            "合作",
+            {
+                "human_design",
+                "sukuyo_compatibility",
+                "bazi_compatibility",
+                "relationship_chart",
+                "qimen",
+            },
+        ),
+        ("买房", {"fengshui_assess", "fengshui_annual_stars"}),
+        (
+            "搬家",
+            {"fengshui_assess", "fengshui_annual_stars", "evaluate_election_time"},
+        ),
+        (
+            "今年运势",
+            {
+                "bazi_timing",
+                "ziwei_timing",
+                "western_timing",
+                "vimshottari_dasha",
+                "liuren_yearly_timing",
+                "taiyi",
+                "fengshui_annual_stars",
+            },
+        ),
+        ("career timing", {"western_timing", "ziwei_timing", "bazi_career"}),
+    ],
+)
+def test_natural_query_recall_and_non_big3_representation(
+    query: str, expected_tools: set[str]
+) -> None:
+    """Natural user queries surface relevant non-Big-3 and multi-tradition tools."""
+    payload = discover_specs(all_catalog(), q=query)
+    matched = {row["tool"] for row in payload["tools"]}
+    assert expected_tools <= matched, (query, expected_tools - matched, matched)
+
+
+def test_natural_query_ranking_and_empty_miss() -> None:
+    """Untimed compatibility ranks sukuyo_compatibility #1; nonsense q returns 0 tools."""
+    untimed = discover_specs(all_catalog(), q="未知时辰合盘")
+    tools = untimed["tools"]
+    assert tools and tools[0]["tool"] == "sukuyo_compatibility"
+
+    miss = discover_specs(all_catalog(), q="zxqvbnm_nonexistent")
+    assert miss["matched_count"] == 0
+    assert miss["tools"] == []
+
+
+@pytest.mark.asyncio
+async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_within_budget() -> (
+    None
+):
+    """MCP_INSTRUCTIONS and discover_tools schema expose all facets cleanly with wire_size < 6,500."""
+    for hint in (
+        "12 体系",
+        "6 意图",
+        "8 输入形态",
+        "birth_date_only",
+        "event_clock",
+        "explicit_casting",
+        "pair_birth",
+        "spatial",
+        "questionnaire",
+        "reference_lookup",
+        "tradition_profiles",
+    ):
+        assert hint in MCP_INSTRUCTIONS
+
+    async with Client(cached_mcp_app()) as client:
+        tools = await client.list_tools()
+        wire_size = sum(
+            len(tool.description or "")
+            + len(
+                json.dumps(tool.input_schema, ensure_ascii=False, separators=(",", ":"))
+            )
+            for tool in tools
+        )
+        assert wire_size < 6_500
+
+        discover_tool = next(t for t in tools if t.name == "discover_tools")
+        props = discover_tool.input_schema["properties"]
+        assert props["intent"]["description"] == "|".join(get_args(Intent))
+        assert props["tradition"]["description"] == "|".join(get_args(Tradition))
+        assert props["input_mode"]["description"] == "|".join(get_args(InputMode))
+        assert props["tier"]["description"] == "|".join(get_args(ToolTier))

@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import asyncio
 import json
+from typing import get_args
 
 import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
 import fatebridge
+import fatebridge.mcp_server as mcp_server
 from fatebridge.application.description import describe_brief_spec, describe_spec
+from fatebridge.application.tool_spec import InputMode, ToolTier, Tradition
 from fatebridge.cli import run as cli_run
 from fatebridge.core.time_window import WindowPolicy
 from fatebridge.services.tool_catalog import all_catalog
@@ -263,3 +266,234 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     assert mcp_bad_intent.structured_content["issues"][0]["code"] == "unknown_intent"
     assert mcp_bad_trad.is_error
     assert mcp_bad_trad.structured_content["issues"][0]["code"] == "unknown_tradition"
+
+
+def test_all_91_tools_declare_valid_input_modes_tier_keywords_and_model_consistency() -> (
+    None
+):
+    """Every tool declares non-empty valid input_modes/keywords/tier consistent with request_model."""
+    valid_modes = set(get_args(InputMode))
+    valid_tiers = set(get_args(ToolTier))
+    catalog = all_catalog()
+    assert len(catalog) == 91
+
+    for spec in catalog:
+        assert spec.input_modes, f"{spec.name} missing input_modes"
+        assert set(spec.input_modes) <= valid_modes, (spec.name, spec.input_modes)
+        assert spec.tier in valid_tiers, (spec.name, spec.tier)
+        assert spec.keywords and all(
+            isinstance(kw, str) and kw.strip() for kw in spec.keywords
+        ), (spec.name, spec.keywords)
+
+        model_fields = spec.request_model.model_fields
+        required_fields = {
+            name for name, field in model_fields.items() if field.is_required()
+        }
+
+        if "birth_date_only" in spec.input_modes:
+            assert "birth_hour" not in required_fields, (
+                spec.name,
+                sorted(required_fields),
+            )
+
+        if (
+            "birth_timed" in spec.input_modes
+            and "birth_date_only" not in spec.input_modes
+        ):
+            assert any(
+                field_name in model_fields
+                for field_name in ("birth_hour", "time", "birth_time")
+            ), (spec.name, sorted(model_fields))
+
+        if "pair_birth" in spec.input_modes:
+            assert any(
+                field_name == "partner"
+                or field_name.startswith(("person1_", "person2_", "outer_"))
+                for field_name in model_fields
+            ), (spec.name, sorted(model_fields))
+
+
+def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budget() -> (
+    None
+):
+    """Default discover() includes all 8 input_modes and 12 live tradition_profiles <= 5,632 bytes."""
+    catalog = all_catalog()
+    canonical_modes = get_args(InputMode)
+    canonical_traditions = get_args(Tradition)
+
+    overview = fatebridge.discover()
+    assert _compact_bytes(overview) <= 5_632
+
+    assert set(overview["input_modes"]) == set(canonical_modes)
+    assert all(count > 0 for count in overview["input_modes"].values())
+
+    profiles = overview["tradition_profiles"]
+    assert list(profiles) == list(canonical_traditions)
+    for trad in canonical_traditions:
+        expected_modes = sorted(
+            {
+                mode
+                for spec in catalog
+                if spec.tradition == trad
+                for mode in spec.input_modes
+            }
+        )
+        suffix = f"[{','.join(expected_modes)}]"
+        assert profiles[trad].endswith(suffix), (trad, profiles[trad], suffix)
+
+
+def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> (
+    None
+):
+    """Primary timing discovery includes all timing traditions and brief stays <= 28,000 bytes."""
+    expected_primary_timing = {
+        "bazi_timing",
+        "ziwei_timing",
+        "western_timing",
+        "vimshottari_dasha",
+        "guolao_chart",
+        "human_design",
+        "liuren_yearly_timing",
+        "taiyi",
+        "heluo",
+        "canping",
+        "fengshui_annual_stars",
+        "evaluate_election_time",
+    }
+
+    summary = fatebridge.discover(intent="timing", tier="primary")
+    assert all(row["tier"] == "primary" for row in summary["tools"])
+    assert expected_primary_timing <= {row["tool"] for row in summary["tools"]}
+
+    brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
+    assert _compact_bytes(brief) <= 28_000
+    assert expected_primary_timing <= {row["tool"] for row in brief["tools"]}
+
+
+def test_input_mode_and_tier_discovery_parity_across_all_four_surfaces(
+    rest: TestClient,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Python SDK, CLI, REST, and MCP agree on input_mode/tier filtering and 422 errors."""
+    py_mode = fatebridge.discover(
+        input_mode="birth_date_only", intent="compatibility", detail="brief"
+    )
+    rest_mode = rest.get(
+        "/api/tools",
+        params={
+            "input_mode": "birth_date_only",
+            "intent": "compatibility",
+            "detail": "brief",
+        },
+    )
+    assert rest_mode.status_code == 200
+    capsys.readouterr()
+    assert (
+        cli_run(
+            [
+                "discover",
+                "--input-mode",
+                "birth_date_only",
+                "--intent",
+                "compatibility",
+                "--detail",
+                "brief",
+            ]
+        )
+        == 0
+    )
+    cli_mode = json.loads(capsys.readouterr().out)
+
+    py_tier = fatebridge.discover(tier="primary", detail="summary")
+    rest_tier = rest.get("/api/tools", params={"tier": "primary", "detail": "summary"})
+    assert rest_tier.status_code == 200
+    capsys.readouterr()
+    assert cli_run(["discover", "--tier", "primary", "--detail", "summary"]) == 0
+    cli_tier = json.loads(capsys.readouterr().out)
+
+    async def mcp_checks():
+        async with Client(cached_mcp_app()) as client:
+            m_res = await client.call_tool(
+                "discover_tools",
+                {
+                    "input_mode": "birth_date_only",
+                    "intent": "compatibility",
+                    "detail": "brief",
+                },
+            )
+            t_res = await client.call_tool(
+                "discover_tools", {"tier": "primary", "detail": "summary"}
+            )
+            bad_mode = await client.call_tool(
+                "discover_tools", {"input_mode": "bogus"}, raise_on_error=False
+            )
+            bad_tier = await client.call_tool(
+                "discover_tools", {"tier": "bogus"}, raise_on_error=False
+            )
+            return m_res, t_res, bad_mode, bad_tier
+
+    mcp_mode, mcp_tier, mcp_bad_mode, mcp_bad_tier = asyncio.run(mcp_checks())
+    assert not mcp_mode.is_error and not mcp_tier.is_error
+    assert py_mode == rest_mode.json() == cli_mode == mcp_mode.structured_content
+    assert [row["tool"] for row in py_mode["tools"]] == ["sukuyo_compatibility"]
+
+    assert py_tier == rest_tier.json() == cli_tier == mcp_tier.structured_content
+    assert py_tier["tools"] and all(
+        row["tier"] == "primary" for row in py_tier["tools"]
+    )
+
+    for facet_key, expected_code, mcp_err_res in (
+        ("input_mode", "unknown_input_mode", mcp_bad_mode),
+        ("tier", "unknown_tier", mcp_bad_tier),
+    ):
+        with pytest.raises(ParameterError) as py_err:
+            fatebridge.discover(**{facet_key: "bogus"})
+        assert py_err.value.status_code == 422
+        assert py_err.value.issues[0]["code"] == expected_code
+
+        rest_err = rest.get("/api/tools", params={facet_key: "bogus"})
+        assert rest_err.status_code == 422
+        assert rest_err.json()["issues"][0]["code"] == expected_code
+
+        cli_flag = f"--{facet_key.replace('_', '-')}"
+        capsys.readouterr()
+        assert cli_run(["discover", cli_flag, "bogus"]) == 1
+        cli_err = json.loads(capsys.readouterr().out)
+        assert cli_err["status_code"] == 422
+        assert cli_err["issues"][0]["code"] == expected_code
+
+        assert mcp_err_res.is_error
+        assert mcp_err_res.structured_content["status_code"] == 422
+        assert mcp_err_res.structured_content["issues"][0]["code"] == expected_code
+
+
+def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """FATEBRIDGE_MCP_FAMILIES='fengshui' scopes tradition_profiles and input_modes to fengshui."""
+    monkeypatch.setenv("FATEBRIDGE_MCP_FAMILIES", "fengshui")
+    mcp_server._default_mcp_app.cache_clear()
+    try:
+
+        async def fetch_overview():
+            async with Client(mcp_server._default_mcp_app()) as client:
+                return await client.call_tool("discover_tools", {})
+
+        res = asyncio.run(fetch_overview())
+        assert not res.is_error
+        body = res.structured_content
+        assert body["families"] == {"fengshui": 8}
+        assert body["traditions"] == {"fengshui": 8}
+        assert list(body["tradition_profiles"]) == ["fengshui"]
+        assert body["tradition_profiles"]["fengshui"].endswith(
+            "[birth_date_only,event_clock,reference_lookup,spatial]"
+        )
+        assert set(body["input_modes"]) == {
+            "birth_date_only",
+            "event_clock",
+            "reference_lookup",
+            "spatial",
+        }
+    finally:
+        monkeypatch.delenv("FATEBRIDGE_MCP_FAMILIES", raising=False)
+        mcp_server._default_mcp_app.cache_clear()

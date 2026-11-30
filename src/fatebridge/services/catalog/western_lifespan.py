@@ -13,11 +13,13 @@ from fatebridge.application.bindings import (
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    InputMode,
     Intent,
     OmitView,
     ServiceResult,
     SummaryBuilder,
     ToolSpec,
+    ToolTier,
     has_time_window,
 )
 
@@ -411,6 +413,9 @@ def _western_lifespan_spec(
     summary: str | None = None,
     rest_path: str | None = None,
     intent: tuple[Intent, ...] = ("timing",),
+    input_modes: tuple[InputMode, ...] = ("birth_timed",),
+    tier: ToolTier = "specialized",
+    keywords: tuple[str, ...] = (),
     omit_views: dict[str, OmitView] | None = None,
     summary_builder: SummaryBuilder | None = None,
 ) -> ToolSpec:
@@ -425,6 +430,9 @@ def _western_lifespan_spec(
         family="western_lifespan",
         tradition="western",
         intent=intent,
+        input_modes=input_modes,
+        tier=tier,
+        keywords=keywords,
         cpu_bound=True,
         rest_path=rest_path or "/api/astrology/timing/" + name.replace("_", "-"),
         omit_views=omit_views if omit_views is not None else _natal_omit_views(),
@@ -442,6 +450,15 @@ SPECS: list[ToolSpec] = [
         "调波盘",
         rest_path="/api/astrology/harmonic-chart",
         intent=("natal",),
+        keywords=(
+            "调波盘",
+            "谐波盘",
+            "同频合相",
+            "星盘",
+            "西占",
+            "harmonic chart",
+            "natal",
+        ),
         summary_builder=_build_harmonic_summary,
     ),
     _western_lifespan_spec(
@@ -449,6 +466,16 @@ SPECS: list[ToolSpec] = [
         calculate_planetary_ages,
         "AstroPlanetaryAgesRequest",
         "行星年龄",
+        keywords=(
+            "行星年龄",
+            "托勒密七年龄段",
+            "生命周期",
+            "推运",
+            "西占",
+            "planetary ages",
+            "lifespan",
+            "timing",
+        ),
         summary_builder=_build_planetary_ages_summary,
     ),
     _western_lifespan_spec(
@@ -456,6 +483,17 @@ SPECS: list[ToolSpec] = [
         calculate_triplicity_rulers,
         "AstroTriplicityRulersRequest",
         "三分主星推运",
+        keywords=(
+            "三分主星推运",
+            "三分主星",
+            "生命周期",
+            "古典占星",
+            "推运",
+            "西占",
+            "triplicity rulers",
+            "lifespan",
+            "timing",
+        ),
         summary_builder=_build_triplicity_summary,
     ),
     _western_lifespan_spec(
@@ -464,6 +502,17 @@ SPECS: list[ToolSpec] = [
         "AstroLunationPhaseRequest",
         "月相推运",
         summary="月相推运：按出生后实际日月八相交点推演象征年龄阶段。",
+        keywords=(
+            "月相推运",
+            "次限月相",
+            "日月八相",
+            "生命周期",
+            "推运",
+            "西占",
+            "lunar phase progressions",
+            "lunation",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "phase_ingresses": OmitView(
@@ -484,6 +533,18 @@ SPECS: list[ToolSpec] = [
         calculate_distributions,
         "AstroDistributionsRequest",
         "界推运",
+        keywords=(
+            "界推运",
+            "埃及界",
+            "上升界限",
+            "生命周期",
+            "古典占星",
+            "推运",
+            "西占",
+            "bounds directions",
+            "distributions",
+            "timing",
+        ),
         summary_builder=_build_bounds_summary,
     ),
     _western_lifespan_spec(
@@ -492,6 +553,17 @@ SPECS: list[ToolSpec] = [
         "AstroBalbillusRequest",
         "Balbillus 129年系统",
         required_output_fields=("balbillus",),
+        keywords=(
+            "Balbillus",
+            "129年系统",
+            "主限",
+            "生命周期",
+            "希腊占星",
+            "推运",
+            "西占",
+            "balbillus periods",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "subperiods": OmitView(
@@ -512,6 +584,15 @@ SPECS: list[ToolSpec] = [
         calculate_keypoints,
         "AstroKeypointsRequest",
         "数字相位推运",
+        keywords=(
+            "数字相位推运",
+            "行星年数",
+            "生命周期",
+            "推运",
+            "西占",
+            "numeric aspect periods",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "activations": OmitView(
@@ -528,6 +609,17 @@ SPECS: list[ToolSpec] = [
         calculate_yearsystem129,
         "AstroYearSystem129Request",
         "129年系统",
+        keywords=(
+            "129年系统",
+            "行星小年",
+            "生命周期",
+            "希腊占星",
+            "推运",
+            "西占",
+            "planetary periods 129",
+            "year system",
+            "timing",
+        ),
         summary_builder=_build_yearsystem129_summary,
     ),
     _western_lifespan_spec(
@@ -536,6 +628,16 @@ SPECS: list[ToolSpec] = [
         "AstroPlanetaryArcRequest",
         "行星弧方向",
         required_output_fields=("planetary_arc",),
+        keywords=(
+            "行星弧方向",
+            "行星弧",
+            "次限弧",
+            "生命周期",
+            "推运",
+            "西占",
+            "planetary arc",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "positions": OmitView(
@@ -556,6 +658,16 @@ SPECS: list[ToolSpec] = [
         calculate_persian_directed,
         "AstroPersianDirectedRequest",
         "波斯向运",
+        keywords=(
+            "波斯向运",
+            "七政向运",
+            "生命周期",
+            "古典占星",
+            "推运",
+            "西占",
+            "persian directions",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "hits": OmitView(
@@ -572,6 +684,17 @@ SPECS: list[ToolSpec] = [
         calculate_age_point,
         "AstroAgePointRequest",
         "年龄推进点",
+        keywords=(
+            "年龄推进点",
+            "Huber年龄点",
+            "科赫宫",
+            "生命周期",
+            "推运",
+            "西占",
+            "age point",
+            "huber",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "points": OmitView(
@@ -588,6 +711,15 @@ SPECS: list[ToolSpec] = [
         calculate_vedicprog,
         "AstroVedicProgRequest",
         "恒星推运",
+        keywords=(
+            "恒星推运",
+            "恒星黄道二次推运",
+            "生命周期",
+            "推运",
+            "西占",
+            "sidereal progressions",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "positions": OmitView(
@@ -608,6 +740,18 @@ SPECS: list[ToolSpec] = [
         calculate_jaynesprog,
         "AstroJaynesProgRequest",
         "赤纬推运",
+        keywords=(
+            "赤纬推运",
+            "平行",
+            "反平行",
+            "二次推运",
+            "生命周期",
+            "推运",
+            "西占",
+            "declination progressions",
+            "parallel",
+            "timing",
+        ),
         omit_views=_natal_omit_views(
             {
                 "parallels": OmitView(

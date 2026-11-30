@@ -8,10 +8,12 @@ from typing import TYPE_CHECKING
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
+    InputMode,
     OmitView,
     ServiceResult,
     SummaryBuilder,
     ToolSpec,
+    ToolTier,
     has_time_window,
 )
 
@@ -412,6 +414,9 @@ def _western_module_spec(
     label: str,
     *,
     request_model_name: str = "WesternTimingBaseRequest",
+    input_modes: tuple[InputMode, ...] = ("birth_timed",),
+    tier: ToolTier = "specialized",
+    keywords: tuple[str, ...] = (),
     omit_views: dict[str, OmitView] | None = None,
     summary_builder: SummaryBuilder | None = None,
 ) -> ToolSpec:
@@ -425,6 +430,9 @@ def _western_module_spec(
         family="western_timing",
         tradition="western",
         intent=("timing",),
+        input_modes=input_modes,
+        tier=tier,
+        keywords=keywords,
         cpu_bound=True,
         rest_path="/api/astrology/timing/" + name.replace("_", "-"),
         omit_views=omit_views or {},
@@ -444,6 +452,32 @@ SPECS: list[ToolSpec] = [
         family="western_timing",
         tradition="western",
         intent=("timing",),
+        input_modes=("birth_timed",),
+        tier="primary",
+        keywords=(
+            "西占推运",
+            "西占时运",
+            "推运",
+            "运势",
+            "今年运势",
+            "阶段",
+            "转折",
+            "流年",
+            "行运",
+            "法达",
+            "返照",
+            "太阳返照",
+            "月亮返照",
+            "太阳弧",
+            "小限",
+            "主限",
+            "黄道释放",
+            "事业",
+            "感情",
+            "western timing",
+            "timing",
+            "career",
+        ),
         cpu_bound=True,
         rest_path="/api/astrology/timing",
         omit_views={
@@ -513,6 +547,17 @@ SPECS: list[ToolSpec] = [
         "solar_return",
         "西占太阳返照",
         request_model_name="WesternReturnTimingRequest",
+        keywords=(
+            "太阳返照",
+            "年返照",
+            "西占",
+            "推运",
+            "流年",
+            "运势",
+            "今年运势",
+            "solar return",
+            "timing",
+        ),
         omit_views={
             "natal_reference": _NATAL_REFERENCE_VIEW,
             "calculation_basis": OmitView(
@@ -526,6 +571,16 @@ SPECS: list[ToolSpec] = [
         "lunar_return",
         "西占月亮返照",
         request_model_name="WesternReturnTimingRequest",
+        keywords=(
+            "月亮返照",
+            "月返",
+            "西占",
+            "推运",
+            "月运",
+            "月度周期",
+            "lunar return",
+            "timing",
+        ),
         omit_views={
             "natal_reference": _NATAL_REFERENCE_VIEW,
             "calculation_basis": OmitView(
@@ -539,6 +594,17 @@ SPECS: list[ToolSpec] = [
         "transit_chart",
         "西占行运盘",
         request_model_name="WesternTransitRequest",
+        keywords=(
+            "行运",
+            "行运盘",
+            "流年",
+            "区间扫描",
+            "精确相位",
+            "西占",
+            "推运",
+            "transit",
+            "timing",
+        ),
         omit_views={
             "transit_reference": OmitView(
                 paths=("transit_chart.transit_reference",),
@@ -559,6 +625,14 @@ SPECS: list[ToolSpec] = [
         "solar_arc",
         "西占太阳弧",
         request_model_name="WesternAspectTimingRequest",
+        keywords=(
+            "太阳弧",
+            "太阳弧推进",
+            "西占",
+            "推运",
+            "solar arc",
+            "timing",
+        ),
         omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_solar_arc_summary,
     ),
@@ -566,12 +640,32 @@ SPECS: list[ToolSpec] = [
         "chart_for_year",
         "西占指定年盘",
         request_model_name="WesternAspectTimingRequest",
+        keywords=(
+            "指定年盘",
+            "年盘",
+            "西占",
+            "推运",
+            "流年",
+            "chart for year",
+            "timing",
+        ),
         omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_chart_for_year_summary,
     ),
     _western_module_spec(
         "profection",
         "西占年小限",
+        keywords=(
+            "小限",
+            "年小限",
+            "年主星",
+            "希腊占星",
+            "西占",
+            "推运",
+            "profection",
+            "annual profection",
+            "timing",
+        ),
         omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
         summary_builder=_build_profection_summary,
     ),
@@ -579,6 +673,16 @@ SPECS: list[ToolSpec] = [
         "primary_directions",
         "西占主限",
         request_model_name="WesternPrimaryDirectionsRequest",
+        keywords=(
+            "主限",
+            "主限法",
+            "赤道主限",
+            "古典占星",
+            "西占",
+            "推运",
+            "primary directions",
+            "timing",
+        ),
         omit_views={
             "timeline": OmitView(
                 paths=("primary_directions.timeline",),
@@ -617,6 +721,16 @@ SPECS: list[ToolSpec] = [
         "primary_directions_chart",
         "西占主限法盘",
         request_model_name="WesternPrimaryDirectionsChartRequest",
+        keywords=(
+            "主限法盘",
+            "主限",
+            "界主星",
+            "希腊签",
+            "西占",
+            "推运",
+            "primary directions chart",
+            "timing",
+        ),
         omit_views={
             "bounds_overlay": OmitView(
                 paths=(
@@ -645,6 +759,19 @@ SPECS: list[ToolSpec] = [
         "zodiacal_releasing",
         "西占黄道释放",
         request_model_name="WesternZodiacalReleasingRequest",
+        keywords=(
+            "黄道释放",
+            "福点",
+            "精神点",
+            "爱神点",
+            "希腊占星",
+            "西占",
+            "推运",
+            "阶段",
+            "转折",
+            "zodiacal releasing",
+            "timing",
+        ),
         omit_views={
             "level_1_timeline": OmitView(
                 paths=("zodiacal_releasing.*.level_1_timeline",),
@@ -681,6 +808,18 @@ SPECS: list[ToolSpec] = [
         "firdaria",
         "西占法达星限",
         request_model_name="WesternFirdariaRequest",
+        keywords=(
+            "法达",
+            "法达星限",
+            "大运",
+            "小运",
+            "古典占星",
+            "西占",
+            "推运",
+            "阶段",
+            "firdaria",
+            "timing",
+        ),
         omit_views={
             "timeline": OmitView(
                 paths=("firdaria.timeline",),
@@ -694,6 +833,15 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "decennials",
         "西占十年星限",
+        keywords=(
+            "十年星限",
+            "希腊占星",
+            "西占",
+            "推运",
+            "分期",
+            "decennials",
+            "timing",
+        ),
         omit_views={
             "timeline": OmitView(
                 paths=("decennials.timeline",),

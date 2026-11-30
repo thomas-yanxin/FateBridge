@@ -578,7 +578,6 @@ def native_planetary_events(
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
     question_tt = getattr(subject, "julian_day_tt", None)
-    failed_sample: dict[str, Any] = {}
     question_states: dict[str, SampledPlanetMotion] = {}
     sidereal = getattr(subject, "zodiac_type", None) == "Sidereal"
     use_fast = (
@@ -630,17 +629,12 @@ def native_planetary_events(
             sample_cache[key] = res
             return res
         assert_physical_configuration(selected)
-        try:
-            result = _swisseph_planet_state(
-                planet,
-                julian_day_tt=at,
-                source_trace=trace,
-                include_declination=(at == question_tt),
-            )
-        except EphemerisSourceError as error:
-            if error.reason == "position_motion_not_converged":
-                failed_sample.update(planet=planet, julian_day_tt=at)
-            raise
+        result = _swisseph_planet_state(
+            planet,
+            julian_day_tt=at,
+            source_trace=trace,
+            include_declination=(at == question_tt),
+        )
         if result is None:
             raise ValueError("Physical planetary-event ephemeris unavailable")
         state, model = result
@@ -689,17 +683,12 @@ def native_planetary_events(
             lon_cache[key] = cached
             return cached
         assert_physical_configuration(selected)
-        try:
-            result = _swisseph_planet_state(
-                planet,
-                julian_day_tt=at,
-                source_trace=trace,
-                include_declination=False,
-            )
-        except EphemerisSourceError as error:
-            if error.reason == "position_motion_not_converged":
-                failed_sample.update(planet=planet, julian_day_tt=at)
-            raise
+        result = _swisseph_planet_state(
+            planet,
+            julian_day_tt=at,
+            source_trace=trace,
+            include_declination=False,
+        )
         if result is None:
             raise ValueError("Physical planetary-event ephemeris unavailable")
         state, model = result
@@ -745,9 +734,7 @@ def native_planetary_events(
                 step_days=step_days,
                 moon_contacts_only=moon_contacts_only,
             )
-        result.update(
-            unavailable_reason=None, unavailable_code=None, failed_sample=None
-        )
+        result.update(unavailable_reason=None, unavailable_code=None)
         result["physical_ephemeris_source"] = trace.finish()
         result["ephemeris_reference_points"] = {
             "system_barycenters": sorted(
@@ -782,20 +769,8 @@ def native_planetary_events(
             except (ValueError, OverflowError):
                 event["datetime_utc"] = None
         return result
-    except EphemerisSourceError as error:
-        if error.reason != "position_motion_not_converged":
-            raise
-        return {
-            "status": "unavailable",
-            "method_id": "native_tt_seven_planet_event_history_v1",
-            "constant_velocity_projection": False,
-            "events": [],
-            "question_states": question_states,
-            "physical_ephemeris_source": trace.finish(),
-            "unavailable_reason": str(error),
-            "unavailable_code": error.reason,
-            "failed_sample": failed_sample,
-        }
+    except EphemerisSourceError:
+        raise
     except (ValueError, ImportError, AttributeError, RuntimeError) as error:
         return {
             "status": "unavailable",

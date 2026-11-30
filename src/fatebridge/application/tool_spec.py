@@ -59,6 +59,19 @@ Intent = Literal[
     "reference",
 ]
 
+InputMode = Literal[
+    "birth_timed",
+    "birth_date_only",
+    "pair_birth",
+    "event_clock",
+    "explicit_casting",
+    "spatial",
+    "questionnaire",
+    "reference_lookup",
+]
+
+ToolTier = Literal["primary", "specialized"]
+
 
 class EvidenceView(TypedDict):
     fields: list[str]
@@ -213,6 +226,9 @@ class ToolSpec:
     family: str
     tradition: Tradition | None = None
     intent: tuple[Intent, ...] = ()
+    input_modes: tuple[InputMode, ...] = ()
+    tier: ToolTier = "primary"
+    keywords: tuple[str, ...] = ()
     request_model: type[BaseModel] = _UNSET_REQUEST_MODEL
     request_model_loader: Callable[[], type[BaseModel]] | None = field(
         default=None, repr=False, compare=False

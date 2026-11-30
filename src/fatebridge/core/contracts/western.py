@@ -502,11 +502,6 @@ class PlanetaryEventState(PartialOutput):
     speed_display_offset_correction: float | None = None
 
 
-class PlanetaryEventFailedSample(PartialOutput):
-    planet: str | None = None
-    julian_day_tt: float | None = None
-
-
 class PlanetaryEvent(PartialOutput):
     kind: str | None = None
     bodies: list[str] | None = None
@@ -549,7 +544,6 @@ class PlanetaryEventHistory(PartialOutput):
     longitude_frame: str | None = None
     unavailable_reason: str | None = None
     unavailable_code: str | None = None
-    failed_sample: PlanetaryEventFailedSample | None = None
 
 
 class EventReception(PartialOutput):

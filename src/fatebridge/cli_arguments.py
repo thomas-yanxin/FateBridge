@@ -395,7 +395,18 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
         help="按体系筛选（bazi/ziwei/western/vedic/guolao/sanshi/yijing/human_design/fengshui/sukuyo/psychometrics/reference，可逗号分隔）",
     )
     parser.add_argument(
-        "--query", "--q", dest="q", help="按工具名、体系、意图、视图与描述搜索"
+        "--input-mode",
+        help="按输入形态筛选（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup，可逗号分隔）",
+    )
+    parser.add_argument(
+        "--tier",
+        help="按工具层级筛选（primary|specialized，可逗号分隔）",
+    )
+    parser.add_argument(
+        "--query",
+        "--q",
+        dest="q",
+        help="按工具名、关键词、体系、意图、输入形态、视图与描述多词搜索",
     )
     parser.add_argument("--tool", help="精确选择一个工具")
     parser.add_argument("--surface", choices=("rest", "mcp", "cli"))
