@@ -6,7 +6,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 
 ## 8 个工具速查
 
-| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 核心输出层（`layers.*`） | 适用场景 |
+| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 核心输出层（`layers.*`） | 计算内容 |
 | --- | --- | --- | --- | --- |
 | `fengshui_directions` | `/api/fengshui/directions` | `bearing_degrees`、`north_reference`、可选 `geomagnetic_reference` | `directions` | 八方与 24 山角区索引、兼向/空亡识别、WMM2025/IGRF-14 磁偏角换算候选 |
 | `fengshui_minggua` | `/api/fengshui/minggua` | `birth_date` / `birth_at` / `birth_year`、`gender`、`year_boundary` | `minggua` | 单人 1864 锚点命卦、东西四命及个人八方游年关系 |
@@ -15,7 +15,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | `fengshui_annual_stars` | `/api/fengshui/annual-stars` | `effective_year` 或 `query_at`、`timezone_name` | `annual_stars` | 立春换年九宫紫白飞星、二十年元运及太岁/岁破/三煞/五黄/二黑 |
 | `fengshui_monthly_stars` | `/api/fengshui/monthly-stars` | `query_at` 或成对 `effective_solar_year` + `solar_month_number`、`include_daily_hourly` | `monthly_stars` | 十二节换月中性月紫白；传入 `query_at` 时默认同步计算日紫白与时紫白 |
 | `fengshui_xuankong_house_chart` | `/api/fengshui/xuankong-house-chart` | `house`（`facing_degrees` 默认 `magnetic`）、`period`、可选 `current_period_number`、`city_gate`、`interpretation` | `xuankong_natal` | 中州派历史定运、下卦/13 山替星宅盘、古典格局、城门与条件式解读 |
-| `fengshui_assess` | `/api/fengshui/assess` | `methods`（或由请求字段推断，含顶层 `built_year`/`period_number`、`query_at`）、各层参数及可选 `analyze_layout`（有 `placements` 时默认 `true`） | 所选各层 + `palace_overlay` + `layout_analysis` | 多层合参主入口，支持四层紫白与宅盘叠宫及门床桌灶跨层布局评估 |
+| `fengshui_assess` | `/api/fengshui/assess` | `methods`（或由请求字段推断，含顶层 `built_year`/`period_number`、`query_at`）、各层参数及可选 `analyze_layout`（有 `placements` 时默认 `true`） | 所选各层 + `palace_overlay` + `layout_analysis` | 多层合参，支持四层紫白与宅盘叠宫及门床桌灶跨层布局评估 |
 
 ## 统一响应结构
 

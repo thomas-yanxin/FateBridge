@@ -473,7 +473,7 @@ SPECS: list[ToolSpec] = [
             "interpretation",
             "summary",
         ),
-        summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码；公历换算用 meihua_time_cast。",
+        summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码。",
         operation_label_zh="梅花显式起卦",
         family="divination",
         tradition="yijing",

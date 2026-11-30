@@ -71,8 +71,8 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` |
 | `family` | string | `null` | 逗号分隔目录族名（12 个 family 之一） |
 | `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
-| `tier` | string | `null` | 逗号分隔工具层级：`primary`（主入口）、`specialized`（专项/细分） |
-| `q` | string | `null` | 多词排序检索（空格/标点分词，优先全词命中与 `primary` 层级） |
+| `tier` | string | `null` | 逗号分隔工具层级：`primary`（综合/核心）、`specialized`（专项/细分） |
+| `q` | string | `null` | 多词排序检索（空格/标点分词，按权重与全词命中排序） |
 | `tool` | string | `null` | 单个规范工具名；`detail=summary` 无其他过滤时直接解包返回单工具契约 |
 | `tools` | string | `null` | 逗号分隔工具名列表，共享入参属性提升至顶层 `shared_input_properties` |
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
@@ -280,7 +280,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `/api/fengshui/annual-stars` | `fengshui_annual_stars` | 立春换年九宫年星、元运与岁煞 |
 | `/api/fengshui/monthly-stars` | `fengshui_monthly_stars` | 十二节换月紫白及日/时紫白 |
 | `/api/fengshui/xuankong-house-chart` | `fengshui_xuankong_house_chart` | 中州派玄空运山向宅盘、替星、城门与条件解读 |
-| `/api/fengshui/assess` | `fengshui_assess` | 多层合参主入口（四层叠盘与跨层布局分析） |
+| `/api/fengshui/assess` | `fengshui_assess` | 多层合参（四层叠盘与跨层布局分析） |
 
 三端可复制请求与状态字段语义见[家居风水参考](fengshui.md)。
 

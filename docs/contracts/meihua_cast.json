@@ -8,7 +8,7 @@
     "first_response": "默认返回核心卦象与当前选定分支（一般卦务、interpretation_topic=weather 或人事题篇）取证字段；需要《周易》经文或动爻解读时将 evidence_views（classical、line_oracles）传入 include。按实际选定的分支取证，问题文字不切换分支。需要完整JSON时使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views）。",
     "household_chapters": "显式household为家宅章、dwelling为屋舍章，均读核心分支输出与interpretation.topic_reading。以本候选原体为主、初用为家宅或屋舍；不是风水空间评估、房屋检查或选房迁居许可。",
     "internal_control": "读取 meihua.stage_relations 与 interpretation.traditional_stage_readings（后者经 line_oracles 视图展开，多取爻候选另见 interpretation.casting_readings）：原体加初用、体互、用互、变用共五个分析角色，分别给出本卦与互变各卦对原体的五行生克关系与 fact_path，不递归抵消、计票、加权或合成成败。",
-    "method": "casting.method为必填判别字段；所需字段只属于该方法，不混入别法参数。时间法另用meihua_time_cast。",
+    "method": "casting.method为必填判别字段；所需字段只属于该方法，不混入别法参数；本工具不执行公历钟时换算农历起卦。",
     "motion_context": "observer_activity只接已确认占者当时seated坐/walking行/standing立，未知不补；external_observations逐条motion可为moving/stationary，未知省略，不从水土类别、label、问句、车辆运动或内卦角色推断。读interpretation.motion_context。内卦体互静、用变动是符号角色；与外物运动、占者活动分列，各候选保留自身原体及外应资格路径。",
     "observed_categories": "observed_categories为独立文明书局所选端法入口，只接已确认subject_category老人elder_person/少年young_person/牛cow/鸡chicken/槁木dry_wood及非空subject_description，single_subject_confirmed必须明确true；群物、未知类别、只知普通树木或未确认枯木不补成单一物象。",
     "omen_reversal": "Explicitly reported external_observations manifestation gold_silver_treasure/weapon uses NLC1925內外論 original-body symbol qualifications.",

@@ -31,7 +31,7 @@ _TIER_HINT = "|".join(get_args(ToolTier))
 
 MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 12 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
-    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）、tier='primary' 或多词 q 筛选。"
+    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）、tier（primary/specialized）或多词 q 筛选。"
     "已知契约直接 run_calculation；未知参数用 discover_tools(detail='brief') 看全量可选开关、窗口上限、output_shape 与视图，仅需 JSON Schema 时用 detail='full'。"
     '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 return_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回核心字段，省略视图见 run_metadata.omitted_views（局部见 omitted_fields）；用 include 追加视图/路径/'*'，或用 fields 仅取点号路径（互斥）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"

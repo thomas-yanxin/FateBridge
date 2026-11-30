@@ -16,7 +16,7 @@
 
 工具契约由中央目录动态生成。已知工具定义时直接调用；存在不确定项时按两级发现渐进检索：
 
-| 当前状态 | 推荐动作 |
+| 当前状态 | 对应操作 |
 | --- | --- |
 | 已知工具名与输入参数 | 直接调用计算入口；同一结果的后续解读无需重算或重新发现 |
 | 尚未确定具体工具 | 无参数取二维 `by_intent` 与 `tradition_profiles` 索引，或按 `input_mode` / `intent` / `tradition` / `tier` / `q` 检索 |
@@ -30,23 +30,23 @@
   - `intent`：`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference`
   - `tradition`：`bazi`/`ziwei`/`western`/`vedic`/`guolao`/`sanshi`/`yijing`/`human_design`/`fengshui`/`sukuyo`/`psychometrics`/`reference`
   - `input_mode`：`birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需个人生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表）
-  - `tier`：`primary`（各传统主入口）或 `specialized`（专项/细分/衍生入口）
+  - `tier`：`primary`（综合/核心）或 `specialized`（专项/细分）
   - 以上分面均支持逗号分隔多值；无效枚举统一返回校验错误（如 `unknown_tool`、`unknown_input_mode`、`unknown_tier`）并在 `issues[].constraints` 给出合法候选。
-  - `q`：支持空格、逗号与常见标点分词的多词排序检索，按名称/中文标签/关键词/摘要/视图权重与全词覆盖度排序，`primary` 层级优先。
+  - `q`：支持空格、逗号与常见标点分词的多词排序检索，按名称/中文标签/关键词/摘要/视图权重与全词覆盖度排序。
 
 ```bash
 # REST 能力发现
 curl 'http://localhost:8010/api/tools'
-curl 'http://localhost:8010/api/tools?input_mode=event_clock&tier=primary'
+curl 'http://localhost:8010/api/tools?input_mode=event_clock'
 curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,vedic'
-curl 'http://localhost:8010/api/tools?q=%E5%A4%A7%E8%BF%90+%E5%88%86%E6%9C%9F&tier=primary'
+curl 'http://localhost:8010/api/tools?q=%E5%A4%A7%E8%BF%90+%E5%88%86%E6%9C%9F'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart'
 curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou&detail=brief'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
 
 # CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；同样支持 python -m fatebridge ...）
 fatebridge list
-fatebridge discover --input-mode birth_date_only --tier primary
+fatebridge discover --input-mode birth_date_only
 fatebridge discover --intent compatibility
 fatebridge discover --tradition bazi --detail brief
 fatebridge discover --q "奇门 方位"
@@ -176,7 +176,7 @@ fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
 ```python
 import fatebridge
 
-overview = fatebridge.discover(input_mode="event_clock", tier="primary")
+overview = fatebridge.discover(input_mode="event_clock")
 info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"], surface="cli")
 chart = fatebridge.run("firdaria", {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "birth_hour": 10, "birth_timezone": "Asia/Shanghai", "birth_longitude": 116.4, "birth_latitude": 39.9, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 1})
 bundle = fatebridge.batch(
@@ -257,7 +257,7 @@ MCP 失败返回原生 `isError=true`（使用 FastMCP Python Client 读取 `str
 
 ## 家居风水接入
 
-8 个 `fengshui_*` 工具共用统一响应结构，CLI 对嵌套请求优先使用 `--request-file`。主入口 `fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘；同时计算住宅或年/月/日/时紫白时返回九宫 `palace_overlay`，传入 `placements`（或 `analyze_layout=true`）时生成 `layout_analysis`；`coverage` 明确声明已算层与缺失项（`partial` 仅限制对应层，不会合并成单一吉凶分数）。完整工具速查、坐标系与请求示例见[家居风水参考](fengshui.md)。
+8 个 `fengshui_*` 工具共用统一响应结构，CLI 对嵌套请求优先使用 `--request-file`。多层合参工具 `fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘；同时计算住宅或年/月/日/时紫白时返回九宫 `palace_overlay`，传入 `placements`（或 `analyze_layout=true`）时生成 `layout_analysis`；`coverage` 明确声明已算层与缺失项（`partial` 仅限制对应层，不会合并成单一吉凶分数）。完整工具速查、坐标系与请求示例见[家居风水参考](fengshui.md)。
 
 ## 相关文档
 

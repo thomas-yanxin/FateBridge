@@ -76,7 +76,7 @@ fatebridge bazi_birth_chart \
 成功时退出码为 `0`，返回日主 `庚 / 金 / 阳` 与 `run_metadata`（CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。默认返回核心层并在 `run_metadata.omitted_views` 列出被省略的次级视图（未归组或局部省略路径记入 `omitted_fields`）；需要无损完整输出时传 `--include "*"`（或按需传入视图名/点号路径）。默认 `discover` 返回二维 `by_intent` 索引、`input_modes` 计数与 `tradition_profiles`（各传统纯计算职责与输入形态摘要），支持按 `--intent`、`--tradition`、`--input-mode`（`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`）、`--tier`（`primary`/`specialized`）、多词排序 `--q` 或 `detail=brief`（含全部工具自有参数、`window` 上限、完整视图与结构化 `output_shape`）发现能力：
 
 ```bash
-fatebridge discover --input-mode event_clock --tier primary
+fatebridge discover --input-mode event_clock
 fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```

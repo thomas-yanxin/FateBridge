@@ -215,7 +215,6 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
         key=lambda item: (
             -item[1],
             -item[2],
-            0 if item[0].tier == "primary" else 1,
             item[0].tradition or "",
             item[0].name,
         )
@@ -236,12 +235,8 @@ def _build_tradition_profiles(pool: list[ToolSpec]) -> dict[str, str]:
     for spec in pool:
         if spec.tradition:
             tradition_modes[spec.tradition].update(spec.input_modes)
-    ordered = [trad for trad in _CANONICAL_TRADITIONS if trad in tradition_modes]
-    ordered.extend(
-        sorted(trad for trad in tradition_modes if trad not in _VALID_TRADITIONS)
-    )
     profiles: dict[str, str] = {}
-    for trad in ordered:
+    for trad in sorted(tradition_modes):
         desc = _TRADITION_COMPUTES.get(trad, trad)
         modes = sorted(tradition_modes[trad])
         profiles[trad] = f"{desc} [{','.join(modes)}]" if modes else desc
@@ -249,7 +244,7 @@ def _build_tradition_profiles(pool: list[ToolSpec]) -> dict[str, str]:
 
 
 def _build_by_intent_index(specs: list[ToolSpec]) -> dict[str, dict[str, list[str]]]:
-    """Group tools into a 2D routing index: intent -> tradition -> [tool_names]."""
+    """Group tools into a 2D index: intent -> tradition -> [tool_names]."""
     grouped: dict[str, dict[str, list[str]]] = {}
     for spec in specs:
         trad = spec.tradition or "other"

@@ -24,8 +24,8 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，目标是在�
 ## 调用与交付
 
 - FateBridge 覆盖 12 套传统（`tradition`）、6 类意图（`intent`）与 8 种输入形态（`input_mode`），只计算确定性结构化事实；工具选型由调用方 Agent 自主决定，需要查目录时通过 `discover` 检索。
-- 未知出生时刻不能猜，也不套默认值或示例；明确不知出生时辰时，对支持三柱模式的工具（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）显式传入 `birth_time_unknown=true`（不传 `birth_hour`），其余无法缺省时辰的排盘不强行补齐。
-- MCP 已连接且定义清楚时直接调用。只在工具或参数不清楚时按名称取得定义（`discover_tools(tool=...)` 或批量 `discover_tools(tools=[...], detail="brief")`，仅在需要完整输出 Schema 时传 `detail="full"` 与 `include_output_schema=True`）；`discover` 默认返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力与实际支持的 `input_modes` 摘要），支持 `intent`/`tradition`/`family`/`input_mode`（`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup`）/`tier`（`primary` 主入口 / `specialized` 专题细分）/`q`（支持多词分词与按权重、全词命中及 `primary` 优先排序）筛选；带过滤的 `detail="brief"` 返回全部工具自有可选参数（无 `(+N)` 折叠）、`input_profiles`、`window` 窗口上限、完整 `omit_views`/`evidence_views` 导航与结构化 `output_shape`；多工具 `detail="full"` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。本地无连接时可用 CLI（`fatebridge discover --intent ... --input-mode ... --tier primary` 或 `fatebridge discover <tool...> --detail brief`，默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。多工具或多主体共享出生/问事上下文资料时优先用 `run_batch`（REST `POST /api/batch`，CLI `fatebridge batch --request-file ...`）通过 `subjects` 与 `context`（问事时刻与地点自动透传至 `return_*`，除非 `call.arguments` 显式覆盖）一次串联执行，重复子树自动提升至顶层 `shared`（`{"$ref": "#/shared/<key>"}`）。工具发现不是每轮必经步骤。
+- 未知出生时刻不能猜，也不套默认值或示例；支持仅按出生日期计算的工具可通过 `discover` 按 `input_mode=birth_date_only` 检索，其中支持三柱模式的工具（如 `bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）在明确不知出生时辰时显式传入 `birth_time_unknown=true`（不传 `birth_hour`），无法缺省时辰的排盘不强行补齐。
+- MCP 已连接且定义清楚时直接调用。只在工具或参数不清楚时按名称取得定义（`discover_tools(tool=...)` 或批量 `discover_tools(tools=[...], detail="brief")`，仅在需要完整输出 Schema 时传 `detail="full"` 与 `include_output_schema=True`）；`discover` 默认返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力与实际支持的 `input_modes` 摘要），支持 `intent`/`tradition`/`family`/`input_mode`（`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup`）/`tier`（`primary` 综合/核心 / `specialized` 专项/细分）/`q`（支持多词分词与按权重及全词命中排序）筛选；带过滤的 `detail="brief"` 返回全部工具自有可选参数（无 `(+N)` 折叠）、`input_profiles`、`window` 窗口上限、完整 `omit_views`/`evidence_views` 导航与结构化 `output_shape`；多工具 `detail="full"` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。本地无连接时可用 CLI（`fatebridge discover --intent ... --input-mode ...` 或 `fatebridge discover <tool...> --detail brief`，默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。多工具或多主体共享出生/问事上下文资料时优先用 `run_batch`（REST `POST /api/batch`，CLI `fatebridge batch --request-file ...`）通过 `subjects` 与 `context`（问事时刻与地点自动透传至 `return_*`，除非 `call.arguments` 显式覆盖）一次串联执行，重复子树自动提升至顶层 `shared`（`{"$ref": "#/shared/<key>"}`）。工具发现不是每轮必经步骤。
 - `batch` 最小可运行 JSON 示例（所有字段键名与过滤枚举均为英文 `snake_case`，每条调用的业务参数须放入 `arguments`，时运/行运工具支持 `window_start`/`window_end` 区间扫描）：
 
 ```json
@@ -51,7 +51,7 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，目标是在�
   ]
 }
 ```
-- 离线核对常用合同见[按需合同索引](docs/contracts/README.md)，只读所选工具文件。以当前连接的实际 Schema 和公开范围为准，不因文件存在而调用隐藏工具。
+- 离线核对部分工具的合同快照见[按需合同索引](docs/contracts/README.md)，只读所选工具文件。以当前连接的实际 Schema 和公开范围为准，不因文件存在而调用隐藏工具。
 - 默认交付返回核心层（`run_calculation`、`run_batch`、REST、CLI 与 Python API 一致），省略 `default_omit` / `omit_views` 声明的可选重型次级块，并将被省略的视图名记录在 `run_metadata.omitted_views`（未归组或局部省略路径记入 `run_metadata.omitted_fields`）。按需展开特定块时传 `include`（已发布的视图名或规范点号路径），需无损全量输出时传 `include=["*"]`；需要用严格点号路径投影替换返回载荷时传 `fields`。`include` 与 `fields` 互斥，各端严格校验路径与视图名，无效时报错并附 `constraints.available` 与 `suggestions`。
 - 核对 `isError`、实际时区与时间粒度；按错误字段修正，仅 `retryable=true` 才重试。更正事实重建受影响输入；解释未变结果无需重算，需要固定默认时钟或复现时传入 `as_of`。
 - 风水工具的输入口径与图层结构见[家居风水参考](docs/fengshui.md)。

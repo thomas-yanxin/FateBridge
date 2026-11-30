@@ -1377,9 +1377,9 @@
     },
     "bazi_career": {
       "evidence": "默认返回 topic_facts 与 timing_context，按需通过 include 展开 evidence_views（natal_context、calendar_basis、patterns）。按 topic_facts.natal_stars 透藏星位、topic_facts.markers 与 structure_profile.dominant_structure（含 formation_status、obstructions、rescues，经 natal_context 视图展开）取证。",
-      "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；交节当日涉及钟时时，用 bazi_timing 核对实际目标时刻。",
+      "target_clock": "日期级专项固定出生时区的本地零点，timing_context回显analysis_datetime、timezone和boundary_status；不包含交节当日的具体钟时切分。",
       "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
-      "interpretation": "结合已知工作经历、职责和目标解释；需要传统定义时查询 knowledge_catalog 和 knowledge_read。行业映射和实践建议由 Agent 结合语境提出。"
+      "interpretation": "本工具仅输出确定性结构化计算事实；行业映射与实践建议由调用方结合语境生成。"
     },
     "knowledge_read": {
       "astro_aspect_query": {
@@ -1390,7 +1390,7 @@
         "object_b": "Moon"
       },
       "astro_aspect_scope": "按相位角查询术语与来源。对象标签同时使用 category=aspect 和 aspect_degree（或相位 key）。个案相位由命盘或关系盘计算。",
-      "lookup": "不确定 category 或 key 时，先读 knowledge_catalog 的 domains[].categories[]。目录根含 domains、source 和 provenance。",
+      "lookup": "按 domain、category 与 key 精确读取单条内置知识；不按模糊关键词检索。",
       "health_scope": "传统健康原文可以作为文化出处，不把其中病名、脏腑薄弱或调理语言应用为个人医学结论。",
       "scope": "西占和奇门条目按现行计算表给出规则和出处。河洛、参评按目录 category/key 查具名来源，保留各来源实际可读的部分。",
       "source_fidelity": "Keep citation and provenance; for Heluo/canping also read reference_only and reference_details. A reference profile role is not the actual applied role of a person: bind personal interpretation to the same-run calculation result.",
@@ -1423,7 +1423,7 @@
       "additional_systems": "可选include_yogini、include_ashtottari与include_chara（此时使用node_mode=mean|true）分别输出yogini、ashtottari与chara。",
       "birth_sensitivity": "vimshottari.birth_time_sensitivity（DashaGrid）输出status、nakshatra_options与sample_count。",
       "full_export": "完整JSON或时间线导出使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（timeline、subdivisions、birth_time_sensitivity、yogini_timeline、ashtottari_timeline、chara_timeline）传入 include。",
-      "strength": "本命力量与时标细节可另调用vedic_chart工具读取vedic_chart.strengths.sthana_bala与vedic_chart.profile.time_scale_context，不把位置强度直接写成事件概率。"
+      "strength": "本工具仅输出分期时间线与宿度依据，不包含本命行星力量（Shadbala）与时标明细，不将分期直接等同于事件概率。"
     },
     "bazi_wealth": {
       "depth": "读取顶层 four_pillars、day_master、favorable_elements/avoid_elements、element_distribution/element_seasonal_phase，structure_profile.dominant_structure（含 formation_status、obstructions、rescues）与 structure_profile.seasonal_climate，以及 topic_facts 下的 natal_stars、markers、palace_relations、natal_groups 与 timing_layers 运年触点；formation_status=broken/broken_with_rescue（配合 obstructions/rescues）不能解释成无破已成格。timing_context 使用实际生效柱，不是全年扫描；未知性别保留日干与流年，不补造大运。",
@@ -1594,7 +1594,7 @@
       "reading_view": "默认输出即包含 ziwei_birth.reading_view，保留全部星曜及非空亮度/四化，null_star_fields_omitted 声明省略字段等于完整宫位中的 null。三方四正按同一视图的地支引用关联，不搬星。按需通过 include 展开 evidence_views（palaces、flying_sihua、void_systems、calendar_basis）；完整JSON使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views）。",
       "textual_symbols": "按 palaces 视图（ziwei_birth.palaces[*].stars_detail）及 sihua、ruleset 读取实际本命星曜、亮度与四化，不把文献比喻文字写成禄权科忌赋值。",
       "voids": "摘录配置自1.2.0起按原文旬中空亡列两支；软件配置仍按年干阴阳显示一支。66种星名与67条落点不同，读取ziwei_birth.reading_view.star_occurrence_count/distinct_star_count与ziwei_birth.void_systems.xun（经 void_systems 视图展开）。古天空映射今地空，古本生年解神映射年解；不能同名合并。",
-      "limit_reading": "摘录配置首大限从父母或兄弟起，火铃按年支定点读法；默认软件仍命宫起限、火铃顺生时。本命各宫大限区间见ziwei_birth.palaces[*].daxian与ziwei_birth.ruleset，运限规则对照见 ziwei_timing 的 scope_details / calendar_basis 视图，不能把某种读法称为唯一史实或整书认证。",
+      "limit_reading": "摘录配置首大限从父母或兄弟起，火铃按年支定点读法；默认软件仍命宫起限、火铃顺生时。本命各宫大限区间见ziwei_birth.palaces[*].daxian与ziwei_birth.ruleset，不能把某种读法称为唯一史实或整书认证。",
       "cycles": "通过 calendar_basis 与 palaces 视图读取 ziwei_birth.calendar_cycles（及 palaces[*].changsheng12/boshi12）。默认长生的阴年顺逆与明文有差异，未知性别不补造循环方向，不据两处恰合认定整套规则相同。",
       "time_input": "calendar_basis 视图读取 ziwei_birth.calendar_basis.time_input，给出原校时过程、时区来源和地点精度。默认缺经度降级、省级代表点或仅按经度假设时区均按实际条件说明；不能把没有计算的均时差当0，也不把派生秒数当出生资料秒精度。",
       "ming_symbolism": "通过 palaces 视图读取 ziwei_birth.palaces[*].stars_detail，配合 ziwei_birth.ruleset 与 sihua，按实际本命星位、亮度与四化解释，不以重算或缩减来源替代。",
@@ -1604,7 +1604,7 @@
       "calendar_sources": "calendar_basis 视图核对 ziwei_birth.calendar_basis（含method_id、placement_lunar_date、civil_date_lunar_date、reference_lunar_date、day_boundary、time_input与civil_clock）及calendar_rules。实施数据不是独立验证，既有历法数值及混合时钟岁序未借来源标记改写。"
     },
     "meihua_cast": {
-      "method": "casting.method为必填判别字段；所需字段只属于该方法，不混入别法参数。时间法另用meihua_time_cast。",
+      "method": "casting.method为必填判别字段；所需字段只属于该方法，不混入别法参数；本工具不执行公历钟时换算农历起卦。",
       "sources": "字形与传统平上去入由已确认资料给出；不能用现代普通话声调或规范字笔画替换。端法上下卦已确认，采用乾一兑二等先天卦序取数。",
       "unknowns": "没有season_month_branch时不算季令；不补当前日期或时辰。existing模式保留原卦码与动爻，不重起。",
       "counting_rules": "丈尺不加时且不用寸，尺寸加时而不用分；字占按具体例不暗加时。物数以实际数量取上卦、时支数取下卦，取爻保留原时支数且只加一次。物数与两段声音超八取爻有约定边界，保留line_sum_basis和counting_variants中各自的本变互、体用及stage_relations，不把默认口径当唯一原典答案。",
@@ -1670,8 +1670,7 @@
       "clock_and_system": "默认采用记录的民用出生时刻（use_true_solar_time=false），回归黄道（zodiac_type=Tropic，可选Sidereal），Placidus宫制（house_system=P，支持SE字母/键或整数0..8），平交点（node_mode=mean，可选true）；高纬四分宫制失败由high_latitude_fallback控制（error/porphyry/whole_sign）。",
       "aspects_and_bodies": "include_minor_aspects控制次相位；max_aspects可选按容许度由紧到松截断aspects，并可在chart_profile.aspects_total_count与aspects_returned_count核对总数与返回数；extra_bodies支持Chiron、Lilith、Ceres、Pallas、Juno、Vesta、True Node。",
       "apparent_model": "apparent_model默认native；设为opaque_solar时额外返回独立热带IAU2006/2000A视太阳偏折层apparent_model_positions，不重算或改写原生planets、houses、aspects与classical。",
-      "evidence_views": "按需将 evidence_views 视图名（houses_and_dignity、classical_detail、aspect_evidence、fixed_stars、planetary_hours、apparent_model_positions）传入 include，或用 fields 指定点号路径；完整导出使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）。",
-      "related_charts": "德国22因素中点盘与真太阳弧请使用hamburg_midpoint_chart；13等分扇区盘用thirteen_sector_chart；希腊盘用hellenistic_chart；合盘/比较盘/组合盘/Davison/Marks用relationship_chart。"
+      "evidence_views": "按需将 evidence_views 视图名（houses_and_dignity、classical_detail、aspect_evidence、fixed_stars、planetary_hours、apparent_model_positions）传入 include，或用 fields 指定点号路径；完整导出使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）。"
     },
     "compare_bazi_sources": {
       "input_scope": "Only confirmedliteral4pillars, no birthdate/gender/timezone needed or inferred. Do not substitute examples.",

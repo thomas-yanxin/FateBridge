@@ -76,7 +76,7 @@ fatebridge bazi_birth_chart \
 On success, the command exits with `0` and returns the day master `庚 / 金 / 阳` (Geng / Metal / Yang) plus `run_metadata` (CLI outputs compact single-line JSON by default; pass `--pretty` for indented output). The default response returns the core canonical layer and records omitted heavy views in `run_metadata.omitted_views` (with any ungrouped or partial paths in `omitted_fields`); pass `--include "*"` for the lossless full output (or specific view names / dotted paths). Default `discover` returns the 2D `by_intent` index, `input_modes` counts, and `tradition_profiles` (concise calculation summaries with supported `input_modes`), supporting `--intent`, `--tradition`, `--input-mode` (`birth_timed`/`birth_date_only`/`pair_birth`/`event_clock`/`explicit_casting`/`spatial`/`questionnaire`/`reference_lookup`), `--tier` (`primary`/`specialized`), multi-token ranked `--q`, or `detail=brief` (exposing all tool-own options, `window` limits, full view names, and typed `output_shape` skeletons):
 
 ```bash
-fatebridge discover --input-mode event_clock --tier primary
+fatebridge discover --input-mode event_clock
 fatebridge discover --intent timing --tradition bazi,vedic
 fatebridge discover bazi_birth_chart vedic_chart --detail brief
 ```

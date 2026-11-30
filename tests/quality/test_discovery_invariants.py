@@ -328,7 +328,7 @@ def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budg
     assert all(count > 0 for count in overview["input_modes"].values())
 
     profiles = overview["tradition_profiles"]
-    assert list(profiles) == list(canonical_traditions)
+    assert list(profiles) == sorted(canonical_traditions)
     for trad in canonical_traditions:
         expected_modes = sorted(
             {

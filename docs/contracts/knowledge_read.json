@@ -10,7 +10,7 @@
     "astro_aspect_scope": "按相位角查询术语与来源。对象标签同时使用 category=aspect 和 aspect_degree（或相位 key）。个案相位由命盘或关系盘计算。",
     "health_scope": "传统健康原文可以作为文化出处，不把其中病名、脏腑薄弱或调理语言应用为个人医学结论。",
     "human_design_line_reference": "domain=human_design, category=lines, key=gate.line (e.g.1.1). All384 source locators remain; consult actual registry coverage for local paraphrases pending independent review, uncurated meanings and independent semantic acceptance.",
-    "lookup": "不确定 category 或 key 时，先读 knowledge_catalog 的 domains[].categories[]。目录根含 domains、source 和 provenance。",
+    "lookup": "按 domain、category 与 key 精确读取单条内置知识；不按模糊关键词检索。",
     "missing_and_uncertain": "Do not fill a locally missing or unselected cell, an editorial unknown glyph or a provisional number from another column, number or edition.",
     "scope": "西占和奇门条目按现行计算表给出规则和出处。河洛、参评按目录 category/key 查具名来源，保留各来源实际可读的部分。",
     "source_fidelity": "Keep citation and provenance; for Heluo/canping also read reference_only and reference_details. A reference profile role is not the actual applied role of a person: bind personal interpretation to the same-run calculation result."
