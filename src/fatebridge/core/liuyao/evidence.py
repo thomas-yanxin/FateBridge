@@ -25,6 +25,7 @@ from fatebridge.core.liuyao.strength import (
     branch_facts,
     clash,
     classify_day_clash,
+    classify_xunkong,
     detect_three_harmony,
     element_relation,
     month_strength,
@@ -465,11 +466,22 @@ def build_liuyao_evidence(
         )
         if clash_flags["is_dark_moving"]:
             dark_moving_positions.add(pos)
+        void_status = classify_xunkong(
+            branch=branch,
+            is_moving=bool(line["change"]),
+            is_dark_moving=bool(clash_flags["is_dark_moving"]),
+            is_month_broken=bool(clash_flags["is_month_broken"]),
+            day=day,
+            facts=facts,
+            monthly=monthly,
+            has_moving_support=has_moving_support,
+        )
         row: dict[str, Any] = {
             "position": pos,
             "branch": branch,
             "month_strength": monthly["category"],
             "day_growth_stage": STAGES[elem].get(day),
+            "void_status": void_status,
             "shensha": (line_shensha or {}).get(pos, []),
             **facts,
             **clash_flags,
@@ -482,6 +494,8 @@ def build_liuyao_evidence(
                 "back_relation": {"生爻": "回头生", "克爻": "回头克"}.get(
                     relation, relation
                 ),
+                "back_combination": COMBINES.get(old) == new,
+                "growth_stage": STAGES[elem].get(new),
                 "advance": ADVANCES.get(old) == new,
                 "retreat": ADVANCES.get(new) == old,
                 **branch_facts(new, month_branch, day, void),
@@ -495,6 +509,26 @@ def build_liuyao_evidence(
         candidate["flying_to_hidden_relation"] = element_relation(
             ELEMENTS[candidate["flying_branch"]], ELEMENTS[candidate["branch"]]
         )
+        pos = candidate["position"]
+        flying_line = lines[pos - 1]
+        flying_row = rows[pos - 1]
+        candidate["flying_status"] = {
+            "is_moving": bool(flying_line["change"]),
+            "month_strength": flying_row["month_strength"],
+            "is_xunkong": flying_row["is_xunkong"],
+            "void_status": flying_row["void_status"],
+            "is_month_broken": flying_row["is_month_broken"],
+            "is_day_broken": flying_row["is_day_broken"],
+            "is_dark_moving": flying_row["is_dark_moving"],
+            "day_clash_status": flying_row["day_clash_status"],
+            "flying_suppresses_hidden": candidate["flying_to_hidden_relation"] == "克爻",
+            "flying_supports_hidden": candidate["flying_to_hidden_relation"] == "生爻",
+            "flying_void_or_broken": bool(
+                flying_row["is_xunkong"]
+                or flying_row["is_month_broken"]
+                or flying_row["is_day_broken"]
+            ),
+        }
 
     focus = resolve_focus(
         focus_line=focus_line,

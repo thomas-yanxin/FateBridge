@@ -82,6 +82,18 @@ LIUHE_HEXAGRAM_CODES = frozenset(
     }
 )
 EXPLICIT_FANFU_EXAMPLES = {("111111", "000000"): ("反吟", 88)}
+PURE_OPPOSITE_HEXAGRAMS: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("111111", "000000"),
+        ("000000", "111111"),
+        ("010010", "101101"),
+        ("101101", "010010"),
+        ("100100", "011011"),
+        ("011011", "100100"),
+        ("001001", "110110"),
+        ("110110", "001001"),
+    }
+)
 
 
 def clash(branch: str) -> str:
@@ -163,6 +175,62 @@ def branch_facts(branch: str, month: str, day: str, void: list[str]) -> dict[str
     }
 
 
+def has_branch_support(
+    *,
+    branch: str,
+    day: str,
+    facts: dict[str, Any],
+    monthly: dict[str, Any],
+    has_moving_support: bool = False,
+) -> bool:
+    """True when seasonal, day-generation/combination/临日/长生帝旺, or moving-line support exists.
+
+    Excludes day_element_relation == '比和' so Earth-on-Earth day clash (辰戌丑未)
+    does not falsely rescue a seasonally weak static Earth line into dark_moving.
+    """
+    day_stage = STAGES[ELEMENTS[branch]].get(day)
+    return bool(
+        monthly["monthly_supported"]
+        or facts["is_month_combination"]
+        or facts["is_day_combination"]
+        or facts["is_day_branch"]
+        or facts["day_element_relation"] == "生爻"
+        or day_stage in ("长生", "帝旺")
+        or has_moving_support
+    )
+
+
+def classify_xunkong(
+    *,
+    branch: str,
+    is_moving: bool,
+    is_dark_moving: bool,
+    is_month_broken: bool,
+    day: str,
+    facts: dict[str, Any],
+    monthly: dict[str, Any],
+    has_moving_support: bool = False,
+) -> str:
+    """Classify 旬空 into 'none', 'false_void' (假空), or 'true_void' (真空)."""
+    if not facts["is_xunkong"]:
+        return "none"
+    if is_month_broken:
+        return "true_void"
+    if (
+        is_moving
+        or is_dark_moving
+        or has_branch_support(
+            branch=branch,
+            day=day,
+            facts=facts,
+            monthly=monthly,
+            has_moving_support=has_moving_support,
+        )
+    ):
+        return "false_void"
+    return "true_void"
+
+
 def classify_day_clash(
     *,
     branch: str,
@@ -183,25 +251,32 @@ def classify_day_clash(
             "is_dark_moving": False,
             "is_day_broken": False,
             "day_clash_status": "none",
+            "moving_clash_status": None,
         }
+    has_support = has_branch_support(
+        branch=branch,
+        day=day,
+        facts=facts,
+        monthly=monthly,
+        has_moving_support=has_moving_support,
+    )
     if is_moving:
+        if is_month_broken:
+            moving_clash_status = "冲散"
+        elif is_void_clashed:
+            moving_clash_status = "冲实"
+        elif has_support:
+            moving_clash_status = "不散"
+        else:
+            moving_clash_status = "冲散"
         return {
             "is_month_broken": is_month_broken,
             "is_void_clashed": is_void_clashed,
             "is_dark_moving": False,
             "is_day_broken": False,
             "day_clash_status": "moving_line_clashed",
+            "moving_clash_status": moving_clash_status,
         }
-    day_stage = STAGES[ELEMENTS[branch]].get(day)
-    has_support = (
-        monthly["monthly_supported"]
-        or facts["is_month_combination"]
-        or facts["is_day_combination"]
-        or facts["is_day_branch"]
-        or facts["day_element_relation"] in ("生爻", "比和")
-        or day_stage in ("长生", "帝旺")
-        or has_moving_support
-    )
     if has_support and not is_month_broken:
         return {
             "is_month_broken": False,
@@ -209,6 +284,7 @@ def classify_day_clash(
             "is_dark_moving": True,
             "is_day_broken": False,
             "day_clash_status": "dark_moving",
+            "moving_clash_status": None,
         }
     return {
         "is_month_broken": is_month_broken,
@@ -216,6 +292,7 @@ def classify_day_clash(
         "is_dark_moving": False,
         "is_day_broken": True,
         "day_clash_status": "day_broken",
+        "moving_clash_status": None,
     }
 
 
@@ -226,8 +303,9 @@ def detect_three_harmony(
     month: str,
     day: str,
 ) -> list[dict[str, Any]]:
-    """Detect active 三合局 across moving/dark-moving/changed lines and month/day branches."""
+    """Detect active 三合局 across moving/dark-moving/changed lines, static lines (两动一静), and month/day."""
     active_actors: list[dict[str, Any]] = []
+    static_actors: list[dict[str, Any]] = []
     for line in lines:
         pos = line["position"]
         if line["change"] or pos in dark_moving_positions:
@@ -248,25 +326,48 @@ def detect_three_harmony(
                         "activity": "变爻",
                     }
                 )
+        else:
+            static_actors.append(
+                {
+                    "location": "visible",
+                    "position": pos,
+                    "branch": line["branch"],
+                    "activity": "静爻",
+                }
+            )
     calendar_branches = {"month": month, "day": day}
     formations: list[dict[str, Any]] = []
     for triad, element in THREE_HARMONY_GROUPS:
         matched_lines = [a for a in active_actors if a["branch"] in triad]
-        matched_line_branches = {a["branch"] for a in matched_lines}
-        if not matched_lines:
+        active_positions = {a["position"] for a in matched_lines}
+        if len(active_positions) < 2:
             continue
+        matched_line_branches = {a["branch"] for a in matched_lines}
         missing = [b for b in triad if b not in matched_line_branches]
+        static_hits = (
+            [a for a in static_actors if a["branch"] == missing[0]]
+            if len(missing) == 1
+            else []
+        )
         cal_hits = [
             {"role": role, "branch": b}
             for role, b in calendar_branches.items()
             if b in missing
         ]
+        line_members = list(matched_lines)
         if not missing:
             status = "complete_in_lines"
+            remaining_missing: list[str] = []
+        elif len(missing) == 1 and static_hits:
+            status = "complete_two_moving_one_static"
+            line_members.extend(static_hits)
+            remaining_missing = []
         elif len(missing) == 1 and cal_hits:
             status = "complete_with_calendar"
+            remaining_missing = []
         elif len(matched_line_branches) == 2:
             status = "pending_one_branch"
+            remaining_missing = missing
         else:
             continue
         formations.append(
@@ -274,11 +375,9 @@ def detect_three_harmony(
                 "triad": triad,
                 "element": element,
                 "status": status,
-                "line_members": matched_lines,
+                "line_members": line_members,
                 "calendar_members": cal_hits,
-                "missing_branches": [
-                    b for b in missing if b not in {c["branch"] for c in cal_hits}
-                ],
+                "missing_branches": remaining_missing,
             }
         )
     return formations
@@ -325,18 +424,32 @@ def build_fanfu_evidence(
             if original == changed
             else comparisons[0] if len(set(comparisons)) == 1 else "其他纳支关系"
         )
+        is_cuo_opposite = all(a != b for a, b in zip(original, changed))
         regions.append(
             {
                 "region": name,
                 "base_trigram_code": original,
                 "changed_trigram_code": changed,
                 "trigram_changed": original != changed,
+                "is_cuo_opposite": is_cuo_opposite,
                 "base_branches": old,
                 "changed_chart_branches": new,
                 "nazhi_relation": nazhi,
                 "moving_positions": [p for p in moving if start < p <= start + 3],
             }
         )
+    is_pure_opposite = (current_code, changed_code) in PURE_OPPOSITE_HEXAGRAMS
+    is_full_cuo = all(region["is_cuo_opposite"] for region in regions)
+    any_cuo = any(region["is_cuo_opposite"] for region in regions)
+    body_classification = (
+        "卦变反吟"
+        if is_pure_opposite
+        else (
+            "全卦错卦反吟"
+            if is_full_cuo
+            else ("局部卦变反吟" if any_cuo else None)
+        )
+    )
     example = EXPLICIT_FANFU_EXAMPLES.get((current_code, changed_code))
     explicit: dict[str, Any] = (
         {
@@ -355,6 +468,9 @@ def build_fanfu_evidence(
         "regions": regions,
         "moving_line_relations": relations,
         "explicit_body_example": explicit,
+        "is_pure_opposite": is_pure_opposite,
+        "is_full_cuo": is_full_cuo,
+        **({"body_classification": body_classification} if body_classification else {}),
     }
 
 
@@ -404,6 +520,20 @@ def detect_sixyao_patterns(
         )
 
     if fanfu:
+        if fanfu.get("is_pure_opposite"):
+            patterns.append(
+                {
+                    "name": "卦变反吟",
+                    "basis": "八纯卦互变错卦（乾⇄坤、坎⇄离、震⇄巽、艮⇄兑）",
+                }
+            )
+        elif fanfu.get("is_full_cuo"):
+            patterns.append(
+                {
+                    "name": "全卦错卦反吟",
+                    "basis": "内外卦均变为错卦",
+                }
+            )
         if fanfu.get("explicit_body_example"):
             patterns.append(
                 {
@@ -412,12 +542,19 @@ def detect_sixyao_patterns(
                 }
             )
         for region in fanfu["regions"]:
+            label = "内卦" if region["region"] == "inner" else "外卦"
             if region["nazhi_relation"] in ("反吟", "伏吟"):
-                label = "内卦" if region["region"] == "inner" else "外卦"
                 patterns.append(
                     {
                         "name": label + "纳支" + region["nazhi_relation"],
                         "basis": f"{label}变后三爻纳支全{region['nazhi_relation']}",
+                    }
+                )
+            if region.get("is_cuo_opposite"):
+                patterns.append(
+                    {
+                        "name": label + "卦变反吟",
+                        "basis": f"{label}变为错卦（乾⇄坤、坎⇄离、震⇄巽、艮⇄兑）",
                     }
                 )
 

@@ -383,3 +383,259 @@ def test_liuyao_classical_and_calendar_view_and_projection() -> None:
     ).payload
     assert projected["current_hexagram"]["name"] == "地雷复"
     assert projected["changed_hexagram"]["name"] == "震为雷"
+
+
+def test_earth_on_earth_day_clash_evaluates_as_day_broken_when_weak() -> None:
+    # 寅月(木克土，休囚) 辰日冲戌土静爻 -> day_broken，不因同属土比和误判暗动
+    for earth_branch, clash_branch in [("戌", "辰"), ("辰", "戌"), ("丑", "未"), ("未", "丑")]:
+        facts = branch_facts(earth_branch, "寅", clash_branch, ["申", "酉"])
+        weak = month_strength(earth_branch, "寅")
+        res = classify_day_clash(
+            branch=earth_branch,
+            is_moving=False,
+            month="寅",
+            day=clash_branch,
+            facts=facts,
+            monthly=weak,
+        )
+        assert res["day_clash_status"] == "day_broken"
+        assert res["is_day_broken"] is True
+        assert res["is_dark_moving"] is False
+
+        # 巳月(火生土，相) 同支日冲 -> dark_moving
+        facts_strong = branch_facts(earth_branch, "巳", clash_branch, ["申", "酉"])
+        strong = month_strength(earth_branch, "巳")
+        res_strong = classify_day_clash(
+            branch=earth_branch,
+            is_moving=False,
+            month="巳",
+            day=clash_branch,
+            facts=facts_strong,
+            monthly=strong,
+        )
+        assert res_strong["day_clash_status"] == "dark_moving"
+        assert res_strong["is_dark_moving"] is True
+
+
+def test_three_harmony_disallows_self_triad_and_supports_two_moving_one_static() -> None:
+    from fatebridge.core.liuyao.strength import detect_three_harmony
+
+    # Single moving line pos=3 (亥->卯) must NOT form self-triad even if 未 is month/day
+    single_pos_lines = [
+        {"position": 1, "branch": "寅", "change": False},
+        {"position": 2, "branch": "丑", "change": False},
+        {"position": 3, "branch": "亥", "change": True, "changed_branch": "卯"},
+        {"position": 4, "branch": "酉", "change": False},
+        {"position": 5, "branch": "午", "change": False},
+        {"position": 6, "branch": "巳", "change": False},
+    ]
+    assert (
+        detect_three_harmony(
+            lines=single_pos_lines,
+            dark_moving_positions=set(),
+            month="未",
+            day="未",
+        )
+        == []
+    )
+
+    # 两动一静成局: pos=1(申)动, pos=2(子)动, pos=3(辰)静 -> 申子辰水局
+    two_moving_one_static = [
+        {"position": 1, "branch": "申", "change": True, "changed_branch": "丑"},
+        {"position": 2, "branch": "子", "change": True, "changed_branch": "寅"},
+        {"position": 3, "branch": "辰", "change": False},
+        {"position": 4, "branch": "午", "change": False},
+        {"position": 5, "branch": "未", "change": False},
+        {"position": 6, "branch": "酉", "change": False},
+    ]
+    formations = detect_three_harmony(
+        lines=two_moving_one_static,
+        dark_moving_positions=set(),
+        month="巳",
+        day="卯",
+    )
+    assert len(formations) == 1
+    assert formations[0]["triad"] == "申子辰"
+    assert formations[0]["status"] == "complete_two_moving_one_static"
+    assert formations[0]["missing_branches"] == []
+    assert any(
+        m["position"] == 3 and m["activity"] == "静爻"
+        for m in formations[0]["line_members"]
+    )
+
+
+def test_gua_bian_fanyin_all_eight_pure_opposites_and_inner_outer_cuo() -> None:
+    pure_pairs = [
+        ("111111", "000000"),
+        ("000000", "111111"),
+        ("010010", "101101"),
+        ("101101", "010010"),
+        ("100100", "011011"),
+        ("011011", "100100"),
+        ("001001", "110110"),
+        ("110110", "001001"),
+    ]
+    for base_code, changed_code in pure_pairs:
+        res = calculate_sixyao_analysis(
+            analysis_year=2024,
+            analysis_month=5,
+            analysis_day=20,
+            analysis_hour=14,
+            analysis_minute=30,
+            analysis_timezone="Asia/Shanghai",
+            gua_code=base_code,
+            changed_code=changed_code,
+        )
+        fanfu = res["liuyao_evidence"]["fanfu"]
+        assert fanfu["is_pure_opposite"] is True
+        assert fanfu["body_classification"] == "卦变反吟"
+        names = {p["name"] for p in res["patterns"]}
+        assert {"卦变反吟", "内卦卦变反吟", "外卦卦变反吟"} <= names
+
+    # Inner-only cuo opposite: 乾为天(111111) -> 天地否(000111)
+    inner_cuo = calculate_sixyao_analysis(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        gua_code="111111",
+        changed_code="000111",
+    )
+    assert inner_cuo["liuyao_evidence"]["fanfu"]["regions"][0]["is_cuo_opposite"] is True
+    assert inner_cuo["liuyao_evidence"]["fanfu"]["regions"][1]["is_cuo_opposite"] is False
+    assert any(p["name"] == "内卦卦变反吟" for p in inner_cuo["patterns"])
+
+
+def test_liuyao_new_structural_evidence_and_12_shensha() -> None:
+    # 1. moving_text wired into output + 动化回头合(子->丑, 寅->亥) + 动化长生(酉->丑墓, 寅->申绝?)
+    # 111111 (乾: 1子 2寅 3辰 4午 5申 6戌) -> 011111 (天风姤: 1丑): 1爻 子化丑 (回头合, 水土墓? 土墓辰, 金墓丑)
+    res_comb = calculate_sixyao_analysis(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        gua_code="111111",
+        changed_code="011111",
+    )
+    ev = res_comb["liuyao_evidence"]
+    assert ev["moving_text"]["base_guaci"]
+    assert len(ev["moving_text"]["moving_yaoci"]) == 1
+    assert ev["lines"][0]["transformation"]["back_combination"] is True
+    # 000000(坤: 4丑) -> 000100(雷地豫: 4午? No, 坤4丑->震4午; 离4酉->坤4丑 化墓)
+    res_tomb = calculate_sixyao_analysis(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        gua_code="101101",  # 离为火 (4酉金)
+        changed_code="101000",  # 坤上丑土 (4丑, 酉金化丑墓)
+    )
+    assert res_tomb["liuyao_evidence"]["lines"][3]["transformation"]["growth_stage"] == "墓"
+
+    # 2. 真空 vs 假空 & 动爻冲散 vs 冲实
+    # 2024-05-20 14:30 -> 巳月 甲戌日? Wait, check day_ganzhi on 2024-05-20:
+    day_branch = res_comb["nongli"]["day_ganzhi"][1]
+    assert res_comb["hexagram_info"]["gua_shen"]["kind"] == "月卦身"
+    assert res_comb["hexagram_info"]["shi_shen"]["position"] == 5  # 戌持世身居五
+    assert set(ev["shensha"]) >= {"tianyi", "tianxi", "wenchang"}
+
+    # Unit check for 真空 vs 假空 and 动爻冲散 vs 冲实
+    void_facts = branch_facts("戌", "寅", "辰", ["戌", "亥"])
+    weak = month_strength("戌", "寅")
+    strong = month_strength("戌", "巳")
+    from fatebridge.core.liuyao.strength import classify_xunkong
+
+    assert (
+        classify_xunkong(
+            branch="戌",
+            is_moving=False,
+            is_dark_moving=False,
+            is_month_broken=False,
+            day="辰",
+            facts=void_facts,
+            monthly=weak,
+        )
+        == "true_void"
+    )
+    assert (
+        classify_xunkong(
+            branch="戌",
+            is_moving=False,
+            is_dark_moving=False,
+            is_month_broken=False,
+            day="辰",
+            facts=void_facts,
+            monthly=strong,
+        )
+        == "false_void"
+    )
+
+    moving_void_clash = classify_day_clash(
+        branch="戌",
+        is_moving=True,
+        month="巳",
+        day="辰",
+        facts=void_facts,
+        monthly=strong,
+    )
+    assert moving_void_clash["moving_clash_status"] == "冲实"
+
+    nonvoid_facts = branch_facts("卯", "申", "酉", ["戌", "亥"])
+    moving_weak_clash = classify_day_clash(
+        branch="卯",
+        is_moving=True,
+        month="申",
+        day="酉",
+        facts=nonvoid_facts,
+        monthly=month_strength("卯", "申"),
+    )
+    assert moving_weak_clash["moving_clash_status"] == "冲散"
+
+    moving_strong_clash = classify_day_clash(
+        branch="卯",
+        is_moving=True,
+        month="寅",
+        day="酉",
+        facts=nonvoid_facts,
+        monthly=month_strength("卯", "寅"),
+    )
+    assert moving_strong_clash["moving_clash_status"] == "不散"
+
+    # 3. flying_status on hidden_spirits + 天医/天喜/文昌
+    res_hidden = calculate_sixyao_analysis(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        gua_code="100000",
+        changed_code="100100",
+    )
+    h0 = res_hidden["liuyao_evidence"]["hidden_spirits"][0]
+    assert "flying_status" in h0
+    assert h0["flying_status"]["flying_suppresses_hidden"] is False
+
+    table, per_line = compute_shensha(
+        day_gan="甲",
+        day_branch="子",
+        month_branch="寅",
+        lines=[
+            {"position": 1, "branch": "丑"},
+            {"position": 2, "branch": "戌"},
+            {"position": 3, "branch": "巳"},
+            {"position": 4, "branch": "子"},
+            {"position": 5, "branch": "寅"},
+            {"position": 6, "branch": "辰"},
+        ],
+    )
+    assert table["tianyi"] == {"branches": ["丑"], "positions": [1]}
+    assert table["tianxi"] == {"branches": ["戌"], "positions": [2]}
+    assert table["wenchang"] == {"branches": ["巳"], "positions": [3]}
+    assert "天医" in per_line[1] and "天喜" in per_line[2] and "文昌" in per_line[3]

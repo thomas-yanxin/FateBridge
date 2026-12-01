@@ -177,7 +177,6 @@ def build_canping_result(
         "element": result["element"],
         "part_name": result["part_name"],
         "day_palace_branch": result["day_palace_branch"],
-        "ming_gong": None,
         "benming": result["benming"],
         "dayun": result["dayun"],
         "liunian_series": series,

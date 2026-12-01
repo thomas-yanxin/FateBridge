@@ -92,6 +92,45 @@ YANGREN_BY_STEM = {
     "壬": "子",
     "癸": "丑",
 }
+WENCHANG_BY_STEM = {
+    "甲": "巳",
+    "乙": "午",
+    "丙": "申",
+    "丁": "酉",
+    "戊": "申",
+    "己": "酉",
+    "庚": "亥",
+    "辛": "子",
+    "壬": "寅",
+    "癸": "卯",
+}
+TIANYI_BY_MONTH = {
+    branch: _BRANCHES[(index - 1) % 12] for index, branch in enumerate(_BRANCHES)
+}
+TIANXI_BY_MONTH = {
+    branch: target
+    for group, target in (
+        ("寅卯辰", "戌"),
+        ("巳午未", "丑"),
+        ("申酉戌", "辰"),
+        ("亥子丑", "未"),
+    )
+    for branch in group
+}
+SHI_SHEN_POSITION_BY_BRANCH = {
+    "子": 1,
+    "午": 1,
+    "丑": 2,
+    "未": 2,
+    "寅": 3,
+    "申": 3,
+    "卯": 4,
+    "酉": 4,
+    "辰": 5,
+    "戌": 5,
+    "巳": 6,
+    "亥": 6,
+}
 
 _TRIAD_SHENSHA_SPECS: tuple[tuple[str, dict[str, str]], ...] = (
     (
@@ -303,12 +342,13 @@ def compute_gua_shen(
     shi_line: int,
     palace_element: str,
 ) -> dict[str, Any]:
-    """Compute 卦身 (阳世子起、阴世午起, counting up to 世爻)."""
+    """Compute 月卦身 (阳世子起、阴世午起, counting up to 世爻)."""
     shi_value = int(lines[shi_line - 1]["value"])
     start_index = 0 if shi_value == 1 else 6
     branch = _BRANCHES[(start_index + shi_line - 1) % 12]
     element = branch_element_text(branch)
     return {
+        "kind": "月卦身",
         "branch": branch,
         "element": element,
         "liuqin": liuqin_against_palace(palace_element, element),
@@ -317,6 +357,25 @@ def compute_gua_shen(
         "present_positions": [
             line["position"] for line in lines if line["branch"] == branch
         ],
+    }
+
+
+def compute_shi_shen(
+    *,
+    lines: list[dict[str, Any]],
+    shi_line: int,
+) -> dict[str, Any]:
+    """Compute 世身 (子午持世身居初, 丑未二, 寅申三, 卯酉四, 辰戌五, 巳亥六)."""
+    shi_branch = str(lines[shi_line - 1]["branch"])
+    position = SHI_SHEN_POSITION_BY_BRANCH[shi_branch]
+    target = lines[position - 1]
+    return {
+        "position": position,
+        "branch": target["branch"],
+        "element": target["element"],
+        "liuqin": target["liuqin"],
+        "shi_line": shi_line,
+        "shi_branch": shi_branch,
     }
 
 
@@ -363,12 +422,24 @@ def compute_shensha(
     day_gan: str,
     day_branch: str,
     lines: list[dict[str, Any]],
+    month_branch: str | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[int, list[str]]]:
-    """Compute 六爻神煞表 (天乙贵人/驿马/桃花/禄神/羊刃/将星/劫煞/谋星/华盖)."""
+    """Compute 六爻神煞表 (天乙贵人/驿马/桃花/禄神/羊刃/将星/劫煞/谋星/华盖/天医/天喜/文昌)."""
     star_branches: dict[str, tuple[str, ...]] = {
         "天乙贵人": TIANYI_GUIREN.get(day_gan, ()),
         "禄神": (LUSHEN_BY_STEM[day_gan],) if day_gan in LUSHEN_BY_STEM else (),
         "羊刃": (YANGREN_BY_STEM[day_gan],) if day_gan in YANGREN_BY_STEM else (),
+        "文昌": (WENCHANG_BY_STEM[day_gan],) if day_gan in WENCHANG_BY_STEM else (),
+        "天医": (
+            (TIANYI_BY_MONTH[month_branch],)
+            if month_branch and month_branch in TIANYI_BY_MONTH
+            else ()
+        ),
+        "天喜": (
+            (TIANXI_BY_MONTH[month_branch],)
+            if month_branch and month_branch in TIANXI_BY_MONTH
+            else ()
+        ),
     }
     for name, table in _TRIAD_SHENSHA_SPECS:
         target = table.get(day_branch)
@@ -384,6 +455,9 @@ def compute_shensha(
         ("jiesha", "劫煞"),
         ("mouxing", "谋星"),
         ("huagai", "华盖"),
+        ("tianyi", "天医"),
+        ("tianxi", "天喜"),
+        ("wenchang", "文昌"),
     )
     table_out: dict[str, dict[str, Any]] = {}
     per_line: dict[int, list[str]] = {line["position"]: [] for line in lines}

@@ -645,6 +645,5 @@ class CanpingOutput(ProjectedOutput):
     element: str | None = None
     four_pillars: FourPillars | None = None
     liunian_series: CanpingSeries | None = None
-    ming_gong: str | None = None
     numerology_evidence: NumerologyEvidence | None = None
     part_name: str | None = None

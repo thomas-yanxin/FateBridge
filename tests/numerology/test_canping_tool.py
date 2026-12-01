@@ -148,9 +148,7 @@ def test_canping_service_full_shape() -> None:
     )
     assert result["analysis_type"] == "邵子参评数 / 金锁银匙"
     assert result["element"] in {"金", "木", "水", "火", "土"}
-    assert (
-        result["ming_gong"] is None
-    )  # Named month-pillar schedule does not use a fabricated Minggong.
+    assert "ming_gong" not in result
     assert result["canping_timing"]["profile_id"] == "bazi_appendix_v1"
     assert set(result["four_pillars"]) == {"year", "month", "day", "hour"}
     # Full 120 sexagenary-year labels, with actual date segments.
