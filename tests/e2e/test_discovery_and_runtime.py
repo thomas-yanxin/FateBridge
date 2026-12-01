@@ -285,8 +285,11 @@ def test_cli_discover_batch_and_batch_schema_example() -> None:
     for contract in (disc_batch.payload, schema_out.payload):
         assert contract["tool"] == "batch"
         assert contract["limits"]["max_calls"] == 64
-        assert isinstance(contract.get("input_schema"), dict)
+        assert isinstance(contract.get("surfaces"), dict)
         assert isinstance(contract.get("example_input"), dict)
+    assert disc_batch.payload.get("detail") == "brief"
+    assert isinstance(disc_batch.payload.get("input"), dict)
+    assert isinstance(schema_out.payload.get("input_schema"), dict)
 
     assert isinstance(example_out.payload.get("calls"), list)
     assert len(example_out.payload["calls"]) >= 1

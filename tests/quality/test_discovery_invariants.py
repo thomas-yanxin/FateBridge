@@ -657,6 +657,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
 
     # Multi-tool brief losslessly factors repeated output_shape strings into shared_output_shapes
     western_brief = fatebridge.discover(tradition="western", detail="brief")
+    assert _compact_bytes(western_brief) < 79_000
     shared_shapes = western_brief.get("shared_output_shapes")
     assert isinstance(shared_shapes, dict) and shared_shapes
     for rec in western_brief["tools"]:
@@ -720,6 +721,14 @@ def test_batch_discovery_parity_across_all_four_surfaces(
     cli_batch = json.loads(capsys.readouterr().out)
 
     assert py_batch["tool"] == "batch"
+    assert py_batch["detail"] == "brief"
+    assert py_batch["surfaces"] == {
+        "cli": True,
+        "rest": "/api/batch",
+        "mcp": True,
+        "python": True,
+    }
+    assert py_batch["input"]["calls"].startswith("list[{id?, tool*")
     assert py_batch == rest_batch == mcp_batch == cli_batch
 
 

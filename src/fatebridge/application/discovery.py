@@ -581,7 +581,9 @@ def discover_specs(
         and query.input_mode is None
         and query.q is None
     ):
-        return describe_batch_interface(detail=query.detail)
+        return describe_batch_interface(
+            detail="brief" if query.detail is None else query.detail
+        )
 
     effective_detail: DiscoveryDetail = (
         query.detail
@@ -746,7 +748,12 @@ def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceRe
     base: ServiceResult = {
         "tool": "batch",
         "summary": "在单次无状态调用中对一个或多个对象（subjects）批量执行多个计算工具（calls），共享冻结时刻 as_of 并按调用隔离错误。",
-        "surface": ["cli", "rest", "mcp", "python"],
+        "surfaces": {
+            "cli": True,
+            "rest": "/api/batch",
+            "mcp": True,
+            "python": True,
+        },
         "rest_path": "/api/batch",
         "mcp_tool": "run_batch",
         "limits": {"max_calls": MAX_BATCH_CALLS},
@@ -759,7 +766,7 @@ def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceRe
                 "subjects": "dict[str, dict]",
                 "context": "dict",
                 "defaults": "dict",
-                "calls": "list[{id*, tool*, subject?, subjects?, arguments?, include?, fields?}]",
+                "calls": "list[{id?, tool*, subject?, subjects?, arguments?, include?, fields?}]",
                 "as_of": "str",
                 "stop_on_error": "bool=false",
             },
@@ -768,6 +775,7 @@ def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceRe
         }
     return {
         **base,
+        **({"detail": detail} if detail is not None else {}),
         "input_schema": BatchRequest.model_json_schema(),
         "example_input": example_input,
         "cli_example": "fatebridge batch --request-file batch.json",

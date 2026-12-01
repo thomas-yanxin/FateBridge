@@ -202,6 +202,76 @@ def _resolve_shared_refs(node: object, shared: Mapping[str, object]) -> object:
     return node
 
 
+def _project_multi_call_fields(
+    target: dict[str, object],
+    fields: list[str],
+) -> dict[str, object]:
+    from fatebridge.application.projection import project_fields, projection_issues
+    from fatebridge.utils.errors import ParameterError
+
+    if not fields:
+        return target
+    if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
+        return project_fields(cast(dict[str, "JsonValue"], target), fields)
+
+    dict_entries = {
+        cid: val for cid, val in target.items() if isinstance(val, dict)
+    }
+    if not dict_entries:
+        raise ParameterError(
+            "仅 JSON 对象支持 --fields 投影",
+            [{"path": "fields", "code": "non_object_projection_path"}],
+        )
+
+    valid_by_call: dict[str, list[str]] = {cid: [] for cid in dict_entries}
+    for path in dict.fromkeys(fields):
+        matched_any = False
+        unknown_available: list[str] = []
+        for cid, entry in dict_entries.items():
+            issues = projection_issues(cast(dict[str, "JsonValue"], entry), [path])
+            if not issues:
+                valid_by_call[cid].append(path)
+                matched_any = True
+                continue
+            issue = issues[0]
+            if issue.get("code") != "unknown_projection_path":
+                raise ParameterError("输出字段投影无效", issues)
+            constraints = issue.get("constraints")
+            if isinstance(constraints, dict):
+                avail = constraints.get("available")
+                if isinstance(avail, list):
+                    unknown_available.extend(str(item) for item in avail)
+        if not matched_any:
+            candidates = sorted(set(unknown_available))[:60]
+            suggestions = difflib.get_close_matches(path, candidates, n=5, cutoff=0.6)
+            constraints_obj: dict[str, object] = {"available": candidates}
+            if suggestions:
+                constraints_obj["suggestions"] = suggestions
+            raise ParameterError(
+                "输出字段投影无效",
+                [
+                    {
+                        "path": path,
+                        "code": "unknown_projection_path",
+                        "constraints": constraints_obj,
+                    }
+                ],
+            )
+
+    projected: dict[str, object] = {}
+    for cid, raw_entry in target.items():
+        if cid in valid_by_call:
+            call_fields = valid_by_call[cid]
+            projected[cid] = (
+                project_fields(cast(dict[str, "JsonValue"], raw_entry), call_fields)
+                if call_fields
+                else {}
+            )
+        else:
+            projected[cid] = raw_entry
+    return projected
+
+
 def _run_read_command(args: object) -> int:
     from fatebridge.application.columnar import encode_columnar
     from fatebridge.application.projection import project_fields
@@ -314,7 +384,10 @@ def _run_read_command(args: object) -> int:
                 1,
             )
         try:
-            target = project_fields(cast(dict[str, "JsonValue"], target), fields)
+            if _is_batch_response(data) and len(call_ids) != 1:
+                target = _project_multi_call_fields(target, fields)
+            else:
+                target = project_fields(cast(dict[str, "JsonValue"], target), fields)
         except ParameterError as exc:
             return emit_error(exc.as_result(), 1)
 
@@ -405,10 +478,19 @@ def _build_batch_out_receipt(
     }
 
 
+_BUILTIN_CLI_COMMANDS = frozenset(
+    {"__root__", "list", "discover", "doctor", "batch", "read"}
+)
+
+
 def run(argv: list[str] | None = None) -> int:
     """Load runtime configuration and dispatch the requested CLI command."""
     load_runtime_env()
     command = _cli_command_token(argv)
+    if command not in _BUILTIN_CLI_COMMANDS and get_spec(command) is None:
+        from fatebridge.utils.errors import unknown_tool_error
+
+        return emit_error(unknown_tool_error(command, known_tool_names()).as_result(), 2)
     request_data: dict[str, object] | None = None
     if command not in {"batch", "read"}:
         try:
@@ -617,8 +699,11 @@ def run(argv: list[str] | None = None) -> int:
 
     spec: ToolSpec | None = getattr(args, "_spec", None)
     if spec is None:
-        parser.error(f"未知工具: {args.command}")
-        return 2
+        from fatebridge.utils.errors import unknown_tool_error
+
+        return emit_error(
+            unknown_tool_error(args.command, known_tool_names()).as_result(), 2
+        )
 
     from fatebridge.application.execution import run_tool
     from fatebridge.utils.formatting import format_json_response

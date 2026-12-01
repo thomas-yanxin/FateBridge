@@ -259,6 +259,7 @@ def is_audit_entry(key: str, value: JsonValue, *, depth: int) -> bool:
         and value.get("applied") is False
         and not value.get("fallback_reason")
         and not value.get("warning")
+        and not value.get("resolution_advisory")
     ):
         return True
     if (

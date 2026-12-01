@@ -432,8 +432,12 @@ def validation_issues_result(
                     if {"tool", "arguments"}.issubset(
                         target_fields
                     ) and not synonym_hits:
-                        extra_hint = "工具专属参数应放在 calls[].arguments 对象内"
-                        constraints["hint"] = extra_hint
+                        if "subject" in target_fields:
+                            extra_hint = "工具专属参数应放在 calls[].arguments 对象内"
+                        elif "as_of" in target_fields:
+                            extra_hint = "工具专属参数应放在 arguments 对象内"
+                        if extra_hint:
+                            constraints["hint"] = extra_hint
                         if "arguments" not in suggestions:
                             suggestions = ["arguments", *suggestions][:5]
                     if suggestions:

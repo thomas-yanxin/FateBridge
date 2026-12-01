@@ -756,6 +756,8 @@ def _root_type_skeleton(
     fname: str,
     annotation: object,
     sub_omit: dict[str, object] | None,
+    *,
+    shallow: bool = False,
 ) -> str | None:
     """Derive a typed structural skeleton from one output_model field annotation.
 
@@ -765,12 +767,13 @@ def _root_type_skeleton(
     if get_origin(unwrapped) in UNION_ORIGINS:
         non_none = [a for a in get_args(unwrapped) if a is not type(None)]
         if len(non_none) == 1:
-            return _root_type_skeleton(fname, non_none[0], sub_omit)
+            return _root_type_skeleton(fname, non_none[0], sub_omit, shallow=shallow)
         labels = list(
             dict.fromkeys(
                 lbl
                 for a in non_none
-                if (lbl := _root_type_skeleton(fname, a, sub_omit)) is not None
+                if (lbl := _root_type_skeleton(fname, a, sub_omit, shallow=shallow))
+                is not None
             )
         )
         if not labels:
@@ -787,6 +790,8 @@ def _root_type_skeleton(
         if args:
             inner = _unwrap_annotated(unwrap_optional(args[0]))
             if isinstance(inner, type) and issubclass(inner, BaseModel):
+                if shallow:
+                    return "list[dict]"
                 star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
                 return (
                     "["
@@ -805,6 +810,8 @@ def _root_type_skeleton(
         if len(args) == 2:
             val = _unwrap_annotated(unwrap_optional(args[1]))
             if isinstance(val, type) and issubclass(val, BaseModel):
+                if shallow:
+                    return "dict[str, dict]"
                 star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
                 return (
                     "dict[str, "
@@ -817,11 +824,11 @@ def _root_type_skeleton(
         return "dict"
     if isinstance(unwrapped, type):
         if issubclass(unwrapped, BaseModel):
-            if fname in _SHARED_META_OUTPUT_FIELDS:
-                return _item_model_skeleton(unwrapped, sub_omit)
             vis = _visible_model_fields(unwrapped, sub_omit)
             if not vis:
                 return None if (sub_omit or unwrapped.model_fields) else "{}"
+            if shallow or fname in _SHARED_META_OUTPUT_FIELDS:
+                return "{" + ", ".join(cfn for cfn, _ in vis) + "}"
             parts = [
                 _nested_child_skeleton(
                     cfn,
@@ -850,7 +857,9 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
             if is_audit_schema_field(fname, field_info, depth=0):
                 continue
             if fname in omit_tree and not omit_tree[fname]:
-                skeleton = _root_type_skeleton(fname, field_info.annotation, None)
+                skeleton = _root_type_skeleton(
+                    fname, field_info.annotation, None, shallow=True
+                )
                 shape[f"{fname}*"] = skeleton or "omit"
                 continue
             raw_sub = omit_tree.get(fname)
@@ -859,7 +868,7 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
             if skeleton is None:
                 if sub_omit is not None:
                     full_skeleton = _root_type_skeleton(
-                        fname, field_info.annotation, None
+                        fname, field_info.annotation, None, shallow=True
                     )
                     shape[f"{fname}*"] = full_skeleton or "omit"
             else:

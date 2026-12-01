@@ -517,8 +517,10 @@ async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_with
         "questionnaire",
         "reference_lookup",
         "tradition_profiles",
+        "analysis_*",
     ):
         assert hint in MCP_INSTRUCTIONS
+    assert "return_*" not in MCP_INSTRUCTIONS
 
     async with Client(cached_mcp_app()) as client:
         tools = await client.list_tools()

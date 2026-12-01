@@ -431,17 +431,39 @@ def _subject_date_string(profile: SubjectProfile) -> str | None:
     return None
 
 
-def _subject_time_string(profile: SubjectProfile) -> str | None:
-    if profile.birth_time is not None:
-        return profile.birth_time
-    if profile.birth_hour is not None:
-        if profile.birth_second is not None:
-            minute = profile.birth_minute if profile.birth_minute is not None else 0
-            return f"{profile.birth_hour:02d}:{minute:02d}:{profile.birth_second:02d}"
-        if profile.birth_minute is not None:
-            return f"{profile.birth_hour:02d}:{profile.birth_minute:02d}"
-        return f"{profile.birth_hour:02d}:00"
-    return None
+def _aware_datetime_string(
+    date_str: str | None,
+    hour: int | None,
+    minute: int | None,
+    second: int | None,
+    timezone_name: str | None,
+    utc_offset: str | None,
+) -> str | None:
+    if date_str is None or hour is None:
+        return None
+    mm = minute if minute is not None else 0
+    ss = second if second is not None else 0
+    full_time = f"{hour:02d}:{mm:02d}:{ss:02d}"
+    offset: str | None = "+00:00" if utc_offset == "Z" else utc_offset
+    if offset is None and timezone_name is not None:
+        if _OFFSET_RE.match(timezone_name):
+            offset = "+00:00" if timezone_name == "Z" else timezone_name
+        else:
+            try:
+                naive = datetime.fromisoformat(f"{date_str}T{full_time}")
+                tz_offset = naive.replace(tzinfo=ZoneInfo(timezone_name)).utcoffset()
+                if tz_offset is not None:
+                    total_sec = int(tz_offset.total_seconds())
+                    sign = "+" if total_sec >= 0 else "-"
+                    abs_sec = abs(total_sec)
+                    hours, rem = divmod(abs_sec, 3600)
+                    minutes = rem // 60
+                    offset = f"{sign}{hours:02d}:{minutes:02d}"
+            except (ValueError, ZoneInfoNotFoundError):
+                offset = None
+    if offset is None:
+        return None
+    return f"{date_str}T{full_time}{offset}"
 
 
 def _unwrap_list_item_model(annotation: object) -> type[BaseModel] | None:
@@ -479,8 +501,24 @@ def _map_subject_to_minggua(
     if profile.gender is not None and "gender" in target_fields:
         mapped["gender"] = profile.gender
 
-    # note (minggua): MingguaRequest/Occupant reject providing both birth_date and birth_year.
+    # note (minggua): MingguaRequest/Occupant reject providing more than one of birth_year, birth_at, and birth_date.
     birth_date_text = _subject_date_string(profile)
+    if (
+        profile.birth_hour is not None
+        and not profile.birth_time_unknown
+        and "birth_at" in target_fields
+    ):
+        birth_at = _aware_datetime_string(
+            birth_date_text,
+            profile.birth_hour,
+            profile.birth_minute,
+            profile.birth_second,
+            profile.birth_timezone,
+            profile.birth_utc_offset,
+        )
+        if birth_at is not None:
+            mapped["birth_at"] = birth_at
+            return mapped
     if birth_date_text is not None and "birth_date" in target_fields:
         mapped["birth_date"] = birth_date_text
     elif profile.birth_year is not None and "birth_year" in target_fields:
@@ -494,13 +532,17 @@ def _map_subject_with_prefix(
     target_fields: Mapping[str, FieldInfo],
     *,
     prefix: str,
-    require_name: bool,
 ) -> dict[str, object]:
     mapped: dict[str, object] = {}
+    name_field = f"{prefix}name"
     name_value = (
         profile.name
         if profile.name is not None
-        else (subject_key if require_name else None)
+        else (
+            subject_key
+            if name_field in target_fields and target_fields[name_field].is_required()
+            else None
+        )
     )
     gender_key = f"{prefix}gender"
     gender_value: object | None = profile.gender
@@ -589,7 +631,7 @@ def _map_single_subject(
         return _map_subject_to_analysis_clock(profile, target_fields)
 
     return _map_subject_with_prefix(
-        subject_key, profile, target_fields, prefix="", require_name=False
+        subject_key, profile, target_fields, prefix=""
     )
 
 
@@ -641,7 +683,6 @@ def _map_multi_subjects(
             subjects[primary_key],
             target_fields,
             prefix="",
-            require_name=False,
         )
         partner_profile = subjects[partner_key]
         partner_candidates: dict[str, object | None] = {
@@ -678,31 +719,15 @@ def _map_multi_subjects(
                 ],
             )
         merged = {}
-        if policy.pair_style == "birth_fields":
-            for key, prefix in zip(subject_keys, policy.pair_prefixes, strict=True):
-                merged.update(
-                    _map_subject_with_prefix(
-                        key,
-                        subjects[key],
-                        target_fields,
-                        prefix=prefix,
-                        require_name=True,
-                    )
-                )
-            return merged
         for key, prefix in zip(subject_keys, policy.pair_prefixes, strict=True):
-            profile = subjects[key]
-            date_text = _subject_date_string(profile)
-            time_text = _subject_time_string(profile)
-            pair_values: dict[str, object | None] = {
-                f"{prefix}name": profile.name if profile.name is not None else key,
-                f"{prefix}date": date_text,
-                f"{prefix}time": time_text,
-                f"{prefix}zone": profile.birth_timezone,
-            }
-            for field_name, value in pair_values.items():
-                if field_name in target_fields and value is not None:
-                    merged[field_name] = value
+            merged.update(
+                _map_subject_with_prefix(
+                    key,
+                    subjects[key],
+                    target_fields,
+                    prefix=prefix,
+                )
+            )
         return merged
 
     raise ParameterError(
@@ -721,52 +746,20 @@ def _context_date_string(context: AnalysisContext) -> str | None:
     return None
 
 
-def _context_time_string(context: AnalysisContext) -> str | None:
-    if context.analysis_hour is not None:
-        minute = context.analysis_minute if context.analysis_minute is not None else 0
-        if context.analysis_second is not None:
-            return f"{context.analysis_hour:02d}:{minute:02d}:{context.analysis_second:02d}"
-        return f"{context.analysis_hour:02d}:{minute:02d}"
-    return None
-
-
 def _context_aware_datetime_string(context: AnalysisContext) -> str | None:
     """Resolve a timezone-aware ISO-8601 datetime string from AnalysisContext when possible."""
     if context.analysis_datetime is not None and _DATETIME_OFFSET_SUFFIX_RE.search(
         context.analysis_datetime
     ):
         return context.analysis_datetime
-    date_str = _context_date_string(context)
-    time_str = _context_time_string(context)
-    if date_str is None or time_str is None:
-        return None
-    full_time = f"{time_str}:00" if len(time_str) == 5 else time_str
-    offset: str | None = context.analysis_utc_offset
-    if offset is None and context.analysis_timezone is not None:
-        if _OFFSET_RE.match(context.analysis_timezone):
-            offset = (
-                "+00:00"
-                if context.analysis_timezone == "Z"
-                else context.analysis_timezone
-            )
-        else:
-            try:
-                naive = datetime.fromisoformat(f"{date_str}T{full_time}")
-                tz_offset = naive.replace(
-                    tzinfo=ZoneInfo(context.analysis_timezone)
-                ).utcoffset()
-                if tz_offset is not None:
-                    total_sec = int(tz_offset.total_seconds())
-                    sign = "+" if total_sec >= 0 else "-"
-                    abs_sec = abs(total_sec)
-                    hours, rem = divmod(abs_sec, 3600)
-                    minutes = rem // 60
-                    offset = f"{sign}{hours:02d}:{minutes:02d}"
-            except (ValueError, ZoneInfoNotFoundError):
-                offset = None
-    if offset is None:
-        return None
-    return f"{date_str}T{full_time}{offset}"
+    return _aware_datetime_string(
+        _context_date_string(context),
+        context.analysis_hour,
+        context.analysis_minute,
+        context.analysis_second,
+        context.analysis_timezone,
+        context.analysis_utc_offset,
+    )
 
 
 def _map_analysis_context(
@@ -834,6 +827,8 @@ def _map_analysis_context(
         candidate_values["analysis_datetime"] = aware_dt
         if explicit_args.get("effective_year") is None:
             candidate_values["query_at"] = aware_dt
+        if explicit_args.get("transit_datetime") is None:
+            candidate_values["transit_datetime"] = aware_dt
 
     if not has_subject:
         candidate_values["use_true_solar_time"] = context.use_true_solar_time

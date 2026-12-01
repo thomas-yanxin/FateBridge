@@ -32,7 +32,7 @@
 | `intent`（6 类） | `natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` | 按咨询意图筛选；无参数发现时构成 `by_intent` 顶层键 |
 | `tradition`（12 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
-| `family` | 11 个内部能力分类（如 `bazi`、`astro`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
+| `family` | 12 个内部能力分类（如 `bazi`、`astro`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
 | `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
 
 ```bash
@@ -172,7 +172,7 @@ bundle = fatebridge.batch(
 )
 ```
 
-Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)` 及 `run(...)` 中遇到未知工具名或无效交付参数（`include`/`fields`/非映射 `arguments`）直接抛出 `ParameterError`（可通过 `.as_result()` 与 `.issues` 读取同构错误包络）。
+Python SDK 与其他端共用 `application/execution.py` 管道；`run(...)` 与 `batch(...)` 统一直接返回结构化结果或同构错误包络字典（含 `error`、`error_code`、`status_code`、`retryable` 与可选 `issues`），`discover(...)` 遇到无效过滤条件或未知工具名时抛出 `ParameterError`（可通过 `.as_result()` 与 `.issues` 读取同构错误包络）。
 
 ### 批量执行（`batch` / `run_batch`）
 
@@ -309,7 +309,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
 | `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
 
-**端差异说明**：MCP 失败返回原生 `isError=true`（FastMCP Python Client 读取 `structuredContent` 须传 `raise_on_error=False`）。CLI 成功退出码为 `0`，计算/校验错误为 `1`，用法错误（及 `discover` 未知工具 404）为 `2`；结构化输出与错误 JSON 写往 stdout，诊断日志写往 stderr。更多排错见[故障排除](../developer/troubleshooting.md)。
+**端差异说明**：MCP 失败返回原生 `isError=true`（FastMCP Python Client 读取 `structuredContent` 须传 `raise_on_error=False`）。CLI 成功退出码为 `0`，计算/校验错误为 `1`，用法错误（及未知 CLI 工具命令 / `discover` 未知工具 404）为 `2`；结构化输出与错误 JSON 写往 stdout，诊断日志写往 stderr。更多排错见[故障排除](../developer/troubleshooting.md)。
 
 ### 运行回执与复现
 
