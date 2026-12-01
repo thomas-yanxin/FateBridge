@@ -205,4 +205,5 @@ def test_bazi_calendar_views_publish_actual_bundled_model_on_three_surfaces(
             assert term["resolution_provider"] == "swisseph"
             assert term["ephemeris_model"] == "moshier"
         assert result["run_metadata"]["engine_is_approximate"] is True
+        assert result["run_metadata"]["ephemeris_model"] == "moshier"
         assert "approximate_engine" in result["run_metadata"]["warnings"]

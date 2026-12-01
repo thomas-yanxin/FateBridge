@@ -495,6 +495,7 @@ with tempfile.TemporaryDirectory() as empty_dir:
     data = json.loads(proc.stdout.strip().splitlines()[-1])
     for key in ("bazi", "astro"):
         assert data[key]["engine_is_approximate"] is True
+        assert data[key]["ephemeris_model"] == "moshier"
         assert "approximate_engine" in (data[key].get("warnings") or [])
 
 

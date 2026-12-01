@@ -16,6 +16,8 @@ DEFAULT_ENGINE = "fatebridge-offline"
 class RuntimeInspection:
     engine: str
     has_downgraded_model: bool
+    ephemeris_model: str | None = None
+    has_truncated_hits: bool = False
 
 
 DOWNGRADED_EPHEMERIS_MODELS = frozenset(
@@ -30,17 +32,37 @@ DOWNGRADED_EPHEMERIS_MODELS = frozenset(
 )
 
 
+def _is_truncated_record(current: dict[str, JsonValue]) -> bool:
+    if (
+        current.get("aspect_events_truncated") is True
+        or current.get("aspects_truncated") is True
+        or current.get("truncated") is True
+    ):
+        return True
+    aspect_events = current.get("aspect_events")
+    aspect_events_total = current.get("aspect_events_total_count")
+    return (
+        isinstance(aspect_events, list)
+        and isinstance(aspect_events_total, int)
+        and not isinstance(aspect_events_total, bool)
+        and len(aspect_events) < aspect_events_total
+    )
+
+
 def _inspect_runtime(
     payload: dict[str, JsonValue],
     *,
     should_check_downgrade: bool = True,
+    engine_only: bool = False,
     approximate_record: ApproximationDetector | None = None,
 ) -> RuntimeInspection:
-    """Extract runtime engine and detect downgraded ephemeris models in one BFS pass."""
+    """Extract runtime engine, ephemeris_model, downgrade status, and hit truncation in one BFS pass."""
     queue: deque[JsonValue] = deque([payload])
     seen_dictionary_ids: set[int] = set()
     engine: str | None = None
     has_downgraded_model = False
+    ephemeris_model: str | None = None
+    has_truncated_hits_flag = False
 
     while queue:
         current = queue.popleft()
@@ -66,17 +88,27 @@ def _inspect_runtime(
                             if isinstance(engine_precision, str) and engine_precision:
                                 engine = engine_precision
                                 break
-                if engine is not None and not should_check_downgrade:
+                if engine is not None and engine_only:
                     return RuntimeInspection(engine=engine, has_downgraded_model=False)
 
+            model = current.get("ephemeris_model")
+            if isinstance(model, str) and model:
+                model_is_downgraded = model.lower() in DOWNGRADED_EPHEMERIS_MODELS
+                if ephemeris_model is None or (
+                    model_is_downgraded
+                    and ephemeris_model.lower() not in DOWNGRADED_EPHEMERIS_MODELS
+                ):
+                    ephemeris_model = model
+                if should_check_downgrade and not has_downgraded_model:
+                    has_downgraded_model = model_is_downgraded
+
             if should_check_downgrade and not has_downgraded_model:
-                model = current.get("ephemeris_model")
-                has_downgraded_model = (
-                    isinstance(model, str)
-                    and model.lower() in DOWNGRADED_EPHEMERIS_MODELS
-                ) or (approximate_record is not None and approximate_record(current))
-            if engine is not None and has_downgraded_model:
-                return RuntimeInspection(engine=engine, has_downgraded_model=True)
+                if approximate_record is not None and approximate_record(current):
+                    has_downgraded_model = True
+
+            if not engine_only and not has_truncated_hits_flag:
+                if _is_truncated_record(current):
+                    has_truncated_hits_flag = True
 
             queue.extend(
                 value
@@ -91,12 +123,24 @@ def _inspect_runtime(
             )
 
     return RuntimeInspection(
-        engine=engine or DEFAULT_ENGINE, has_downgraded_model=has_downgraded_model
+        engine=engine or DEFAULT_ENGINE,
+        has_downgraded_model=has_downgraded_model,
+        ephemeris_model=ephemeris_model,
+        has_truncated_hits=has_truncated_hits_flag,
     )
 
 
 def resolve_runtime_engine(payload: dict[str, JsonValue]) -> str:
-    return _inspect_runtime(payload, should_check_downgrade=False).engine
+    return _inspect_runtime(
+        payload, should_check_downgrade=False, engine_only=True
+    ).engine
+
+
+def has_truncated_hits(payload: dict[str, JsonValue]) -> bool:
+    """Return True when any dict in payload reports truncated aspect/hit events."""
+    return _inspect_runtime(
+        payload, should_check_downgrade=False, engine_only=False
+    ).has_truncated_hits
 
 
 def engine_is_approximate(engine: str) -> bool:
@@ -117,7 +161,7 @@ def build_run_metadata(
 
     run_id = uuid4().hex
     inspection = _inspect_runtime(payload, approximate_record=approximate_record)
-    return {
+    metadata: dict[str, JsonValue] = {
         "run_id": run_id,
         "tool_name": tool_name,
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
@@ -125,6 +169,9 @@ def build_run_metadata(
         "engine_is_approximate": engine_is_approximate(inspection.engine)
         or inspection.has_downgraded_model,
     }
+    if inspection.ephemeris_model is not None:
+        metadata["ephemeris_model"] = inspection.ephemeris_model
+    return metadata
 
 
 def attach_run_metadata(

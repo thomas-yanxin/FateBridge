@@ -241,12 +241,12 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_82_t
     assert not telemetry_leaks, f"Default receipt telemetry leaks: {telemetry_leaks}"
     assert not audit_leaks, f"Default audit-field leaks: {audit_leaks}"
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
-    assert (
-        total_default_bytes <= 305_000
-    ), f"Aggregate 82-tool default bytes exceeded 305 KB guardrail: {total_default_bytes}"
-    assert (
-        total_default_bytes < total_audit_bytes
-    ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
+    assert total_default_bytes <= 305_000, (
+        f"Aggregate 82-tool default bytes exceeded 305 KB guardrail: {total_default_bytes}"
+    )
+    assert total_default_bytes < total_audit_bytes, (
+        f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
+    )
 
 
 def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggestion() -> (
@@ -298,12 +298,143 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert AUDIT_VIEW_NAME in issue["constraints"]["available"]
     assert AUDIT_VIEW_NAME in issue["constraints"]["suggestions"]
 
-    # 5. Include + fields mutual exclusion still enforced with audit
-    with pytest.raises(ParameterError) as conflict_exc:
-        fatebridge.run(
-            "bazi_overview",
-            bazi_birth,
-            include=[AUDIT_VIEW_NAME],
-            fields=["day_master"],
-        )
-    assert conflict_exc.value.issues[0]["code"] == "conflicting_delivery_controls"
+    # 5. Composable include=["audit"] + fields=["day_master"] keeps full receipt and strict business slice
+    audited_proj = fatebridge.run(
+        "bazi_overview",
+        bazi_birth,
+        include=[AUDIT_VIEW_NAME],
+        fields=["day_master"],
+    )
+    assert set(audited_proj) == {"day_master", "run_metadata"}
+    assert FULL_RECEIPT_KEYS <= set(audited_proj["run_metadata"])
+    assert AUDIT_VIEW_NAME not in (
+        audited_proj["run_metadata"].get("omitted_views") or []
+    )
+
+    # 6. fields=["four_pillars", "audit"] enables audit receipt while projecting strictly
+    fields_with_audit = fatebridge.run(
+        "bazi_overview",
+        bazi_birth,
+        fields=["four_pillars", AUDIT_VIEW_NAME],
+    )
+    assert set(fields_with_audit) == {"four_pillars", "run_metadata"}
+    assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
+
+    # 7. View-name fields + composable include + fields on bazi_timing and ziwei_timing
+    timing_view_proj = fatebridge.run(
+        "bazi_timing",
+        {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
+        fields=["four_pillars", "interactions"],
+    )
+    assert set(timing_view_proj) == {"four_pillars", "interaction_analysis"}
+
+    composed_timing = fatebridge.run(
+        "bazi_timing",
+        {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
+        include=["interactions"],
+        fields=["dayun", "interaction_analysis.relations"],
+    )
+    assert set(composed_timing) == {"dayun", "interaction_analysis"}
+    assert set(composed_timing["interaction_analysis"]) == {"relations"}
+
+    # 8. Wildcard fields and view-name fields on ziwei_timing
+    ziwei_birth = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "gender": "male",
+        "analysis_year": 2026,
+        "analysis_month": 6,
+        "analysis_day": 15,
+    }
+    ziwei_view = fatebridge.run("ziwei_timing", ziwei_birth, fields=["mutagen_links"])
+    assert set(ziwei_view) == {"scopes"}
+    assert ziwei_view["scopes"]
+    assert all(
+        set(scope_val) == {"mutagen_natal_links"}
+        for scope_val in ziwei_view["scopes"].values()
+    )
+
+    # 9. Unknown field path reports root keys + view names in constraints.available
+    with pytest.raises(ParameterError) as bad_field_exc:
+        fatebridge.run("bazi_overview", bazi_birth, fields=["patternz"])
+    bad_issue = bad_field_exc.value.issues[0]
+    assert bad_issue["code"] == "unknown_projection_path"
+    assert "patterns" in bad_issue["constraints"]["available"]
+    assert "calendar_basis" in bad_issue["constraints"]["available"]
+    assert "patterns" in bad_issue["constraints"]["suggestions"]
+
+
+def test_hits_truncated_and_ephemeris_model_metadata_invariants() -> None:
+    """Explicit hits_truncated warning and ephemeris_model appear on degraded/truncated runs and survive fields."""
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.tool_spec import ToolSpec
+    from fatebridge.core.contracts.base import PartialOutput
+
+    class _DummyReq(PartialOutput):
+        limit: int = 2
+
+    truncated_spec = ToolSpec(
+        name="dummy_truncated",
+        bind=lambda req: (
+            lambda limit: {
+                "chart_profile": {"ephemeris_model": "swieph"},
+                "aspect_events": [{"id": 1}, {"id": 2}],
+                "aspect_events_total_count": 5,
+                "aspect_events_truncated": True,
+            },
+            (),
+            {"limit": req.limit},
+        ),
+        summary="dummy",
+        operation_label_zh="测试截断",
+        family="western",
+        request_model=_DummyReq,
+    )
+    req = _DummyReq(limit=2)
+    raw_trunc = execute_with_receipt(truncated_spec, req)
+    assert "hits_truncated" in raw_trunc["run_metadata"]["warnings"]
+    assert raw_trunc["run_metadata"]["ephemeris_model"] == "swieph"
+
+    # Non-approximate core delivery omits ephemeris_model while preserving hits_truncated warning
+    default_trunc = deliver_response(raw_trunc, spec=truncated_spec, request=req)
+    assert "ephemeris_model" not in default_trunc["run_metadata"]
+    assert "hits_truncated" in default_trunc["run_metadata"]["warnings"]
+
+    proj_trunc = deliver_response(
+        raw_trunc, spec=truncated_spec, request=req, fields=["aspect_events"]
+    )
+    assert set(proj_trunc) == {"aspect_events", "run_metadata"}
+    assert "hits_truncated" in proj_trunc["run_metadata"]["warnings"]
+    assert "ephemeris_model" not in proj_trunc["run_metadata"]
+
+    # Degraded Moshier run retains ephemeris_model in default and fields projection
+    degraded_spec = ToolSpec(
+        name="dummy_degraded",
+        bind=lambda req: (
+            lambda: {
+                "chart_profile": {"ephemeris_model": "moshier"},
+                "aspect_events": [{"id": 1}],
+                "aspect_events_total_count": 1,
+            },
+            (),
+            {},
+        ),
+        summary="dummy degraded",
+        operation_label_zh="测试降级",
+        family="western",
+        request_model=_DummyReq,
+    )
+    raw_deg = execute_with_receipt(degraded_spec, req)
+    assert raw_deg["run_metadata"]["engine_is_approximate"] is True
+    assert raw_deg["run_metadata"]["ephemeris_model"] == "moshier"
+    assert "approximate_engine" in raw_deg["run_metadata"]["warnings"]
+
+    proj_deg = deliver_response(
+        raw_deg, spec=degraded_spec, request=req, fields=["aspect_events"]
+    )
+    assert proj_deg["run_metadata"]["engine_is_approximate"] is True
+    assert proj_deg["run_metadata"]["ephemeris_model"] == "moshier"
+    assert "approximate_engine" in proj_deg["run_metadata"]["warnings"]

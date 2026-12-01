@@ -13,6 +13,7 @@ class RunMetadata(PartialOutput):
     generated_at: str | None = audit_field(full_result="non_null")
     engine: str | None = audit_field(full_result="non_null")
     engine_is_approximate: bool | None = None
+    ephemeris_model: str | None = None
     as_of: str | None = None
     clock_timezones: list[str] | None = None
     replay_overrides: Object | None = None

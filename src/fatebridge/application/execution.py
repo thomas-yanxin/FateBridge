@@ -136,6 +136,8 @@ def execute_with_receipt(
             )
             if base_metadata["engine_is_approximate"]:
                 receipt["warnings"].append("approximate_engine")
+            if run_metadata.has_truncated_hits(result):
+                receipt["warnings"].append("hits_truncated")
             metadata: ServiceResult = {**base_metadata, **receipt}
             RunMetadata.model_validate(metadata, context={"full_result": True})
             result = {**result, "run_metadata": metadata}

@@ -284,25 +284,20 @@ async def test_three_pillar_negative_cases_422_across_surfaces(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("inc_val", "fields_val"),
-    ((["*"], ["run_metadata"]), ([], []), ([], ["run_metadata"]), (["*"], [])),
-)
-async def test_conflicting_delivery_controls_422_across_surfaces(
+async def test_composable_delivery_controls_across_surfaces(
     mcp_client: Client,
     rest_client: TestClient,
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
-    inc_val: list[str],
-    fields_val: list[str],
 ) -> None:
-    tool_name = "gua_lookup"
+    # 1. include=["audit"] + fields=["day_master"] keeps full receipt + strict business projection across all surfaces
+    tool_name = "bazi_overview"
     payload = augmented_inputs_for(tool_name, all_tool_specs)
-    py_issues = _assert_python_parameter_error(
-        tool_name, payload, as_of=e2e_as_of, include=inc_val, fields=fields_val
-    )
-    assert any(i["code"] == "conflicting_delivery_controls" for i in py_issues)
+    rest_path = rest_path_for(tool_name, all_tool_specs)
 
+    py_out = call_python_run(
+        tool_name, payload, as_of=e2e_as_of, include=["audit"], fields=["day_master"]
+    )
     mcp_out = await call_mcp_tool(
         mcp_client,
         "run_calculation",
@@ -310,9 +305,19 @@ async def test_conflicting_delivery_controls_422_across_surfaces(
             "tool": tool_name,
             "arguments": payload,
             "as_of": e2e_as_of,
-            "include": inc_val,
-            "fields": fields_val,
+            "include": ["audit"],
+            "fields": ["day_master"],
         },
+    )
+    rest_out = call_rest(
+        rest_client,
+        "POST",
+        rest_path,
+        json_body=payload,
+        params=[("as_of", e2e_as_of), ("include", "audit"), ("fields", "day_master")],
+    )
+    cli_out = call_cli_tool(
+        tool_name, payload, as_of=e2e_as_of, include=["audit"], fields=["day_master"]
     )
     batch_out = call_rest(
         rest_client,
@@ -324,37 +329,54 @@ async def test_conflicting_delivery_controls_422_across_surfaces(
                     "id": "c1",
                     "tool": tool_name,
                     "arguments": payload,
-                    "include": inc_val,
-                    "fields": fields_val,
+                    "include": ["audit"],
+                    "fields": ["day_master"],
                 }
             ],
             "as_of": e2e_as_of,
         },
     )
-    assert not mcp_out.ok and mcp_out.status_code == 422
-    assert not batch_out.ok and batch_out.status_code == 422
-    for out in (mcp_out, batch_out):
-        issues = extract_error_issues(out.payload)
-        assert any(i["code"] == "conflicting_delivery_controls" for i in issues)
 
-    if inc_val and fields_val:
-        rest_single = call_rest(
-            rest_client,
-            "POST",
-            rest_path_for(tool_name, all_tool_specs),
-            json_body=payload,
-            params=[("as_of", e2e_as_of), ("include", "*"), ("fields", "run_metadata")],
-        )
-        cli_single = call_cli_tool(
-            tool_name, payload, as_of=e2e_as_of, include=inc_val, fields=fields_val
-        )
-        assert not rest_single.ok and rest_single.status_code == 422
-        assert not cli_single.ok and cli_single.exit_code == 1
-        for out in (rest_single, cli_single):
-            assert any(
-                i["code"] == "conflicting_delivery_controls"
-                for i in extract_error_issues(out.payload)
-            )
+    for out in (py_out, mcp_out, rest_out, cli_out, batch_out):
+        assert out.ok and out.status_code == 200, out.payload
+
+    batch_item = batch_out.payload["results"][0]["result"]
+    for is_batch, body in (
+        (False, py_out.payload),
+        (False, mcp_out.payload),
+        (False, rest_out.payload),
+        (False, cli_out.payload),
+        (True, batch_item),
+    ):
+        assert set(body) == {"day_master", "run_metadata"}
+        meta = body["run_metadata"]
+        if not is_batch:
+            assert {
+                "run_id",
+                "tool_name",
+                "generated_at",
+                "engine",
+                "as_of",
+                "duration_ms",
+            } <= set(meta)
+        assert "audit" not in (meta.get("omitted_views") or [])
+
+    # 2. Empty include=[] / fields=[] compose cleanly without 422
+    empty_combo = call_python_run(
+        "gua_lookup",
+        augmented_inputs_for("gua_lookup", all_tool_specs),
+        as_of=e2e_as_of,
+        include=[],
+        fields=[],
+    )
+    assert empty_combo.ok
+
+    # 3. View-name fields ("calendar_basis") resolves its path cleanly
+    view_field_out = call_python_run(
+        tool_name, payload, as_of=e2e_as_of, fields=["day_master", "calendar_basis"]
+    )
+    assert view_field_out.ok
+    assert set(view_field_out.payload) >= {"day_master", "calendar_context"}
 
 
 @pytest.mark.asyncio

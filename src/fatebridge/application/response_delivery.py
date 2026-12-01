@@ -6,8 +6,10 @@ from pydantic import BaseModel, JsonValue
 
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.projection import (
+    _apply_projection,
+    expand_field_views,
     include_issues,
-    project_fields,
+    projection_issues,
     prune_audit_fields,
     prune_omitted_paths,
 )
@@ -24,22 +26,9 @@ def validate_delivery_controls(
     include: Iterable[str] | None,
     fields: Iterable[str] | None,
 ) -> None:
-    """Reject mutually exclusive include and fields delivery controls."""
-    if include is not None and fields is not None:
-        raise ParameterError(
-            "include 与 fields 不能同时指定",
-            [
-                {
-                    "path": "fields",
-                    "code": "conflicting_delivery_controls",
-                    "message": "include 与 fields 互斥，请仅指定其一",
-                    "constraints": {
-                        "available": ["include", "fields"],
-                        "mutually_exclusive_with": ["include"],
-                    },
-                }
-            ],
-        )
+    """Validate delivery controls (include and fields are composable)."""
+    del include, fields
+    return None
 
 
 def _segments_overlap(a: str, b: str) -> bool:
@@ -100,6 +89,7 @@ def _build_slim_run_metadata(
     clock_was_read = (isinstance(clock_timezones, list) and bool(clock_timezones)) or (
         isinstance(warnings, list) and "current_time_frozen" in warnings
     )
+    is_approximate = metadata.get("engine_is_approximate") is True
     kept_extra = set(extra_receipt_keys)
     cleaned: dict[str, JsonValue] = {}
     receipt_slimmed = False
@@ -113,6 +103,12 @@ def _build_slim_run_metadata(
             continue
         if not include_receipt:
             if key in RECEIPT_TELEMETRY_KEYS:
+                if key in kept_extra:
+                    cleaned[key] = value
+                else:
+                    receipt_slimmed = True
+                continue
+            if key == "ephemeris_model" and not is_approximate:
                 if key in kept_extra:
                     cleaned[key] = value
                 else:
@@ -184,40 +180,20 @@ def deliver_response(
     fields: list[str] | None = None,
     failed: bool = False,
 ) -> dict[str, JsonValue]:
-    """Deliver isomorphic canonical output with default_omit/audit pruning, include, or strict fields projection."""
+    """Deliver isomorphic canonical output with default_omit/audit pruning, composable include, and fields projection."""
     validate_delivery_controls(include, fields)
     if failed:
         return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
 
-    if fields:
-        projected = project_fields(payload, fields)
-        requested_meta = any(
-            field == "run_metadata" or field.startswith("run_metadata.")
-            for field in fields
-        )
-        if requested_meta:
-            projected = _slim_run_metadata(
-                projected, include_receipt=True, include_audit=True
-            )
-        else:
-            raw_meta = payload.get("run_metadata")
-            if isinstance(raw_meta, dict):
-                actionable, _ = _build_slim_run_metadata(
-                    raw_meta, include_receipt=False
-                )
-                if actionable:
-                    projected = {**projected, "run_metadata": actionable}
-        if "summary" in projected:
-            return _apply_summary_builder(projected, spec=spec, request=request)
-        return projected
-
-    include_items = list(dict.fromkeys(include)) if include else []
+    views = evidence_views(spec) if spec is not None else None
     omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
+    include_items = list(dict.fromkeys(include)) if include else []
+    field_items = list(dict.fromkeys(fields)) if fields else []
+
     include_audit = ("*" in include_items) or (AUDIT_VIEW_NAME in include_items)
     unomit_patterns: list[str] = []
 
     if include_items:
-        views = evidence_views(spec) if spec is not None else None
         issues = include_issues(
             payload,
             include_items,
@@ -226,21 +202,82 @@ def deliver_response(
         )
         if issues:
             raise ParameterError("输出包含字段无效", issues)
-        if "*" in include_items:
-            return _apply_summary_builder(
-                _slim_run_metadata(payload, include_receipt=True, include_audit=True),
-                spec=spec,
-                request=request,
-            )
-        for item in include_items:
-            if item == AUDIT_VIEW_NAME:
-                continue
-            if views is not None and item in views:
-                unomit_patterns.extend(views[item]["fields"])
-                if item in payload:
+        if "*" not in include_items:
+            for item in include_items:
+                if item == AUDIT_VIEW_NAME:
+                    continue
+                if views is not None and item in views:
+                    unomit_patterns.extend(views[item]["fields"])
+                    if item in payload:
+                        unomit_patterns.append(item)
+                else:
                     unomit_patterns.append(item)
-            else:
-                unomit_patterns.append(item)
+
+    if AUDIT_VIEW_NAME in field_items and AUDIT_VIEW_NAME not in payload:
+        include_audit = True
+        field_items = [item for item in field_items if item != AUDIT_VIEW_NAME]
+
+    if field_items:
+        issues = projection_issues(
+            payload,
+            field_items,
+            views=views,
+            default_omit=omit_patterns,
+        )
+        if issues:
+            raise ParameterError("输出字段投影无效", issues)
+        expanded_fields = expand_field_views(field_items, payload=payload, views=views)
+        projected = _apply_projection(payload, expanded_fields)
+
+        if not include_audit:
+            audit_schema = schema_audit_paths(
+                spec.output_model if spec is not None else None
+            )
+            projected, _ = prune_audit_fields(
+                projected,
+                schema_paths=audit_schema,
+                include_paths=[*unomit_patterns, *expanded_fields],
+            )
+
+        requested_meta = any(
+            field == "run_metadata" or field.startswith("run_metadata.")
+            for field in expanded_fields
+        )
+        include_receipt = (
+            include_audit or ("run_metadata" in unomit_patterns) or requested_meta
+        )
+        extra_receipt_keys = tuple(
+            path.removeprefix("run_metadata.")
+            for path in unomit_patterns
+            if path.startswith("run_metadata.")
+        )
+        if requested_meta:
+            projected = _slim_run_metadata(
+                projected,
+                include_receipt=True,
+                include_audit=include_audit,
+                extra_receipt_keys=extra_receipt_keys,
+            )
+        else:
+            raw_meta = payload.get("run_metadata")
+            if isinstance(raw_meta, dict):
+                meta_out, _ = _build_slim_run_metadata(
+                    raw_meta,
+                    include_receipt=include_receipt,
+                    extra_receipt_keys=extra_receipt_keys,
+                )
+                if meta_out:
+                    projected = {**projected, "run_metadata": meta_out}
+        if "summary" in projected:
+            return _apply_summary_builder(projected, spec=spec, request=request)
+        return projected
+
+    if include_items and "*" in include_items:
+        return _apply_summary_builder(
+            _slim_run_metadata(payload, include_receipt=True, include_audit=True),
+            spec=spec,
+            request=request,
+        )
 
     if omit_patterns:
         pruned, omitted_domain = prune_omitted_paths(
