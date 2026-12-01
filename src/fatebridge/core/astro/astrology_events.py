@@ -121,6 +121,25 @@ SYSTEM_BARYCENTER_BODIES: frozenset[str] = frozenset(
 )
 THEORETICAL_NODE_BODIES: frozenset[str] = frozenset({"north_node", "true_node"})
 GOLDEN_RATIO_RECIPROCAL = (math.sqrt(5.0) - 1.0) / 2.0
+# Strict upper bounds on geocentric apparent ecliptic longitude speed (deg/day)
+# with >1.5x-2x headroom across millennia (tropical and sidereal Lahiri).
+# Used for exact Lipschitz step-skipping and local station-cell bounds on
+# native Swiss Ephemeris runs.
+MAX_GEOCENTRIC_SPEED_DEG_PER_DAY: dict[int, float] = {
+    0: 1.5,  # sun (peak ~1.02 deg/day)
+    2: 2.8,  # mercury (peak ~2.20 deg/day)
+    3: 1.6,  # venus (peak ~1.26 deg/day)
+    4: 1.0,  # mars (peak ~0.79 deg/day)
+    5: 0.35,  # jupiter (peak ~0.24 deg/day)
+    6: 0.20,  # saturn (peak ~0.13 deg/day)
+    7: 0.10,  # uranus (peak ~0.065 deg/day)
+    8: 0.07,  # neptune (peak ~0.041 deg/day)
+    9: 0.08,  # pluto (peak ~0.041 deg/day)
+    10: 0.08,  # mean north node (~0.053 deg/day)
+    15: 0.30,  # chiron (perihelion peak ~0.17 deg/day)
+}
+_MAX_ADAPTIVE_SKIP_DAYS = 1500.0
+_STATION_GOLDEN_THRESHOLD_DEG = 0.01
 
 
 def build_ephemeris_source_identity(
@@ -447,12 +466,25 @@ def _longitude_crossings(
         if fast_direct:
             sample = (sample[0], sample[1], sample[2], ())
         sample_diff = math.remainder(sample[0] - target_longitude, 360.0)
+        max_speed = (
+            MAX_GEOCENTRIC_SPEED_DEG_PER_DAY.get(planet_id) if fast_direct else None
+        )
+        skip_margin = max(2.0, max_speed * step_days) if max_speed is not None else 0.0
         last_point: TTInstant | None = None
         while cursor != limit:
+            current_step = step_days
+            used_adaptive_skip = False
+            if max_speed is not None:
+                remaining_deg = abs(sample_diff)
+                if remaining_deg > skip_margin:
+                    safe_skip = (remaining_deg - skip_margin) / max_speed
+                    if safe_skip > step_days:
+                        current_step = min(safe_skip, _MAX_ADAPTIVE_SKIP_DAYS)
+                        used_adaptive_skip = True
             following = (
-                max(cursor - step_days, limit)
+                max(cursor - current_step, limit)
                 if reverse
-                else min(cursor + step_days, limit)
+                else min(cursor + current_step, limit)
             )
             if following == cursor:
                 raise ValueError("Longitude-crossing scan step does not advance TT")
@@ -480,6 +512,25 @@ def _longitude_crossings(
             ):
                 raise EphemerisSourceError("model_changed")
             next_diff = math.remainder(next_sample[0] - target_longitude, 360.0)
+            if used_adaptive_skip:
+                crossed_or_close = abs(next_diff) < 0.5 * skip_margin or (
+                    (sample_diff <= 0.0 <= next_diff or next_diff <= 0.0 <= sample_diff)
+                    and abs(next_diff - sample_diff) < 180.0
+                )
+                if not crossed_or_close:
+                    cursor, sample, sample_diff = following, next_sample, next_diff
+                    continue
+                following = (
+                    max(cursor - step_days, limit)
+                    if reverse
+                    else min(cursor + step_days, limit)
+                )
+                if following == cursor:
+                    raise ValueError("Longitude-crossing scan step does not advance TT")
+                next_sample = _motion_fast(following)
+                if expected_ret is not None and next_sample[2] != expected_ret:
+                    raise EphemerisSourceError("model_changed")
+                next_diff = math.remainder(next_sample[0] - target_longitude, 360.0)
             if reverse:
                 previous_jd, previous, p_diff, jd, current, c_diff = (
                     following,
@@ -498,7 +549,12 @@ def _longitude_crossings(
                     next_sample,
                     next_diff,
                 )
-            has_station_near = min(abs(p_diff), abs(c_diff)) <= 12.0 and (
+            station_reach = (
+                min(12.0, 0.6 * max_speed * (jd - previous_jd) + 0.25)
+                if max_speed is not None
+                else 12.0
+            )
+            has_station_near = min(abs(p_diff), abs(c_diff)) <= station_reach and (
                 previous[1] * current[1] < 0.0
                 or ((previous[1] == 0.0) != (current[1] == 0.0))
             )
@@ -519,59 +575,86 @@ def _longitude_crossings(
                     turn = jd
                 else:
                     low, high = previous_jd, jd
-                    for _ in range(64):
-                        mid = (low + high) / 2
+                    v_low_s, v_high_s = previous[1], current[1]
+                    low_speed_negative = previous[1] < 0.0
+                    last_side = 0
+                    for step_idx in range(64):
+                        mid = (low + high) / 2.0
                         if mid in (low, high):
                             break
-                        mid_sample_speed = same_source(mid, current)[1]
-                        if mid_sample_speed == 0:
-                            low = high = mid
+                        cand = mid
+                        if step_idx % 4 != 3:
+                            denom = v_high_s - v_low_s
+                            if denom != 0.0 and math.isfinite(denom):
+                                sec = low - v_low_s * (high - low) / denom
+                                if low < sec < high:
+                                    cand = sec
+                        mid_sample_speed = same_source(cand, current)[1]
+                        if mid_sample_speed == 0.0:
+                            low = high = cand
                             break
-                        if (mid_sample_speed < 0) == (previous[1] < 0):
-                            low = mid
+                        if (mid_sample_speed < 0.0) == low_speed_negative:
+                            low, v_low_s = cand, mid_sample_speed
+                            if last_side == -1:
+                                v_high_s *= 0.5
+                            last_side = -1
                         else:
-                            high = mid
-                    turn = (low + high) / 2
+                            high, v_high_s = cand, mid_sample_speed
+                            if last_side == 1:
+                                v_low_s *= 0.5
+                            last_side = 1
+                    turn = (low + high) / 2.0
                 split_jds: set[float] = set()
                 if previous_jd < turn < jd:
                     split_jds.add(turn)
-                a, b = previous_jd, jd
-                direction = 1 if previous[1] > 0.0 or current[1] < 0.0 else -1
                 turn_lon = same_source_lon(turn, current)
+                need_golden = (
+                    not fast_direct
+                    or abs(_wrapped_diff(turn_lon, target_longitude))
+                    <= _STATION_GOLDEN_THRESHOLD_DEG
+                )
+                if need_golden:
+                    a, b = previous_jd, jd
+                    direction = 1 if previous[1] > 0.0 or current[1] < 0.0 else -1
 
-                def altitude(at: float) -> tuple[int, float]:
-                    longitude = same_source_lon(at, current)
-                    delta = longitude - turn_lon
-                    wrap = int(delta < -180) - int(delta > 180)
-                    return direction * wrap, direction * longitude
+                    def altitude(at: float) -> tuple[int, float]:
+                        longitude = same_source_lon(at, current)
+                        delta = longitude - turn_lon
+                        wrap = int(delta < -180) - int(delta > 180)
+                        return direction * wrap, direction * longitude
 
-                turn_score = (0, direction * turn_lon)
-                c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
-                d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
-                fc, fd = altitude(c), altitude(d)
-                best = max((turn_score, turn), (fc, c), (fd, d))
-                for _ in range(96):
-                    if b - a <= 4 * math.ulp(max(abs(a), abs(b))) or c >= d:
-                        break
-                    if fc < fd:
-                        a, c, fc = c, d, fd
-                        d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
-                        fd = altitude(d)
-                    else:
-                        b, d, fd = d, c, fc
-                        c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
-                        fc = altitude(c)
-                    best = max(best, (fc, c), (fd, d))
-                for _ in range(8):
-                    if a > b:
-                        break
-                    best = max(best, (altitude(a), a))
-                    a = math.nextafter(a, math.inf)
-                extremum_score, extremum = best
-                if extremum_score > turn_score and previous_jd < extremum < jd:
-                    split_jds.add(extremum)
+                    turn_score = (0, direction * turn_lon)
+                    c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
+                    d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
+                    fc, fd = altitude(c), altitude(d)
+                    best = max((turn_score, turn), (fc, c), (fd, d))
+                    for _ in range(96):
+                        if b - a <= 4 * math.ulp(max(abs(a), abs(b))) or c >= d:
+                            break
+                        if fc < fd:
+                            a, c, fc = c, d, fd
+                            d = a + GOLDEN_RATIO_RECIPROCAL * (b - a)
+                            fd = altitude(d)
+                        else:
+                            b, d, fd = d, c, fc
+                            c = b - GOLDEN_RATIO_RECIPROCAL * (b - a)
+                            fc = altitude(c)
+                        best = max(best, (fc, c), (fd, d))
+                    for _ in range(8):
+                        if a > b:
+                            break
+                        best = max(best, (altitude(a), a))
+                        a = math.nextafter(a, math.inf)
+                    extremum_score, extremum = best
+                    if extremum_score > turn_score and previous_jd < extremum < jd:
+                        split_jds.add(extremum)
                 for split_jd in sorted(split_jds):
-                    knots.append((split_jd, same_source_lon(split_jd, current)))
+                    knot_lon = (
+                        turn_lon
+                        if split_jd == turn
+                        else same_source_lon(split_jd, current)
+                    )
+                    knots.append((split_jd, knot_lon))
             knots.append((jd, current[0]))
             cells = list(zip(knots, knots[1:]))
             if reverse:
