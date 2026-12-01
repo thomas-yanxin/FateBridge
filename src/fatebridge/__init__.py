@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from fatebridge.application.discovery import DiscoveryDetail, ToolSurface
     from fatebridge.application.tool_spec import ServiceResult
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 __author__ = "thomas-yanxin"
 
 __all__ = ["__version__", "__author__", "discover", "tools", "run", "batch"]

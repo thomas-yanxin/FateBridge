@@ -91,6 +91,11 @@ jobs:
               and not path.is_relative_to("src/fatebridge/validation")
               and path.name != "de440-solar-record-atlas-v1.bin.gz"
               and not path.match("src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz")
+              and path.relative_to("src").as_posix() not in {
+                  "fatebridge/data/places/world.json",
+                  "fatebridge/data/places/china.json",
+                  "fatebridge/data/places/countries.json",
+              }
           }
           wheel, = Path("dist").glob("*.whl")
           with ZipFile(wheel) as archive:
@@ -115,15 +120,16 @@ jobs:
           from fatebridge.api import app
           from fatebridge.core.astro.iers_ut1 import c04_table
           from fatebridge.core.astro.orbits import ApproximateEphemeris
-          from fatebridge.services.tool_catalog import CATALOG
+          from fatebridge.services.tool_catalog import all_catalog
           c04_table()
-          pluto = ApproximateEphemeris(2451545.0, 2451545.0).state("Pluto")
+          pluto = ApproximateEphemeris(2451545.0, 2451545.0).state("pluto")
           assert 0.0 <= pluto["longitude"] < 360.0
           with TestClient(app) as client:
               assert client.get("/health").json() == {"status": "healthy"}
               assert client.get("/openapi.json").json()["info"]["version"] == __version__
               response = client.post("/api/bazi/birth-chart", params={
-                  "fields": "day_master",
+                  "fields": ["day_master", "run_metadata"],
+                  "include": ["audit"],
               }, json={
                   "birth_year": 1990, "birth_month": 5, "birth_day": 15,
                   "birth_hour": 10, "birth_minute": 30, "gender": "male",
@@ -132,7 +138,7 @@ jobs:
               assert response.status_code == 200, response.text
               assert response.json()["run_metadata"]["tool_name"] == "bazi_birth_chart"
               assert response.json()["day_master"]
-          print(f"Installed wheel OK: {__version__}, {len(CATALOG)} catalog records")
+          print(f"Installed wheel OK: {__version__}, {len(all_catalog())} catalog records")
           PY
 
       - name: Upload distribution artifacts
