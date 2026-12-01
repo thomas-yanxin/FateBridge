@@ -274,7 +274,7 @@ CI_GUAN_PILLARS: dict[str, str] = {
     "庚": "壬申",
     "辛": "癸酉",
     "壬": "癸亥",
-    "癸": "壬子",
+    "癸": "丙子",
 }
 
 LU_SHEN_TARGETS = dict(zip("甲乙丙丁戊己庚辛壬癸", "寅卯巳午巳午申酉亥子"))
@@ -340,8 +340,8 @@ GUO_YIN_TARGETS = {
 
 DE_XIU_GROUPS = (
     (("寅", "午", "戌"), ("丙", "丁"), ("戊", "癸")),
-    (("申", "子", "辰"), ("壬", "癸", "戊", "己"), ("丙", "辛", "甲")),
-    (("巳", "酉", "丑"), ("庚", "辛"), ("乙",)),
+    (("申", "子", "辰"), ("壬", "癸", "戊", "己"), ("丙", "辛", "甲", "己")),
+    (("巳", "酉", "丑"), ("庚", "辛"), ("乙", "庚")),
     (("亥", "卯", "未"), ("甲", "乙"), ("丁", "壬")),
 )
 
@@ -360,7 +360,7 @@ LIU_XIA_TARGETS = {
 
 HONG_YAN_TARGETS = {
     "甲": "午",
-    "乙": "午",
+    "乙": "申",
     "丙": "寅",
     "丁": "未",
     "戊": "辰",
@@ -407,9 +407,43 @@ SHI_LING_DAYS = frozenset(
     {"甲辰", "乙亥", "丙辰", "丁酉", "戊午", "庚戌", "庚寅", "辛亥", "壬寅", "癸未"}
 )
 JIN_SHEN_PILLARS = frozenset({"甲子", "甲午", "己卯", "己酉"})
-TUI_SHEN_PILLARS = frozenset(
-    {"甲戌", "甲辰", "乙丑", "乙未", "戊戌", "戊辰", "己丑", "己未"}
+TUI_SHEN_PILLARS = frozenset({"丁丑", "壬辰", "丁未", "壬戌"})
+KUI_GANG_DAYS = frozenset({"庚辰", "庚戌", "壬辰", "戊戌"})
+JIN_SHEN_STAR_PILLARS = frozenset({"乙丑", "己巳", "癸酉"})
+GU_LUAN_DAYS = frozenset(
+    {"乙巳", "丁巳", "辛亥", "戊申", "甲寅", "丙午", "戊午", "壬子"}
 )
+TIAN_SHE_DAYS = {
+    "寅": "戊寅",
+    "卯": "戊寅",
+    "辰": "戊寅",
+    "巳": "甲午",
+    "午": "甲午",
+    "未": "甲午",
+    "申": "戊申",
+    "酉": "戊申",
+    "戌": "戊申",
+    "亥": "甲子",
+    "子": "甲子",
+    "丑": "甲子",
+}
+SANG_MEN_TARGETS = {
+    b: EARTHLY_BRANCHES[(i + 2) % 12] for i, b in enumerate(EARTHLY_BRANCHES)
+}
+DIAO_KE_TARGETS = {
+    b: EARTHLY_BRANCHES[(i - 2) % 12] for i, b in enumerate(EARTHLY_BRANCHES)
+}
+GOU_JIAO_TARGETS = {
+    b: (EARTHLY_BRANCHES[(i + 3) % 12], EARTHLY_BRANCHES[(i + 9) % 12])
+    for i, b in enumerate(EARTHLY_BRANCHES)
+}
+_NAYIN_CHAR_TO_EN = {
+    "金": "metal",
+    "木": "wood",
+    "水": "water",
+    "火": "fire",
+    "土": "earth",
+}
 SI_FEI_DAYS = {
     "寅": {"庚申", "辛酉"},
     "卯": {"庚申", "辛酉"},
@@ -474,7 +508,7 @@ def _format_hits(hits: list[dict[str, Any]]) -> str:
 def _compute_kongwang_details(pillars: Pillars) -> dict[str, Any]:
     active_order = tuple(pos for pos in ORDER if pos in pillars)
     by_pillar = {
-        pos: list(kongwang_for_ganzhi(f"{pillars[pos][0]}{pillars[pos][1]}"))
+        pos: list(kongwang_for_ganzhi(f"{pillars[pos][0]}{pillars[pos][1]}")[:2])
         for pos in active_order
     }
     year_kw = set(by_pillar["year"])
@@ -487,13 +521,23 @@ def _compute_kongwang_details(pillars: Pillars) -> dict[str, Any]:
     jielu_targets = JIE_LU_KONGWANG_TARGETS[day_stem]
     jielu_hit = (hour_tuple[1] in jielu_targets) if hour_tuple is not None else False
 
-    # 四大空亡: 甲子/甲午旬缺水(海/水空), 甲寅/甲申旬缺金(金空)
+    # 四大空亡: 甲子/甲午旬缺水(海/水空), 甲寅/甲申旬缺金(金空); 《三命通会》核查各柱纳音见所缺五行
     day_kw_pair = tuple(by_pillar["day"])
     sida_element = None
     if day_kw_pair in {("戌", "亥"), ("辰", "巳")}:
         sida_element = "water"
     elif day_kw_pair in {("子", "丑"), ("午", "未")}:
         sida_element = "metal"
+    sida_nayin_positions = (
+        [
+            pos
+            for pos in active_order
+            if _NAYIN_CHAR_TO_EN.get(get_nayin(pillars[pos][0], pillars[pos][1])[-1])
+            == sida_element
+        ]
+        if sida_element is not None
+        else []
+    )
 
     return {
         "by_pillar": by_pillar,
@@ -503,6 +547,11 @@ def _compute_kongwang_details(pillars: Pillars) -> dict[str, Any]:
         "day_kongwang_positions": day_kw_positions,
         "jielu_kongwang": {"targets": list(jielu_targets), "hour_hit": jielu_hit},
         "sida_kongwang_element": sida_element,
+        "sida_kongwang": {
+            "element": sida_element,
+            "positions": sida_nayin_positions,
+            "triggered": bool(sida_nayin_positions),
+        },
     }
 
 
@@ -513,6 +562,7 @@ def _evaluate_star_rules(
     branch_map: dict[str, str],
     pillar_map: dict[str, str],
     tian_yi_school: Literal["standard", "alt_yang_yin"] = "standard",
+    gender: str | None = None,
 ) -> list[dict[str, Any]]:
     year_stem, year_branch = pillars["year"]
     month_branch = pillars["month"][1]
@@ -571,6 +621,16 @@ def _evaluate_star_rules(
 
     add_branch_star("年支红鸾", "year_branch", [HONG_LUAN_TARGETS[year_branch]])
     add_branch_star("年支天喜", "year_branch", [TIAN_XI_TARGETS[year_branch]])
+    add_branch_star("年支丧门", "year_branch", [SANG_MEN_TARGETS[year_branch]])
+    add_branch_star("年支吊客", "year_branch", [DIAO_KE_TARGETS[year_branch]])
+    add_branch_star("年支勾绞煞", "year_branch", list(GOU_JIAO_TARGETS[year_branch]))
+    if gender in {"male", "female"}:
+        is_yang_year = HEAVENLY_STEMS.index(year_stem) % 2 == 0
+        yc_offset = 7 if (is_yang_year == (gender == "male")) else 5
+        yc_target = EARTHLY_BRANCHES[
+            (EARTHLY_BRANCHES.index(year_branch) + yc_offset) % 12
+        ]
+        add_branch_star("年支元辰", "year_branch", [yc_target])
 
     # 禄刃 & 贵人
     add_branch_star("日主禄神", "day_stem", [LU_SHEN_TARGETS[day_stem]])
@@ -650,8 +710,10 @@ def _evaluate_star_rules(
             )
             break
 
-    # 天罗地网 / 特殊日柱 / 三奇 / 童子 / 进退神 (only emit when checking natal 4 pillars)
-    if set(branch_map) == set(ORDER):
+    # 天罗地网 / 特殊日柱 / 三奇 / 童子 / 进退神 / 魁罡 / 孤鸾 / 天赦 / 金神 / 截路空亡
+    is_natal = set(branch_map) <= set(ORDER) and "day" in branch_map
+    if is_natal:
+        has_hour = "hour" in branch_map
         branches_set = set(branch_map.values())
         luo_wang: list[dict[str, Any]] = []
         if {"戌", "亥"} <= branches_set:
@@ -669,7 +731,7 @@ def _evaluate_star_rules(
         )
 
         # 三奇贵人 (adjacent pillar stems)
-        ordered_stems = "".join(stem_map[p] for p in ORDER)
+        ordered_stems = "".join(stem_map[p] for p in ORDER if p in stem_map)
         sanqi_hits: list[dict[str, Any]] = []
         for kind, seq in (
             ("sky_three_wonders", "甲戊庚"),
@@ -694,6 +756,8 @@ def _evaluate_star_rules(
             ("十恶大败", SHI_E_DA_BAI),
             ("阴阳差错", YIN_YANG_CHA_CUO),
             ("十灵日", SHI_LING_DAYS),
+            ("魁罡", KUI_GANG_DAYS),
+            ("孤鸾煞", GU_LUAN_DAYS),
         ):
             hit = (
                 [{"pillar": "day", "value": day_pillar}] if day_pillar in table else []
@@ -702,7 +766,9 @@ def _evaluate_star_rules(
                 {
                     "label": name,
                     "anchor": "day_pillar",
-                    "targets": [day_pillar],
+                    "targets": sorted(table)
+                    if name in {"魁罡", "孤鸾煞"}
+                    else [day_pillar],
                     "hits": hit,
                     "value": _format_hits(hit),
                 }
@@ -723,15 +789,31 @@ def _evaluate_star_rules(
             }
         )
 
+        tianshe_target = TIAN_SHE_DAYS[month_branch]
+        tianshe_hit = (
+            [{"pillar": "day", "value": day_pillar}]
+            if day_pillar == tianshe_target
+            else []
+        )
+        rows.append(
+            {
+                "label": "天赦日",
+                "anchor": "month_branch_and_day_pillar",
+                "targets": [tianshe_target],
+                "hits": tianshe_hit,
+                "value": _format_hits(tianshe_hit),
+            }
+        )
+
         jinshen_hits = [
             {"pillar": p, "value": pillar_map[p]}
             for p in ORDER
-            if pillar_map[p] in JIN_SHEN_PILLARS
+            if p in pillar_map and pillar_map[p] in JIN_SHEN_PILLARS
         ]
         tuishen_hits = [
             {"pillar": p, "value": pillar_map[p]}
             for p in ORDER
-            if pillar_map[p] in TUI_SHEN_PILLARS
+            if p in pillar_map and pillar_map[p] in TUI_SHEN_PILLARS
         ]
         if jinshen_hits:
             rows.append(
@@ -754,15 +836,16 @@ def _evaluate_star_rules(
                 }
             )
 
-        # 童子煞: 春秋寅子贵, 冬夏卯未辰 (日支或时支)
+        # 童子煞: 春秋寅子贵, 冬夏卯未辰 (日支或已知时支)
         tongzi_targets = (
             ("寅", "子")
             if month_branch in {"寅", "卯", "辰", "申", "酉", "戌"}
             else ("卯", "未", "辰")
         )
+        tongzi_pillars = ("day", "hour") if has_hour else ("day",)
         tongzi_hits = [
             {"pillar": p, "value": branch_map[p]}
-            for p in ("day", "hour")
+            for p in tongzi_pillars
             if branch_map[p] in tongzi_targets
         ]
         rows.append(
@@ -775,22 +858,38 @@ def _evaluate_star_rules(
             }
         )
 
-        # 截路空亡 (day_stem -> hour_branch)
-        jielu_targets = JIE_LU_KONGWANG_TARGETS[day_stem]
-        jielu_hits = (
-            [{"pillar": "hour", "value": hour_pillar}]
-            if hour_pillar is not None and pillars["hour"][1] in jielu_targets
-            else []
-        )
-        rows.append(
-            {
-                "label": "截路空亡",
-                "anchor": "day_stem_and_hour_branch",
-                "targets": list(jielu_targets),
-                "hits": jielu_hits,
-                "value": _format_hits(jielu_hits),
-            }
-        )
+        # 时柱神煞 (仅已知时柱时计算): 截路空亡 / 金神
+        if has_hour and hour_pillar is not None:
+            jielu_targets = JIE_LU_KONGWANG_TARGETS[day_stem]
+            jielu_hits = (
+                [{"pillar": "hour", "value": hour_pillar}]
+                if pillars["hour"][1] in jielu_targets
+                else []
+            )
+            rows.append(
+                {
+                    "label": "截路空亡",
+                    "anchor": "day_stem_and_hour_branch",
+                    "targets": list(jielu_targets),
+                    "hits": jielu_hits,
+                    "value": _format_hits(jielu_hits),
+                }
+            )
+
+            gold_spirit_hits = (
+                [{"pillar": "hour", "value": hour_pillar}]
+                if hour_pillar in JIN_SHEN_STAR_PILLARS
+                else []
+            )
+            rows.append(
+                {
+                    "label": "金神",
+                    "anchor": "hour_pillar",
+                    "targets": sorted(JIN_SHEN_STAR_PILLARS),
+                    "hits": gold_spirit_hits,
+                    "value": _format_hits(gold_spirit_hits),
+                }
+            )
 
     return rows
 
@@ -801,6 +900,7 @@ def build_shensha_profile(
     three_origins: dict[str, dict[str, Any]] | None = None,
     taixi: dict[str, Any] | None = None,
     tian_yi_school: Literal["standard", "alt_yang_yin"] = "standard",
+    gender: str | None = None,
 ) -> dict[str, Any]:
     """Compute complete natal 神煞 strictly separated from 三垣/胎息."""
     active_order = tuple(p for p in ORDER if p in pillars)
@@ -814,6 +914,7 @@ def build_shensha_profile(
         branch_map=natal_branches,
         pillar_map=natal_pillars,
         tian_yi_school=tian_yi_school,
+        gender=gender,
     )
     kongwang = _compute_kongwang_details(pillars)
 
@@ -827,11 +928,16 @@ def build_shensha_profile(
 
     entries: list[dict[str, str]] = [
         *nayin_entries,
-        {"label": "年柱空亡", "value": "".join(kongwang["year_kongwang"])},
-        {"label": "月柱空亡", "value": "".join(kongwang["by_pillar"]["month"])},
-        {"label": "日柱空亡", "value": "".join(kongwang["day_kongwang"])},
+        {"label": "年柱空亡", "value": "".join(kongwang["year_kongwang"]) + "空"},
+        {"label": "月柱空亡", "value": "".join(kongwang["by_pillar"]["month"]) + "空"},
+        {"label": "日柱空亡", "value": "".join(kongwang["day_kongwang"]) + "空"},
         *(
-            [{"label": "时柱空亡", "value": "".join(kongwang["by_pillar"]["hour"])}]
+            [
+                {
+                    "label": "时柱空亡",
+                    "value": "".join(kongwang["by_pillar"]["hour"]) + "空",
+                }
+            ]
             if "hour" in kongwang["by_pillar"]
             else []
         ),
@@ -861,6 +967,7 @@ def build_shensha_profile(
             branch_map=aux_branches,
             pillar_map=aux_pillars,
             tian_yi_school=tian_yi_school,
+            gender=gender,
         ):
             if row["hits"]:
                 aux_hits.append({"label": row["label"], "value": row["value"]})
@@ -928,8 +1035,8 @@ def timing_shensha(
     if layer_branch == GUA_SU_TARGETS[year_branch]:
         stars.append({"name": "guasu", "anchor": "year_branch"})
 
-    day_kw = set(kongwang_for_ganzhi(f"{day_stem}{day_branch}"))
-    year_kw = set(kongwang_for_ganzhi(f"{year_stem}{year_branch}"))
+    day_kw = set(kongwang_for_ganzhi(f"{day_stem}{day_branch}")[:2])
+    year_kw = set(kongwang_for_ganzhi(f"{year_stem}{year_branch}")[:2])
     if layer_branch in day_kw:
         stars.append({"name": "day_kongwang_filled", "anchor": "day_pillar"})
     if layer_branch in year_kw:

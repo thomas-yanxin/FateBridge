@@ -22,6 +22,7 @@ from fatebridge.core.bazi.shensha import (
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,
+    BRANCH_HARMS,
     BRANCH_HIDDEN_STEMS,
     DESTRUCTION_CYCLE,
     GENERATION_CYCLE,
@@ -143,7 +144,7 @@ def analyze_day_pillar_synergy(first: Pillars, second: Pillars) -> dict[str, Any
         "branch_six_harmony": branch_comb,
         "yuanyang_he": yuanyang,
         "branch_six_clash": branch_clash,
-        "branch_six_harm": False,
+        "branch_six_harm": BRANCH_HARMS.get(b1) == b2,
         "branch_six_break": BRANCH_BREAKS.get(b1) == b2,
         "branch_hidden_harmony": frozenset((b1, b2)) in BRANCH_HIDDEN_COMBINATIONS,
         "tian_ke_di_chong": bool(
@@ -204,12 +205,12 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
             if pos:
                 hits.append({"star": label, "positions": pos})
 
-        peach_target = next(
+        peach_targets = {
             t
             for g, t in PEACH_BLOSSOM_TARGETS
             if s_year_branch in g or s_day_branch in g
-        )
-        peach_pos = [p for p, b in dst_branches.items() if b == peach_target]
+        }
+        peach_pos = [p for p, b in dst_branches.items() if b in peach_targets]
         if peach_pos:
             hits.append({"star": "peach_blossom", "positions": peach_pos})
 
@@ -219,7 +220,7 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
             if pos:
                 hits.append({"star": label, "positions": pos})
 
-        day_kw = set(kongwang_for_ganzhi(f"{s_day_stem}{s_day_branch}"))
+        day_kw = set(kongwang_for_ganzhi(f"{s_day_stem}{s_day_branch}")[:2])
         kw_pos = [p for p, b in dst_branches.items() if b in day_kw]
         if kw_pos:
             hits.append({"star": "kongwang_filled", "positions": kw_pos})

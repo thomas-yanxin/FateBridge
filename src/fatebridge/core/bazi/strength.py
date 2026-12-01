@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, replace
 from fractions import Fraction
 from typing import Any, DefaultDict, Literal, Mapping
@@ -128,7 +129,7 @@ DIAOHOU_TABLE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
         "丑": ("丙", ("甲",)),
     },
     "庚": {
-        "寅": ("戊", ("甲", "壬", "丙", "丁")),
+        "寅": ("丙", ("甲", "丁")),
         "卯": ("丁", ("甲", "庚", "丙")),
         "辰": ("甲", ("丁", "壬", "癸")),
         "巳": ("壬", ("戊", "丙", "丁")),
@@ -163,7 +164,7 @@ DIAOHOU_TABLE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
         "午": ("癸", ("庚", "辛")),
         "未": ("辛", ("甲",)),
         "申": ("戊", ("丁",)),
-        "酉": ("甲", ()),  # fallback handled below
+        "酉": ("甲", ()),
         "戌": ("甲", ("丙",)),
         "亥": ("戊", ("丙", "庚")),
         "子": ("戊", ("丙",)),
@@ -179,12 +180,11 @@ DIAOHOU_TABLE: dict[str, dict[str, tuple[str, tuple[str, ...]]]] = {
         "申": ("丁", ()),
         "酉": ("辛", ("丙",)),
         "戌": ("辛", ("甲", "壬", "癸")),
-        "亥": ("庚", ("辛", "戊", "丁")),
+        "亥": ("庚", ("辛", "丙", "戊")),
         "子": ("丙", ("辛",)),
         "丑": ("丙", ("辛",)),
     },
 }
-DIAOHOU_TABLE["壬"]["酉"] = ("甲", ("庚",))
 
 
 def seasonal_climate_god(
@@ -245,7 +245,7 @@ PHASE_FACTORS: dict[str, float] = {
 @dataclass(frozen=True)
 class StrengthPolicy:
     branch_budget: float = 1.0
-    month_multiplier: float = 2.0
+    month_multiplier: float = 1.6
     seasonal_spread: float = 1.0
     reveal_multiplier: float = 1.0
     clash_decay: float = 0.35
@@ -408,12 +408,21 @@ def evaluate_strength_policy(
     ]
     month_phase = phases[ELEMENT_TO_EN[day_elem]]
     in_season = month_phase in {"prosperous", "prime"}
+    principal_vigorous_roots = [
+        pos
+        for pos in vigorous_roots
+        if STEM_ELEMENTS[BRANCH_HIDDEN_STEMS[pillars[pos][1]][0]][0] == day_elem
+    ]
 
     final_label = numerical_label
     decision_rule = "weighted_balance"
-    if len(vigorous_roots) >= 2 and in_season and numerical_label == "balanced":
+    if len(principal_vigorous_roots) >= 2 or (
+        len(vigorous_roots) >= 2 and in_season
+    ):
         final_label = "strong"
-        decision_rule = "vigorous_roots_with_season"
+        decision_rule = (
+            "vigorous_roots_with_season" if in_season else "vigorous_double_roots"
+        )
     elif not vigorous_roots and not in_season and numerical_label == "balanced":
         final_label = "weak"
         decision_rule = "rootless_out_of_season"
@@ -776,11 +785,15 @@ def _adjudicate_month_pattern(
                 rescues.append("财星化伤生官")
         if "七杀" in visible_gods:
             obstructions.append("官杀混杂")
-        useful = [
-            ELEMENT_TO_EN[roles["wealth"]],
-            ELEMENT_TO_EN[roles["seal"]],
-            ELEMENT_TO_EN[roles["officer"]],
-        ]
+        useful = (
+            [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
+            if strength_eval["strength_level"] == "weak"
+            else [
+                ELEMENT_TO_EN[roles["wealth"]],
+                ELEMENT_TO_EN[roles["seal"]],
+                ELEMENT_TO_EN[roles["officer"]],
+            ]
+        )
         avoid = [ELEMENT_TO_EN[roles["output"]]]
     elif label == "七杀格":
         if "食神" in all_gods:
@@ -842,7 +855,9 @@ def _adjudicate_month_pattern(
         if "正印" in all_gods or "偏印" in all_gods:
             rescues.append("伤官佩印")
             useful = [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
-        elif "正财" in all_gods or "偏财" in all_gods:
+        elif (
+            "正财" in all_gods or "偏财" in all_gods
+        ) and strength_eval["strength_level"] != "weak":
             rescues.append("伤官生财")
             useful = [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
         else:
@@ -928,6 +943,39 @@ def _fuyi_elements(day_elem: Element, strength: str) -> tuple[list[str], list[st
     )
 
 
+def _tongguan_elements(
+    effective: Mapping[str, float],
+    *,
+    roles: Mapping[str, Element],
+    obstructions: Sequence[str] = (),
+) -> list[str]:
+    """Identify mediating (通关) elements bridging two strong mutually-controlling forces."""
+    total = sum(effective.values()) or 1.0
+    shares = {e: effective[ELEMENT_TO_EN[e]] / total for e in Element}
+    scored: list[tuple[float, str]] = []
+    for controller, controlled in DESTRUCTION_CYCLE.items():
+        if shares[controller] >= 0.22 and shares[controlled] >= 0.22:
+            mediator = GENERATION_CYCLE[controller]
+            scored.append(
+                (shares[controller] + shares[controlled], ELEMENT_TO_EN[mediator])
+            )
+    scored.sort(key=lambda item: item[0], reverse=True)
+    result = [elem for _, elem in scored]
+    obstruction_mediators = {
+        "伤官见官": roles["wealth"],
+        "贪财坏印": roles["officer"],
+        "比劫争财": roles["output"],
+        "枭神夺食": roles["peer"],
+    }
+    for obs in obstructions:
+        med = obstruction_mediators.get(obs)
+        if med is not None:
+            med_en = ELEMENT_TO_EN[med]
+            if med_en not in result:
+                result.append(med_en)
+    return list(dict.fromkeys(result))
+
+
 def analyze_elements_and_structure(
     pillars: Pillars,
     *,
@@ -950,8 +998,6 @@ def analyze_elements_and_structure(
     ordinary_applicable = special is None
 
     if special is not None:
-        useful = list(special["useful_elements"])
-        avoid = list(special["avoid_elements"])
         if special["category"] == "zhuan_wang":
             body_strength: Literal["strong", "balanced", "weak"] = "strong"
         elif special["category"] == "cong_ge":
@@ -960,15 +1006,51 @@ def analyze_elements_and_structure(
             body_strength = strength_eval["strength_level"]
     else:
         body_strength = strength_eval["strength_level"]
-        useful, avoid = _fuyi_elements(day_elem, body_strength)
+
+    fuyi_useful, fuyi_avoid = _fuyi_elements(day_elem, body_strength)
+    climate = seasonal_climate_god(day_stem, month_branch, pillars)
+    tiaohou_elements = list(climate["elements"]) if climate["available"] else []
+    tongguan_elements = _tongguan_elements(
+        strength_eval["effective_elements_unrounded"],
+        roles=_element_by_role(day_elem),
+        obstructions=dominant.get("obstructions", []),
+    )
+
+    established_pattern = (
+        special is not None
+        or dominant["formation_status"] in {"formed", "broken_with_rescue"}
+    )
+    dominant_avoid: set[str] = set()
+    if special is not None:
+        useful = list(special["useful_elements"])
+        avoid = list(special["avoid_elements"])
+        dominant_avoid = set(avoid)
+    elif established_pattern:
+        dom_useful = list(dominant["useful_elements"])
+        dom_avoid = list(dominant["avoid_elements"])
+        dominant_avoid = set(dom_avoid)
+        useful = [
+            *dom_useful,
+            *(e for e in fuyi_useful if e not in dom_useful and e not in dominant_avoid),
+        ]
+        avoid = [
+            *dom_avoid,
+            *(e for e in fuyi_avoid if e not in dom_avoid and e not in useful),
+        ]
+    else:
+        useful = list(fuyi_useful)
+        avoid = list(fuyi_avoid)
 
     # 调候 (Seasonal climate)
-    climate = seasonal_climate_god(day_stem, month_branch, pillars)
     if climate["available"] and not climate["primary_present"]:
         for ce in climate["elements"][:1]:
-            if ce not in useful and ce not in avoid:
+            if ce not in useful and ce not in avoid and ce not in dominant_avoid:
                 useful.append(ce)
-            elif ce in avoid and body_strength == "balanced":
+            elif (
+                ce in avoid
+                and body_strength == "balanced"
+                and ce not in dominant_avoid
+            ):
                 useful.append(ce)
                 avoid.remove(ce)
 
@@ -1065,6 +1147,9 @@ def analyze_elements_and_structure(
         "useful_elements": useful,
         "avoid_elements": avoid,
         "neutral_elements": neutral,
+        "fuyi_elements": fuyi_useful,
+        "tiaohou_elements": tiaohou_elements,
+        "tongguan_elements": tongguan_elements,
         "useful_ten_gods": useful_ten_gods,
         "seasonal_climate": climate,
         "classical_adjudication": classical_adjudication,

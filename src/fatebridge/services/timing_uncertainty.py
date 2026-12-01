@@ -8,6 +8,7 @@ from typing_extensions import NotRequired, TypedDict
 from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.solar_time import (
     NormalizedBirthTime,
     normalize_birth_time,
@@ -21,6 +22,7 @@ from fatebridge.services.dayun_birth_events import (
     DayunBirthEventPayload,
     collect_dayun_birth_event_probes,
 )
+from fatebridge.services.timing_state import calculate_analysis_age
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import validate_local_clock
@@ -46,6 +48,8 @@ class CurrentDayunCandidate(TypedDict):
     status: DayunStatus
     period: int | None
     pillar: str | None
+    nominal_age: NotRequired[int | None]
+    xiaoyun_pillar: NotRequired[str | None]
 
 
 class DayunBoundaryRange(TypedDict):
@@ -90,6 +94,7 @@ def analyze_birth_time_range(
     *,
     analysis_moment: datetime | None,
     analysis_age: int | None = None,
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
 ) -> BirthTimeSensitivity:
     """Retain raw and corrected clocks for each elapsed minute and derived event probe."""
     if (
@@ -115,11 +120,16 @@ def analyze_birth_time_range(
     nominal = normalize_birth_time(person)
     zone = nominal.timezone
     center = localize_datetime(nominal.input_datetime, zone).astimezone(timezone.utc)
+    local_analysis_moment = (
+        localize_datetime(analysis_moment, zone)
+        if analysis_moment is not None
+        else None
+    )
     candidates: dict[tuple[str, ...], NatalPillarCandidate] = {}
     starts: dict[tuple[DayunDirection, int, str], list[datetime]] = {}
     ends: dict[tuple[DayunDirection, int, str], list[datetime]] = {}
     current: dict[
-        tuple[DayunDirection, DayunStatus, int | None, str | None],
+        tuple[DayunDirection, DayunStatus, int | None, str | None, int | None, str | None],
         CurrentDayunCandidate,
     ] = {}
     directions: set[DayunDirection] = set()
@@ -168,11 +178,16 @@ def analyze_birth_time_range(
     def retain_dayun(local: datetime, pillars: dict[str, tuple[str, str]]) -> None:
         if not can_calculate_dayun:
             return
+        effective_age = (
+            analysis_age
+            if analysis_age is not None
+            else calculate_analysis_age(local, local_analysis_moment)  # type: ignore[arg-type]
+        )
         result = TimingEffectsAnalysis.analyze_dayun_effects(
             pillars,
             local,
             person.gender,
-            analysis_age if analysis_age is not None else 0,
+            effective_age,
             timezone_name=zone,
             analysis_moment=analysis_moment,
         )
@@ -189,18 +204,29 @@ def analyze_birth_time_range(
             ends.setdefault(period_key, []).append(
                 datetime.fromisoformat(period["end_at"]).astimezone(timezone.utc)
             )
-        info = result.get("dayun", {})
+        info = result.get("dayun_info", {})
         state: DayunStatus = result.get("status", "active")
-        current_key = (direction, state, info.get("period"), info.get("pillar"))
-        current.setdefault(
-            current_key,
-            {
-                "direction": direction,
-                "status": state,
-                "period": info.get("period"),
-                "pillar": info.get("pillar"),
-            },
+        xiaoyun_info = result.get("xiaoyun_info") or {}
+        nominal_age = xiaoyun_info.get("nominal_age") if state == "before_dayun" else None
+        xiaoyun_pillar = xiaoyun_info.get("pillar") if state == "before_dayun" else None
+        current_key = (
+            direction,
+            state,
+            info.get("period"),
+            info.get("pillar"),
+            nominal_age,
+            xiaoyun_pillar,
         )
+        candidate: CurrentDayunCandidate = {
+            "direction": direction,
+            "status": state,
+            "period": info.get("period"),
+            "pillar": info.get("pillar"),
+        }
+        if state == "before_dayun" and xiaoyun_info:
+            candidate["nominal_age"] = nominal_age
+            candidate["xiaoyun_pillar"] = xiaoyun_pillar
+        current.setdefault(current_key, candidate)
 
     for offset in range(-minutes, minutes + 1):
         instant = center + timedelta(minutes=offset)
@@ -212,6 +238,7 @@ def analyze_birth_time_range(
             normalized.corrected_datetime,
             timezone_name=normalized.timezone,
             civil_datetime=local,
+            zi_hour_policy=zi_hour_policy,
         )
         retain_natal(normalized, pillars, is_grid=True)
         retain_dayun(local, pillars)
@@ -221,6 +248,7 @@ def analyze_birth_time_range(
         center - timedelta(minutes=minutes),
         center + timedelta(minutes=minutes),
         known_clocks=known_clocks,
+        zi_hour_policy=zi_hour_policy,
     )
     event_instants = set()
     dayun_assessed_instants = set(known_clocks)
@@ -243,6 +271,7 @@ def analyze_birth_time_range(
             natal_events=event_assessment.payload,
             analysis_moment=analysis_moment,
             known_clocks=all_clocks,
+            zi_hour_policy=zi_hour_policy,
         )
         for probe in dayun_events.probes:
             instant = probe.normalized.input_datetime.astimezone(timezone.utc)

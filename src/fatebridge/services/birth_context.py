@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.almanac import (
     build_calendar_context,
     get_lunar_context,
     get_solar_terms_for_year,
+    localize_datetime,
+    lunar_supported_range_message,
 )
 from fatebridge.core.batch_cache import batch_cached, freeze_cache_value
 from fatebridge.core.bazi.calendar import (
@@ -25,6 +27,7 @@ from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.core.birth_clock import birth_clock_input_receipt
 from fatebridge.core.solar_time import NormalizedBirthTime, normalize_birth_time
 from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.data import Element
 
 
@@ -118,6 +121,33 @@ def _birth_context_cache_key(
     )
 
 
+def apply_civil_utc8_lunar_calendar(
+    calendar_context: dict[str, Any],
+    *,
+    civil_datetime: datetime,
+    timezone_name: str,
+    pillars: dict[str, tuple[str, str]] | None = None,
+) -> dict[str, Any]:
+    """Compute lunar_calendar from civil UTC+8 date per GB/T 33661-2017."""
+    aware_civil = localize_datetime(civil_datetime, timezone_name)
+    utc8_civil = aware_civil.astimezone(timezone(timedelta(hours=8)))
+    utc8_label = NominalClockLabel.from_local_datetime(utc8_civil)
+    lunar_context = get_lunar_context(
+        utc8_label,
+        timezone_name=timezone_name,
+        pillars=pillars,
+        civil_datetime=aware_civil,
+    )
+    calendar_context["lunar_calendar"] = lunar_context
+    lunar_support = calendar_context["lunar_calendar_support"]
+    lunar_support["supported"] = lunar_context is not None
+    if lunar_context is None:
+        lunar_support["reason"] = lunar_supported_range_message()
+    else:
+        lunar_support.pop("reason", None)
+    return calendar_context
+
+
 @batch_cached(
     "bazi.build_birth_computation_context",
     _birth_context_cache_key,
@@ -150,6 +180,12 @@ def build_birth_computation_context(
         timezone_name=normalized_birth_time.timezone,
         pillars=raw_pillars,
         civil_datetime=normalized_birth_time.input_datetime,
+    )
+    apply_civil_utc8_lunar_calendar(
+        birth_calendar_context,
+        civil_datetime=normalized_birth_time.input_datetime,
+        timezone_name=normalized_birth_time.timezone,
+        pillars=raw_pillars,
     )
     birth_calendar_context["birth_time_input"] = birth_clock_input_receipt(
         person, normalized_birth_time

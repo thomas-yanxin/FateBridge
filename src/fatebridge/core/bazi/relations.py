@@ -84,6 +84,7 @@ _STEM_COMBINATION_ELEMENT: dict[frozenset[str], str] = {
     for a, b, elem in STEM_COMBINATIONS
 }
 _STEM_CLASH_SET: set[frozenset[str]] = {frozenset(pair) for pair in STEM_FOUR_CLASHES}
+_TOMB_BRANCHES: frozenset[str] = frozenset({"辰", "戌", "丑", "未"})
 
 # 拱禄拱贵十组 (《三命通会·拱禄拱贵》)
 _ARCH_LU_GUI_TABLE: dict[tuple[str, str, str], tuple[str, str]] = {
@@ -150,8 +151,27 @@ def pair_relations(
 
     if BRANCH_COMBINATIONS.get(b1) == b2:
         kinds.append(("branch", "six_harmony", {}))
+        if b1 in _TOMB_BRANCHES or b2 in _TOMB_BRANCHES:
+            kinds.append(
+                (
+                    "branch",
+                    "tomb_combination",
+                    {
+                        "traditional_label": "合墓库",
+                        "tomb_branch": b1 if b1 in _TOMB_BRANCHES else b2,
+                    },
+                )
+            )
     if BRANCH_CONFLICTS.get(b1) == b2:
         kinds.append(("branch", "six_clash", {}))
+        if {b1, b2} <= _TOMB_BRANCHES:
+            kinds.append(
+                (
+                    "branch",
+                    "tomb_clash",
+                    {"traditional_label": "墓库相冲", "tombs": [b1, b2]},
+                )
+            )
     if BRANCH_HARMS.get(b1) == b2:
         kinds.append(("branch", "six_harm", {}))
     if BRANCH_BREAKS.get(b1) == b2:
@@ -186,7 +206,10 @@ def pair_relations(
         or DESTRUCTION_CYCLE[STEM_ELEMENTS[s2][0]] == STEM_ELEMENTS[s1][0]
     ) and BRANCH_CONFLICTS.get(b1) == b2:
         if STEM_ELEMENTS[s1][1] == STEM_ELEMENTS[s2][1]:
-            kinds.append(("pillar", "heaven_overcoming_earth_clash", {}))
+            kinds.append(
+                ("pillar", "heaven_overcoming_earth_clash", {"traditional_label": "反吟"})
+            )
+            kinds.append(("pillar", "fanyin", {"traditional_label": "反吟"}))
 
     dist = (
         abs(ORDER.index(left) - ORDER.index(right))
@@ -599,10 +622,15 @@ def collect_pillar_pair_interactions(
             "level": row["level"],
             "characters": row["characters"],
         }
-        if "candidate_element" in row:
-            entry["candidate_element"] = row["candidate_element"]
-        if "group" in row:
-            entry["group"] = row["group"]
+        for extra_key in (
+            "candidate_element",
+            "group",
+            "traditional_label",
+            "tombs",
+            "tomb_branch",
+        ):
+            if extra_key in row:
+                entry[extra_key] = row[extra_key]
         compact.append(entry)
     return compact
 
@@ -629,6 +657,16 @@ def collect_target_branch_relations(
                     "with_branch": p_branch,
                 }
             )
+            if {target_branch, p_branch} <= _TOMB_BRANCHES:
+                relations.append(
+                    {
+                        "type": "tomb_clash",
+                        "with_pillar": pillar_name,
+                        "with_branch": p_branch,
+                        "tombs": [target_branch, p_branch],
+                        "traditional_label": "墓库相冲",
+                    }
+                )
         if BRANCH_COMBINATIONS.get(target_branch) == p_branch:
             relations.append(
                 {
@@ -637,6 +675,20 @@ def collect_target_branch_relations(
                     "with_branch": p_branch,
                 }
             )
+            if target_branch in _TOMB_BRANCHES or p_branch in _TOMB_BRANCHES:
+                relations.append(
+                    {
+                        "type": "tomb_combination",
+                        "with_pillar": pillar_name,
+                        "with_branch": p_branch,
+                        "tomb_branch": (
+                            target_branch
+                            if target_branch in _TOMB_BRANCHES
+                            else p_branch
+                        ),
+                        "traditional_label": "合墓库",
+                    }
+                )
         if BRANCH_HARMS.get(target_branch) == p_branch:
             relations.append(
                 {
@@ -723,6 +775,16 @@ def collect_target_branch_relations(
                         "with_pillar": pillar_name,
                         "with_branch": p_branch,
                         "with_pillar_ganzhi": p_stem + p_branch,
+                        "traditional_label": "反吟",
+                    }
+                )
+                relations.append(
+                    {
+                        "type": "fanyin",
+                        "with_pillar": pillar_name,
+                        "with_branch": p_branch,
+                        "with_pillar_ganzhi": p_stem + p_branch,
+                        "traditional_label": "反吟",
                     }
                 )
 

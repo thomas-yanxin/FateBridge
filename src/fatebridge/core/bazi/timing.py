@@ -76,6 +76,7 @@ from fatebridge.utils.timezones import (
 
 DEFAULT_DAYUN_PERIODS = 12
 _STEM_COMB_SETS = {frozenset((a, b)) for a, b, _ in STEM_COMBINATIONS}
+_TOMB_BRANCHES: frozenset[str] = frozenset({"辰", "戌", "丑", "未"})
 _ORDER = ("year", "month", "day", "hour")
 
 
@@ -1059,11 +1060,40 @@ def analyze_timing_interactions(
                         pair,
                         source=source["id"],
                         target=target["id"],
+                        traditional_label="反吟",
+                    )
+                    emit(
+                        "fanyin",
+                        pair,
+                        source=source["id"],
+                        target=target["id"],
+                        traditional_label="反吟",
                     )
         if BRANCH_CONFLICTS[left["branch"]] == right["branch"]:
             emit("branch_clash", pair)
+            if {left["branch"], right["branch"]} <= _TOMB_BRANCHES:
+                emit(
+                    "tomb_clash",
+                    pair,
+                    tombs=[left["branch"], right["branch"]],
+                    traditional_label="墓库相冲",
+                )
         if BRANCH_COMBINATIONS[left["branch"]] == right["branch"]:
             emit("branch_combination", pair)
+            if (
+                left["branch"] in _TOMB_BRANCHES
+                or right["branch"] in _TOMB_BRANCHES
+            ):
+                emit(
+                    "tomb_combination",
+                    pair,
+                    tomb_branch=(
+                        left["branch"]
+                        if left["branch"] in _TOMB_BRANCHES
+                        else right["branch"]
+                    ),
+                    traditional_label="合墓库",
+                )
         if BRANCH_HARMS[left["branch"]] == right["branch"]:
             emit("branch_harm", pair)
         if BRANCH_BREAKS[left["branch"]] == right["branch"]:

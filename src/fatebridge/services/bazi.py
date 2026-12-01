@@ -23,6 +23,7 @@ from fatebridge.core.bazi.policies import (
 from fatebridge.core.bazi.shensha import build_shensha_profile
 from fatebridge.services.birth_context import (
     BirthComputationContext,
+    apply_civil_utc8_lunar_calendar,
     build_birth_computation_context,
 )
 from fatebridge.services.birth_payload import build_destiny_payload
@@ -163,6 +164,7 @@ def calculate_bazi_birth(
         pillars=birth_context.birth_pillars,
         three_origins=three_origins,
         taixi=taixi,
+        gender=birth_context.person.gender,
     )
     analysis_pillars = BaZiCalendar.get_four_pillars(
         analysis_date,
@@ -171,6 +173,12 @@ def calculate_bazi_birth(
     )
     analysis_calendar = build_calendar_context(
         analysis_date,
+        timezone_name=normalized.timezone,
+        pillars=analysis_pillars,
+    )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar,
+        civil_datetime=analysis_date,
         timezone_name=normalized.timezone,
         pillars=analysis_pillars,
     )

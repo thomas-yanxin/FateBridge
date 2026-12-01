@@ -51,6 +51,9 @@ class RelationEvidence(PartialOutput):
     detail: str | None = None
     group: str | None = None
     complete: bool | None = None
+    traditional_label: str | None = None
+    tombs: list[str] | None = None
+    tomb_branch: str | None = None
 
 
 class GroupEvidence(PartialOutput):
@@ -103,6 +106,9 @@ class EvidenceStructureProfile(PartialOutput):
     useful_elements: list[str] | None = None
     avoid_elements: list[str] | None = None
     neutral_elements: list[str] | None = None
+    fuyi_elements: list[str] | None = None
+    tiaohou_elements: list[str] | None = None
+    tongguan_elements: list[str] | None = None
     useful_ten_gods: list[str] | None = None
     seasonal_climate: SeasonalClimateInfo | None = None
     classical_adjudication: ClassicalForceSummary | None = None
@@ -258,6 +264,8 @@ class TimingRelation(PartialOutput):
     detail: str | None = None
     complete: bool | None = None
     traditional_label: str | None = None
+    tombs: list[str] | None = None
+    tomb_branch: str | None = None
 
 
 class TimingInteractions(PartialOutput):

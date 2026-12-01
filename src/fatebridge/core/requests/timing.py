@@ -29,6 +29,7 @@ class TimingAnalysisRequest(
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "analysis_age is mutually exclusive with analysis_* date fields",
+        "birth_time_unknown=true cannot be combined with birth_time_uncertainty_minutes",
     )
 
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
@@ -68,6 +69,16 @@ class TimingAnalysisRequest(
                 "conflicting_analysis_reference",
                 "analysis_age年龄参考不能与analysis_*分析日期同时使用",
                 {"path": "analysis_age"},
+            )
+        return self
+
+    @model_validator(mode="after")
+    def reject_uncertainty_when_hour_unknown(self) -> TimingAnalysisRequest:
+        if self.birth_time_unknown and self.birth_time_uncertainty_minutes is not None:
+            raise PydanticCustomError(
+                "conflicting_uncertainty_with_unknown_birth_time",
+                "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
+                {"path": "birth_time_uncertainty_minutes"},
             )
         return self
 
