@@ -56,6 +56,30 @@ _HOST_GUEST_LABELS = {
     "host_controls_guest": "克出",
 }
 
+_DOUBLE_STAR_COMBINATIONS: dict[tuple[int, int], tuple[str, str]] = {
+    (1, 1): ("yi_bai_die_lin", "一白叠临"),
+    (1, 4): ("si_yi_tong_gong", "四一同宫"),
+    (1, 6): ("yi_liu_gong_zong", "一六共宗"),
+    (2, 2): ("er_hei_die_lin", "二黑叠临"),
+    (2, 3): ("dou_niu_sha", "斗牛煞"),
+    (2, 5): ("er_wu_jiao_jia", "二五交加"),
+    (2, 9): ("er_jiu_tong_gong", "二九同宫"),
+    (3, 3): ("san_bi_die_lin", "三碧叠临"),
+    (3, 4): ("bi_lu_feng_mo", "碧绿风魔"),
+    (3, 7): ("chuan_xin_sha", "穿心煞"),
+    (4, 9): ("si_jiu_wei_you", "四九为友"),
+    (5, 5): ("wu_huang_die_lin", "五黄叠临"),
+    (5, 9): ("zi_huang_du_yao", "紫黄毒药"),
+    (6, 7): ("jiao_jian_sha", "交剑煞"),
+    (6, 8): ("liu_ba_wu_ke", "六八武科"),
+    (6, 9): ("huo_shao_tian_men", "火烧天门"),
+    (7, 7): ("qi_chi_die_lin", "七赤叠临"),
+    (7, 9): ("chuan_tu_sha", "穿途煞"),
+    (8, 8): ("ba_bai_die_lin", "八白叠临"),
+    (8, 9): ("ba_jiu_hun_xi", "八九喜庆"),
+    (9, 9): ("jiu_zi_die_lin", "九紫叠临"),
+}
+
 
 class XuankongRuleset(TypedDict):
     ruleset_id: str
@@ -240,6 +264,8 @@ class OppositeComparison(TypedDict):
 class TrineRobbery(TypedDict):
     directions: list[str]
     palace_triples: dict[str, list[int]]
+    period_group: list[int]
+    facing_group: list[int]
     matched_group: list[int]
     roles_span_group: bool
     matched: bool
@@ -247,8 +273,27 @@ class TrineRobbery(TypedDict):
 
 class QixingDajie(TypedDict):
     matched: bool
+    double_star_to_facing: bool
     li_gong_dajie: TrineRobbery
     kan_gong_dajie: TrineRobbery
+
+
+class DoubleStarCombination(TypedDict):
+    direction: str
+    mountain_star_number: int
+    facing_star_number: int
+    code: str
+    traditional_label: str
+
+
+class DiyunRuqiu(TypedDict):
+    facing_center_star: int
+    periods: int
+    years: int
+    ruqiu_period_number: int
+    mountain_center_star: int
+    mountain_periods: int
+    mountain_years: int
 
 
 class GroundRoleComparison(TypedDict):
@@ -271,6 +316,7 @@ class NumericPatterns(TypedDict):
     parental_triples: dict[str, bool]
     lianzhu_triples: dict[str, bool]
     qixing_dajie: QixingDajie
+    double_star_combinations: list[DoubleStarCombination]
     ground_comparison: dict[str, dict[str, GroundRoleComparison]]
     volume_two_named_refrain: VolumeTwoNamedRefrain
 
@@ -285,6 +331,7 @@ class NatalStructure(TypedDict):
     reference_period_number: int
     distribution: ChartDistribution
     lingxing_ruqiu: LingxingRuqiu
+    diyun: DiyunRuqiu
     combination_of_ten: list[CombinationOfTenEntry]
     classical_patterns: NumericPatterns
     eval_period_distribution: ChartDistribution
@@ -355,6 +402,7 @@ class CityGateEntry(TypedDict):
     flight: Literal["reverse", "forward"]
     star_at_gate: int
     reference_star_reaches_gate_by_reverse_flight: bool
+    shengqi_star_reaches_gate: bool
     usable: bool
     fixed_luoshu_pair: list[int]
     hetu_generation_pair: bool
@@ -860,19 +908,14 @@ def _fly(center: int, yang: bool = True) -> dict[str, int]:
 
 
 def _selector(angle: float) -> tuple[int, str, str]:
-    mountains = _bundle()["mountains"]
-    index = int(((angle + 7.5) % 360) // 15)
-    mountain = mountains[index]
-    offset = (angle - mountain["center_degrees"] + 180) % 360 - 180
+    band = classify_facing_band(angle)
+    index = band["mountain_index"]
+    if band["facing_subband"] == "jianxiang_replacement":
+        return index, "replacement", "cross_palace_or_different_polarity"
+    offset = (angle - band["mountain"]["center_degrees"] + 180.0) % 360.0 - 180.0
     if abs(offset) < _bundle()["central_half_width_degrees"]:
         return index, "lower", "central_nine_degrees"
-    neighbour = mountains[(index + (1 if offset > 0 else -1)) % 24]
-    if (
-        mountain["direction"] == neighbour["direction"]
-        and mountain["polarity"] == neighbour["polarity"]
-    ):
-        return index, "lower", "same_palace_same_polarity_no_replacement"
-    return index, "replacement", "cross_palace_or_different_polarity"
+    return index, "lower", "same_palace_same_polarity_no_replacement"
 
 
 def _selector_regions(
@@ -986,30 +1029,51 @@ def _opposite_comparison(chart: ChartMatrixInput) -> OppositeComparison:
 
 
 def _trine_robbery(
-    triples: dict[str, list[int]], directions: tuple[str, ...]
+    chart: ChartMatrixInput,
+    triples: dict[str, list[int]],
+    directions: tuple[str, ...],
+    *,
+    double_star_to_facing: bool,
 ) -> TrineRobbery:
-    groups = [
-        next((list(g) for g in _PARENTAL_GROUPS if sorted(triples[d]) == list(g)), None)
-        for d in directions
-    ]
-    same_group = (
-        groups[0]
-        if groups[0] is not None and all(g == groups[0] for g in groups)
-        else None
+    period_group = next(
+        (
+            list(g)
+            for g in _PARENTAL_GROUPS
+            if sorted(chart["period_chart"][d] for d in directions) == list(g)
+        ),
+        None,
     )
-    roles_span = False
-    if same_group is not None:
-        roles_span = all(
-            sorted(triples[d][idx] for d in directions) == same_group
-            for idx in range(3)
-        )
+    facing_group = next(
+        (
+            list(g)
+            for g in _PARENTAL_GROUPS
+            if sorted(chart["facing_chart"][d] for d in directions) == list(g)
+        ),
+        None,
+    )
+    facing_in_trine = chart["facing"]["direction"] in directions
+    trine_parental = period_group is not None and facing_group is not None
+    matched = double_star_to_facing and facing_in_trine and trine_parental
     return {
         "directions": list(directions),
         "palace_triples": {d: triples[d] for d in directions},
-        "matched_group": same_group if same_group is not None else [],
-        "roles_span_group": roles_span,
-        "matched": same_group is not None and roles_span,
+        "period_group": period_group if (matched and period_group is not None) else [],
+        "facing_group": facing_group if (matched and facing_group is not None) else [],
+        "matched_group": facing_group if (matched and facing_group is not None) else [],
+        "roles_span_group": trine_parental,
+        "matched": matched,
     }
+
+
+def _match_double_star_combination(
+    mountain_star: int, facing_star: int
+) -> tuple[str, str] | None:
+    lo, hi = (
+        (mountain_star, facing_star)
+        if mountain_star <= facing_star
+        else (facing_star, mountain_star)
+    )
+    return _DOUBLE_STAR_COMBINATIONS.get((lo, hi))
 
 
 def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
@@ -1035,11 +1099,44 @@ def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
         for d in flight_path
     )
 
-    li_robbery = _trine_robbery(triples, _LI_TRINE)
-    kan_robbery = _trine_robbery(triples, _KAN_TRINE)
-    qixing_dajie_match = parental_match and (
-        li_robbery["matched"] or kan_robbery["matched"]
+    sitting_dir, facing_dir = (
+        chart["sitting"]["direction"],
+        chart["facing"]["direction"],
     )
+    double_star_to_facing = (
+        chart["mountain_chart"][facing_dir] == chart["period_number"]
+        and chart["facing_chart"][facing_dir] == chart["period_number"]
+    )
+    li_robbery = _trine_robbery(
+        chart,
+        triples,
+        _LI_TRINE,
+        double_star_to_facing=double_star_to_facing,
+    )
+    kan_robbery = _trine_robbery(
+        chart,
+        triples,
+        _KAN_TRINE,
+        double_star_to_facing=double_star_to_facing,
+    )
+    qixing_dajie_match = li_robbery["matched"] or kan_robbery["matched"]
+
+    double_star_combinations: list[DoubleStarCombination] = []
+    for d in flight_path:
+        m_star = chart["mountain_chart"][d]
+        f_star = chart["facing_chart"][d]
+        matched_pair = _match_double_star_combination(m_star, f_star)
+        if matched_pair is not None:
+            code, label = matched_pair
+            double_star_combinations.append(
+                {
+                    "direction": d,
+                    "mountain_star_number": m_star,
+                    "facing_star_number": f_star,
+                    "code": code,
+                    "traditional_label": label,
+                }
+            )
 
     ground_roles: dict[str, GroundRoleComparison] = {}
     for role, vals in (
@@ -1056,10 +1153,6 @@ def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
             "whole_period_plate_same": vals == chart["period_chart"],
         }
 
-    sitting_dir, facing_dir = (
-        chart["sitting"]["direction"],
-        chart["facing"]["direction"],
-    )
     opposite_endpoints = (
         chart["mountain_chart"][sitting_dir] + ground[sitting_dir] == 10
         and chart["facing_chart"][facing_dir] + ground[facing_dir] == 10
@@ -1072,9 +1165,11 @@ def numeric_patterns(chart: ChartMatrixInput) -> NumericPatterns:
         "lianzhu_triples": {"all_nine_match": lianzhu_match},
         "qixing_dajie": {
             "matched": qixing_dajie_match,
+            "double_star_to_facing": double_star_to_facing,
             "li_gong_dajie": li_robbery,
             "kan_gong_dajie": kan_robbery,
         },
+        "double_star_combinations": double_star_combinations,
         "ground_comparison": {"roles": ground_roles},
         "volume_two_named_refrain": {
             "applicable": chart["chart_mode"] == "lower",
@@ -1118,9 +1213,20 @@ def natal_structure(
         chart["facing_chart"],
         natal_period,
     )
-    ruqiu = _lingxing_ruqiu(
-        chart["mountain_chart"]["c"], chart["facing_chart"]["c"], natal_period
-    )
+    m_center = chart["mountain_chart"]["c"]
+    f_center = chart["facing_chart"]["c"]
+    ruqiu = _lingxing_ruqiu(m_center, f_center, natal_period)
+    facing_periods = (5 - f_center) % 9 + 1
+    mountain_periods = (5 - m_center) % 9 + 1
+    diyun: DiyunRuqiu = {
+        "facing_center_star": f_center,
+        "periods": facing_periods,
+        "years": facing_periods * 20,
+        "ruqiu_period_number": wrap9(natal_period + (5 - f_center) % 9),
+        "mountain_center_star": m_center,
+        "mountain_periods": mountain_periods,
+        "mountain_years": mountain_periods * 20,
+    }
     if eval_period != natal_period:
         eval_distribution = _period_distribution(
             sitting_dir,
@@ -1129,9 +1235,7 @@ def natal_structure(
             chart["facing_chart"],
             eval_period,
         )
-        eval_ruqiu = _lingxing_ruqiu(
-            chart["mountain_chart"]["c"], chart["facing_chart"]["c"], eval_period
-        )
+        eval_ruqiu = _lingxing_ruqiu(m_center, f_center, eval_period)
     else:
         eval_distribution = distribution
         eval_ruqiu = ruqiu
@@ -1139,11 +1243,40 @@ def natal_structure(
         "reference_period_number": natal_period,
         "distribution": distribution,
         "lingxing_ruqiu": ruqiu,
+        "diyun": diyun,
         "combination_of_ten": ten,
         "classical_patterns": numeric_patterns(chart),
         "eval_period_distribution": eval_distribution,
         "eval_lingxing_ruqiu": eval_ruqiu,
     }
+
+
+def _candidate_subband_context(
+    band: FacingBandResult | None, index: int, mode: str, facing_name: str
+) -> tuple[str | None, str | None, str | None, float | None]:
+    if band is None:
+        return None, None, None, None
+    if mode == "replacement":
+        subband = "jianxiang_replacement"
+    elif index == band["mountain_index"] and band["facing_subband"] == "zhengxiang":
+        subband = "zhengxiang"
+    else:
+        subband = "jianxiang_lower"
+    if index == band["mountain_index"]:
+        return (
+            subband,
+            band["adjacent_mountain"],
+            band["kongwang"],
+            band["kongwang_seam_degrees"],
+        )
+    if band["adjacent_mountain"] == facing_name and band["kongwang"] is not None:
+        return (
+            subband,
+            band["mountain"]["name"],
+            band["kongwang"],
+            band["kongwang_seam_degrees"],
+        )
+    return subband, None, None, None
 
 
 def _chart(
@@ -1177,6 +1310,9 @@ def _chart(
         }
         for d in base
     }
+    facing_subband, adjacent_mountain, kongwang, seam_degrees = (
+        _candidate_subband_context(band, index, mode, facing["name"])
+    )
     return {
         "candidate_id": f"{period}:{sitting['name']}-{facing['name']}:{mode}",
         "period_number": period,
@@ -1184,10 +1320,10 @@ def _chart(
         "sitting": sitting,
         "chart_mode": mode,
         "mode_reason": reason,
-        "facing_subband": band["facing_subband"] if band else None,
-        "adjacent_mountain": band["adjacent_mountain"] if band else None,
-        "kongwang": band["kongwang"] if band else None,
-        "kongwang_seam_degrees": band["kongwang_seam_degrees"] if band else None,
+        "facing_subband": facing_subband,
+        "adjacent_mountain": adjacent_mountain,
+        "kongwang": kongwang,
+        "kongwang_seam_degrees": seam_degrees,
         "palaces": palaces,
         "flight_details": {"mountain": mountain, "facing": water},
         "structure": natal_structure(
@@ -1332,7 +1468,10 @@ def analyze_city_gate(
             flight = {
                 d: wrap9(seed + (-i if reverse else i)) for i, d in enumerate(path)
             }
-            numeric_match = reverse and flight[direction] == period
+            shengqi = wrap9(period + 1)
+            is_period_star = reverse and flight[direction] == period
+            is_shengqi_star = flight[direction] == shengqi
+            usable = is_period_star or is_shengqi_star
             pair = sorted(
                 (
                     directions[facing["direction"]]["palace_number"],
@@ -1354,15 +1493,16 @@ def analyze_city_gate(
                     "seed_star_number": seed,
                     "flight": "reverse" if reverse else "forward",
                     "star_at_gate": flight[direction],
-                    "reference_star_reaches_gate_by_reverse_flight": numeric_match,
-                    "usable": numeric_match,
+                    "reference_star_reaches_gate_by_reverse_flight": is_period_star,
+                    "shengqi_star_reaches_gate": is_shengqi_star,
+                    "usable": usable,
                     "fixed_luoshu_pair": pair,
                     "hetu_generation_pair": hetu_pair,
                     "form_assessment": form,
                     "combined_condition_match": (
                         None
                         if ambiguous
-                        else _conjunction([numeric_match, form["condition_match"]])
+                        else _conjunction([usable, form["condition_match"]])
                     ),
                 }
             )

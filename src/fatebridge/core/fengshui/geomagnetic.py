@@ -59,6 +59,10 @@ def _igrf_bundle() -> tuple[
 
 def _select_model(model_id: str, year: float) -> Literal["wmm2025_v1", "igrf14_v1"]:
     if model_id == "wmm2025_v1":
+        if not (2025.0 <= year < 2030.0):
+            raise ValueError(
+                "wmm2025_v1 仅支持 [2025.0, 2030.0)；其余年份请用 auto 或 igrf14_v1"
+            )
         return "wmm2025_v1"
     if model_id == "igrf14_v1":
         return "igrf14_v1"

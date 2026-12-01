@@ -179,18 +179,47 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
         if "monthly_stars" in layers:
             if monthly_layer.get("palaces"):
                 palace = monthly_layer["palaces"][location]
-                findings.append(
-                    {
-                        **common,
-                        "method": "monthly_stars",
-                        "aspect": "location",
-                        "direction": location,
-                        "monthly_star_number": palace["monthly_star_number"],
-                        "monthly_star": palace["monthly_star"],
-                    }
-                )
+                entry = {
+                    **common,
+                    "method": "monthly_stars",
+                    "aspect": "location",
+                    "direction": location,
+                    "monthly_star_number": palace["monthly_star_number"],
+                    "monthly_star": palace["monthly_star"],
+                }
+                findings.append(entry)
+                add_element(entry, palace["monthly_star"])
             else:
                 missing.extend(monthly_layer["missing_inputs"])
+            daily_layer = monthly_layer.get("daily_stars")
+            if isinstance(daily_layer, Mapping) and daily_layer.get("palaces"):
+                d_palace = daily_layer["palaces"][location]
+                d_entry = {
+                    **common,
+                    "method": "daily_stars",
+                    "aspect": "location",
+                    "direction": location,
+                    "day_ganzhi": daily_layer["day_ganzhi"],
+                    "daily_star_number": d_palace["daily_star_number"],
+                    "daily_star": d_palace["daily_star"],
+                }
+                findings.append(d_entry)
+                add_element(d_entry, d_palace["daily_star"])
+            hourly_layer = monthly_layer.get("hourly_stars")
+            if isinstance(hourly_layer, Mapping) and hourly_layer.get("palaces"):
+                h_palace = hourly_layer["palaces"][location]
+                h_entry = {
+                    **common,
+                    "method": "hourly_stars",
+                    "aspect": "location",
+                    "direction": location,
+                    "day_ganzhi": hourly_layer["day_ganzhi"],
+                    "hour_branch": hourly_layer["hour_branch"],
+                    "hourly_star_number": h_palace["hourly_star_number"],
+                    "hourly_star": h_palace["hourly_star"],
+                }
+                findings.append(h_entry)
+                add_element(h_entry, h_palace["hourly_star"])
         if "xuankong_natal" in layers:
             natal_charts = natal_layer.get("candidates", [])
             if not natal_charts:
