@@ -221,8 +221,14 @@ def build_chart(
             planets.append(record)
 
     # 命宫 & 命度
-    hour_branch = BRANCHES[((birth.local_datetime.hour + 1) // 2) % 12]
-    birth_clock = birth.local_datetime.isoformat()
+    use_solar_clock = bool(
+        birth.applied_true_solar and birth.solar_datetime is not None
+    )
+    life_clock = birth.solar_datetime if use_solar_clock else birth.local_datetime
+    assert life_clock is not None
+    hour_branch = BRANCHES[((life_clock.hour + 1) // 2) % 12]
+    birth_clock = life_clock.isoformat()
+    clock_basis = "apparent_solar_clock" if use_solar_clock else "recorded_civil_clock"
     sun_body = next(b for b in bodies if b["id"] == "sun")
     moon_body = next(b for b in bodies if b["id"] == "moon")
     sun_branch = sun_body["palace_branch"]
@@ -266,7 +272,7 @@ def build_chart(
         "sun_palace_basis": "selected_30_degree_palaces",
         "birth_hour_branch": hour_branch,
         "birth_clock": birth_clock,
-        "clock_basis": "recorded_civil_clock",
+        "clock_basis": clock_basis,
         "counting_anchor_branch": anchor,
         "seasonal_anchor_policy": seasonal_anchor_policy
         or "tropical_term_instants_half_open_270_300_90_105",
@@ -396,6 +402,11 @@ def build_chart(
             "birth_latitude": birth.latitude,
             "birth_datetime": birth.local_datetime.isoformat(),
             "utc_datetime": _utc_label(birth),
+            **(
+                {"solar_datetime": birth.solar_datetime.isoformat()}
+                if use_solar_clock and birth.solar_datetime is not None
+                else {}
+            ),
             "true_solar": {
                 "applied": bool(birth.applied_true_solar),
                 "correction_minutes": birth.solar_correction_minutes,

@@ -21,6 +21,7 @@ from pydantic_core import PydanticCustomError
 from fatebridge.application.description import (
     describe_brief_spec,
     describe_input_spec,
+    describe_shared_profiles,
     describe_spec,
     resolve_spec,
     summarize_spec,
@@ -338,6 +339,73 @@ def _factor_shared_input_properties(
     return factored, shared
 
 
+def _factor_shared_output_shapes(
+    records: list[ServiceResult],
+) -> tuple[list[ServiceResult], dict[str, str]]:
+    """Hoist identical output_shape strings shared by >=2 tools losslessly when bytes shrink."""
+    if len(records) < 2:
+        return records, {}
+
+    occ_counts: Counter[str] = Counter()
+    tool_indices: dict[str, set[int]] = defaultdict(set)
+    for idx, rec in enumerate(records):
+        shape = rec.get("output_shape")
+        if not isinstance(shape, dict):
+            continue
+        for shape_val in shape.values():
+            if isinstance(shape_val, str) and len(shape_val) >= 20:
+                occ_counts[shape_val] += 1
+                tool_indices[shape_val].add(idx)
+
+    candidates = sorted(
+        (
+            (occ_counts[val] * len(val.encode("utf-8")), val)
+            for val, tools_with_val in tool_indices.items()
+            if len(tools_with_val) >= 2
+        ),
+        key=lambda item: (-item[0], item[1]),
+    )
+
+    shared_shapes: dict[str, str] = {}
+    token_by_shape: dict[str, str] = {}
+    seq = 1
+    for _, val in candidates:
+        token = f"#s{seq}"
+        cnt = occ_counts[val]
+        val_bytes = len(val.encode("utf-8"))
+        tok_bytes = len(token.encode("utf-8"))
+        if cnt * val_bytes > cnt * tok_bytes + tok_bytes + val_bytes + 6:
+            shared_shapes[token] = val
+            token_by_shape[val] = token
+            seq += 1
+
+    if not shared_shapes:
+        return records, {}
+
+    factored: list[ServiceResult] = []
+    for rec in records:
+        copied = dict(rec)
+        shape = copied.get("output_shape")
+        if isinstance(shape, dict):
+            copied["output_shape"] = {
+                k: token_by_shape.get(v, v) if isinstance(v, str) else v
+                for k, v in shape.items()
+            }
+        factored.append(copied)
+    return factored, shared_shapes
+
+
+def _collect_shared_profiles(records: list[ServiceResult]) -> dict[str, str]:
+    used_profiles: list[str] = []
+    for rec in records:
+        inp = rec.get("input")
+        if isinstance(inp, dict):
+            profs = inp.get("input_profiles")
+            if isinstance(profs, list):
+                used_profiles.extend(p for p in profs if isinstance(p, str))
+    return describe_shared_profiles(used_profiles)
+
+
 def select_mcp_specs(
     specs: list[ToolSpec],
     *,
@@ -561,10 +629,16 @@ def discover_specs(
         and query.tier is None
         and query.q is None
     ):
-        return {
-            **describe(selected[0]),
+        single_record = describe(selected[0])
+        single_result: ServiceResult = {
+            **single_record,
             "detail": query.detail,
         }
+        if query.detail == "brief":
+            single_shared_profiles = _collect_shared_profiles([single_record])
+            if single_shared_profiles:
+                single_result["shared_profiles"] = single_shared_profiles
+        return single_result
 
     families = dict(sorted(Counter(spec.family for spec in pool).items()))
     traditions = dict(
@@ -592,12 +666,22 @@ def discover_specs(
     if len(records) >= 2 and (query.detail == "full" or query.tools is not None):
         records, shared_props = _factor_shared_input_properties(records)
 
+    shared_profiles: dict[str, str] = {}
+    shared_output_shapes: dict[str, str] = {}
+    if query.detail == "brief":
+        shared_profiles = _collect_shared_profiles(records)
+        records, shared_output_shapes = _factor_shared_output_shapes(records)
+
     if query.tools is not None:
         result: ServiceResult = {
             "matched_count": len(records),
             "detail": query.detail,
             "tools": records,
         }
+        if shared_profiles:
+            result["shared_profiles"] = shared_profiles
+        if shared_output_shapes:
+            result["shared_output_shapes"] = shared_output_shapes
         if shared_props:
             result["shared_input_properties"] = shared_props
         return result
@@ -610,6 +694,10 @@ def discover_specs(
         "detail": query.detail,
         "tools": records,
     }
+    if shared_profiles:
+        result["shared_profiles"] = shared_profiles
+    if shared_output_shapes:
+        result["shared_output_shapes"] = shared_output_shapes
     if shared_props:
         result["shared_input_properties"] = shared_props
     return result
