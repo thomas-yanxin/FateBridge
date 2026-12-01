@@ -126,7 +126,7 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
     max_answers = {
         item.item_id: (5 if item.keying == 1 else 1) for item in IPIP_BIG_FIVE_ITEMS
     }
-    max_result = score_ipip_big_five(max_answers, include_item_breakdown=True)
+    max_result = score_ipip_big_five(max_answers)
     assert max_result["status"] == "complete"
     assert max_result["answered_count"] == 50
     assert max_result["missing_count"] == 0
@@ -153,9 +153,7 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
         assert min_result["domains"][domain]["mean"] == 1.0
 
     # All raw=5 tests exact positive/negative key counts per domain: 10 + 4*pos_count.
-    all_five = score_ipip_big_five(
-        {i: 5 for i in range(1, 51)}, include_item_breakdown=True
-    )
+    all_five = score_ipip_big_five({i: 5 for i in range(1, 51)})
     assert all_five["domains"]["extraversion"]["raw_sum"] == 30
     assert all_five["domains"]["extraversion"]["mean"] == 3.0
     assert all_five["domains"]["agreeableness"]["raw_sum"] == 34
@@ -189,7 +187,7 @@ def test_missing_item_proration_and_insufficient_threshold() -> None:
     for item in ITEMS_BY_DOMAIN["emotional_stability"]:
         answers[item.item_id] = 2 if item.keying == 1 else 4  # each scored 2
 
-    res = score_ipip_big_five(answers, include_item_breakdown=True)
+    res = score_ipip_big_five(answers)
     assert res["status"] == "partial"
     assert res["answered_count"] == 34
     assert res["missing_count"] == 16
@@ -283,7 +281,7 @@ def test_direct_scoring_rejects_invalid_scores_and_keys() -> None:
 
 
 def test_output_stays_within_psychometric_engine_boundary() -> None:
-    res = score_ipip_big_five({i: 3 for i in range(1, 51)}, include_item_breakdown=True)
+    res = score_ipip_big_five({i: 3 for i in range(1, 51)})
     serialized = json.dumps(res, ensure_ascii=False).lower()
     for forbidden in (
         "percentile",
@@ -325,7 +323,6 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
 
     score_payload = {
         "responses": {str(i): 3 for i in range(1, 51)},
-        "include_item_breakdown": True,
     }
     rest_list = client.post(
         "/api/psychometrics/ipip-big-five",
@@ -441,7 +438,6 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
                 "ipip_big_five",
                 "--responses",
                 json.dumps(score_payload["responses"]),
-                "--include-item-breakdown",
                 "--include",
                 "*",
             ]
@@ -453,7 +449,10 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     assert cli_run(["ipip_big_five", "--ratings", *(["3"] * 50)]) == 0
     cli_ratings_body = json.loads(capsys.readouterr().out)
     assert "provenance" not in cli_ratings_body
-    assert cli_ratings_body["run_metadata"]["omitted_views"] == ["audit"]
+    assert cli_ratings_body["run_metadata"]["omitted_views"] == [
+        "item_breakdown",
+        "audit",
+    ]
     assert "scale_raw_sum" not in cli_ratings_body
     assert cli_ratings_body["domains"]["extraversion"]["mean"] == 3.0
 

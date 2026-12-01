@@ -58,10 +58,6 @@ class IpipBigFiveRequest(FateBridgeBaseRequest):
             "extraversion / agreeableness / conscientiousness / emotional_stability / intellect。"
         ),
     )
-    include_item_breakdown: bool = Field(
-        default=False,
-        description="仅在 action=score 时为 true 返回逐题原始分、计分键与折算后分值明细。",
-    )
 
     @field_validator("responses", mode="before")
     @classmethod
@@ -111,12 +107,6 @@ class IpipBigFiveRequest(FateBridgeBaseRequest):
                     "action=list_items 时不应提供 responses 或 ratings",
                     {"path": "responses" if self.responses is not None else "ratings"},
                 )
-            if "include_item_breakdown" in self.model_fields_set:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    "action=list_items 时不支持 include_item_breakdown 参数",
-                    {"path": "include_item_breakdown"},
-                )
             return self
         if self.domain is not None:
             raise PydanticCustomError(
@@ -144,11 +134,10 @@ class IpipBigFiveRequest(FateBridgeBaseRequest):
             )
         return self
 
-    def service_inputs(self) -> dict[str, str | bool | dict[int, int] | None]:
+    def service_inputs(self) -> dict[str, str | dict[int, int] | None]:
         if self.action == "list_items":
             return {"action": "list_items", "domain": self.domain}
         return {
             "action": "score",
             "answers": self._answered_map(),
-            "include_item_breakdown": self.include_item_breakdown,
         }

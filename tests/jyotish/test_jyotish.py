@@ -34,6 +34,7 @@ from fatebridge.core.jyotish.dasha import (
 from fatebridge.core.jyotish.jyotish import build_india
 from fatebridge.core.jyotish.vargas import (
     GRAHAS,
+    SHODASHAVARGA_DIVISIONS,
     dignity,
     divisional_chart,
     varga_longitude,
@@ -229,7 +230,9 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
         "dk",
     ]
     assert "al" in res["arudha_padas"] and "ul" in res["arudha_padas"]
-    assert set(res["ashtakavarga"]["charts"]) == {"d1", "d9", "d10"}
+    assert set(res["ashtakavarga"]["charts"]) == {
+        f"d{d}" for d in SHODASHAVARGA_DIVISIONS
+    }
     assert res["upagrahas"]["gulika"] is not None
     assert "yogas" in res["yogas"]
 
@@ -297,9 +300,6 @@ def test_five_ayanamsas_and_all_dasha_systems() -> None:
         analysis_day=15,
         year_basis="julian_365_25",
         dasha_depth=4,
-        include_yogini=True,
-        include_ashtottari=True,
-        include_chara=True,
     )
     assert (time.perf_counter() - t0) * 1000.0 < 50.0
     assert "vimshottari" not in dasha_res
@@ -340,20 +340,32 @@ def test_five_ayanamsas_and_all_dasha_systems() -> None:
                 "analysis_day": 15,
                 "year_basis": "julian_365_25",
                 "dasha_depth": 4,
-                "include_yogini": True,
-                "include_ashtottari": True,
-                "include_chara": True,
             }
         ),
     )
     dasha_default = deliver_response(deepcopy(dasha_raw), spec=dasha_spec)
     assert len(json.dumps(dasha_default, ensure_ascii=False).encode("utf-8")) <= 10240
     assert "timeline" in dasha_default["run_metadata"]["omitted_views"]
-    assert "yogini_timeline" in dasha_default["run_metadata"]["omitted_views"]
+    assert {"yogini", "ashtottari", "chara"} <= set(
+        dasha_default["run_metadata"]["omitted_views"]
+    )
+    assert "Yogini" not in dasha_default["summary"]
+    assert "Ashtottari" not in dasha_default["summary"]
+    assert "Chara" not in dasha_default["summary"]
     dasha_full = deliver_response(deepcopy(dasha_raw), spec=dasha_spec, include=["*"])
     assert {k: v for k, v in dasha_full.items() if k != "run_metadata"} == {
         k: v for k, v in dasha_raw.items() if k != "run_metadata"
     }
+    assert "Yogini" in dasha_full["summary"]
+    assert "Ashtottari" in dasha_full["summary"]
+    assert "Chara" in dasha_full["summary"]
+    dasha_yogini = deliver_response(
+        deepcopy(dasha_raw), spec=dasha_spec, include=["yogini"]
+    )
+    assert dasha_yogini["yogini"] == dasha_raw["yogini"]
+    assert "Yogini" in dasha_yogini["summary"]
+    assert "Ashtottari" not in dasha_yogini["summary"]
+    assert "Chara" not in dasha_yogini["summary"]
     dasha_timeline = deliver_response(
         deepcopy(dasha_raw), spec=dasha_spec, include=["timeline"]
     )
@@ -462,13 +474,13 @@ def test_missing_ephemeris_fails_honestly(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_parallel_native_positions_are_isolated() -> None:
     birth = build_astro_birth_info(**astro_payload())
-    expected = build_india(birth, divisions=[])
+    expected = build_india(birth)
 
     def calculate(i: int):
         if i % 2:
             with runtime.preserve_ephemeris_path():
                 runtime.swe.set_sid_mode(runtime.swe.SIDM_FAGAN_BRADLEY)
-        return build_india(birth, divisions=[])["charts"]
+        return build_india(birth)["charts"]
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         assert all(
@@ -510,7 +522,7 @@ def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
 
     d30_out = fatebridge.run(
         "vedic_chart",
-        {**payload, "divisions": [30]},
+        payload,
         include=["charts.d30"],
     )
     assert set(d30_out["charts"].keys()) == {"d1", "d30"}

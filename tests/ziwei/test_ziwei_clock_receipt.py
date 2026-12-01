@@ -72,6 +72,7 @@ def test_new_year_eve_chart_and_flows_share_the_placement_date(
     assert lunar_display.endswith("初一" if policy == "forward" else "三十")
     assert horoscope["scopes"]["yearly"]["stem"] == year_stem
     age = horoscope["nominal_age_calendar"]
+    assert age["basis"] == "birth_civil_timezone"
     assert age["birth_placement_lunar_year"] == lunar["year"]
     assert age["target_lunar_year"] == lunar["year"]
     assert horoscope["nominal_age"] == age["nominal_age"] == 1

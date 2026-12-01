@@ -290,8 +290,6 @@ def list_ipip_big_five_items(
 
 def score_ipip_big_five(
     answers: Mapping[int, int],
-    *,
-    include_item_breakdown: bool = False,
 ) -> dict[str, JsonValue]:
     """Deterministically score validated 1..5 item responses for IPIP Big-Five 50."""
     for item_id, raw_score in answers.items():
@@ -313,32 +311,30 @@ def score_ipip_big_five(
         submitted_score = answers.get(item.item_id)
         if submitted_score is None:
             domain_missing_ids[item.domain].append(item.item_id)
-            if include_item_breakdown:
-                breakdown.append(
-                    {
-                        "item_id": item.item_id,
-                        "domain": item.domain,
-                        "keying": item.keying,
-                        "raw_score": None,
-                        "scored_value": None,
-                        "status": "missing",
-                    }
-                )
-            continue
-        scored_value = submitted_score if item.keying == 1 else 6 - submitted_score
-        domain_raw_sums[item.domain] += scored_value
-        domain_answered_counts[item.domain] += 1
-        if include_item_breakdown:
             breakdown.append(
                 {
                     "item_id": item.item_id,
                     "domain": item.domain,
                     "keying": item.keying,
-                    "raw_score": submitted_score,
-                    "scored_value": scored_value,
-                    "status": "answered",
+                    "raw_score": None,
+                    "scored_value": None,
+                    "status": "missing",
                 }
             )
+            continue
+        scored_value = submitted_score if item.keying == 1 else 6 - submitted_score
+        domain_raw_sums[item.domain] += scored_value
+        domain_answered_counts[item.domain] += 1
+        breakdown.append(
+            {
+                "item_id": item.item_id,
+                "domain": item.domain,
+                "keying": item.keying,
+                "raw_score": submitted_score,
+                "scored_value": scored_value,
+                "status": "answered",
+            }
+        )
 
     domains_payload: dict[str, JsonValue] = {}
     domain_parts: list[str] = []
@@ -403,9 +399,8 @@ def score_ipip_big_five(
         "missing_count": total_missing,
         "total_items": TOTAL_ITEMS,
         "domains": domains_payload,
+        "item_breakdown": breakdown,
         "provenance": scale_provenance(),
         "summary": summary,
     }
-    if include_item_breakdown:
-        result["item_breakdown"] = breakdown
     return result

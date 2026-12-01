@@ -420,7 +420,6 @@ def build_ziwei_horoscope(
     gender: str,
     target_seed: MetaphysicsSeed,
     birth_seed: MetaphysicsSeed | None = None,
-    nominal_age_basis: str = "birth_civil_timezone",
     day_divide: str | None = None,
     horoscope_divide: str | None = None,
     age_divide: str | None = None,
@@ -474,7 +473,7 @@ def build_ziwei_horoscope(
         birth_seed=birth_seed,
         target_seed=target_seed,
         birth_placement_year=int(natal_lunar["year"]),
-        basis=nominal_age_basis,
+        basis="birth_civil_timezone",
         day_divide=resolved_day_divide,
         age_divide=resolved_age_divide,
     )

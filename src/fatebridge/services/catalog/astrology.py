@@ -303,14 +303,6 @@ def _vimshottari_needs_antardashas(request: BaseModel) -> bool:
     return isinstance(depth, int) and depth > 2
 
 
-def _vedic_division_requested(division: int) -> object:
-    def _check(request: BaseModel) -> bool:
-        divisions = getattr(request, "divisions", None)
-        return bool(divisions and division in divisions)
-
-    return _check
-
-
 def _chart_spec(
     name: str,
     rest_path: str,
@@ -778,12 +770,10 @@ SPECS: list[ToolSpec] = [
             "d9": OmitView(
                 paths=("charts.d9",),
                 purpose="展开九分盘（D9 Navamsha）。",
-                unomit_when=_vedic_division_requested(9),  # type: ignore[arg-type]
             ),
             "d10": OmitView(
                 paths=("charts.d10",),
                 purpose="展开十分盘（D10 Dashamsha）。",
-                unomit_when=_vedic_division_requested(10),  # type: ignore[arg-type]
             ),
             "divisions": OmitView(
                 paths=(
@@ -804,7 +794,6 @@ SPECS: list[ToolSpec] = [
                     "charts.d60",
                 ),
                 purpose="展开全部已计算分盘（D2–D60）。",
-                unomit_when=lambda req: bool(getattr(req, "divisions", None)),
             ),
             "houses": OmitView(
                 paths=(
@@ -865,7 +854,7 @@ SPECS: list[ToolSpec] = [
             "timeline",
             "summary",
         ),
-        summary="印占 Vimshottari 分期（及可选 Yogini / Ashtottari / Chara）：2–6层大运子期与出生剩余运。",
+        summary="印占 Vimshottari 分期（含 Yogini / Ashtottari / Chara 视图）：2–6层大运子期与出生剩余运。",
         operation_label_zh="印占 Vimshottari 分期",
         family="astro",
         tradition="vedic",
@@ -906,20 +895,17 @@ SPECS: list[ToolSpec] = [
                 paths=("birth_time_sensitivity",),
                 purpose="展开月宿交界与出生时间敏感度摘要。",
             ),
-            "yogini_timeline": OmitView(
-                paths=("yogini.timeline",),
-                purpose="展开 Yogini 36年分期完整时间线。",
-                unomit_when=lambda req: bool(getattr(req, "include_yogini", False)),
+            "yogini": OmitView(
+                paths=("yogini",),
+                purpose="36年 Yogini Dasha 当前阶段与完整时间线",
             ),
-            "ashtottari_timeline": OmitView(
-                paths=("ashtottari.timeline",),
-                purpose="展开 Ashtottari 108年分期完整时间线。",
-                unomit_when=lambda req: bool(getattr(req, "include_ashtottari", False)),
+            "ashtottari": OmitView(
+                paths=("ashtottari",),
+                purpose="108年 Ashtottari Dasha（含适用性判定与时间线）",
             ),
-            "chara_timeline": OmitView(
-                paths=("chara.timeline",),
-                purpose="展开 Jaimini Chara 星座大运完整时间线。",
-                unomit_when=lambda req: bool(getattr(req, "include_chara", False)),
+            "chara": OmitView(
+                paths=("chara",),
+                purpose="Jaimini Chara Dasha 星座分期与时间线",
             ),
         },
         summary_builder=_build_vimshottari_summary,

@@ -18,6 +18,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.cli import run
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.jyotish.dasha import YEAR_DAYS
+from fatebridge.core.jyotish.vargas import SHODASHAVARGA_DIVISIONS
 from fatebridge.core.requests.jyotish import VedicChartRequest, VimshottariDashaRequest
 from fatebridge.services.tool_catalog import all_catalog
 from tests.fixtures.surface_payloads import astro_payload
@@ -115,7 +116,6 @@ def test_vimshottari_configurations_across_three_real_surfaces(
         "analysis_hour": 0,
         "analysis_minute": 0,
         "year_basis": basis,
-        "include_chara": True,
         "node_mode": node_mode,
     }
     result = call_surfaces(
@@ -136,7 +136,7 @@ def test_extended_vargas_and_complete_shadbala_across_real_surfaces(
         monkeypatch,
         capsys,
         "vedic_chart",
-        {**astro_payload(), "divisions": [2, 3, 7, 9, 10, 12, 30]},
+        astro_payload(),
         [
             "charts",
             "strengths",
@@ -144,7 +144,7 @@ def test_extended_vargas_and_complete_shadbala_across_real_surfaces(
             "yogas",
         ],
     )
-    assert set(result["charts"]) == {"d1", "d2", "d3", "d7", "d9", "d10", "d12", "d30"}
+    assert set(result["charts"]) == {f"d{d}" for d in SHODASHAVARGA_DIVISIONS}
     assert result["strengths"]["shadbala_assessment"]["status"] == "complete"
     assert result["strengths"]["shadbala_assessment"]["total_virupa"]["sun"] > 0
     assert len(result["strengths"]["bhava_bala"]) == 12
@@ -209,9 +209,9 @@ def test_discovery_has_nested_output_contracts_and_new_standalone_requests() -> 
     )
     assert req1.ayanamsa == "kp" and req1.ashtakavarga_profile == "aiyar"
     req2 = VimshottariDashaRequest.model_validate(
-        {**astro_payload(), "year_basis": "julian_365_25", "include_yogini": True}
+        {**astro_payload(), "year_basis": "julian_365_25"}
     )
-    assert req2.year_basis == "julian_365_25" and req2.include_yogini
+    assert req2.year_basis == "julian_365_25"
 
 
 def test_as_of_date_anchor_and_audit_timeline(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -240,8 +240,10 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     )
     client_http = TestClient(api.app)
 
-    for bad_divisions in ([99], [9, 9]):
-        bad_payload = {**astro_payload(), "divisions": bad_divisions}
+    for bad_payload in (
+        {**astro_payload(), "divisions": [9]},
+        {**astro_payload(), "ayanamsa": "invalid"},
+    ):
         sdk_res = fatebridge.run("vedic_chart", bad_payload)
         assert sdk_res["status_code"] == 422
         assert sdk_res["error_code"] == "validation_error"

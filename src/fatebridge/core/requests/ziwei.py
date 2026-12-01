@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Literal
+from typing import ClassVar
 
 from pydantic import Field
 
@@ -30,8 +30,6 @@ from fatebridge.core.ziwei.tables import (
     ZiweiSihuaSource,
     ZiweiYearDivide,
 )
-
-ZiweiAgeBasis = Literal["birth_civil_timezone"]
 
 
 class ZiweiSharedOptions(FateBridgeRequest):
@@ -112,10 +110,6 @@ class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
     analysis_utc_offset: str | None = Field(
         default=None,
         description="分析钟时的明确UTC偏移，格式±HH:MM或±HH:MM:SS。",
-    )
-    nominal_age_basis: ZiweiAgeBasis = Field(
-        default="birth_civil_timezone",
-        description="岁序基准时区：birth_civil_timezone（出生民用时区）。",
     )
     horoscope_divide: ZiweiHoroscopeDivide = Field(
         default=DEFAULT_ZIWEI_HOROSCOPE_DIVIDE,

@@ -17,7 +17,6 @@ from fatebridge.core.jyotish.dasha import (
     vimshottari,
     yogini_dasha,
 )
-from fatebridge.core.jyotish.ephemeris import moon_longitude as calc_moon_longitude
 from fatebridge.core.jyotish.ephemeris import positions
 from fatebridge.core.jyotish.jyotish import build_india
 from fatebridge.utils.errors import ParameterError, calculation_guard
@@ -65,7 +64,6 @@ def calculate_vedic_chart(
     birth_latitude: float | None = None,
     ayanamsa: str = "lahiri",
     node_mode: str = "mean",
-    divisions: list[int] | None = None,
     ashtakavarga_profile: Literal["rao", "aiyar"] = "rao",
     saptavargaja_profile: str = "santhanam_27",
     drekkana_profile: str = "santhanam_27_6",
@@ -96,7 +94,6 @@ def calculate_vedic_chart(
         birth,
         ayanamsa=ayanamsa,
         node_mode=node_mode,
-        divisions=divisions,
         ashtakavarga_profile=ashtakavarga_profile,
         ephemeris_policy=ephemeris_policy,
         saptavargaja_profile=saptavargaja_profile,
@@ -156,9 +153,6 @@ def calculate_vimshottari(
     ayanamsa: str = "lahiri",
     node_mode: str = "mean",
     ephemeris_policy: str = "auto",
-    include_yogini: bool = False,
-    include_ashtottari: bool = False,
-    include_chara: bool = False,
     window_start: str | None = None,
     window_end: str | None = None,
     birth_time_uncertainty_minutes: float | None = None,
@@ -222,20 +216,13 @@ def calculate_vimshottari(
         ).as_result()
     validate_local_clock(analysis, clock_label="分析钟时")
 
-    if include_chara:
-        pos = positions(
-            birth,
-            ayanamsa=ayanamsa,
-            node_mode=node_mode,
-            ephemeris_policy=ephemeris_policy,
-        )
-        moon_lon = pos["longitudes"]["moon"]
-    else:
-        pos = None
-        moon_info = calc_moon_longitude(
-            birth, ayanamsa=ayanamsa, ephemeris_policy=ephemeris_policy
-        )
-        moon_lon = moon_info["moon_longitude"]
+    pos = positions(
+        birth,
+        ayanamsa=ayanamsa,
+        node_mode=node_mode,
+        ephemeris_policy=ephemeris_policy,
+    )
+    moon_lon = pos["longitudes"]["moon"]
 
     result = vimshottari(
         birth.utc_calendar,
@@ -267,33 +254,30 @@ def calculate_vimshottari(
             "birth_place": birth.birth_place,
         },
     }
-    if include_yogini:
-        output["yogini"] = yogini_dasha(
-            birth.utc_calendar,
-            moon_lon,
-            analysis,
-            year_basis=year_basis,
-            window_start=window_start,
-            window_end=window_end,
-        )
-    if include_ashtottari:
-        output["ashtottari"] = ashtottari_dasha(
-            birth.utc_calendar,
-            moon_lon,
-            analysis,
-            year_basis=year_basis,
-            window_start=window_start,
-            window_end=window_end,
-        )
-    if include_chara and pos is not None:
-        output["chara"] = chara_dasha(
-            birth.utc_calendar,
-            pos["longitudes"],
-            pos["ascendant"],
-            analysis,
-            year_basis=year_basis,
-            window_start=window_start,
-            window_end=window_end,
-        )
+    output["yogini"] = yogini_dasha(
+        birth.utc_calendar,
+        moon_lon,
+        analysis,
+        year_basis=year_basis,
+        window_start=window_start,
+        window_end=window_end,
+    )
+    output["ashtottari"] = ashtottari_dasha(
+        birth.utc_calendar,
+        moon_lon,
+        analysis,
+        year_basis=year_basis,
+        window_start=window_start,
+        window_end=window_end,
+    )
+    output["chara"] = chara_dasha(
+        birth.utc_calendar,
+        pos["longitudes"],
+        pos["ascendant"],
+        analysis,
+        year_basis=year_basis,
+        window_start=window_start,
+        window_end=window_end,
+    )
     output["summary"] = summarize_vimshottari_payload(output)
     return output

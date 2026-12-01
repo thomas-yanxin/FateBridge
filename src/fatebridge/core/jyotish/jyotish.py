@@ -13,7 +13,7 @@ from fatebridge.core.jyotish.panchanga import compute_panchanga
 from fatebridge.core.jyotish.shadbala import calculate_shadbala_bundle
 from fatebridge.core.jyotish.vargas import (
     GRAHAS,
-    SUPPORTED_DIVISIONS,
+    SHODASHAVARGA_DIVISIONS,
     bhava_chalit,
     divisional_chart,
     partition_longitudes,
@@ -34,7 +34,6 @@ def build_india(
     *,
     ayanamsa: str = "lahiri",
     node_mode: str = "mean",
-    divisions: list[int] | None = None,
     ashtakavarga_profile: Literal["rao", "aiyar"] = "rao",
     birth_time_uncertainty_minutes: float | None = None,
     ephemeris_policy: str = "auto",
@@ -48,13 +47,6 @@ def build_india(
     validate_local_clock(
         birth.local_datetime, clock_label="出生钟时", allow_ambiguous=True
     )
-    selected = [9, 10] if divisions is None else divisions
-    if any(d not in SUPPORTED_DIVISIONS for d in selected) or len(selected) != len(
-        set(selected)
-    ):
-        raise ValueError(
-            "divisions 仅接受不重复的十六分盘（2,3,4,7,9,10,12,16,20,24,27,30,40,45,60）；D1 始终计算。"
-        )
     if (
         birth_time_uncertainty_minutes is not None
         and not 0 <= birth_time_uncertainty_minutes <= 120
@@ -75,7 +67,7 @@ def build_india(
     }
     charts = {
         f"d{d}": divisional_chart(raw, d, partition_longitudes_map=nominal_longitudes)
-        for d in [1, *selected]
+        for d in SHODASHAVARGA_DIVISIONS
     }
     ashtakavarga = ashtakavarga_for_charts(charts, profile=ashtakavarga_profile)
     chalit = bhava_chalit(raw["longitudes"], raw["ascendant"], raw["midheaven"])
@@ -118,10 +110,10 @@ def build_india(
         n_steps = max(1, int(round(half_sec / step)))
         offsets = [i * step for i in range(-n_steps, n_steps + 1)]
         alts: dict[str, dict[str, list[dict[str, Any]]]] = {
-            f"d{d}": {p: [] for p in GRAHAS} for d in [1, *selected]
+            f"d{d}": {p: [] for p in GRAHAS} for d in SHODASHAVARGA_DIVISIONS
         }
         seen_signs: dict[str, dict[str, set[str]]] = {
-            f"d{d}": {p: set() for p in GRAHAS} for d in [1, *selected]
+            f"d{d}": {p: set() for p in GRAHAS} for d in SHODASHAVARGA_DIVISIONS
         }
         nak_counts: dict[str, dict[tuple[int, int], dict[str, Any]]] = {
             p: {} for p in GRAHAS
@@ -141,7 +133,7 @@ def build_india(
                     ayanamsa=ayanamsa,
                 )
                 s_lons = partition_longitudes(s_raw)
-            for d in [1, *selected]:
+            for d in SHODASHAVARGA_DIVISIONS:
                 s_chart = divisional_chart(s_raw, d, partition_longitudes_map=s_lons)
                 for pt in s_chart["planets"]:
                     pid = pt["id"]

@@ -2,16 +2,13 @@
 
 from typing import ClassVar, Literal
 
-from pydantic import Field, field_validator, model_validator
-from pydantic_core import PydanticCustomError
+from pydantic import Field, model_validator
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
-
-VargaDivision = Literal[2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]
 
 _DEFAULT_DELHI_LONGITUDE = 77.2090
 _DEFAULT_DELHI_LATITUDE = 28.6139
@@ -61,18 +58,6 @@ class VedicChartRequest(FateBridgeBaseRequest):
     node_mode: Literal["mean", "true"] = Field(
         default="mean", description="罗睺/计都交点模式"
     )
-    divisions: list[VargaDivision] | None = Field(
-        default=None, description="十六分盘列表（如 [9, 10]）；D1 始终计算"
-    )
-
-    @field_validator("divisions")
-    @classmethod
-    def _validate_unique_divisions(
-        cls, value: list[VargaDivision] | None
-    ) -> list[VargaDivision] | None:
-        if value is not None and len(value) != len(set(value)):
-            raise ValueError("divisions 不能包含重复分盘编号")
-        return value
 
     ashtakavarga_profile: Literal["rao", "aiyar"] = Field(
         default="rao", description="八分表计算口径：rao 或 aiyar"
@@ -127,7 +112,7 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
         default="lahiri", description="恒星岁差体系"
     )
     node_mode: Literal["mean", "true"] = Field(
-        default="mean", description="罗睺/计都交点模式（include_chara 时使用）"
+        default="mean", description="罗睺/计都交点模式（用于 Chara Dasha 等）"
     )
     ephemeris_policy: Literal["auto", "require_data_files"] = Field(
         default="auto", description="星历数据策略：auto 或 require_data_files"
@@ -148,21 +133,8 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     analysis_minute: int | None = Field(
         default=None, ge=0, le=59, description="分析分钟"
     )
-    include_yogini: bool = Field(default=False, description="是否附带36年Yogini Dasha")
-    include_ashtottari: bool = Field(
-        default=False, description="是否附带108年Ashtottari Dasha"
-    )
-    include_chara: bool = Field(
-        default=False, description="是否附带Jaimini Chara Dasha"
-    )
 
     @model_validator(mode="after")
-    def _validate_location_and_chara_node_mode(self) -> "VimshottariDashaRequest":
+    def _resolve_birth_location(self) -> "VimshottariDashaRequest":
         _resolve_jyotish_birth_location(self)
-        if not self.include_chara and "node_mode" in self.model_fields_set:
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "node_mode 仅在 include_chara=true 时生效，未启用 Chara Dasha 时不能显式指定",
-                {"path": "node_mode"},
-            )
         return self
