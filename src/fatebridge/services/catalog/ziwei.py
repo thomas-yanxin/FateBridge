@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fatebridge.application.bindings import (
     bind_kwargs,
     bind_person,
@@ -15,8 +17,33 @@ from fatebridge.application.tool_spec import (
     has_time_window,
 )
 from fatebridge.core.reproducibility import ReproducibilityPolicy
+from fatebridge.core.time_window import TimeWindow
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 _ZIWEI_REQ = "fatebridge.core.requests.ziwei"
+
+
+def _window_span_months(request: BaseModel) -> int | None:
+    window_start = getattr(request, "window_start", None)
+    window_end = getattr(request, "window_end", None)
+    if window_start is None and window_end is None:
+        return None
+    tz_name = getattr(request, "analysis_timezone", None)
+    policy = getattr(type(request), "window_policy", None)
+    win = TimeWindow.from_bounds(
+        window_start if isinstance(window_start, str) else None,
+        window_end if isinstance(window_end, str) else None,
+        policy=policy,
+        tz_name=tz_name if isinstance(tz_name, str) and tz_name else "Asia/Shanghai",
+    )
+    return (
+        (win.end_local.year - win.start_local.year) * 12
+        + (win.end_local.month - win.start_local.month)
+        + 1
+    )
+
 
 calculate_ziwei_birth = service_ref(
     "fatebridge.services.ziwei", "calculate_ziwei_birth"
@@ -168,20 +195,21 @@ SPECS: list[ToolSpec] = [
             "yearly_list": OmitView(
                 paths=("yearly_list",),
                 purpose="展开窗口或批量流年运限列表。",
-                unomit_when=lambda req: has_time_window(req)
-                or bool(getattr(req, "include_yearly_list", False)),
+                unomit_when=has_time_window,
             ),
             "monthly_list": OmitView(
                 paths=("monthly_list",),
                 purpose="展开窗口或批量流月运限列表。",
-                unomit_when=lambda req: has_time_window(req)
-                or bool(getattr(req, "include_monthly_list", False)),
+                unomit_when=lambda req: (
+                    (span := _window_span_months(req)) is not None and span <= 60
+                ),
             ),
             "decadal_list": OmitView(
                 paths=("decadal_list",),
                 purpose="展开窗口或批量大限列表。",
-                unomit_when=lambda req: has_time_window(req)
-                or bool(getattr(req, "include_decadal_list", False)),
+                unomit_when=lambda req: (
+                    (span := _window_span_months(req)) is not None and span > 60
+                ),
             ),
         },
         reproducibility=ReproducibilityPolicy(
