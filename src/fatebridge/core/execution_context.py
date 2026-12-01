@@ -51,21 +51,6 @@ class CallClock:
 _CLOCK: ContextVar[CallClock | None] = ContextVar("fatebridge_call_clock", default=None)
 
 
-def clock_snapshot() -> str | None:
-    """Carry the outer request's frozen instant into a private calculation."""
-    clock = _CLOCK.get()
-    return clock.instant.isoformat() if clock is not None else None
-
-
-def merge_clock_reads(reads: list[str]) -> None:
-    """Keep registrar provenance for timezone reads performed by a child."""
-    clock = _CLOCK.get()
-    if clock is not None:
-        for name in reads:
-            if name not in clock.reads:
-                clock.reads.append(name)
-
-
 @contextmanager
 def call_clock(as_of: str | None = None) -> Iterator[CallClock]:
     instant = _execution_instant(as_of) if as_of else datetime.now(timezone.utc)

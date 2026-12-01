@@ -43,15 +43,6 @@ def example_input(spec: ToolSpec) -> dict[str, JsonValue] | None:
     return inputs
 
 
-def example_context() -> dict[str, str | bool]:
-    """Describe the purpose of the fictional discovery inputs."""
-    return {
-        "fictional": True,
-        "purpose": "schema_and_transport_demo",
-        "use_as_user_default": False,
-    }
-
-
 def suggested_fields(spec: ToolSpec, *, view: str | None = None) -> list[str] | None:
     """Return the fields for a declared view or the default first response."""
     if view is not None:

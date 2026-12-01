@@ -32,20 +32,6 @@ def format_birth_datetime_display(
     return display
 
 
-def format_clock_datetime(
-    moment: datetime, *, include_seconds: bool | None = None
-) -> str:
-    """Retain computed subminute values without changing old whole-minute labels."""
-    if include_seconds is False:
-        return moment.strftime("%Y-%m-%d %H:%M")
-    timespec = (
-        "microseconds"
-        if moment.microsecond
-        else "seconds" if include_seconds or moment.second else "minutes"
-    )
-    return moment.isoformat(sep=" ", timespec=timespec)
-
-
 def create_pillar_dict(
     pillars: Mapping[str, tuple[str, str] | None],
 ) -> dict[str, dict[str, str] | None]:

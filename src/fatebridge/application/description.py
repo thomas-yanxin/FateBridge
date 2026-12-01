@@ -315,27 +315,6 @@ def is_model_field(annotation: object) -> bool:
     return isinstance(base, type) and issubclass(base, BaseModel)
 
 
-def field_type_name(annotation: object) -> str:
-    """Render a field annotation as a short, agent-readable type string."""
-    if get_origin(annotation) in UNION_ORIGINS:
-        non_none = [a for a in get_args(annotation) if a is not type(None)]
-        if len(non_none) > 1:
-            return " | ".join(field_type_name(a) for a in non_none)
-    base = unwrap_optional(annotation)
-    origin = get_origin(base)
-    if origin is list:
-        args = get_args(base)
-        inner = (
-            args[0].__name__
-            if args and isinstance(args[0], type)
-            else (str(args[0]) if args else "str")
-        )
-        return f"list[{inner}]"
-    if isinstance(base, type):
-        return base.__name__
-    return str(base)
-
-
 def _surfaces(spec: ToolSpec) -> dict[str, bool | str | None]:
     return {
         "cli": True,

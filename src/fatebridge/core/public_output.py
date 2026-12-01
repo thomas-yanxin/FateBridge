@@ -10,8 +10,6 @@ from typing import Annotated, get_args, get_origin
 from pydantic import BaseModel, JsonValue
 from pydantic.fields import FieldInfo
 
-from fatebridge.utils.json_values import same_value
-
 INTEGRITY_FIELD = re.compile(
     r"(?:^|_)(?:sha\d*|md5|hash(?:es)?|digest(?:s)?|fingerprint(?:s)?)(?:_|$)",
     re.IGNORECASE,
@@ -135,10 +133,6 @@ def public_payload(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
         for name, value in payload.items()
         if not is_integrity_field(name)
     }
-
-
-def same_public_value(left: object, right: object) -> bool:
-    return same_value(left, right, exclude_field=is_integrity_field)
 
 
 def _unwrap_annotated(annotation: object) -> object:

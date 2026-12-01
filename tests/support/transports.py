@@ -73,10 +73,9 @@ async def describe_capability(
     *,
     detail: str | None = "full",
 ):
-    wire_detail = "full" if detail == "input" else detail
     args: dict[str, object] = {"tool": tool}
-    if wire_detail is not None:
-        args["detail"] = wire_detail
+    if detail is not None:
+        args["detail"] = detail
     result = await client.call_tool("discover_tools", args)
     assert result.structured_content is not None
     return result.structured_content

@@ -53,7 +53,6 @@ def _inspect_runtime(
     payload: dict[str, JsonValue],
     *,
     should_check_downgrade: bool = True,
-    engine_only: bool = False,
     approximate_record: ApproximationDetector | None = None,
 ) -> RuntimeInspection:
     """Extract runtime engine, ephemeris_model, downgrade status, and hit truncation in one BFS pass."""
@@ -88,8 +87,6 @@ def _inspect_runtime(
                             if isinstance(engine_precision, str) and engine_precision:
                                 engine = engine_precision
                                 break
-                if engine is not None and engine_only:
-                    return RuntimeInspection(engine=engine, has_downgraded_model=False)
 
             model = current.get("ephemeris_model")
             if isinstance(model, str) and model:
@@ -106,7 +103,7 @@ def _inspect_runtime(
                 if approximate_record is not None and approximate_record(current):
                     has_downgraded_model = True
 
-            if not engine_only and not has_truncated_hits_flag:
+            if not has_truncated_hits_flag:
                 if _is_truncated_record(current):
                     has_truncated_hits_flag = True
 
@@ -130,17 +127,9 @@ def _inspect_runtime(
     )
 
 
-def resolve_runtime_engine(payload: dict[str, JsonValue]) -> str:
-    return _inspect_runtime(
-        payload, should_check_downgrade=False, engine_only=True
-    ).engine
-
-
 def has_truncated_hits(payload: dict[str, JsonValue]) -> bool:
     """Return True when any dict in payload reports truncated aspect/hit events."""
-    return _inspect_runtime(
-        payload, should_check_downgrade=False, engine_only=False
-    ).has_truncated_hits
+    return _inspect_runtime(payload, should_check_downgrade=False).has_truncated_hits
 
 
 def engine_is_approximate(engine: str) -> bool:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field
 
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
@@ -17,7 +17,6 @@ from fatebridge.utils.astro_vocab import ClassicalPlanet, ZodiacType
 from fatebridge.utils.house_systems import (
     TWELVE_HOUSE_SYSTEM_NOTE,
     HouseSystem,
-    normalize_zodiac_type,
 )
 
 
@@ -239,11 +238,6 @@ class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
         le=200,
         description="Upper age bound (years); one full Age Point cycle is 72 years",
     )
-
-    @field_validator("zodiac_type", mode="before")
-    @classmethod
-    def _normalize_zodiac_type(cls, value: object) -> object:
-        return normalize_zodiac_type(value)
 
 
 class AstroVedicProgRequest(

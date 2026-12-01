@@ -239,11 +239,6 @@ class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     def _parse_sixyao_longitude(cls, value: object) -> float | None:
         return parse_geo_coordinate(value, axis="longitude")
 
-    @field_validator("method", mode="before")
-    @classmethod
-    def normalize_cast_method(cls, value: object) -> object:
-        return value.strip().lower() if isinstance(value, str) else value
-
     @model_validator(mode="after")
     def complete_lines(self) -> "SixYaoRequest":
         if self.lines and len(self.lines) != 6:

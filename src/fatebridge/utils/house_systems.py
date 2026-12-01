@@ -196,13 +196,9 @@ def resolve_offline_house_code(value: object) -> int:
 
 
 def normalize_zodiac_type(value: object) -> object:
-    """Normalize zodiac type strings strictly to canonical 'tropical' or 'sidereal'."""
-    if isinstance(value, str):
-        token = value.strip().casefold()
-        if token == "tropical":
-            return "tropical"
-        if token == "sidereal":
-            return "sidereal"
+    """Validate zodiac type strictly as canonical 'tropical' or 'sidereal'."""
+    if value in ("tropical", "sidereal"):
+        return value
     return value
 
 

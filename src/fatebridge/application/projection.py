@@ -18,13 +18,8 @@ SelectionTree = dict[str, "Literal[True] | SelectionTree"]
 def _view_paths(view_entry: object) -> list[str]:
     if isinstance(view_entry, Mapping):
         paths = view_entry.get("fields")
-        if paths is None:
-            paths = view_entry.get("paths")
         if isinstance(paths, Iterable) and not isinstance(paths, (str, bytes)):
             return [str(p) for p in paths]
-    paths = getattr(view_entry, "paths", None)
-    if isinstance(paths, Iterable) and not isinstance(paths, (str, bytes)):
-        return [str(p) for p in paths]
     return []
 
 

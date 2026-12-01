@@ -464,3 +464,13 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
             "western_timing", {**base_astro, "house_system": bad_house}
         )
         assert err_timing["error_code"] == "validation_error", (bad_house, err_timing)
+
+    for bad_zodiac in ("Tropical", "Sidereal", "TROPICAL"):
+        err_astro = fatebridge.run(
+            "astrology_chart", {**base_astro, "zodiac_type": bad_zodiac}
+        )
+        assert err_astro["error_code"] == "validation_error", (bad_zodiac, err_astro)
+        err_timing = fatebridge.run(
+            "western_timing", {**base_astro, "zodiac_type": bad_zodiac}
+        )
+        assert err_timing["error_code"] == "validation_error", (bad_zodiac, err_timing)

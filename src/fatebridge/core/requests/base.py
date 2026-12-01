@@ -29,7 +29,6 @@ from fatebridge.utils.house_systems import (
     InvalidHouseSystemError,
     UnsupportedGauquelinError,
     normalize_house_system,
-    normalize_zodiac_type,
     resolve_offline_house_code,
 )
 
@@ -185,11 +184,6 @@ class AstroHouseValidatorMixin:
             ) from None
         return value
 
-    @field_validator("zodiac_type", mode="before", check_fields=False)
-    @classmethod
-    def _normalize_zodiac_type_selection(cls, value: object) -> object:
-        return normalize_zodiac_type(value)
-
 
 class OfflineHouseValidatorMixin:
     """Mixin for offline chart models restricted to canonical offline house systems and tropical/sidereal."""
@@ -219,11 +213,6 @@ class OfflineHouseValidatorMixin:
                 "invalid_house_code", INVALID_HOUSE_CODE_MESSAGE
             ) from None
         return value
-
-    @field_validator("zodiac_type", mode="before", check_fields=False)
-    @classmethod
-    def _normalize_offline_zodiac_type(cls, value: object) -> object:
-        return normalize_zodiac_type(value)
 
 
 class AnalysisDateFields(BaseModel):
@@ -303,11 +292,6 @@ class WesternChartSystemFields(BaseModel):
     zodiac_type: ZodiacType = Field(
         default="tropical", description="Zodiac type: tropical or sidereal"
     )
-
-    @field_validator("zodiac_type", mode="before")
-    @classmethod
-    def _normalize_zodiac_type(cls, value: object) -> object:
-        return normalize_zodiac_type(value)
 
 
 class AnalysisLocationMixin(BaseModel):

@@ -15,7 +15,6 @@ __all__ = [
     "EXTRA_BODY_NAMES",
     "MODALITIES",
     "TRANSIT_BODY_NAMES",
-    "WEEKDAYS",
     "WESTERN_ELEMENTS",
     "ZODIAC_SIGNS",
     "ZODIAC_TYPES",
@@ -24,19 +23,15 @@ __all__ = [
     "ExtraBodyName",
     "Modality",
     "TransitBodyName",
-    "Weekday",
     "WesternElement",
     "ZodiacSign",
     "ZodiacType",
     "canonical_body_id",
     "canonical_element_id",
     "canonical_house_label",
-    "canonical_karaka_id",
     "canonical_modality_id",
-    "canonical_paksha_id",
     "canonical_sign_id",
     "canonical_varga_key",
-    "canonical_weekday_id",
     "engine_body_name",
     "to_snake_key",
 ]
@@ -88,15 +83,6 @@ ExtraBodyName = Literal[
 ]
 WesternElement = Literal["fire", "earth", "air", "water"]
 Modality = Literal["cardinal", "fixed", "mutable"]
-Weekday = Literal[
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-]
 Direction8 = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 ZODIAC_TYPES: tuple[ZodiacType, ...] = ("tropical", "sidereal")
@@ -146,15 +132,6 @@ EXTRA_BODY_NAMES: tuple[ExtraBodyName, ...] = (
 )
 WESTERN_ELEMENTS: tuple[WesternElement, ...] = ("fire", "earth", "air", "water")
 MODALITIES: tuple[Modality, ...] = ("cardinal", "fixed", "mutable")
-WEEKDAYS: tuple[Weekday, ...] = (
-    "monday",
-    "tuesday",
-    "wednesday",
-    "thursday",
-    "friday",
-    "saturday",
-    "sunday",
-)
 DIRECTIONS_8: tuple[Direction8, ...] = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
 
 _BOUNDARY_ACRONYM_RE = re.compile(r"([A-Z]+)([A-Z][a-z])")
@@ -337,43 +314,6 @@ _HOUSE_ORDINAL_LOOKUP: dict[str, str] = {
     "12thhouse": "house_12",
 }
 
-_WEEKDAY_LOOKUP: dict[str, Weekday] = {
-    "mon": "monday",
-    "monday": "monday",
-    "tue": "tuesday",
-    "tues": "tuesday",
-    "tuesday": "tuesday",
-    "wed": "wednesday",
-    "wednesday": "wednesday",
-    "thu": "thursday",
-    "thur": "thursday",
-    "thurs": "thursday",
-    "thursday": "thursday",
-    "fri": "friday",
-    "friday": "friday",
-    "sat": "saturday",
-    "saturday": "saturday",
-    "sun": "sunday",
-    "sunday": "sunday",
-}
-
-_KARAKA_LOOKUP: dict[str, str] = {
-    "ak": "ak",
-    "amk": "amk",
-    "bk": "bk",
-    "mk": "mk",
-    "pk": "pk",
-    "gk": "gk",
-    "dk": "dk",
-}
-
-_PAKSHA_LOOKUP: dict[str, str] = {
-    "shukla": "shukla",
-    "shuklapaksha": "shukla",
-    "krishna": "krishna",
-    "krishnapaksha": "krishna",
-}
-
 
 def canonical_body_id(name: str) -> str:
     """Normalize a celestial body, node, angle, or lot identifier to snake_case."""
@@ -424,33 +364,9 @@ def canonical_house_label(name: str) -> str:
     return to_snake_key(name)
 
 
-def canonical_weekday_id(name: str) -> str:
-    """Normalize a weekday name to lowercase snake_case."""
-    token = _compact_token(name)
-    if token in _WEEKDAY_LOOKUP:
-        return _WEEKDAY_LOOKUP[token]
-    return to_snake_key(name)
-
-
 def canonical_varga_key(name: str) -> str:
     """Normalize a Jyotish divisional chart key ('D1'..'D60') to 'd1'..'d60'."""
     match = _VARGA_RE.fullmatch(name.strip().casefold())
     if match is not None:
         return f"d{int(match.group(1))}"
-    return to_snake_key(name)
-
-
-def canonical_karaka_id(name: str) -> str:
-    """Normalize a Jaimini Chara Karaka code ('AK', 'AmK', ...) to lowercase."""
-    token = _compact_token(name)
-    if token in _KARAKA_LOOKUP:
-        return _KARAKA_LOOKUP[token]
-    return to_snake_key(name)
-
-
-def canonical_paksha_id(name: str) -> str:
-    """Normalize a Vedic lunar fortnight ('Shukla'/'Krishna') to lowercase."""
-    token = _compact_token(name)
-    if token in _PAKSHA_LOOKUP:
-        return _PAKSHA_LOOKUP[token]
     return to_snake_key(name)

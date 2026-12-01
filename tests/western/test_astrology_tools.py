@@ -356,7 +356,7 @@ def test_relative_chart_returns_canonical_layers_and_metadata() -> None:
         },
         relative_mode="composite",
         house_system="whole_sign",
-        zodiac_type="Sidereal",
+        zodiac_type="sidereal",
     )
 
     assert result["relationship_profile"]["chart_type"] == "relative"
