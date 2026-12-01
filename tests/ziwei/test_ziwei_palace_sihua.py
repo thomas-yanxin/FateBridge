@@ -62,7 +62,14 @@ DEFAULT_ROWS = {
             "iztro_2_5_8",
             "feixing_liang",
             "feixing_liang",
-            "太阳 武曲 天府 天相",
+            "太阳 武曲 太阴 天同",
+            "天梁 紫微 左辅 武曲",
+        ),
+        (
+            "iztro_2_5_8",
+            "zhongzhou",
+            "zhongzhou",
+            "太阳 武曲 天府 天同",
             "天梁 紫微 左辅 武曲",
         ),
     ],
@@ -239,3 +246,7 @@ def test_scope_mutagens_remain_layered_by_timing_stems() -> None:
         assert scope["mutagen"] == dict(
             zip(TRANSFORMATIONS, DEFAULT_ROWS[scope["stem"]].split())
         )
+    stacked = horoscope["stacked_sihua"]
+    assert stacked["layers_evaluated"][0] == "natal"
+    assert all(len(row["hits"]) >= 2 for row in stacked["by_star"])
+    assert all(len(row["hits"]) >= 2 for row in stacked["by_palace"])

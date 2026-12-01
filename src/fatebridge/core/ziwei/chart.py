@@ -47,6 +47,7 @@ from fatebridge.core.ziwei.tables import (
 )
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
+    BRANCH_COMBINATIONS,
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
     ZIWEI_BRANCH_SEQUENCE,
@@ -116,8 +117,9 @@ def _apply_sihua_to_star_labels(
 
 
 def _palace_structural_evidence(palace: dict[str, Any]) -> dict[str, Any]:
-    """Reference 三方四正 branches instead of deepcopying 48x star lists."""
-    index = ZIWEI_BRANCH_SEQUENCE.index(palace["palace_branch"])
+    """Reference 三方四正, 夹宫, and 六合暗合 branches instead of deepcopying star lists."""
+    branch = palace["palace_branch"]
+    index = ZIWEI_BRANCH_SEQUENCE.index(branch)
     major = [
         s["name"] for s in palace["stars_detail"] if s["name"] in ZIWEI_MAJOR_STARS
     ]
@@ -127,6 +129,11 @@ def _palace_structural_evidence(palace: dict[str, Any]) -> dict[str, Any]:
         "sanfang_sizheng_branches": [
             ZIWEI_BRANCH_SEQUENCE[(index + offset) % 12] for offset in (0, 4, 8, 6)
         ],
+        "adjacent_branches": [
+            ZIWEI_BRANCH_SEQUENCE[(index - 1) % 12],
+            ZIWEI_BRANCH_SEQUENCE[(index + 1) % 12],
+        ],
+        "anhe_branch": BRANCH_COMBINATIONS[branch],
         "opposite_stars_relocated": False,
     }
 
@@ -302,7 +309,9 @@ def build_ziwei_chart(
     sihua = _apply_sihua_to_star_labels(
         palace_branches, star_labels_by_branch, sihua_rules[year_stem]
     )
-    brightness_table = brightness_table_for(resolved_profile, brightness_source)
+    brightness_table = brightness_table_for(
+        resolved_profile, brightness_source, school=resolved_school
+    )
     explicit_brightness = brightness_source != "rule_profile"
     if explicit_brightness:
         ruleset.update(brightness_table.ruleset_fields())
@@ -462,7 +471,9 @@ def build_ziwei_rules(
     )
     if brightness_source != "rule_profile":
         ruleset.update(
-            brightness_table_for(resolved_profile, brightness_source).ruleset_fields()
+            brightness_table_for(
+                resolved_profile, brightness_source, school=resolved_school
+            ).ruleset_fields()
         )
     catalogue = {
         "named_patterns": named_pattern_catalogue(),

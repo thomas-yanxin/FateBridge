@@ -80,7 +80,7 @@ PATTERN_CATALOGUE: tuple[dict[str, str], ...] = (
         "id": "ri_yue_bing_ming",
         "name": "日月并明格",
         "category": "prosperity",
-        "rule": "太阳居巳午、太阴居酉亥并照命宫三方四正",
+        "rule": "太阳居辰/巳、太阴对应居戌/酉并照命宫三方四正",
     },
     {
         "id": "ming_zhu_chu_hai",
@@ -128,7 +128,7 @@ PATTERN_CATALOGUE: tuple[dict[str, str], ...] = (
         "id": "fu_xiang_chao_yuan",
         "name": "府相朝垣格",
         "category": "prosperity",
-        "rule": "命宫三方四正会见天府与天相",
+        "rule": "命宫三方四正会见天府与天相（且天府、天相不坐命宫）",
     },
     {
         "id": "shuang_lu_jiao_liu",
@@ -230,7 +230,7 @@ PATTERN_CATALOGUE: tuple[dict[str, str], ...] = (
         "id": "shui_cheng_gui_e",
         "name": "水澄桂萼格",
         "category": "prosperity",
-        "rule": "太阳居午且太阴居子（或太阴守子会禄科权）",
+        "rule": "太阴在子宫守命且三方四正会禄权科",
     },
     {
         "id": "xiong_su_chao_yuan",
@@ -355,10 +355,11 @@ def evaluate_named_patterns(
         ),
         "jun_chen_qing_hui": (
             "紫微" in ming_stars
-            and ({"左辅", "右弼"} <= ming_stars or _flanks("左辅", "右弼")),
+            and ({"左辅", "右弼"} <= sanfang_stars or _flanks("左辅", "右弼"))
+            and not bool(ming_stars & SHA_STARS),
             {
                 "ziwei_in_ming": "紫微" in ming_stars,
-                "zuo_you_assist": {"左辅", "右弼"} <= ming_stars
+                "zuo_you_assist": {"左辅", "右弼"} <= sanfang_stars
                 or _flanks("左辅", "右弼"),
                 "no_sha_in_ming": not bool(ming_stars & SHA_STARS),
             },
@@ -398,12 +399,14 @@ def evaluate_named_patterns(
             },
         ),
         "ri_yue_bing_ming": (
-            _in_branch("太阳", "巳", "午")
-            and _in_branch("太阴", "酉", "亥")
+            (
+                (_in_branch("太阳", "辰") and _in_branch("太阴", "戌"))
+                or (_in_branch("太阳", "巳") and _in_branch("太阴", "酉"))
+            )
             and {"太阳", "太阴"} <= sanfang_stars,
             {
-                "sun_bright": _in_branch("太阳", "巳", "午"),
-                "moon_bright": _in_branch("太阴", "酉", "亥"),
+                "sun_bright": _in_branch("太阳", "辰", "巳"),
+                "moon_bright": _in_branch("太阴", "酉", "戌"),
                 "both_in_sanfang": {"太阳", "太阴"} <= sanfang_stars,
             },
         ),
@@ -460,8 +463,12 @@ def evaluate_named_patterns(
             {"wu_qu_in_ming": "武曲" in ming_stars, "not_in_mao": ming_branch != "卯"},
         ),
         "fu_xiang_chao_yuan": (
-            {"天府", "天相"} <= sanfang_stars,
-            {"fu_xiang_in_sanfang": {"天府", "天相"} <= sanfang_stars},
+            {"天府", "天相"} <= sanfang_stars
+            and not bool({"天府", "天相"} & ming_stars),
+            {
+                "fu_xiang_in_sanfang": {"天府", "天相"} <= sanfang_stars,
+                "neither_in_ming": not bool({"天府", "天相"} & ming_stars),
+            },
         ),
         "shuang_lu_jiao_liu": (
             "禄存" in sanfang_stars and "lu" in sanfang_mutagens,
@@ -556,13 +563,14 @@ def evaluate_named_patterns(
             },
         ),
         "shui_cheng_gui_e": (
-            (_in_branch("太阳", "午") and _in_branch("太阴", "子"))
-            or (
-                ming_branch == "子"
-                and "太阴" in ming_stars
-                and bool(sanfang_mutagens & {"lu", "quan", "ke"})
-            ),
-            {"sun_wu_moon_zi": _in_branch("太阳", "午") and _in_branch("太阴", "子")},
+            ming_branch == "子"
+            and "太阴" in ming_stars
+            and bool(sanfang_mutagens & {"lu", "quan", "ke"}),
+            {
+                "ming_in_zi": ming_branch == "子",
+                "moon_in_ming": "太阴" in ming_stars,
+                "sihua_in_sanfang": bool(sanfang_mutagens & {"lu", "quan", "ke"}),
+            },
         ),
         "xiong_su_chao_yuan": (
             ming_branch in {"寅", "申"} and "廉贞" in ming_stars,
@@ -581,7 +589,6 @@ def evaluate_named_patterns(
     }
 
     matched: list[dict[str, Any]] = []
-    unmatched_ids: list[str] = []
     for meta in PATTERN_CATALOGUE:
         is_met, conds = checks[meta["id"]]
         if is_met:
@@ -597,8 +604,6 @@ def evaluate_named_patterns(
                 entry["borrowed_opposite_branch"] = opp_branch
                 entry["borrowed_opposite_major_stars"] = opp_majors
             matched.append(entry)
-        else:
-            unmatched_ids.append(meta["id"])
 
     return {
         "method_id": "ziwei_classical_patterns_v2",

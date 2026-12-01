@@ -27,6 +27,7 @@ ZiweiSihuaSource = Literal[
     "naj_ming_v1",
     "feixing_liang",
     "qintian",
+    "zhongzhou",
 ]
 ZiweiDayDivide = Literal["current", "forward"]
 DEFAULT_ZIWEI_DAY_DIVIDE: ZiweiDayDivide = "current"
@@ -190,6 +191,9 @@ ZIWEI_SIHUA_RULES: dict[str, dict[str, str]] = {
 SIHUA_VARIANTS: dict[str, dict[str, dict[str, str]]] = {
     "iztro_2_5_8": {},
     "qintian": {},
+    "zhongzhou": {
+        "庚": {"lu": "太阳", "quan": "武曲", "ke": "天府", "ji": "天同"},
+    },
     "quanshu_v2": {
         "壬": {"lu": "天梁", "quan": "紫微", "ke": "天府", "ji": "武曲"},
     },
@@ -198,7 +202,7 @@ SIHUA_VARIANTS: dict[str, dict[str, dict[str, str]]] = {
         "壬": {"lu": "天梁", "quan": "紫微", "ke": "天府", "ji": "武曲"},
     },
     "feixing_liang": {
-        "庚": {"lu": "太阳", "quan": "武曲", "ke": "天府", "ji": "天相"},
+        "庚": {"lu": "太阳", "quan": "武曲", "ke": "太阴", "ji": "天同"},
     },
 }
 
@@ -251,6 +255,7 @@ _ZIWEI_SIHUA_SOURCES: tuple[ZiweiSihuaSource, ...] = (
     "naj_ming_v1",
     "feixing_liang",
     "qintian",
+    "zhongzhou",
 )
 _ZIWEI_DAY_DIVIDES: tuple[ZiweiDayDivide, ...] = ("current", "forward")
 _ZIWEI_YEAR_DIVIDES: tuple[ZiweiYearDivide, ...] = ("normal", "exact")
@@ -369,6 +374,8 @@ def sihua_rules_for(
     if resolved_source == "rule_profile":
         if resolved_profile == "quanshu_v2_excerpt" or resolved_school == "quanshu":
             variant_key = "quanshu_v2"
+        elif resolved_school == "zhongzhou":
+            variant_key = "zhongzhou"
         elif resolved_school == "feixing":
             variant_key = "qintian"
         else:
@@ -390,6 +397,8 @@ def resolved_sihua_rule_id(
         return sihua_source
     if profile == "quanshu_v2_excerpt" or school == "quanshu":
         return "quanshu_v2_transcription"
+    if school == "zhongzhou":
+        return "zhongzhou"
     if school == "feixing":
         return "qintian"
     return "iztro_2_5_8"
@@ -542,14 +551,20 @@ def _brightness_table(table_id: str) -> ZiweiBrightnessTable:
 
 
 def brightness_table_for(
-    rule_profile: str, brightness_source: ZiweiBrightnessSource
+    rule_profile: str,
+    brightness_source: ZiweiBrightnessSource,
+    *,
+    school: str = DEFAULT_ZIWEI_SCHOOL,
 ) -> ZiweiBrightnessTable:
     if brightness_source == "rule_profile":
-        return _brightness_table(
-            "quanshu_v2_selected_table"
-            if rule_profile == "quanshu_v2_excerpt"
-            else "iztro_2_5_8"
+        resolved_school, resolved_profile = resolve_school_and_profile(
+            school, rule_profile
         )
+        if resolved_profile == "quanshu_v2_excerpt":
+            return _brightness_table("quanshu_v2_selected_table")
+        if resolved_school == "zhongzhou":
+            return _brightness_table("ziwei_doushu_zz")
+        return _brightness_table("iztro_2_5_8")
     return _brightness_table(brightness_source)
 
 
@@ -559,10 +574,13 @@ def lookup_star_brightness(
     *,
     rule_profile: str = DEFAULT_ZIWEI_PROFILE,
     brightness_source: ZiweiBrightnessSource = "rule_profile",
+    school: str = DEFAULT_ZIWEI_SCHOOL,
 ) -> str | None:
     """Return the selected table's literal label, or None with no recorded cell."""
     validate_rule_profile(rule_profile)
-    return brightness_table_for(rule_profile, brightness_source).lookup(star, branch)
+    return brightness_table_for(
+        rule_profile, brightness_source, school=school
+    ).lookup(star, branch)
 
 
 def split_star_mutagen(star_label: str) -> tuple[str, str | None]:
@@ -640,7 +658,15 @@ def ziwei_ruleset_metadata(
         "target_leap_month_rule": leap_month_rule,
         "sihua_source": resolved_sihua,
         "sihua_rule": sihua_rule,
-        "brightness_rule": ("quanshu_v2_selected_table" if excerpt else "iztro_2_5_8"),
+        "brightness_rule": (
+            "quanshu_v2_selected_table"
+            if excerpt
+            else (
+                "ziwei_doushu_zz"
+                if resolved_school == "zhongzhou"
+                else "iztro_2_5_8"
+            )
+        ),
         "overrides": overrides,
     }
     return result

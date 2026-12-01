@@ -42,7 +42,7 @@ DOMAIN_METADATA: dict[BigFiveDomain, tuple[int, str, str]] = {
 RESPONSE_ANCHORS: dict[str, str] = {
     "1": "Very Inaccurate",
     "2": "Moderately Inaccurate",
-    "3": "Neither Inaccurate nor Accurate",
+    "3": "Neither Accurate Nor Inaccurate",
     "4": "Moderately Accurate",
     "5": "Very Accurate",
 }
@@ -236,7 +236,12 @@ def scale_provenance() -> dict[str, JsonValue]:
         "scale_id": SCALE_ID,
         "scale_name": "IPIP Big-Five Factor Markers (50-item)",
         "scale_name_zh": "IPIP 50题大五人格因子标记量表",
-        "author": "Lewis R. Goldberg (1992)",
+        "author": "Lewis R. Goldberg (1992/1999); Goldberg et al. (2006)",
+        "references": [
+            "Goldberg, L. R. (1992). The development of markers for the Big-Five factor structure. Psychological Assessment, 4(1), 26-42.",
+            "Goldberg, L. R. (1999). A broad-bandwidth, public domain, personality inventory measuring the lower-level facets of several five-factor models. Personality Psychology in Europe, 7, 7-28.",
+            "Goldberg, L. R., Johnson, J. A., Eber, H. W., Hogan, R., Ashton, M. C., Cloninger, C. R., & Gough, H. G. (2006). The international personality item pool and the future of public-domain personality measures. Journal of Research in Personality, 40(1), 84-96.",
+        ],
         "license": "Public Domain",
         "scale_url": "https://ipip.ori.org/new_ipip-50-item-scale.htm",
         "scoring_url": "https://ipip.ori.org/newBigFive5broadKey.htm",
@@ -330,8 +335,7 @@ def score_ipip_big_five(
             }
         )
 
-    domains_payload: dict[str, JsonValue] = {}
-    domain_parts: list[str] = []
+    domains_payload: dict[str, dict[str, JsonValue]] = {}
     insufficient_domains = 0
     for domain in DOMAIN_ORDER:
         factor, _name_en, label_zh = DOMAIN_METADATA[domain]
@@ -343,14 +347,17 @@ def score_ipip_big_five(
             status: DomainStatus = "complete"
             mean: float | None = float(round(raw_sum / answered, 4))
             prorated_sum: float | None = float(raw_sum)
+            pomp_score: float | None = float(round((raw_sum - answered) * 25.0 / answered, 2))
         elif answered >= MIN_ANSWERED_PER_DOMAIN:
             status = "prorated"
             mean = float(round(raw_sum / answered, 4))
             prorated_sum = float(round(raw_sum * ITEMS_PER_DOMAIN / answered, 4))
+            pomp_score = float(round((raw_sum - answered) * 25.0 / answered, 2))
         else:
             status = "insufficient_items"
             mean = None
             prorated_sum = None
+            pomp_score = None
             insufficient_domains += 1
         domains_payload[domain] = {
             "domain": domain,
@@ -364,12 +371,49 @@ def score_ipip_big_five(
             "raw_sum": raw_sum,
             "prorated_sum": prorated_sum,
             "mean": mean,
+            "pomp_score": pomp_score,
         }
-        domain_parts.append(
-            f"{label_zh}={mean}"
-            if mean is not None
-            else f"{label_zh}=insufficient_items({answered}/10)"
-        )
+
+    es = domains_payload["emotional_stability"]
+    es_mean = es["mean"]
+    es_prorated = es["prorated_sum"]
+    es_pomp = es["pomp_score"]
+    neuroticism_mirror: dict[str, JsonValue] = {
+        "source_domain": "emotional_stability",
+        "label": "Neuroticism",
+        "label_zh": "神经质（情绪稳定性反向镜像）",
+        "status": es["status"],
+        "mean": round(6.0 - float(es_mean), 4) if isinstance(es_mean, (int, float)) else None,
+        "prorated_sum": (
+            round(60.0 - float(es_prorated), 4)
+            if isinstance(es_prorated, (int, float))
+            else None
+        ),
+        "pomp_score": (
+            round(100.0 - float(es_pomp), 2)
+            if isinstance(es_pomp, (int, float))
+            else None
+        ),
+    }
+
+    answered_raw = [
+        answers[item.item_id]
+        for item in IPIP_BIG_FIVE_ITEMS
+        if item.item_id in answers
+    ]
+    n_answered = len(answered_raw)
+    response_validity: dict[str, JsonValue] = {
+        "straight_lining": n_answered >= 2 and len(set(answered_raw)) == 1,
+        "extreme_response_rate": (
+            round(sum(1 for val in answered_raw if val in (1, 5)) / n_answered, 4)
+            if n_answered > 0
+            else None
+        ),
+        "acquiescence_mean": (
+            round(sum(answered_raw) / n_answered, 4) if n_answered > 0 else None
+        ),
+        "answered_count": n_answered,
+    }
 
     total_answered = sum(domain_answered_counts.values())
     total_missing = TOTAL_ITEMS - total_answered
@@ -387,7 +431,10 @@ def score_ipip_big_five(
         "answered_count": total_answered,
         "missing_count": total_missing,
         "total_items": TOTAL_ITEMS,
-        "domains": domains_payload,
+        "norms_available": False,
+        "domains": dict(domains_payload),
+        "neuroticism_mirror": neuroticism_mirror,
+        "response_validity": response_validity,
         "item_breakdown": breakdown,
         "provenance": scale_provenance(),
     }

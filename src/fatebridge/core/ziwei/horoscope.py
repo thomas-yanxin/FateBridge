@@ -414,6 +414,75 @@ def build_monthly_list(
     return rows
 
 
+def _build_stacked_sihua(
+    palaces: list[dict[str, Any]],
+    *,
+    natal_sihua: dict[str, str],
+    scopes: dict[ZiweiScopeName, dict[str, Any]],
+) -> dict[str, Any]:
+    """Summarize cross-layer SiHua overlaps across natal and active timing scopes."""
+    star_locations: dict[str, tuple[str, str]] = {}
+    palace_order: dict[str, int] = {}
+    for idx, palace in enumerate(palaces):
+        palace_order[palace["palace_name"]] = idx
+        for star in palace["stars_detail"]:
+            star_locations.setdefault(
+                star["name"], (palace["palace_name"], palace["palace_branch"])
+            )
+
+    evaluated_layers: list[str] = ["natal"]
+    layer_mutagens: list[tuple[str, dict[str, str]]] = [("natal", natal_sihua)]
+    for scope_name, record in scopes.items():
+        if record.get("status") in {"not_started", "unavailable"}:
+            continue
+        mutagen = record.get("mutagen")
+        if mutagen:
+            evaluated_layers.append(scope_name)
+            layer_mutagens.append((scope_name, mutagen))
+
+    by_star_raw: dict[str, list[str]] = {}
+    by_palace_raw: dict[tuple[str, str], list[str]] = {}
+    for layer, mutagen in layer_mutagens:
+        for tr, star_name in mutagen.items():
+            by_star_raw.setdefault(star_name, []).append(f"{layer}:{tr}")
+            loc = star_locations.get(star_name)
+            if loc is not None:
+                by_palace_raw.setdefault(loc, []).append(f"{layer}:{tr}:{star_name}")
+
+    by_star = [
+        {
+            "star": star_name,
+            "natal_palace_name": loc[0]
+            if (loc := star_locations.get(star_name))
+            else None,
+            "natal_branch": loc[1] if loc else None,
+            "hits": hits,
+        }
+        for star_name, hits in sorted(
+            ((s, h) for s, h in by_star_raw.items() if len(h) >= 2),
+            key=lambda item: (-len(item[1]), item[0]),
+        )
+    ]
+
+    by_palace = [
+        {
+            "natal_palace_name": pname,
+            "natal_branch": pbranch,
+            "hits": hits,
+        }
+        for (pname, pbranch), hits in sorted(
+            ((loc, h) for loc, h in by_palace_raw.items() if len(h) >= 2),
+            key=lambda item: (-len(item[1]), palace_order[item[0][0]]),
+        )
+    ]
+
+    return {
+        "layers_evaluated": evaluated_layers,
+        "by_star": by_star,
+        "by_palace": by_palace,
+    }
+
+
 def build_ziwei_horoscope(
     *,
     chart: dict[str, Any],
@@ -476,6 +545,7 @@ def build_ziwei_horoscope(
         basis="birth_civil_timezone",
         day_divide=resolved_day_divide,
         age_divide=resolved_age_divide,
+        year_divide=resolved_year_divide,
     )
     target_state = resolve_ziwei_clock_state(
         target_seed,
@@ -484,7 +554,10 @@ def build_ziwei_horoscope(
         year_divide=resolved_year_divide,
     )
     nominal_age = age_calendar["nominal_age"]
-    natal_year_branch = lunar_year_ganzhi(int(natal_lunar["year"]))[1]
+    effective_birth_year = int(age_calendar["birth_effective_year"])
+    natal_year_branch = str(
+        chart["calendar_cycles"]["year_branch_cycles"]["year_branch"]
+    )
     target_year_stem, target_year_branch = (
         target_state.year_stem,
         target_state.year_branch,
@@ -553,8 +626,9 @@ def build_ziwei_horoscope(
         month_index = (doujun_index + exact_month_ordinal - 1) % 12
     else:
         month_index = (doujun_index + target_month - 1) % 12
+        lunar_year_stem = lunar_year_ganzhi(target_state.lunar_year)[0]
         month_stem = HEAVENLY_STEMS[
-            (HEAVENLY_STEMS.index(target_year_stem) * 2 + 2 + target_month - 1) % 10
+            (HEAVENLY_STEMS.index(lunar_year_stem) * 2 + 2 + target_month - 1) % 10
         ]
         month_pillar_branch = ZIWEI_BRANCH_SEQUENCE[(target_month - 1) % 12]
 
@@ -723,12 +797,15 @@ def build_ziwei_horoscope(
             "full_scope_palaces_supported": False,
         },
         "scopes": selected_scopes,
+        "stacked_sihua": _build_stacked_sihua(
+            palaces, natal_sihua=chart["sihua"], scopes=selected_scopes
+        ),
     }
     has_window = window_start is not None or window_end is not None
     result["decadal_list"] = build_decadal_list(
         palaces,
         sihua_rules,
-        birth_lunar_year=int(natal_lunar["year"]),
+        birth_lunar_year=effective_birth_year,
         window_start=window_start,
         window_end=window_end,
     )
@@ -736,18 +813,18 @@ def build_ziwei_horoscope(
         ws_yr = (
             parse_window_bound(window_start, is_end=False).year - 1
             if window_start is not None
-            else int(natal_lunar["year"])
+            else effective_birth_year
         )
         we_yr = (
             parse_window_bound(window_end, is_end=True).year + 1
             if window_end is not None
             else ws_yr + 11
         )
-        start_yr = max(int(natal_lunar["year"]), ws_yr)
+        start_yr = max(effective_birth_year, ws_yr)
         year_count = max(0, we_yr - start_yr + 1)
         result["yearly_list"] = build_yearly_list(
             palaces,
-            birth_lunar_year=int(natal_lunar["year"]),
+            birth_lunar_year=effective_birth_year,
             natal_year_branch=natal_year_branch,
             start_lunar_year=start_yr,
             gender=resolved_gender,
@@ -761,12 +838,12 @@ def build_ziwei_horoscope(
             lo_age = int(
                 _palace_by_branch(palaces, daxian["branch"])["daxian"].split("~")[0]
             )
-            decade_start_year = int(natal_lunar["year"]) + lo_age - 1
+            decade_start_year = effective_birth_year + lo_age - 1
         else:
-            decade_start_year = int(natal_lunar["year"])
+            decade_start_year = effective_birth_year
         result["yearly_list"] = build_yearly_list(
             palaces,
-            birth_lunar_year=int(natal_lunar["year"]),
+            birth_lunar_year=effective_birth_year,
             natal_year_branch=natal_year_branch,
             start_lunar_year=decade_start_year,
             gender=resolved_gender,
@@ -787,7 +864,7 @@ def build_ziwei_horoscope(
             else ws_yr + 2
         )
         monthly_rows: list[dict[str, Any]] = []
-        for lunar_yr in range(max(int(natal_lunar["year"]), ws_yr), we_yr + 1):
+        for lunar_yr in range(max(effective_birth_year, ws_yr), we_yr + 1):
             yr_start, yr_end = lunar_year_bounds(lunar_yr)
             if not overlaps_window(yr_start, yr_end, window_start, window_end):
                 continue
@@ -812,7 +889,7 @@ def build_ziwei_horoscope(
     else:
         result["monthly_list"] = build_monthly_list(
             palaces,
-            target_year_stem=target_year_stem,
+            target_year_stem=lunar_year_ganzhi(int(target_state.lunar_year))[0],
             doujun_branch=doujun_branch,
             sihua_rules=sihua_rules,
             target_lunar_year=int(target_state.lunar_year),

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from fatebridge.core.contracts.astro import LocalChart
 from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext
 from fatebridge.core.contracts.guolao import GuolaoBoundary, GuolaoMansion
 from fatebridge.core.receipt_models import Object, RunMetadata
 
@@ -55,6 +54,10 @@ class SukuyoActivityRule(PartialOutput):
     textual_assessment_variant: bool | None = None
     auspicious_time_cannot_release: bool | None = None
     source_witness: str | None = None
+    original_assessment: str | None = None
+    ryohan_inverted: bool | None = None
+    ryohan_basis: str | None = None
+    ryohan_urgent_inversion_available: bool | None = None
 
 
 class SukuyoActivityLayer(PartialOutput):
@@ -69,6 +72,9 @@ class SukuyoActivityAssessment(PartialOutput):
     activity_details: list[str] | None = None
     effective_activity_details: list[str] | None = None
     detail_inferences: list[dict[str, str]] | None = None
+    ryohan_applied: bool | None = None
+    ryohan_status: str | None = None
+    urgent: bool | None = None
     evidence_status: str | None = None
     layers: list[SukuyoActivityLayer] | None = None
     matched_rules: list[SukuyoActivityRule] | None = None
@@ -118,20 +124,12 @@ class SukuyoSpecialCandidate(PartialOutput):
 
 class SukuyoSpecialDays(PartialOutput):
     ruleset_id: str | None = None
-    status: str | None = None
-    mansion: str | None = None
-    weekday_index: int | None = None
+    selected_primary: str | None = None
     primary: SukuyoSpecialWitness | None = None
     comparisons: list[SukuyoSpecialWitness] | None = None
-    direct_printed_comparisons: list[SukuyoSpecialWitness] | None = None
-    candidate_primary: list[SukuyoSpecialCandidate] | None = None
-    source_url: str | None = None
-    selected_primary: str | None = None
-    selected_lower_activity_witness: str | None = None
-    weekday_basis: str | None = None
-    physical_lunar_conjunction_evaluated: bool | None = None
-    classical_daybreak_boundary_acceptance: bool | None = None
-    scope: str | None = None
+    ganro_date: bool | None = None
+    kongoubu_date: bool | None = None
+    rasetsu_date: bool | None = None
 
 
 class SukuyoDirectionCandidate(PartialOutput):
@@ -382,6 +380,7 @@ class SukuyoFullmoonCalculation(PartialOutput):
 
 
 class SukuyoCalendarProfile(PartialOutput):
+    ruleset_id: str | None = None
     calendar_profile: str | None = None
     mansion_method_id: str | None = None
     host_calculation: SukuyoFullmoonCalculation | None = None
@@ -451,8 +450,14 @@ class SukuyoCalendarReference(PartialOutput):
 
 
 class SukuyoCalendar(PartialOutput):
+    input_date: str | None = None
+    input_datetime: str | None = None
+    input_timezone: str | None = None
     input_timezone_rules: dict[str, str] | None = None
     calendar_basis: str | None = None
+    calendar_system: str | None = None
+    calendar_backend: str | None = None
+    calendar_correction: str | None = None
     calendar_reference: SukuyoCalendarReference | None = None
     status: str | None = None
     calendar_date: str | None = None
@@ -465,6 +470,7 @@ class SukuyoCalendar(PartialOutput):
     natal_su27: str | None = None
     candidate_su27: str | None = None
     candidate_su27s: list[str] | None = None
+    month_start_mansion: str | None = None
     calendar_profile: str | None = None
     mansion_method_id: str | None = None
     calendar_day_part: str | None = None
@@ -567,6 +573,9 @@ class SukuyoSixPalaceReference(PartialOutput):
     ruleset_id: str | None = None
     status: str | None = None
     natal_mansion: str | None = None
+    day_mansion: str | None = None
+    hits_six_harm_mansions: bool | None = None
+    hit_palace_names: list[str] | None = None
     members: list[SukuyoSixPalaceMember] | None = None
     counting_basis: str | None = None
     source_url: str | None = None
@@ -643,6 +652,7 @@ class SukuyoClothingCandidate(PartialOutput):
 
 class SukuyoClothingReference(PartialOutput):
     ruleset_id: str | None = None
+    rows: list[dict[str, OpenJsonValue]] | None = None
     status: str | None = None
     mansion: str | None = None
     candidate_mansions: list[str] | None = None
@@ -663,19 +673,49 @@ class SukuyoClothingReference(PartialOutput):
     scope: str | None = None
 
 
+class SukuyoRyohan(PartialOutput):
+    status: str | None = None
+    in_ryohan: bool | None = None
+    lunar_month: int | None = None
+    lunar_day: int | None = None
+    is_leap_month: bool | None = None
+    leap_month_policy: str | None = None
+    month_start_luminary: str | None = None
+    matched_window: dict[str, int] | None = None
+    relation_inverted: bool | None = None
+    effective_assessment: str | None = None
+    special_days_inverted: bool | None = None
+    inverted_special_labels: list[str] | None = None
+    rasetsu_present: bool | None = None
+    rasetsu_inverted: bool | None = None
+    rasetsu_status: str | None = None
+
+
+class SukuyoKuyouAnnual(PartialOutput):
+    birth_year: int | None = None
+    target_year: int | None = None
+    nominal_age: int | None = None
+    ordinal: int | None = None
+    star: str | None = None
+    luminary: str | None = None
+    fortune: str | None = None
+
+
 class SukuyoDay(PartialOutput):
-    kenyu_lingbi_reference: dict[str, OpenJsonValue] | None = None
     clothing_reference: SukuyoClothingReference | None = None
     calendar: SukuyoCalendar | None = None
     calendar_day: SukuyoCalendarDay | None = None
     day_mansion: str | None = None
     nature: str | None = None
+    traditional_activity_examples: list[str] | None = None
     lunar_half: str | None = None
     half_day: int | None = None
     weekday: dict[str, OpenJsonValue] | None = None
     special_day_labels: list[str] | None = None
     special_day_evidence: SukuyoSpecialDays | None = None
     personal_day: SukuyoPersonalDay | None = None
+    ryohan: SukuyoRyohan | None = None
+    kuyou_annual: SukuyoKuyouAnnual | None = None
     six_palace_reference: SukuyoSixPalaceReference | None = None
     taibai_direction_reference: SukuyoTaibaiReference | None = None
     activity_assessment: SukuyoActivityAssessment | None = None
@@ -684,9 +724,7 @@ class SukuyoDay(PartialOutput):
     directional_travel: SukuyoDirectionalTravel | None = None
     conjunction_doctrine: SukuyoConjunctionDoctrine | None = None
     palace_reference: SukuyoPalaceReference | None = None
-    reading_text: str | None = None
     candidate_days: list[dict[str, OpenJsonValue]] | None = None
-    candidate_mansion_days: list[dict[str, OpenJsonValue]] | None = None
 
 
 class SuzhanAstronomyBody(PartialOutput):
@@ -701,6 +739,9 @@ class SuzhanAstronomyBody(PartialOutput):
 class SuzhanAstronomy(PartialOutput):
     method_id: str | None = None
     coordinate_frame: str | None = None
+    coordinate_unit: str | None = None
+    ephemeris_models: list[str] | None = None
+    lunar_phase_reference: dict[str, OpenJsonValue] | None = None
     julian_day_tt: float | None = None
     julian_day_ut1: float | None = None
     utc_datetime: str | None = None
@@ -720,6 +761,7 @@ class SukuyoRelation(PartialOutput):
     relation: str | None = None
     pair: str | None = None
     distance: str | None = None
+    distance_rule: str | None = None
     meaning: str | None = None
     self_su27: str | None = None
     other_su27: str | None = None
@@ -782,9 +824,34 @@ class SukuyoCandidateAnalysis(PartialOutput):
     shared_reconstruction_analysis: SukuyoSharedReconstruction | None = None
 
 
+class SuzhanAnalysisContext(PartialOutput):
+    date: str | None = None
+    time: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    chart_variant: str | None = None
+    house_orientation: str | None = None
+    house_start_mode: str | None = None
+    house_system: str | None = None
+    zodiac_type: str | None = None
+    leap_month_policy: str | None = None
+    natal_mansion: str | None = None
+    activity: str | None = None
+    activity_details: list[str] | None = None
+    calendar_profile: str | None = None
+    calendar_day_part: str | None = None
+    textual_pada: int | None = None
+    calendar_basis: str | None = None
+    distance_rule: str | None = None
+    birth_year: int | None = None
+    target_year: int | None = None
+    urgent: bool | None = None
+
+
 class SuzhanOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SuzhanAnalysisContext | None = None
     analysis_type: str | None = None
     astronomy: SuzhanAstronomy | None = None
     chart: LocalChart | None = None

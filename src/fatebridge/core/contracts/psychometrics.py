@@ -21,6 +21,7 @@ class IpipScaleProvenance(AuditOutput):
     scale_name: str | None = None
     scale_name_zh: str | None = None
     author: str | None = None
+    references: list[str] | None = None
     license: str | None = None
     scale_url: str | None = None
     scoring_url: str | None = None
@@ -53,6 +54,24 @@ class IpipDomainScoreOutput(PartialOutput):
     raw_sum: int | None = None
     prorated_sum: float | None = None
     mean: float | None = None
+    pomp_score: float | None = None
+
+
+class IpipNeuroticismMirrorOutput(PartialOutput):
+    source_domain: Literal["emotional_stability"] | None = None
+    label: str | None = None
+    label_zh: str | None = None
+    status: DomainStatus | None = None
+    mean: float | None = None
+    prorated_sum: float | None = None
+    pomp_score: float | None = None
+
+
+class IpipResponseValidityOutput(PartialOutput):
+    straight_lining: bool | None = None
+    extreme_response_rate: float | None = None
+    acquiescence_mean: float | None = None
+    answered_count: int | None = None
 
 
 class IpipItemBreakdownOutput(PartialOutput):
@@ -75,6 +94,9 @@ class IpipBigFiveOutput(ProjectedOutput):
     answered_count: int | None = None
     missing_count: int | None = None
     total_items: int | None = None
+    norms_available: bool | None = None
     domains: dict[str, IpipDomainScoreOutput] | None = None
+    neuroticism_mirror: IpipNeuroticismMirrorOutput | None = None
+    response_validity: IpipResponseValidityOutput | None = None
     item_breakdown: list[IpipItemBreakdownOutput] | None = None
     provenance: IpipScaleProvenance | None = None

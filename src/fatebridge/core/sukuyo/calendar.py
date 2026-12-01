@@ -990,11 +990,15 @@ def day_evidence(
         relation=rel_name,
         special_labels=special_labels,
         urgent=urgent,
+        is_leap_month=bool(context.get("is_leap_month")),
+        leap_month_policy=str(context.get("leap_month_policy", "unresolved")),
     )
 
     result: dict[str, Any] = {
         "calendar": context,
-        "six_palace_reference": six_palace_reference(natal_mansion),
+        "six_palace_reference": six_palace_reference(
+            natal_mansion, day_mansion=mansion
+        ),
         "personal_day": personal_day,
         "ryohan": ryohan,
         "day_mansion": mansion,
@@ -1027,7 +1031,9 @@ def day_evidence(
         )
     if activity == "clothing":
         result["clothing_reference"] = clothing_reference(context)
-    result["activity_assessment"] = assess_activity(result, activity, activity_details)
+    result["activity_assessment"] = assess_activity(
+        result, activity, activity_details, urgent=urgent
+    )
     return result
 
 

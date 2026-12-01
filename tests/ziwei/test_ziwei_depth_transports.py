@@ -553,6 +553,12 @@ def test_ziwei_overhaul_contracts_windows_scopes_and_budgets() -> None:
         fatebridge.run("ziwei_rules", year_stem="geng")["focused_rules"]["year_stem"]
         == "庚"
     )
+    birth_full = fatebridge.run("ziwei_birth_chart", **BIRTH, include=["*"])
+    assert "palace_sihua_relations" not in birth_full
+    assert "unmatched_ids" not in birth_full["named_patterns"]
+    ev0 = birth_full["palaces"][0]["structural_evidence"]
+    assert len(ev0["adjacent_branches"]) == 2
+    assert ev0["anhe_branch"] in set("子丑寅卯辰巳午未申酉戌亥")
 
     # 4. Chinese scope enum rejected with 422
     bad_scope = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, scopes=["大限"])
