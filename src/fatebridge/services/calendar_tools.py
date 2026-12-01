@@ -6,6 +6,7 @@ from typing import Any
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.solar_time import calculate_solar_time_adjustment
+from fatebridge.services.birth_context import apply_civil_utc8_lunar_calendar
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
@@ -140,6 +141,12 @@ def calculate_nongli_time(
         timezone_name=timezone_name,
         pillars=pillars,
         civil_datetime=civil_datetime,
+    )
+    apply_civil_utc8_lunar_calendar(
+        calendar_context,
+        civil_datetime=civil_datetime,
+        timezone_name=timezone_name,
+        pillars=pillars,
     )
     lunar_calendar = calendar_context.get("lunar_calendar") or {}
     lunar_support = calendar_context.get("lunar_calendar_support") or {}

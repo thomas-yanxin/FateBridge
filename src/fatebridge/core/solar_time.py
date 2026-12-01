@@ -53,6 +53,7 @@ class NormalizedBirthTime:
     # 仅当经度是从 birth_place 推断、且只匹配到省级中心点（而非具体市县）时填充：
     # 告知调用方此次校正用的是省级代表经度，未量化实际出生点的误差界。
     resolution_advisory: str | None = None
+    civil_clock_advisory: dict[str, Any] | None = None
     equation_of_time_method: str | None = None
     solar_time_strategy: str | None = None
     timezone_source: str | None = None
@@ -76,6 +77,8 @@ class NormalizedBirthTime:
         # 的输出结构不变，避免给既有消费者凭空多一个 null 字段。
         if self.resolution_advisory is not None:
             summary["resolution_advisory"] = self.resolution_advisory
+        if self.civil_clock_advisory is not None:
+            summary["civil_clock_advisory"] = self.civil_clock_advisory
         if self.equation_of_time_method is not None:
             summary["equation_of_time_method"] = self.equation_of_time_method
             summary["equation_of_time_time_scale"] = "UTC_as_UT1"
@@ -234,6 +237,31 @@ def rebase_birth_clock(
     )
 
 
+def _china_dst_civil_advisory(
+    resolved_clock: datetime, timezone_name: str
+) -> dict[str, Any] | None:
+    """Emit structured advisory when 1986–1991 China DST is active on raw civil clock."""
+    if timezone_name != "Asia/Shanghai" or not (1986 <= resolved_clock.year <= 1991):
+        return None
+    dst = resolved_clock.dst() or timedelta(0)
+    if dst <= timedelta(0):
+        return None
+    dst_minutes = round(dst.total_seconds() / 60.0, 2)
+    offset_hours = round((resolved_clock.utcoffset() or timedelta(0)).total_seconds() / 3600.0, 2)
+    return {
+        "code": "china_dst_active_in_civil_clock",
+        "timezone": timezone_name,
+        "daylight_saving_minutes": dst_minutes,
+        "applied_utc_offset_hours": offset_hours,
+        "dst_subtracted": False,
+        "message": (
+            f"china_dst_active_in_civil_clock: {resolved_clock.date().isoformat()} "
+            f"处于中国夏令时（1986–1991，+{dst_minutes:g} 分钟），当前未做夏令时回退，"
+            "按民用夏令时表盘推算；如需标准东八区口径请启用真太阳时或核对实际钟表。"
+        ),
+    }
+
+
 def normalize_birth_time(
     person: PersonInfo,
     *,
@@ -302,6 +330,11 @@ def normalize_birth_time(
         input_datetime = resolved_clock
 
     if unknown_hour or not person.use_true_solar_time:
+        dst_advisory = (
+            _china_dst_civil_advisory(resolved_clock, timezone_name)
+            if not unknown_hour
+            else None
+        )
         return NormalizedBirthTime(
             input_datetime=input_datetime,
             corrected_datetime=input_datetime,
@@ -315,6 +348,10 @@ def normalize_birth_time(
             daylight_saving_minutes=0.0,
             total_correction_minutes=0.0,
             applied=False,
+            resolution_advisory=(
+                dst_advisory["message"] if dst_advisory is not None else None
+            ),
+            civil_clock_advisory=dst_advisory,
             timezone_source=timezone_source,
             timezone_resolved_place=timezone_resolved_place,
         )
@@ -342,6 +379,13 @@ def normalize_birth_time(
             )
         # 真太阳时是「默认开」而非显式要求，且无经度可解 → 降级为钟表时间，并透明
         # 提示精度损失（与省级 fallback 的 advisory 同一模式），而不是让默认路径报错。
+        dst_advisory = _china_dst_civil_advisory(resolved_clock, timezone_name)
+        advisory_text = (
+            "未提供可解析的出生地或 birth_longitude，真太阳时校正未生效，结果按"
+            "钟表（标准时区）时间计算；补出生地或经度即可启用真太阳时（经度东正）。"
+        )
+        if dst_advisory is not None:
+            advisory_text = f"{advisory_text} {dst_advisory['message']}"
         return NormalizedBirthTime(
             input_datetime=input_datetime,
             corrected_datetime=input_datetime,
@@ -357,10 +401,8 @@ def normalize_birth_time(
             applied=False,
             timezone_source=timezone_source,
             timezone_resolved_place=timezone_resolved_place,
-            resolution_advisory=(
-                "未提供可解析的出生地或 birth_longitude，真太阳时校正未生效，结果按"
-                "钟表（标准时区）时间计算；补出生地或经度即可启用真太阳时（经度东正）。"
-            ),
+            resolution_advisory=advisory_text,
+            civil_clock_advisory=dst_advisory,
         )
 
     adjustment = calculate_solar_time_adjustment(

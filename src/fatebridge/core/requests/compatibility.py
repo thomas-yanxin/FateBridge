@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.bazi.policies import ZiHourPolicy
-from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.utils.birth_input import (
@@ -21,7 +21,11 @@ from fatebridge.utils.birth_input import (
 class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     """Request model for two-person compatibility analysis."""
 
-    person1_name: str = Field(description="First person name")
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
+    )
+
+    person1_name: str | None = Field(default=None, description="First person name")
     person1_birth_year: int = Field(
         ge=MIN_PERSON_BIRTH_YEAR,
         le=MAX_PERSON_BIRTH_YEAR,
@@ -71,7 +75,7 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
         default="day_rollover_at_23",
         description="第一人早晚子时（23:00–23:59）流派：day_rollover_at_23 | night_zi_same_day_next_hour_stem | night_zi_same_day_same_hour_stem",
     )
-    person2_name: str = Field(description="Second person name")
+    person2_name: str | None = Field(default=None, description="Second person name")
     person2_birth_year: int = Field(
         ge=MIN_PERSON_BIRTH_YEAR,
         le=MAX_PERSON_BIRTH_YEAR,
@@ -131,6 +135,30 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
         ),
     )
 
+    @model_validator(mode="after")
+    def validate_places_and_seconds(self) -> "TwoPersonCompatibilityRequest":
+        for prefix in ("person1_", "person2_"):
+            apply_place_location(
+                self,
+                place_field=f"{prefix}birth_place",
+                lon_field=f"{prefix}birth_longitude",
+                lat_field=None,
+                tz_field=f"{prefix}birth_timezone",
+            )
+            if (
+                getattr(self, f"{prefix}birth_second") is not None
+                and f"{prefix}birth_minute" not in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "birth_second_requires_minute",
+                    f"{prefix}birth_second需要显式提供{prefix}birth_minute；不能替未知分钟填0",
+                    {
+                        "path": f"{prefix}birth_minute",
+                        "required_with": f"{prefix}birth_second",
+                    },
+                )
+        return self
+
 
 class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
     """T1299望日定宿及三九法；宿主历法另选，经纬度不定宿。"""
@@ -178,7 +206,7 @@ class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
     )
     distance_rule: DistanceRule = Field(
         default="symmetric",
-        description="三九法距离口径：symmetric（对称双九）或 directional（单向顺逆）",
+        description="三九法距离口径：symmetric（对称双九）、cyclic（单向循环）或 none",
     )
     person1_name: str | None = Field(
         default=None, description="First person name / label"

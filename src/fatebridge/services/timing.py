@@ -232,6 +232,7 @@ def calculate_comprehensive_timing(
             birth_time_uncertainty_minutes,
             analysis_moment=analysis_date if analysis_age is None else None,
             analysis_age=analysis_age,
+            zi_hour_policy=zi_hour_policy,
         )
     result["analysis_context"] = resolution.reference
     return result
@@ -363,6 +364,7 @@ def calculate_dayun_analysis(
             birth_time_uncertainty_minutes,
             analysis_moment=analysis_moment,
             analysis_age=analysis_age if analysis_moment is None else None,
+            zi_hour_policy=zi_hour_policy,
         )
     result["analysis_context"] = analysis_reference
     return result
@@ -416,10 +418,15 @@ def calculate_jieqi_timeline_analysis(
         jieqi_timeline = [
             {**item, "order": idx} for idx, item in enumerate(raw_items, start=1)
         ]
+        target_year_jieqi = [
+            term
+            for yr in range(ws_local.year, we_local.year + 1)
+            for term in get_jieqi_year_grid(yr, timezone_name)
+        ]
     else:
         target_year = resolution.moment.year
         jieqi_timeline = enrich_jieqi_timeline(birth_context, target_year=target_year)
-    target_year_jieqi = get_jieqi_year_grid(target_year, timezone_name)
+        target_year_jieqi = get_jieqi_year_grid(target_year, timezone_name)
     return {
         "analysis_type": "solar_term_timeline",
         "person_info": build_bazi_person_info(birth_context),

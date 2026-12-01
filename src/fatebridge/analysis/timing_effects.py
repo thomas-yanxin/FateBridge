@@ -9,6 +9,7 @@ from typing import Any, Literal, TypedDict
 from fatebridge.core.almanac import (
     DEFAULT_TIMEZONE,
     elapsed_days_between,
+    get_bazi_year,
     localize_datetime,
 )
 from fatebridge.core.bazi.policies import YearBoundaryPolicy, ZiHourPolicy
@@ -232,7 +233,7 @@ class TimingEffectsAnalysis:
                 gender,
                 start_info["year_stem"],
                 start_info["start_age_rounded"],
-                birth_date.year,
+                get_bazi_year(resolution.birth, timezone_name),
             )
             timing_pillars = {
                 "xiaoyun": {"stem": xiaoyun["stem"], "branch": xiaoyun["branch"]}

@@ -15,6 +15,7 @@ from typing_extensions import NotRequired
 
 from fatebridge.core.almanac import SolarTerm, localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.bazi.timing import DEFAULT_DAYUN_PERIODS, TimingAnalysis
 from fatebridge.core.solar_time import NormalizedBirthTime, rebase_birth_clock
 from fatebridge.services.birth_time_events import (
@@ -621,6 +622,7 @@ def collect_dayun_birth_event_probes(
     natal_events: NatalEventPayload,
     analysis_moment: datetime | None = None,
     known_clocks: Mapping[datetime, NormalizedBirthTime] | None = None,
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
 ) -> DayunBirthEventAssessment:
     """Probe the selected Jie carry points and the inverse images of Dayun boundaries."""
     low, high = utc_instant(start), utc_instant(end)
@@ -768,6 +770,7 @@ def collect_dayun_birth_event_probes(
             normalized.corrected_datetime,
             timezone_name=template.timezone,
             civil_datetime=normalized.input_datetime,
+            zi_hour_policy=zi_hour_policy,
         )
         probes.append(NatalEventProbe(normalized=normalized, pillars=pillars))
         records.append(

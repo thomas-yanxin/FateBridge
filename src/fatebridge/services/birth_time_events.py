@@ -12,6 +12,7 @@ from fatebridge.core.almanac import (
     require_calculated_solar_term,
 )
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.solar_time import NormalizedBirthTime, rebase_birth_clock
 from fatebridge.utils.civil_clock import birth_civil_clock_cuts, utc_instant
 from fatebridge.utils.civil_time import CivilPointRecord, ZonedCalendar, utc_calendar
@@ -95,6 +96,7 @@ def collect_natal_event_probes(
     end: datetime,
     *,
     known_clocks: Mapping[datetime, NormalizedBirthTime] | None = None,
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
 ) -> NatalEventAssessment:
     """Probe raw civil and solar-clock boundaries within the supplied UTC range."""
     low, high = utc_instant(start), utc_instant(end)
@@ -298,6 +300,7 @@ def collect_natal_event_probes(
             normalized.corrected_datetime,
             timezone_name=template.timezone,
             civil_datetime=normalized.input_datetime,
+            zi_hour_policy=zi_hour_policy,
         )
         probes.append(NatalEventProbe(normalized=normalized, pillars=pillars))
         records.append(
