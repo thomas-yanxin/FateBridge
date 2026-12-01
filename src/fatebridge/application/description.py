@@ -116,7 +116,7 @@ _SHARED_PROFILE_PARAMS: dict[str, str] = {
     "chart_system": "house_system, zodiac_type",
     "location": "analysis_timezone, analysis_place, analysis_longitude, analysis_latitude, analysis_clock_basis, analysis_calendar, analysis_hour_origin, ut1_source",
 }
-_INLINE_ENUM_LIMIT = 96
+_INLINE_ENUM_MAX_ITEMS = 24
 
 
 def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
@@ -313,24 +313,20 @@ def _extract_literal_args(annotation: object) -> tuple[object, ...] | None:
 def _field_signature(name: str, annotation: object) -> str:
     literal_args = _extract_literal_args(annotation)
     if literal_args is not None:
-        enum_text = "|".join(str(a) for a in literal_args)
-        return (
-            f"{name}({enum_text})"
-            if len(enum_text) <= _INLINE_ENUM_LIMIT
-            else f"{name}:enum({len(literal_args)})"
-        )
+        if len(literal_args) <= _INLINE_ENUM_MAX_ITEMS:
+            enum_text = "|".join(str(a) for a in literal_args)
+            return f"{name}({enum_text})"
+        return f"{name}:enum({len(literal_args)})"
     base = _unwrap_annotated(unwrap_optional(annotation))
     if get_origin(base) is list:
         args = get_args(base)
         if args:
             inner_args = _extract_literal_args(args[0])
             if inner_args is not None:
-                enum_text = "|".join(str(a) for a in inner_args)
-                return (
-                    f"{name}:list({enum_text})"
-                    if len(enum_text) <= _INLINE_ENUM_LIMIT
-                    else f"{name}:list[enum({len(inner_args)})]"
-                )
+                if len(inner_args) <= _INLINE_ENUM_MAX_ITEMS:
+                    enum_text = "|".join(str(a) for a in inner_args)
+                    return f"{name}:list({enum_text})"
+                return f"{name}:list[enum({len(inner_args)})]"
     return f"{name}:{_brief_type_label(annotation)}"
 
 
@@ -640,14 +636,18 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
             if is_audit_schema_field(fname, field_info, depth=0):
                 continue
             if fname in omit_tree and not omit_tree[fname]:
-                shape[f"{fname}*"] = "omit"
+                skeleton = _root_type_skeleton(fname, field_info.annotation, None)
+                shape[f"{fname}*"] = skeleton or "omit"
                 continue
             raw_sub = omit_tree.get(fname)
             sub_omit = raw_sub if isinstance(raw_sub, dict) else None
             skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
             if skeleton is None:
                 if sub_omit is not None:
-                    shape[f"{fname}*"] = "omit"
+                    full_skeleton = _root_type_skeleton(
+                        fname, field_info.annotation, None
+                    )
+                    shape[f"{fname}*"] = full_skeleton or "omit"
             else:
                 shape[fname] = skeleton
     else:

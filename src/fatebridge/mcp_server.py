@@ -119,6 +119,7 @@ class _ToolValidationFeedback(Middleware):
 def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     """Register MCP discovery and calculation tools for the exposed catalog."""
     from fatebridge.application.batch import (
+        MAX_BATCH_CALLS,
         AnalysisContext,
         BatchCall,
         BatchRequest,
@@ -214,14 +215,14 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_batch",
-        description="无状态批量执行(1-32 calls)，共享 subjects/context/defaults/as_of。",
+        description=f"无状态批量执行(1-{MAX_BATCH_CALLS} calls)，共享 subjects/context/defaults/as_of。",
         annotations=meta_annotations,
         tags={"meta"},
     )
     def run_batch(
         calls: Annotated[
             list[BatchCall],
-            Field(min_length=1, max_length=32),
+            Field(min_length=1, max_length=MAX_BATCH_CALLS),
         ],
         subjects: dict[str, SubjectProfile] | None = None,
         context: AnalysisContext | None = None,

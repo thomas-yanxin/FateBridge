@@ -914,7 +914,7 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
     assert json.loads(root_pretty_out)["ok"] is True
 
 
-def test_cli_batch_deref_and_out_manifest(
+def test_cli_batch_out_manifest_self_contained(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -949,20 +949,14 @@ def test_cli_batch_deref_and_out_manifest(
     hoisted_payload = json.loads(capsys.readouterr().out)
     assert "shared" in hoisted_payload
 
-    assert run(["batch", "--request-file", req_file, "--deref"]) == 0
-    deref_payload = json.loads(capsys.readouterr().out)
-    assert "shared" not in deref_payload
-    for item in deref_payload["results"]:
-        assert not any(
-            isinstance(val, dict) and "$ref" in val for val in item["result"].values()
-        )
+    # --deref has been unified into --out and must no longer be accepted.
+    assert run(["batch", "--request-file", req_file, "--deref"]) == 2
+    deref_err = json.loads(capsys.readouterr().out)
+    assert deref_err["error_code"] == "usage_error"
 
-    # --out writes full JSON to nested path and emits compact manifest to stdout
+    # --out writes 100% self-contained JSON (hoist_shared=False) and emits compact manifest
     out_file = tmp_path / "nested" / "batch_out.json"
-    assert (
-        run(["batch", "--request-file", req_file, "--out", str(out_file), "--deref"])
-        == 0
-    )
+    assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
     receipt_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" not in receipt_raw
     receipt = json.loads(receipt_raw)
@@ -971,7 +965,7 @@ def test_cli_batch_deref_and_out_manifest(
     assert receipt["status"] == "ok"
     assert receipt["output_file"] == str(out_file.resolve())
     assert receipt["output_bytes"] == len(written_bytes)
-    assert receipt["dereferenced"] is True
+    assert "dereferenced" not in receipt
     assert receipt["summary"] == {
         "total": 2,
         "ok": 2,
@@ -983,6 +977,10 @@ def test_cli_batch_deref_and_out_manifest(
     assert all(c["ok"] is True and c["bytes"] > 0 for c in receipt["calls"])
     written_payload = json.loads(written_bytes.decode("utf-8"))
     assert "shared" not in written_payload
+    for item in written_payload["results"]:
+        assert not any(
+            isinstance(val, dict) and "$ref" in val for val in item["result"].values()
+        )
 
     # --out + --pretty formats both file and stdout receipt with indentation
     pretty_out = tmp_path / "pretty_out.json"
@@ -993,10 +991,10 @@ def test_cli_batch_deref_and_out_manifest(
     pretty_receipt_raw = capsys.readouterr().out.rstrip("\n")
     assert "\n" in pretty_receipt_raw
     pretty_receipt = json.loads(pretty_receipt_raw)
-    assert pretty_receipt["dereferenced"] is False
+    assert "dereferenced" not in pretty_receipt
     assert pretty_receipt["output_bytes"] == len(pretty_out.read_bytes())
     assert "\n" in pretty_out.read_text(encoding="utf-8").rstrip("\n")
-    assert "shared" in json.loads(pretty_out.read_text(encoding="utf-8"))
+    assert "shared" not in json.loads(pretty_out.read_text(encoding="utf-8"))
 
     # Manifest surfaces warnings, truncated flags, and per-call error_code on partial_error
     from fatebridge.application import batch as batch_mod
@@ -1074,3 +1072,147 @@ def test_cli_batch_deref_and_out_manifest(
     err_payload = json.loads(capsys.readouterr().out)
     assert err_payload["error_code"] == "validation_error"
     assert not missing_out.exists()
+
+
+def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import io
+
+    from fatebridge.application.columnar import decode_columnar
+
+    shared_pillars = {
+        "year": {"stem": "庚", "branch": "午"},
+        "month": {"stem": "辛", "branch": "巳"},
+        "day": {"stem": "庚", "branch": "辰"},
+        "hour": {"stem": "辛", "branch": "巳"},
+    }
+    events = [
+        {
+            "transiting_body": "jupiter",
+            "natal_body": "sun",
+            "aspect": "trine",
+            "orb_deg": 0.1 * idx,
+            "exact_at": f"2026-0{(idx % 9) + 1}-10T08:00:00Z",
+        }
+        for idx in range(6)
+    ]
+    hoisted_batch = {
+        "status": "partial_error",
+        "succeeded": 2,
+        "failed": 1,
+        "results": [
+            {
+                "id": "b1",
+                "tool": "bazi_overview",
+                "ok": True,
+                "result": {
+                    "four_pillars": {"$ref": "#/shared/four_pillars"},
+                    "day_master": {"stem": "庚", "element": "金"},
+                },
+            },
+            {
+                "id": "tr",
+                "tool": "transit_chart",
+                "ok": True,
+                "result": {
+                    "four_pillars": {"$ref": "#/shared/four_pillars"},
+                    "aspect_events": events,
+                },
+            },
+            {
+                "id": "bad",
+                "tool": "unknown_x",
+                "ok": False,
+                "error": {
+                    "error": "unknown tool",
+                    "error_code": "unknown_tool",
+                    "retryable": False,
+                },
+            },
+        ],
+        "shared": {"four_pillars": shared_pillars},
+    }
+    batch_file = _write(
+        tmp_path / "hoisted_batch.json",
+        json.dumps(hoisted_batch, ensure_ascii=False),
+    )
+
+    # 1) 0 call_ids -> {id: result_or_error}, $ref resolved, columnar encoded & bijective
+    assert run(["read", batch_file]) == 0
+    all_raw = capsys.readouterr().out.rstrip("\n")
+    assert "\n" not in all_raw
+    all_out = json.loads(all_raw)
+    assert set(all_out) == {"b1", "tr", "bad"}
+    assert all_out["b1"]["four_pillars"] == shared_pillars
+    assert isinstance(all_out["tr"]["aspect_events"], dict)
+    assert "_cols" in all_out["tr"]["aspect_events"]
+    assert decode_columnar(all_out["tr"]["aspect_events"]) == events
+    assert all_out["bad"]["error_code"] == "unknown_tool"
+
+    # 2) Single call_id -> direct result, plus --fields and --pretty
+    assert run(["read", batch_file, "tr", "--fields", "aspect_events", "--pretty"]) == 0
+    tr_raw = capsys.readouterr().out.rstrip("\n")
+    assert "\n" in tr_raw
+    tr_out = json.loads(tr_raw)
+    assert set(tr_out) == {"aspect_events"}
+    assert decode_columnar(tr_out["aspect_events"]) == events
+
+    # 3) Multiple call_ids + dotted --fields projection
+    assert run(["read", batch_file, "b1", "tr", "--fields", "*.four_pillars.year"]) == 0
+    multi_out = json.loads(capsys.readouterr().out)
+    assert multi_out == {
+        "b1": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
+        "tr": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
+    }
+
+    # 4) Stdin '-' support and single-tool JSON containing "results" (not confused with batch)
+    single_tool = {
+        "results": [
+            {
+                "query_text": f"q{i}",
+                "hexagram_name": f"hex{i}",
+                "binary_code": "111111",
+                "trigram_upper": "qian",
+            }
+            for i in range(4)
+        ]
+    }
+    monkeypatch.setattr(
+        "sys.stdin",
+        io.StringIO(json.dumps(single_tool, ensure_ascii=False)),
+    )
+    assert run(["read", "-", "--fields", "results"]) == 0
+    single_out = json.loads(capsys.readouterr().out)
+    assert isinstance(single_out["results"], dict) and "_cols" in single_out["results"]
+    assert decode_columnar(single_out) == single_tool
+
+    # 5) Unknown call_id -> validation_error with constraints.available
+    assert run(["read", batch_file, "missing_id"]) == 1
+    unk_err = json.loads(capsys.readouterr().out)
+    assert unk_err["error_code"] == "validation_error"
+    assert unk_err["issues"][0]["code"] == "unknown_call_id"
+    assert unk_err["issues"][0]["constraints"]["available"] == ["b1", "tr", "bad"]
+
+    # 6) Invalid --fields path -> unknown_projection_path with available
+    assert run(["read", batch_file, "b1", "--fields", "no_such_field"]) == 1
+    field_err = json.loads(capsys.readouterr().out)
+    assert field_err["error_code"] == "validation_error"
+    assert field_err["issues"][0]["code"] == "unknown_projection_path"
+    assert "four_pillars" in field_err["issues"][0]["constraints"]["available"]
+
+    # 7) call_id on non-batch JSON -> unsupported_call_id_filter
+    single_file = _write(
+        tmp_path / "single.json", json.dumps(single_tool, ensure_ascii=False)
+    )
+    assert run(["read", single_file, "b1"]) == 1
+    nonbatch_err = json.loads(capsys.readouterr().out)
+    assert nonbatch_err["error_code"] == "validation_error"
+    assert nonbatch_err["issues"][0]["code"] == "unsupported_call_id_filter"
+
+    # 8) Missing file -> usage_error exit 2
+    assert run(["read", str(tmp_path / "does_not_exist.json")]) == 2
+    missing_err = json.loads(capsys.readouterr().out)
+    assert missing_err["error_code"] == "usage_error"

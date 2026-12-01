@@ -130,18 +130,6 @@ class ZiweiHoroscopeRequest(ZiweiSharedOptions, TimeWindowMixin):
         min_length=1,
         description="Optional horoscope scope filter: subset of decadal, minor_limit, yearly, monthly, daily, hourly.",
     )
-    include_decadal_list: bool | None = Field(
-        default=None,
-        description="是否返回十二步大限速览列表（decadal_list）；省略时无窗口默认 false，窗口跨度 > 60 个月自动开启。",
-    )
-    include_yearly_list: bool | None = Field(
-        default=None,
-        description="是否返回流年速览列表（yearly_list）；省略时无窗口默认 false，传入 window_start/window_end 时自动开启。",
-    )
-    include_monthly_list: bool | None = Field(
-        default=None,
-        description="是否返回流月速览列表（monthly_list）；省略时无窗口默认 false，窗口跨度 <= 60 个月时自动开启。",
-    )
 
 
 class ZiweiRulesRequest(FateBridgeBaseRequest):

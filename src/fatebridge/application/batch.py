@@ -48,7 +48,7 @@ from fatebridge.utils.errors import (
     unknown_tool_error,
 )
 
-MAX_BATCH_CALLS = 32
+MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
 _OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2})$")
 _DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
@@ -410,7 +410,7 @@ class BatchRequest(BaseModel):
     calls: list[BatchCall] = Field(
         min_length=1,
         max_length=MAX_BATCH_CALLS,
-        description="要顺序执行的计算调用列表（1-32 条）",
+        description="要顺序执行的计算调用列表（1-64 条）",
     )
     as_of: str | None = Field(
         default=None,

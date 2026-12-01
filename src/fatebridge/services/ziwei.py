@@ -290,9 +290,6 @@ def calculate_ziwei_horoscope(
     scopes: Sequence[ZiweiScopeName] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
-    include_decadal_list: bool | None = None,
-    include_yearly_list: bool | None = None,
-    include_monthly_list: bool | None = None,
 ) -> dict[str, Any]:
     is_windowed = window_start is not None or window_end is not None
     eff_window_start = window_start
@@ -306,27 +303,6 @@ def calculate_ziwei_horoscope(
         )
         eff_window_start = window_start or win.start_local.isoformat()
         eff_window_end = window_end or win.end_local.isoformat()
-        span_months = (
-            (win.end_local.year - win.start_local.year) * 12
-            + (win.end_local.month - win.start_local.month)
-            + 1
-        )
-        if span_months <= 60:
-            eff_decadal = (
-                False if include_decadal_list is None else include_decadal_list
-            )
-            eff_yearly = True if include_yearly_list is None else include_yearly_list
-            eff_monthly = True if include_monthly_list is None else include_monthly_list
-        else:
-            eff_decadal = True if include_decadal_list is None else include_decadal_list
-            eff_yearly = True if include_yearly_list is None else include_yearly_list
-            eff_monthly = (
-                False if include_monthly_list is None else include_monthly_list
-            )
-    else:
-        eff_decadal = bool(include_decadal_list)
-        eff_yearly = bool(include_yearly_list)
-        eff_monthly = bool(include_monthly_list)
 
     (
         (
@@ -382,9 +358,9 @@ def calculate_ziwei_horoscope(
         scopes=scopes,
         window_start=eff_window_start,
         window_end=eff_window_end,
-        include_decadal_list=eff_decadal,
-        include_yearly_list=eff_yearly,
-        include_monthly_list=eff_monthly,
+        include_decadal_list=True,
+        include_yearly_list=True,
+        include_monthly_list=True,
     )
     return {
         "analysis_type": "紫微斗数运限",

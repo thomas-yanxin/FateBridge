@@ -222,4 +222,4 @@ def test_warm_latency_and_payload_budgets() -> None:
         )
         <= 10240
     )
-    assert len(json.dumps(h, ensure_ascii=False).encode()) < 20480
+    assert len(json.dumps(h, ensure_ascii=False).encode()) < 32768

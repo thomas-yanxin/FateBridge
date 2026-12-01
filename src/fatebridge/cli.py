@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import shlex
 import sys
 from collections.abc import Mapping
+from copy import deepcopy
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from fatebridge.cli_arguments import build_parser, emit_error
 from fatebridge.cli_inputs import preload_request
@@ -20,6 +22,8 @@ from fatebridge.services.tool_catalog import (
 from fatebridge.utils.runtime import load_runtime_env
 
 if TYPE_CHECKING:
+    from pydantic import JsonValue
+
     from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 
 __all__ = ["build_parser", "main", "run"]
@@ -82,6 +86,9 @@ def _print_tools(
             "  batch                          多对象多工具批量计算（--schema / --example / --request-file PATH|-）"
         )
         lines.append(
+            "  read <file> [call_id ...]      读取批量或工具 JSON，解析 $ref、按 --fields 投影并列式紧凑输出"
+        )
+        lines.append(
             "  discover [tool ...]            查看工具契约与示例（支持多工具、--detail brief 与 batch）"
         )
         lines.append("  doctor                         检查安装、依赖与 MCP 连通性")
@@ -121,16 +128,20 @@ def _attach_cli_examples(
     return manifest
 
 
-def _load_batch_payload(request_file: str) -> dict[str, object]:
+def _load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
     try:
         raw_text = (
             sys.stdin.read()
-            if request_file == "-"
-            else Path(request_file).expanduser().read_text(encoding="utf-8")
+            if path_arg == "-"
+            else Path(path_arg).expanduser().read_text(encoding="utf-8")
         )
-        data = json.loads(raw_text)
+        return json.loads(raw_text)
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError("request-file 必须为可读的合法 JSON 文件或标准输入") from exc
+        raise ValueError(f"{label} 必须为可读的合法 JSON 文件或标准输入") from exc
+
+
+def _load_batch_payload(request_file: str) -> dict[str, object]:
+    data = _load_json_input(request_file, label="request-file")
     if not isinstance(data, dict):
         raise ValueError("request-file 顶层必须是 JSON 对象")
     return data
@@ -159,12 +170,163 @@ def _has_truncated_flag(node: object) -> bool:
     return False
 
 
+def _is_batch_response(data: object) -> bool:
+    if not isinstance(data, dict):
+        return False
+    results = data.get("results")
+    if not isinstance(results, list):
+        return False
+    if not isinstance(data.get("succeeded"), int) or not isinstance(
+        data.get("failed"), int
+    ):
+        return False
+    if data.get("status") not in {"ok", "partial_error", "error"}:
+        return False
+    return all(
+        isinstance(item, dict) and "tool" in item and isinstance(item.get("ok"), bool)
+        for item in results
+    )
+
+
+def _resolve_shared_refs(node: object, shared: Mapping[str, object]) -> object:
+    if isinstance(node, dict):
+        if set(node.keys()) == {"$ref"} and isinstance(node["$ref"], str):
+            ref = node["$ref"]
+            if ref.startswith("#/shared/"):
+                key = ref[len("#/shared/") :].replace("~1", "/").replace("~0", "~")
+                if key in shared:
+                    return _resolve_shared_refs(deepcopy(shared[key]), shared)
+        return {k: _resolve_shared_refs(v, shared) for k, v in node.items()}
+    if isinstance(node, list):
+        return [_resolve_shared_refs(item, shared) for item in node]
+    return node
+
+
+def _run_read_command(args: object) -> int:
+    from fatebridge.application.columnar import encode_columnar
+    from fatebridge.application.projection import project_fields
+    from fatebridge.utils.errors import ParameterError
+
+    file_arg: str = getattr(args, "file")
+    call_ids: list[str] = list(getattr(args, "call_ids", None) or [])
+    fields: list[str] | None = getattr(args, "fields", None)
+    pretty: bool = bool(getattr(args, "pretty", False))
+
+    try:
+        data = _load_json_input(file_arg)
+    except ValueError as error:
+        return emit_error(
+            {
+                "error": str(error),
+                "error_code": "usage_error",
+                "status_code": 400,
+                "retryable": False,
+            },
+            2,
+        )
+
+    target: object
+    if _is_batch_response(data):
+        assert isinstance(data, dict)
+        raw_shared = data.get("shared")
+        shared_map = raw_shared if isinstance(raw_shared, dict) else {}
+        raw_results = data.get("results")
+        resolved_results = _resolve_shared_refs(
+            raw_results if isinstance(raw_results, list) else [],
+            shared_map,
+        )
+        assert isinstance(resolved_results, list)
+
+        if call_ids:
+            by_id: dict[str, object] = {}
+            available: list[str] = []
+            for entry in resolved_results:
+                if not isinstance(entry, dict):
+                    continue
+                entry_id = entry.get("id")
+                if isinstance(entry_id, str):
+                    if entry_id not in by_id:
+                        available.append(entry_id)
+                    by_id[entry_id] = (
+                        entry.get("result") if entry.get("ok") else entry.get("error")
+                    )
+            issues: list[dict[str, object]] = []
+            for cid in dict.fromkeys(call_ids):
+                if cid not in by_id:
+                    suggestions = difflib.get_close_matches(
+                        cid, available, n=5, cutoff=0.5
+                    )
+                    constraints: dict[str, object] = {"available": available}
+                    if suggestions:
+                        constraints["suggestions"] = suggestions
+                    issues.append(
+                        {
+                            "path": "call_id",
+                            "code": "unknown_call_id",
+                            "message": f"未知批量调用 ID: {cid}",
+                            "constraints": constraints,
+                        }
+                    )
+            if issues:
+                return emit_error(
+                    ParameterError("批量结果中存在未知的 call_id", issues).as_result(),
+                    1,
+                )
+            if len(call_ids) == 1:
+                target = by_id[call_ids[0]]
+            else:
+                target = {cid: by_id[cid] for cid in dict.fromkeys(call_ids)}
+        else:
+            all_map: dict[str, object] = {}
+            for idx, entry in enumerate(resolved_results):
+                if not isinstance(entry, dict):
+                    continue
+                raw_id = entry.get("id")
+                key = (
+                    raw_id
+                    if isinstance(raw_id, str) and raw_id and raw_id not in all_map
+                    else f"{entry.get('tool', 'call')}#{idx}"
+                )
+                while key in all_map:
+                    key = f"{key}#{idx}"
+                all_map[key] = (
+                    entry.get("result") if entry.get("ok") else entry.get("error")
+                )
+            target = all_map
+    else:
+        if call_ids:
+            return emit_error(
+                ParameterError(
+                    "仅 batch 响应 JSON 支持按 call_id 筛选",
+                    [{"path": "call_id", "code": "unsupported_call_id_filter"}],
+                ).as_result(),
+                1,
+            )
+        target = data
+
+    if fields is not None:
+        if not isinstance(target, dict):
+            return emit_error(
+                ParameterError(
+                    "仅 JSON 对象支持 --fields 投影",
+                    [{"path": "fields", "code": "non_object_projection_path"}],
+                ).as_result(),
+                1,
+            )
+        try:
+            target = project_fields(cast(dict[str, "JsonValue"], target), fields)
+        except ParameterError as exc:
+            return emit_error(exc.as_result(), 1)
+
+    _emit_json(encode_columnar(target), pretty=pretty)
+    return 0
+
+
 def _build_batch_out_receipt(
     payload: Mapping[str, object],
     *,
     output_file: str,
     output_bytes: int,
-    dereferenced: bool,
 ) -> dict[str, object]:
     raw_results = payload.get("results")
     results = raw_results if isinstance(raw_results, list) else []
@@ -232,7 +394,6 @@ def _build_batch_out_receipt(
         "status": payload.get("status"),
         "output_file": output_file,
         "output_bytes": output_bytes,
-        "dereferenced": dereferenced,
         "summary": {
             "total": len(calls),
             "ok": resolved_ok,
@@ -249,7 +410,7 @@ def run(argv: list[str] | None = None) -> int:
     load_runtime_env()
     command = _cli_command_token(argv)
     request_data: dict[str, object] | None = None
-    if command != "batch":
+    if command not in {"batch", "read"}:
         try:
             request_data = preload_request(argv)
         except ValueError as error:
@@ -273,6 +434,9 @@ def run(argv: list[str] | None = None) -> int:
     if not args.command:
         _print_tools()
         return 0
+
+    if args.command == "read":
+        return _run_read_command(args)
 
     if args.command == "batch":
         from fatebridge.application.batch import BatchRequest, execute_batch
@@ -322,7 +486,7 @@ def run(argv: list[str] | None = None) -> int:
             return execute_batch(
                 {spec.name: spec for spec in batch_specs},
                 batch_request,
-                hoist_shared=not args.deref,
+                hoist_shared=args.out is None,
             )
 
         outcome = run_guarded_operation(
@@ -355,7 +519,6 @@ def run(argv: list[str] | None = None) -> int:
                 outcome.payload,
                 output_file=str(out_path.resolve()),
                 output_bytes=len(serialized_bytes),
-                dereferenced=bool(args.deref),
             )
             _emit_json(receipt, pretty=args.pretty)
             return 0

@@ -10,7 +10,7 @@ FateBridge 只返回干净、紧凑、确定性的结构化计算事实（符号
 
 1. **0 跳直调**：已知 `tool` 与必填字段时直接调用；同一结果的后续追问直接复用已有输出，不重算。
 2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / `tier` / 多词 `q` 过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
-3. **`detail="brief"` 预检**：带过滤条件无损字典去重返回 `shared_profiles` 共享参数速查表、全部自有可选参数（短枚举与 `list[enum]` 直接内联展开）、`window` 条件上限徽章、完整键名 `output_shape` 与带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `fatebridge discover batch` 或 `fatebridge batch --schema`。
+3. **`detail="brief"` 预检**：带过滤条件无损字典去重返回 `shared_profiles` 共享参数速查表与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（`<=24` 项枚举与 `list[enum]` 直接内联展开）、`window` 条件上限徽章、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `fatebridge discover batch` 或 `fatebridge batch --schema`。
 4. **`detail="full"` 按需取契约**：仅在需要完整字段说明时调用（必须带过滤条件）；仅在需要 JSON Output Schema 时加 `include_output_schema=True`。
 
 ```bash
@@ -26,13 +26,13 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
 **硬性约束**：
 - **严禁猜测未知生时**：用户未提供或不确定出生时辰时，不得填默认值或示例值；支持三柱的工具（如 `bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）显式传 `birth_time_unknown=true`（且不传 `birth_hour` / `birth_minute` / `birth_second`）。
 - **公历与英文枚举**：所有日期时间为公历（农历需先换算）；所有键名与枚举用英文 `snake_case`（如 `male`/`female`/`unknown`）。
-- **单调 vs `batch`**：单次独立查询调单工具；多工具合参、双/多主体合盘（`"subjects": ["p1", "p2"]`）、或需要共享 `subjects` / `context` / `as_of`（最多 32 条）优先用 `batch`。CLI 支持 `fatebridge batch --out <PATH>`（落盘完整结果并向 stdout 返回逐条摘要清单）与 `--deref`（禁用 `shared` `$ref` 提升使每条结果自包含）。
+- **单调 vs `batch`**：单次独立查询调单工具；多工具合参、双/多主体合盘（`"subjects": ["p1", "p2"]`）、或需要共享 `subjects` / `context` / `as_of`（最多 64 条）优先用 `batch`。CLI 支持 `fatebridge batch --out <PATH>`（直接落盘 100% 自包含、无 `#/shared/$ref` 的完整 JSON 并向 stdout 返回逐条摘要清单）与 `fatebridge read <FILE> [call_id ...] [--fields ...]`（自动解引用 `$ref`、按调用或字段筛选并用无损列式紧凑输出）。
 
 | 控制/能力 | MCP（3 入口） | REST（`:8010`） | CLI（`fatebridge`） | Python SDK |
 | --- | --- | --- | --- | --- |
 | 发现 | `discover_tools(...)` | `GET /api/tools?...` | `fatebridge discover ...` | `fatebridge.discover(...)` / `.tools(...)` |
 | 单次调用 | `run_calculation(tool, arguments)` | `POST /api/<route>` + JSON body | `fatebridge <tool> --...` | `fatebridge.run(tool, arguments)` |
-| 批量调用 | `run_batch(subjects, context, calls)` | `POST /api/batch` + JSON body | `fatebridge batch --request-file PATH`（可选 `--out PATH` / `--deref`） | `fatebridge.batch(calls, subjects=...)` |
+| 批量调用 | `run_batch(subjects, context, calls)` | `POST /api/batch` + JSON body | `fatebridge batch --request-file PATH`（`--out PATH` 落盘自包含结果；`fatebridge read` 列式精读） | `fatebridge.batch(calls, subjects=...)` |
 | `include`（可组合） | `include=["view", "audit"]` / `["*"]` | `?include=view` / `?include=audit` / `?include=*` | `--include view audit` / `"*"` | `include=["view"]` / `["audit"]` / `["*"]` |
 | `fields`（可组合） | `fields=["view", "a", "b.c"]` | `?fields=view&fields=b.c` | `--fields view a b.c` | `fields=["view", "b.c"]` |
 | `as_of`（复现） | `as_of="2026-10-12T12:00:00+08:00"` | `?as_of=...` | `--as-of ...` | `as_of="..."` |
@@ -84,9 +84,9 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
 | `conflicts` | 分层结果 | 多流派分歧并列保留，转述时分别说明，不平均或合并为总分 |
 | `omitted_views` / `omitted_fields` | `run_metadata` | 被默认省略的零边际熵轨迹视图（如 `bazi_timing` 保留候选集在核心层、仅折叠原始探测轨迹至 `birth_time_sensitivity`）、通用 `"audit"` 视图或局部路径；可用 `include` 或 `fields` 直接按视图名展开 |
 | `engine_is_approximate` / `ephemeris_model` | `run_metadata` | 仅在星历降级/近似时同时出现（如 `ephemeris_model="moshier"`），提示精度边界（`fields` 投影下同样保留） |
-| `warnings` / `*_truncated` | `run_metadata` / 推运载荷 | 零静默截断：`transit_chart` 范围扫描显式声明 `lunar_ingresses_included` / `lunar_aspects_included`，仅显式 `max_hits` 截断时返回 `hits_truncated`、`aspect_events_total_count` 及 `aspect_events_truncated`/`aspects_truncated=true` |
+| `warnings` / `*_truncated` | `run_metadata` / 推运载荷 | 零静默截断：`transit_chart` 范围扫描显式声明 `scanned_bodies`（省略 `transit_bodies` 时默认 9 颗非月天体，含 `'moon'` 时一并扫描月亮），仅显式 `max_hits` 截断时返回 `hits_truncated`、`aspect_events_total_count` 及 `aspect_events_truncated`/`aspects_truncated=true` |
 | `time_adjustment` / `clock_basis` | `person_info` / `life_palace` | 仅真实校正或回退/警告时留在核心层；`guolao_chart` 在 `use_true_solar_time=true` 时物理星位不变、命宫采用 `clock_basis="apparent_solar_clock"` |
-| `shared` + `$ref` | `batch` 顶层 | 批内重复子树（>=128B）被提升至 `shared`，通过 `{"$ref": "#/shared/<key>"}` 解引用（CLI 加 `--deref` 可禁用） |
+| `shared` + `$ref` | `batch` 顶层 | 批内重复子树（>=128B）被提升至 `shared`，通过 `{"$ref": "#/shared/<key>"}` 解引用（CLI 加 `--out PATH` 自动落盘自包含 JSON；`fatebridge read` 亦可自动解引用） |
 
 ## 4. 恢复
 

@@ -20,7 +20,7 @@
 | `detail` | 过滤条件要求 | 返回核心内容 | 适用场景 |
 | --- | --- | --- | --- |
 | `summary`（默认） | 可不传；传单 `tool` 时直接解包 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；单 `tool` 返回 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier`、`input_modes`；多 `tools` 返回精简列表（共享输入属性提升至 `shared_input_properties`） | 全局索引浏览或单工具快速取参 |
-| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带 `shared_profiles` 共享参数族速查表；每条返回紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数并内联展开短枚举与 `list[enum]`、`window` 条件上限徽章）、保留完整键名的 `output_shape` 骨架（标明默认省略根）、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航 | 多工具批量预检，零重试且零信息丢失拼装参数与视图 |
+| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带 `shared_profiles` 共享参数族速查表与 `shared_output_shapes`（`#s1`...）；每条返回紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数并内联展开 `<=24` 项枚举与 `list[enum]`、`window` 条件上限徽章）、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航 | 多工具批量预检，零重试且零信息丢失拼装参数与视图 |
 | `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `output_fields`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`）；`output_schema` 默认不返回，仅在显式设置 `include_output_schema=True`（REST `?include_output_schema=true`、CLI `--include-output-schema`）时附带 | 需要完整字段说明或严格 JSON Output Schema |
 
 ### 检索分面与多词排序
@@ -78,7 +78,7 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（**`include`
 - **公历与未知生时**：`birth_year` / `birth_month` / `birth_day` / `birth_hour` 统一采用公历（农历须先换算）；**禁止猜测未知出生时刻或填默认/示例时辰**。用户确认不知生时时，八字（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`）与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（且不得同时传 `birth_hour` / `birth_minute` / `birth_second`），按三柱模式计算并在 `coverage` 声明缺项；`jinkou` 与 `liuren_chart` 可直接传 `birth_date` 自动换算年命并附立春/春节边界提示。
 - **精细钟时与性别**：`birth_minute` 默认 `0`；八字与时运另支持 `birth_second`（`0..59`）与 `birth_utc_offset`（消歧夏令时重复钟时）。`gender` 仅接受英文 `snake_case` 枚举（`male` / `female` / `unknown`），所有公开输入枚举与输出键名均严格使用英文 `snake_case`。
 - **地点与离线解析**：`birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude` 由内置离线 SQLite 索引解析（参见[离线地名目录](../reference/place-catalog.md)）。起局、事件与返照类工具统一接收 `analysis_place` / `analysis_timezone` / `analysis_longitude` / `analysis_latitude`（批处理可在顶层 `context` 统一提供）。高精度星盘建议显式传经纬度与 IANA 时区。
-- **真太阳时与时间窗口策略**：中式出生模型及 `guolao_chart` 默认 `use_true_solar_time=true`（`guolao_chart` 在开启时保持物理瞬时星位，并以 `clock_basis="apparent_solar_clock"` 计算命宫时支）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment` / `life_palace.clock_basis`。时间窗口与零静默截断约束：`bazi_monthly_timing` 支持 `<=36m`（与 `fengshui_monthly_stars` 对齐）；`transit_chart` 默认 `include_lunar_ingresses=false`、`window_start`/`window_end` 限制 `<=366d`（仅当 `transit_bodies` 全为外行星 `jupiter`/`saturn`/`uranus`/`neptune`/`pluto` 时放宽至 `5` 年），范围扫描显式输出 `lunar_ingresses_included` 与 `lunar_aspects_included`，未传 `max_hits` 时不做静默 100 条截断。
+- **真太阳时与时间窗口策略**：中式出生模型及 `guolao_chart` 默认 `use_true_solar_time=true`（`guolao_chart` 在开启时保持物理瞬时星位，并以 `clock_basis="apparent_solar_clock"` 计算命宫时支）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment` / `life_palace.clock_basis`。时间窗口与零静默截断约束：`bazi_monthly_timing` 支持 `<=36m`（与 `fengshui_monthly_stars` 对齐）；`transit_chart` 范围扫描中省略 `transit_bodies` 时默认扫描 9 颗非月天体（`sun..pluto` 不含 `moon`），传入含 `'moon'` 的 `transit_bodies` 时一并扫描月亮相位与过宫，`window_start`/`window_end` 限制 `<=366d`（仅当 `transit_bodies` 全为外行星 `jupiter`/`saturn`/`uranus`/`neptune`/`pluto` 时放宽至 `5` 年），结果显式输出 `scanned_bodies`，未传 `max_hits` 时不做静默 100 条截断；`ziwei_timing` 通过 `omit_views` + `include`/`fields` 与时间窗口统一按需展开 `decadal_list` / `yearly_list` / `monthly_list`（无窗口时默认省略，有窗口时 `yearly_list` 自动展开，`<=60m` 解锁 `monthly_list`，`>60m` 解锁 `decadal_list`）。
 
 ### 4 通道调用示例
 
@@ -176,7 +176,7 @@ Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)
 
 ### 批量执行（`batch` / `run_batch`）
 
-多主体、多工具合参或需要共享上下文时，优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`；可通过 `fatebridge batch --schema` 或 `fatebridge discover batch` 查看完整契约），单批支持 `1–32` 条调用：
+多主体、多工具合参或需要共享上下文时，优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`；可通过 `fatebridge batch --schema` 或 `fatebridge discover batch` 查看完整契约），单批支持 `1–64` 条调用：
 
 | 顶层字段 | 作用与优先级 |
 | --- | --- |
@@ -187,14 +187,15 @@ Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)
 | `as_of` / `stop_on_error` | 共享冻结时刻；`stop_on_error=true` 时遇首个失败即终止后续调用 |
 | 响应包络与 `shared` | 响应返回 `{status, succeeded, failed, results[].{id, tool, ok, result\|error}, as_of?, shared?}`（`status` 为 `ok` / `partial_error` / `error`）；批内复用共享计算，多条结果中重复且不少于 128 字节的子树自动提升至顶层 `shared`，原位置换为 `{"$ref": "#/shared/<key>"}` |
 
-CLI 批处理还支持大结果落盘与去引用选项：
+CLI 批处理还支持大结果自包含落盘与无损列式精读：
 
 ```bash
-fatebridge batch --request-file batch.json --out out/batch.json --deref
+fatebridge batch --request-file batch.json --out out/batch.json
+fatebridge read out/batch.json bazi compat --fields four_pillars
 ```
 
-- `--deref`：禁用 `#/shared/$ref` 提升并省略顶层 `shared`，使每条 `results[i].result` 完全自包含。
-- `--out <PATH>`：将 100% 无损的完整批量 JSON 写入 `<PATH>`（自动创建父目录，配合 `--pretty` 时同步缩进），仅向 stdout 输出无损索引清单（含 `status`、`output_file`、`output_bytes`、`dereferenced`、`summary.{total, ok, failed, warnings_count, truncated_count}` 与逐条 `calls[].{id, tool, ok, bytes, warnings?, truncated?, error_code?}`）；若顶层请求校验失败则仍仅返回错误退出码 `1` 而不写入输出文件。
+- `--out <PATH>`：自动禁用 `#/shared/$ref` 提升，将 100% 自包含且无损的完整批量 JSON 写入 `<PATH>`（自动创建父目录，配合 `--pretty` 时同步缩进），仅向 stdout 输出紧凑索引清单（含 `status`、`output_file`、`output_bytes`、`summary.{total, ok, failed, warnings_count, truncated_count}` 与逐条 `calls[].{id, tool, ok, bytes, warnings?, truncated?, error_code?}`）；若顶层请求校验失败则仍仅返回错误退出码 `1` 而不写入输出文件。
+- `fatebridge read <FILE> [call_id ...] [--fields FIELD ...] [--pretty]`：从本地文件或 `-`（标准输入）读取 `batch` 或单工具结果 JSON，自动递归解析 `{"$ref": "#/shared/..."}`；可选按 `call_id` 筛选（传单个 `call_id` 直接输出该调用的 `result` 或错误对象，不传或传多个返回 `{call_id: ...}` 映射，未知 `call_id` 报 `validation_error` 并附 `constraints.available`）与 `--fields` 严格投影（规则同单工具 `--fields`），并对 `>=3` 行且 `>=3` 列的记录数组在严格净减字节时采用双射无损列式编码（`_cols` / `_rows` / 可选 `_omit_null: true`；含隐式空值与可选键冲突或保留键时自动回退原对象数组）。
 
 ```json
 {

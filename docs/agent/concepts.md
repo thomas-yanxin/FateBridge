@@ -47,7 +47,7 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 | 结构化业务字段 | 本次实际计算值、规则命中与分层证据 | 根键随工具变化，以输出合同或 `discover` 为准 |
 | `run_metadata` | 可操作告警（`warnings`、`engine_is_approximate`、`replay_overrides`、`clock_timezones`、隐式时钟 `as_of`）与省略导航（`omitted_views`/`omitted_fields`） | 默认仅在有可操作信号或省略项时输出（全空时省略）；传 `include=["audit"]`、`["*"]` 或 `["run_metadata"]` 可获取完整执行回执（`run_id`、`generated_at`、`engine`、`duration_ms` 等） |
 
-四端默认采用三层交付模型：核心层仅返回确定性领域事实与可操作信号，领域重型次级块由 `omit_views` 折叠，学术溯源、工程依据与完整执行回执统一归入通用 `"audit"` 视图。可通过正交参数 `include`（按领域视图名、`"audit"`、点号路径或 `"*"` 增量展开）与 `fields`（按声明视图名、`*` 通配或点号对象路径严格白名单投影，无告警且未显式投影 `run_metadata` 时省略之）单独或组合控制交付范围。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
+四端默认采用三层交付模型：核心层仅返回确定性领域事实与可操作信号，领域重型次级块由 `omit_views` 折叠，学术溯源、工程依据与完整执行回执统一归入通用 `"audit"` 视图。可通过正交参数 `include`（按领域视图名、`"audit"`、点号路径或 `"*"` 增量展开）与 `fields`（按声明视图名、`*` 通配或点号对象路径严格白名单投影，无告警且未显式投影 `run_metadata` 时省略之）单独或组合控制交付范围；CLI 读取本地落盘的 `batch` / 单工具 JSON 时可用 `fatebridge read <FILE> [call_id ...] [--fields ...]` 自动解引用 `$ref` 并做无损列式紧凑输出。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
 
 ## 状态与覆盖分开阅读
 
