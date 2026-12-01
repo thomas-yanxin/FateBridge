@@ -753,7 +753,6 @@ class TransitChart(PartialOutput):
     aspects_truncated: bool | None = None
     exact_aspects: list[AspectHit] | None = None
     exact_aspects_total_count: int | None = None
-    scan_days: int | None = None
     window_start: str | None = None
     window_end: str | None = None
     scanned_bodies: list[str] | None = None

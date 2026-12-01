@@ -130,7 +130,6 @@ class LiunianAnalysisRequest(
         max_span_years=20,
         max_items=20,
         default_span_days=3652,
-        exclusive_with=("end_year",),
         reject_mixed_timezone=True,
     )
 
@@ -142,30 +141,9 @@ class LiunianAnalysisRequest(
             "同时传入analysis_month等细分日期时，按该时刻在立春前后的实际归属年。"
         ),
     )
-    end_year: int | None = Field(
-        default=None,
-        description="可选结束年份；传入时返回从起始年到end_year的多年流年时间轴（含首尾最多20年）。与 window_start/window_end 互斥。",
-    )
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
     )
-
-    @model_validator(mode="after")
-    def validate_year_range(self) -> LiunianAnalysisRequest:
-        if self.end_year is not None and self.analysis_year is not None:
-            if self.end_year < self.analysis_year:
-                raise PydanticCustomError(
-                    "invalid_year_range",
-                    "end_year不能小于analysis_year",
-                    {"path": "end_year"},
-                )
-            if self.end_year - self.analysis_year + 1 > 20:
-                raise PydanticCustomError(
-                    "year_range_too_large",
-                    "年份扫描范围最多20年（end_year - analysis_year + 1 <= 20）",
-                    {"path": "end_year"},
-                )
-        return self
 
 
 class LiuriAnalysisRequest(
@@ -177,19 +155,12 @@ class LiuriAnalysisRequest(
         max_span_days=31,
         max_items=31,
         default_span_days=6,
-        exclusive_with=("scan_days",),
         reject_mixed_timezone=True,
     )
 
     analysis_year: int | None = Field(
         default=None,
         description="日期全部省略时按本次as_of或执行开始时刻的完整当地瞬间取流日，保留晚子时规则；显式部分日期缺年月日取当前值、缺时分取0。 显式日期的不存在或重复钟时须用有效钟时或明确UTC偏移消歧。",
-    )
-    scan_days: int | None = Field(
-        default=None,
-        ge=1,
-        le=31,
-        description="可选连续扫描天数（1–31）；传入时返回从分析日起的逐日流日时间轴。与 window_start/window_end 互斥。",
     )
 
 
@@ -231,7 +202,6 @@ class LiuyueAnalysisRequest(
         max_span_months=36,
         max_items=36,
         default_span_days=365,
-        exclusive_with=("scan_months",),
         reject_mixed_timezone=True,
     )
 
@@ -241,10 +211,4 @@ class LiuyueAnalysisRequest(
     )
     year_boundary_policy: YearBoundaryPolicy = Field(
         default="lichun", description=_YEAR_BOUNDARY_DESCRIPTION
-    )
-    scan_months: int | None = Field(
-        default=None,
-        ge=1,
-        le=36,
-        description="可选连续扫描节令月数（1–36）；传入时按十二节顺序返回连续流月时间轴。与 window_start/window_end 互斥。",
     )

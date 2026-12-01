@@ -45,7 +45,6 @@ class WindowPolicy:
     require_both_bounds: bool = False
     min_year: int | None = None
     max_year: int | None = None
-    exclusive_with: tuple[str, ...] = ()
     reject_mixed_timezone: bool = False
     unomit_paths: tuple[str, ...] = ()
     conditional_note: str | None = None
@@ -98,8 +97,6 @@ class WindowPolicy:
             data["min_year"] = self.min_year
         if self.max_year is not None:
             data["max_year"] = self.max_year
-        if self.exclusive_with:
-            data["exclusive_with"] = list(self.exclusive_with)
         if self.reject_mixed_timezone:
             data["reject_mixed_timezone"] = True
         if self.conditional_note:
@@ -131,9 +128,6 @@ class WindowPolicy:
             lo = str(self.min_year) if self.min_year is not None else "*"
             hi = str(self.max_year) if self.max_year is not None else "*"
             clauses.append(f"supported years: {lo}..{hi}")
-        if self.exclusive_with:
-            names = ", ".join(self.exclusive_with)
-            clauses.append(f"mutually exclusive with {names}")
         if self.conditional_note:
             clauses.append(self.conditional_note)
         if not clauses:
@@ -461,14 +455,6 @@ class TimeWindowMixin(BaseModel):
         has_end = self.window_end is not None
         if not (has_start or has_end):
             return self
-
-        for conflict_field in policy.exclusive_with:
-            if getattr(self, conflict_field, None) is not None:
-                raise PydanticCustomError(
-                    "conflicting_scan_controls",
-                    f"{conflict_field} 与 window_start/window_end 互斥，请仅指定其一",
-                    {"path": conflict_field},
-                )
 
         if policy.require_both_bounds and has_start != has_end:
             missing_bound = "window_end" if has_start else "window_start"

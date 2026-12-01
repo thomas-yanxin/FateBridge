@@ -226,34 +226,22 @@ def _build_transit_range_scan(
     max_hits: int | None,
     window_start: str | None,
     window_end: str | None,
-    scan_days: int | None = None,
-    analysis_datetime: datetime | None = None,
     transit_bodies: Sequence[str] | None,
 ) -> dict[str, Any]:
-    if scan_days is not None:
-        if analysis_datetime is None:
-            raise ValueError("analysis_datetime is required when scan_days is set")
-        ws_cal = utc_calendar(analysis_datetime)
-        we_cal = ws_cal.shifted(timedelta(days=scan_days))
-        ws_label = ws_cal.isoformat().removesuffix("+00:00") + "Z"
-        we_label = we_cal.isoformat().removesuffix("+00:00") + "Z"
-        jd_start = ephemeris_time(ws_cal).jd_tt
-        jd_end = ephemeris_time(we_cal).jd_tt
+    if window_start is not None and window_end is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = parse_window_bound(window_end, is_end=True)
+    elif window_start is not None:
+        ws_utc = parse_window_bound(window_start, is_end=False)
+        we_utc = ws_utc + timedelta(days=30) - timedelta(microseconds=1)
     else:
-        if window_start is not None and window_end is not None:
-            ws_utc = parse_window_bound(window_start, is_end=False)
-            we_utc = parse_window_bound(window_end, is_end=True)
-        elif window_start is not None:
-            ws_utc = parse_window_bound(window_start, is_end=False)
-            we_utc = ws_utc + timedelta(days=30) - timedelta(microseconds=1)
-        else:
-            assert window_end is not None
-            we_utc = parse_window_bound(window_end, is_end=True)
-            ws_utc = we_utc - timedelta(days=30) + timedelta(microseconds=1)
-        ws_label = window_start or ws_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-        we_label = window_end or we_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-        jd_start = ephemeris_time(utc_calendar(ws_utc)).jd_tt
-        jd_end = ephemeris_time(utc_calendar(we_utc)).jd_tt
+        assert window_end is not None
+        we_utc = parse_window_bound(window_end, is_end=True)
+        ws_utc = we_utc - timedelta(days=30) + timedelta(microseconds=1)
+    ws_label = window_start or ws_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    we_label = window_end or we_utc.strftime("%Y-%m-%dT%H:%M:%SZ")
+    jd_start = ephemeris_time(utc_calendar(ws_utc)).jd_tt
+    jd_end = ephemeris_time(utc_calendar(we_utc)).jd_tt
     if jd_start is None or jd_end is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for transit range scan")
 
@@ -523,8 +511,6 @@ def _build_transit_range_scan(
         "aspect_events": selected_events,
         "aspect_events_total_count": len(aspect_events),
     }
-    if scan_days is not None:
-        payload["scan_days"] = scan_days
     if max_hits is not None and len(aspect_events) > max_hits:
         payload["aspect_events_truncated"] = True
     if grazing_events:
@@ -546,13 +532,12 @@ def build_transit_analysis(
     max_hits: int | None = None,
     transit_subject: NativeSubject | None = None,
     include_natal_reference: bool = True,
-    scan_days: int | None = None,
     high_latitude_fallback: str = "error",
     window_start: str | None = None,
     window_end: str | None = None,
     transit_bodies: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
-    if scan_days is not None or window_start is not None or window_end is not None:
+    if window_start is not None or window_end is not None:
         return (
             _build_transit_range_scan(
                 birth_info,
@@ -566,8 +551,6 @@ def build_transit_analysis(
                 max_hits=max_hits,
                 window_start=window_start,
                 window_end=window_end,
-                scan_days=scan_days,
-                analysis_datetime=analysis_datetime,
                 transit_bodies=transit_bodies,
             ),
             [],
@@ -667,7 +650,6 @@ def build_transit_payload(
     max_hits: int | None = None,
     transit_subject: NativeSubject | None = None,
     include_natal_reference: bool = True,
-    scan_days: int | None = None,
     high_latitude_fallback: str = "error",
     window_start: str | None = None,
     window_end: str | None = None,
@@ -686,7 +668,6 @@ def build_transit_payload(
         max_hits=max_hits,
         transit_subject=transit_subject,
         include_natal_reference=include_natal_reference,
-        scan_days=scan_days,
         high_latitude_fallback=high_latitude_fallback,
         window_start=window_start,
         window_end=window_end,

@@ -309,27 +309,16 @@ class WesternTransitRequest(
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=5,
         default_span_days=30,
-        exclusive_with=("scan_days",),
         conditional_note="<=366d unless outer-only transit_bodies",
     )
 
-    scan_days: int | None = Field(
-        default=None,
-        ge=1,
-        le=90,
-        description=(
-            "Optional forward scan duration in days (1..90) from analysis_datetime "
-            "for transit ingresses and exact aspect events. Mutually exclusive with "
-            "window_start/window_end."
-        ),
-    )
     transit_bodies: list[TransitBodyName] | None = Field(
         default=None,
         min_length=1,
         description=(
             "Optional subset of transiting planets (sun..pluto). "
             "In single-instant snapshot mode, omitting transit_bodies evaluates all 10 bodies (sun..pluto). "
-            "In range scan mode (window_start/window_end or scan_days), omitting transit_bodies defaults "
+            "In range scan mode (window_start/window_end), omitting transit_bodies defaults "
             "to the 9 non-lunar bodies (sun, mercury, venus, mars, jupiter, saturn, uranus, neptune, pluto) — "
             "pass transit_bodies containing 'moon' to include Moon aspects & ingresses, or restrict strictly "
             "to outer planets (jupiter..pluto) for up to 5-year range scans."

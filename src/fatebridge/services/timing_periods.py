@@ -34,7 +34,7 @@ from fatebridge.services.timing_state import (
 )
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_time import datetime_fromisoformat_preserving_offset
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.timezones import parse_timezone_name
 
 
@@ -221,7 +221,6 @@ def calculate_liunian_analysis(
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
     *,
-    end_year: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     year_boundary_policy: YearBoundaryPolicy = "lichun",
@@ -252,34 +251,6 @@ def calculate_liunian_analysis(
     target_year = analysis_date.year
     provided_fields = resolution.reference["provided_fields"]
     year_only = provided_fields == ["analysis_year"]
-
-    if end_year is not None:
-        if end_year < target_year:
-            msg = "end_year不能小于analysis_year"
-            raise ParameterError(
-                msg,
-                [
-                    {
-                        "path": "end_year",
-                        "code": "invalid_year_range",
-                        "message": msg,
-                        "constraints": {"ge": target_year},
-                    }
-                ],
-            )
-        if end_year - target_year + 1 > 20:
-            msg = "年份扫描范围最多20年（end_year - analysis_year + 1 <= 20）"
-            raise ParameterError(
-                msg,
-                [
-                    {
-                        "path": "end_year",
-                        "code": "year_range_too_large",
-                        "message": msg,
-                        "constraints": {"le": target_year + 19},
-                    }
-                ],
-            )
 
     liunian_result = TimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
@@ -344,26 +315,6 @@ def calculate_liunian_analysis(
                     )
                 )
         result["yearly_timeline"] = yearly_timeline
-    elif end_year is not None:
-        yearly_timeline = []
-        for yr in range(target_year, end_year + 1):
-            if year_only and yr == target_year:
-                yr_result = liunian_result
-            else:
-                yr_result = TimingEffectsAnalysis.analyze_liunian_effects(
-                    birth_context.birth_pillars,
-                    yr,
-                    original_element_counts=birth_context.original_element_counts,
-                    timezone_name=timezone_name,
-                    year_boundary_policy=year_boundary_policy,
-                )
-            win_start, win_end = _year_bounds(yr, yr_result)
-            yearly_timeline.append(
-                _yearly_timeline_entry(
-                    len(yearly_timeline) + 1, win_start, win_end, yr_result
-                )
-            )
-        result["yearly_timeline"] = yearly_timeline
     return result
 
 
@@ -377,7 +328,6 @@ def calculate_liuyue_analysis(
     analysis_minute: int | None = None,
     *,
     year_boundary_policy: YearBoundaryPolicy = "lichun",
-    scan_months: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
@@ -547,21 +497,6 @@ def calculate_liuyue_analysis(
                 cur_next, timezone_name
             )
         result["monthly_timeline"] = monthly_timeline
-    elif scan_months is not None:
-        monthly_timeline = [
-            _monthly_timeline_entry(1, analysis_date, liuyue_result, liunian_info)
-        ]
-        cursor_dt = analysis_date
-        for order in range(2, scan_months + 1):
-            _, next_boundary, _, _ = get_bazi_month_boundaries(cursor_dt, timezone_name)
-            next_anchor = TimingAnalysis._next_supported_analysis_anchor(
-                next_boundary, timezone_name
-            )
-            if next_anchor is None:
-                break
-            cursor_dt = next_anchor
-            monthly_timeline.append(_compute_month_entry(order, cursor_dt))
-        result["monthly_timeline"] = monthly_timeline
     return result
 
 
@@ -574,7 +509,6 @@ def calculate_liuri_analysis(
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
     *,
-    scan_days: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
@@ -697,30 +631,6 @@ def calculate_liuri_analysis(
                 _daily_timeline_entry(
                     len(daily_timeline) + 1, day_start, day_end, step_dt, step_res
                 )
-            )
-        result["daily_timeline"] = daily_timeline
-    elif scan_days is not None:
-        base_wall = localize_datetime(analysis_date, timezone_name).replace(tzinfo=None)
-        first_start, first_end = _day_bounds(base_wall.date())
-        daily_timeline = [
-            _daily_timeline_entry(
-                1, first_start, first_end, analysis_date, liuri_result
-            )
-        ]
-        for offset in range(1, scan_days):
-            step_dt = resolve_imaginary(
-                localize_datetime(base_wall + timedelta(days=offset), timezone_name)
-            )
-            d_start, d_end = _day_bounds(step_dt.date())
-            step_res = TimingEffectsAnalysis.analyze_liuri_effects(
-                birth_context.birth_pillars,
-                step_dt,
-                timezone_name=timezone_name,
-                original_element_counts=birth_context.original_element_counts,
-                zi_hour_policy=zi_hour_policy,
-            )
-            daily_timeline.append(
-                _daily_timeline_entry(offset + 1, d_start, d_end, step_dt, step_res)
             )
         result["daily_timeline"] = daily_timeline
     return result
