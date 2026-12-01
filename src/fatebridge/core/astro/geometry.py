@@ -285,3 +285,76 @@ def _angles(
     if definition is not None:
         result["angle_definition"] = definition
     return result
+
+
+def _cotrans_degrees(
+    coords: tuple[float, float, float], obliquity_degrees: float
+) -> tuple[float, float]:
+    if runtime.swe is None:
+        raise ModuleNotFoundError(
+            "Swiss Ephemeris is required for ecliptic/equatorial coordinate transforms"
+        )
+    lon_or_ra, lat_or_dec, _ = runtime.swe.cotrans(coords, obliquity_degrees)
+    return float(lon_or_ra), float(lat_or_dec)
+
+
+def project_absolute_degree_to_equatorial(
+    absolute_degree: float,
+    *,
+    obliquity: float,
+    longitude_origin: float = 0.0,
+    ecliptic_latitude: float = 0.0,
+) -> tuple[float, float]:
+    """Project an ecliptic longitude onto equatorial (right_ascension, declination)."""
+    right_ascension, declination = _cotrans_degrees(
+        (normalize_angle(absolute_degree - longitude_origin), ecliptic_latitude, 1.0),
+        -obliquity,
+    )
+    return right_ascension % 360.0, declination
+
+
+def project_equatorial_to_ecliptic(
+    right_ascension: float,
+    declination: float,
+    *,
+    obliquity: float,
+    zodiac_offset: float = 0.0,
+    longitude_origin: float = 0.0,
+) -> tuple[float, float]:
+    """Project equatorial (RA, dec) back onto ecliptic (longitude, latitude)."""
+    longitude, latitude = _cotrans_degrees(
+        (normalize_angle(right_ascension), declination, 1.0),
+        obliquity,
+    )
+    return normalize_angle(longitude + longitude_origin - zodiac_offset), latitude
+
+
+def oblique_ascension_for_declination(
+    right_ascension: float,
+    declination: float,
+    latitude: float,
+) -> float | None:
+    """Return Oblique Ascension [0, 360) for equatorial (RA, dec) at latitude, or None if circumpolar."""
+    term = math.tan(math.radians(latitude)) * math.tan(math.radians(declination))
+    if abs(term) >= 1.0:
+        return None
+    return (right_ascension - math.degrees(math.asin(term))) % 360.0
+
+
+def oblique_ascension_for_longitude(
+    absolute_degree: float,
+    *,
+    latitude: float,
+    obliquity: float,
+    longitude_origin: float = 0.0,
+    zodiac_offset: float = 0.0,
+    ecliptic_latitude: float = 0.0,
+) -> float | None:
+    """Return Oblique Ascension [0, 360) for an ecliptic longitude at birth latitude."""
+    ra, dec = project_absolute_degree_to_equatorial(
+        absolute_degree + zodiac_offset,
+        obliquity=obliquity,
+        longitude_origin=longitude_origin,
+        ecliptic_latitude=ecliptic_latitude,
+    )
+    return oblique_ascension_for_declination(ra, dec, latitude)

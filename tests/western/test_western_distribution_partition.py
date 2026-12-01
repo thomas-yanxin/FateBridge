@@ -10,13 +10,11 @@ from fatebridge.core.astro.astrology_lifespan import (
     _true_obliquity_tt,
     build_distributions_payload,
 )
+from fatebridge.core.astro.geometry import oblique_ascension_for_longitude
 from fatebridge.core.astro.western_points import resolve_egyptian_bound
 from fatebridge.core.predictive._common import (
     build_natal_subject,
     build_predictive_birth_info,
-)
-from fatebridge.core.predictive.primary_directions import (
-    oblique_ascension_for_longitude,
 )
 from tests.support.transports import SPECS, business
 
@@ -141,10 +139,23 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
     assert code == 0 and not protocol.is_error
     values = [http.json(), cli, protocol.structured_content]
     assert business(values[0]) == business(values[1]) == business(values[2])
-    birth_info = build_predictive_birth_info(**{k: v for k, v in inputs.items() if k in {
-        "birth_year", "birth_month", "birth_day", "birth_hour", "birth_minute",
-        "birth_timezone", "birth_longitude", "birth_latitude",
-    }})
+    birth_info = build_predictive_birth_info(
+        **{
+            k: v
+            for k, v in inputs.items()
+            if k
+            in {
+                "birth_year",
+                "birth_month",
+                "birth_day",
+                "birth_hour",
+                "birth_minute",
+                "birth_timezone",
+                "birth_longitude",
+                "birth_latitude",
+            }
+        }
+    )
     natal_subject = build_natal_subject(birth_info)
     obl = _true_obliquity_tt(natal_subject.tt.as_float())
     asc_lon = values[0]["natal_reference"]["ascendant"]["longitude"]

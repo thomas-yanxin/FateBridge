@@ -19,7 +19,6 @@ from fatebridge.core.astro.reference import (
     PHYSICAL_BODIES,
     TRADITIONAL_PLANET_IDS,
 )
-
 from fatebridge.core.astro.relationship_geometry import midpoint_candidates_fraction
 
 MODERN_SYNASTRY_IDS = frozenset(

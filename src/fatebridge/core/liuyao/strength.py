@@ -444,11 +444,7 @@ def build_fanfu_evidence(
     body_classification = (
         "卦变反吟"
         if is_pure_opposite
-        else (
-            "全卦错卦反吟"
-            if is_full_cuo
-            else ("局部卦变反吟" if any_cuo else None)
-        )
+        else ("全卦错卦反吟" if is_full_cuo else ("局部卦变反吟" if any_cuo else None))
     )
     example = EXPLICIT_FANFU_EXAMPLES.get((current_code, changed_code))
     explicit: dict[str, Any] = (

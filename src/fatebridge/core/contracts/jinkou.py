@@ -60,12 +60,12 @@ from fatebridge.core.metaphysics.jinkou.patterns import (
     use_evidence,
     wuzidun_stem,
 )
-from fatebridge.core.metaphysics.liureng.stars import HEAVEN_DE, MONTH_DE
 from fatebridge.core.metaphysics.jinkou.year_fate import (
     confirmed_natal_branch,
     natal_course_metadata,
     ordinal_year_fate,
 )
+from fatebridge.core.metaphysics.liureng.stars import HEAVEN_DE, MONTH_DE
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,

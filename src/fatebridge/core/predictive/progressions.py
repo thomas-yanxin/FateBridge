@@ -8,6 +8,7 @@ from typing import Any
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.geometry import project_equatorial_to_ecliptic
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import (
     SECONDARY_PROGRESSION_YEAR_KEY,
@@ -29,7 +30,6 @@ from fatebridge.core.predictive.primary_directions import (
     PRIMARY_DIRECTION_TIME_KEY_RATES,
     build_primary_direction_equatorial_context,
     primary_direction_houses_armc,
-    project_equatorial_to_ecliptic,
 )
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name

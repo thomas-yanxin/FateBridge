@@ -207,7 +207,11 @@ def pair_relations(
     ) and BRANCH_CONFLICTS.get(b1) == b2:
         if STEM_ELEMENTS[s1][1] == STEM_ELEMENTS[s2][1]:
             kinds.append(
-                ("pillar", "heaven_overcoming_earth_clash", {"traditional_label": "反吟"})
+                (
+                    "pillar",
+                    "heaven_overcoming_earth_clash",
+                    {"traditional_label": "反吟"},
+                )
             )
             kinds.append(("pillar", "fanyin", {"traditional_label": "反吟"}))
 

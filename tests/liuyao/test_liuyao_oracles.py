@@ -387,7 +387,12 @@ def test_liuyao_classical_and_calendar_view_and_projection() -> None:
 
 def test_earth_on_earth_day_clash_evaluates_as_day_broken_when_weak() -> None:
     # 寅月(木克土，休囚) 辰日冲戌土静爻 -> day_broken，不因同属土比和误判暗动
-    for earth_branch, clash_branch in [("戌", "辰"), ("辰", "戌"), ("丑", "未"), ("未", "丑")]:
+    for earth_branch, clash_branch in [
+        ("戌", "辰"),
+        ("辰", "戌"),
+        ("丑", "未"),
+        ("未", "丑"),
+    ]:
         facts = branch_facts(earth_branch, "寅", clash_branch, ["申", "酉"])
         weak = month_strength(earth_branch, "寅")
         res = classify_day_clash(
@@ -417,7 +422,9 @@ def test_earth_on_earth_day_clash_evaluates_as_day_broken_when_weak() -> None:
         assert res_strong["is_dark_moving"] is True
 
 
-def test_three_harmony_disallows_self_triad_and_supports_two_moving_one_static() -> None:
+def test_three_harmony_disallows_self_triad_and_supports_two_moving_one_static() -> (
+    None
+):
     from fatebridge.core.liuyao.strength import detect_three_harmony
 
     # Single moving line pos=3 (亥->卯) must NOT form self-triad even if 未 is month/day
@@ -503,8 +510,12 @@ def test_gua_bian_fanyin_all_eight_pure_opposites_and_inner_outer_cuo() -> None:
         gua_code="111111",
         changed_code="000111",
     )
-    assert inner_cuo["liuyao_evidence"]["fanfu"]["regions"][0]["is_cuo_opposite"] is True
-    assert inner_cuo["liuyao_evidence"]["fanfu"]["regions"][1]["is_cuo_opposite"] is False
+    assert (
+        inner_cuo["liuyao_evidence"]["fanfu"]["regions"][0]["is_cuo_opposite"] is True
+    )
+    assert (
+        inner_cuo["liuyao_evidence"]["fanfu"]["regions"][1]["is_cuo_opposite"] is False
+    )
     assert any(p["name"] == "内卦卦变反吟" for p in inner_cuo["patterns"])
 
 
@@ -536,7 +547,10 @@ def test_liuyao_new_structural_evidence_and_12_shensha() -> None:
         gua_code="101101",  # 离为火 (4酉金)
         changed_code="101000",  # 坤上丑土 (4丑, 酉金化丑墓)
     )
-    assert res_tomb["liuyao_evidence"]["lines"][3]["transformation"]["growth_stage"] == "墓"
+    assert (
+        res_tomb["liuyao_evidence"]["lines"][3]["transformation"]["growth_stage"]
+        == "墓"
+    )
 
     # 2. 真空 vs 假空 & 动爻冲散 vs 冲实
     # 2024-05-20 14:30 -> 巳月 甲戌日? Wait, check day_ganzhi on 2024-05-20:

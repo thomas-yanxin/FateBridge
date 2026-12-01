@@ -578,9 +578,9 @@ def lookup_star_brightness(
 ) -> str | None:
     """Return the selected table's literal label, or None with no recorded cell."""
     validate_rule_profile(rule_profile)
-    return brightness_table_for(
-        rule_profile, brightness_source, school=school
-    ).lookup(star, branch)
+    return brightness_table_for(rule_profile, brightness_source, school=school).lookup(
+        star, branch
+    )
 
 
 def split_star_mutagen(star_label: str) -> tuple[str, str | None]:
@@ -662,9 +662,7 @@ def ziwei_ruleset_metadata(
             "quanshu_v2_selected_table"
             if excerpt
             else (
-                "ziwei_doushu_zz"
-                if resolved_school == "zhongzhou"
-                else "iztro_2_5_8"
+                "ziwei_doushu_zz" if resolved_school == "zhongzhou" else "iztro_2_5_8"
             )
         ),
         "overrides": overrides,

@@ -214,9 +214,7 @@ def _project_multi_call_fields(
     if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
         return project_fields(cast(dict[str, "JsonValue"], target), fields)
 
-    dict_entries = {
-        cid: val for cid, val in target.items() if isinstance(val, dict)
-    }
+    dict_entries = {cid: val for cid, val in target.items() if isinstance(val, dict)}
     if not dict_entries:
         raise ParameterError(
             "仅 JSON 对象支持 --fields 投影",
@@ -490,7 +488,9 @@ def run(argv: list[str] | None = None) -> int:
     if command not in _BUILTIN_CLI_COMMANDS and get_spec(command) is None:
         from fatebridge.utils.errors import unknown_tool_error
 
-        return emit_error(unknown_tool_error(command, known_tool_names()).as_result(), 2)
+        return emit_error(
+            unknown_tool_error(command, known_tool_names()).as_result(), 2
+        )
     request_data: dict[str, object] | None = None
     if command not in {"batch", "read"}:
         try:

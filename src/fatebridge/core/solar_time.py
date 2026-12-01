@@ -247,7 +247,9 @@ def _china_dst_civil_advisory(
     if dst <= timedelta(0):
         return None
     dst_minutes = round(dst.total_seconds() / 60.0, 2)
-    offset_hours = round((resolved_clock.utcoffset() or timedelta(0)).total_seconds() / 3600.0, 2)
+    offset_hours = round(
+        (resolved_clock.utcoffset() or timedelta(0)).total_seconds() / 3600.0, 2
+    )
     return {
         "code": "china_dst_active_in_civil_clock",
         "timezone": timezone_name,

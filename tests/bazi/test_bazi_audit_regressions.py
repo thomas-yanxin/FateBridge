@@ -206,7 +206,10 @@ def test_shensha_tui_shen_tables_new_stars_and_three_pillar_mode() -> None:
     three_pillars = {
         "year": ("庚", "辰"),
         "month": ("戊", "寅"),
-        "day": ("庚", "辰"),  # 魁罡, 日支申为丧门/吊客? 辰+2=午(丧门), 辰-2=寅(吊客 -> month!)
+        "day": (
+            "庚",
+            "辰",
+        ),  # 魁罡, 日支申为丧门/吊客? 辰+2=午(丧门), 辰-2=寅(吊客 -> month!)
     }
     p3 = build_shensha_profile(pillars=three_pillars, gender="male")
     labels_3 = {row["label"] for row in p3["natal_entries"]}
@@ -436,7 +439,10 @@ def test_compatibility_requests_validation_and_descriptions() -> None:
             person2_birth_day=2,
             person2_birth_hour=8,
         )
-    assert validation_error_result(sec_err.value)["issues"][0]["path"] == "person1_birth_minute"
+    assert (
+        validation_error_result(sec_err.value)["issues"][0]["path"]
+        == "person1_birth_minute"
+    )
 
     desc = SukuyoCompatibilityRequest.model_fields["distance_rule"].description or ""
     assert "cyclic" in desc
@@ -451,19 +457,33 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
         "day": ("乙", "丑"),
         "hour": ("丁", "卯"),
     }
-    pair_rows = pair_relations("source", "target", {"source": ("庚", "午"), "target": ("甲", "子")})
-    assert any(r["kind"] == "fanyin" and r.get("traditional_label") == "反吟" for r in pair_rows)
+    pair_rows = pair_relations(
+        "source", "target", {"source": ("庚", "午"), "target": ("甲", "子")}
+    )
+    assert any(
+        r["kind"] == "fanyin" and r.get("traditional_label") == "反吟"
+        for r in pair_rows
+    )
 
     compact = collect_pillar_pair_interactions(("壬", "戌"), ("丙", "辰"))
-    assert any(r["type"] == "tomb_clash" and r.get("traditional_label") == "墓库相冲" for r in compact)
+    assert any(
+        r["type"] == "tomb_clash" and r.get("traditional_label") == "墓库相冲"
+        for r in compact
+    )
 
-    branch_rels = collect_target_branch_relations("戌", natal, "liunian", target_stem="壬")
+    branch_rels = collect_target_branch_relations(
+        "戌", natal, "liunian", target_stem="壬"
+    )
     assert any(r["type"] == "fanyin" for r in branch_rels)
     assert any(r["type"] == "tomb_clash" for r in branch_rels)
 
     timing_ix = analyze_timing_interactions(
         natal,
-        {"dayun": {"stem": "庚", "branch": "午"}, "liunian": {"stem": "戊", "branch": "戌"}, "liuyue": {"stem": "甲", "branch": "子"}},
+        {
+            "dayun": {"stem": "庚", "branch": "午"},
+            "liunian": {"stem": "戊", "branch": "戌"},
+            "liuyue": {"stem": "甲", "branch": "子"},
+        },
     )
     rule_ids = {r["rule_id"] for r in timing_ix["relations"]}
     assert {"fanyin", "tomb_clash", "tomb_combination"} <= rule_ids
@@ -501,7 +521,9 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
         adult, window_start="2025-11-01", window_end="2026-03-01"
     )
     years = {
-        datetime.fromisoformat(item.get("datetime_with_offset") or item["datetime_utc"]).year
+        datetime.fromisoformat(
+            item.get("datetime_with_offset") or item["datetime_utc"]
+        ).year
         for item in jq["target_year_jieqi"]
     }
     assert {2025, 2026} <= years

@@ -145,9 +145,11 @@ def test_jinkou_expanded_17_branch_stars() -> None:
     expected_ludu = dict(zip("甲乙丙丁戊己庚辛壬癸", "未午申亥寅未午申亥寅"))[day_stem]
     assert checks["youdu"]["target"] == expected_youdu
     assert checks["ludu"]["target"] == expected_ludu
-    assert checks["jiesha"]["target"] == dict(
-        zip("子丑寅卯辰巳午未申酉戌亥", "巳寅亥申巳寅亥申巳寅亥申")
-    )[day_branch]
-    assert checks["zaisha"]["target"] == dict(
-        zip("子丑寅卯辰巳午未申酉戌亥", "午卯子酉午卯子酉午卯子酉")
-    )[day_branch]
+    assert (
+        checks["jiesha"]["target"]
+        == dict(zip("子丑寅卯辰巳午未申酉戌亥", "巳寅亥申巳寅亥申巳寅亥申"))[day_branch]
+    )
+    assert (
+        checks["zaisha"]["target"]
+        == dict(zip("子丑寅卯辰巳午未申酉戌亥", "午卯子酉午卯子酉午卯子酉"))[day_branch]
+    )

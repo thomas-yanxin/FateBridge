@@ -33,7 +33,9 @@ def _assert_python_parameter_error(
     include: Sequence[str] | None = None,
     fields: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
-    out = call_python_run(tool_name, payload, as_of=as_of, include=include, fields=fields)
+    out = call_python_run(
+        tool_name, payload, as_of=as_of, include=include, fields=fields
+    )
     assert not out.ok
     assert out.status_code == 422
     assert out.payload.get("error_code") == "validation_error"

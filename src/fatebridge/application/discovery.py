@@ -336,26 +336,24 @@ def _factor_shared_input_properties(
 def _factor_shared_output_shapes(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
-    """Hoist identical output_shape strings shared by >=2 tools losslessly when bytes shrink."""
+    """Hoist identical output_shape strings repeated >=2 times losslessly when bytes shrink."""
     if len(records) < 2:
         return records, {}
 
     occ_counts: Counter[str] = Counter()
-    tool_indices: dict[str, set[int]] = defaultdict(set)
-    for idx, rec in enumerate(records):
+    for rec in records:
         shape = rec.get("output_shape")
         if not isinstance(shape, dict):
             continue
         for shape_val in shape.values():
             if isinstance(shape_val, str) and len(shape_val) >= 20:
                 occ_counts[shape_val] += 1
-                tool_indices[shape_val].add(idx)
 
     candidates = sorted(
         (
-            (occ_counts[val] * len(val.encode("utf-8")), val)
-            for val, tools_with_val in tool_indices.items()
-            if len(tools_with_val) >= 2
+            (count * len(val.encode("utf-8")), val)
+            for val, count in occ_counts.items()
+            if count >= 2
         ),
         key=lambda item: (-item[0], item[1]),
     )

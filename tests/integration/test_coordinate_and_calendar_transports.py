@@ -364,7 +364,7 @@ def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
     [
         (2024, 2, 4, 16, 25, (12, 25), "癸卯", "乙丑"),
         (2024, 2, 4, 16, 29, (12, 25), "甲辰", "丙寅"),
-        (2024, 2, 10, 0, 10, (12, 30), "甲辰", "丙寅"),
+        (2024, 2, 10, 0, 10, (1, 1), "甲辰", "丙寅"),
     ],
 )
 def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(

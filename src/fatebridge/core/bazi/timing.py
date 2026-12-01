@@ -1080,10 +1080,7 @@ def analyze_timing_interactions(
                 )
         if BRANCH_COMBINATIONS[left["branch"]] == right["branch"]:
             emit("branch_combination", pair)
-            if (
-                left["branch"] in _TOMB_BRANCHES
-                or right["branch"] in _TOMB_BRANCHES
-            ):
+            if left["branch"] in _TOMB_BRANCHES or right["branch"] in _TOMB_BRANCHES:
                 emit(
                     "tomb_combination",
                     pair,

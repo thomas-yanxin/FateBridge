@@ -290,9 +290,7 @@ def evaluate_fortitudes(
         displacement = (
             Fraction(exact)
             if exact is not None
-            else None
-            if daily is None
-            else angle_fraction(daily)
+            else None if daily is None else angle_fraction(daily)
         )
         if (
             exact is not None
@@ -492,17 +490,13 @@ def evaluate_fortitudes(
                 else (
                     "unknown"
                     if holds is None
-                    else "satisfied"
-                    if holds
-                    else "not_satisfied"
+                    else "satisfied" if holds else "not_satisfied"
                 )
             )
             contribution = (
                 0
                 if not applicable or holds is False
-                else points
-                if holds is True
-                else None
+                else points if holds is True else None
             )
             if status == "unknown":
                 unknown_codes.append(code)

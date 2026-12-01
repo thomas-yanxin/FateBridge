@@ -84,7 +84,9 @@ def test_jun_chen_qing_hui_and_quan_lu_sheng_feng() -> None:
 
 def test_shui_cheng_gui_e_ri_yue_bing_ming_and_fu_xiang_chao_yuan_fixes() -> None:
     shui = build_ziwei_chart(_seed(2023, 2, 15, 4), "male")
-    shui_rec = {r["id"]: r for r in shui["named_patterns"]["matched"]}["shui_cheng_gui_e"]
+    shui_rec = {r["id"]: r for r in shui["named_patterns"]["matched"]}[
+        "shui_cheng_gui_e"
+    ]
     assert shui_rec["conditions"] == {
         "ming_in_zi": True,
         "moon_in_ming": True,

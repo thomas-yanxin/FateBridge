@@ -650,8 +650,7 @@ def require_complete_ren_anchors(
                 result, "runyear", "year_fate", "annual", "earth_branch"
             )
         elif (
-            key == "liuren_chart"
-            and _get(result, "birth_year_derivation") is not None
+            key == "liuren_chart" and _get(result, "birth_year_derivation") is not None
         ):
             natal_branch = _get(result, "birth_year_derivation", "natal_branch")
             natal_earth = natal_branch if isinstance(natal_branch, str) else None

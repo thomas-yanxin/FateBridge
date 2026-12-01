@@ -441,9 +441,7 @@ def _native_factors(
                     "kind": (
                         "hypothetical"
                         if hypothetical
-                        else "lunar_node"
-                        if name == "north_node"
-                        else "physical_body"
+                        else "lunar_node" if name == "north_node" else "physical_body"
                     ),
                     "model": (
                         "swisseph_fictitious_elements"

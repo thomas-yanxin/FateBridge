@@ -10,6 +10,7 @@ from fatebridge.core.astro.astrology_lifespan import (
     _true_obliquity_tt,
     build_jaynes_declination_payload,
 )
+from fatebridge.core.astro.geometry import oblique_ascension_for_longitude
 from fatebridge.core.astro.time_scales import SECONDARY_PROGRESSION_YEAR_KEY
 from fatebridge.core.astro.western_points import (
     TRANSIT_POINT_NAMES,
@@ -22,7 +23,6 @@ from fatebridge.core.predictive._common import (
 )
 from fatebridge.core.predictive.primary_directions import (
     PRIMARY_DIRECTION_TIME_KEY_RATES,
-    oblique_ascension_for_longitude,
     primary_direction_houses_armc,
 )
 from fatebridge.core.requests.western_timing import (
@@ -169,10 +169,16 @@ def test_bounds_directions_51_5n_uses_oblique_ascension_rising_times() -> None:
     natal_subject = build_natal_subject(birth_info)
     obl = _true_obliquity_tt(natal_subject.tt.as_float())
     end_lon = (asc_lon - (asc_lon % 30.0)) + first_period["bound_end_degree"]
-    oa_start = oblique_ascension_for_longitude(asc_lon, latitude=birth_info.latitude, obliquity=obl)
-    oa_end = oblique_ascension_for_longitude(end_lon, latitude=birth_info.latitude, obliquity=obl)
+    oa_start = oblique_ascension_for_longitude(
+        asc_lon, latitude=birth_info.latitude, obliquity=obl
+    )
+    oa_end = oblique_ascension_for_longitude(
+        end_lon, latitude=birth_info.latitude, obliquity=obl
+    )
     assert oa_start is not None and oa_end is not None
-    expected_oa_age = round(((oa_end - oa_start) % 360.0) / payload["rate_deg_per_year"], 3)
+    expected_oa_age = round(
+        ((oa_end - oa_start) % 360.0) / payload["rate_deg_per_year"], 3
+    )
     assert first_period["end_age_years"] == expected_oa_age
     naive_zodiacal_end = first_period["bound_end_degree"] - (asc_lon % 30.0)
     # At 51.5°N Leo rising ascends far faster/slower than 1°/yr ecliptic arc.
@@ -380,7 +386,9 @@ def test_p1_p2_lifespan_and_timing_refinements() -> None:
 
     ap = calculate_age_point(**BEIJING_BIRTH)
     assert any(c["id"] == "north_node" for c in ap["contacts"])
-    assert any(a["aspect"] in {"sextile", "square", "trine", "quincunx"} for a in ap["aspects"])
+    assert any(
+        a["aspect"] in {"sextile", "square", "trine", "quincunx"} for a in ap["aspects"]
+    )
     assert ap["aspect_count"] == len(ap["aspects"])
     assert len(ap["low_points"]) == 12
     assert all(lp["ratio"] == 0.618 for lp in ap["low_points"])
@@ -452,5 +460,10 @@ def test_p1_p2_lifespan_and_timing_refinements() -> None:
         window_end="2026-11-30",
         max_level=4,
     )
-    for lvl in ("current_level_1", "current_level_2", "current_level_3", "current_level_4"):
+    for lvl in (
+        "current_level_1",
+        "current_level_2",
+        "current_level_3",
+        "current_level_4",
+    ):
         assert zr["spirit"][lvl] is not None

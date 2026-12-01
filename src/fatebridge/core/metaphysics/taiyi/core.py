@@ -2200,9 +2200,7 @@ def compute_taiyi_fate_palaces(
     norm_gender = canonical_gender(gender)
     # 行年起法：男从丙寅顺行、女从壬申逆行（含命宫起岁参照）；未知性别不默认套用男/女式
     run_start_branch = (
-        "寅"
-        if norm_gender == "male"
-        else ("申" if norm_gender == "female" else None)
+        "寅" if norm_gender == "male" else ("申" if norm_gender == "female" else None)
     )
     return {
         "month_general": month_general,

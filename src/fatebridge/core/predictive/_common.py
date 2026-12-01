@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from calendar import monthrange
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from datetime import tzinfo as DateTimeZone
@@ -422,7 +422,9 @@ def extract_named_longitudes(
     return result
 
 
-def build_natal_house_locator(subject: NativeSubject | None) -> Callable[[float], int] | None:
+def build_natal_house_locator(
+    subject: NativeSubject | None,
+) -> Callable[[float], int] | None:
     """Return a house(longitude) projector using subject's natal cusps and natal-epoch ayanamsa."""
     if subject is None:
         return None

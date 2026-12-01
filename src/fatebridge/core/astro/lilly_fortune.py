@@ -271,18 +271,14 @@ def evaluate_fortune(
                 status=(
                     "unknown"
                     if holds is None
-                    else "satisfied"
-                    if holds
-                    else "not_satisfied"
+                    else "satisfied" if holds else "not_satisfied"
                 ),
                 contribution=None if holds is None else points if holds else 0,
                 inputs=facts,
                 source_pages=(
                     [145, 179]
                     if code in {"P14", "P15"}
-                    else [115, 145]
-                    if code == "N10"
-                    else [145]
+                    else [115, 145] if code == "N10" else [145]
                 ),
             )
         )

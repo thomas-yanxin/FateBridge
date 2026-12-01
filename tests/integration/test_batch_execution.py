@@ -918,7 +918,9 @@ def test_batch_hoist_shared_false_keeps_results_self_contained() -> None:
         assert "stem" in entry["result"]["four_pillars"]["year"]
 
 
-def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy() -> None:
+def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy() -> (
+    None
+):
     """Lichun-boundary fengshui, human_design transit_datetime context, and optional pair name."""
     lichun_req = BatchRequest.model_validate(
         {
@@ -987,8 +989,18 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
 
     assert by_id["mg"]["status"] == "complete"
     assert by_id["mg"]["layers"]["minggua"]["time_context"]["effective_year"] == 2024
-    assert by_id["bz"]["layers"]["bazhai"]["occupants"][0]["time_context"]["effective_year"] == 2024
-    assert by_id["as"]["layers"]["bazhai"]["occupants"][0]["time_context"]["effective_year"] == 2024
+    assert (
+        by_id["bz"]["layers"]["bazhai"]["occupants"][0]["time_context"][
+            "effective_year"
+        ]
+        == 2024
+    )
+    assert (
+        by_id["as"]["layers"]["bazhai"]["occupants"][0]["time_context"][
+            "effective_year"
+        ]
+        == 2024
+    )
 
     hd_ctx_args = resolve_call_arguments(
         SPECS["human_design"],

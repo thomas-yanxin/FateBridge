@@ -23,9 +23,11 @@ from fatebridge.core.metaphysics.seed import (
 )
 from fatebridge.core.metaphysics.taiyi import (
     build_taiyi_board,
-    civil_clock_resolution as taiyi_civil_clock_resolution,
-    noble_source_assessment,
 )
+from fatebridge.core.metaphysics.taiyi import (
+    civil_clock_resolution as taiyi_civil_clock_resolution,
+)
+from fatebridge.core.metaphysics.taiyi import noble_source_assessment
 from fatebridge.core.qimen import build_qimen_with_options, qimen_civil_clock_resolution
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.data import EARTHLY_BRANCHES

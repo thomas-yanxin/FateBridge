@@ -38,6 +38,7 @@ def qimen_civil_clock_resolution(
         "instant_utc": utc_calendar(seed.input_datetime).isoformat(),
     }
 
+
 DEFAULT_SEASON_PROFILE = "yanyi_vol1_verse"
 RULESET_ID = "qimen_dunjia_v3"
 
@@ -845,8 +846,10 @@ def _append_palace_patterns(
                     "facts": {"heaven_stem": "乙", "door": door, "trigram": trigram},
                 }
             )
-        if sky == "乙" and door == "休门" and (
-            trigram == "坎" or "癸" in palace["earth_stems"]
+        if (
+            sky == "乙"
+            and door == "休门"
+            and (trigram == "坎" or "癸" in palace["earth_stems"])
         ):
             dun_facts: dict[str, Any] = {"heaven_stem": "乙", "door": door}
             if trigram == "坎":

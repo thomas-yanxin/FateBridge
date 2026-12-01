@@ -521,7 +521,8 @@ def build_liuyao_evidence(
             "is_day_broken": flying_row["is_day_broken"],
             "is_dark_moving": flying_row["is_dark_moving"],
             "day_clash_status": flying_row["day_clash_status"],
-            "flying_suppresses_hidden": candidate["flying_to_hidden_relation"] == "克爻",
+            "flying_suppresses_hidden": candidate["flying_to_hidden_relation"]
+            == "克爻",
             "flying_supports_hidden": candidate["flying_to_hidden_relation"] == "生爻",
             "flying_void_or_broken": bool(
                 flying_row["is_xunkong"]

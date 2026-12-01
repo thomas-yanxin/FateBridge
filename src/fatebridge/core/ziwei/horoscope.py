@@ -452,9 +452,9 @@ def _build_stacked_sihua(
     by_star = [
         {
             "star": star_name,
-            "natal_palace_name": loc[0]
-            if (loc := star_locations.get(star_name))
-            else None,
+            "natal_palace_name": (
+                loc[0] if (loc := star_locations.get(star_name)) else None
+            ),
             "natal_branch": loc[1] if loc else None,
             "hits": hits,
         }

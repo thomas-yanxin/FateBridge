@@ -148,9 +148,11 @@ def _composite_chart(
                 []
                 if house_system == "whole_sign"
                 else [
-                    normalize_angle(float(c) - ayanamsha)
-                    if is_sidereal
-                    else normalize_angle(float(c))
+                    (
+                        normalize_angle(float(c) - ayanamsha)
+                        if is_sidereal
+                        else normalize_angle(float(c))
+                    )
                     for c in cusps_raw[:12]
                 ]
             )
@@ -180,9 +182,11 @@ def _composite_chart(
                         []
                         if high_latitude_fallback == "whole_sign"
                         else [
-                            normalize_angle(float(c) - ayanamsha)
-                            if is_sidereal
-                            else normalize_angle(float(c))
+                            (
+                                normalize_angle(float(c) - ayanamsha)
+                                if is_sidereal
+                                else normalize_angle(float(c))
+                            )
                             for c in cusps_raw[:12]
                         ]
                     )

@@ -661,7 +661,9 @@ _ZIBAI_SOLSTICE_NAMES = frozenset({"冬至", "夏至"})
 _ZIBAI_GANZHI_60 = tuple(
     f"{stem}{branch}"
     for i in range(60)
-    for stem, branch in (("甲乙丙丁戊己庚辛壬癸"[i % 10], "子丑寅卯辰巳午未申酉戌亥"[i % 12]),)
+    for stem, branch in (
+        ("甲乙丙丁戊己庚辛壬癸"[i % 10], "子丑寅卯辰巳午未申酉戌亥"[i % 12]),
+    )
 )
 
 

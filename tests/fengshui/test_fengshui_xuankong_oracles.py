@@ -289,7 +289,9 @@ def test_city_gate_shengqi_star_usability() -> None:
             },
         )
     )
-    gates = {g["direction"]: g for g in res["city_gate_analysis"]["candidates"][0]["gates"]}
+    gates = {
+        g["direction"]: g for g in res["city_gate_analysis"]["candidates"][0]["gates"]
+    }
     assert gates["n"]["gate_type"] == "primary"
     assert gates["n"]["flight"] == "forward"
     assert gates["n"]["star_at_gate"] == 9
@@ -316,7 +318,10 @@ def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None
     assert st_p7["diyun"]["periods"] == 4
     assert st_p7["diyun"]["years"] == 80
     assert st_p7["diyun"]["ruqiu_period_number"] == 1
-    combos = {c["direction"]: c["code"] for c in st_p7["classical_patterns"]["double_star_combinations"]}
+    combos = {
+        c["direction"]: c["code"]
+        for c in st_p7["classical_patterns"]["double_star_combinations"]
+    }
     assert combos["s"] == "qi_chi_die_lin"
     assert combos["e"] == "si_yi_tong_gong"
     assert combos["nw"] == "si_yi_tong_gong"

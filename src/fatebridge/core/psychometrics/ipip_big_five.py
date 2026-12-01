@@ -347,7 +347,9 @@ def score_ipip_big_five(
             status: DomainStatus = "complete"
             mean: float | None = float(round(raw_sum / answered, 4))
             prorated_sum: float | None = float(raw_sum)
-            pomp_score: float | None = float(round((raw_sum - answered) * 25.0 / answered, 2))
+            pomp_score: float | None = float(
+                round((raw_sum - answered) * 25.0 / answered, 2)
+            )
         elif answered >= MIN_ANSWERED_PER_DOMAIN:
             status = "prorated"
             mean = float(round(raw_sum / answered, 4))
@@ -383,7 +385,11 @@ def score_ipip_big_five(
         "label": "Neuroticism",
         "label_zh": "神经质（情绪稳定性反向镜像）",
         "status": es["status"],
-        "mean": round(6.0 - float(es_mean), 4) if isinstance(es_mean, (int, float)) else None,
+        "mean": (
+            round(6.0 - float(es_mean), 4)
+            if isinstance(es_mean, (int, float))
+            else None
+        ),
         "prorated_sum": (
             round(60.0 - float(es_prorated), 4)
             if isinstance(es_prorated, (int, float))
@@ -397,9 +403,7 @@ def score_ipip_big_five(
     }
 
     answered_raw = [
-        answers[item.item_id]
-        for item in IPIP_BIG_FIVE_ITEMS
-        if item.item_id in answers
+        answers[item.item_id] for item in IPIP_BIG_FIVE_ITEMS if item.item_id in answers
     ]
     n_answered = len(answered_raw)
     response_validity: dict[str, JsonValue] = {

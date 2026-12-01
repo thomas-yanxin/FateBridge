@@ -19,6 +19,8 @@ from fatebridge.core.astro.geometry import (
     Angle,
     native_lahiri_ayanamsha,
     normalize_angle,
+    project_absolute_degree_to_equatorial,
+    project_equatorial_to_ecliptic,
 )
 from fatebridge.core.astro.reference_frames import rotate_spherical
 from fatebridge.core.astro.tt_epoch import TTInstant
@@ -35,7 +37,7 @@ from fatebridge.core.astro.western_points import (
     point_attribute_name,
     resolve_egyptian_bound,
 )
-from fatebridge.core.ephemeris_runtime import swe
+from fatebridge.core.ephemeris_runtime import native_ephemeris_errors, swe
 from fatebridge.core.predictive._common import (
     LOT_KEY_BY_POINT_NAME,
     LOT_LABELS,
@@ -196,20 +198,6 @@ def build_primary_direction_equatorial_context(
     )
 
 
-def project_absolute_degree_to_equatorial(
-    absolute_degree: float,
-    *,
-    obliquity: float,
-    longitude_origin: float = 0.0,
-    ecliptic_latitude: float = 0.0,
-) -> tuple[float, float]:
-    right_ascension, declination, _ = swe.cotrans(
-        (normalize_angle(absolute_degree - longitude_origin), ecliptic_latitude, 1.0),
-        -obliquity,
-    )
-    return float(right_ascension) % 360.0, float(declination)
-
-
 def point_equatorial_position(
     point_name: str,
     natal_subject: Any,
@@ -246,54 +234,6 @@ def point_equatorial_position(
     )
 
 
-def project_equatorial_to_ecliptic(
-    right_ascension: float,
-    declination: float,
-    *,
-    obliquity: float,
-    zodiac_offset: float = 0.0,
-    longitude_origin: float = 0.0,
-) -> tuple[float, float]:
-    longitude, latitude, _ = swe.cotrans(
-        (normalize_angle(right_ascension), declination, 1.0),
-        obliquity,
-    )
-    return normalize_angle(float(longitude) + longitude_origin - zodiac_offset), float(
-        latitude
-    )
-
-
-def oblique_ascension_for_declination(
-    right_ascension: float,
-    declination: float,
-    latitude: float,
-) -> float | None:
-    """Return Oblique Ascension [0, 360) for equatorial (RA, dec) at latitude, or None if circumpolar."""
-    term = math.tan(math.radians(latitude)) * math.tan(math.radians(declination))
-    if abs(term) >= 1.0:
-        return None
-    return (right_ascension - math.degrees(math.asin(term))) % 360.0
-
-
-def oblique_ascension_for_longitude(
-    absolute_degree: float,
-    *,
-    latitude: float,
-    obliquity: float,
-    longitude_origin: float = 0.0,
-    zodiac_offset: float = 0.0,
-    ecliptic_latitude: float = 0.0,
-) -> float | None:
-    """Return Oblique Ascension [0, 360) for an ecliptic longitude at birth latitude."""
-    ra, dec = project_absolute_degree_to_equatorial(
-        absolute_degree + zodiac_offset,
-        obliquity=obliquity,
-        longitude_origin=longitude_origin,
-        ecliptic_latitude=ecliptic_latitude,
-    )
-    return oblique_ascension_for_declination(ra, dec, latitude)
-
-
 def primary_direction_houses_armc(
     *,
     armc: float,
@@ -305,7 +245,9 @@ def primary_direction_houses_armc(
 ) -> tuple[float, float, list[float]]:
     """Compute (ascendant, midheaven, 12 house cusps) at a directed ARMC via swe.houses_armc."""
     if swe is None:
-        raise ModuleNotFoundError("Swiss Ephemeris is required for primary direction houses")
+        raise ModuleNotFoundError(
+            "Swiss Ephemeris is required for primary direction houses"
+        )
     code = house_code.upper()
     query_code = b"E" if code == b"W" else house_code
     try:
@@ -316,7 +258,7 @@ def primary_direction_houses_armc(
             query_code,
             0.0,
         )
-    except Exception:
+    except native_ephemeris_errors(swe):
         cusp_values, angle_values = swe.houses_armc(
             armc % 360.0,
             latitude,
@@ -975,7 +917,9 @@ def build_primary_direction_analysis(
     direction_label = "converse" if pd_type == "converse" else "direct"
     direction_label_zh = "逆推" if pd_type == "converse" else "顺推"
     sign_mult = -1.0 if pd_type == "converse" else 1.0
-    is_sidereal = str(getattr(natal_subject, "zodiac_type", "tropical")).casefold() == "sidereal"
+    is_sidereal = (
+        str(getattr(natal_subject, "zodiac_type", "tropical")).casefold() == "sidereal"
+    )
     uses_solar_bisection = (
         pd_time_key in {"van_dam", "solar_arc"}
         and context is not None

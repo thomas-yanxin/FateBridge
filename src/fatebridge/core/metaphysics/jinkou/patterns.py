@@ -1013,7 +1013,10 @@ MONTH_STAR_TARGETS = {
 }
 TIANSHE_TARGETS = ("戊寅", "甲午", "戊申", "甲子")
 YOUDU_BY_STEM = dict(zip(HEAVENLY_STEMS, "丑子寅巳申丑子寅巳申"))
-LUDU_BY_STEM = {s: BRANCH_CONFLTS_VAL for s, BRANCH_CONFLTS_VAL in zip(HEAVENLY_STEMS, "未午申亥寅未午申亥寅")}
+LUDU_BY_STEM = {
+    s: BRANCH_CONFLTS_VAL
+    for s, BRANCH_CONFLTS_VAL in zip(HEAVENLY_STEMS, "未午申亥寅未午申亥寅")
+}
 ZAISHA_BY_BRANCH = dict(zip(EARTHLY_BRANCHES, "午卯子酉午卯子酉午卯子酉"))
 
 

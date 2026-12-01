@@ -52,6 +52,7 @@ from fatebridge.core.astro.geometry import (
     longitude_float,
     native_lahiri_ayanamsha,
     normalize_angle,
+    oblique_ascension_for_longitude,
 )
 from fatebridge.core.astro.house_axes import canonical_house_geometry
 from fatebridge.core.astro.iers_ut1 import active_ut1
@@ -91,9 +92,6 @@ from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_
 from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.lunar_phase_events import phase_crossings_tt
-from fatebridge.core.predictive.primary_directions import (
-    oblique_ascension_for_longitude,
-)
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import (
     UTCCalendar,
@@ -937,7 +935,11 @@ def build_distributions_payload(
             if birth_latitude is not None and obliquity is not None
             else None
         )
-        if oa_result is not None and birth_latitude is not None and obliquity is not None:
+        if (
+            oa_result is not None
+            and birth_latitude is not None
+            and obliquity is not None
+        ):
             origin_oa, segments = oa_result
             contact_arcs: dict[str, float] = {}
             for point_name, natal_lon in longitudes.items():
@@ -970,7 +972,11 @@ def build_distributions_payload(
 
             participants: list[dict[str, Any]] = []
             for point_name, contact_arc in contact_arcs.items():
-                if float(segment["enter_arc"]) <= contact_arc < float(segment["exit_arc"]):
+                if (
+                    float(segment["enter_arc"])
+                    <= contact_arc
+                    < float(segment["exit_arc"])
+                ):
                     participants.append(
                         {
                             "planet": point_name,
@@ -1771,7 +1777,9 @@ def build_age_point_payload(
                     continue
                 start = Fraction(cusps[house_index]) % 360
                 arc = (Fraction(cusps[(house_index + 1) % 12]) - start) % 360
-                lp_lon = longitude_float((start + AGE_POINT_LOW_POINT_RATIO * arc) % 360)
+                lp_lon = longitude_float(
+                    (start + AGE_POINT_LOW_POINT_RATIO * arc) % 360
+                )
                 lp_pt = longitude_to_point_dict("age_point", lp_lon)
                 lp_row: dict[str, Any] = {
                     "house": house_index + 1,

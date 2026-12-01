@@ -416,9 +416,7 @@ def evaluate_strength_policy(
 
     final_label = numerical_label
     decision_rule = "weighted_balance"
-    if len(principal_vigorous_roots) >= 2 or (
-        len(vigorous_roots) >= 2 and in_season
-    ):
+    if len(principal_vigorous_roots) >= 2 or (len(vigorous_roots) >= 2 and in_season):
         final_label = "strong"
         decision_rule = (
             "vigorous_roots_with_season" if in_season else "vigorous_double_roots"
@@ -855,9 +853,9 @@ def _adjudicate_month_pattern(
         if "正印" in all_gods or "偏印" in all_gods:
             rescues.append("伤官佩印")
             useful = [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
-        elif (
-            "正财" in all_gods or "偏财" in all_gods
-        ) and strength_eval["strength_level"] != "weak":
+        elif ("正财" in all_gods or "偏财" in all_gods) and strength_eval[
+            "strength_level"
+        ] != "weak":
             rescues.append("伤官生财")
             useful = [ELEMENT_TO_EN[roles["wealth"]], ELEMENT_TO_EN[roles["output"]]]
         else:
@@ -1016,10 +1014,10 @@ def analyze_elements_and_structure(
         obstructions=dominant.get("obstructions", []),
     )
 
-    established_pattern = (
-        special is not None
-        or dominant["formation_status"] in {"formed", "broken_with_rescue"}
-    )
+    established_pattern = special is not None or dominant["formation_status"] in {
+        "formed",
+        "broken_with_rescue",
+    }
     dominant_avoid: set[str] = set()
     if special is not None:
         useful = list(special["useful_elements"])
@@ -1031,7 +1029,11 @@ def analyze_elements_and_structure(
         dominant_avoid = set(dom_avoid)
         useful = [
             *dom_useful,
-            *(e for e in fuyi_useful if e not in dom_useful and e not in dominant_avoid),
+            *(
+                e
+                for e in fuyi_useful
+                if e not in dom_useful and e not in dominant_avoid
+            ),
         ]
         avoid = [
             *dom_avoid,
@@ -1047,9 +1049,7 @@ def analyze_elements_and_structure(
             if ce not in useful and ce not in avoid and ce not in dominant_avoid:
                 useful.append(ce)
             elif (
-                ce in avoid
-                and body_strength == "balanced"
-                and ce not in dominant_avoid
+                ce in avoid and body_strength == "balanced" and ce not in dominant_avoid
             ):
                 useful.append(ce)
                 avoid.remove(ce)

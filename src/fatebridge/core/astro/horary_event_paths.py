@@ -35,9 +35,7 @@ def _condition(
         status=(
             "unverified"
             if passed is None
-            else "satisfied"
-            if passed
-            else "not_satisfied"
+            else "satisfied" if passed else "not_satisfied"
         ),
     )
 

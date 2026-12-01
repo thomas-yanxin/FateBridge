@@ -778,9 +778,7 @@ def test_batch_self_description_and_discover_batch(
     assert run(["discover", "--tool", "batch", "--detail", "full"]) == 0
     discover_full_payload = json.loads(capsys.readouterr().out)
     assert discover_full_payload["detail"] == "full"
-    assert (
-        discover_full_payload["input_schema"] == schema_payload["input_schema"]
-    )
+    assert discover_full_payload["input_schema"] == schema_payload["input_schema"]
 
     assert run(["batch"]) == 2
     usage_payload = json.loads(capsys.readouterr().out)

@@ -42,7 +42,11 @@ def test_liuren_720_zhanguan_wuyin_xunqi_and_due_split() -> None:
                 is_diurnal=True,
             )
             trans = {
-                p: {"branch": b, "god": layout["god_by_sky"][b], "earth_branch": earth[b]}
+                p: {
+                    "branch": b,
+                    "god": layout["god_by_sky"][b],
+                    "earth_branch": earth[b],
+                }
                 for p, b in zip(("initial", "middle", "final"), sel["branches"])
             }
             cc = course_conditions(day_gz, trans)
@@ -125,9 +129,7 @@ def test_liuren_chart_wires_birth_date_to_emptiness_and_god_yin() -> None:
     }
     assert res["emptiness_evidence"]["nianming_status"] == "partial"
     wei_upper = next(
-        row["sky_branch"]
-        for row in res["twelve_board"]
-        if row["earth_branch"] == "未"
+        row["sky_branch"] for row in res["twelve_board"] if row["earth_branch"] == "未"
     )
     assert res["god_yin"]["year_fate_uppers"] == {"natal": wei_upper, "annual": None}
 
@@ -179,4 +181,7 @@ def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> 
     assert lc["runyear"]["age"] == 25
     assert lny["runyear"]["age_calendar"]["year_boundary"] == "正月初一00:00"
     assert lc["runyear"]["age_calendar"]["year_boundary"] == "立春"
-    assert [row["lunar_year"] for row in lc["runyear"]["annual_timeline"]] == [2025, 2026]
+    assert [row["lunar_year"] for row in lc["runyear"]["annual_timeline"]] == [
+        2025,
+        2026,
+    ]

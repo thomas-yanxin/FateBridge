@@ -766,9 +766,9 @@ def _evaluate_star_rules(
                 {
                     "label": name,
                     "anchor": "day_pillar",
-                    "targets": sorted(table)
-                    if name in {"魁罡", "孤鸾煞"}
-                    else [day_pillar],
+                    "targets": (
+                        sorted(table) if name in {"魁罡", "孤鸾煞"} else [day_pillar]
+                    ),
                     "hits": hit,
                     "value": _format_hits(hit),
                 }

@@ -343,7 +343,9 @@ def test_meihua_time_cast_uses_cast_datetime_consistently_with_tst() -> None:
         analysis_longitude=104.0,
         use_true_solar_time=True,
     )
-    assert res["calendar_policy"]["label_precision"]["selected_civil_date"] == "2024-05-19"
+    assert (
+        res["calendar_policy"]["label_precision"]["selected_civil_date"] == "2024-05-19"
+    )
     assert res["interpretation"]["day_qi"]["ganzhi"] == get_day_ganzhi(2024, 5, 19)
 
     # Crossing below LUNAR_SUPPORTED_SOLAR_START (1900-01-01) via TST -> 422 validation_error

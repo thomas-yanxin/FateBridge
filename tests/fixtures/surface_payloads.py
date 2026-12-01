@@ -353,7 +353,7 @@ REST_POST_CASES = {
         **_local_base(),
         "qimen_options": {"layout": "direct"},
         "taiyi_options": {},
-        "liuren_yue": "申",
+        "liuren_yue": "shen",
         "liuren_is_diurnal": False,
     },
     "/api/ziwei/birth-chart": lambda: {
@@ -692,7 +692,7 @@ MCP_CASES = {
             "analysis_longitude": 121.4,
             "qimen_options": {"layout": "direct"},
             "taiyi_options": {},
-            "liuren_yue": "申",
+            "liuren_yue": "shen",
             "liuren_is_diurnal": False,
         },
     ),

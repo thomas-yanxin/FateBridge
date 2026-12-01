@@ -125,7 +125,7 @@ def test_solar_clock_crossing_midnight_preserves_existing_lunar_and_day_rules() 
     context = _build_birth_computation_context(person)
     solar_clock = context.normalized_birth_time.corrected_datetime
     assert solar_clock.date() == datetime(2024, 2, 9).date()
-    assert context.birth_calendar_context["lunar_calendar"]["display"] == "腊月三十"
+    assert context.birth_calendar_context["lunar_calendar"]["display"] == "正月初一"
     assert (
         context.birth_pillars["day"]
         == BaZiCalendar.get_four_pillars(solar_clock)["day"]

@@ -129,7 +129,9 @@ def analyze_birth_time_range(
     starts: dict[tuple[DayunDirection, int, str], list[datetime]] = {}
     ends: dict[tuple[DayunDirection, int, str], list[datetime]] = {}
     current: dict[
-        tuple[DayunDirection, DayunStatus, int | None, str | None, int | None, str | None],
+        tuple[
+            DayunDirection, DayunStatus, int | None, str | None, int | None, str | None
+        ],
         CurrentDayunCandidate,
     ] = {}
     directions: set[DayunDirection] = set()
@@ -207,7 +209,9 @@ def analyze_birth_time_range(
         info = result.get("dayun_info", {})
         state: DayunStatus = result.get("status", "active")
         xiaoyun_info = result.get("xiaoyun_info") or {}
-        nominal_age = xiaoyun_info.get("nominal_age") if state == "before_dayun" else None
+        nominal_age = (
+            xiaoyun_info.get("nominal_age") if state == "before_dayun" else None
+        )
         xiaoyun_pillar = xiaoyun_info.get("pillar") if state == "before_dayun" else None
         current_key = (
             direction,

@@ -219,11 +219,17 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     assert d3["segment"]["dun_half"] == "yin_dun"
     assert d3["segment"]["progression_direction"] == "descending"
     assert d3["within_palace_flight"] == "reverse"
-    assert d3["palaces"]["nw"]["daily_star_number"] == (d3["center_star_number"] - 2) % 9 + 1
+    assert (
+        d3["palaces"]["nw"]["daily_star_number"]
+        == (d3["center_star_number"] - 2) % 9 + 1
+    )
     h3 = hourly_stars(t3, "Asia/Shanghai")
     assert h3["dun_half"] == "yin_dun" and h3["progression_direction"] == "descending"
     assert h3["within_palace_flight"] == "reverse"
-    assert h3["palaces"]["nw"]["hourly_star_number"] == (h3["center_star_number"] - 2) % 9 + 1
+    assert (
+        h3["palaces"]["nw"]["hourly_star_number"]
+        == (h3["center_star_number"] - 2) % 9 + 1
+    )
 
 
 def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
@@ -238,15 +244,25 @@ def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
         d_noon = daily_stars(day_noon, "Asia/Shanghai")
         d_late = daily_stars(day_late, "Asia/Shanghai")
         # 0 intra-day flips
-        assert d_start["center_star_number"] == d_noon["center_star_number"] == d_late["center_star_number"]
+        assert (
+            d_start["center_star_number"]
+            == d_noon["center_star_number"]
+            == d_late["center_star_number"]
+        )
         assert d_start["segment"] == d_noon["segment"] == d_late["segment"]
         cur = d_noon["center_star_number"]
         if prev_center is not None:
             step = (cur - prev_center) % 9
             if d_noon["segment"]["dun_half"] == "yang_dun":
-                assert step in (1, 0), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
+                assert step in (
+                    1,
+                    0,
+                ), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
             else:
-                assert step in (8, 0), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
+                assert step in (
+                    8,
+                    0,
+                ), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
             if step == 0:
                 turnarounds += 1
         prev_center = cur
@@ -256,8 +272,12 @@ def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
 
 def test_hourly_zibai_late_zi_day_rollover() -> None:
     # 2026-02-04 is 己酉; 23:30 advances to 庚戌 (戌 ∈ 辰戌丑未 -> 4) matching 2026-02-05 00:30
-    late_zi = hourly_stars(datetime.fromisoformat("2026-02-04T23:30:00+08:00"), "Asia/Shanghai")
-    early_zi = hourly_stars(datetime.fromisoformat("2026-02-05T00:30:00+08:00"), "Asia/Shanghai")
+    late_zi = hourly_stars(
+        datetime.fromisoformat("2026-02-04T23:30:00+08:00"), "Asia/Shanghai"
+    )
+    early_zi = hourly_stars(
+        datetime.fromisoformat("2026-02-05T00:30:00+08:00"), "Asia/Shanghai"
+    )
     assert late_zi["hour_branch"] == "子"
     assert late_zi["day_ganzhi"] == "庚戌"
     assert late_zi["day_branch"] == "戌"
@@ -298,7 +318,7 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
                 object_id="stove",
                 purpose="stove",
                 location_direction="ne",  # 灶压凶方 (艮土 West-4)
-                facing_direction="e",     # 火门向吉 (震木 East-4)
+                facing_direction="e",  # 火门向吉 (震木 East-4)
             ),
         ],
     )
@@ -439,12 +459,36 @@ def test_fengshui_jinsuo_golden_values() -> None:
         JinsuoRequest.model_validate(
             {
                 "features": [
-                    {"object_id": "north_hill", "direction": "n", "classification": "sand"},
-                    {"object_id": "south_hill", "direction": "s", "classification": "sand"},
-                    {"object_id": "east_pond", "mountain": "jia", "classification": "water"},
-                    {"object_id": "west_pond", "mountain": "you", "classification": "water"},
-                    {"object_id": "sw_mixed", "direction": "sw", "classification": "mixed"},
-                    {"object_id": "nw_unknown", "direction": "nw", "classification": "unknown"},
+                    {
+                        "object_id": "north_hill",
+                        "direction": "n",
+                        "classification": "sand",
+                    },
+                    {
+                        "object_id": "south_hill",
+                        "direction": "s",
+                        "classification": "sand",
+                    },
+                    {
+                        "object_id": "east_pond",
+                        "mountain": "jia",
+                        "classification": "water",
+                    },
+                    {
+                        "object_id": "west_pond",
+                        "mountain": "you",
+                        "classification": "water",
+                    },
+                    {
+                        "object_id": "sw_mixed",
+                        "direction": "sw",
+                        "classification": "mixed",
+                    },
+                    {
+                        "object_id": "nw_unknown",
+                        "direction": "nw",
+                        "classification": "unknown",
+                    },
                 ]
             }
         )
@@ -467,8 +511,7 @@ def test_fengshui_jinsuo_golden_values() -> None:
     assert by_id["sw_mixed"]["finding"] == "undetermined"
     assert by_id["nw_unknown"]["finding"] == "undetermined"
     assert {
-        d: info["preferred_classification"]
-        for d, info in layer["preferences"].items()
+        d: info["preferred_classification"] for d, info in layer["preferences"].items()
     } == {
         "n": "sand",
         "ne": "water",
@@ -525,14 +568,16 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     assert sanyao["relations"]["master_to_stove"]["younian_star"]["name"] == "延年"
     assert sanyao["relations"]["door_to_stove"]["younian_star"]["name"] == "天医"
 
-    stove_findings = [
-        f for f in bz["placement_findings"] if f["object_id"] == "stove"
-    ]
+    stove_findings = [f for f in bz["placement_findings"] if f["object_id"] == "stove"]
     stove_loc = next(
-        f for f in stove_findings if f["subject_id"] == "home" and f["aspect"] == "location"
+        f
+        for f in stove_findings
+        if f["subject_id"] == "home" and f["aspect"] == "location"
     )
     stove_face = next(
-        f for f in stove_findings if f["subject_id"] == "home" and f["aspect"] == "facing"
+        f
+        for f in stove_findings
+        if f["subject_id"] == "home" and f["aspect"] == "facing"
     )
     assert stove_loc["expected_polarity"] == "inauspicious"
     assert stove_loc["matches_convention"] is True  # 五鬼 inauspicious at ne

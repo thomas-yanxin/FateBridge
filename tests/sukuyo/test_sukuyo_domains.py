@@ -409,7 +409,9 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
         rasetsu_day["sukuyo"]["ryohan"]["rasetsu_status"]
         == "caution_preserved_in_ryohan"
     )
-    assert rasetsu_day["sukuyo"]["six_palace_reference"]["hits_six_harm_mansions"] is True
+    assert (
+        rasetsu_day["sukuyo"]["six_palace_reference"]["hits_six_harm_mansions"] is True
+    )
     assert rasetsu_day["sukuyo"]["six_palace_reference"]["hit_palace_names"] == ["同"]
     rasetsu_rules = [
         r

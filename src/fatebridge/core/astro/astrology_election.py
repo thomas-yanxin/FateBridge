@@ -193,11 +193,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     phase = (
         "new"
         if elongation == 0
-        else "full"
-        if elongation == 180
-        else "waxing"
-        if elongation < 180
-        else "waning"
+        else "full" if elongation == 180 else "waxing" if elongation < 180 else "waning"
     )
     solar_state = combustion_state(moon["longitude"], sun["longitude"])
     if solar_state == "combust":

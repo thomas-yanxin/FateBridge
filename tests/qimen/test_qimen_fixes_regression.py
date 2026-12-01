@@ -132,7 +132,17 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
     found_niao = False
     for ju in range(1, 10):
         e = build_earth_plate(f'阳遁{"一二三四五六七八九"[ju - 1]}局上元')
-        for hour_gz in ("乙亥", "丙子", "丁丑", "戊寅", "己卯", "庚辰", "辛巳", "壬午", "癸未"):
+        for hour_gz in (
+            "乙亥",
+            "丙子",
+            "丁丑",
+            "戊寅",
+            "己卯",
+            "庚辰",
+            "辛巳",
+            "壬午",
+            "癸未",
+        ):
             s = _make_seed(
                 day_ganzhi="甲子",
                 time_ganzhi=hour_gz,

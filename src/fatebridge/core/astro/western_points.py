@@ -329,7 +329,11 @@ def collect_aspect_hits(
                         "aspect_label": aspect_label_text,
                         "orb": float(orb),
                     }
-                    if src_speed is not None and math.isfinite(src_speed) and math.isfinite(tgt_speed):
+                    if (
+                        src_speed is not None
+                        and math.isfinite(src_speed)
+                        and math.isfinite(tgt_speed)
+                    ):
                         hit["applying"] = _is_aspect_applying(
                             float(source_longitude),
                             float(target_longitude),

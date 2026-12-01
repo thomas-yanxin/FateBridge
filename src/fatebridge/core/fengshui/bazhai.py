@@ -144,7 +144,11 @@ def yangzhai_sanyao(
     directions = raw_rule_data("directions")
     role_dirs: dict[str, str] = {}
     for p in placements:
-        if p.purpose == "door" and p.location_direction is not None and "door" not in role_dirs:
+        if (
+            p.purpose == "door"
+            and p.location_direction is not None
+            and "door" not in role_dirs
+        ):
             role_dirs["door"] = p.location_direction
         elif (
             p.purpose == "bed"

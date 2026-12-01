@@ -630,9 +630,7 @@ def _map_single_subject(
     ):
         return _map_subject_to_analysis_clock(profile, target_fields)
 
-    return _map_subject_with_prefix(
-        subject_key, profile, target_fields, prefix=""
-    )
+    return _map_subject_with_prefix(subject_key, profile, target_fields, prefix="")
 
 
 def _map_multi_subjects(

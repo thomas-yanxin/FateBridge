@@ -114,7 +114,7 @@
 | `guolao_chart` | 七政四余连续坐标、研究宿界、宫主/度主与规则轨迹 | Implemented（需 Swiss） |
 | `vedic_chart` | 印占 Lahiri 本命、分盘（`d1`–`d60`）与八分法 | Implemented（需 Swiss） |
 | `vimshottari_dasha` | 印占 Moon-nakshatra 出生余运与主次运（`dasha_depth=2..6`） | Implemented（需 Swiss） |
-| `hamburg_midpoint_chart` | 德国汉堡 22 因素、253 中点轴与太阳弧派生盘 | Implemented（需 Swiss） |
+| `hamburg_midpoint_chart` | 德国汉堡 22 因素、231 中点轴与太阳弧派生盘 | Implemented（需 Swiss） |
 | `human_design` | [人类图](domains/human-design.md) 88° 双时刻、26 激活、36 通道与类型权威 | Implemented（限定机制） |
 | `relationship_chart` | 关系/合盘（`compare`/`composite`/`influence`/`timespace`/`marks`） | Implemented / Approximate |
 
@@ -203,7 +203,7 @@
 
 ### 3.2 关系盘（`relationship_chart`）
 
-`relative_mode` 仅支持规范枚举 `compare`（比较盘）、`composite`（组合盘）、`influence`（影响盘）、`timespace`（时空中点盘）与 `marks`（派生关系盘）；未识别的 `relative_mode`（含历史别名或数字代码）返回 `validation_error`。
+`relative_mode` 仅支持规范枚举 `compare`（比较盘）、`composite`（组合盘，默认 `composite_house_method="mc_latitude"`，可选 `"cusp_midpoints"`）、`influence`（影响盘）、`timespace`（时空中点盘）与 `marks`（派生关系盘）；未识别的 `relative_mode`（含历史别名或数字代码）返回 `validation_error`。
 
 ### 3.3 西占推运 / 事件 / 寿命（`western_*` families）
 
