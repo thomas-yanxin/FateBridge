@@ -10,7 +10,7 @@ import pytest
 from fastmcp import Client
 from jsonschema import validate
 
-from fatebridge.application.description import describe_input_spec
+from fatebridge.application.description import describe_spec
 from fatebridge.application.examples import example_input
 from fatebridge.cli import run as cli_run
 from fatebridge.mcp_server import create_mcp_app
@@ -62,7 +62,7 @@ def test_example_has_explicit_fixture_context_but_does_not_supply_user_defaults(
     key,
 ) -> None:
     spec = SPECS[key]
-    record = describe_input_spec(spec)
+    record = describe_spec(spec)
     assert record["example_input"]
     assert "example_context" not in record
     validate(record["example_input"], record["input_schema"])
@@ -88,7 +88,7 @@ def test_client_nested_mutations_cannot_poison_later_discovery(
     assert example_input(SPECS[key]) == expected
     assert (
         "_fictional_probe_unknown"
-        not in describe_input_spec(SPECS[key])["example_input"][nested]
+        not in describe_spec(SPECS[key])["example_input"][nested]
     )
     with pytest.raises(ValueError):
         SPECS[key].request_model.model_validate(first)
@@ -97,7 +97,7 @@ def test_client_nested_mutations_cannot_poison_later_discovery(
 def test_missing_unrelated_examples_are_not_filled_with_a_generic_person() -> None:
     undeclared = replace(SPECS["astrology_chart"], name="_unregistered_example_probe")
     assert example_input(undeclared) is None
-    assert "example_context" not in describe_input_spec(undeclared)
+    assert "example_context" not in describe_spec(undeclared)
 
 
 def assert_original_facts(actual, original):

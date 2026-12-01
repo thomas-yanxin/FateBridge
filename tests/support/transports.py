@@ -71,9 +71,9 @@ async def describe_capability(
     client: Client,
     tool: str,
     *,
-    detail: str | None = "summary",
+    detail: str | None = "full",
 ):
-    wire_detail = "summary" if detail == "input" else detail
+    wire_detail = "full" if detail == "input" else detail
     args: dict[str, object] = {"tool": tool}
     if wire_detail is not None:
         args["detail"] = wire_detail
@@ -102,7 +102,7 @@ async def discover_capabilities(client: Client):
 async def capability_contracts(
     client: Client,
     *,
-    detail: str | None = "summary",
+    detail: str | None = "full",
 ):
     return {
         name: await describe_capability(

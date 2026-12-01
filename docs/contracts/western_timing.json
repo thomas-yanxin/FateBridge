@@ -14,6 +14,7 @@
     "directions.primary_direction_chart",
     "time_lords.zodiacal_releasing",
     "time_lords.decennials",
+    "time_lords.firdaria.timeline",
     "transits.current_transit.transit_reference",
     "transits.current_transit.location"
   ],
@@ -35,6 +36,12 @@
         "time_lords.decennials"
       ],
       "purpose": "展开十年星限主星与子限。"
+    },
+    "firdaria_timeline": {
+      "fields": [
+        "time_lords.firdaria.timeline"
+      ],
+      "purpose": "法达全周期完整时间线"
     },
     "given_year": {
       "fields": [
@@ -341,11 +348,6 @@
         ],
         "type": "string"
       },
-      "include_full_timelines": {
-        "default": false,
-        "description": "Whether to include full multi-decade timelines; default False returns active states and bounded nearby windows.",
-        "type": "boolean"
-      },
       "max_hits": {
         "description": "Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
         "maximum": 200,
@@ -406,13 +408,6 @@
         ],
         "type": "string"
       },
-      "pd_nearby_years": {
-        "default": 5.0,
-        "description": "Year radius around current age when include_full_timelines is false.",
-        "exclusiveMinimum": 0.0,
-        "maximum": 100.0,
-        "type": "number"
-      },
       "pd_time_key": {
         "default": "ptolemy",
         "description": "Primary direction time key: ptolemy, naibod, cardan, solar_arc, or van_dam.",
@@ -424,13 +419,6 @@
           "van_dam"
         ],
         "type": "string"
-      },
-      "pd_timeline_limit": {
-        "default": 25,
-        "description": "Maximum nearby timeline entries when include_full_timelines is false.",
-        "maximum": 500,
-        "minimum": 1,
-        "type": "integer"
       },
       "pd_type": {
         "default": 0,
@@ -445,11 +433,6 @@
         "maximum": 50,
         "minimum": 1,
         "type": "integer"
-      },
-      "show_pd_bounds": {
-        "default": true,
-        "description": "Whether to expose the bounds overlay preference for the primary direction chart",
-        "type": "boolean"
       },
       "techniques": {
         "description": "Optional subset of western timing techniques to compute; when omitted, computes all techniques. When 'transit' is included (or techniques is omitted), time window span is capped at 366 days.",

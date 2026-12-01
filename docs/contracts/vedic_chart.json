@@ -2,7 +2,7 @@
   "call_guidance": {
     "additional_balas": "dig_bala、naisargika_bala与drik_bala（含natures、status、summary）按恒星黄道及实际上升/天顶角点计算；kala_bala包含nathonnatha/paksha/tribhaga/abda/masa/dina/hora/ayana及yuddha_bala（dict[str, float]）与war_pairs；shadbala_assessment（status=complete）汇总六力total_virupa、total_rupa、required_rupa、is_strong及ishta_kashta，并附12宫bhava_bala。",
     "cheshta_model": "cheshta_model默认simon1994_j2000（strengths.cheshta_bala.method=simon1994_secular_mean），显式传unadjudicated时采用sidereal_angular_fallback。",
-    "divisions": "divisions支持(2,3,4,7,9,10,12,16,20,24,27,30,40,45,60)共15种十六分盘（默认[9,10]），D1始终计算。D30不等长区段仅给星座及整宫（longitude/degree_in_sign为null）；任何分盘不套physical_state。",
+    "divisions": "D1默认直接返回；2/3/4/7/9/10/12/16/20/24/27/30/40/45/60共15种十六分盘均随同计算，默认省略，按需传 include=[\"d9\", \"d10\"] 或 include=[\"divisions\"]（或 fields）读取。D30不等长区段仅给星座及整宫（longitude/degree_in_sign为null）；任何分盘不套physical_state。",
     "ephemeris": "ephemeris_policy=auto|require_data_files；profile.ephemeris_models、ephemeris_by_body与physical_ephemeris_source回显七个物理天体及Rahu/Ketu实际后端（平交点为swisseph_analytical_mean_node）；require_data_files拒绝七个物理天体的分析模型降级。",
     "full_export": "完整结果使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（d9、d10、divisions、houses、strengths、ashtakavarga、nakshatras、bhava_chalit、profile、audit）传入 include。",
     "physical_clock": "出生资料按民用钟物理瞬间（use_true_solar_time=False，preserve_instant=True）计算，不切换真太阳钟；birth_time_sensitivity保留not_assessed摘要。",
@@ -249,33 +249,6 @@
           "unadjudicated"
         ],
         "type": "string"
-      },
-      "divisions": {
-        "description": "十六分盘列表（如 [9, 10]）；D1 始终计算",
-        "items": {
-          "enum": [
-            2,
-            3,
-            4,
-            7,
-            9,
-            10,
-            12,
-            16,
-            20,
-            24,
-            27,
-            30,
-            40,
-            45,
-            60
-          ],
-          "type": "integer"
-        },
-        "type": [
-          "array",
-          "null"
-        ]
       },
       "drekkana_profile": {
         "default": "santhanam_27_6",

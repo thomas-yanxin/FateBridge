@@ -1235,7 +1235,6 @@ class LillyFortitudes(PartialOutput):
     source_edition: str | None = None
     source_pages: list[int] | None = None
     row_count_per_planet: int | None = None
-    include_inactive_rows: bool | None = None
     row_catalog: dict[str, dict[str, OpenJsonValue]] | None = None
     planets: dict[str, LillyFortitudePlanet] | None = None
     summary: dict[str, LillyFortitudeSummary] | None = None

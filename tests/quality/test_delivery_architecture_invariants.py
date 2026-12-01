@@ -221,15 +221,13 @@ def test_western_timing_explicit_techniques_auto_unomit() -> None:
     )
 
 
-def test_vedic_chart_explicit_divisions_auto_unomit() -> None:
+def test_vedic_chart_divisions_controlled_via_include() -> None:
     vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
-    res = fatebridge.run(
-        "vedic_chart",
-        {
-            **vedic_birth,
-            "divisions": [2, 9],
-        },
-    )
+    res_default = fatebridge.run("vedic_chart", vedic_birth)
+    assert "d9" in res_default["run_metadata"].get("omitted_views", [])
+    assert "divisions" in res_default["run_metadata"].get("omitted_views", [])
+
+    res = fatebridge.run("vedic_chart", vedic_birth, include=["divisions"])
     charts = res["charts"]
     assert "d2" in charts
     assert "d9" in charts
@@ -238,7 +236,7 @@ def test_vedic_chart_explicit_divisions_auto_unomit() -> None:
     assert "divisions" not in omitted_views
 
 
-def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
+def test_windowed_timelines_and_optional_dasha_via_include() -> None:
     firdaria_win = fatebridge.run(
         "firdaria",
         {
@@ -253,10 +251,8 @@ def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
     vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
     dasha = fatebridge.run(
         "vimshottari_dasha",
-        {
-            **vedic_birth,
-            "include_yogini": True,
-        },
+        vedic_birth,
+        include=["yogini"],
     )
     assert "yogini" in dasha
     assert "timeline" in dasha["yogini"]
@@ -584,3 +580,70 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
     assert batch["results"][0]["result"]["ascendant"]["longitude"] == pytest.approx(
         sr_standalone_ny["ascendant"]["longitude"], abs=1e-4
     )
+
+
+def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> None:
+    vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
+    astro_birth = {
+        **_BIRTH_SAMPLE,
+        "birth_longitude": 116.4074,
+        "birth_latitude": 39.9042,
+    }
+
+    # 1. ipip_big_five -> item_breakdown view
+    ipip_base = {"action": "score", "ratings": [3] * 50}
+    ipip_default = fatebridge.run("ipip_big_five", ipip_base)
+    assert "item_breakdown" not in ipip_default
+    ipip_full = fatebridge.run("ipip_big_five", ipip_base, include=["item_breakdown"])
+    assert len(ipip_full["item_breakdown"]) == 50
+
+    # 2. vimshottari_dasha -> yogini / ashtottari / chara views + summary parity
+    vd_default = fatebridge.run("vimshottari_dasha", vedic_birth)
+    for key in ("yogini", "ashtottari", "chara"):
+        assert key not in vd_default
+        assert key not in vd_default["summary"].lower()
+    vd_inc = fatebridge.run(
+        "vimshottari_dasha", vedic_birth, include=["yogini", "ashtottari", "chara"]
+    )
+    assert {"yogini", "ashtottari", "chara"} <= set(vd_inc)
+
+    # 3. vedic_chart -> d9 / d10 / divisions views
+    vc = fatebridge.run("vedic_chart", vedic_birth, fields=["d9", "d10"])
+    assert set(vc["charts"]) == {"d9", "d10"}
+
+    # 4. primary_directions -> full timeline via include=["timeline"]
+    pd_full = fatebridge.run("primary_directions", astro_birth, include=["timeline"])
+    assert len(pd_full["timeline"]) == pd_full["total_timeline_count"]
+
+    # 5. primary_directions_chart -> bounds_overlay via include=["bounds_overlay"]
+    pdc = fatebridge.run(
+        "primary_directions_chart", astro_birth, include=["bounds_overlay"]
+    )
+    assert pdc["bounds_overlay"]["enabled"] is True
+
+    # 6. western_timing -> firdaria_timeline via include=["firdaria_timeline"]
+    wt_default = fatebridge.run("western_timing", astro_birth)
+    assert "timeline" not in wt_default["time_lords"]["firdaria"]
+    wt_ft = fatebridge.run("western_timing", astro_birth, include=["firdaria_timeline"])
+    assert len(wt_ft["time_lords"]["firdaria"]["timeline"]) >= 9
+
+    # 7. fengshui_monthly_stars -> daily_hourly_palaces view
+    fs_m = fatebridge.run(
+        "fengshui_monthly_stars",
+        {"query_at": "2026-04-06T10:30:00+08:00"},
+        include=["daily_hourly_palaces"],
+    )
+    assert "palaces" in fs_m["layers"]["monthly_stars"]["daily_stars"]
+    assert "palaces" in fs_m["layers"]["monthly_stars"]["hourly_stars"]
+
+    # 8. fengshui_assess -> layout_analysis computed automatically when placements present
+    fs_a = fatebridge.run(
+        "fengshui_assess",
+        {
+            "methods": ["bazhai"],
+            "placements": [{"purpose": "desk", "location_direction": "n"}],
+        },
+        include=["layout_details"],
+    )
+    assert fs_a["layout_analysis"]["status"] == "partial"
+    assert "adjustment_options" in fs_a["layout_analysis"]

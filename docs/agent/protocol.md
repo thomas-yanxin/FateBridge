@@ -19,9 +19,9 @@
 
 | `detail` | 过滤条件要求 | 返回核心内容 | 适用场景 |
 | --- | --- | --- | --- |
-| `summary`（默认） | 可不传；传单 `tool` 时直接解包 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；单 `tool` 返回 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier`、`input_modes`；多 `tools` 返回精简列表（共享输入属性提升至 `shared_input_properties`） | 全局索引浏览或单工具快速取参 |
-| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带 `shared_profiles` 共享参数族速查表与 `shared_output_shapes`（`#s1`...）；每条返回紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数并内联展开 `<=24` 项枚举与 `list[enum]`、`window` 条件上限徽章）、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航 | 多工具批量预检，零重试且零信息丢失拼装参数与视图 |
-| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `output_fields`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`）；`output_schema` 默认不返回，仅在显式设置 `include_output_schema=True`（REST `?include_output_schema=true`、CLI `--include-output-schema`）时附带 | 需要完整字段说明或严格 JSON Output Schema |
+| `summary`（未指定 `tool`/`tools` 时默认） | 可不传 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；带分面筛选返回工具精简摘要列表 | 全局索引浏览或分面筛选 |
+| `brief`（指定 `tool`/`tools` 时默认） | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带带类型/枚举/默认值的 `shared_profiles` 速查表、`shared_input_models` 与 `shared_output_shapes`（`#s1`...）；每条返回完整 `input`（必填字段、`input_profiles`、全部工具自有及存在默认/枚举差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套模型的 `input_models`、`window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航 | 单工具或批量预检，零盲猜零重试拼装参数与视图 |
+| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `input_schema`、`output_fields`、`output_schema`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`） | 需要完整字段说明或严格 JSON Output Schema |
 
 ### 检索分面与多词排序
 
@@ -43,19 +43,20 @@ curl 'http://localhost:8010/api/tools?input_mode=event_clock'
 curl 'http://localhost:8010/api/tools?intent=timing&tradition=bazi,vedic'
 curl 'http://localhost:8010/api/tools?q=%E5%A4%A7%E8%BF%90+%E5%88%86%E6%9C%9F'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart'
-curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou&detail=brief'
-curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
+curl 'http://localhost:8010/api/tools?tools=qimen,liuren_chart,jinkou'
+curl 'http://localhost:8010/api/tools?tool=batch'
+curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full'
 
-# CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；亦支持 python -m fatebridge ...）
+# CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；也可直接通过 python -m fatebridge 调用）
 fatebridge list
 fatebridge discover --input-mode birth_date_only
 fatebridge discover --intent compatibility --tier primary
 fatebridge discover --q "奇门 方位"
-fatebridge discover qimen liuren_chart jinkou --detail brief
+fatebridge discover qimen liuren_chart jinkou
 fatebridge discover bazi_birth_chart
 fatebridge discover batch
 fatebridge batch --schema
-fatebridge discover --tool bazi_birth_chart --detail full --include-output-schema
+fatebridge discover --tool bazi_birth_chart --detail full
 fatebridge doctor
 ```
 

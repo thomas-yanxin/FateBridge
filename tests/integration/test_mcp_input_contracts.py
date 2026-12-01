@@ -204,7 +204,6 @@ def test_published_mcp_schema_auto_populates_and_rejects_mismatched_role() -> No
                 }
                 auto_inputs = {
                     "methods": ["bazhai"],
-                    "analyze_layout": True,
                     "placements": [auto_placement],
                 }
                 assert validator.is_valid(auto_inputs)
@@ -242,7 +241,6 @@ def test_form_only_calls_need_no_compass_placeholder_and_invalid_layout_stays_re
         async with Client(cached_mcp_app(families="fengshui")) as client:
             valid_payload = {
                 "methods": ["bazhai"],
-                "analyze_layout": True,
                 "placements": [
                     {
                         "object_id": "desk",
@@ -258,7 +256,6 @@ def test_form_only_calls_need_no_compass_placeholder_and_invalid_layout_stays_re
                 "fengshui_assess",
                 {
                     "methods": [],
-                    "analyze_layout": True,
                     "placements": [{"object_id": "desk", "purpose": "desk"}],
                 },
                 raise_on_error=False,

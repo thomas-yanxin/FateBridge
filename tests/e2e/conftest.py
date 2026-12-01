@@ -50,7 +50,6 @@ EXTRA_DOMAIN_INPUTS: dict[str, dict[str, Any]] = {
     },
     "fengshui_monthly_stars_instant": {
         "query_at": "2026-10-12T12:00:00+08:00",
-        "include_daily_hourly": True,
     },
 }
 

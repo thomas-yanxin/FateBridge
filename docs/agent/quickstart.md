@@ -10,16 +10,16 @@ FateBridge 只返回干净、紧凑、确定性的结构化计算事实（符号
 
 1. **0 跳直调**：已知 `tool` 与必填字段时直接调用；同一结果的后续追问直接复用已有输出，不重算。
 2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / `tier` / 多词 `q` 过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
-3. **`detail="brief"` 预检**：带过滤条件无损字典去重返回 `shared_profiles` 共享参数速查表与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（`<=24` 项枚举与 `list[enum]` 直接内联展开）、`window` 条件上限徽章、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `fatebridge discover batch` 或 `fatebridge batch --schema`。
-4. **`detail="full"` 按需取契约**：仅在需要完整字段说明时调用（必须带过滤条件）；仅在需要 JSON Output Schema 时加 `include_output_schema=True`。
+3. **零盲猜 `brief` 预检（传 `tool`/`tools` 默认即为 `brief`）**：带过滤条件无损字典去重返回带类型/枚举/默认值的 `shared_profiles` 与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（默认值直出、`<=64` 项枚举与 `list[enum]` 全量内联展开）、递归展开的嵌套入参模型（`input_models` / `shared_input_models`）、`window` 条件上限徽章、保留全量键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `discover_tools(tool="batch")` / `fatebridge discover batch` 或 `fatebridge batch --schema`。
+4. **`detail="full"` 按需取完整 JSON Schema**：仅在需要完整字段说明或 JSON `output_schema` 时调用（必须带过滤条件）。
 
 ```bash
 fatebridge discover --input-mode birth_date_only          # 仅生日可用工具
-fatebridge discover qimen liuren_chart --detail brief     # 批量预检参数、shared_profiles 与视图路径
+fatebridge discover qimen liuren_chart                    # 默认 brief：批量预检参数、shared_profiles 与视图路径
 fatebridge discover batch                                 # 查看 batch 请求契约与上限
-curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full&include_output_schema=true'
+curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full'
 ```
-MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_tools(tools=["qimen", "liuren_chart"], detail="brief")`。
+MCP 同理调用 `discover_tools(input_mode="birth_date_only")`、`discover_tools(tools=["qimen", "liuren_chart"])` 或 `discover_tools(tool="batch")`。
 
 ## 2. 调用
 

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import json
-from typing import get_args
+import re
+from types import UnionType
+from typing import Annotated, Literal, get_args, get_origin
 
 import pytest
 from fastapi.testclient import TestClient
@@ -589,10 +591,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "transit_bodies:list(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto)"
         in by_name["transit_chart"]["input"]["optional"]
     )
-    assert (
-        "divisions:list(2|3|4|7|9|10|12|16|20|24|27|30|40|45|60)"
-        in by_name["vedic_chart"]["input"]["optional"]
-    )
+    # vedic_chart no longer exposes divisions input switch; d9/d10/divisions are omit_views
+    assert "divisions" not in by_name["vedic_chart"]["input"].get("optional", "")
+    assert {"d9", "d10", "divisions"} <= set(by_name["vedic_chart"]["evidence_views"])
     assert (
         "scopes:list(decadal|minor_limit|yearly|monthly|daily|hourly)"
         in by_name["ziwei_timing"]["input"]["optional"]
@@ -696,3 +697,62 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     for rec in western_brief["tools"]:
         resolved = {k: shared_shapes.get(v, v) for k, v in rec["output_shape"].items()}
         assert resolved == by_name[rec["tool"]]["output_shape"], rec["tool"]
+
+
+def _unwrap_request_annotation(annotation: object) -> object:
+    while get_origin(annotation) is Annotated:
+        annotation = get_args(annotation)[0]
+    if get_origin(annotation) in (UnionType, get_origin(int | None)):
+        non_none = [arg for arg in get_args(annotation) if arg is not type(None)]
+        if len(non_none) == 1:
+            return _unwrap_request_annotation(non_none[0])
+    return annotation
+
+
+def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_82_tools() -> (
+    None
+):
+    for spec in all_catalog():
+        for fname, field_info in spec.request_model.model_fields.items():
+            base = _unwrap_request_annotation(field_info.annotation)
+            assert not (
+                get_origin(base) is Literal and len(get_args(base)) == 1
+            ), f"{spec.name}.{fname} is a dead single-value Literal switch"
+
+        brief = fatebridge.discover(tool=spec.name)
+        assert brief["detail"] == "brief"
+        input_blob = json.dumps(brief.get("input", {}), ensure_ascii=False)
+        models_blob = json.dumps(brief.get("input_models", {}), ensure_ascii=False)
+        shape_blob = json.dumps(brief.get("output_shape", {}), ensure_ascii=False)
+        assert not re.search(
+            r"obj\(\d+\)|list\[obj\]", input_blob + models_blob
+        ), f"{spec.name} brief still exposes opaque obj placeholder"
+        assert not re.search(
+            r":enum\(\d+\)|:list\[enum\(\d+\)\]", input_blob + models_blob
+        ), f"{spec.name} brief failed to inline all enum items"
+        assert not re.search(
+            r",\s*\+\d+\}", shape_blob
+        ), f"{spec.name} brief output_shape still has +N truncated keys"
+
+
+def test_batch_discovery_parity_across_all_four_surfaces(
+    rest: TestClient, capsys: pytest.CaptureFixture[str]
+) -> None:
+    py_batch = fatebridge.discover(tool="batch")
+    rest_resp = rest.get("/api/tools", params={"tool": "batch"})
+    assert rest_resp.status_code == 200
+    rest_batch = rest_resp.json()
+
+    async def _mcp_batch() -> dict[str, object]:
+        async with Client(cached_mcp_app()) as client:
+            res = await client.call_tool("discover_tools", {"tool": "batch"})
+            assert not res.is_error
+            assert res.structured_content is not None
+            return res.structured_content
+
+    mcp_batch = asyncio.run(_mcp_batch())
+    assert cli_run(["discover", "batch"]) == 0
+    cli_batch = json.loads(capsys.readouterr().out)
+
+    assert py_batch["tool"] == "batch"
+    assert py_batch == rest_batch == mcp_batch == cli_batch

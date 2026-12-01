@@ -9,7 +9,7 @@ from fastmcp import Client
 
 from fatebridge import cli
 from fatebridge.api import app
-from fatebridge.application.description import describe_input_spec, describe_spec
+from fatebridge.application.description import describe_spec
 from fatebridge.application.examples import (
     call_guidance,
     evidence_views,
@@ -298,13 +298,12 @@ async def test_views_are_discoverable_on_demand_and_aliases_are_not_guessed() ->
                 for tool in tools
             )
             discovered = await client.call_tool(
-                "discover_tools", {"tool": spec.name, "detail": "summary"}
+                "discover_tools", {"tool": spec.name, "detail": "full"}
             )
             assert discovered.structured_content["evidence_views"] == (
                 json.loads(json.dumps(views))
             )
             assert describe_spec(spec)["evidence_views"] == views
-            assert describe_input_spec(spec)["evidence_views"] == views
     with pytest.raises(ValueError, match="Unknown evidence view"):
         suggested_fields(spec_for("qimen"), view="invented")
 

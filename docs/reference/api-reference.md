@@ -51,25 +51,24 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.5 渐进发现与按需 Schema
 
-REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--input-mode`、`--tier`、`--q`、`--tools`、`--detail brief|summary|full`、`--include-output-schema`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`，Python SDK 使用 `fatebridge.discover(...)` / `fatebridge.tools(...)`（四端分面参数对齐）。
+REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--input-mode`、`--tier`、`--q`、`--tools`、`--detail brief|summary|full`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`，Python SDK 使用 `fatebridge.discover(...)` / `fatebridge.tools(...)`（四端分面参数对齐）。
 
 | `/api/tools` 查询参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `detail` | string | `summary` | 契约粒度：`brief`、`summary`、`full` |
+| `detail` | string | `null`（按 `tool`/`tools` 自动选 `brief`，其余选 `summary`） | 契约粒度：`brief`、`summary`、`full` |
 | `intent` | string | `null` | 逗号分隔计算意图：`natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` |
 | `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` |
 | `family` | string | `null` | 逗号分隔目录族名（12 个 family 之一） |
 | `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
 | `tier` | string | `null` | 逗号分隔工具层级：`primary`（综合/核心）、`specialized`（专项/细分） |
 | `q` | string | `null` | 多词排序检索（空格/标点分词，按权重与全词命中排序） |
-| `tool` | string | `null` | 单个规范工具名；`detail=summary` 无其他过滤时直接解包返回单工具契约 |
-| `tools` | string | `null` | 逗号分隔工具名列表，共享入参属性提升至顶层 `shared_input_properties` |
+| `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief` |
+| `tools` | string | `null` | 逗号分隔工具名列表；省略 `detail` 时默认返回 `brief` |
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
-| `include_output_schema` | bool | `false` | 仅在 `true` 时附加完整输出 JSON Schema |
 
-- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles` 共享参数速查表与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数并内联展开 `<=24` 项枚举与 `list[enum]` 及 `window` 条件上限徽章）、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航（零信息丢失），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
-- `detail=summary`（默认）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier` 与 `input_modes`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
-- `detail=full`：返回完整契约（含 `output_fields`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
+- `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
+- `detail=summary`（未指定 `tool`/`tools` 时的默认粒度）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；带筛选条件时返回精简工具摘要列表。
+- `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据
@@ -82,7 +81,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 | 函数 | 签名摘要 | 用途说明 |
 | --- | --- | --- |
-| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, tier=None, q=None, tool=None, tools=None, surface=None, detail="summary", include_output_schema=False)` | 发现工具、计数、入参 Schema 与输出契约 |
+| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, tier=None, q=None, tool=None, tools=None, surface=None, detail=None)` | 发现工具、计数、入参 Schema 与输出契约 |
 | `fatebridge.tools` | `tools(family=None, *, intent=None, tradition=None, input_mode=None, tier=None)` | 返回按条件筛选的工具摘要记录列表 |
 | `fatebridge.run` | `run(tool, arguments=None, *, include=None, fields=None, as_of=None, **kwargs)` | 校验输入、执行确定性单工具计算并按 `include` / `fields` 投影 |
 | `fatebridge.batch` | `batch(calls, *, subjects=None, context=None, defaults=None, as_of=None, stop_on_error=False)` | 校验并执行多主体、多工具无状态批处理计算 |
@@ -111,7 +110,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.3 `WesternTimingRequest` 家族（`/api/astrology/timing*`）
 
-`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（日期全缺省时按调用时钟补全；显式给出任一日期字段且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具；其中 `transit_chart` 范围扫描省略 `transit_bodies` 时默认扫描 9 颗非月天体、传入含 `'moon'` 的 `transit_bodies` 可含月亮、仅外行星可放宽至 5 年并显式返回 `scanned_bodies`）、`analysis_place/analysis_longitude/analysis_latitude/analysis_timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
+`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（日期全缺省时按调用时钟补全；显式给出任一日期字段且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具；其中 `transit_chart` 范围扫描省略 `transit_bodies` 时默认扫描 9 颗非月天体、传入含 `'moon'` 的 `transit_bodies` 可含月亮、仅外行星可放宽至 5 年并显式返回 `scanned_bodies`）、`analysis_place/analysis_longitude/analysis_latitude/analysis_timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
 
 ### 3.4 占卜、历法与三式复合请求约定
 
@@ -250,7 +249,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `GET` | `/health` | 存活检查，返回 `{"status":"healthy"}` |
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
+| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`） |
 | `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 1–64 条调用、`subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
@@ -487,4 +486,4 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 ## 8. 调试建议
 
-投影报错（`unknown_projection_path`）、星历精度降级或 `dependency_missing` 的完整排查步骤见[故障排除](../developer/troubleshooting.md)，或通过 `discover_tools(tool=..., detail="full", include_output_schema=True)` 查看完整输出结构。
+投影报错（`unknown_projection_path`）、星历精度降级或 `dependency_missing` 的完整排查步骤见[故障排除](../developer/troubleshooting.md)，或通过 `discover_tools(tool=..., detail="full")` 查看完整输出结构。

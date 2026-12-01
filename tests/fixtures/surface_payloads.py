@@ -87,10 +87,7 @@ def western_pd_payload() -> dict:
 
 
 def western_payload() -> dict:
-    return {
-        **western_pd_payload(),
-        "show_pd_bounds": True,
-    }
+    return western_pd_payload()
 
 
 def _mundane_payload() -> dict:
@@ -493,7 +490,6 @@ REST_POST_CASES = {
     "/api/psychometrics/ipip-big-five": lambda: {
         "action": "score",
         "responses": {str(i): (i % 5) + 1 for i in range(1, 51)},
-        "include_item_breakdown": True,
     },
 }
 
@@ -862,7 +858,6 @@ MCP_CASES = {
         lambda: {
             "action": "score",
             "responses": {str(i): (i % 5) + 1 for i in range(1, 51)},
-            "include_item_breakdown": True,
         },
     ),
 }

@@ -230,11 +230,6 @@
               "integer",
               "null"
             ]
-          },
-          "ruleset_id": {
-            "const": "shen_city_gate_v1",
-            "default": "shen_city_gate_v1",
-            "type": "string"
           }
         },
         "type": "object"
@@ -422,11 +417,6 @@
             },
             "maxItems": 8,
             "type": "array"
-          },
-          "ruleset_id": {
-            "const": "shen_fixed_lingzheng_v1",
-            "default": "shen_fixed_lingzheng_v1",
-            "type": "string"
           }
         },
         "type": "object"
@@ -674,11 +664,6 @@
               "null"
             ]
           },
-          "include_daily_hourly": {
-            "default": true,
-            "description": "传入 query_at 时同步计算日紫白与时紫白",
-            "type": "boolean"
-          },
           "query_at": {
             "description": "含时区的查询时刻；按十二节换月、同时计算日/时紫白",
             "format": "date-time",
@@ -686,11 +671,6 @@
               "string",
               "null"
             ]
-          },
-          "ruleset_id": {
-            "const": "monthly_zibai_jie_v1",
-            "default": "monthly_zibai_jie_v1",
-            "type": "string"
           },
           "solar_month_number": {
             "maximum": 12,
@@ -758,11 +738,6 @@
               "female",
               "unknown"
             ],
-            "type": "string"
-          },
-          "ruleset_id": {
-            "const": "bazhai_sitting_v1",
-            "default": "bazhai_sitting_v1",
             "type": "string"
           },
           "subject_id": {
@@ -1075,11 +1050,6 @@
               "null"
             ]
           },
-          "ruleset_id": {
-            "const": "xuankong_conditioned_v1",
-            "default": "xuankong_conditioned_v1",
-            "type": "string"
-          },
           "timeliness_ruleset_id": {
             "enum": [
               "wang_zhongzhou_timeliness_v1",
@@ -1144,11 +1114,6 @@
                 "type": "null"
               }
             ]
-          },
-          "ruleset_id": {
-            "const": "xuankong_zhongzhou_v1",
-            "default": "xuankong_zhongzhou_v1",
-            "type": "string"
           }
         },
         "type": "object"
@@ -1159,18 +1124,6 @@
     "properties": {
       "analysis_timezone": {
         "default": "Asia/Shanghai",
-        "type": "string"
-      },
-      "analyze_layout": {
-        "description": "是否计算跨层布局落宫与四层叠盘；默认有 placements 时自动启用",
-        "type": [
-          "boolean",
-          "null"
-        ]
-      },
-      "annual_ruleset_id": {
-        "const": "annual_zibai_lichun_v1",
-        "default": "annual_zibai_lichun_v1",
         "type": "string"
       },
       "built_year": {
@@ -1207,11 +1160,6 @@
             "type": "null"
           }
         ]
-      },
-      "jinsuo_ruleset_id": {
-        "const": "jinsuo_basic_fixed_v1",
-        "default": "jinsuo_basic_fixed_v1",
-        "type": "string"
       },
       "methods": {
         "items": {
@@ -1269,11 +1217,6 @@
           "string",
           "null"
         ]
-      },
-      "ruleset_id": {
-        "const": "bazhai_sitting_v1",
-        "default": "bazhai_sitting_v1",
-        "type": "string"
       },
       "xuankong": {
         "anyOf": [

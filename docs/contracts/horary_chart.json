@@ -330,11 +330,6 @@
         ],
         "type": "string"
       },
-      "include_inactive_fortitude_rows": {
-        "default": false,
-        "description": "Whether audit output expands all 0-contribution inactive fortitude rows per planet (default false keeps row_catalog + active/unknown rows + inactive_row_codes).",
-        "type": "boolean"
-      },
       "name": {
         "description": "Optional chart name",
         "type": [

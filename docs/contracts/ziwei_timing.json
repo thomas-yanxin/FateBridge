@@ -326,12 +326,6 @@
           "null"
         ]
       },
-      "nominal_age_basis": {
-        "const": "birth_civil_timezone",
-        "default": "birth_civil_timezone",
-        "description": "岁序基准时区：birth_civil_timezone（出生民用时区）。",
-        "type": "string"
-      },
       "rule_profile": {
         "default": "iztro_2_5_8",
         "description": "紫微规则配置：iztro_2_5_8（软件基线）或 quanshu_v2_excerpt（全书摘录）。",

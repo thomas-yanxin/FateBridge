@@ -59,7 +59,6 @@ HORIZON_AND_ORB_PARAMS: frozenset[str] = frozenset(
     {
         "max_age_years",
         "pd_max_age_years",
-        "pd_nearby_years",
         "orb",
         "orb_limit",
         "search_window_hours",

@@ -307,15 +307,6 @@ def test_silent_mode_conflicts_fail_closed() -> None:
             composite_house_method="mc_latitude",
         )
     with pytest.raises(ValidationError):
-        VimshottariDashaRequest(
-            birth_year=1990,
-            birth_month=5,
-            birth_day=15,
-            birth_hour=10,
-            birth_timezone="Asia/Shanghai",
-            node_mode="true",
-        )
-    with pytest.raises(ValidationError):
         AstroElectionRequest(
             analysis_year=2026,
             analysis_month=5,
@@ -327,20 +318,12 @@ def test_silent_mode_conflicts_fail_closed() -> None:
             max_candidate_windows=3,
         )
     with pytest.raises(ValidationError):
-        IpipBigFiveRequest(action="list_items", include_item_breakdown=True)
-    with pytest.raises(ValidationError):
-        MonthlyRequest(
-            effective_solar_year=2026,
-            solar_month_number=5,
-            include_daily_hourly=False,
-        )
-    with pytest.raises(ValidationError):
         AstroGermanyRequest(**_BIRTH_ASTRO, max_mixed_pair_contacts=5)
     with pytest.raises(ValidationError):
         WesternTransitRequest(
             **_BIRTH_ASTRO,
             window_start="2025-01-01",
-            window_end="2027-01-01",
+            window_end="2027-12-31",
             transit_bodies=["sun", "jupiter"],
         )
     assert WesternTransitRequest(
@@ -354,13 +337,6 @@ def test_silent_mode_conflicts_fail_closed() -> None:
             **_BIRTH_ASTRO,
             techniques=["profection"],
             firdaria_night_order="nodes_after_mars",
-        )
-    with pytest.raises(ValidationError):
-        WesternPrimaryDirectionsRequest(
-            **_BIRTH_ASTRO,
-            window_start="2026-01-01",
-            window_end="2027-12-31",
-            pd_nearby_years=3.0,
         )
 
     # transit_bodies honored in snapshot mode

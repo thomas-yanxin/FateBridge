@@ -14,7 +14,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 import fatebridge.api as api
 import fatebridge.cli as cli
 from fatebridge.application import execution
-from fatebridge.application.description import describe_input_spec, describe_spec
+from fatebridge.application.description import describe_spec
 from fatebridge.application.examples import example_input
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.core.contracts.common import CivilPointEvidence
@@ -65,7 +65,7 @@ def test_every_catalog_tool_declares_real_complete_business_roots() -> None:
             "snapshot_text",
             "result_delivery",
         }
-        assert describe_input_spec(spec)["full_result_required_fields"] == list(
+        assert describe_spec(spec)["full_result_required_fields"] == list(
             spec.required_output_fields
         )
     by_key = {spec.name: spec for spec in all_catalog()}

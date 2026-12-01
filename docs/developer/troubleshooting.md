@@ -98,7 +98,7 @@ curl http://localhost:8011/health
 
 ### 投影报 `unknown_projection_path` 或 `non_object_projection_path`
 
-- `unknown_projection_path`：点号路径在当前返回对象中不存在。先查看错误 `issues[].constraints.available` 提示的可用键名，或通过 `discover_tools(tool=..., detail="full", include_output_schema=True)` / `fatebridge discover <tool> --detail full --include-output-schema` 核对完整输出 Schema。
+- `unknown_projection_path`：点号路径在当前返回对象中不存在。先查看错误 `issues[].constraints.available` 提示的可用键名，或通过 `discover_tools(tool=..., detail="full")` / `fatebridge discover <tool> --detail full` 核对完整输出 Schema。
 - `non_object_projection_path`：路径穿越了列表（数组）或标量。`fields` 只能选择对象键路径，数组字段须投影到其所属父键后由客户端处理。
 
 ## 提交最小复现材料
