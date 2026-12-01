@@ -60,7 +60,9 @@ def test_empty_path_uses_moshier_and_de440_without_de441_chunks(
     swe = pytest.importorskip("swisseph")
     previous_model = os.environ.get("FATEBRIDGE_SOLAR_TERM_MODEL")
     monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_DE440_SOLAR_DIR", raising=False)
     monkeypatch.delenv("FATEBRIDGE_DE441_DIR", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", raising=False)
     with empty_ephemeris_path():
         _, flags = runtime.ephemeris_call(
             "calc", 2451545.0, swe.SUN, swe.FLG_SWIEPH | swe.FLG_SPEED
@@ -73,10 +75,22 @@ def test_empty_path_uses_moshier_and_de440_without_de441_chunks(
         with monkeypatch.context() as inner:
             inner.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "auto")
             auto_terms = get_solar_terms_for_year(2026, "UTC")
-            assert {term.resolution_provider for term in auto_terms} == {"jpl_de440"}
-            assert {term.ephemeris_model for term in auto_terms} == {
-                de440_solar.MODEL_ID
-            }
+            if de440_solar.atlas_available():
+                assert {term.resolution_provider for term in auto_terms} == {
+                    "jpl_de440"
+                }
+                assert {term.ephemeris_model for term in auto_terms} == {
+                    de440_solar.MODEL_ID
+                }
+            else:
+                assert {term.resolution_provider for term in auto_terms} == {"swisseph"}
+                assert {term.ephemeris_model for term in auto_terms} == {"moshier"}
+
+            inner.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "de440")
+            inner.setenv("FATEBRIDGE_DE440_SOLAR_DIR", str(tmp_path))
+            with pytest.raises(EphemerisSourceError) as de440_err:
+                get_solar_terms_for_year(2026, "UTC")
+            assert de440_err.value.reason == "solar_de440_missing"
 
             inner.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
             inner.setenv("FATEBRIDGE_DE441_DIR", str(tmp_path))

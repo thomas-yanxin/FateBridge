@@ -59,9 +59,19 @@ def default_jpl_dir() -> Path:
     return fatebridge_data_dir() / "jpl-de441"
 
 
+def default_de440_solar_dir() -> Path:
+    """Return the default DE440 solar record atlas directory under FateBridge home."""
+    return fatebridge_data_dir() / "de440-solar"
+
+
 def default_de441_dir() -> Path:
     """Return the default DE441 planetary chunk directory under FateBridge home."""
     return fatebridge_data_dir() / "de441"
+
+
+def default_spk_dir() -> Path:
+    """Return the default SPK kernel directory under FateBridge home."""
+    return fatebridge_data_dir() / "spk"
 
 
 def default_vsop2013_dir() -> Path:

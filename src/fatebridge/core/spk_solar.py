@@ -21,15 +21,17 @@ from fatebridge.core.analytic_solar import (
     aberration,
     apparent_ecliptic,
 )
+from fatebridge.core.ephemeris_download import ensure_dataset, is_auto_download_enabled
+from fatebridge.core.ephemeris_installation import default_spk_dir
 from fatebridge.core.native_solar_loader import (
     bisect_forward_crossing,
     file_signature,
     is_finite_number,
-    select_env_backed_source,
     validate_crossing_inputs,
     validate_forward_bracket,
 )
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.runtime import get_solar_spk_file
 
 MODEL_ID = "fatebridge_jpl_spk_solar_v1"
 FILE_ENV = "FATEBRIDGE_SOLAR_SPK_FILE"
@@ -158,7 +160,24 @@ def _load(path: Path, signature: tuple[int, ...]) -> _KernelSun:
 
 
 def _selected() -> _KernelSun:
-    return select_env_backed_source(FILE_ENV, _load, "solar_spk_unavailable")
+    explicit = get_solar_spk_file()
+    if explicit:
+        path = Path(explicit).expanduser().resolve()
+        if (
+            path.name == "solar-de440.bsp"
+            and not path.is_file()
+            and is_auto_download_enabled("solar_spk", explicit_mode=True)
+        ):
+            ensure_dataset("solar_spk", dest=path.parent, explicit_mode=True)
+        return _load(path, _signature(path))
+    default_dir = default_spk_dir()
+    candidate = default_dir / "solar-de440.bsp"
+    if not candidate.is_file():
+        downloaded = ensure_dataset("solar_spk", dest=default_dir, explicit_mode=True)
+        if downloaded is None:
+            raise EphemerisSourceError("solar_spk_unavailable")
+    resolved = candidate.resolve()
+    return _load(resolved, _signature(resolved))
 
 
 def cache_key() -> tuple[Any, ...]:

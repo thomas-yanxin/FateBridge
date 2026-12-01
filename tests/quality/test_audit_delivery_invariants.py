@@ -265,8 +265,8 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     }
 
     # 1. Clean clock-free fields projection -> no run_metadata at all
-    clean = fatebridge.run("bazi_overview", bazi_birth, fields=["day_master"])
-    assert set(clean) == {"day_master"}
+    clean = fatebridge.run("ziwei_birth_chart", bazi_birth, fields=["ming_gong"])
+    assert set(clean) == {"ming_gong"}
 
     # 2. Explicit receipt field projection -> returns exact requested run_metadata leaf
     explicit_id = fatebridge.run(
@@ -333,7 +333,10 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         {**bazi_birth, "analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
         fields=["four_pillars", "interactions"],
     )
-    assert set(timing_view_proj) == {"four_pillars", "interaction_analysis"}
+    assert {k for k in timing_view_proj if k != "run_metadata"} == {
+        "four_pillars",
+        "interaction_analysis",
+    }
 
     composed_timing = fatebridge.run(
         "bazi_timing",
@@ -341,7 +344,10 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         include=["interactions"],
         fields=["dayun", "interaction_analysis.relations"],
     )
-    assert set(composed_timing) == {"dayun", "interaction_analysis"}
+    assert {k for k in composed_timing if k != "run_metadata"} == {
+        "dayun",
+        "interaction_analysis",
+    }
     assert set(composed_timing["interaction_analysis"]) == {"relations"}
 
     # 8. Wildcard fields and view-name fields on ziwei_timing

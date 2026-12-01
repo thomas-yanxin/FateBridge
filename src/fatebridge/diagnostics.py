@@ -34,8 +34,10 @@ from fatebridge.core.ephemeris_runtime import effective_ephemeris_search_path
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
+    get_auto_download_ephemeris,
     get_codex_cli_path,
     get_configured_fatebridge_home,
+    get_de440_solar_dir,
     get_de441_dir,
     get_mcp_families,
     is_codex_desktop_originator,
@@ -320,8 +322,12 @@ def diagnose(
     env = {"FATEBRIDGE_MCP_FAMILIES": family}
     if home_dir := get_configured_fatebridge_home():
         env["FATEBRIDGE_HOME"] = home_dir
+    if de440_dir := get_de440_solar_dir():
+        env["FATEBRIDGE_DE440_SOLAR_DIR"] = de440_dir
     if archive_dir := get_de441_dir():
         env["FATEBRIDGE_DE441_DIR"] = archive_dir
+    if auto_dl := get_auto_download_ephemeris():
+        env["FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS"] = auto_dl
     dependencies: dict[str, DependencyStatus] = {}
     for dependency in importlib.metadata.requires("fatebridge") or []:
         requirement = Requirement(dependency)

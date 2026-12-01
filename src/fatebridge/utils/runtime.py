@@ -134,8 +134,28 @@ def get_heavy_calc_max_concurrency(default: int) -> int:
         return fallback
 
 
+def get_de440_solar_dir() -> str | None:
+    raw = os.getenv("FATEBRIDGE_DE440_SOLAR_DIR", "").strip()
+    return raw or None
+
+
 def get_de441_dir() -> str | None:
     raw = os.getenv("FATEBRIDGE_DE441_DIR", "").strip()
+    return raw or None
+
+
+def get_solar_spk_file() -> str | None:
+    raw = os.getenv("FATEBRIDGE_SOLAR_SPK_FILE", "").strip()
+    return raw or None
+
+
+def get_auto_download_ephemeris() -> str | None:
+    raw = os.getenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "").strip()
+    return raw or None
+
+
+def get_ephemeris_base_url() -> str | None:
+    raw = os.getenv("FATEBRIDGE_EPHEMERIS_BASE_URL", "").strip()
     return raw or None
 
 

@@ -1,4 +1,4 @@
-"""Regression tests for Guolao P0/P1/P2 fixes (JiaZi, DeSha, Sidereal Mansions, Dongwei, LifeDegree, Shensha)."""
+"""Regression tests for Guolao calculations (JiaZi, DeSha, Sidereal Mansions, Dongwei, LifeDegree, Shensha)."""
 
 from __future__ import annotations
 

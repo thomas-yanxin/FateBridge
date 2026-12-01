@@ -1,0 +1,91 @@
+{
+  "schema_version": 1,
+  "id": "fatebridge_ephemeris_release_v1",
+  "repository": "thomas-yanxin/FateBridge",
+  "release_tag": "ephemeris-data-v1",
+  "base_url": "https://github.com/thomas-yanxin/FateBridge/releases/download/ephemeris-data-v1",
+  "datasets": {
+    "de440_solar": {
+      "subdir": "de440-solar",
+      "description": "Shared lossless DE440 solar record atlas (1700..2300/2420 solar terms)",
+      "files": {
+        "de440-solar-record-atlas-v1.bin.gz": {
+          "bytes": 26332315,
+          "sha256": "1f2e21ee0601bf4abaa557b21196d51fb01442a3293bc5b680da140d2f75610b"
+        }
+      }
+    },
+    "de441": {
+      "subdir": "de441",
+      "description": "Lossless DE441 planetary coefficient chunks (CE 0001..9999)",
+      "files": {
+        "de441-planetary-0001-9999-v4-part-00.bin.gz": {
+          "bytes": 45056862,
+          "sha256": "e799d4a73e8cdfe2cb1f77ccff368d6fe53b52802a1430b492a0f971375793fa"
+        },
+        "de441-planetary-0001-9999-v4-part-01.bin.gz": {
+          "bytes": 45057613,
+          "sha256": "cebf1a69d45dcf0fe10c031b6951179bcbbf58428dd394e80a7bf4eef05ee7c9"
+        },
+        "de441-planetary-0001-9999-v4-part-02.bin.gz": {
+          "bytes": 45057126,
+          "sha256": "b6eb897432cb3030e5bccb39eb4e0698c254263974f68a65c3bf838a020f9bb7"
+        },
+        "de441-planetary-0001-9999-v4-part-03.bin.gz": {
+          "bytes": 45061475,
+          "sha256": "0613a72cd8b75b7c035db4e6cf2d0bf7bef87fd657a7180f65ef1ad5870d245e"
+        },
+        "de441-planetary-0001-9999-v4-part-04.bin.gz": {
+          "bytes": 45055684,
+          "sha256": "46412cc981ceb2616b529f2caa3b892bb1b867033ef01f5e1c77e1d369a16236"
+        },
+        "de441-planetary-0001-9999-v4-part-05.bin.gz": {
+          "bytes": 45052670,
+          "sha256": "a950bd267ed4cffc0a2a411e2331cadf43e8f6ed3537640092045fa6414a667b"
+        },
+        "de441-planetary-0001-9999-v4-part-06.bin.gz": {
+          "bytes": 45039742,
+          "sha256": "9bdf24c2eb6b3ec5d635c5080afee5f3dad89cd68bce47446a3486e9ad236342"
+        },
+        "de441-planetary-0001-9999-v4-part-07.bin.gz": {
+          "bytes": 45048895,
+          "sha256": "046f5c488020f1d0cf176b2393cb047fe22c10ecfa3140043f7f397e8bbeeff3"
+        },
+        "de441-planetary-0001-9999-v4-part-08.bin.gz": {
+          "bytes": 45039356,
+          "sha256": "1371c9c08e58b32374263401a1cd6749f556f5e4313cae9e4f40dee40fbef9a5"
+        },
+        "de441-planetary-0001-9999-v4-part-09.bin.gz": {
+          "bytes": 45044722,
+          "sha256": "54fc8f232e5e92071b97ed67417d99fe356d3924d96df5a4dc9c0b78b0515040"
+        },
+        "de441-planetary-0001-9999-v4-part-10.bin.gz": {
+          "bytes": 45034821,
+          "sha256": "b1215b4f5d034de884816f92c4658bf86f112ff9ffd948301b1ff0368b8c80f2"
+        },
+        "de441-planetary-0001-9999-v4-part-11.bin.gz": {
+          "bytes": 45043539,
+          "sha256": "160492dca109523e605bfec9e959ac3809d4269d826ac0af93a67388c5c2fdf0"
+        },
+        "de441-planetary-0001-9999-v4-part-12.bin.gz": {
+          "bytes": 45035879,
+          "sha256": "313fd7c18cec85a13c9f924a588795a926d180297b207537d1aaabf4fba3790f"
+        },
+        "de441-planetary-0001-9999-v4-part-13.bin.gz": {
+          "bytes": 42004798,
+          "sha256": "0bbb8eba8690e0efaaa89038e57e62da53735519ba958a41afa2aae585f483b9"
+        }
+      }
+    },
+    "solar_spk": {
+      "subdir": "spk",
+      "description": "Original NASA/JPL DE440 SPK kernel for optional jpl-extra solar backend",
+      "files": {
+        "solar-de440.bsp": {
+          "bytes": 119799808,
+          "sha256": "a4ce9bf9b3282becc9f4b2ac3cebe03a2ae7599981aabd7265fd8482fff7c4b5"
+        }
+      }
+    }
+  }
+}

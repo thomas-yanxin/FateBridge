@@ -73,7 +73,7 @@ curl http://localhost:8011/health
 | `validation_error` | `filter_required_for_full_detail`、`unknown_projection_path`、`non_object_projection_path`、`extra_forbidden` 等 | HTTP 422 / 400 | 缺必填字段、越界、重复钟时缺 `birth_utc_offset`、无效 `include`/`fields` 路径或视图名、或调用 `discover_tools` / `/api/tools` / `fatebridge discover` 传 `detail=full` 时未提供过滤条件（`filter_required_for_full_detail`） |
 | `dependency_missing` | — | HTTP 503 | 缺少 `swisseph` 等运行时依赖（如西占推运、事件与生命周期工具或显式非整宫宫制），不回退近似轨道 |
 | `ephemeris_calculation_failed` | — | HTTP 503 | 原生星历计算异常；核对运行时环境、`SE_EPHE_PATH` 与输入有效范围 |
-| `ephemeris_source_inconsistent` | `de441_archive_missing`、`solar_*`、`jpl_*` 等 | HTTP 503 | 太阳交节模型与 `FATEBRIDGE_JPL_FILE` 冲突、文件校验不一致、或显式设置 `FATEBRIDGE_DE441_DIR` 但缺少 DE441 连续行星系数分片（`de441_archive_missing`，补齐分片或取消 `FATEBRIDGE_DE441_DIR` 改用内置降级后重启，`retryable=false`） |
+| `ephemeris_source_inconsistent` | `de441_archive_missing`、`solar_de440_missing`、`ephemeris_download_failed`、`solar_*`、`jpl_*` 等 | HTTP 503 | 太阳交节模型与 `FATEBRIDGE_JPL_FILE` 冲突、文件校验不一致、按需下载失败，或显式要求 DE440/DE441 档案但缺少本地文件（运行 `fatebridge fetch-data de440_solar` / `de441`、设置 `FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS=1` 或取消显式目录配置改用内置降级后重启） |
 | `numerology_source_inconsistent` | `invalid_*`、`runtime_*` | HTTP 503 | 河洛/参评来源校验矛盾，不能靠改用户输入绕过，需保留输入与版本反馈维护者（`retryable=false`） |
 | `timeout` / `internal_error` | — | HTTP 504 / 500 | 服务端超时或未预期内部异常（`retryable=true`，可原参数有限重试并附诊断上下文） |
 | `usage_error` | — | CLI exit 2 | CLI 未知 flag、参数语法或 `--request-file` 读取错误（MCP 客户端注意 `raise_on_error=False` 读取结构化 `issues`） |

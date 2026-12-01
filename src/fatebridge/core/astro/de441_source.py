@@ -25,6 +25,7 @@ from fatebridge.core.astro.chebyshev import chebyshev_kinematics
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.de441_storage import BASENAME, MODEL_ID
 from fatebridge.core.astro.tdb import geocentric_tdb_state
+from fatebridge.core.ephemeris_download import ensure_dataset
 from fatebridge.core.ephemeris_installation import default_de441_dir
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.runtime import get_de441_dir
@@ -94,35 +95,64 @@ def de441_dir_explicitly_configured() -> bool:
     return get_de441_dir() is not None
 
 
-def resolved_archive_dir() -> Path | None:
+def resolved_archive_dir(*, allow_auto_download: bool = False) -> Path | None:
     """Return explicit FATEBRIDGE_DE441_DIR, else complete default dir, else None."""
     if (explicit := get_de441_dir()) is not None:
-        return Path(explicit).expanduser()
+        explicit_dir = Path(explicit).expanduser()
+        if allow_auto_download:
+            try:
+                if not explicit_dir.is_dir() or not all(
+                    (explicit_dir / chunk["file"]).is_file()
+                    for chunk in _parameters()["chunks"]
+                ):
+                    downloaded = ensure_dataset(
+                        "de441", dest=explicit_dir, explicit_mode=True
+                    )
+                    if downloaded is not None:
+                        return downloaded
+            except EphemerisSourceError as error:
+                if error.reason == "ephemeris_download_failed":
+                    raise
+            except (OSError, ValueError):
+                pass
+        return explicit_dir
     try:
         candidate = default_de441_dir()
         if candidate.is_dir() and all(
             (candidate / chunk["file"]).is_file() for chunk in _parameters()["chunks"]
         ):
             return candidate
-    except (EphemerisSourceError, OSError, ValueError):
+        if allow_auto_download:
+            downloaded = ensure_dataset("de441", explicit_mode=False)
+            if downloaded is not None:
+                return downloaded
+    except EphemerisSourceError as error:
+        if error.reason == "ephemeris_download_failed":
+            raise
+        return None
+    except (OSError, ValueError):
         return None
     return None
 
 
 def coefficient_files_available() -> bool:
-    """Check whether every coefficient chunk is present before loading any."""
+    """Check whether every coefficient chunk is present before loading any (read-only)."""
     archive_dir = resolved_archive_dir()
-    base = (
-        archive_dir
-        if archive_dir is not None
-        else files("fatebridge").joinpath("data/astronomy")
-    )
+    if archive_dir is None:
+        return False
     try:
         return all(
-            base.joinpath(chunk["file"]).is_file() for chunk in _parameters()["chunks"]
+            archive_dir.joinpath(chunk["file"]).is_file()
+            for chunk in _parameters()["chunks"]
         )
     except (EphemerisSourceError, OSError):
         return False
+
+
+def de441_available_for_computation() -> bool:
+    """Return True when DE441 chunks exist locally or were downloaded on demand."""
+    resolved_archive_dir(allow_auto_download=True)
+    return coefficient_files_available()
 
 
 def source_details() -> dict[str, object]:
@@ -141,16 +171,11 @@ def source_details() -> dict[str, object]:
 
 
 @lru_cache(maxsize=2)
-def _coefficients(index: int, archive_dir: str | None) -> array[float]:
+def _coefficients(index: int, archive_dir: str) -> array[float]:
     parameters = _parameters()
     chunk = parameters["chunks"][index]
     try:
-        base = (
-            Path(archive_dir)
-            if archive_dir
-            else files("fatebridge").joinpath("data/astronomy")
-        )
-        packed = base.joinpath(chunk["file"]).read_bytes()
+        packed = Path(archive_dir).joinpath(chunk["file"]).read_bytes()
         data = unpack_records(
             packed,
             [RecordBlock(chunk["record_count"], parameters["record_size_words"] * 8)],
@@ -183,8 +208,10 @@ def barycentric_state(
         p["record_count"] - 1,
     )
     chunk, local = divmod(index, p["records_per_chunk"])
-    archive_dir = resolved_archive_dir()
-    words = _coefficients(chunk, str(archive_dir) if archive_dir is not None else None)
+    archive_dir = resolved_archive_dir(allow_auto_download=True)
+    if archive_dir is None:
+        raise EphemerisSourceError("de441_archive_missing")
+    words = _coefficients(chunk, str(archive_dir))
     elapsed = epoch - Fraction(start + index * span)
     states = []
     names = (

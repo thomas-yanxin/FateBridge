@@ -125,6 +125,11 @@ def historical_solar_resolution(
     jpl_file = configured_jpl_file()
     if mode == "auto" and jpl_file is not None:
         return None
+    if mode == "auto" and not (
+        de440_solar.atlas_available(allow_auto_download=True)
+        or de440_solar.de440_solar_dir_explicitly_configured()
+    ):
+        return None
     source_key = de440_solar.cache_key(HISTORICAL_SOLAR_MODEL)
     index = almanac.SOLAR_TERM_NAMES.index(term_name)
     month = index // 2 + 1

@@ -117,7 +117,7 @@ def test_minimum_one_is_only_display_and_does_not_delay_an_exact_zero_start(
 def test_dayun_resolution_retains_source_point_without_a_json_roundtrip(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "de440")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "analytic")
     term = next(t for t in get_solar_terms_for_year(2024, "UTC") if t.name == "立秋")
     expected = term.point.day
     birth = datetime(2024, 8, 6, 18, 9, 16, 454006, tzinfo=timezone.utc)

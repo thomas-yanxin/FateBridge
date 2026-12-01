@@ -83,6 +83,7 @@ path = "src/fatebridge/__init__.py"
 [tool.hatch.build.targets.wheel]
 packages = ["src/fatebridge"]
 exclude = [
+    "src/fatebridge/data/astronomy/de440-solar-record-atlas-v1.bin.gz",
     "src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz",
     "src/fatebridge/data/places/world.json",
     "src/fatebridge/data/places/china.json",
@@ -99,7 +100,10 @@ include = [
     "pyproject.toml",
     "src/fatebridge",
 ]
-exclude = ["src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz"]
+exclude = [
+    "src/fatebridge/data/astronomy/de440-solar-record-atlas-v1.bin.gz",
+    "src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -152,11 +156,13 @@ module = [
     "fatebridge.cli_arguments",
     "fatebridge.cli_inputs",
     "fatebridge.diagnostics",
+    "fatebridge.fetch_data",
     "fatebridge.fetch_ephe",
     "fatebridge.transports",
     "fatebridge.transports.*",
     "fatebridge.core.response_models",
     "fatebridge.core.compressed_ephemeris",
+    "fatebridge.core.ephemeris_download",
     "fatebridge.core.astro.ephemeris_integrity",
     "fatebridge.services.tool_catalog",
     "fatebridge.services.catalog",

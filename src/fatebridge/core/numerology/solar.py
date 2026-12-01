@@ -58,6 +58,12 @@ def _fallback_lichun_term(
     elif mode == "analytic":
         root = analytic_solar.longitude_crossing_tt(315.0, low, high)
         provider = "fatebridge_analytic"
+    elif mode == "auto" and not (
+        de440_solar.atlas_available(allow_auto_download=True)
+        or de440_solar.de440_solar_dir_explicitly_configured()
+    ):
+        root = analytic_solar.longitude_crossing_tt(315.0, low, high)
+        provider = "fatebridge_analytic"
     else:
         root = de440_solar.longitude_crossing_tt(315.0, low, high, profile_id=profile)
         provider = "jpl_de440"

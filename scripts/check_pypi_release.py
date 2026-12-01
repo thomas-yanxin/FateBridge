@@ -49,6 +49,17 @@ def main() -> int:
     """Check whether the current package version is already published on PyPI."""
     version = package_version(Path("src/fatebridge/__init__.py"))
     tag = os.environ.get("RELEASE_TAG", "")
+    if tag and not tag.startswith("v"):
+        message = f"release tag {tag!r}: non-package release; skip build and publish"
+        print(message)
+        if output := os.environ.get("GITHUB_OUTPUT"):
+            with Path(output).open("a", encoding="utf-8") as stream:
+                stream.write("should_publish=false\n")
+                stream.write(f"version={version}\n")
+        if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with Path(summary).open("a", encoding="utf-8") as stream:
+                stream.write(message + "\n")
+        return 0
     if tag and tag != f"v{version}":
         raise ValueError(f"Release tag {tag!r} does not match v{version}")
     should_publish = not already_published(version)

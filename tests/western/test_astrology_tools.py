@@ -19,7 +19,7 @@ from fatebridge.services.astrology import (
 )
 from fatebridge.services.guolao import calculate_guolao_chart
 from fatebridge.services.jyotish import calculate_vedic_chart
-from fatebridge.utils.place_catalog import get_place_catalog
+from fatebridge.utils.place_catalog import get_place_index
 from tests.fixtures.surface_payloads import astro_payload
 
 
@@ -84,7 +84,8 @@ def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
     # Integration with the published representative point, not an assertion
     # that every birth in Beijing occurred at one surveyed location. AreaCity's
     # GCJ-02 source point must not silently travel to the engine as WGS84.
-    beijing = next(r for r in get_place_catalog().entries if r["id"] == "CN:110000")
+    beijing = get_place_index().get_place("CN:110000")
+    assert beijing is not None
     assert beijing["source"] == "areacity"
     assert beijing["coordinate_system"] == "WGS84_approx"
     assert beijing["source_coordinates"] == [116.407387, 39.904179]

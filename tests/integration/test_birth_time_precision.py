@@ -15,7 +15,7 @@ from fatebridge.services.timing import (
     calculate_liuyue_analysis,
 )
 from fatebridge.utils.birth_input import create_person_info
-from fatebridge.utils.place_catalog import get_place_catalog
+from fatebridge.utils.place_catalog import get_place_index
 from fatebridge.utils.places import resolve_birth_place_context
 from fatebridge.utils.timezones import parse_timezone_name
 
@@ -838,7 +838,7 @@ def test_every_catalogued_place_has_latitude() -> None:
 
     missing = [
         entry["canonical_name"]
-        for entry in get_place_catalog().entries
+        for entry in get_place_index().iter_all_places()
         if entry.get("latitude") is None
     ]
     assert missing == [], f"places missing latitude: {missing}"

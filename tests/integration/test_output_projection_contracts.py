@@ -20,6 +20,8 @@ import fatebridge.mcp_server as mcp
 from fatebridge.application.projection import project_fields
 from fatebridge.application.tool_spec import ServiceResult
 from fatebridge.cli import run
+from fatebridge.core import de440_solar
+from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.core.fengshui.models import Coverage
 from fatebridge.core.schema_cache import model_schema
 from fatebridge.services.tool_catalog import all_catalog
@@ -288,11 +290,20 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
         )
         cli = json.loads(capsys.readouterr().out)
         assert http.status_code == 200 and not protocol.is_error and code == 0
+        has_precise_solar = de440_solar.atlas_available() or has_swiss_data_files()
         for result in (http.json(), protocol.structured_content, cli):
             assert {k: v for k, v in result.items() if k != "run_metadata"} == expected
             spec.output_model.model_validate(result)
             Draft202012Validator(native_schema).validate(result)
-            assert "run_metadata" not in result
+            if has_precise_solar:
+                assert "run_metadata" not in result
+            elif "run_metadata" in result:
+                assert result["run_metadata"]["engine_is_approximate"] is True
+                assert set(result["run_metadata"]) <= {
+                    "engine_is_approximate",
+                    "ephemeris_model",
+                    "warnings",
+                }
 
 
 @pytest.mark.parametrize(

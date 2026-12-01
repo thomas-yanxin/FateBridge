@@ -28,6 +28,7 @@ from fatebridge.core.astro.de441_source import (
 )
 from fatebridge.core.astro.de441_source import (
     coefficient_files_available,
+    de441_available_for_computation,
     de441_dir_explicitly_configured,
 )
 from fatebridge.core.astro.mean_node import MODEL_ID as MEAN_NODE_MODEL
@@ -83,7 +84,7 @@ _ASTRONOMY_BODIES: dict[str, astronomy.Body] = {
 
 
 def _use_de441_source() -> bool:
-    return coefficient_files_available() or de441_dir_explicitly_configured()
+    return de441_available_for_computation() or de441_dir_explicitly_configured()
 
 
 def _active_backend() -> str:

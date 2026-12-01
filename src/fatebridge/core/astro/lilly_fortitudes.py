@@ -238,7 +238,7 @@ def evaluate_fortitudes(
             [112, 115],
         )
         assignment = state.get("house_assignment")
-        geometric_house = state.get("geometric_house", state.get("house"))
+        geometric_house = state.get("geometric_house")
         house = (
             assignment.get("assigned_house")
             if assignment is not None

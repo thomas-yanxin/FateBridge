@@ -35,8 +35,6 @@ repos:
         name: Check file sizes (10 MiB limit)
         entry: uv run --extra dev check-added-large-files --maxkb=10240 --enforce-all --
         language: system
-        # Existing bundled ephemerides exceed the limit by design.
-        exclude: ^src/fatebridge/data/astronomy/de440-solar-record-atlas-v1\.bin\.gz$
       - id: trailing-whitespace
         name: Trim trailing whitespace in source and configuration
         entry: uv run --extra dev trailing-whitespace-fixer --

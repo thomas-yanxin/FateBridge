@@ -11,7 +11,7 @@ import pytest
 from pydantic import ValidationError
 from pytest import MonkeyPatch
 
-from fatebridge.core import almanac
+from fatebridge.core import almanac, de440_solar
 from fatebridge.core.contracts.canping import (
     CanpingInterval,
     CanpingSeries,
@@ -37,7 +37,19 @@ INPUT = dict(
 )
 
 
-@pytest.mark.parametrize("mode", ["de440", "analytic", "auto"])
+_DE440_PARAM = pytest.param(
+    "de440",
+    marks=[
+        pytest.mark.local_data,
+        pytest.mark.skipif(
+            not de440_solar.atlas_available(),
+            reason="requires optional DE440 solar atlas",
+        ),
+    ],
+)
+
+
+@pytest.mark.parametrize("mode", [_DE440_PARAM, "analytic", "auto"])
 @pytest.mark.parametrize("method", [APPENDIX, CONTINUOUS])
 def test_complete_120_years_and_query_use_same_selected_model(
     monkeypatch: MonkeyPatch, mode: str, method: str
@@ -62,7 +74,7 @@ def test_complete_120_years_and_query_use_same_selected_model(
     assert CanpingTiming.model_validate(timing).model_dump(exclude_unset=True) == timing
 
 
-@pytest.mark.parametrize("mode", ["de440", "analytic"])
+@pytest.mark.parametrize("mode", [_DE440_PARAM, "analytic"])
 @pytest.mark.parametrize(
     "year,zone,origin", [(1800, "+14:00", 1799), (2200, "-12:00", 2199)]
 )
@@ -87,7 +99,7 @@ def test_january_endpoints_use_local_civil_origin_without_clipping(
 def test_future_lichun_uses_retained_point_and_outside_horizon_is_rejected(
     monkeypatch: MonkeyPatch,
 ) -> None:
-    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "de440")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "auto")
     pivot = resolve_projection_boundary(
         2319, "UTC", origin_civil_year=2200, origin_bazi_year=2200, horizon=120
     )

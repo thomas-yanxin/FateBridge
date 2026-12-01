@@ -1,9 +1,10 @@
-"""Explicit Sun selection, with a bundled DE441 fallback."""
+"""Explicit Sun selection, with an optional DE441 archive fallback."""
 
 from __future__ import annotations
 
 from typing import Any
 
+from fatebridge.core import de440_solar
 from fatebridge.core.aa1996_solar import MODEL_ID as AA1996_MODEL_ID
 from fatebridge.core.aa1996_solar import cache_key as aa1996_cache_key
 from fatebridge.core.analytic_solar import MODEL_ID
@@ -42,12 +43,17 @@ def de440_selected(year: int) -> bool:
     mode = solar_model_policy()
     inside = DE440_SOFTWARE_YEARS[0] <= year <= DE440_SOFTWARE_YEARS[1]
     if mode == "de440" and not inside:
-        raise ValueError(
-            "Explicit packaged DE440 solar mode currently covers1700..2300"
+        raise ValueError("Explicit DE440 solar mode currently covers1700..2300")
+    if not inside:
+        return False
+    if mode == "de440":
+        return True
+    if mode == "auto" and configured_jpl_file() is None:
+        return (
+            de440_solar.atlas_available(allow_auto_download=True)
+            or de440_solar.de440_solar_dir_explicitly_configured()
         )
-    return inside and (
-        mode == "de440" or (mode == "auto" and configured_jpl_file() is None)
-    )
+    return False
 
 
 def de440_profile_for_year(year: int | None = None) -> str:
@@ -59,7 +65,7 @@ def de440_profile_for_year(year: int | None = None) -> str:
         return DE440_MODEL_ID
     if DE440_SOFTWARE_YEARS[0] <= year <= DE440_SOFTWARE_YEARS[1]:
         return EXTENDED_MODEL_ID
-    raise ValueError("Packaged DE440 year-grid selection covers1700..2300")
+    raise ValueError("DE440 year-grid selection covers1700..2300")
 
 
 def solar_context_input_years(year: int) -> tuple[int, int]:
@@ -85,9 +91,9 @@ def solar_context_input_years(year: int) -> tuple[int, int]:
 
 
 def _de441_fallback_cache_token() -> tuple[Any, ...]:
-    resolved = de441_source.resolved_archive_dir()
-    if de441_source.coefficient_files_available():
-        return (*CACHE_IDENTITY, str(resolved) if resolved is not None else "bundled")
+    resolved = de441_source.resolved_archive_dir(allow_auto_download=True)
+    if resolved is not None and de441_source.coefficient_files_available():
+        return (*CACHE_IDENTITY, str(resolved))
     if de441_source.de441_dir_explicitly_configured():
         return (*CACHE_IDENTITY, "explicit_missing", str(resolved))
     return ("moshier_or_analytic", MODEL_ID)
@@ -146,7 +152,7 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
         return mode, AA1996_MODEL_ID, aa1996_cache_key()
     if mode == "spk":
         return mode, SPK_MODEL_ID, spk_cache_key()
-    if mode in {"auto", "de440"}:
+    if mode == "de440":
         selected = de440_profile_for_year(year)
         return (
             mode,
@@ -157,6 +163,22 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
                 else de440_cache_key(selected)
             ),
         )
+    if mode == "auto":
+        if (
+            de440_solar.atlas_available(allow_auto_download=True)
+            or de440_solar.de440_solar_dir_explicitly_configured()
+        ):
+            selected = de440_profile_for_year(year)
+            return (
+                mode,
+                selected,
+                (
+                    de440_cache_key()
+                    if year is None or selected == de440_profile_for_year()
+                    else de440_cache_key(selected)
+                ),
+            )
+        return mode, "native_de440_unavailable", *_de441_fallback_cache_token()
     return mode, MODEL_ID
 
 

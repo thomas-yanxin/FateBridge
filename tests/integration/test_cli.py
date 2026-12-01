@@ -11,6 +11,8 @@ import pytest
 from fatebridge.application.execution import result_is_error
 from fatebridge.cli import run
 from fatebridge.cli_arguments import _BooleanFlagAction
+from fatebridge.core import de440_solar
+from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.services.tool_catalog import all_catalog
 
 
@@ -976,11 +978,14 @@ def test_cli_batch_out_manifest_self_contained(
     assert receipt["status"] == "ok"
     assert receipt["output_file"] == str(out_file.resolve())
     assert receipt["output_bytes"] == len(written_bytes)
+    expected_warnings = (
+        0 if (de440_solar.atlas_available() or has_swiss_data_files()) else 2
+    )
     assert receipt["summary"] == {
         "total": 2,
         "ok": 2,
         "failed": 0,
-        "warnings_count": 0,
+        "warnings_count": expected_warnings,
         "truncated_count": 0,
     }
     assert len(receipt["calls"]) == 2

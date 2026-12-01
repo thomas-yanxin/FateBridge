@@ -20,6 +20,8 @@ def test_comprehensive_default_source_matches_its_actual_mcp_and_cli_surfaces(
 ) -> None:
     monkeypatch.delenv("FATEBRIDGE_SOLAR_TERM_MODEL", raising=False)
     monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_DE440_SOLAR_DIR", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", raising=False)
     monkeypatch.setenv("SE_EPHE_PATH", str(tmp_path))
     almanac.get_solar_terms_for_year.cache_clear()
     spec = SPECS["bazi_overview"]
@@ -37,14 +39,25 @@ def test_comprehensive_default_source_matches_its_actual_mcp_and_cli_surfaces(
     code, cli = call_cli(spec, payload, tmp_path, capsys, flags=flags)
     assert not mcp.is_error and code == 0
     assert business(mcp.structured_content) == business(cli)
+    expected_provider, expected_model, expected_approx = (
+        ("jpl_de440", de440_solar.MODEL_ID, False)
+        if de440_solar.atlas_available()
+        else ("swisseph", "moshier", True)
+    )
     for result in [mcp.structured_content, cli]:
         term = result["calendar_context"]["current_solar_term"]
-        assert term["resolution_provider"] == "jpl_de440"
-        assert term["ephemeris_model"] == de440_solar.MODEL_ID
+        assert term["resolution_provider"] == expected_provider
+        assert term["ephemeris_model"] == expected_model
         if project:
-            assert "run_metadata" not in result
+            if not expected_approx:
+                assert "run_metadata" not in result
+            else:
+                assert result["run_metadata"]["engine_is_approximate"] is True
         else:
-            assert not result["run_metadata"].get("engine_is_approximate", False)
+            assert (
+                bool(result["run_metadata"].get("engine_is_approximate", False))
+                is expected_approx
+            )
 
 
 def test_comprehensive_default_data_failure_cannot_return_a_complete_report(
@@ -55,7 +68,7 @@ def test_comprehensive_default_data_failure_cannot_return_a_complete_report(
     def unavailable():
         raise EphemerisSourceError("solar_de440_invalid")
 
-    monkeypatch.delenv("FATEBRIDGE_SOLAR_TERM_MODEL", raising=False)
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "de440")
     monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
     monkeypatch.setenv("SE_EPHE_PATH", str(tmp_path))
     almanac.get_solar_terms_for_year.cache_clear()

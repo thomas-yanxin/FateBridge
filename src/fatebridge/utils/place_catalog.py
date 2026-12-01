@@ -194,12 +194,6 @@ def build_place_catalog_from_directory(
     )
 
 
-@lru_cache(maxsize=1)
-def get_place_catalog() -> PlaceCatalogData:
-    """Parse and index packaged place data once on first full-catalog demand."""
-    return build_place_catalog_from_directory(CATALOG_DIRECTORY)
-
-
 _SQLITE_BATCH_CHUNK = 500
 
 
@@ -375,6 +369,16 @@ class SqlitePlaceIndex:
             f"WHERE {' AND '.join(clauses)} ORDER BY p.id ASC"
         )
         rows = self._conn.execute(sql, params).fetchall()
+        return self._rows_to_entries(rows)
+
+    def iter_all_places(self) -> list[PlaceEntry]:
+        """Return every place record in the SQLite index sorted by id."""
+        rows = self._conn.execute(
+            "SELECT id, payload_json FROM places ORDER BY id ASC"
+        ).fetchall()
+        return self._rows_to_entries(rows)
+
+    def _rows_to_entries(self, rows: Sequence[tuple[str, str]]) -> list[PlaceEntry]:
         results: list[PlaceEntry] = []
         for pid, payload_json in rows:
             cached = self._place_cache.get(pid)

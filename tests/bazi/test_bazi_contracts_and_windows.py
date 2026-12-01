@@ -190,7 +190,13 @@ def test_bazi_timing_omit_and_include_projections() -> None:
     assert "interaction_analysis" not in default_out
     assert "combined_effects" in full_out
     assert "interaction_analysis" in full_out
-    assert set(projected) == {"liunian", "combined_effects"}
+    assert {k for k in projected if k != "run_metadata"} == {
+        "liunian",
+        "combined_effects",
+    }
+    if "run_metadata" in projected:
+        assert projected["run_metadata"]["engine_is_approximate"] is True
+        assert projected["run_metadata"]["ephemeris_model"] == "moshier"
     assert "combined_effects" in inc_effects
     assert "interaction_analysis" not in inc_effects
 
@@ -460,7 +466,14 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
     assert batch_out["status"] == "ok", batch_out
     by_id = {row["id"]: row for row in batch_out["results"]}
     assert by_id["timing_core"]["ok"] is True
-    assert set(by_id["timing_core"]["result"]) == {"analysis_context", "four_pillars"}
+    timing_res = by_id["timing_core"]["result"]
+    assert {k for k in timing_res if k != "run_metadata"} == {
+        "analysis_context",
+        "four_pillars",
+    }
+    if "run_metadata" in timing_res:
+        assert timing_res["run_metadata"]["engine_is_approximate"] is True
+        assert timing_res["run_metadata"]["ephemeris_model"] == "moshier"
     assert by_id["compat"]["ok"] is True
     assert by_id["compat"]["result"]["relationship_type"] == "marriage"
     assert by_id["lunar_dst"]["ok"] is True

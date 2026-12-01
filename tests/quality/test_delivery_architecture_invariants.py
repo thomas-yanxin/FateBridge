@@ -13,6 +13,8 @@ import fatebridge
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
+from fatebridge.core import de440_solar
+from fatebridge.core.ephemeris_runtime import has_swiss_data_files
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.services.tool_catalog import all_catalog, all_plugins
 
@@ -236,20 +238,28 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
     meta = res["run_metadata"]
     assert "replay" not in meta
     assert "effective_time" not in meta
-    for hidden in (
+    always_hidden = (
         "run_id",
         "generated_at",
         "duration_ms",
         "tool_name",
         "engine",
         "as_of",
-        "warnings",
         "clock_timezones",
         "replay_overrides",
-        "engine_is_approximate",
-    ):
+    )
+    for hidden in always_hidden:
         assert hidden not in meta, hidden
+    if de440_solar.atlas_available() or has_swiss_data_files():
+        for hidden in ("warnings", "engine_is_approximate"):
+            assert hidden not in meta, hidden
     assert AUDIT_VIEW_NAME in meta["omitted_views"]
+
+    ziwei_meta = fatebridge.run("ziwei_birth_chart", dict(_BIRTH_SAMPLE))[
+        "run_metadata"
+    ]
+    for hidden in (*always_hidden, "warnings", "engine_is_approximate"):
+        assert hidden not in ziwei_meta, hidden
 
     audited = fatebridge.run("bazi_overview", dict(_BIRTH_SAMPLE), include=["audit"])
     audit_meta = audited["run_metadata"]

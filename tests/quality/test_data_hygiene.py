@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-from fnmatch import fnmatch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -39,8 +38,6 @@ def test_every_packaged_data_file_is_referenced_by_source() -> None:
             continue
         rel = path.relative_to(DATA_DIR).as_posix()
         if path.name == "__init__.py" or rel in LICENSE_FILES:
-            continue
-        if fnmatch(rel, "astronomy/de441-planetary-*-part-*.bin.gz"):
             continue
         stem = _data_stem(path.name)
         if (

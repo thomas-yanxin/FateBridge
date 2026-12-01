@@ -33,12 +33,15 @@ cp -n .env.example .env
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `FATEBRIDGE_HOME` | `~/.fatebridge` | 外部星历数据统一根目录（支持 `~`，展开后须为绝对路径）；旗下自动发现 `ephe/`、`jpl-de441/`、`de441/`、`vsop2013/`、`aa1996/` 子目录 |
+| `FATEBRIDGE_HOME` | `~/.fatebridge` | 外部星历数据统一根目录（支持 `~`，展开后须为绝对路径）；旗下自动发现 `ephe/`、`jpl-de441/`、`de440-solar/`、`de441/`、`spk/`、`vsop2013/`、`aa1996/` 子目录 |
+| `FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS` | 未设置（关闭） | 是否允许在本地缺失高精度星历时按需自动从 GitHub Releases（`ephemeris-data-v1`）或上游下载；设为 `1`/`true` 自动按需拉取 `de440_solar` 与默认 `.se1`（显式启用 `spk` / `FATEBRIDGE_DE441_DIR` 时也会拉取对应数据），设为 `all` 或逗号分隔数据集名（`de440_solar,de441,solar_spk,se1`）可精确控制；CLI 亦可通过 `--auto-download-ephemeris` 临时开启 |
+| `FATEBRIDGE_EPHEMERIS_BASE_URL` | 官方 GitHub Release 地址 | 可选覆盖 GitHub Releases（`ephemeris-data-v1`）星历资产下载镜像基址，下载文件仍严格校验 SHA-256 与字节数 |
 | `SE_EPHE_PATH` | 未设置 | 自定义 Swiss `.se1` 或 JPL 内核搜索目录；优先级高于 `FATEBRIDGE_HOME` 与代码内置路径，整串须小于 242 编码字节 |
 | `FATEBRIDGE_JPL_FILE` | 未设置 | 显式启用的严格 DE441 内核短文件名（如 `linux_m13000p17000.441`），优先从 `SE_EPHE_PATH` 查找，未设时自动查找 `$FATEBRIDGE_HOME/jpl-de441/`（默认 `~/.fatebridge/jpl-de441/`） |
-| `FATEBRIDGE_DE441_DIR` | 未设置 | 可选 DE441 连续行星系数分片目录的绝对路径；未设置时先自动发现 `$FATEBRIDGE_HOME/de441/`（默认 `~/.fatebridge/de441/`），缺失分片时自动使用内置 Moshier／`analytic_solar`／`astronomy-engine` 零体积降级；显式设置但缺少分片时报错 `ephemeris_source_inconsistent`（`issues[].code="de441_archive_missing"`，详见[星历说明](ephemeris.md)） |
-| `FATEBRIDGE_SOLAR_TERM_MODEL` | `auto` | 太阳交节模型；`auto` 在 1700–2300 年默认使用随包 DE440（`FATEBRIDGE_JPL_FILE` 优先），可选 `native`、`swiss`、`analytic`、`spk`、`de440`、`aa1996`、`vsop2013` |
-| `FATEBRIDGE_SOLAR_SPK_FILE` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=spk` 时读取的外部 SPK 文件路径（需安装 `jpl` 可选依赖） |
+| `FATEBRIDGE_DE440_SOLAR_DIR` | 未设置 | 可选 DE440 太阳交节系数图集目录的绝对路径；未设置时自动查找 `$FATEBRIDGE_HOME/de440-solar/`（默认 `~/.fatebridge/de440-solar/`），缺失时 `auto` 自动回退内置 Moshier／`analytic_solar`，显式设 `FATEBRIDGE_SOLAR_TERM_MODEL=de440` 或配置该目录但缺少文件时报错 `solar_de440_missing`（开启自动下载时按需拉取） |
+| `FATEBRIDGE_DE441_DIR` | 未设置 | 可选 DE441 连续行星系数分片目录的绝对路径；未设置时先自动发现 `$FATEBRIDGE_HOME/de441/`（默认 `~/.fatebridge/de441/`），缺失分片时自动使用内置 Moshier／`analytic_solar`／`astronomy-engine` 零体积降级；显式设置但缺少分片时报错 `ephemeris_source_inconsistent`（`issues[].code="de441_archive_missing"`，开启自动下载时可按需拉取，详见[星历说明](ephemeris.md)） |
+| `FATEBRIDGE_SOLAR_TERM_MODEL` | `auto` | 太阳交节模型；`auto` 在 1700–2300 年优先使用本地已安装的 DE440 太阳系数（`FATEBRIDGE_JPL_FILE` 优先），本地未下载时自动降级至内置 Moshier／`analytic_solar`，可选 `native`、`swiss`、`analytic`、`spk`、`de440`、`aa1996`、`vsop2013` |
+| `FATEBRIDGE_SOLAR_SPK_FILE` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=spk` 时读取的外部 SPK 文件路径（需安装 `jpl` 可选依赖）；未设置时自动查找 `$FATEBRIDGE_HOME/spk/solar-de440.bsp` |
 | `FATEBRIDGE_VSOP2013_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=vsop2013` 时读取的本地构建 `manifest.json` 路径（1700–2300 年）；未设置时自动查找 `$FATEBRIDGE_HOME/vsop2013/manifest.json`（默认 `~/.fatebridge/vsop2013/manifest.json`） |
 | `FATEBRIDGE_AA1996_MANIFEST` | 未设置 | 仅 `FATEBRIDGE_SOLAR_TERM_MODEL=aa1996` 时读取的本地构建 `manifest.json` 路径；未设置时自动查找 `$FATEBRIDGE_HOME/aa1996/manifest.json`（默认 `~/.fatebridge/aa1996/manifest.json`） |
 

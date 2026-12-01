@@ -237,7 +237,7 @@ def evaluate_radicality(
         None if assignment is None else assignment.get("assigned_house")
     )
     saturn_house_facts = {
-        "geometric_house": saturn.get("geometric_house", saturn.get("house")),
+        "geometric_house": saturn.get("geometric_house"),
         "cusp_virtue_house": selected_saturn_house,
         "selected_policy": "p33 cusp virtue; geometric occupancy separately retained, full historical variant not accepted",
         "saturn_retrograde": saturn.get("retrograde"),

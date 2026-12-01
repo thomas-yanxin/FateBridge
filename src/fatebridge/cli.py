@@ -7,12 +7,15 @@ import json
 import shlex
 import sys
 from collections.abc import Mapping
+from contextlib import nullcontext
 from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
 from fatebridge.cli_arguments import build_parser, emit_error
 from fatebridge.cli_inputs import preload_request
+from fatebridge.core.ephemeris_download import auto_download_ephemeris
+from fatebridge.fetch_data import run_fetch_data
 from fatebridge.services.tool_catalog import (
     all_catalog,
     get_spec,
@@ -92,6 +95,9 @@ def _print_tools(
             "  discover [tool ...]            查看工具契约与示例（支持多工具、--detail brief 与 batch）"
         )
         lines.append("  doctor                         检查安装、依赖与 MCP 连通性")
+        lines.append(
+            "  fetch-data [dataset ...]       从 GitHub Releases 下载并校验高精度离线星历"
+        )
     print("\n".join(lines))
 
 
@@ -477,7 +483,7 @@ def _build_batch_out_receipt(
 
 
 _BUILTIN_CLI_COMMANDS = frozenset(
-    {"__root__", "list", "discover", "doctor", "batch", "read"}
+    {"__root__", "list", "discover", "doctor", "batch", "read", "fetch-data"}
 )
 
 
@@ -492,7 +498,7 @@ def run(argv: list[str] | None = None) -> int:
             unknown_tool_error(command, known_tool_names()).as_result(), 2
         )
     request_data: dict[str, object] | None = None
-    if command not in {"batch", "read"}:
+    if command not in {"batch", "read", "fetch-data"}:
         try:
             request_data = preload_request(argv)
         except ValueError as error:
@@ -519,6 +525,22 @@ def run(argv: list[str] | None = None) -> int:
 
     if args.command == "read":
         return _run_read_command(args)
+
+    if args.command == "fetch-data":
+        try:
+            report = run_fetch_data(args)
+        except (OSError, ValueError) as error:
+            return emit_error(
+                {
+                    "error": str(error),
+                    "error_code": "ephemeris_download_failed",
+                    "status_code": 503,
+                    "retryable": True,
+                },
+                1,
+            )
+        _emit_json(report, pretty=args.pretty)
+        return 0
 
     if args.command == "batch":
         from fatebridge.application.batch import BatchRequest, execute_batch
@@ -571,12 +593,18 @@ def run(argv: list[str] | None = None) -> int:
                 hoist_shared=args.out is None,
             )
 
-        outcome = run_guarded_operation(
-            "batch",
-            _execute_cli_batch,
-            allowed_fields=BatchRequest.model_fields.keys(),
-            root_model=BatchRequest,
-        )
+        auto_download_flag = getattr(args, "auto_download_ephemeris", None)
+        with (
+            auto_download_ephemeris(auto_download_flag)
+            if auto_download_flag is not None
+            else nullcontext()
+        ):
+            outcome = run_guarded_operation(
+                "batch",
+                _execute_cli_batch,
+                allowed_fields=BatchRequest.model_fields.keys(),
+                root_model=BatchRequest,
+            )
         if outcome.failed:
             return emit_error(outcome.payload, 1)
 
@@ -716,13 +744,19 @@ def run(argv: list[str] | None = None) -> int:
         else explicit_fields
     )
 
-    outcome = run_tool(
-        spec,
-        provided,
-        include=args.include,
-        fields=args.fields,
-        as_of=getattr(args, "as_of", None),
-    )
+    auto_download_flag = getattr(args, "auto_download_ephemeris", None)
+    with (
+        auto_download_ephemeris(auto_download_flag)
+        if auto_download_flag is not None
+        else nullcontext()
+    ):
+        outcome = run_tool(
+            spec,
+            provided,
+            include=args.include,
+            fields=args.fields,
+            as_of=getattr(args, "as_of", None),
+        )
     if outcome.failed:
         return emit_error(outcome.payload, 1)
     print(format_json_response(outcome.payload, compact=not args.pretty))

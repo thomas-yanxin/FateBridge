@@ -26,7 +26,6 @@ BigFiveDomain = Literal[
     "emotional_stability",
     "intellect",
 ]
-DomainStatus = DimensionStatus
 
 SCALE_ID = "ipip_big_five_50"
 METHOD_ID = "fatebridge.ipip_big_five_50.contract_v1"

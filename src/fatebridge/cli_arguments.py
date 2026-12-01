@@ -15,7 +15,9 @@ from fatebridge.application.delivery_flags import (
 )
 from fatebridge.application.description import is_model_field, unwrap_optional
 from fatebridge.application.tool_spec import ServiceResult
+from fatebridge.core.ephemeris_download import parse_auto_download_policy
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.fetch_data import build_fetch_data_parser
 from fatebridge.services.tool_catalog import all_catalog, get_spec
 
 if TYPE_CHECKING:
@@ -118,6 +120,55 @@ class _BooleanFlagAction(argparse.Action):
                     f"{option_string} 的取值无法识别为布尔值：{values!r}"
                     "（用 true/false；或省略值表示 true、用 --no- 前缀表示 false）"
                 )
+        setattr(namespace, self.dest, result)
+
+
+class _AutoDownloadAction(argparse.Action):
+    """Accept bare --auto-download-ephemeris, --no-auto-download-ephemeris, or a policy value."""
+
+    def __init__(
+        self,
+        option_strings: list[str],
+        dest: str,
+        default: object = argparse.SUPPRESS,
+        required: bool = False,
+        help: str | None = None,
+    ) -> None:
+        expanded: list[str] = []
+        for option in option_strings:
+            expanded.append(option)
+            if option.startswith("--"):
+                expanded.append("--no-" + option[2:])
+        super().__init__(
+            option_strings=expanded,
+            dest=dest,
+            nargs="?",
+            default=default,
+            required=required,
+            help=help,
+            metavar="{true,false,all,de440_solar,de441,solar_spk,se1}",
+        )
+
+    def __call__(
+        self,
+        parser: argparse.ArgumentParser,
+        namespace: argparse.Namespace,
+        values: str | Sequence[str] | None,
+        option_string: str | None = None,
+    ) -> None:
+        is_negated = option_string is not None and option_string.startswith("--no-")
+        if is_negated:
+            if values is not None:
+                parser.error(
+                    f"{option_string} 为关闭开关，不接受取值（直接用 {option_string}）"
+                )
+            setattr(namespace, self.dest, False)
+            return
+        result: bool | str = True if values is None else str(values).strip()
+        try:
+            parse_auto_download_policy(result)
+        except ValueError as error:
+            parser.error(str(error))
         setattr(namespace, self.dest, result)
 
 
@@ -244,6 +295,7 @@ def build_parser(
         description="FateBridge 确定性计算 CLI（由中央工具目录动态生成）。",
     )
     _add_pretty_flag(parser, is_root=True)
+    _add_root_auto_download_flag(parser)
     sub = parser.add_subparsers(dest="command", metavar="<tool>")
 
     listing = sub.add_parser("list", help="以分类文本列出工具，支持筛选")
@@ -305,7 +357,14 @@ def build_parser(
         default=None,
         help="将 100% 自包含的完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
     )
+    _add_auto_download_flag(batch)
     _add_pretty_flag(batch)
+
+    fetch_data = sub.add_parser(
+        "fetch-data",
+        help="从 GitHub Releases 下载并校验高精度离线星历数据（de440_solar / de441 / solar_spk / se1 / all）",
+    )
+    build_fetch_data_parser(fetch_data)
 
     reader = sub.add_parser(
         "read",
@@ -334,7 +393,7 @@ def build_parser(
     target_specs: list[ToolSpec]
     if command is None or command == "__root__":
         target_specs = all_catalog()
-    elif command in {"list", "discover", "doctor", "batch", "read"}:
+    elif command in {"list", "discover", "doctor", "batch", "read", "fetch-data"}:
         target_specs = []
     else:
         matched_spec = get_spec(command)
@@ -384,9 +443,35 @@ def _add_pretty_flag(parser: argparse.ArgumentParser, *, is_root: bool = False) 
     )
 
 
+def _add_root_auto_download_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--auto-download-ephemeris",
+        action="store_true",
+        default=None,
+        help="本地缺失高精度星历时允许按需自动下载（亦可用 FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS 或在子命令后指定数据集名称）",
+    )
+    parser.add_argument(
+        "--no-auto-download-ephemeris",
+        dest="auto_download_ephemeris",
+        action="store_false",
+        default=argparse.SUPPRESS,
+        help="禁用按需自动下载星历数据",
+    )
+
+
+def _add_auto_download_flag(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--auto-download-ephemeris",
+        action=_AutoDownloadAction,
+        default=argparse.SUPPRESS,
+        help="本地缺失星历时允许按需自动下载（开关，或传入 de440_solar/de441/solar_spk/se1/all；关闭用 --no-auto-download-ephemeris）",
+    )
+
+
 def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
     """Attach shared execution and delivery projection controls to each tool command."""
     _add_execution_flags(parser)
+    _add_auto_download_flag(parser)
     parser.add_argument(
         "--include",
         nargs="*",

@@ -24,7 +24,7 @@ concurrency:
 jobs:
   check:
     if: >-
-      github.event_name == 'release' ||
+      (github.event_name == 'release' && startsWith(github.event.release.tag_name, 'v')) ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'master' &&
@@ -89,6 +89,7 @@ jobs:
               for path in Path("src/fatebridge").rglob("*")
               if path.is_file() and "__pycache__" not in path.parts
               and not path.is_relative_to("src/fatebridge/validation")
+              and path.name != "de440-solar-record-atlas-v1.bin.gz"
               and not path.match("src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz")
           }
           wheel, = Path("dist").glob("*.whl")

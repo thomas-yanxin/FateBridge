@@ -286,9 +286,16 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
     ]
     assert all(item["ok"] for item in results)
 
-    # Fields projection on call 0 (clock-free, no actionable alerts -> clean projection without run_metadata)
+    # Fields projection on call 0 (clock-free; omits telemetry, retains only actionable approximation alert if degraded)
     bazi_res = results[0]["result"]
-    assert set(bazi_res) == {"day_master"}
+    assert {k for k in bazi_res if k != "run_metadata"} == {"day_master"}
+    if "run_metadata" in bazi_res:
+        assert bazi_res["run_metadata"]["engine_is_approximate"] is True
+        assert set(bazi_res["run_metadata"]) <= {
+            "engine_is_approximate",
+            "ephemeris_model",
+            "warnings",
+        }
     # Call 1 requested include=["*"] -> retains receipt telemetry but strips batch-redundant as_of/tool_name
     ziwei_res = results[1]["result"]
     assert "as_of" not in ziwei_res["run_metadata"]

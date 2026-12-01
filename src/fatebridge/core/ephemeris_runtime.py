@@ -25,6 +25,7 @@ from typing import Any, Iterator
 
 from fatebridge.core.astro_models import native_rotation_call
 from fatebridge.core.compressed_ephemeris import compressed_endpoint_call
+from fatebridge.core.ephemeris_download import ensure_swiss_ephemeris
 from fatebridge.core.ephemeris_installation import (
     default_jpl_dir,
     ephemeris_path_fits,
@@ -95,9 +96,11 @@ def has_swiss_data_files() -> bool:
     """Check once per (search_path, generation) whether planetary .se1 files exist."""
     if swe is None:
         return False
-    return _cached_has_swiss_data_files(
-        configured_ephemeris_path(), _EPHEMERIS_GENERATION
-    )
+    with EPHEMERIS_LOCK:
+        _maybe_auto_download_swiss_ephemeris()
+        return _cached_has_swiss_data_files(
+            configured_ephemeris_path(), _EPHEMERIS_GENERATION
+        )
 
 
 def _validated_ephemeris_path(path: str | None) -> str | None:
@@ -220,8 +223,29 @@ def preserve_ephemeris_path() -> Iterator[None]:
                 _LAST_APPLIED_PATH = signature
 
 
+def _maybe_auto_download_swiss_ephemeris() -> str | None:
+    global _configured_path, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
+    if swe is None or os.environ.get("SE_EPHE_PATH") or _configured_path is not None:
+        return _configured_path
+    existing = default_ephe_dir()
+    if existing is not None:
+        resolved = _validated_ephemeris_path(existing)
+    else:
+        downloaded = ensure_swiss_ephemeris()
+        resolved = _validated_ephemeris_path(downloaded) if downloaded else None
+    if resolved is not None:
+        swe.set_ephe_path(resolved)
+        signature = (id(swe), resolved)
+        THREAD_STATE.signature = signature
+        _LAST_APPLIED_PATH = signature
+        _configured_path = resolved
+        _EPHEMERIS_GENERATION += 1
+    return resolved
+
+
 def _ensure_thread_ephemeris_path() -> None:
     global _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
+    _maybe_auto_download_swiss_ephemeris()
     selected = configured_ephemeris_path()
     signature = (id(swe), selected)
     if (

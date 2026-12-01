@@ -1,4 +1,4 @@
-"""Regression tests for Jyotish P0/P1/P2 fixes (Gulika, Shadbala, Dasha, Panchanga, Yogas, Vargas)."""
+"""Regression tests for Jyotish calculations (Gulika, Shadbala, Dasha, Panchanga, Yogas, Vargas)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Regression tests locking in all P0/P1/P2 fixes across western timing, predictive, and lifespan tools."""
+"""Regression tests across western timing, predictive, and lifespan tools."""
 
 from __future__ import annotations
 

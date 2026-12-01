@@ -1,4 +1,4 @@
-"""Bundled DE441 Sun, using the shared receiver, light cone and date frame.
+"""DE441 archive Sun, using the shared receiver, light cone and date frame.
 
 This replaces the lower-fidelity calendar fallback without changing native
 file-backed positions. No reference crossings or fitted offsets are used.

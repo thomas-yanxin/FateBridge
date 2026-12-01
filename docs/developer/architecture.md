@@ -92,9 +92,9 @@ sequenceDiagram
 
 ## 关键实现约束
 
-- **时间与地点归一化**：出生输入构造集中在 `utils/birth_input.py`，真太阳时在 `utils/solar_time.py`，时区在 `utils/timezones.py`，离线地名解析在 `utils/places.py` 与 `utils/place_catalog.py`（`SqlitePlaceIndex` 读取随包预编译的 `data/places/places.sqlite`，详见[离线城市目录](../reference/place-catalog.md)）。中式模型默认开启真太阳时，核心星盘默认关闭，适配层须保留该语义。
+- **时间与地点归一化**：出生输入构造集中在 `utils/birth_input.py`，真太阳时在 `core/solar_time.py`，时区在 `utils/timezones.py`，离线地名解析在 `utils/places.py` 与 `utils/place_catalog.py`（`SqlitePlaceIndex` 读取随包预编译的 `data/places/places.sqlite`，详见[离线城市目录](../reference/place-catalog.md)）。中式模型默认开启真太阳时，核心星盘默认关闭，适配层须保留该语义。
 - **星历共享状态**：Swiss Ephemeris 存在共享 C 目录状态，所有目录切换与调用通过 `core/ephemeris_runtime.py` 与 `core/ephemeris_paths.py` 的可重入锁协调。核心占星盘缺省数据时可走内置近似路径，西占推运缺运行时则直接报 `dependency_missing`。
-- **三层输出分级与执行回执**：`core/contracts/base.py` 提供 `AUDIT_FACT`、`audit_field(...)` 与 `AuditOutput`，配合 `core/public_output.py` 的 `schema_audit_paths`（静态提取声明式审计路径）与 `is_audit_entry`（精确工程/书目键与常态静默规则），使学术/工程溯源字段在契约层一次声明即可由所有四端自动归入通用 `"audit"` 视图。`core/receipt_models.py` 定义的 `run_metadata`（由 `services/run_metadata.py` 与 `services/replay_metadata.py` 构造）在默认交付时仅保留确定性可操作信号（`warnings`、`engine_is_approximate=true`、`replay_overrides`、`clock_timezones`、隐式时钟被读取时的 `as_of` 及 `omitted_views`/`omitted_fields`，全空时完全省略）；传入 `include=["audit"]` / `["*"]` / `["run_metadata"]`（或失败响应）时交付完整回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。重放需保留原始输入与环境配置，服务不持久化历史运行数据库。
+- **三层输出分级与执行回执**：`core/contracts/base.py` 提供 `AUDIT_FACT`、`audit_field(...)` 与 `AuditOutput`，配合 `core/public_output.py` 的 `schema_audit_paths`（静态提取声明式审计路径）与 `is_audit_entry`（精确工程/书目键与常态静默规则），使学术/工程溯源字段在契约层一次声明即可由所有四端自动归入通用 `"audit"` 视图。`core/receipt_models.py` 定义的 `run_metadata`（由 `application/run_metadata.py` 与 `application/replay_metadata.py` 构造）在默认交付时仅保留确定性可操作信号（`warnings`、`engine_is_approximate=true`、`replay_overrides`、`clock_timezones`、隐式时钟被读取时的 `as_of` 及 `omitted_views`/`omitted_fields`，全空时完全省略）；传入 `include=["audit"]` / `["*"]` / `["run_metadata"]`（或失败响应）时交付完整回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。重放需保留原始输入与环境配置，服务不持久化历史运行数据库。
 
 ## 内聚与依赖边界
 

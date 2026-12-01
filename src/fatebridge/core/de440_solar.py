@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from fractions import Fraction
 from functools import lru_cache
 from importlib.resources import files
+from pathlib import Path
 from typing import Any, Callable, TypedDict
 
 from fatebridge.core.analytic_solar import (
@@ -27,11 +28,14 @@ from fatebridge.core.astro.chebyshev import chebyshev_eval_float
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.tdb import Parameters as TDBParameters
 from fatebridge.core.astro.tdb import fairhead_seconds
+from fatebridge.core.ephemeris_download import ensure_dataset
+from fatebridge.core.ephemeris_installation import default_de440_solar_dir
 from fatebridge.core.native_solar_loader import (
     validate_crossing_inputs,
     validate_forward_bracket,
 )
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.runtime import get_de440_solar_dir
 
 MODEL_ID = "fatebridge_de440_solar_v1"
 HISTORICAL_MODEL_ID = "fatebridge_de440_solar_historical_v1"
@@ -81,12 +85,69 @@ class _AtlasManifest(TypedDict):
 
 
 @lru_cache(maxsize=1)
-def _coefficient_data() -> array[float]:
+def _atlas_manifest() -> _AtlasManifest:
     folder = files("fatebridge").joinpath("data/astronomy")
     try:
         metadata = folder.joinpath(ATLAS_BASENAME + ".json").read_bytes()
         manifest: _AtlasManifest = json.loads(metadata)
-        packed = folder.joinpath(manifest["file"]).read_bytes()
+    except (OSError, ValueError) as error:
+        raise EphemerisSourceError("solar_de440_invalid") from error
+    return manifest
+
+
+def de440_solar_dir_explicitly_configured() -> bool:
+    """Return True when the caller explicitly configured FATEBRIDGE_DE440_SOLAR_DIR."""
+    return get_de440_solar_dir() is not None
+
+
+def resolved_atlas_path(
+    *, allow_auto_download: bool = False, explicit_mode: bool = False
+) -> Path | None:
+    """Resolve the DE440 solar atlas file, optionally downloading on demand when enabled."""
+    filename = _atlas_manifest()["file"]
+    if (explicit := get_de440_solar_dir()) is not None:
+        explicit_dir = Path(explicit).expanduser()
+        candidate = explicit_dir / filename
+        if candidate.is_file() and not candidate.is_symlink():
+            return candidate
+        if allow_auto_download:
+            downloaded = ensure_dataset(
+                "de440_solar", dest=explicit_dir, explicit_mode=True
+            )
+            if downloaded is not None and (downloaded / filename).is_file():
+                return downloaded / filename
+        return None
+    default_candidate = default_de440_solar_dir() / filename
+    if default_candidate.is_file() and not default_candidate.is_symlink():
+        return default_candidate
+    if allow_auto_download:
+        downloaded = ensure_dataset("de440_solar", explicit_mode=explicit_mode)
+        if downloaded is not None and (downloaded / filename).is_file():
+            return downloaded / filename
+    return None
+
+
+def atlas_available(
+    *, allow_auto_download: bool = False, explicit_mode: bool = False
+) -> bool:
+    """Return True when the DE440 solar record atlas file is ready on disk."""
+    try:
+        return (
+            resolved_atlas_path(
+                allow_auto_download=allow_auto_download,
+                explicit_mode=explicit_mode,
+            )
+            is not None
+        )
+    except (OSError, ValueError):
+        return False
+
+
+@lru_cache(maxsize=2)
+def _coefficient_data(atlas_path: str) -> array[float]:
+    try:
+        manifest = _atlas_manifest()
+        packed = Path(atlas_path).read_bytes()
         data = unpack_records(
             packed,
             [
@@ -109,10 +170,11 @@ class _Profile:
     data: array[float]
     segments: dict[tuple[int, int], RecordSegment]
     tdb: TDBParameters
+    atlas_path: str
 
 
-@lru_cache(maxsize=5)
-def _profile(profile_id: str = MODEL_ID) -> _Profile:
+@lru_cache(maxsize=10)
+def _load_profile(profile_id: str, atlas_path: str) -> _Profile:
     folder = files("fatebridge").joinpath("data/astronomy")
     try:
         basename = PROFILE_FILES[profile_id]
@@ -123,7 +185,21 @@ def _profile(profile_id: str = MODEL_ID) -> _Profile:
     except (OSError, ValueError, KeyError) as error:
         raise EphemerisSourceError("solar_de440_invalid") from error
     segments = {(s["center"], s["target"]): s for s in manifest["segments"]}
-    return _Profile(manifest, _coefficient_data(), segments, tdb)
+    return _Profile(manifest, _coefficient_data(atlas_path), segments, tdb, atlas_path)
+
+
+def _profile(profile_id: str = MODEL_ID) -> _Profile:
+    atlas_path = resolved_atlas_path(allow_auto_download=True, explicit_mode=True)
+    if atlas_path is None:
+        raise EphemerisSourceError("solar_de440_missing")
+    return _load_profile(profile_id, str(atlas_path))
+
+
+def cache_clear() -> None:
+    """Clear cached DE440 coefficient arrays and profile manifests."""
+    _load_profile.cache_clear()
+    _coefficient_data.cache_clear()
+    _atlas_manifest.cache_clear()
 
 
 def _selected_profile(profile_id: str) -> _Profile:
@@ -283,7 +359,7 @@ def solar_longitude_parts(
 
 def cache_key(profile_id: str = MODEL_ID) -> tuple[str, ...]:
     p = _selected_profile(profile_id)
-    return (profile_id, p.manifest["version"])
+    return (profile_id, p.manifest["version"], p.atlas_path)
 
 
 def source_receipt(profile_id: str = MODEL_ID) -> dict[str, Any]:

@@ -621,7 +621,7 @@ def _solar_term_utc_via_swe(
     Files for an unused prefix before that bracket are not required.
 
     Optional native data select the source; they are not a prerequisite for
-    the bundled DE441 Sun. Strict Swiss/JPL selection cannot use that fallback.
+    the DE441 archive Sun. Strict Swiss/JPL selection cannot use that fallback.
     Return None if no crossing is found; the caller rejects that result.
     """
 
@@ -668,7 +668,7 @@ def _solar_term_utc_via_swe(
             if require_swiss:
                 raise EphemerisSourceError("solar_swiss_files_required")
             if (
-                de441_source.coefficient_files_available()
+                de441_source.de441_available_for_computation()
                 or de441_source.de441_dir_explicitly_configured()
             ):
                 longitude = de441_solar.solar_longitude(jd)

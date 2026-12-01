@@ -2,7 +2,7 @@
 
 import pytest
 
-from fatebridge.core import almanac
+from fatebridge.core import almanac, de440_solar
 from fatebridge.core.ephemeris_runtime import (
     configure_ephemeris_path,
     configured_ephemeris_path,
@@ -28,7 +28,24 @@ def empty_ephemeris(monkeypatch, tmp_path):
         almanac.get_solar_terms_for_year.cache_clear()
 
 
-@pytest.mark.parametrize("mode", ["auto", "de440", "analytic", "native"])
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "auto",
+        pytest.param(
+            "de440",
+            marks=[
+                pytest.mark.local_data,
+                pytest.mark.skipif(
+                    not de440_solar.atlas_available(),
+                    reason="requires optional DE440 solar atlas",
+                ),
+            ],
+        ),
+        "analytic",
+        "native",
+    ],
+)
 @pytest.mark.parametrize(
     "year,context_year,zone",
     [(2000, 2000, "UTC"), (1799, 1800, "+14:00"), (2201, 2200, "-12:00")],
@@ -58,7 +75,7 @@ def test_single_lichun_preserves_every_full_year_field(
 def test_canping_solves_one_crossing_and_keeps_full_year_cache_separate(
     empty_ephemeris, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "auto")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "analytic")
     original = almanac._solar_term_utc_via_analytic
     observed = []
 

@@ -49,7 +49,7 @@ def empty_ephemeris_path() -> Generator[None, None, None]:
     """Use an empty SE_EPHE_PATH and native solar policy, restoring both on exit.
 
     Direct native calls can fall back to Moshier; the calendar solar owner can
-    instead select bundled DE441. Explicit JPL selection is preserved. Model
+    instead select DE441 if installed. Explicit JPL selection is preserved. Model
     names must come from each result, not from this configuration context."""
     from fatebridge.core import ephemeris_runtime as runtime
 
@@ -75,7 +75,7 @@ def empty_ephemeris_path() -> Generator[None, None, None]:
             with runtime.EPHEMERIS_LOCK:
                 os.environ["SE_EPHE_PATH"] = empty_directory
                 # Pin the native selection policy; its solar fallback may use
-                # bundled DE441 even when direct Swiss calls return Moshier.
+                # an installed DE441 archive even when direct Swiss calls return Moshier.
                 os.environ["FATEBRIDGE_SOLAR_TERM_MODEL"] = "native"
                 runtime.configure_ephemeris_path(empty_directory)
                 _clear_ephemeris_dependent_caches()

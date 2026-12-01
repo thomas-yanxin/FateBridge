@@ -30,7 +30,7 @@ def clear_solar_caches() -> None:
 
 @pytest.fixture
 def preserve_provider(monkeypatch):
-    # Native selection retains Swiss files or uses the named bundled DE441 source.
+    # Native selection retains Swiss files or uses an installed DE441 source.
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
     env = os.environ.get("SE_EPHE_PATH")
     previous = runtime.configured_ephemeris_path()
