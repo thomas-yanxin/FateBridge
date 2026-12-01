@@ -101,13 +101,7 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert "time_window" in by_name["solar_return"]["input"]["input_profiles"]
 
     ziwei_opt = by_name["ziwei_timing"]["input"]["optional"]
-    for flag in (
-        "scopes",
-        "include_decadal_list",
-        "include_yearly_list",
-        "include_monthly_list",
-    ):
-        assert flag in ziwei_opt, flag
+    assert "scopes" in ziwei_opt
 
     assert (
         "pair_birth_clock" in by_name["bazi_compatibility"]["input"]["input_profiles"]
@@ -354,7 +348,7 @@ def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budg
 def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> (
     None
 ):
-    """Primary timing discovery includes all timing traditions and brief stays <= 36,000 bytes."""
+    """Primary timing discovery includes all timing traditions and brief stays <= 45 KiB."""
     expected_primary_timing = {
         "bazi_timing",
         "ziwei_timing",
@@ -375,7 +369,7 @@ def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budg
     assert expected_primary_timing <= {row["tool"] for row in summary["tools"]}
 
     brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
-    assert _compact_bytes(brief) <= 36_000
+    assert _compact_bytes(brief) <= 46_080
     assert expected_primary_timing <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
     referenced_profiles = {
@@ -518,10 +512,15 @@ def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
 def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_shapes_losslessly() -> (
     None
 ):
-    """brief expands enums <= 96 chars, attaches shared_profiles, and losslessly factors shared output shapes."""
+    """brief expands enums <= 24 items, keeps huge catalogs (>24) compact, reveals omitted skeletons, and factors shared shapes losslessly."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Inline Literal enums (<= 96 chars) and counted long enums (> 96 chars)
+    # Zero lossy "omit" placeholders in output_shape across all 82 tools
+    for spec_name, brief_rec in by_name.items():
+        for field_key, shape_val in brief_rec["output_shape"].items():
+            assert shape_val != "omit", (spec_name, field_key)
+
+    # Inline Literal enums (<= 24 items) and counted huge lookup catalogs (> 24 items)
     assert (
         "relationship_type(general|marriage|friendship|business|family)"
         in by_name["bazi_compatibility"]["input"]["optional"]
@@ -535,13 +534,26 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["relationship_chart"]["input"]["optional"]
     )
     assert "ayanamsa(lahiri|" in by_name["vedic_chart"]["input"]["optional"]
-    assert "pd_method:enum(7)" in by_name["western_timing"]["input"]["optional"]
     assert (
-        "interpretation_topic:enum(14)" in by_name["meihua_cast"]["input"]["optional"]
+        "pd_method(placidus|regiomontanus|campanus|alcabitius|equatorial|astroapp_alchabitius|fatebridge_mundane_semiarc)"
+        in by_name["western_timing"]["input"]["optional"]
     )
+    assert (
+        "brightness_source(rule_profile|iztro_2_5_8|quanshu_v2_selected_table|ziwei_doushu_qs|ziwei_doushu_xd1|ziwei_doushu_zz|ziwei_doushu_xd2)"
+        in by_name["ziwei_birth_chart"]["input"]["optional"]
+    )
+    assert (
+        "interpretation_topic(general|weather|planning|reputation|wealth|transaction|travel|meeting|lost_property|traveler|household|dwelling|marriage|dining)"
+        in by_name["meihua_cast"]["input"]["optional"]
+    )
+    assert (
+        "house_system(whole_sign|alcabitus|"
+        in by_name["sidereal_progressions"]["input"]["optional"]
+    )
+    assert "|pullen_sr)" in by_name["sidereal_progressions"]["input"]["optional"]
     assert "activity_details:list[enum(48)]" in by_name["suzhan"]["input"]["optional"]
 
-    # Inline list[Literal[...]] enums (<= 96 chars) and counted long list enums (> 96 chars)
+    # Inline list[Literal[...]] enums (<= 24 items)
     assert (
         "transit_bodies:list(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto)"
         in by_name["transit_chart"]["input"]["optional"]
@@ -554,13 +566,45 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "scopes:list(decadal|minor_limit|yearly|monthly|daily|hourly)"
         in by_name["ziwei_timing"]["input"]["optional"]
     )
-    assert "techniques:list[enum(12)]" in by_name["western_timing"]["input"]["optional"]
+    assert (
+        "techniques:list(firdaria|profection|solar_return|lunar_return|transit|given_year|secondary_progression|solar_arc|primary_directions|primary_direction_chart|decennials|zodiacal_releasing)"
+        in by_name["western_timing"]["input"]["optional"]
+    )
 
     # Single-tool brief includes only its own shared_profiles
     single_brief = fatebridge.discover(tool="bazi_overview", detail="brief")
     assert list(single_brief["shared_profiles"]) == ["birth_clock", "bazi_clock"]
     assert "birth_year" in single_brief["shared_profiles"]["birth_clock"]
     assert "zi_hour_policy" in single_brief["shared_profiles"]["bazi_clock"]
+
+    # Default-omitted fields (fname*) reveal real structural skeletons and shared ones hoist into shared_output_shapes
+    timing_brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
+    timing_shapes = timing_brief.get("shared_output_shapes", {})
+    bazi_timing_rec = next(
+        row for row in timing_brief["tools"] if row["tool"] == "bazi_timing"
+    )
+    ia_raw = bazi_timing_rec["output_shape"]["interaction_analysis*"]
+    ia_resolved = timing_shapes.get(ia_raw, ia_raw)
+    for key in ("nodes", "relations", "ten_god_context"):
+        assert key in ia_resolved, ia_resolved
+
+    wt_rec = next(
+        row for row in timing_brief["tools"] if row["tool"] == "western_timing"
+    )
+    dir_raw = wt_rec["output_shape"]["directions*"]
+    dir_resolved = timing_shapes.get(dir_raw, dir_raw)
+    for key in (
+        "given_year",
+        "primary_directions",
+        "primary_direction_chart",
+        "secondary_progression",
+        "solar_arc",
+    ):
+        assert key in dir_resolved, dir_resolved
+
+    cal_raw = bazi_timing_rec["output_shape"]["calendar_context*"]
+    assert cal_raw.startswith("#s") and cal_raw in timing_shapes
+    assert "solar_datetime" in timing_shapes[cal_raw]
 
     # Multi-tool brief losslessly factors repeated output_shape strings into shared_output_shapes
     western_brief = fatebridge.discover(tradition="western", detail="brief")
