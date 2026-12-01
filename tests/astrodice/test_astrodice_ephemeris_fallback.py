@@ -137,7 +137,7 @@ def test_fallback_sidereal_coordinates_have_the_declared_offset_method(
     monkeypatch.setattr(
         ephemeris,
         "_swisseph_planet_state",
-        lambda name, *a, **kw: None if name == "Pluto" else original(name, *a, **kw),
+        lambda name, *a, **kw: None if name == "pluto" else original(name, *a, **kw),
     )
     tropical = build_otherbu_result(
         **FACES, **SKY, zodiac_type="tropical", house_system="whole_sign"
@@ -145,6 +145,9 @@ def test_fallback_sidereal_coordinates_have_the_declared_offset_method(
     current = build_otherbu_result(
         **FACES, **SKY, zodiac_type=zodiac_type, house_system="whole_sign"
     )
+    assert current["chart"]["params"]["chart_profile"]["orbital_fallback"][
+        "approximate_planets"
+    ] == ["pluto"]
     a = next(p for p in tropical["chart"]["chart"]["objects"] if p["id"] == "pluto")
     b = next(p for p in current["chart"]["chart"]["objects"] if p["id"] == "pluto")
     offset = (

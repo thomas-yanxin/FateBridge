@@ -655,7 +655,11 @@ MCP_CASES = {
     ),
     "liuyao": (
         "liuyao",
-        lambda: {**_local_base(), "analysis_latitude": 31.2, "analysis_longitude": 121.4},
+        lambda: {
+            **_local_base(),
+            "analysis_latitude": 31.2,
+            "analysis_longitude": 121.4,
+        },
     ),
     "canping": (
         "canping",
