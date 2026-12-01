@@ -78,7 +78,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         body = overview.structured_content
         assert body["detail"] == "summary"
         assert sum(body["families"].values()) == len(all_catalog())
-        assert len(body["families"]) == 12
+        assert len(body["families"]) == 14
         assert sum(body["traditions"].values()) == len(all_catalog())
         assert body["matched_count"] == len(all_catalog())
         assert "tools" not in body
@@ -290,8 +290,8 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 80
-    assert len({spec.family for spec in all_catalog()}) == 12
+    assert len(all_catalog()) == 86
+    assert len({spec.family for spec in all_catalog()}) == 14
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
     names: set[str] = set()
@@ -355,13 +355,15 @@ def test_catalog_hygiene_across_all_tools() -> None:
     app_mcp = create_mcp_app()
     assert app_mcp is not None
 
-    # Confirm spec.family matches each of the 13 catalog modules.
+    # Confirm spec.family matches each of the 15 catalog modules.
     expected_family_by_module = {
         "astrology": "astro",
         "bazi": "bazi",
         "compatibility": "compatibility",
         "divination": "divination",
         "fengshui": "fengshui",
+        "life_numerology": "numerology",
+        "mayan": "mayan",
         "psychometrics": "psychometrics",
         "reference": "knowledge",
         "sanshi": "metaphysics",
@@ -490,10 +492,12 @@ def test_natural_query_recall_and_non_big3_representation(
 
 
 def test_natural_query_ranking_and_empty_miss() -> None:
-    """Untimed compatibility ranks sukuyo_compatibility #1; nonsense q returns 0 tools."""
+    """Untimed compatibility ranks untimed compatibility tools first; nonsense q returns 0 tools."""
     untimed = discover_specs(all_catalog(), q="未知时辰合盘")
     tools = untimed["tools"]
-    assert tools and tools[0]["tool"] == "sukuyo_compatibility"
+    assert tools and {"mayan_calendar", "sukuyo_compatibility"} <= {
+        t["tool"] for t in tools[:2]
+    }
 
     miss = discover_specs(all_catalog(), q="zxqvbnm_nonexistent")
     assert miss["matched_count"] == 0
@@ -506,7 +510,7 @@ async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_with
 ):
     """MCP_INSTRUCTIONS and discover_tools schema expose all facets cleanly with wire_size < 6,500."""
     for hint in (
-        "12 体系",
+        "14 体系",
         "6 意图",
         "8 输入形态",
         "birth_date_only",

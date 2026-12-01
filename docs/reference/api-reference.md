@@ -4,7 +4,7 @@
 
 本文列出 FateBridge 的 REST 路由、FastMCP 工具面、Python SDK 入口、共享请求族与响应约定。安装步骤见[快速入门](../developer/getting-started.md)，端到端调用代码、错误恢复全表与 Agent 闭环见[接入协议](../agent/protocol.md)。
 
-OpenAPI 发布 80 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 80 条记录，CLI 可执行 80 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 80 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
+OpenAPI 发布 86 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 86 条记录，CLI 可执行 86 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 86 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
 
 ## 阅读导航
 
@@ -32,14 +32,14 @@ OpenAPI 发布 80 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.2 三端能力边界
 
-目录共有 80 条记录。REST 和 MCP 默认公开全量，CLI 可执行 80 条目录命令（另有 `list`、`discover`、`batch`、`read` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
+目录共有 86 条记录。REST 和 MCP 默认公开全量，CLI 可执行 86 条目录命令（另有 `list`、`discover`、`batch`、`read` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
 | 独立八字命盘 | `/api/bazi/birth-chart` | `bazi_birth_chart` | 业务字段直接位于响应根（`four_pillars`、`day_master` 等） |
 | 综合命理分析 | `/api/bazi/overview` | `bazi_overview` | 提供出生盘、喜用与格局事实 |
 | 关系盘 | `/api/astrology/relationship-chart` | `relationship_chart` | 三端统一使用 `inner_birth_*` / `outer_birth_*` |
-| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 80 个 CLI 命令均支持 `--request-file` 传入 JSON |
+| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 86 个 CLI 命令均支持 `--request-file` 传入 JSON |
 
 ### 2.3 输出控制与字段投影
 
@@ -57,8 +57,8 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | --- | --- | --- | --- |
 | `detail` | string | `null`（按 `tool`/`tools` 自动选 `brief`，其余选 `summary`） | 契约粒度：`brief`、`summary`、`full` |
 | `intent` | string | `null` | 逗号分隔计算意图：`natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` |
-| `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` |
-| `family` | string | `null` | 逗号分隔目录族名（11 个 family 之一） |
+| `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`mayan`、`numerology`、`psychometrics`、`reference` |
+| `family` | string | `null` | 逗号分隔目录族名（14 个 family 之一） |
 | `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
 | `q` | string | `null` | 多词排序检索（空格/标点分词，按权重与全词命中排序） |
 | `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief` |
@@ -191,6 +191,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/vimshottari-dasha` | 印占 Moon-nakshatra 达沙（可选 `dasha_depth=2..6`） |
 | `POST` | `/api/astrology/hamburg-midpoint-chart` | 德国汉堡中点 / 太阳弧派生盘 |
 | `POST` | `/api/astrology/relationship-chart` | 关系盘（`compare`/`composite`/`influence`/`timespace`/`marks`） |
+| `POST` | `/api/astrology/astrocartography` | 幸运地图（MC/IC/ASC/DSC 行星线、Parans、Local Space 与移居重置星盘） |
 | `POST` | `/api/human-design/chart` | [人类图](domains/human-design.md)双时刻、门线与身体图 |
 
 ### 4.7 西占推运
@@ -269,6 +270,21 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | REST POST | MCP / CLI | 说明 |
 | --- | --- | --- |
 | `/api/psychometrics/ipip-big-five` | `ipip_big_five` | Goldberg (1992) IPIP 50 题大五人格因子标记量表：支持 `action=list_items` 与 `action=score` |
+| `/api/psychometrics/jungian-type` | `jungian_type` | 荣格心理类型 32 题双极量表（I/E 及四维 16 型、Grant 八维认知功能栈） |
+| `/api/psychometrics/romantic-competence` | `romantic_competence` | 恋爱能力 30 题五维评估量表（含依恋安全与二维依恋象限） |
+| `/api/psychometrics/enneagram` | `enneagram` | 九型人格 45 题标准量表（九型得分、侧翼、Tritype 与动态箭头） |
+
+### 4.13 玛雅历法（family `mayan`）
+
+| REST POST | MCP / CLI | 说明 |
+| --- | --- | --- |
+| `/api/mayan/calendar` | `mayan_calendar` | Dreamspell 13 月亮历星系印记 + 古典玛雅长历法/卓尔金/哈布历（GMT 584283）、流年太阳回归与双人合盘 |
+
+### 4.14 生命灵数（family `numerology`）
+
+| REST POST | MCP / CLI | 说明 |
+| --- | --- | --- |
+| `/api/numerology/profile` | `numerology` | 西方生命灵数（毕达哥拉斯/迦勒底）：主命数、九宫格、五层倒三角密码、姓名数字、流年流月流日与双人合盘 |
 
 ## 5. REST 调用示例
 
@@ -344,7 +360,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 ### 6.2 MCP 工具分组
 
-全部 80 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
+全部 86 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
 
 #### 基础命理（family `bazi`）
 
@@ -410,6 +426,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `hamburg_midpoint_chart`
 - `human_design`
 - `relationship_chart`
+- `astrocartography`
 
 #### 西占推运（family `western_timing`）
 
@@ -460,9 +477,20 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `fengshui_xuankong_house_chart`
 - `fengshui_assess`
 
+#### 玛雅历法（family `mayan`）
+
+- `mayan_calendar`
+
+#### 生命灵数（family `numerology`）
+
+- `numerology`
+
 #### 心理测量量表（family `psychometrics`）
 
 - `ipip_big_five`
+- `jungian_type`
+- `romantic_competence`
+- `enneagram`
 
 ### 6.3 MCP 与 REST 的差异
 

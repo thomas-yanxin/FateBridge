@@ -22,8 +22,8 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 80
-EXPECTED_FAMILY_COUNT = 12
+EXPECTED_TOOL_COUNT = 86
+EXPECTED_FAMILY_COUNT = 14
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",
     "summary",
@@ -36,7 +36,7 @@ DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
 # ---------------------------------------------------------------------------
 
 
-def test_catalog_has_82_tools_12_families_and_clean_output_schemas(
+def test_catalog_has_86_tools_14_families_and_clean_output_schemas(
     all_tool_specs: dict[str, dict[str, Any]],
 ) -> None:
     import fatebridge
@@ -156,7 +156,12 @@ async def test_discovery_filtering_parity_across_surfaces(
     )
     cli_fam = call_cli(["discover", "--family", "psychometrics", "--detail", "summary"])
     assert mcp_fam.ok and rest_fam.ok and cli_fam.ok
-    expected_psychometrics = {"ipip_big_five"}
+    expected_psychometrics = {
+        "ipip_big_five",
+        "jungian_type",
+        "romantic_competence",
+        "enneagram",
+    }
     for payload in (py_fam, mcp_fam.payload, rest_fam.payload, cli_fam.payload):
         assert {item["tool"] for item in payload["tools"]} == expected_psychometrics
 

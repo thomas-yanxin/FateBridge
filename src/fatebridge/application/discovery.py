@@ -54,15 +54,17 @@ _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
 _TRADITION_COMPUTES: dict[str, str] = {
     "bazi": "四柱干支/十神/大运流年",
     "ziwei": "十二宫/四化/运限格局",
-    "western": "回归黄道星盘/合盘/推运/卜卦择时",
+    "western": "回归黄道星盘/合盘/推运/幸运地图/卜卦择时",
     "vedic": "恒星黄道/十六分盘(D9/D10)/Dasha分期",
     "guolao": "七政四余/赤经28宿/洞微大限",
     "human_design": "88°双时刻门线/通道/权威/合盘",
     "sukuyo": "农历27宿双向相性/日宿占(无需生时)",
+    "mayan": "Dreamspell十三月亮历与古典玛雅长历法/合盘(无需生时)",
+    "numerology": "西方生命灵数/倒三角密码/流年与合盘(无需生时)",
     "sanshi": "奇门/大六壬/金口诀/太乙事件与方位(无需生辰)",
     "yijing": "六爻/梅花起卦与河洛/参评象数",
     "fengshui": "罗盘/命卦/八宅/金锁/玄空/紫白飞星(无需生时)",
-    "psychometrics": "Goldberg 50题大五人格计分(无需生辰)",
+    "psychometrics": "大五/荣格16型/恋爱能力/九型人格量表(无需生辰)",
     "reference": "节气/农历/原典词条/离线地名查表",
 }
 

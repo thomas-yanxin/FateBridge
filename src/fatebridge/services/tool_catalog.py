@@ -84,6 +84,8 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     from fatebridge.services.catalog.compatibility import SPECS as COMPATIBILITY_SPECS
     from fatebridge.services.catalog.divination import SPECS as DIVINATION_SPECS
     from fatebridge.services.catalog.fengshui import SPECS as FENGSHUI_SPECS
+    from fatebridge.services.catalog.life_numerology import SPECS as NUMEROLOGY_SPECS
+    from fatebridge.services.catalog.mayan import SPECS as MAYAN_SPECS
     from fatebridge.services.catalog.psychometrics import SPECS as PSYCHOMETRICS_SPECS
     from fatebridge.services.catalog.reference import SPECS as REFERENCE_SPECS
     from fatebridge.services.catalog.sanshi import SPECS as SANSHI_SPECS
@@ -107,6 +109,8 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         DomainPlugin("western_lifespan", tuple(WESTERN_LIFESPAN_SPECS)),
         DomainPlugin("western_event", tuple(WESTERN_EVENTS_SPECS)),
         DomainPlugin("fengshui", tuple(FENGSHUI_SPECS)),
+        DomainPlugin("mayan", tuple(MAYAN_SPECS)),
+        DomainPlugin("numerology", tuple(NUMEROLOGY_SPECS)),
         DomainPlugin("psychometrics", tuple(PSYCHOMETRICS_SPECS)),
     )
     for plugin in plugins:

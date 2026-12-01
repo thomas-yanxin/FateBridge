@@ -30,9 +30,9 @@
 | 分面 | 合法取值（全部枚举） | 说明 |
 | --- | --- | --- |
 | `intent`（6 类） | `natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` | 按咨询意图筛选；无参数发现时构成 `by_intent` 顶层键 |
-| `tradition`（12 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
+| `tradition`（14 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`mayan`、`numerology`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
-| `family` | 12 个内部能力分类（如 `bazi`、`astro`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
+| `family` | 14 个内部能力分类（如 `bazi`、`astro`、`fengshui`、`mayan`、`numerology`、`psychometrics` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
 | `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
 
 ```bash
@@ -324,8 +324,8 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 - [1 页速查（Quickstart）](quickstart.md)：100 余行可操作闭环速查表
 - [核心概念与结果阅读](concepts.md)：计算与对话分工、时间口径与覆盖状态语义
 - [MCP 部署指南](mcp-deployment.md)：stdio、Windows PowerShell 与 Streamable HTTP 部署模板
-- [API 参考](../reference/api-reference.md)：全部 80 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
-- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 80 项计算能力覆盖及精度边界
+- [API 参考](../reference/api-reference.md)：全部 86 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
+- [算法覆盖矩阵](../reference/algorithm-coverage.md)：14 个 family 与 86 项计算能力覆盖及精度边界
 - [离线地名目录](../reference/place-catalog.md)：内置 SQLite 地名索引与解析口径
 - [家居风水参考](../reference/domains/fengshui.md)：家居风水 8 工具速查、坐标系与可运行示例
 - [故障排除](../developer/troubleshooting.md)：环境、星历、投影与报错排错

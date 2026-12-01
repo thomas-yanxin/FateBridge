@@ -3,9 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Literal, Mapping
+from typing import Literal, Mapping, cast
 
 from pydantic import JsonValue
+
+from fatebridge.core.psychometrics.engine import (
+    RESPONSE_ANCHORS_ACCURACY,
+    DimensionSpec,
+    DimensionStatus,
+    ScaleItem,
+    ScaleSpec,
+    ScaleStatus,
+    build_scale_provenance,
+    list_scale_items,
+    score_likert_scale,
+)
 
 BigFiveDomain = Literal[
     "extraversion",
@@ -14,8 +26,7 @@ BigFiveDomain = Literal[
     "emotional_stability",
     "intellect",
 ]
-DomainStatus = Literal["complete", "prorated", "insufficient_items"]
-ScaleStatus = Literal["complete", "partial", "insufficient_items"]
+DomainStatus = DimensionStatus
 
 SCALE_ID = "ipip_big_five_50"
 METHOD_ID = "fatebridge.ipip_big_five_50.contract_v1"
@@ -39,13 +50,7 @@ DOMAIN_METADATA: dict[BigFiveDomain, tuple[int, str, str]] = {
     "intellect": (5, "Intellect / Imagination", "智识/开放性"),
 }
 
-RESPONSE_ANCHORS: dict[str, str] = {
-    "1": "Very Inaccurate",
-    "2": "Moderately Inaccurate",
-    "3": "Neither Accurate Nor Inaccurate",
-    "4": "Moderately Accurate",
-    "5": "Very Accurate",
-}
+RESPONSE_ANCHORS: dict[str, str] = dict(RESPONSE_ANCHORS_ACCURACY)
 
 
 @dataclass(frozen=True)
@@ -228,155 +233,113 @@ ITEMS_BY_DOMAIN: dict[BigFiveDomain, tuple[IpipItem, ...]] = {
     for domain in DOMAIN_ORDER
 }
 
-
-def scale_provenance() -> dict[str, JsonValue]:
-    """Return authoritative public-domain provenance for IPIP Big-Five 50."""
-    return {
-        "method_id": METHOD_ID,
-        "scale_id": SCALE_ID,
-        "scale_name": "IPIP Big-Five Factor Markers (50-item)",
-        "scale_name_zh": "IPIP 50题大五人格因子标记量表",
-        "author": "Lewis R. Goldberg (1992/1999); Goldberg et al. (2006)",
+IPIP_SCALE_SPEC = ScaleSpec(
+    scale_id=SCALE_ID,
+    method_id=METHOD_ID,
+    scale_name="IPIP Big-Five Factor Markers (50-item)",
+    scale_name_zh="IPIP 50题大五人格因子标记量表",
+    author="Lewis R. Goldberg (1992/1999); Goldberg et al. (2006)",
+    license="Public Domain",
+    scale_url="https://ipip.ori.org/new_ipip-50-item-scale.htm",
+    scoring_url="https://ipip.ori.org/newBigFive5broadKey.htm",
+    dimensions=tuple(
+        DimensionSpec(
+            key=domain,
+            order=DOMAIN_METADATA[domain][0],
+            name=DOMAIN_METADATA[domain][1],
+            label_zh=DOMAIN_METADATA[domain][2],
+            total_items=ITEMS_PER_DOMAIN,
+            min_answered=MIN_ANSWERED_PER_DOMAIN,
+        )
+        for domain in DOMAIN_ORDER
+    ),
+    items=tuple(
+        ScaleItem(
+            item_id=item.item_id,
+            dimension=item.domain,
+            keying=item.keying,
+            text=item.text,
+            gloss_zh=item.gloss_zh,
+        )
+        for item in IPIP_BIG_FIVE_ITEMS
+    ),
+    response_scale=RESPONSE_ANCHORS,
+    reverse_scoring_rule="6 - raw_score for keying=-1",
+    missing_item_policy="prorate_domain_mean_if_answered_ge_8_else_insufficient_items",
+    items_per_dimension=ITEMS_PER_DOMAIN,
+    min_answered_per_dimension=MIN_ANSWERED_PER_DOMAIN,
+    provenance_dimensions_key="domains",
+    provenance_items_per_dim_key="items_per_domain",
+    provenance_min_answered_key="min_answered_per_domain",
+    provenance_extra={
         "references": [
             "Goldberg, L. R. (1992). The development of markers for the Big-Five factor structure. Psychological Assessment, 4(1), 26-42.",
             "Goldberg, L. R. (1999). A broad-bandwidth, public domain, personality inventory measuring the lower-level facets of several five-factor models. Personality Psychology in Europe, 7, 7-28.",
             "Goldberg, L. R., Johnson, J. A., Eber, H. W., Hogan, R., Ashton, M. C., Cloninger, C. R., & Gough, H. G. (2006). The international personality item pool and the future of public-domain personality measures. Journal of Research in Personality, 40(1), 84-96.",
-        ],
-        "license": "Public Domain",
-        "scale_url": "https://ipip.ori.org/new_ipip-50-item-scale.htm",
-        "scoring_url": "https://ipip.ori.org/newBigFive5broadKey.htm",
-        "domains": {
-            domain: {
-                "factor": DOMAIN_METADATA[domain][0],
-                "name": DOMAIN_METADATA[domain][1],
-                "label_zh": DOMAIN_METADATA[domain][2],
-            }
-            for domain in DOMAIN_ORDER
-        },
-        "response_scale": dict(RESPONSE_ANCHORS),
-        "reverse_scoring_rule": "6 - raw_score for keying=-1",
-        "missing_item_policy": "prorate_domain_mean_if_answered_ge_8_else_insufficient_items",
-        "min_answered_per_domain": MIN_ANSWERED_PER_DOMAIN,
-        "items_per_domain": ITEMS_PER_DOMAIN,
-        "total_items": TOTAL_ITEMS,
-    }
+        ]
+    },
+)
+
+
+def scale_provenance() -> dict[str, JsonValue]:
+    """Return authoritative public-domain provenance for IPIP Big-Five 50."""
+    return build_scale_provenance(IPIP_SCALE_SPEC)
 
 
 def list_ipip_big_five_items(
     domain: BigFiveDomain | None = None,
 ) -> dict[str, JsonValue]:
     """Return the 50-item IPIP Big-Five questionnaire (or one domain subset)."""
-    selected = ITEMS_BY_DOMAIN[domain] if domain is not None else IPIP_BIG_FIVE_ITEMS
-    items: list[JsonValue] = [
-        {
-            "item_id": item.item_id,
-            "domain": item.domain,
-            "keying": item.keying,
-            "text": item.text,
-            "gloss_zh": item.gloss_zh,
-        }
-        for item in selected
-    ]
-    return {
-        "mode": "list_items",
-        "scale_id": SCALE_ID,
-        **({"domain_filter": domain} if domain is not None else {}),
-        "item_count": len(items),
-        "items": items,
-        "provenance": scale_provenance(),
-    }
+    return list_scale_items(
+        IPIP_SCALE_SPEC,
+        dimension=domain,
+        dimension_filter_key="domain_filter",
+        item_dimension_key="domain",
+    )
 
 
 def score_ipip_big_five(
     answers: Mapping[int, int],
 ) -> dict[str, JsonValue]:
     """Deterministically score validated 1..5 item responses for IPIP Big-Five 50."""
-    for item_id, raw_score in answers.items():
-        if isinstance(item_id, bool) or item_id not in ITEMS_BY_ID:
-            raise ValueError(f"无效题号：{item_id}（必须为 1–50 整数）")
-        if (
-            isinstance(raw_score, bool)
-            or not isinstance(raw_score, int)
-            or not (1 <= raw_score <= 5)
-        ):
-            raise ValueError(f"第 {item_id} 题作答无效：{raw_score}（必须为 1–5 整数）")
-
-    breakdown: list[JsonValue] = []
-    domain_raw_sums: dict[BigFiveDomain, int] = {d: 0 for d in DOMAIN_ORDER}
-    domain_answered_counts: dict[BigFiveDomain, int] = {d: 0 for d in DOMAIN_ORDER}
-    domain_missing_ids: dict[BigFiveDomain, list[int]] = {d: [] for d in DOMAIN_ORDER}
-
-    for item in IPIP_BIG_FIVE_ITEMS:
-        submitted_score = answers.get(item.item_id)
-        if submitted_score is None:
-            domain_missing_ids[item.domain].append(item.item_id)
-            breakdown.append(
-                {
-                    "item_id": item.item_id,
-                    "domain": item.domain,
-                    "keying": item.keying,
-                    "raw_score": None,
-                    "scored_value": None,
-                    "status": "missing",
-                }
-            )
-            continue
-        scored_value = submitted_score if item.keying == 1 else 6 - submitted_score
-        domain_raw_sums[item.domain] += scored_value
-        domain_answered_counts[item.domain] += 1
-        breakdown.append(
-            {
-                "item_id": item.item_id,
-                "domain": item.domain,
-                "keying": item.keying,
-                "raw_score": submitted_score,
-                "scored_value": scored_value,
-                "status": "answered",
-            }
-        )
-
-    domains_payload: dict[str, dict[str, JsonValue]] = {}
-    insufficient_domains = 0
+    raw_result = score_likert_scale(
+        IPIP_SCALE_SPEC,
+        answers,
+        item_dimension_key="domain",
+        dimensions_key="domains",
+    )
+    raw_domains = cast(dict[str, dict[str, JsonValue]], raw_result["domains"])
+    domain_entries: dict[BigFiveDomain, dict[str, JsonValue]] = {}
     for domain in DOMAIN_ORDER:
+        entry = raw_domains[domain]
         factor, _name_en, label_zh = DOMAIN_METADATA[domain]
-        answered = domain_answered_counts[domain]
-        missing_ids: list[JsonValue] = list(domain_missing_ids[domain])
-        missing = len(missing_ids)
-        raw_sum = domain_raw_sums[domain]
-        if answered == ITEMS_PER_DOMAIN:
-            status: DomainStatus = "complete"
-            mean: float | None = float(round(raw_sum / answered, 4))
-            prorated_sum: float | None = float(raw_sum)
-            pomp_score: float | None = float(
-                round((raw_sum - answered) * 25.0 / answered, 2)
-            )
-        elif answered >= MIN_ANSWERED_PER_DOMAIN:
-            status = "prorated"
-            mean = float(round(raw_sum / answered, 4))
-            prorated_sum = float(round(raw_sum * ITEMS_PER_DOMAIN / answered, 4))
-            pomp_score = float(round((raw_sum - answered) * 25.0 / answered, 2))
-        else:
-            status = "insufficient_items"
-            mean = None
-            prorated_sum = None
-            pomp_score = None
-            insufficient_domains += 1
-        domains_payload[domain] = {
+        status = cast(DimensionStatus, entry["status"])
+        answered = entry["answered_count"]
+        raw_sum = entry["raw_sum"]
+        pomp_score: float | None = (
+            float(round((raw_sum - answered) * 25.0 / answered, 2))
+            if status != "insufficient_items"
+            and isinstance(raw_sum, int)
+            and isinstance(answered, int)
+            and answered > 0
+            else None
+        )
+        domain_entries[domain] = {
             "domain": domain,
             "domain_label_zh": label_zh,
             "factor": factor,
             "status": status,
             "answered_count": answered,
-            "missing_count": missing,
-            "total_items": ITEMS_PER_DOMAIN,
-            "missing_item_ids": missing_ids,
+            "missing_count": entry["missing_count"],
+            "total_items": entry["total_items"],
+            "missing_item_ids": entry["missing_item_ids"],
             "raw_sum": raw_sum,
-            "prorated_sum": prorated_sum,
-            "mean": mean,
+            "prorated_sum": entry["prorated_sum"],
+            "mean": entry["mean"],
             "pomp_score": pomp_score,
         }
 
-    es = domains_payload["emotional_stability"]
+    es = domain_entries["emotional_stability"]
     es_mean = es["mean"]
     es_prorated = es["prorated_sum"]
     es_pomp = es["pomp_score"]
@@ -419,27 +382,20 @@ def score_ipip_big_five(
         "answered_count": n_answered,
     }
 
-    total_answered = sum(domain_answered_counts.values())
-    total_missing = TOTAL_ITEMS - total_answered
-    if total_answered == TOTAL_ITEMS:
-        overall_status: ScaleStatus = "complete"
-    elif insufficient_domains == len(DOMAIN_ORDER):
-        overall_status = "insufficient_items"
-    else:
-        overall_status = "partial"
-
-    result: dict[str, JsonValue] = {
-        "mode": "score",
-        "scale_id": SCALE_ID,
-        "status": overall_status,
-        "answered_count": total_answered,
-        "missing_count": total_missing,
-        "total_items": TOTAL_ITEMS,
+    domains_payload: dict[str, JsonValue] = {
+        domain: entry for domain, entry in domain_entries.items()
+    }
+    return {
+        "mode": raw_result["mode"],
+        "scale_id": raw_result["scale_id"],
+        "status": raw_result["status"],
+        "answered_count": raw_result["answered_count"],
+        "missing_count": raw_result["missing_count"],
+        "total_items": raw_result["total_items"],
         "norms_available": False,
-        "domains": dict(domains_payload),
+        "domains": domains_payload,
         "neuroticism_mirror": neuroticism_mirror,
         "response_validity": response_validity,
-        "item_breakdown": breakdown,
-        "provenance": scale_provenance(),
+        "item_breakdown": raw_result["item_breakdown"],
+        "provenance": raw_result["provenance"],
     }
-    return result

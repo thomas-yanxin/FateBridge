@@ -2,7 +2,7 @@
 
 [文档中心](../README.md) · [核心概念](../agent/concepts.md) · [API 参考](api-reference.md)
 
-本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 80 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
+本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 14 个 family 与 86 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
 
 状态分类：
 
@@ -11,7 +11,7 @@
 - `Partial` / `Limited`：已实现明确子集，存在未覆盖或未裁定的规则范围。
 - `Excluded`：当前仓库不提供该能力。
 
-> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **80 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **80 项业务能力**，分为 **12 个 family**。目录共有 80 条记录，CLI 可执行 80 条。
+> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **86 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **86 项业务能力**，分为 **14 个 family**。目录共有 86 条记录，CLI 可执行 86 条。
 
 ## 怎样核对一次结果
 
@@ -22,7 +22,7 @@
 | 数值与时间精度 | `run_metadata.engine_is_approximate`、`time_adjustment` 及 `include=["audit"]` 下的 `chart_profile.ephemeris_model` | 依赖库可导入不代表已加载外部 `.se1` 星历文件，降级会在默认响应直接告警 |
 | 可追溯性 | 原输入、按需 `include=["audit"]` 完整回执、版本、来源与环境 | 默认仅输出可操作信号，重放需保留原输入、`replay_overrides`、`as_of` 与环境设置 |
 
-## 1. 总览：12 个 family / 80 个工具
+## 1. 总览：14 个 family / 86 个工具
 
 | family | 工具数 | 主题 | 总体状态 |
 | --- | --- | --- | --- |
@@ -31,13 +31,15 @@
 | `timing` | 9 | 大运 / 流年 / 流月 / 流日 / 流时 / 节气 / 农历 | Implemented |
 | `divination` | 9 | 梅花、六爻、统摄法、参评数、河洛、宿占、占星骰 | Implemented |
 | `metaphysics` | 9 | 紫微斗数、六壬、奇门、太乙、金口诀、三式合参 | Implemented |
-| `astro` | 9 | 核心星盘、印占本命／分盘／达沙、果老、德国盘、人类图及关系盘 | Implemented（精度依赖星历） |
+| `astro` | 10 | 核心星盘、幸运地图（ACG）、印占本命／分盘／达沙、果老、德国盘、人类图及关系盘 | Implemented（精度依赖星历） |
 | `western_timing` | 12 | 西占推运总览与 11 项独立推运技法（返照/行运/主限/法达等） | Implemented（依赖 backend） |
 | `western_event` | 4 | 事件占星（世俗/卜卦/择日/多重回归） | Implemented（依赖 backend） |
 | `western_lifespan` | 13 | 传统阶段与周期技法（不用于寿命推断） | Implemented（依赖 backend） |
 | `knowledge` | 1 | 离线地名解析 | Implemented |
 | `fengshui` | 8 | 公共方位与地磁、命卦、八宅三要、金锁 24 山、四层紫白、玄空宅盘、多层合参 | Implemented（明确版本） |
-| `psychometrics` | 1 | Goldberg (1992) IPIP 50 题大五人格因子标记量表 | Implemented |
+| `mayan` | 1 | Dreamspell 13 月亮历与古典玛雅历（GMT 584283） | Implemented |
+| `numerology` | 1 | 毕达哥拉斯 / 迦勒底生命灵数与倒三角生命密码 | Implemented |
+| `psychometrics` | 4 | IPIP 大五人格、荣格 32 题心理类型、恋爱能力五维与九型人格 45 题量表 | Implemented |
 | 仓库内前端 | — | 内置 Web UI | Excluded |
 | 存储 / 账户 | — | 持久化数据库、历史记录、用户体系 | Excluded |
 
@@ -117,6 +119,7 @@
 | `hamburg_midpoint_chart` | 德国汉堡 22 因素、231 中点轴与太阳弧派生盘 | Implemented（需 Swiss） |
 | `human_design` | [人类图](domains/human-design.md) 88° 双时刻、26 激活、36 通道与类型权威 | Implemented（限定机制） |
 | `relationship_chart` | 关系/合盘（`compare`/`composite`/`influence`/`timespace`/`marks`） | Implemented / Approximate |
+| `astrocartography` | 幸运地图（ACG）：行星 MC/IC/ASC/DSC 线、Parans、Local Space 与全球城市重置星盘 | Implemented / Approximate |
 
 ### 2.7 `western_timing` —— 西占推运（Implemented，依赖 backend）
 
@@ -188,6 +191,21 @@
 | 工具 | 范围 | 状态 |
 | --- | --- | --- |
 | `ipip_big_five` | Goldberg (1992) IPIP 50 题大五人格因子标记量表：条目清单与 1–5 确定性计分 | Implemented |
+| `jungian_type` | 荣格心理类型 32 题双极量表（I/E 分类、四维 16 型、气质型与 Grant 八维认知功能栈） | Implemented |
+| `romantic_competence` | 恋爱能力 30 题五维评估量表（依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限） | Implemented |
+| `enneagram` | 九型人格 45 题标准量表（原始分、自模份额、z 分数、侧翼 Wing、Tritype 与动态箭头） | Implemented |
+
+### 2.13 `mayan` —— 玛雅历法（Implemented）
+
+| 工具 | 范围 | 状态 |
+| --- | --- | --- |
+| `mayan_calendar` | Dreamspell 13 月亮历（Kin/调性/图腾/五维神谕/波符/城堡/52 年太阳回归）与古典玛雅历（GMT 584283）及双人合盘 | Implemented |
+
+### 2.14 `numerology` —— 生命灵数（Implemented）
+
+| 工具 | 范围 | 状态 |
+| --- | --- | --- |
+| `numerology` | 毕达哥拉斯 / 迦勒底生命灵数：主命数、九宫格、五层倒三角生命密码、姓名数字、流年流月流日与双人合盘 | Implemented |
 
 ## 3. 精度与依赖说明
 

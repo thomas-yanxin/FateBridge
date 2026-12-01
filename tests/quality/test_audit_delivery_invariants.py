@@ -78,12 +78,12 @@ def _business_body(payload: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in payload.items() if k not in {"run_metadata", "summary"}}
 
 
-def test_default_delivery_determinism_and_clock_free_batch_across_all_82_tools() -> (
+def test_default_delivery_determinism_and_clock_free_batch_across_all_86_tools() -> (
     None
 ):
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 80
+    assert len(catalog) == 86
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -146,12 +146,12 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_82_tools()
     assert _compact_json(b1) == _compact_json(b2)
 
 
-def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_82_tools() -> (
+def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_86_tools() -> (
     None
 ):
-    """All 82 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
+    """All 86 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
     catalog = all_catalog()
-    assert len(catalog) == 80
+    assert len(catalog) == 86
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
     telemetry_leaks: dict[str, list[str]] = {}
@@ -242,8 +242,8 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_82_t
     assert not audit_leaks, f"Default audit-field leaks: {audit_leaks}"
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
     assert (
-        total_default_bytes <= 325_000
-    ), f"Aggregate 82-tool default bytes exceeded 325 KB guardrail: {total_default_bytes}"
+        total_default_bytes <= 355_000
+    ), f"Aggregate 86-tool default bytes exceeded 355 KB guardrail: {total_default_bytes}"
     assert (
         total_default_bytes < total_audit_bytes
     ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"

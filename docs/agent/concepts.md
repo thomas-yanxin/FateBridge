@@ -26,7 +26,7 @@ FateBridge 把确定性计算与自然语言对话拆开处理。本文说明职
 | 概念 | 含义 | 何时使用 |
 | --- | --- | --- |
 | 工具（Tool） | 单项确定性计算的输入输出契约 | 已知计算目标，核对 Schema 后直接调用 |
-| 分类（`family`） | 中央目录的 12 个能力分类 | 缩小发现范围，或用 `FATEBRIDGE_MCP_FAMILIES` 裁剪 MCP 公开范围 |
+| 分类（`family`） | 中央目录的 14 个能力分类 | 缩小发现范围，或用 `FATEBRIDGE_MCP_FAMILIES` 裁剪 MCP 公开范围 |
 
 MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（无 MCP 资源）；三端能力边界与路径映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)，全量能力见[算法覆盖矩阵](../reference/algorithm-coverage.md)。
 
