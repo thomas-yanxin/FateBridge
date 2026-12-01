@@ -13,6 +13,7 @@ from fatebridge.core.psychometrics.enneagram import (
     EnneagramTypeKey,
     HarmonicGroup,
     HornevianGroup,
+    ObjectRelationsGroup,
 )
 from fatebridge.core.psychometrics.ipip_big_five import BigFiveDomain
 from fatebridge.core.psychometrics.jungian_type import (
@@ -42,6 +43,19 @@ class ScaleProvenanceBase(AuditOutput):
     reverse_scoring_rule: str | None = None
     missing_item_policy: str | None = None
     total_items: int | None = None
+
+
+class ResponseDiagnosticsOutput(PartialOutput):
+    answered_count: int | None = None
+    raw_mean: float | None = None
+    raw_std: float | None = None
+    min_value: int | None = None
+    max_value: int | None = None
+    distinct_values_used: int | None = None
+    midpoint_ratio: float | None = None
+    extreme_response_ratio: float | None = None
+    is_straightlined: bool | None = None
+    max_consecutive_identical_run: int | None = None
 
 
 class IpipScaleProvenance(ScaleProvenanceBase):
@@ -172,6 +186,7 @@ class JungianTypeOutput(ProjectedOutput):
     temperament_code: TemperamentCode | None = None
     dichotomies: dict[str, JungianDichotomyOutput] | None = None
     cognitive_function_stack: list[CognitiveFunctionOutput] | None = None
+    response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[JungianItemBreakdownOutput] | None = None
     provenance: JungianScaleProvenance | None = None
 
@@ -210,13 +225,22 @@ class AttachmentModelOutput(PartialOutput):
     avoidance_score: float | None = None
     midpoint: float | None = None
     quadrant: AttachmentQuadrant | None = None
+    is_borderline: bool | None = None
+    candidate_quadrants: list[AttachmentQuadrant] | None = None
+    model_of_self: float | None = None
+    model_of_other: float | None = None
+    circumplex_angle_deg: float | None = None
+    security_index_100: float | None = None
     anxiety_margin: float | None = None
     avoidance_margin: float | None = None
     distance_from_secure_origin: float | None = None
 
 
 class RomanticCompositeOutput(PartialOutput):
+    is_complete: bool | None = None
     scored_dimension_count: int | None = None
+    scored_dimensions: list[RomanticDimension] | None = None
+    unscored_dimensions: list[RomanticDimension] | None = None
     overall_mean: float | None = None
     overall_index_100: float | None = None
     dimension_spread: float | None = None
@@ -247,6 +271,7 @@ class RomanticCompetenceOutput(ProjectedOutput):
     dimensions: dict[str, RomanticDimensionOutput] | None = None
     attachment_model: AttachmentModelOutput | None = None
     composite: RomanticCompositeOutput | None = None
+    response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[RomanticItemBreakdownOutput] | None = None
     provenance: RomanticScaleProvenance | None = None
 
@@ -273,6 +298,7 @@ class EnneagramTypeScoreOutput(PartialOutput):
     center: EnneagramCenter | None = None
     hornevian_group: HornevianGroup | None = None
     harmonic_group: HarmonicGroup | None = None
+    object_relations_group: ObjectRelationsGroup | None = None
     status: DimensionStatus | None = None
     answered_count: int | None = None
     missing_count: int | None = None
@@ -310,6 +336,7 @@ class EnneagramTritypeOutput(PartialOutput):
     dominant_center_candidates: list[EnneagramCenter] | None = None
     ordered_types: list[int] | None = None
     tritype_code: str | None = None
+    has_tritype_tie: bool | None = None
     tritype_candidates: list[str] | None = None
 
 
@@ -318,6 +345,25 @@ class EnneagramArrowsOutput(PartialOutput):
     integration_mean: float | None = None
     disintegration_type: int | None = None
     disintegration_mean: float | None = None
+
+
+class EnneagramCandidateProfileOutput(PartialOutput):
+    type_number: int | None = None
+    wing: EnneagramWingOutput | None = None
+    arrows: EnneagramArrowsOutput | None = None
+
+
+class EnneagramTriadSummaryOutput(PartialOutput):
+    means: dict[str, float] | None = None
+    dominant: str | None = None
+    dominant_candidates: list[str] | None = None
+
+
+class EnneagramTriadProfilesOutput(PartialOutput):
+    centers: EnneagramTriadSummaryOutput | None = None
+    hornevian: EnneagramTriadSummaryOutput | None = None
+    harmonic: EnneagramTriadSummaryOutput | None = None
+    object_relations: EnneagramTriadSummaryOutput | None = None
 
 
 class EnneagramRankEntryOutput(PartialOutput):
@@ -353,10 +399,14 @@ class EnneagramOutput(ProjectedOutput):
     primary_type_candidates: list[int] | None = None
     has_primary_tie: bool | None = None
     top_margin: float | None = None
+    profile_differentiation: float | None = None
     types: dict[str, EnneagramTypeScoreOutput] | None = None
     wing: EnneagramWingOutput | None = None
     tritype: EnneagramTritypeOutput | None = None
     arrows: EnneagramArrowsOutput | None = None
+    candidate_profiles: list[EnneagramCandidateProfileOutput] | None = None
+    triad_profiles: EnneagramTriadProfilesOutput | None = None
     ranking: list[EnneagramRankEntryOutput] | None = None
+    response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[EnneagramItemBreakdownOutput] | None = None
     provenance: EnneagramScaleProvenance | None = None

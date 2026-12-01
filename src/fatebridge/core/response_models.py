@@ -71,7 +71,19 @@ _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
     "place_lookup": ("fatebridge.core.contracts.reference", "PlaceLookupOutput"),
     "human_design": ("fatebridge.core.contracts.human_design", "HumanDesignOutput"),
     "ipip_big_five": ("fatebridge.core.contracts.psychometrics", "IpipBigFiveOutput"),
+    "jungian_type": ("fatebridge.core.contracts.psychometrics", "JungianTypeOutput"),
+    "romantic_competence": (
+        "fatebridge.core.contracts.psychometrics",
+        "RomanticCompetenceOutput",
+    ),
+    "enneagram": ("fatebridge.core.contracts.psychometrics", "EnneagramOutput"),
+    "mayan_calendar": ("fatebridge.core.contracts.mayan", "MayanCalendarOutput"),
+    "numerology": ("fatebridge.core.contracts.life_numerology", "NumerologyOutput"),
     "astrology_chart": ("fatebridge.core.contracts.astro", "AstrologyChartOutput"),
+    "astrocartography": (
+        "fatebridge.core.contracts.astrocartography",
+        "AstrocartographyOutput",
+    ),
     "thirteen_sector_chart": (
         "fatebridge.core.contracts.astro",
         "ThirteenSectorChartOutput",

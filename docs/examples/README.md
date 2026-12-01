@@ -15,7 +15,7 @@
 
 ## 运行示例
 
-按[快速入门](../developer/getting-started.md)安装后，在仓库根目录执行 CLI（所有 80 个目录命令均支持 `--request-file`）：
+按[快速入门](../developer/getting-started.md)安装后，在仓库根目录执行 CLI（所有 86 个目录命令均支持 `--request-file`）：
 
 ```bash
 uv run --extra dev fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json \

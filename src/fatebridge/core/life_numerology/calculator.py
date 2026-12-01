@@ -191,10 +191,33 @@ def _compute_natal_grid(
     missing_numbers = [d for d in range(1, 10) if full_counts[f"digit_{d}"] == 0]
     present_set = set(present_numbers)
 
+    innate_present_numbers = [
+        d for d in range(1, 10) if innate_counts[f"digit_{d}"] > 0
+    ]
+    innate_missing_numbers = [
+        d for d in range(1, 10) if innate_counts[f"digit_{d}"] == 0
+    ]
+    innate_present_set = set(innate_present_numbers)
+
     primary_lines = [
         line_id
         for line_id, required in PRIMARY_GRID_LINES
         if all(d in present_set for d in required)
+    ]
+    full_empty_lines = [
+        line_id
+        for line_id, required in PRIMARY_GRID_LINES
+        if all(d not in present_set for d in required)
+    ]
+    innate_primary_lines = [
+        line_id
+        for line_id, required in PRIMARY_GRID_LINES
+        if all(d in innate_present_set for d in required)
+    ]
+    innate_empty_lines = [
+        line_id
+        for line_id, required in PRIMARY_GRID_LINES
+        if all(d not in innate_present_set for d in required)
     ]
     minor_diagonals = [
         diag_id
@@ -206,17 +229,34 @@ def _compute_natal_grid(
     full_counts_json: dict[str, JsonValue] = dict(full_counts)
     present_json: list[JsonValue] = list(present_numbers)
     missing_json: list[JsonValue] = list(missing_numbers)
+    innate_present_json: list[JsonValue] = list(innate_present_numbers)
+    innate_missing_json: list[JsonValue] = list(innate_missing_numbers)
     primary_json: list[JsonValue] = list(primary_lines)
+    full_empty_json: list[JsonValue] = list(full_empty_lines)
+    innate_primary_json: list[JsonValue] = list(innate_primary_lines)
+    innate_empty_json: list[JsonValue] = list(innate_empty_lines)
     minor_json: list[JsonValue] = list(minor_diagonals)
 
     return {
         "innate_digit_counts": innate_counts_json,
         "full_digit_counts": full_counts_json,
+        "innate_present_numbers": innate_present_json,
+        "innate_missing_numbers": innate_missing_json,
+        "innate_primary_lines": innate_primary_json,
+        "innate_empty_lines": innate_empty_json,
         "present_numbers": present_json,
         "missing_numbers": missing_json,
         "primary_lines": primary_json,
+        "full_empty_lines": full_empty_json,
         "minor_diagonals": minor_json,
     }
+
+
+def _reduce_triangle_pair(a: int, b: int) -> tuple[int, bool]:
+    """Reduce a base pair in the Chinese Life Code Triangle, applying 0 + 0 = 5."""
+    if a == 0 and b == 0:
+        return 5, True
+    return _reduce_single_digit_allow_zero(a + b), False
 
 
 def _compute_life_code_triangle(
@@ -224,10 +264,11 @@ def _compute_life_code_triangle(
 ) -> dict[str, JsonValue]:
     date_tokens = f"{day:02d}{month:02d}{year // 100:02d}{year % 100:02d}"
     row_1 = [int(ch) for ch in date_tokens]
-    i_val = _reduce_single_digit_allow_zero(row_1[0] + row_1[1])
-    j_val = _reduce_single_digit_allow_zero(row_1[2] + row_1[3])
-    k_val = _reduce_single_digit_allow_zero(row_1[4] + row_1[5])
-    l_val = _reduce_single_digit_allow_zero(row_1[6] + row_1[7])
+    i_val, z_i = _reduce_triangle_pair(row_1[0], row_1[1])
+    j_val, z_j = _reduce_triangle_pair(row_1[2], row_1[3])
+    k_val, z_k = _reduce_triangle_pair(row_1[4], row_1[5])
+    l_val, z_l = _reduce_triangle_pair(row_1[6], row_1[7])
+    zero_pair_rule_applied = z_i or z_j or z_k or z_l
     row_2 = [i_val, j_val, k_val, l_val]
 
     m_val = _reduce_single_digit_allow_zero(i_val + j_val)
@@ -236,19 +277,46 @@ def _compute_life_code_triangle(
 
     main_code = _reduce_single_digit_allow_zero(m_val + n_val)
 
-    left_top = _reduce_single_digit_allow_zero(i_val + m_val)
-    left_bottom = _reduce_single_digit_allow_zero(j_val + m_val)
-    left_sum = _reduce_single_digit_allow_zero(left_top + left_bottom)
+    x_code = _reduce_single_digit_allow_zero(i_val + m_val)
+    w_code = _reduce_single_digit_allow_zero(j_val + m_val)
+    s_code = _reduce_single_digit_allow_zero(x_code + w_code)
 
-    right_top = _reduce_single_digit_allow_zero(k_val + n_val)
-    right_bottom = _reduce_single_digit_allow_zero(l_val + n_val)
-    right_sum = _reduce_single_digit_allow_zero(right_top + right_bottom)
+    v_code = _reduce_single_digit_allow_zero(k_val + n_val)
+    u_code = _reduce_single_digit_allow_zero(l_val + n_val)
+    t_code = _reduce_single_digit_allow_zero(v_code + u_code)
 
-    bottom_left = _reduce_single_digit_allow_zero(m_val + main_code)
-    bottom_right = _reduce_single_digit_allow_zero(n_val + main_code)
-    bottom_sum = _reduce_single_digit_allow_zero(bottom_left + bottom_right)
+    p_code = _reduce_single_digit_allow_zero(m_val + main_code)
+    q_code = _reduce_single_digit_allow_zero(n_val + main_code)
+    r_code = _reduce_single_digit_allow_zero(p_code + q_code)
 
     subconscious_code = _reduce_single_digit_allow_zero(i_val + l_val + main_code)
+
+    inner_triplets = [
+        f"{i_val}{j_val}{m_val}",
+        f"{k_val}{l_val}{n_val}",
+        f"{m_val}{n_val}{main_code}",
+    ]
+    left_triplets = [
+        f"{i_val}{m_val}{x_code}",
+        f"{j_val}{m_val}{w_code}",
+        f"{x_code}{w_code}{s_code}",
+    ]
+    right_triplets = [
+        f"{k_val}{n_val}{v_code}",
+        f"{l_val}{n_val}{u_code}",
+        f"{v_code}{u_code}{t_code}",
+    ]
+    top_outer_triplets = [
+        f"{m_val}{main_code}{p_code}",
+        f"{n_val}{main_code}{q_code}",
+        f"{p_code}{q_code}{r_code}",
+    ]
+    all_12_triplets: list[JsonValue] = [
+        *inner_triplets,
+        *left_triplets,
+        *right_triplets,
+        *top_outer_triplets,
+    ]
 
     row_1_json: list[JsonValue] = list(row_1)
     row_2_json: list[JsonValue] = list(row_2)
@@ -259,14 +327,33 @@ def _compute_life_code_triangle(
         "row_2": row_2_json,
         "row_3": row_3_json,
         "main_code": main_code,
+        "zero_pair_rule_applied": zero_pair_rule_applied,
+        "codes": {
+            "i_code": i_val,
+            "j_code": j_val,
+            "k_code": k_val,
+            "l_code": l_val,
+            "m_code": m_val,
+            "n_code": n_val,
+            "o_code": main_code,
+        },
         "outer_codes": {
-            "left_top": left_top,
-            "left_bottom": left_bottom,
-            "left_sum": left_sum,
-            "right_top": right_top,
-            "right_bottom": right_bottom,
-            "right_sum": right_sum,
-            "bottom_sum": bottom_sum,
+            "p_code": p_code,
+            "q_code": q_code,
+            "r_code": r_code,
+            "s_code": s_code,
+            "t_code": t_code,
+            "u_code": u_code,
+            "v_code": v_code,
+            "w_code": w_code,
+            "x_code": x_code,
+        },
+        "combined_codes": {
+            "inner": list(inner_triplets),
+            "left": list(left_triplets),
+            "right": list(right_triplets),
+            "top_outer": list(top_outer_triplets),
+            "all_12": all_12_triplets,
         },
         "subconscious_code": subconscious_code,
     }
@@ -370,6 +457,12 @@ def _compute_core_birth_numbers(
     talent_digits = (
         [int(ch) for ch in str(straight_total)] if straight_total >= 10 else []
     )
+    intermediate_chain_digits: list[JsonValue] = [
+        int(ch)
+        for step in life_path_straight.reduction_chain[1:-1]
+        for ch in str(step)
+        if ch != "0"
+    ]
     methods_agree = life_path.value == life_path_straight.value
 
     attitude_number = reduce_number(month + day, preserve_master=True)
@@ -396,6 +489,7 @@ def _compute_core_birth_numbers(
         "life_path_straight_sum": life_path_straight.to_dict(),
         "life_path_methods_agree": methods_agree,
         "talent_digits": talent_digits_json,
+        "intermediate_chain_digits": intermediate_chain_digits,
         "birthday_number": day_red.to_dict(),
         "attitude_number": attitude_number.to_dict(),
         "generation_number": year_red.to_dict(),
@@ -470,8 +564,12 @@ def _compute_name_profile(
     digit_counts: dict[int, int] = {d: 0 for d in range(1, max_digit + 1)}
 
     first_vowel: dict[str, JsonValue] | None = None
+    word_numbers: list[JsonValue] = []
     global_idx = 0
     for word_idx, word in enumerate(words):
+        word_all: list[int] = []
+        word_vowels: list[int] = []
+        word_consonants: list[int] = []
         for char_idx, letter in enumerate(word):
             val = letter_map[letter]
             is_vowel = _is_vowel_in_word(word, char_idx)
@@ -485,14 +583,32 @@ def _compute_name_profile(
                 }
             )
             all_values.append(val)
+            word_all.append(val)
             digit_counts[val] += 1
             if is_vowel:
                 vowel_values.append(val)
+                word_vowels.append(val)
                 if first_vowel is None and word_idx == 0:
                     first_vowel = {"letter": letter, "value": val}
             else:
                 consonant_values.append(val)
+                word_consonants.append(val)
             global_idx += 1
+        word_numbers.append(
+            {
+                "word_index": word_idx,
+                "word": word,
+                "expression": reduce_number(
+                    sum(word_all), preserve_master=True
+                ).to_dict(),
+                "soul_urge": reduce_number(
+                    sum(word_vowels), preserve_master=True
+                ).to_dict(),
+                "personality": reduce_number(
+                    sum(word_consonants), preserve_master=True
+                ).to_dict(),
+            }
+        )
 
     if first_vowel is None:
         for entry in letter_breakdown:
@@ -552,6 +668,7 @@ def _compute_name_profile(
         "digit_counts": {
             f"digit_{d}": digit_counts[d] for d in range(1, max_digit + 1)
         },
+        "word_numbers": word_numbers,
         "letter_breakdown": breakdown_json,
     }
     return profile, words
@@ -615,15 +732,29 @@ def _transit_for_track(
 
 def _compute_transit_letters(
     *, words: list[str], age: int, system: NumerologySystem
-) -> tuple[list[JsonValue], dict[str, JsonValue]]:
+) -> tuple[list[JsonValue], dict[str, JsonValue], str]:
     letter_map = _letter_map_for_system(system)
-    tracks: list[tuple[Literal["physical", "mental", "spiritual"], str]] = [
-        ("physical", words[0])
-    ]
     if len(words) >= 3:
-        tracks.append(("mental", "".join(words[1:-1])))
-    if len(words) >= 2:
-        tracks.append(("spiritual", words[-1]))
+        tracks: list[tuple[Literal["physical", "mental", "spiritual"], str]] = [
+            ("physical", words[0]),
+            ("mental", "".join(words[1:-1])),
+            ("spiritual", words[-1]),
+        ]
+        mental_track_source = "middle_name"
+    elif len(words) == 2:
+        tracks = [
+            ("physical", words[0]),
+            ("mental", words[-1]),
+            ("spiritual", words[-1]),
+        ]
+        mental_track_source = "surname_fallback"
+    else:
+        tracks = [
+            ("physical", words[0]),
+            ("mental", words[0]),
+            ("spiritual", words[0]),
+        ]
+        mental_track_source = "single_name_fallback"
 
     raw_transits = [
         _transit_for_track(
@@ -634,7 +765,7 @@ def _compute_transit_letters(
     essence_sum = sum(int(str(item["value"])) for item in raw_transits)
     essence_number = reduce_number(essence_sum, preserve_master=True)
     transit_letters: list[JsonValue] = list(raw_transits)
-    return transit_letters, essence_number.to_dict()
+    return transit_letters, essence_number.to_dict(), mental_track_source
 
 
 def _resolve_analysis_date(
@@ -712,30 +843,40 @@ def _compute_timing(
     )
 
     universal_year = reduce_number(analysis_date.year, preserve_master=True)
-    a_month_single = reduce_number(
-        analysis_date.month, preserve_master=False
-    ).single_digit
-    a_day_single = reduce_number(analysis_date.day, preserve_master=False).single_digit
+    a_month = reduce_number(analysis_date.month, preserve_master=True)
+    a_day = reduce_number(analysis_date.day, preserve_master=True)
 
     universal_month = reduce_number(
-        universal_year.single_digit + a_month_single, preserve_master=True
+        universal_year.value + a_month.value, preserve_master=True
     )
     universal_day = reduce_number(
-        universal_month.single_digit + a_day_single, preserve_master=True
+        universal_month.value + a_day.value, preserve_master=True
     )
 
-    b_month_single = reduce_number(birth_date.month, preserve_master=False).single_digit
-    b_day_single = reduce_number(birth_date.day, preserve_master=False).single_digit
+    b_month = reduce_number(birth_date.month, preserve_master=True)
+    b_day = reduce_number(birth_date.day, preserve_master=True)
 
     personal_year = reduce_number(
-        b_month_single + b_day_single + universal_year.single_digit,
+        b_month.value + b_day.value + universal_year.value,
         preserve_master=True,
     )
     personal_month = reduce_number(
-        personal_year.single_digit + a_month_single, preserve_master=True
+        personal_year.value + a_month.value, preserve_master=True
     )
     personal_day = reduce_number(
-        personal_month.single_digit + a_day_single, preserve_master=True
+        personal_month.value + a_day.value, preserve_master=True
+    )
+
+    rollover_cal_year = (
+        analysis_date.year
+        if (analysis_date.month, analysis_date.day)
+        >= (birth_date.month, birth_date.day)
+        else analysis_date.year - 1
+    )
+    rollover_universal_year = reduce_number(rollover_cal_year, preserve_master=True)
+    personal_year_birthday_rollover = reduce_number(
+        b_month.value + b_day.value + rollover_universal_year.value,
+        preserve_master=True,
     )
 
     pinnacles = lifespan_cycles["pinnacles"]
@@ -752,6 +893,10 @@ def _compute_timing(
         "universal_month": universal_month.to_dict(),
         "universal_day": universal_day.to_dict(),
         "personal_year": personal_year.to_dict(),
+        "personal_year_birthday_rollover": personal_year_birthday_rollover.to_dict(),
+        "personal_year_methods_agree": (
+            personal_year.value == personal_year_birthday_rollover.value
+        ),
         "personal_month": personal_month.to_dict(),
         "personal_day": personal_day.to_dict(),
         "active_pinnacle_index": _active_cycle_index(age, pinnacles),
@@ -760,10 +905,11 @@ def _compute_timing(
     }
 
     if name_words is not None:
-        transit_letters, essence_number = _compute_transit_letters(
+        transit_letters, essence_number, mental_track_source = _compute_transit_letters(
             words=name_words, age=age, system=system
         )
         timing_payload["essence_number"] = essence_number
+        timing_payload["mental_track_source"] = mental_track_source
         timing_payload["transit_letters"] = transit_letters
 
     return timing_payload

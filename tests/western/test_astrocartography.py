@@ -484,3 +484,89 @@ def test_extra_bodies_chiron_and_continent_filter(
     assert all(city["continent"] == "EU" for city in res["matched_cities"])
     AstrocartographyOutput.model_validate(res, context={"full_result": True})
     _assert_recursive_snake_case_and_no_cjk_keys(res)
+
+
+def test_south_node_in_mundo_shift_active_parans_and_angle_aspects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
+    mid_lat_paran = next(
+        p
+        for p in calculate_astrocartography(**SAMPLE_BIRTH)["parans"]
+        if abs(p["latitude"]) < 60.0
+    )
+    res = calculate_astrocartography(
+        **SAMPLE_BIRTH,
+        target_places=["上海", "纽约"],
+        target_coordinates=[
+            GeoCoordinateInput(
+                label="paran_lat_probe",
+                latitude=mid_lat_paran["latitude"],
+                longitude=120.0,
+            )
+        ],
+        country="CN",
+        orb_degrees=3.0,
+        max_cities=8,
+    )
+    assert "error" not in res
+    assert res["chart_profile"]["paran_latitude_orb_deg"] == 1.0
+
+    lines_by_id = {line["id"]: line for line in res["planetary_lines"]}
+    assert "south_node" in lines_by_id
+    nn = lines_by_id["north_node"]
+    sn = lines_by_id["south_node"]
+    assert sn["ecliptic_longitude"] == pytest.approx(
+        (nn["ecliptic_longitude"] + 180.0) % 360.0, abs=1e-9
+    )
+    assert sn["dec_deg"] == pytest.approx(-nn["dec_deg"], abs=1e-9)
+    assert abs(
+        _wrap_signed_deg(sn["mc_longitude"] - nn["mc_longitude"])
+    ) == pytest.approx(180.0, abs=1e-9)
+
+    sun = lines_by_id["sun"]
+    pluto = lines_by_id["pluto"]
+    assert abs(sun["in_mundo_mc_shift_deg"]) < 1e-3
+    assert abs(pluto["in_mundo_mc_shift_deg"]) > 1.0
+
+    assert any(
+        site["active_parans"]
+        for site in (res["birth_location"], *res["target_locations"])
+    )
+    for site in (res["birth_location"], *res["target_locations"]):
+        assert isinstance(site["active_parans"], list)
+        expected_paran_count = sum(
+            1 for p in res["parans"] if abs(site["latitude"] - p["latitude"]) <= 1.0
+        )
+        assert len(site["active_parans"]) == expected_paran_count
+        for ap in site["active_parans"]:
+            assert ap["latitude_orb_deg"] <= 1.0 + 1e-12
+            assert abs(site["latitude"] - ap["paran_latitude"]) == pytest.approx(
+                ap["latitude_orb_deg"], abs=1e-9
+            )
+            assert ap["crossing_distance_km"] >= 0.0
+
+        for prox in site["body_line_proximities"]:
+            assert 0.0 <= prox["zodiacal_mc_orb_deg"] <= 180.0
+            assert 0.0 <= prox["zodiacal_ic_orb_deg"] <= 180.0
+            assert 0.0 <= prox["zodiacal_asc_orb_deg"] <= 180.0
+            assert 0.0 <= prox["zodiacal_dsc_orb_deg"] <= 180.0
+            assert prox["zodiacal_mc_orb_deg"] + prox[
+                "zodiacal_ic_orb_deg"
+            ] == pytest.approx(180.0, abs=1e-9)
+
+        for hit in site["angle_aspect_hits"]:
+            assert hit["aspect"] in {"sextile", "square", "trine"}
+            assert hit["orb_deg"] <= 3.0 + 1e-12
+            assert abs(hit["separation_deg"] - hit["exact_angle_deg"]) == pytest.approx(
+                hit["orb_deg"], abs=1e-9
+            )
+
+    for city in res["matched_cities"]:
+        assert isinstance(city["active_parans"], list)
+        for ap in city["active_parans"]:
+            assert ap["latitude_orb_deg"] <= 1.0 + 1e-12
+            assert ap["crossing_distance_km"] >= 0.0
+
+    AstrocartographyOutput.model_validate(res, context={"full_result": True})
+    _assert_recursive_snake_case_and_no_cjk_keys(res)

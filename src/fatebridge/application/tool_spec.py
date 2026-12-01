@@ -46,6 +46,8 @@ Tradition = Literal[
     "human_design",
     "fengshui",
     "sukuyo",
+    "mayan",
+    "numerology",
     "psychometrics",
     "reference",
 ]

@@ -40,12 +40,42 @@ _ANCHOR_ABS_365 = 2013 * 365 + _JUL26_DOY_365
 
 ColorType = Literal["red", "white", "blue", "yellow"]
 DirectionType = Literal["east", "north", "west", "south"]
+ClanType = Literal["blood", "truth", "sky", "fire"]
+TimeCellType = Literal["input", "store", "process", "output", "matrix"]
+DimensionalPulsarType = Literal["time_4d", "life_1d", "sense_2d", "mind_3d"]
+OvertonePulsarType = Literal["1_6_11", "2_7_12", "3_8_13", "4_9", "5_10"]
 EarthFamilyType = Literal["cardinal", "core", "signal", "gateway", "polar"]
 OracleRoleType = Literal["destiny", "guide", "analog", "antipode", "occult"]
 LordOfNightType = Literal["G1", "G2", "G3", "G4", "G5", "G6", "G7", "G8", "G9"]
 
 _COLORS: tuple[ColorType, ...] = ("red", "white", "blue", "yellow")
 _DIRECTIONS: tuple[DirectionType, ...] = ("east", "north", "west", "south")
+_CLAN_BY_COLOR: dict[ColorType, tuple[ClanType, str, str]] = {
+    "red": ("blood", "Blood", "血族"),
+    "white": ("truth", "Truth", "真相族"),
+    "blue": ("sky", "Sky", "天空族"),
+    "yellow": ("fire", "Fire", "火族"),
+}
+_TIME_CELLS: tuple[tuple[TimeCellType, str, str], ...] = (
+    ("input", "Input", "输入"),
+    ("store", "Store", "储存"),
+    ("process", "Process", "处理"),
+    ("output", "Output", "输出"),
+    ("matrix", "Matrix", "矩阵"),
+)
+_DIMENSIONAL_PULSARS: tuple[DimensionalPulsarType, ...] = (
+    "time_4d",
+    "life_1d",
+    "sense_2d",
+    "mind_3d",
+)
+_OVERTONE_PULSARS: tuple[OvertonePulsarType, ...] = (
+    "1_6_11",
+    "2_7_12",
+    "3_8_13",
+    "4_9",
+    "5_10",
+)
 _EARTH_FAMILIES: tuple[EarthFamilyType, ...] = (
     "polar",
     "cardinal",
@@ -73,6 +103,9 @@ class _SealSpec:
     color: ColorType
     direction: DirectionType
     earth_family: EarthFamilyType
+    clan: ClanType
+    clan_name_en: str
+    clan_name_zh: str
 
 
 @dataclass(frozen=True)
@@ -148,8 +181,13 @@ _SEAL_DEFINITIONS: tuple[tuple[int, str, str, str, str], ...] = (
     (20, "yellow_sun", "Yellow Sun", "黄太阳", "Ahau"),
 )
 
-_SEALS: tuple[_SealSpec, ...] = tuple(
-    _SealSpec(
+
+def _build_seal_spec(
+    num: int, code: str, name_en: str, name_zh: str, maya_name: str
+) -> _SealSpec:
+    chromatic_color = _COLORS[((num - 5) % 20) // 5]
+    clan_code, clan_en, clan_zh = _CLAN_BY_COLOR[chromatic_color]
+    return _SealSpec(
         number=num,
         code=code,
         name_en=name_en,
@@ -158,7 +196,14 @@ _SEALS: tuple[_SealSpec, ...] = tuple(
         color=_COLORS[(num - 1) % 4],
         direction=_DIRECTIONS[(num - 1) % 4],
         earth_family=_EARTH_FAMILIES[num % 5],
+        clan=clan_code,
+        clan_name_en=clan_en,
+        clan_name_zh=clan_zh,
     )
+
+
+_SEALS: tuple[_SealSpec, ...] = tuple(
+    _build_seal_spec(num, code, name_en, name_zh, maya_name)
     for num, code, name_en, name_zh, maya_name in _SEAL_DEFINITIONS
 )
 
@@ -310,6 +355,8 @@ def _tone_dict(tone: _ToneSpec) -> dict[str, JsonValue]:
         "code": tone.code,
         "name_en": tone.name_en,
         "name_zh": tone.name_zh,
+        "dimensional_pulsar": _DIMENSIONAL_PULSARS[(tone.number - 1) % 4],
+        "overtone_pulsar": _OVERTONE_PULSARS[(tone.number - 1) % 5],
     }
 
 
@@ -320,6 +367,9 @@ def _seal_dict(seal: _SealSpec) -> dict[str, JsonValue]:
         "name_en": seal.name_en,
         "name_zh": seal.name_zh,
         "maya_name": seal.maya_name,
+        "clan": seal.clan,
+        "clan_name_en": seal.clan_name_en,
+        "clan_name_zh": seal.clan_name_zh,
     }
 
 
@@ -381,9 +431,14 @@ def dreamspell_signature_from_kin(kin: int) -> dict[str, JsonValue]:
 
     harmonic_num = ((kin - 1) // 4) + 1
     harmonic_start = (harmonic_num - 1) * 4 + 1
+    time_cell, time_cell_en, time_cell_zh = _TIME_CELLS[(harmonic_num - 1) % 5]
 
-    chromatic_num = ((kin - 1) // 5) + 1
-    chromatic_start = (chromatic_num - 1) * 5 + 1
+    chromatic_offset = (kin - 5) % 260
+    chromatic_num = (chromatic_offset // 5) + 1
+    chromatic_start = ((4 + (chromatic_num - 1) * 5) % 260) + 1
+    chromatic_end = ((chromatic_start - 1 + 4) % 260) + 1
+    chromatic_color = _COLORS[(chromatic_num - 1) % 4]
+    clan_code, clan_en, clan_zh = _CLAN_BY_COLOR[chromatic_color]
 
     return {
         "kin": kin,
@@ -420,13 +475,19 @@ def dreamspell_signature_from_kin(kin: int) -> dict[str, JsonValue]:
             "position": ((kin - 1) % 4) + 1,
             "start_kin": harmonic_start,
             "end_kin": harmonic_start + 3,
+            "time_cell": time_cell,
+            "time_cell_name_en": time_cell_en,
+            "time_cell_name_zh": time_cell_zh,
         },
         "chromatic": {
             "number": chromatic_num,
-            "position": ((kin - 1) % 5) + 1,
-            "color": _COLORS[(chromatic_num - 1) % 4],
+            "position": (chromatic_offset % 5) + 1,
+            "color": chromatic_color,
+            "clan": clan_code,
+            "clan_name_en": clan_en,
+            "clan_name_zh": clan_zh,
             "start_kin": chromatic_start,
-            "end_kin": chromatic_start + 4,
+            "end_kin": chromatic_end,
         },
         "is_gap_portal": kin in GAP_KINS,
         "is_mystic_column": 121 <= kin <= 140,
@@ -587,6 +648,12 @@ def classic_maya_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
     lord_of_night: LordOfNightType = f"G{night_idx}"  # type: ignore[assignment]
     calendar_round_day = (total_days % 18980) + 1
 
+    yb_total_days = total_days - haab_doy
+    yb_kin = ((_CLASSIC_EPOCH_TZOLKIN_KIN - 1 + yb_total_days) % 260) + 1
+    yb_num = ((yb_kin - 1) % 13) + 1
+    yb_sign_num = ((yb_kin - 1) % 20) + 1
+    yb_sign = _CLASSIC_DAY_SIGNS[yb_sign_num - 1]
+
     return {
         "correlation_constant": GMT_CORRELATION_CONSTANT,
         "long_count": {
@@ -616,6 +683,15 @@ def classic_maya_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
             "month_zh": haab_month.name_zh,
             "is_wayeb": haab_month.is_wayeb,
             "formatted": f"{haab_day} {haab_month.maya_name}",
+        },
+        "year_bearer": {
+            "kin_number": yb_kin,
+            "number": yb_num,
+            "day_sign_number": yb_sign.number,
+            "maya_name": yb_sign.maya_name,
+            "code": yb_sign.code,
+            "name_zh": yb_sign.name_zh,
+            "formatted": f"{yb_num} {yb_sign.maya_name}",
         },
         "lord_of_the_night": lord_of_night,
         "calendar_round_day": calendar_round_day,
@@ -669,13 +745,6 @@ def _kin_relation(natal_kin: int, other_kin: int) -> dict[str, JsonValue]:
     }
 
 
-def _most_recent_leap_feb29(year: int, month: int, day: int) -> int:
-    candidate = year if (month, day) >= (2, 29) else year - 1
-    while not _is_leap_year(candidate):
-        candidate -= 1
-    return candidate
-
-
 def _build_solar_return(
     birth_year: int,
     birth_month: int,
@@ -686,25 +755,54 @@ def _build_solar_return(
     analysis_day: int,
 ) -> dict[str, JsonValue]:
     is_feb29_birth = birth_month == 2 and birth_day == 29
-    if is_feb29_birth:
-        birthday_year = _most_recent_leap_feb29(
-            analysis_year, analysis_month, analysis_day
-        )
-        sr_date_str: str | None = f"{birthday_year:04d}-02-29"
-        sr_dreamspell = dreamspell_for_date(birthday_year, 2, 29)
-    else:
-        birthday_year = (
-            analysis_year
-            if (analysis_month, analysis_day) >= (birth_month, birth_day)
-            else analysis_year - 1
-        )
-        sr_date_str = f"{birthday_year:04d}-{birth_month:02d}-{birth_day:02d}"
-        sr_dreamspell = dreamspell_for_date(birthday_year, birth_month, birth_day)
-
+    birthday_year = (
+        analysis_year
+        if (analysis_month, analysis_day) >= (birth_month, birth_day)
+        else analysis_year - 1
+    )
     age_years = birthday_year - birth_year
     cycle_year = age_years % 52
     quarter = (cycle_year // 13) + 1
     quarter_pos = (cycle_year % 13) + 1
+    is_leap_birthday = _is_leap_year(birthday_year)
+
+    if is_feb29_birth:
+        if is_leap_birthday:
+            sr_date_str: str | None = f"{birthday_year:04d}-02-29"
+            sr_dreamspell = dreamspell_for_date(birthday_year, 2, 29)
+            is_hunab_ku = True
+            before_kin = sr_dreamspell["adjacent_before_kin"]
+            after_kin = sr_dreamspell["adjacent_after_kin"]
+        else:
+            sr_date_str = None
+            is_hunab_ku = False
+            before_kin = dreamspell_kin_for_date(birthday_year, 2, 28)
+            after_kin = dreamspell_kin_for_date(birthday_year, 3, 1)
+        return {
+            "birthday_year": birthday_year,
+            "is_leap_birthday_year": is_leap_birthday,
+            "solar_return_date": sr_date_str,
+            "age_years": age_years,
+            "destiny_cycle_year": cycle_year,
+            "destiny_castle_quarter": quarter,
+            "destiny_castle_quarter_color": _COLORS[quarter - 1],
+            "destiny_castle_quarter_position": quarter_pos,
+            "is_hunab_ku_leap_day": is_hunab_ku,
+            "adjacent_before_kin": before_kin,
+            "adjacent_after_kin": after_kin,
+            "kin": None,
+            "tone": None,
+            "seal": None,
+            "color": None,
+            "direction": None,
+            "earth_family": None,
+            "wavespell": None,
+            "castle": None,
+            "relation_to_natal_kin": None,
+        }
+
+    sr_date_str = f"{birthday_year:04d}-{birth_month:02d}-{birth_day:02d}"
+    sr_dreamspell = dreamspell_for_date(birthday_year, birth_month, birth_day)
     sr_kin_val = sr_dreamspell["kin"]
     sr_kin = sr_kin_val if isinstance(sr_kin_val, int) else None
     relation = (
@@ -715,6 +813,7 @@ def _build_solar_return(
 
     return {
         "birthday_year": birthday_year,
+        "is_leap_birthday_year": is_leap_birthday,
         "solar_return_date": sr_date_str,
         "age_years": age_years,
         "destiny_cycle_year": cycle_year,

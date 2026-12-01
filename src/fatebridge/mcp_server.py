@@ -29,7 +29,7 @@ _TRADITION_HINT = "|".join(get_args(Tradition))
 _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 
 MCP_INSTRUCTIONS = (
-    "FateBridge 是覆盖 12 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
+    "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
     "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或多词 q 筛选。"
     "已知契约直接 run_calculation；未知参数传 tool/tools 默认返回零盲猜 brief 契约（含入参类型/默认值、input_models、窗口上限、output_shape 与视图），批量契约查 tool='batch'；仅需完整 JSON Schema（input_schema/output_schema）时传 detail='full'。"
     '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 return_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -43,6 +43,9 @@ class PlanetaryAcgLines(PartialOutput):
     dec_deg: float | None = Field(default=None, ge=-90, le=90)
     mc_longitude: float | None = Field(default=None, ge=-180, le=180)
     ic_longitude: float | None = Field(default=None, ge=-180, le=180)
+    zodiacal_mc_longitude: float | None = Field(default=None, ge=-180, le=180)
+    zodiacal_ic_longitude: float | None = Field(default=None, ge=-180, le=180)
+    in_mundo_mc_shift_deg: float | None = Field(default=None, ge=-180, le=180)
     zenith_latitude: float | None = Field(default=None, ge=-90, le=90)
     nadir_latitude: float | None = Field(default=None, ge=-90, le=90)
     horizon_max_latitude: float | None = Field(default=None, ge=0, le=90)
@@ -57,6 +60,27 @@ class AcgParan(PartialOutput):
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude: float | None = Field(default=None, ge=-180, le=180)
     crossing_type: Literal["meridian_horizon", "horizon_horizon"] | None = None
+
+
+class SiteActiveParan(PartialOutput):
+    body_a: str | None = None
+    angle_a: AcgAngleName | None = None
+    body_b: str | None = None
+    angle_b: AcgAngleName | None = None
+    paran_latitude: float | None = Field(default=None, ge=-90, le=90)
+    crossing_longitude: float | None = Field(default=None, ge=-180, le=180)
+    latitude_orb_deg: float | None = Field(default=None, ge=0, le=180)
+    crossing_distance_km: float | None = Field(default=None, ge=0)
+    crossing_type: Literal["meridian_horizon", "horizon_horizon"] | None = None
+
+
+class SiteAngleAspectHit(PartialOutput):
+    body: str | None = None
+    angle: Literal["midheaven", "ascendant"] | None = None
+    aspect: Literal["sextile", "square", "trine"] | None = None
+    exact_angle_deg: float | None = None
+    separation_deg: float | None = Field(default=None, ge=0, le=180)
+    orb_deg: float | None = Field(default=None, ge=0, le=180)
 
 
 class SiteLineHit(PartialOutput):
@@ -82,6 +106,10 @@ class BodyLineProximity(PartialOutput):
     dsc_orb_deg: float | None = Field(default=None, ge=0, le=180)
     dsc_distance_km: float | None = Field(default=None, ge=0)
     dsc_signed_lon_delta_deg: float | None = Field(default=None, ge=-180, le=180)
+    zodiacal_mc_orb_deg: float | None = Field(default=None, ge=0, le=180)
+    zodiacal_ic_orb_deg: float | None = Field(default=None, ge=0, le=180)
+    zodiacal_asc_orb_deg: float | None = Field(default=None, ge=0, le=180)
+    zodiacal_dsc_orb_deg: float | None = Field(default=None, ge=0, le=180)
     nearest_angle: AcgAngleName | None = None
     min_orb_deg: float | None = Field(default=None, ge=0, le=180)
 
@@ -128,6 +156,8 @@ class RelocatedSiteEvaluation(PartialOutput):
     min_angular_orb_deg: float | None = Field(default=None, ge=0, le=180)
     min_distance_km: float | None = Field(default=None, ge=0)
     line_hits: list[SiteLineHit] | None = None
+    active_parans: list[SiteActiveParan] | None = None
+    angle_aspect_hits: list[SiteAngleAspectHit] | None = None
     body_line_proximities: list[BodyLineProximity] | None = None
     local_space: list[LocalSpaceDirection] | None = None
     relocated_angles: RelocatedAngles | None = None
@@ -148,6 +178,7 @@ class MatchedCity(PartialOutput):
     min_angular_orb_deg: float | None = Field(default=None, ge=0, le=180)
     min_distance_km: float | None = Field(default=None, ge=0)
     line_hits: list[SiteLineHit] | None = None
+    active_parans: list[SiteActiveParan] | None = None
     local_space: list[LocalSpaceDirection] | None = None
     relocated_angles: RelocatedAngles | None = None
 
@@ -162,6 +193,7 @@ class AstrocartographyProfile(PartialOutput):
     node_mode: str | None = None
     high_latitude_fallback: str | None = None
     orb_degrees: float | None = Field(default=None, gt=0, le=10)
+    paran_latitude_orb_deg: float | None = Field(default=None, gt=0, le=10)
     max_cities: int | None = Field(default=None, ge=1, le=100)
     country: str | None = None
     continent: str | None = None
@@ -203,12 +235,12 @@ class AstrocartographyProvenance(AuditOutput):
 
 class AstrocartographyOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    person_info: ChartPerson | None = FULL_FACT
-    chart_profile: AstrocartographyProfile | None = FULL_FACT
-    planetary_lines: list[PlanetaryAcgLines] | None = FULL_FACT
-    parans: list[AcgParan] | None = FULL_FACT
-    birth_location: RelocatedSiteEvaluation | None = FULL_FACT
-    target_locations: list[RelocatedSiteEvaluation] | None = FULL_FACT
-    matched_cities: list[MatchedCity] | None = FULL_FACT
-    total_matched_cities: int | None = FULL_FACT
+    person_info: Annotated[ChartPerson | None, FULL_FACT] = None
+    chart_profile: Annotated[AstrocartographyProfile | None, FULL_FACT] = None
+    planetary_lines: Annotated[list[PlanetaryAcgLines] | None, FULL_FACT] = None
+    parans: Annotated[list[AcgParan] | None, FULL_FACT] = None
+    birth_location: Annotated[RelocatedSiteEvaluation | None, FULL_FACT] = None
+    target_locations: Annotated[list[RelocatedSiteEvaluation] | None, FULL_FACT] = None
+    matched_cities: Annotated[list[MatchedCity] | None, FULL_FACT] = None
+    total_matched_cities: Annotated[int | None, FULL_FACT] = None
     calculation_basis: AstrocartographyProvenance | None = AUDIT_FACT

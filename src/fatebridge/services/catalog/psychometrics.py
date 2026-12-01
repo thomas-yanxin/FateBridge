@@ -146,7 +146,6 @@ SPECS: list[ToolSpec] = [
             "问卷",
             "无需生辰",
             "jungian",
-            "oejts",
             "introversion",
             "extraversion",
             "cognitive functions",

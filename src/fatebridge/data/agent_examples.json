@@ -651,6 +651,60 @@
     "fengshui_monthly_stars": {
       "effective_year": 2026,
       "solar_month_number": 3
+    },
+    "astrocartography": {
+      "name": "演示甲",
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "birth_hour": 10,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京",
+      "birth_longitude": 116.4074,
+      "birth_latitude": 39.9042,
+      "target_places": [
+        "上海"
+      ]
+    },
+    "mayan_calendar": {
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "analysis_year": 2026,
+      "analysis_month": 10,
+      "analysis_day": 12
+    },
+    "numerology": {
+      "birth_year": 1990,
+      "birth_month": 5,
+      "birth_day": 15,
+      "full_name": "Alice Wang",
+      "analysis_year": 2026,
+      "analysis_month": 10,
+      "analysis_day": 12
+    },
+    "jungian_type": {
+      "action": "score",
+      "ratings": [
+        3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5,
+        3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5
+      ]
+    },
+    "romantic_competence": {
+      "action": "score",
+      "ratings": [
+        4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5,
+        3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2, 5, 3, 4, 2
+      ]
+    },
+    "enneagram": {
+      "action": "score",
+      "ratings": [
+        5, 4, 3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5, 3,
+        2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5,
+        3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4, 5, 3, 2, 4
+      ]
     }
   }
 }

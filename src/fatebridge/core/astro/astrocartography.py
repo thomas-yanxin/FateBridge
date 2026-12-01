@@ -65,7 +65,13 @@ EARTH_MEAN_RADIUS_KM = 6371.0088
 ACG_CURVE_LAT_MIN = -66
 ACG_CURVE_LAT_MAX = 66
 ACG_CURVE_LAT_STEP = 2
+PARAN_LATITUDE_ORB_DEG = 1.0
 DEFAULT_EXTRA_ACG_BODIES: tuple[str, ...] = ("chiron",)
+_ANGLE_MAJOR_ASPECTS: tuple[tuple[float, str], ...] = (
+    (60.0, "sextile"),
+    (90.0, "square"),
+    (120.0, "trine"),
+)
 _DEGENERATE_CROSS_NORM = 1e-12
 _POLE_LAT_LIMIT = 90.0 - 1e-9
 
@@ -88,6 +94,29 @@ def _wrap_signed_deg(angle_deg: float) -> float:
 
 def _clamp_unit(value: float) -> float:
     return max(-1.0, min(1.0, value))
+
+
+def _angular_separation_deg(lon_a_deg: float, lon_b_deg: float) -> float:
+    """Shortest ecliptic angular separation in [0.0, 180.0] degrees."""
+    return abs(_wrap_signed_deg(lon_a_deg - lon_b_deg))
+
+
+def _spherical_distance_km(
+    lat1_deg: float, lon1_deg: float, lat2_deg: float, lon2_deg: float
+) -> float:
+    """Great-circle Haversine surface distance in kilometres on mean Earth sphere."""
+    phi1 = math.radians(lat1_deg)
+    phi2 = math.radians(lat2_deg)
+    dphi = phi2 - phi1
+    dlam = math.radians(_wrap_signed_deg(lon2_deg - lon1_deg))
+    sin_half_dphi = math.sin(dphi * 0.5)
+    sin_half_dlam = math.sin(dlam * 0.5)
+    a = (
+        sin_half_dphi * sin_half_dphi
+        + math.cos(phi1) * math.cos(phi2) * sin_half_dlam * sin_half_dlam
+    )
+    c = 2.0 * math.atan2(math.sqrt(_clamp_unit(a)), math.sqrt(max(0.0, 1.0 - a)))
+    return float(EARTH_MEAN_RADIUS_KM * c)
 
 
 def _ecliptic_to_equatorial(
@@ -322,6 +351,9 @@ def _evaluate_body_at_site(
     julian_day_ut1: UT1Instant | None = None,
     julian_day_tt: TTInstant | None = None,
     use_native_azalt: bool = True,
+    relocated_display_lon_deg: float | None = None,
+    relocated_mc_deg: float | None = None,
+    relocated_asc_deg: float | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Compute exact spherical line orbs, distance_km, signed deltas, and Local Space."""
     ra_deg = float(body_line["ra_deg"])
@@ -364,6 +396,30 @@ def _evaluate_body_at_site(
         ("dsc", dsc_orb),
     )
     nearest_angle, min_orb = min(angle_orbs, key=lambda pair: pair[1])
+    zodiacal_mc_orb = (
+        _angular_separation_deg(relocated_display_lon_deg, relocated_mc_deg)
+        if relocated_display_lon_deg is not None and relocated_mc_deg is not None
+        else None
+    )
+    zodiacal_ic_orb = (
+        _angular_separation_deg(
+            relocated_display_lon_deg, normalize_angle(relocated_mc_deg + 180.0)
+        )
+        if relocated_display_lon_deg is not None and relocated_mc_deg is not None
+        else None
+    )
+    zodiacal_asc_orb = (
+        _angular_separation_deg(relocated_display_lon_deg, relocated_asc_deg)
+        if relocated_display_lon_deg is not None and relocated_asc_deg is not None
+        else None
+    )
+    zodiacal_dsc_orb = (
+        _angular_separation_deg(
+            relocated_display_lon_deg, normalize_angle(relocated_asc_deg + 180.0)
+        )
+        if relocated_display_lon_deg is not None and relocated_asc_deg is not None
+        else None
+    )
     proximity = {
         "body": body_line["id"],
         "hour_angle_deg": float(hour_angle_deg),
@@ -379,6 +435,10 @@ def _evaluate_body_at_site(
         "dsc_orb_deg": float(dsc_orb),
         "dsc_distance_km": float(dsc_orb * deg_to_km),
         "dsc_signed_lon_delta_deg": dsc_delta,
+        "zodiacal_mc_orb_deg": zodiacal_mc_orb,
+        "zodiacal_ic_orb_deg": zodiacal_ic_orb,
+        "zodiacal_asc_orb_deg": zodiacal_asc_orb,
+        "zodiacal_dsc_orb_deg": zodiacal_dsc_orb,
         "nearest_angle": nearest_angle,
         "min_orb_deg": float(min_orb),
     }
@@ -547,6 +607,90 @@ def _compute_parans(
     return parans
 
 
+def _active_parans_for_site(
+    site_lat_deg: float,
+    site_lon_deg: float,
+    parans: Sequence[dict[str, Any]],
+    *,
+    latitude_orb_deg: float = PARAN_LATITUDE_ORB_DEG,
+) -> list[dict[str, Any]]:
+    """Filter global parans falling within latitude_orb_deg of site_lat_deg."""
+    active: list[dict[str, Any]] = []
+    for paran in parans:
+        p_lat = float(paran["latitude"])
+        lat_orb = abs(float(site_lat_deg) - p_lat)
+        if lat_orb > latitude_orb_deg:
+            continue
+        p_lon = float(paran["longitude"])
+        active.append(
+            {
+                "body_a": paran["body_a"],
+                "angle_a": paran["angle_a"],
+                "body_b": paran["body_b"],
+                "angle_b": paran["angle_b"],
+                "paran_latitude": p_lat,
+                "crossing_longitude": p_lon,
+                "latitude_orb_deg": float(lat_orb),
+                "crossing_distance_km": _spherical_distance_km(
+                    site_lat_deg, site_lon_deg, p_lat, p_lon
+                ),
+                "crossing_type": paran["crossing_type"],
+            }
+        )
+    active.sort(
+        key=lambda item: (
+            item["latitude_orb_deg"],
+            item["crossing_distance_km"],
+            item["body_a"],
+            item["angle_a"],
+            item["body_b"],
+            item["angle_b"],
+        )
+    )
+    return active
+
+
+def _angle_aspect_hits(
+    relocated_planets: Sequence[dict[str, Any]],
+    *,
+    effective_midheaven: float,
+    reference_ascendant: float | None,
+    orb_degrees: float,
+) -> list[dict[str, Any]]:
+    """Compute exact zodiacal sextile/square/trine hits from bodies to relocated MC and ASC."""
+    angle_targets: list[tuple[str, float]] = [("midheaven", effective_midheaven)]
+    if reference_ascendant is not None:
+        angle_targets.append(("ascendant", reference_ascendant))
+    hits: list[dict[str, Any]] = []
+    for planet in relocated_planets:
+        body_id = str(planet["id"])
+        body_lon = float(planet["longitude"])
+        for angle_name, angle_lon in angle_targets:
+            sep_deg = _angular_separation_deg(body_lon, angle_lon)
+            for exact_deg, aspect_name in _ANGLE_MAJOR_ASPECTS:
+                orb_deg = abs(sep_deg - exact_deg)
+                if orb_deg <= orb_degrees:
+                    hits.append(
+                        {
+                            "body": body_id,
+                            "angle": angle_name,
+                            "aspect": aspect_name,
+                            "exact_angle_deg": exact_deg,
+                            "separation_deg": float(sep_deg),
+                            "orb_deg": float(orb_deg),
+                        }
+                    )
+    hits.sort(
+        key=lambda item: (
+            item["orb_deg"],
+            item["body"],
+            item["angle"],
+            item["aspect"],
+        )
+    )
+    return hits
+
+
 def _format_angle_point(longitude: float | None) -> dict[str, Any]:
     if longitude is None:
         return {
@@ -639,6 +783,7 @@ def _evaluate_relocated_site(
     canonical_name: str | None,
     timezone_name: str | None,
     planetary_lines: Sequence[dict[str, Any]],
+    parans: Sequence[dict[str, Any]],
     planet_names: Sequence[str],
     planet_states: Mapping[str, dict[str, float]],
     zodiac_states: Mapping[str, dict[str, float]] | None,
@@ -776,6 +921,9 @@ def _evaluate_relocated_site(
             rec["ecliptic_house_position"] = float(proj.position)
         relocated_planets.append(rec)
 
+    display_lon_by_body = {
+        str(rec["id"]): float(rec["longitude"]) for rec in relocated_planets
+    }
     proximities: list[dict[str, Any]] = []
     local_space: list[dict[str, Any]] = []
     for line in planetary_lines:
@@ -787,11 +935,21 @@ def _evaluate_relocated_site(
             julian_day_ut1=times.ut1,
             julian_day_tt=times.tt,
             use_native_azalt=True,
+            relocated_display_lon_deg=display_lon_by_body.get(str(line["id"])),
+            relocated_mc_deg=effective_midheaven,
+            relocated_asc_deg=reference_ascendant,
         )
         proximities.append(prox)
         local_space.append(ls)
 
     line_hits = _line_hits_for_proximities(proximities, orb_degrees)
+    active_parans = _active_parans_for_site(site_lat_deg, site_lon_deg, parans)
+    angle_aspect_hits = _angle_aspect_hits(
+        relocated_planets,
+        effective_midheaven=effective_midheaven,
+        reference_ascendant=reference_ascendant,
+        orb_degrees=orb_degrees,
+    )
     min_orb = min(item["min_orb_deg"] for item in proximities) if proximities else 0.0
     deg_to_km = math.radians(1.0) * EARTH_MEAN_RADIUS_KM
 
@@ -821,6 +979,8 @@ def _evaluate_relocated_site(
         "min_angular_orb_deg": float(min_orb),
         "min_distance_km": float(min_orb * deg_to_km),
         "line_hits": line_hits,
+        "active_parans": active_parans,
+        "angle_aspect_hits": angle_aspect_hits,
         "body_line_proximities": proximities,
         "local_space": local_space,
         "relocated_angles": relocated_angles,
@@ -833,6 +993,7 @@ def _scan_major_cities(
     birth_info: AstroBirthInfo,
     *,
     planetary_lines: Sequence[dict[str, Any]],
+    parans: Sequence[dict[str, Any]],
     gast_deg: float,
     orb_degrees: float,
     country: str | None,
@@ -908,6 +1069,7 @@ def _scan_major_cities(
                 "min_angular_orb_deg": min_orb,
                 "min_distance_km": float(min_orb * deg_to_km),
                 "line_hits": hits,
+                "active_parans": _active_parans_for_site(lat, lon, parans),
                 "local_space": local_space,
                 "relocated_angles": _relocated_angles_only(
                     birth_info,
@@ -1057,18 +1219,36 @@ def _build_astrocartography_payload(
         node_mode=node_mode,
         extra_bodies=list(requested_extra),
     )
-    planet_states = batch.states
-    planetary_models = batch.models
+    planet_states = dict(batch.states)
+    planetary_models = dict(batch.models)
+    if "north_node" in planet_states and "south_node" not in planet_states:
+        nn = planet_states["north_node"]
+        nn_lat = float(nn["latitude"])
+        sn_speed = nn.get("longitude_speed")
+        planet_states["south_node"] = {
+            "longitude": normalize_angle(float(nn["longitude"]) + 180.0),
+            "latitude": float(-nn_lat if nn_lat != 0.0 else 0.0),
+            **(
+                {"longitude_speed": float(sn_speed)}
+                if sn_speed is not None and math.isfinite(float(sn_speed))
+                else {}
+            ),
+        }
+        planetary_models["south_node"] = f"{planetary_models['north_node']}_antipode"
     included_bodies = list(planet_states.keys())
     unavailable_bodies = [b for b in requested_extra if b not in planet_states]
 
     true_obliquity, gast_deg = _true_obliquity_and_gast(times.ut1, times.tt)
 
     native_planets = [
-        name for name, model in planetary_models.items() if model not in FALLBACK_MODELS
+        name
+        for name, model in planetary_models.items()
+        if model not in FALLBACK_MODELS and name != "south_node"
     ]
     approximate_planets = [
-        name for name in planetary_models if name not in native_planets
+        name
+        for name in planetary_models
+        if name not in native_planets and name != "south_node"
     ]
     ayanamsha = (
         float(_ayanamsha(times.jd_ut1, julian_day_tt=times.tt)) if sidereal else 0.0
@@ -1092,6 +1272,13 @@ def _build_astrocartography_payload(
                     planet_states[name]["longitude"], -ayanamsha
                 ),
             }
+        if "north_node" in zodiac_states and "south_node" in planet_states:
+            zodiac_states["south_node"] = {
+                **planet_states["south_node"],
+                "longitude": normalize_angle(
+                    float(zodiac_states["north_node"]["longitude"]) + 180.0
+                ),
+            }
 
     planetary_lines: list[dict[str, Any]] = []
     for body_id in included_bodies:
@@ -1101,6 +1288,10 @@ def _build_astrocartography_payload(
         ra_deg, dec_deg = _ecliptic_to_equatorial(ecl_lon, ecl_lat, true_obliquity)
         mc_lon = _wrap_lon_180(ra_deg - gast_deg)
         ic_lon = _wrap_lon_180(mc_lon + 180.0)
+        z_ra_deg, _ = _ecliptic_to_equatorial(ecl_lon, 0.0, true_obliquity)
+        z_mc_lon = _wrap_lon_180(z_ra_deg - gast_deg)
+        z_ic_lon = _wrap_lon_180(z_mc_lon + 180.0)
+        in_mundo_mc_shift = _wrap_signed_deg(mc_lon - z_mc_lon)
         asc_curve, dsc_curve = _sample_horizon_curves(ra_deg, dec_deg, gast_deg)
         display_lon = (
             normalize_angle(zodiac_states[body_id]["longitude"])
@@ -1131,6 +1322,9 @@ def _build_astrocartography_payload(
                 "dec_deg": dec_deg,
                 "mc_longitude": mc_lon,
                 "ic_longitude": ic_lon,
+                "zodiacal_mc_longitude": z_mc_lon,
+                "zodiacal_ic_longitude": z_ic_lon,
+                "in_mundo_mc_shift_deg": in_mundo_mc_shift,
                 "zenith_latitude": dec_deg,
                 "nadir_latitude": float(-dec_deg if dec_deg != 0.0 else 0.0),
                 "horizon_max_latitude": float(max(0.0, 90.0 - abs(dec_deg))),
@@ -1153,6 +1347,7 @@ def _build_astrocartography_payload(
         canonical_name=birth_info.birth_place,
         timezone_name=birth_info.timezone,
         planetary_lines=planetary_lines,
+        parans=parans,
         planet_names=included_bodies,
         planet_states=planet_states,
         zodiac_states=zodiac_states,
@@ -1177,6 +1372,7 @@ def _build_astrocartography_payload(
                 canonical_name=resolved.canonical_name,
                 timezone_name=resolved.timezone,
                 planetary_lines=planetary_lines,
+                parans=parans,
                 planet_names=included_bodies,
                 planet_states=planet_states,
                 zodiac_states=zodiac_states,
@@ -1199,6 +1395,7 @@ def _build_astrocartography_payload(
                 canonical_name=label,
                 timezone_name=None,
                 planetary_lines=planetary_lines,
+                parans=parans,
                 planet_names=included_bodies,
                 planet_states=planet_states,
                 zodiac_states=zodiac_states,
@@ -1219,6 +1416,7 @@ def _build_astrocartography_payload(
         matched_cities, total_matched_cities = _scan_major_cities(
             birth_info,
             planetary_lines=planetary_lines,
+            parans=parans,
             gast_deg=gast_deg,
             orb_degrees=orb_degrees,
             country=country,
@@ -1320,6 +1518,7 @@ def _build_astrocartography_payload(
             "node_mode": node_mode,
             "high_latitude_fallback": high_latitude_fallback,
             "orb_degrees": float(orb_degrees),
+            "paran_latitude_orb_deg": PARAN_LATITUDE_ORB_DEG,
             "max_cities": int(max_cities),
             "country": country.strip().upper() if country else None,
             "continent": continent.strip().upper() if continent else None,

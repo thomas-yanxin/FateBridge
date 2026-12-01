@@ -43,8 +43,8 @@ FateBridge 提供确定性的术数、占星与心理测量结构化计算；接
 
 | 文档 | 适用角色 | 内容说明 |
 | --- | --- | --- |
-| [API 参考](reference/api-reference.md) | Agent / 开发者 | 80 个 REST 路由、MCP 三工具面（`discover_tools` / `run_calculation` / `run_batch`）、[公共约定](reference/api-reference.md#2-公共约定)、[三端能力边界](reference/api-reference.md#22-三端能力边界)与[共享请求族](reference/api-reference.md#3-共享请求族) |
-| [算法与能力覆盖矩阵](reference/algorithm-coverage.md) | Agent / 开发者 | 12 个 family / 80 项计算能力清单、实现状态与依赖矩阵 |
+| [API 参考](reference/api-reference.md) | Agent / 开发者 | 86 个 REST 路由、MCP 三工具面（`discover_tools` / `run_calculation` / `run_batch`）、[公共约定](reference/api-reference.md#2-公共约定)、[三端能力边界](reference/api-reference.md#22-三端能力边界)与[共享请求族](reference/api-reference.md#3-共享请求族) |
+| [算法与能力覆盖矩阵](reference/algorithm-coverage.md) | Agent / 开发者 | 14 个 family / 86 项计算能力清单、实现状态与依赖矩阵 |
 | [离线城市与行政区坐标](reference/place-catalog.md) | Agent / 开发者 | 内置 `places.sqlite` 离线地名索引覆盖范围与时区解析说明 |
 | [家居风水参考](reference/domains/fengshui.md) | 领域参考 | 8 个风水工具速查表、统一响应层、`WMM2025/IGRF-14` 地磁与四层紫白/玄空规则 |
 | [紫微斗数参考](reference/domains/ziwei.md) | 领域参考 | 命盘、运限与规则库参数及返回结构 |

@@ -320,7 +320,7 @@ def test_request_validation_and_feb29_timing() -> None:
     assert invalid_res["status_code"] == 422
     assert invalid_res["retryable"] is False
 
-    # Feb 29 birth + timing works cleanly
+    # Feb 29 birth + timing works cleanly (uses actual birthday year 2026 -> age 26)
     feb29_timing = calculate_mayan_calendar(
         birth_year=2000,
         birth_month=2,
@@ -328,7 +328,31 @@ def test_request_validation_and_feb29_timing() -> None:
         analysis_datetime="2026-07-26T09:30:00+08:00",
     )
     MayanCalendarOutput.model_validate(feb29_timing, context={"full_result": True})
-    assert feb29_timing["timing"]["solar_return"]["birthday_year"] == 2024  # type: ignore[index]
+    feb29_sr = feb29_timing["timing"]["solar_return"]  # type: ignore[index]
+    assert feb29_sr["birthday_year"] == 2026
+    assert feb29_sr["age_years"] == 26
+    assert feb29_sr["destiny_cycle_year"] == 26
+    assert feb29_sr["is_leap_birthday_year"] is False
+    assert feb29_sr["solar_return_date"] is None
+    assert feb29_sr["is_hunab_ku_leap_day"] is False
+    assert feb29_sr["adjacent_before_kin"] == dreamspell_kin_for_date(2026, 2, 28)
+    assert feb29_sr["adjacent_after_kin"] == dreamspell_kin_for_date(2026, 3, 1)
+
+    feb29_leap = calculate_mayan_calendar(
+        birth_year=1992,
+        birth_month=2,
+        birth_day=29,
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=1,
+    )
+    MayanCalendarOutput.model_validate(feb29_leap, context={"full_result": True})
+    feb29_leap_sr = feb29_leap["timing"]["solar_return"]  # type: ignore[index]
+    assert feb29_leap_sr["birthday_year"] == 2024
+    assert feb29_leap_sr["age_years"] == 32
+    assert feb29_leap_sr["is_leap_birthday_year"] is True
+    assert feb29_leap_sr["solar_return_date"] == "2024-02-29"
+    assert feb29_leap_sr["is_hunab_ku_leap_day"] is True
 
 
 def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
@@ -391,3 +415,59 @@ def test_tool_spec_strict_validation_omit_views_audit_and_snake_case(
         "natal": {"dreamspell": {"kin": 164}},
         "timing": {"transit_date": {"dreamspell": {"kin": 229}}},
     }
+
+
+def test_dreamspell_chromatics_clans_time_cells_pulsars_and_classic_year_bearer() -> (
+    None
+):
+    # Chromatic #1: Kin 5..9 (Red Blood), #2: Kin 10..14 (White Truth),
+    # #3: Kin 15..19 (Blue Sky), #52: Kin 260..4 (Yellow Fire)
+    k5 = dreamspell_signature_from_kin(5)
+    assert k5["chromatic"] == {
+        "number": 1,
+        "position": 1,
+        "color": "red",
+        "clan": "blood",
+        "clan_name_en": "Blood",
+        "clan_name_zh": "血族",
+        "start_kin": 5,
+        "end_kin": 9,
+    }
+    assert k5["seal"]["clan"] == "blood"  # type: ignore[index]
+    assert k5["harmonic"]["time_cell"] == "store"  # type: ignore[index]
+    assert k5["tone"]["dimensional_pulsar"] == "time_4d"  # type: ignore[index]
+    assert k5["tone"]["overtone_pulsar"] == "5_10"  # type: ignore[index]
+
+    k10 = dreamspell_signature_from_kin(10)
+    assert k10["chromatic"]["number"] == 2  # type: ignore[index]
+    assert k10["chromatic"]["clan"] == "truth"  # type: ignore[index]
+    assert k10["chromatic"]["start_kin"] == 10  # type: ignore[index]
+    assert k10["chromatic"]["end_kin"] == 14  # type: ignore[index]
+
+    k15 = dreamspell_signature_from_kin(15)
+    assert k15["chromatic"]["number"] == 3  # type: ignore[index]
+    assert k15["chromatic"]["clan"] == "sky"  # type: ignore[index]
+    assert k15["chromatic"]["start_kin"] == 15  # type: ignore[index]
+    assert k15["chromatic"]["end_kin"] == 19  # type: ignore[index]
+
+    k260 = dreamspell_signature_from_kin(260)
+    assert k260["chromatic"]["number"] == 52  # type: ignore[index]
+    assert k260["chromatic"]["position"] == 1  # type: ignore[index]
+    assert k260["chromatic"]["color"] == "yellow"  # type: ignore[index]
+    assert k260["chromatic"]["clan"] == "fire"  # type: ignore[index]
+    assert k260["chromatic"]["start_kin"] == 260  # type: ignore[index]
+    assert k260["chromatic"]["end_kin"] == 4  # type: ignore[index]
+    assert k260["harmonic"]["time_cell"] == "matrix"  # type: ignore[index]
+
+    k4 = dreamspell_signature_from_kin(4)
+    assert k4["chromatic"]["number"] == 52  # type: ignore[index]
+    assert k4["chromatic"]["position"] == 5  # type: ignore[index]
+    assert k4["chromatic"]["clan"] == "fire"  # type: ignore[index]
+    assert k4["harmonic"]["time_cell"] == "input"  # type: ignore[index]
+
+    # Classic Maya Year Bearers must always fall in {ik, manik, eb, kaban}
+    for yr in (2012, 2013, 2014, 2015, 2026):
+        cm = classic_maya_for_date(yr, 8, 1)
+        yb = cm["year_bearer"]
+        assert isinstance(yb, dict)
+        assert yb["code"] in {"ik", "manik", "eb", "kaban"}

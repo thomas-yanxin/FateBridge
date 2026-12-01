@@ -170,16 +170,62 @@ def test_life_code_triangle_exact_calculation() -> None:
     assert tri["row_2"] == [6, 5, 1, 9]
     assert tri["row_3"] == [2, 1]
     assert tri["main_code"] == 3
+    assert tri["zero_pair_rule_applied"] is False
+    assert tri["codes"] == {
+        "i_code": 6,
+        "j_code": 5,
+        "k_code": 1,
+        "l_code": 9,
+        "m_code": 2,
+        "n_code": 1,
+        "o_code": 3,
+    }
     assert tri["outer_codes"] == {
-        "left_top": 8,
-        "left_bottom": 7,
-        "left_sum": 6,
-        "right_top": 2,
-        "right_bottom": 1,
-        "right_sum": 3,
-        "bottom_sum": 9,
+        "p_code": 5,
+        "q_code": 4,
+        "r_code": 9,
+        "s_code": 6,
+        "t_code": 3,
+        "u_code": 1,
+        "v_code": 2,
+        "w_code": 7,
+        "x_code": 8,
+    }
+    assert tri["combined_codes"] == {
+        "inner": ["652", "191", "213"],
+        "left": ["628", "527", "876"],
+        "right": ["112", "911", "213"],
+        "top_outer": ["235", "134", "549"],
+        "all_12": [
+            "652",
+            "191",
+            "213",
+            "628",
+            "527",
+            "876",
+            "112",
+            "911",
+            "213",
+            "235",
+            "134",
+            "549",
+        ],
     }
     assert tri["subconscious_code"] == 9
+
+    # 2000-05-15 -> year_last_two="00" triggers 0 + 0 = 5 rule -> L=5
+    res_2000 = calculate_numerology_profile(
+        birth_year=2000, birth_month=5, birth_day=15
+    )
+    tri_2000 = res_2000["life_code_triangle"]
+    assert tri_2000["zero_pair_rule_applied"] is True
+    assert tri_2000["row_2"] == [6, 5, 2, 5]
+    assert tri_2000["codes"]["l_code"] == 5
+    assert len(tri_2000["combined_codes"]["all_12"]) == 12
+    assert all(
+        all(ch in "123456789" for ch in code)
+        for code in tri_2000["combined_codes"]["all_12"]
+    )
 
 
 def test_lifespan_cycles_exact_boundaries() -> None:
@@ -559,3 +605,72 @@ def test_schemas_birth_only_and_individual_omit_views(
     assert "letter_breakdown" in chaldean_out.payload["name_profile"]
     assert "lifespan_cycles" not in chaldean_out.payload
     _assert_strict_snake_case_and_no_cjk_keys(chaldean_out.payload)
+
+
+def test_expert_numerology_fixes_transits_rollover_grid_and_word_numbers() -> None:
+    # 1. Two-word name uses surname fallback for mental transit track (Decoz/Goodwin)
+    two_word = calculate_numerology_profile(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        full_name="John Doe",
+        analysis_year=2026,
+        analysis_month=5,
+        analysis_day=14,
+    )
+    timing = two_word["timing"]
+    assert timing["mental_track_source"] == "surname_fallback"
+    tracks = {row["track"]: row for row in timing["transit_letters"]}
+    assert set(tracks.keys()) == {"physical", "mental", "spiritual"}
+    assert tracks["mental"]["source_text"] == "DOE"
+    assert tracks["spiritual"]["source_text"] == "DOE"
+
+    # 2. Pre-birthday analysis shows Jan 1 vs birthday-rollover personal year divergence
+    assert timing["personal_year"]["value"] == 3
+    assert timing["personal_year_birthday_rollover"]["value"] == 2
+    assert timing["personal_year_methods_agree"] is False
+
+    # 3. Single-word name uses single_name_fallback across all 3 tracks
+    one_word = calculate_numerology_profile(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        full_name="Cher",
+        analysis_year=2026,
+        analysis_month=5,
+        analysis_day=16,
+    )
+    assert one_word["timing"]["mental_track_source"] == "single_name_fallback"
+    assert one_word["timing"]["personal_year_methods_agree"] is True
+    assert len(one_word["timing"]["transit_letters"]) == 3
+
+    # 4. word_numbers per word on multi-word name
+    assert len(two_word["name_profile"]["word_numbers"]) == 2
+    assert two_word["name_profile"]["word_numbers"][0]["word"] == "JOHN"
+    assert two_word["name_profile"]["word_numbers"][1]["word"] == "DOE"
+
+    # 5. Grid innate vs full lines, empty lines, and multi-step intermediate_chain_digits
+    # 1998-01-01 -> innate digits: 1,9,9,8,1,1 -> present [1,8,9], missing [2,3,4,5,6,7]
+    # straight sum = 29 -> 11 -> 2 -> talent_digits=[2,9], intermediate_chain_digits=[1,1]
+    res_1998 = calculate_numerology_profile(birth_year=1998, birth_month=1, birth_day=1)
+    assert res_1998["talent_digits"] == [2, 9]
+    assert res_1998["intermediate_chain_digits"] == [1, 1]
+    grid = res_1998["natal_grid"]
+    assert grid["innate_present_numbers"] == [1, 8, 9]
+    assert grid["innate_primary_lines"] == []
+    assert "4_5_6" in grid["innate_empty_lines"]
+    assert "3_5_7" in grid["innate_empty_lines"]
+    assert "4_5_6" in grid["full_empty_lines"]
+    assert "1_2_3" not in grid["full_empty_lines"]  # 2 is filled by straight sum!
+
+    # 6. Timing preserves master numbers in month/day/sum: 1990-11-11 on 2027-11-11 (UY=11, a_m=11 -> UM=22)
+    res_master_t = calculate_numerology_profile(
+        birth_year=1990,
+        birth_month=11,
+        birth_day=11,
+        analysis_year=2027,
+        analysis_month=11,
+        analysis_day=11,
+    )
+    assert res_master_t["timing"]["universal_year"]["value"] == 11
+    assert res_master_t["timing"]["universal_month"]["value"] == 22

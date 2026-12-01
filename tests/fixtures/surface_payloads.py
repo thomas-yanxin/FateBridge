@@ -480,6 +480,39 @@ REST_POST_CASES = {
         "action": "score",
         "responses": {str(i): (i % 5) + 1 for i in range(1, 51)},
     },
+    "/api/psychometrics/jungian-type": lambda: {
+        "action": "score",
+        "responses": {str(i): (i % 5) + 1 for i in range(1, 33)},
+    },
+    "/api/psychometrics/romantic-competence": lambda: {
+        "action": "score",
+        "responses": {str(i): (i % 5) + 1 for i in range(1, 31)},
+    },
+    "/api/psychometrics/enneagram": lambda: {
+        "action": "score",
+        "responses": {str(i): (i % 5) + 1 for i in range(1, 46)},
+    },
+    "/api/astrology/astrocartography": lambda: {
+        **astro_payload(),
+        "target_places": ["北京"],
+    },
+    "/api/mayan/calendar": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "analysis_year": 2026,
+        "analysis_month": 10,
+        "analysis_day": 12,
+    },
+    "/api/numerology/profile": lambda: {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "full_name": "Alice Wang",
+        "analysis_year": 2026,
+        "analysis_month": 10,
+        "analysis_day": 12,
+    },
 }
 
 REST_GET_CASES = {
@@ -832,6 +865,57 @@ MCP_CASES = {
         lambda: {
             "action": "score",
             "responses": {str(i): (i % 5) + 1 for i in range(1, 51)},
+        },
+    ),
+    "jungian_type": (
+        "jungian_type",
+        lambda: {
+            "action": "score",
+            "responses": {str(i): (i % 5) + 1 for i in range(1, 33)},
+        },
+    ),
+    "romantic_competence": (
+        "romantic_competence",
+        lambda: {
+            "action": "score",
+            "responses": {str(i): (i % 5) + 1 for i in range(1, 31)},
+        },
+    ),
+    "enneagram": (
+        "enneagram",
+        lambda: {
+            "action": "score",
+            "responses": {str(i): (i % 5) + 1 for i in range(1, 46)},
+        },
+    ),
+    "astrocartography": (
+        "astrocartography",
+        lambda: {
+            **astro_payload(),
+            "target_places": ["北京"],
+        },
+    ),
+    "mayan_calendar": (
+        "mayan_calendar",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+        },
+    ),
+    "numerology": (
+        "numerology",
+        lambda: {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "full_name": "Alice Wang",
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
         },
     ),
 }

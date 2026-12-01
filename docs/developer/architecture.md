@@ -37,7 +37,7 @@ flowchart TD
 
 `services/catalog/` 按领域声明 `ToolSpec`，`services/tool_catalog.py` 将其有序装配为唯一的中央目录 `CATALOG`；请求模型位于 `core/requests/`，响应根模型懒注册表位于 `core/response_models.py`（模型基类与领域契约位于 `core/contracts/`）。
 
-目录共有 80 条记录。OpenAPI 发布 80 个业务 REST 路由，FastAPI 另提供 `/api/tools`、`/api/batch`、`/health`、`/ready` 与 `/metrics`。MCP 通过三个入口提供 80 项业务能力。CLI 可执行 80 条目录命令，并提供 `list`、`discover`、`batch` 与 `doctor`。Python SDK 通过 `src/fatebridge/__init__.py` 懒加载导出 `discover`、`tools`、`run` 与 `batch` 四个同步入口。各端入口映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)。
+目录共有 86 条记录。OpenAPI 发布 86 个业务 REST 路由，FastAPI 另提供 `/api/tools`、`/api/batch`、`/health`、`/ready` 与 `/metrics`。MCP 通过三个入口提供 86 项业务能力。CLI 可执行 86 条目录命令，并提供 `list`、`discover`、`batch` 与 `doctor`。Python SDK 通过 `src/fatebridge/__init__.py` 懒加载导出 `discover`、`tools`、`run` 与 `batch` 四个同步入口。各端入口映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)。
 
 ## 分层职责
 
@@ -51,7 +51,7 @@ flowchart TD
 | 安装诊断 | `diagnostics.py` | 只读依赖版本检查、星历目录探测、Codex 路径校验与真实 stdio `Client` 探活 |
 | 请求与响应模型 | `core/requests/`、`core/response_models.py`、`core/contracts/`、`core/public_output.py`、`core/receipt_models.py` | Pydantic 输入校验、`output_model_for` 懒加载输出契约、`ProjectedOutput` / `PartialOutput` / `AuditOutput`（`AUDIT_FACT` / `audit_field`）、Tier-2 审计分类（`schema_audit_paths` / `is_audit_entry`）与执行回执模型 |
 | 服务与分析 | `services/*.py`、`analysis/*.py` | 领域编排、时运复合分析与 `run_metadata` / `replay` 构造 |
-| 核心计算与数据 | `core/*.py`、`core/{bazi,ziwei,fengshui,guolao,jyotish,human_design,qimen,liuyao,meihua,heluo,numerology,sukuyo,psychometrics}/`、`core/{astro,predictive,metaphysics}/`、`data/*` | 各体系独立领域计算、知识条目、规则表与随包数据 |
+| 核心计算与数据 | `core/*.py`、`core/{bazi,ziwei,fengshui,guolao,jyotish,human_design,qimen,liuyao,meihua,heluo,numerology,life_numerology,mayan,sukuyo,psychometrics}/`、`core/{astro,predictive,metaphysics}/`、`data/*` | 各体系独立领域计算、知识条目、规则表与随包数据 |
 | 公共基础与离线地名索引 | `utils/*`、`utils/place_catalog.py`（`SqlitePlaceIndex` → `data/places/places.sqlite`）、`core/ephemeris_runtime.py`、`core/execution_context.py`、`core/reproducibility.py` | 出生时间/时区、离线 SQLite 地名索引、星历共享锁、调用时钟、可复现策略与统一错误 |
 | 测试与工具 | `tests/`、`scripts/` | 领域回归、四端契约检查与文档/合同生成校验 |
 

@@ -16,6 +16,7 @@ from fatebridge.core.psychometrics.engine import (
     ScaleSpec,
     build_scale_provenance,
     competition_ranks,
+    compute_response_diagnostics,
     list_scale_items,
     normalized_mean_100,
     score_likert_scale,
@@ -311,8 +312,8 @@ ROMANTIC_SCALE_SPEC = ScaleSpec(
     method_id=METHOD_ID,
     scale_name="Romantic Competence Assessment (30-item)",
     scale_name_zh="恋爱能力五维30题评估量表（含二维依恋模型）",
-    author="FateBridge Open Psychometrics (informed by Bartholomew & Horowitz 1991 ECR dimensions)",
-    license="Open Specification",
+    author="FateBridge Open Psychometrics (Bartholomew & Horowitz 1991 2D attachment construct)",
+    license="Apache-2.0",
     dimensions=tuple(
         DimensionSpec(
             key=dim,
@@ -351,6 +352,28 @@ def _classify_attachment_quadrant(
     if anxiety_score < MIDPOINT and avoidance_score > MIDPOINT:
         return "dismissing_avoidant"
     return "fearful_avoidant"
+
+
+def _candidate_attachment_quadrants(
+    anxiety_score: float | None,
+    avoidance_score: float | None,
+) -> list[AttachmentQuadrant]:
+    if anxiety_score is None or avoidance_score is None:
+        return []
+    anx_low = anxiety_score <= MIDPOINT
+    anx_high = anxiety_score >= MIDPOINT
+    av_low = avoidance_score <= MIDPOINT
+    av_high = avoidance_score >= MIDPOINT
+    candidates: list[AttachmentQuadrant] = []
+    if anx_low and av_low:
+        candidates.append("secure")
+    if anx_high and av_low:
+        candidates.append("preoccupied")
+    if anx_low and av_high:
+        candidates.append("dismissing_avoidant")
+    if anx_high and av_high:
+        candidates.append("fearful_avoidant")
+    return candidates
 
 
 def scale_provenance() -> dict[str, JsonValue]:
@@ -420,19 +443,59 @@ def score_romantic_competence(
         if anxiety_score is not None and avoidance_score is not None
         else None
     )
+    quadrant = _classify_attachment_quadrant(anxiety_score, avoidance_score)
+    candidate_quadrants: list[JsonValue] = list(
+        _candidate_attachment_quadrants(anxiety_score, avoidance_score)
+    )
+    model_of_self: float | None = (
+        float(round(sec_mean - MIDPOINT, 4)) if sec_mean is not None else None
+    )
+    model_of_other: float | None = (
+        float(round(int_mean - MIDPOINT, 4)) if int_mean is not None else None
+    )
+    circumplex_angle_deg: float | None = (
+        float(round(math.degrees(math.atan2(model_of_other, model_of_self)) % 360.0, 2))
+        if model_of_self is not None
+        and model_of_other is not None
+        and (model_of_self != 0.0 or model_of_other != 0.0)
+        else None
+    )
+    security_index_100: float | None = (
+        float(
+            round(
+                (1.0 - distance_from_secure_origin / math.hypot(4.0, 4.0)) * 100.0,
+                2,
+            )
+        )
+        if distance_from_secure_origin is not None
+        else None
+    )
     attachment_model: dict[str, JsonValue] = {
         "anxiety_score": anxiety_score,
         "avoidance_score": avoidance_score,
         "midpoint": MIDPOINT,
-        "quadrant": _classify_attachment_quadrant(anxiety_score, avoidance_score),
+        "quadrant": quadrant,
+        "is_borderline": quadrant == "borderline",
+        "candidate_quadrants": candidate_quadrants,
+        "model_of_self": model_of_self,
+        "model_of_other": model_of_other,
+        "circumplex_angle_deg": circumplex_angle_deg,
+        "security_index_100": security_index_100,
         "anxiety_margin": anxiety_margin,
         "avoidance_margin": avoidance_margin,
         "distance_from_secure_origin": distance_from_secure_origin,
     }
 
     scored_means = {dim: mean for dim, mean in means_by_dim.items() if mean is not None}
+    scored_dims_json: list[JsonValue] = [
+        dim for dim in DIMENSION_ORDER if means_by_dim[dim] is not None
+    ]
+    unscored_dims_json: list[JsonValue] = [
+        dim for dim in DIMENSION_ORDER if means_by_dim[dim] is None
+    ]
     scored_count = len(scored_means)
-    if scored_count == len(DIMENSION_ORDER):
+    is_complete = scored_count == len(DIMENSION_ORDER)
+    if is_complete:
         values = list(scored_means.values())
         overall_mean: float | None = float(round(sum(values) / len(values), 4))
         overall_index_100 = normalized_mean_100(overall_mean)
@@ -453,7 +516,10 @@ def score_romantic_competence(
         lowest_dimensions = []
 
     composite: dict[str, JsonValue] = {
+        "is_complete": is_complete,
         "scored_dimension_count": scored_count,
+        "scored_dimensions": scored_dims_json,
+        "unscored_dimensions": unscored_dims_json,
         "overall_mean": overall_mean,
         "overall_index_100": overall_index_100,
         "dimension_spread": dimension_spread,
@@ -471,6 +537,9 @@ def score_romantic_competence(
         "dimensions": dimensions_payload,
         "attachment_model": attachment_model,
         "composite": composite,
+        "response_diagnostics": compute_response_diagnostics(
+            answers, item_ids=[item.item_id for item in ROMANTIC_COMPETENCE_ITEMS]
+        ),
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }

@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+import math
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -296,3 +297,59 @@ def competition_ranks(scores: Mapping[str, float | None]) -> dict[str, int | Non
         else:
             ranks[key] = 1 + sum(1 for other in valid_values if other > val)
     return ranks
+
+
+def compute_response_diagnostics(
+    answers: Mapping[int, int],
+    *,
+    item_ids: Sequence[int] | None = None,
+    min_score: int = 1,
+    max_score: int = 5,
+) -> dict[str, JsonValue]:
+    """Compute pure statistical response-pattern diagnostics on raw item answers."""
+    ordered_ids = list(item_ids) if item_ids is not None else sorted(answers)
+    ordered_values = [answers[iid] for iid in ordered_ids if iid in answers]
+    count = len(ordered_values)
+    if count == 0:
+        return {
+            "answered_count": 0,
+            "raw_mean": None,
+            "raw_std": None,
+            "min_value": None,
+            "max_value": None,
+            "distinct_values_used": 0,
+            "midpoint_ratio": None,
+            "extreme_response_ratio": None,
+            "is_straightlined": False,
+            "max_consecutive_identical_run": 0,
+        }
+
+    mean_exact = sum(ordered_values) / count
+    variance = sum((v - mean_exact) ** 2 for v in ordered_values) / count
+    midpoint = (min_score + max_score) / 2.0
+    midpoint_count = sum(1 for v in ordered_values if float(v) == midpoint)
+    extreme_count = sum(1 for v in ordered_values if v in (min_score, max_score))
+
+    max_run = 1
+    current_run = 1
+    for idx in range(1, count):
+        if ordered_values[idx] == ordered_values[idx - 1]:
+            current_run += 1
+            if current_run > max_run:
+                max_run = current_run
+        else:
+            current_run = 1
+
+    distinct_count = len(set(ordered_values))
+    return {
+        "answered_count": count,
+        "raw_mean": float(round(mean_exact, 4)),
+        "raw_std": float(round(math.sqrt(variance), 4)),
+        "min_value": min(ordered_values),
+        "max_value": max(ordered_values),
+        "distinct_values_used": distinct_count,
+        "midpoint_ratio": float(round(midpoint_count / count, 4)),
+        "extreme_response_ratio": float(round(extreme_count / count, 4)),
+        "is_straightlined": count >= 5 and distinct_count <= 1,
+        "max_consecutive_identical_run": max_run,
+    }

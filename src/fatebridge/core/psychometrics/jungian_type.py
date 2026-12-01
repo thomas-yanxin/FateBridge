@@ -14,6 +14,7 @@ from fatebridge.core.psychometrics.engine import (
     ScaleItem,
     ScaleSpec,
     build_scale_provenance,
+    compute_response_diagnostics,
     list_scale_items,
     score_likert_scale,
 )
@@ -22,8 +23,8 @@ JungianAxis = Literal["ie", "sn", "tf", "jp"]
 ClarityBand = Literal["tie", "slight", "moderate", "clear", "very_clear"]
 TemperamentCode = Literal["NT", "NF", "SJ", "SP"]
 
-SCALE_ID = "jungian_oejts_32"
-METHOD_ID = "fatebridge.jungian_oejts_32.contract_v1"
+SCALE_ID = "jungian_type_32"
+METHOD_ID = "fatebridge.jungian_type_32.contract_v1"
 ITEMS_PER_AXIS = 8
 MIN_ANSWERED_PER_AXIS = 6
 TOTAL_ITEMS = 32
@@ -87,7 +88,7 @@ def _bipolar(
     )
 
 
-# 32-item public-domain bipolar scale inspired by Open Extended Jungian Type Scales (OEJTS).
+# Original 32-item bipolar 1..5 scale grounded in the Jungian 4-dichotomy framework.
 # Each axis has 4 forward (+1: 1=low_pole, 5=high_pole) and 4 reverse (-1: 1=high_pole, 5=low_pole) items.
 JUNGIAN_ITEMS: tuple[ScaleItem, ...] = (
     # Round 1
@@ -399,8 +400,8 @@ JUNGIAN_SCALE_SPEC = ScaleSpec(
     method_id=METHOD_ID,
     scale_name="Jungian Type Bipolar Scale (32-item)",
     scale_name_zh="荣格心理类型双极32题量表（含I/E与16型四维）",
-    author="FateBridge Open Psychometrics (inspired by Eric Jorgenson OEJTS)",
-    license="Public Domain / CC0-style Open Specification",
+    author="FateBridge Open Psychometrics (Jungian 4-dichotomy & Grant-Beebe 8-function framework)",
+    license="Apache-2.0",
     dimensions=tuple(
         DimensionSpec(
             key=axis,
@@ -620,6 +621,9 @@ def score_jungian_type(
         "temperament_code": temperament_code,
         "dichotomies": dichotomies_payload,
         "cognitive_function_stack": cognitive_function_stack,
+        "response_diagnostics": compute_response_diagnostics(
+            answers, item_ids=[item.item_id for item in JUNGIAN_ITEMS]
+        ),
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }

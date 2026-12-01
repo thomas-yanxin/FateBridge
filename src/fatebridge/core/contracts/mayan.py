@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -14,11 +14,15 @@ from fatebridge.core.contracts.base import (
     audit_field,
 )
 from fatebridge.core.mayan.calendar import (
+    ClanType,
     ColorType,
+    DimensionalPulsarType,
     DirectionType,
     EarthFamilyType,
     LordOfNightType,
     OracleRoleType,
+    OvertonePulsarType,
+    TimeCellType,
 )
 from fatebridge.core.receipt_models import RunMetadata
 
@@ -47,6 +51,8 @@ class ToneOutput(PartialOutput):
     code: str | None = None
     name_en: str | None = None
     name_zh: str | None = None
+    dimensional_pulsar: DimensionalPulsarType | None = None
+    overtone_pulsar: OvertonePulsarType | None = None
 
 
 class SealOutput(PartialOutput):
@@ -55,6 +61,9 @@ class SealOutput(PartialOutput):
     name_en: str | None = None
     name_zh: str | None = None
     maya_name: str | None = None
+    clan: ClanType | None = None
+    clan_name_en: str | None = None
+    clan_name_zh: str | None = None
 
 
 class OracleMemberOutput(PartialOutput):
@@ -103,12 +112,18 @@ class HarmonicOutput(PartialOutput):
     position: int | None = Field(default=None, ge=1, le=4)
     start_kin: int | None = Field(default=None, ge=1, le=260)
     end_kin: int | None = Field(default=None, ge=1, le=260)
+    time_cell: TimeCellType | None = None
+    time_cell_name_en: str | None = None
+    time_cell_name_zh: str | None = None
 
 
 class ChromaticOutput(PartialOutput):
     number: int | None = Field(default=None, ge=1, le=52)
     position: int | None = Field(default=None, ge=1, le=5)
     color: ColorType | None = None
+    clan: ClanType | None = None
+    clan_name_en: str | None = None
+    clan_name_zh: str | None = None
     start_kin: int | None = Field(default=None, ge=1, le=260)
     end_kin: int | None = Field(default=None, ge=1, le=260)
 
@@ -200,6 +215,7 @@ class ClassicMayaProfileOutput(PartialOutput):
     long_count: LongCountOutput | None = None
     tzolkin: TzolkinOutput | None = None
     haab: HaabOutput | None = None
+    year_bearer: TzolkinOutput | None = None
     lord_of_the_night: LordOfNightType | None = None
     calendar_round_day: int | None = Field(default=None, ge=1, le=18980)
 
@@ -226,6 +242,7 @@ class KinRelationOutput(PartialOutput):
 
 class SolarReturnOutput(PartialOutput):
     birthday_year: int | None = None
+    is_leap_birthday_year: bool | None = None
     solar_return_date: str | None = None
     age_years: int | None = None
     destiny_cycle_year: int | None = Field(default=None, ge=0, le=51)
@@ -330,8 +347,10 @@ class DestinyCycleYearEntryOutput(PartialOutput):
 
 class MayanCalendarOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    natal: MayanDateSnapshotOutput | None = FULL_FACT
+    natal: Annotated[MayanDateSnapshotOutput | None, FULL_FACT] = None
     timing: MayanTimingOutput | None = None
     compatibility: MayanCompatibilityOutput | None = None
-    destiny_cycle_52_years: list[DestinyCycleYearEntryOutput] | None = FULL_FACT
+    destiny_cycle_52_years: Annotated[
+        list[DestinyCycleYearEntryOutput] | None, FULL_FACT
+    ] = None
     provenance: MayanProvenance | None = audit_field(full_result="non_null")

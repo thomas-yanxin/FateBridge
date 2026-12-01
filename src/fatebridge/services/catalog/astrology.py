@@ -779,4 +779,99 @@ SPECS: list[ToolSpec] = [
             pair_style="birth_fields",
         ),
     ),
+    ToolSpec(
+        name="astrocartography",
+        bind=bind_kwargs(
+            service_ref(
+                "fatebridge.services.astrocartography", "calculate_astrocartography"
+            )
+        ),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.astrocartography", "AstrocartographyRequest"
+        ),
+        required_output_fields=(
+            "person_info",
+            "chart_profile",
+            "planetary_lines",
+            "birth_location",
+            "target_locations",
+            "matched_cities",
+            "total_matched_cities",
+        ),
+        summary=(
+            "幸运地图（Astrocartography / ACG）：精确计算各星体 MC/IC/ASC/DSC 行星线、"
+            "Parans 纬度交点、Local Space 方位角及全球城市/指定地点重置星盘。"
+        ),
+        operation_label_zh="幸运地图",
+        family="astro",
+        tradition="western",
+        intent=("natal", "spatial"),
+        input_modes=("birth_timed", "spatial"),
+        keywords=(
+            "幸运地图",
+            "占星地理",
+            "行星线",
+            "移居",
+            "城市",
+            "重置星盘",
+            "换置星盘",
+            "当地空间",
+            "地平线",
+            "中天线",
+            "astrocartography",
+            "ACG",
+            "relocation",
+            "parans",
+            "local space",
+            "spatial",
+        ),
+        cpu_bound=True,
+        rest_path="/api/astrology/astrocartography",
+        omit_views={
+            "line_samples": OmitView(
+                paths=("planetary_lines.*.line_samples",),
+                purpose="展开各星体按 2° 纬度步长采样的上升/下降地平线曲线坐标点（asc_curve / dsc_curve）。",
+            ),
+            "parans": OmitView(
+                paths=("parans",),
+                purpose="展开全盘两两星体在四轴交会的全解析纬度 Parans 列表。",
+            ),
+            "local_space": OmitView(
+                paths=(
+                    "birth_location.local_space",
+                    "target_locations.*.local_space",
+                    "matched_cities.*.local_space",
+                ),
+                purpose="展开出生地、目标地点及匹配城市的地平方位角与高度角（Local Space）。",
+            ),
+            "body_line_proximities": OmitView(
+                paths=(
+                    "birth_location.body_line_proximities",
+                    "target_locations.*.body_line_proximities",
+                ),
+                purpose="展开出生地与目标地点对全部星体四轴线的逐星容许度、球面距离与经度差。",
+            ),
+            "relocated_details": OmitView(
+                paths=(
+                    "birth_location.angle_aspect_hits",
+                    "birth_location.relocated_houses",
+                    "birth_location.relocated_planets",
+                    "target_locations.*.angle_aspect_hits",
+                    "target_locations.*.relocated_houses",
+                    "target_locations.*.relocated_planets",
+                    "matched_cities.*.relocated_angles",
+                ),
+                purpose="展开出生地与目标地点的重置四角谐波相位（angle_aspect_hits）、完整十二宫宫头、星体落宫及匹配城市重置四角。",
+            ),
+            "zodiacal_comparison": OmitView(
+                paths=(
+                    "planetary_lines.*.zodiacal_mc_longitude",
+                    "planetary_lines.*.zodiacal_ic_longitude",
+                    "planetary_lines.*.in_mundo_mc_shift_deg",
+                ),
+                purpose="展开黄道投影 MC/IC 经度及与实测赤经 In-Mundo MC 线的经度偏移对照。",
+            ),
+        },
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+    ),
 ]

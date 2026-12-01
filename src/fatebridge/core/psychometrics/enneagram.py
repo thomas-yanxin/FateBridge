@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping
-from itertools import product
-from typing import Literal, cast
+from itertools import permutations, product
+from typing import Literal, TypeVar, cast
 
 from pydantic import JsonValue
 
@@ -16,6 +16,7 @@ from fatebridge.core.psychometrics.engine import (
     ScaleSpec,
     build_scale_provenance,
     competition_ranks,
+    compute_response_diagnostics,
     list_scale_items,
     score_likert_scale,
 )
@@ -34,6 +35,7 @@ EnneagramTypeKey = Literal[
 EnneagramCenter = Literal["gut", "heart", "head"]
 HornevianGroup = Literal["assertive", "compliant", "withdrawn"]
 HarmonicGroup = Literal["positive_outlook", "competency", "reactive"]
+ObjectRelationsGroup = Literal["attachment", "frustration", "rejection"]
 
 SCALE_ID = "enneagram_45"
 METHOD_ID = "fatebridge.enneagram_45.contract_v1"
@@ -55,9 +57,25 @@ TYPE_ORDER: tuple[EnneagramTypeKey, ...] = (
 
 TYPE_METADATA: dict[
     EnneagramTypeKey,
-    tuple[int, str, str, EnneagramCenter, HornevianGroup, HarmonicGroup],
+    tuple[
+        int,
+        str,
+        str,
+        EnneagramCenter,
+        HornevianGroup,
+        HarmonicGroup,
+        ObjectRelationsGroup,
+    ],
 ] = {
-    "type_1": (1, "Reformer", "完美型 / 改革者", "gut", "compliant", "competency"),
+    "type_1": (
+        1,
+        "Reformer",
+        "完美型 / 改革者",
+        "gut",
+        "compliant",
+        "competency",
+        "frustration",
+    ),
     "type_2": (
         2,
         "Helper",
@@ -65,11 +83,44 @@ TYPE_METADATA: dict[
         "heart",
         "compliant",
         "positive_outlook",
+        "rejection",
     ),
-    "type_3": (3, "Achiever", "成就型 / 实干者", "heart", "assertive", "competency"),
-    "type_4": (4, "Individualist", "自我型 / 浪漫者", "heart", "withdrawn", "reactive"),
-    "type_5": (5, "Investigator", "理智型 / 观察者", "head", "withdrawn", "competency"),
-    "type_6": (6, "Loyalist", "忠诚型 / 怀疑者", "head", "compliant", "reactive"),
+    "type_3": (
+        3,
+        "Achiever",
+        "成就型 / 实干者",
+        "heart",
+        "assertive",
+        "competency",
+        "attachment",
+    ),
+    "type_4": (
+        4,
+        "Individualist",
+        "自我型 / 浪漫者",
+        "heart",
+        "withdrawn",
+        "reactive",
+        "frustration",
+    ),
+    "type_5": (
+        5,
+        "Investigator",
+        "理智型 / 观察者",
+        "head",
+        "withdrawn",
+        "competency",
+        "rejection",
+    ),
+    "type_6": (
+        6,
+        "Loyalist",
+        "忠诚型 / 怀疑者",
+        "head",
+        "compliant",
+        "reactive",
+        "attachment",
+    ),
     "type_7": (
         7,
         "Enthusiast",
@@ -77,8 +128,17 @@ TYPE_METADATA: dict[
         "head",
         "assertive",
         "positive_outlook",
+        "frustration",
     ),
-    "type_8": (8, "Challenger", "领袖型 / 挑战者", "gut", "assertive", "reactive"),
+    "type_8": (
+        8,
+        "Challenger",
+        "领袖型 / 挑战者",
+        "gut",
+        "assertive",
+        "reactive",
+        "rejection",
+    ),
     "type_9": (
         9,
         "Peacemaker",
@@ -86,6 +146,7 @@ TYPE_METADATA: dict[
         "gut",
         "withdrawn",
         "positive_outlook",
+        "attachment",
     ),
 }
 
@@ -93,6 +154,21 @@ CENTER_TYPES: dict[EnneagramCenter, tuple[int, ...]] = {
     "gut": (8, 9, 1),
     "heart": (2, 3, 4),
     "head": (5, 6, 7),
+}
+HORNEVIAN_TYPES: dict[HornevianGroup, tuple[int, ...]] = {
+    "assertive": (3, 7, 8),
+    "compliant": (1, 2, 6),
+    "withdrawn": (4, 5, 9),
+}
+HARMONIC_TYPES: dict[HarmonicGroup, tuple[int, ...]] = {
+    "positive_outlook": (2, 7, 9),
+    "competency": (1, 3, 5),
+    "reactive": (4, 6, 8),
+}
+OBJECT_RELATIONS_TYPES: dict[ObjectRelationsGroup, tuple[int, ...]] = {
+    "attachment": (3, 6, 9),
+    "frustration": (1, 4, 7),
+    "rejection": (2, 5, 8),
 }
 
 # Classic Riso-Hudson / Ichazo integration (growth) and disintegration (stress) lines.
@@ -427,8 +503,8 @@ ENNEAGRAM_SCALE_SPEC = ScaleSpec(
     method_id=METHOD_ID,
     scale_name="Enneagram 9-Type Inventory (45-item)",
     scale_name_zh="九型人格45题标准评估量表（含侧翼、三元组与动态箭头）",
-    author="FateBridge Open Psychometrics (informed by Riso-Hudson / Ichazo Enneagram taxonomy)",
-    license="Open Specification",
+    author="FateBridge Open Psychometrics (Riso-Hudson / Ichazo 9-type Enneagram taxonomy)",
+    license="Apache-2.0",
     dimensions=tuple(
         DimensionSpec(
             key=type_key,
@@ -441,6 +517,7 @@ ENNEAGRAM_SCALE_SPEC = ScaleSpec(
                 "center": TYPE_METADATA[type_key][3],
                 "hornevian_group": TYPE_METADATA[type_key][4],
                 "harmonic_group": TYPE_METADATA[type_key][5],
+                "object_relations_group": TYPE_METADATA[type_key][6],
             },
         )
         for type_key in TYPE_ORDER
@@ -510,6 +587,73 @@ def _build_wing(
     }
 
 
+def _build_arrows(
+    primary_type: int,
+    means_by_num: Mapping[int, float],
+) -> dict[str, JsonValue]:
+    int_type = INTEGRATION_ARROW[primary_type]
+    dis_type = DISINTEGRATION_ARROW[primary_type]
+    return {
+        "integration_type": int_type,
+        "integration_mean": means_by_num[int_type],
+        "disintegration_type": dis_type,
+        "disintegration_mean": means_by_num[dis_type],
+    }
+
+
+_TGroup = TypeVar("_TGroup", bound=str)
+
+
+def _aggregate_triad(
+    groups: Mapping[_TGroup, tuple[int, ...]],
+    means_by_num: Mapping[int, float],
+) -> dict[str, JsonValue]:
+    group_means: dict[str, JsonValue] = {}
+    numeric_means: dict[str, float] = {}
+    for group_name, members in groups.items():
+        val = float(round(sum(means_by_num[t] for t in members) / len(members), 4))
+        group_means[group_name] = val
+        numeric_means[group_name] = val
+    max_val = max(numeric_means.values())
+    dominant_candidates: list[JsonValue] = [
+        group_name for group_name in groups if numeric_means[group_name] == max_val
+    ]
+    dominant: str | None = (
+        cast(str, dominant_candidates[0]) if len(dominant_candidates) == 1 else None
+    )
+    return {
+        "means": group_means,
+        "dominant": dominant,
+        "dominant_candidates": dominant_candidates,
+    }
+
+
+def _build_triad_profiles(means_by_num: Mapping[int, float]) -> dict[str, JsonValue]:
+    return {
+        "centers": _aggregate_triad(CENTER_TYPES, means_by_num),
+        "hornevian": _aggregate_triad(HORNEVIAN_TYPES, means_by_num),
+        "harmonic": _aggregate_triad(HARMONIC_TYPES, means_by_num),
+        "object_relations": _aggregate_triad(OBJECT_RELATIONS_TYPES, means_by_num),
+    }
+
+
+def _ordered_tie_permutations(
+    members: tuple[int, int, int],
+    means_by_num: Mapping[int, float],
+) -> list[str]:
+    by_score: dict[float, list[int]] = {}
+    for t in members:
+        by_score.setdefault(means_by_num[t], []).append(t)
+    sorted_groups = [
+        sorted(by_score[score]) for score in sorted(by_score.keys(), reverse=True)
+    ]
+    results: list[str] = []
+    for group_perms in product(*(permutations(grp) for grp in sorted_groups)):
+        flat = [t for grp in group_perms for t in grp]
+        results.append("".join(str(t) for t in flat))
+    return results
+
+
 def _build_tritype(means_by_num: Mapping[int, float]) -> dict[str, JsonValue]:
     center_candidates: dict[EnneagramCenter, list[int]] = {}
     center_means: dict[str, JsonValue] = {}
@@ -540,24 +684,22 @@ def _build_tritype(means_by_num: Mapping[int, float]) -> dict[str, JsonValue]:
     heart_top: int | None = heart_cands[0] if len(heart_cands) == 1 else None
     head_top: int | None = head_cands[0] if len(head_cands) == 1 else None
 
-    tritype_candidates: list[JsonValue] = []
+    tritype_candidates_str: list[str] = []
     for g, h, d in product(gut_cands, heart_cands, head_cands):
-        ordered = sorted((g, h, d), key=lambda t: (-means_by_num[t], t))
-        code = "".join(str(t) for t in ordered)
-        if code not in tritype_candidates:
-            tritype_candidates.append(code)
+        for code in _ordered_tie_permutations((g, h, d), means_by_num):
+            if code not in tritype_candidates_str:
+                tritype_candidates_str.append(code)
 
-    if gut_top is not None and heart_top is not None and head_top is not None:
-        ordered_ints = sorted(
-            (gut_top, heart_top, head_top),
-            key=lambda t: (-means_by_num[t], t),
-        )
-        ordered_types: list[JsonValue] = list(ordered_ints)
-        tritype_code: str | None = "".join(str(t) for t in ordered_ints)
+    has_tritype_tie = len(tritype_candidates_str) > 1
+    if not has_tritype_tie and tritype_candidates_str:
+        sole_code = tritype_candidates_str[0]
+        tritype_code: str | None = sole_code
+        ordered_types: list[JsonValue] = [int(ch) for ch in sole_code]
     else:
-        ordered_types = []
         tritype_code = None
+        ordered_types = []
 
+    tritype_candidates: list[JsonValue] = list(tritype_candidates_str)
     return {
         "gut_top": gut_top,
         "heart_top": heart_top,
@@ -570,6 +712,7 @@ def _build_tritype(means_by_num: Mapping[int, float]) -> dict[str, JsonValue]:
         "dominant_center_candidates": dominant_center_candidates,
         "ordered_types": ordered_types,
         "tritype_code": tritype_code,
+        "has_tritype_tie": has_tritype_tie,
         "tritype_candidates": tritype_candidates,
     }
 
@@ -611,9 +754,15 @@ def score_enneagram(
 
     types_payload: dict[str, JsonValue] = {}
     for type_key in TYPE_ORDER:
-        type_number, type_name, _label_zh, center, hornevian, harmonic = TYPE_METADATA[
-            type_key
-        ]
+        (
+            type_number,
+            type_name,
+            _label_zh,
+            center,
+            hornevian,
+            harmonic,
+            object_relations,
+        ) = TYPE_METADATA[type_key]
         entry = dict(raw_types[type_key])
         types_payload[type_key] = {
             **entry,
@@ -622,6 +771,7 @@ def score_enneagram(
             "center": center,
             "hornevian_group": hornevian,
             "harmonic_group": harmonic,
+            "object_relations_group": object_relations,
             "ipsative_share": ipsative_shares[type_key],
             "z_score": z_scores[type_key],
             "rank": ranks[type_key],
@@ -631,9 +781,12 @@ def score_enneagram(
     primary_candidates: list[int] = []
     has_primary_tie = False
     top_margin: float | None = None
+    profile_differentiation: float | None = None
     wing: dict[str, JsonValue] | None = None
     tritype: dict[str, JsonValue] | None = None
     arrows: dict[str, JsonValue] | None = None
+    triad_profiles: dict[str, JsonValue] | None = None
+    candidate_profiles: list[JsonValue] = []
     ranking: list[JsonValue] = []
 
     if all_scored:
@@ -642,21 +795,25 @@ def score_enneagram(
         }
         sorted_nums = sorted(range(1, 10), key=lambda t: (-means_by_num[t], t))
         max_mean = means_by_num[sorted_nums[0]]
+        min_mean = means_by_num[sorted_nums[-1]]
         primary_candidates = [t for t in sorted_nums if means_by_num[t] == max_mean]
         has_primary_tie = len(primary_candidates) > 1
         top_margin = float(round(max_mean - means_by_num[sorted_nums[1]], 4))
+        profile_differentiation = float(round(max_mean - min_mean, 4))
+        for cand_type in primary_candidates:
+            candidate_profiles.append(
+                {
+                    "type_number": cand_type,
+                    "wing": _build_wing(cand_type, means_by_num),
+                    "arrows": _build_arrows(cand_type, means_by_num),
+                }
+            )
         if not has_primary_tie:
             primary_type = primary_candidates[0]
             wing = _build_wing(primary_type, means_by_num)
-            int_type = INTEGRATION_ARROW[primary_type]
-            dis_type = DISINTEGRATION_ARROW[primary_type]
-            arrows = {
-                "integration_type": int_type,
-                "integration_mean": means_by_num[int_type],
-                "disintegration_type": dis_type,
-                "disintegration_mean": means_by_num[dis_type],
-            }
+            arrows = _build_arrows(primary_type, means_by_num)
         tritype = _build_tritype(means_by_num)
+        triad_profiles = _build_triad_profiles(means_by_num)
         for t in sorted_nums:
             tk = f"type_{t}"
             ranking.append(
@@ -683,11 +840,17 @@ def score_enneagram(
         "primary_type_candidates": primary_type_candidates,
         "has_primary_tie": has_primary_tie,
         "top_margin": top_margin,
+        "profile_differentiation": profile_differentiation,
         "types": types_payload,
         "wing": wing,
         "tritype": tritype,
         "arrows": arrows,
+        "candidate_profiles": candidate_profiles,
+        "triad_profiles": triad_profiles,
         "ranking": ranking,
+        "response_diagnostics": compute_response_diagnostics(
+            answers, item_ids=[item.item_id for item in ENNEAGRAM_ITEMS]
+        ),
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }

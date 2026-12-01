@@ -49,7 +49,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 80
+    assert len(all_catalog()) == 86
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (

@@ -53,9 +53,9 @@ def _resolve_shared_input_props(
     return {**schema, "properties": resolved_props}
 
 
-def test_brief_never_hides_optional_params_or_omit_views_across_all_82_tools() -> None:
+def test_brief_never_hides_optional_params_or_omit_views_across_all_86_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 80
+    assert len(all_catalog()) == 86
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -198,6 +198,8 @@ def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:
         "sukuyo_compatibility",
         "relationship_chart",
         "human_design",
+        "mayan_calendar",
+        "numerology",
     }
 
     # Enhanced q search matches intent, tradition, and omit_views
@@ -277,7 +279,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
     """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
     catalog = all_catalog()
-    assert len(catalog) == 80
+    assert len(catalog) == 86
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
@@ -317,7 +319,7 @@ def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() ->
 def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budget() -> (
     None
 ):
-    """Default discover() includes all 8 input_modes and 12 live tradition_profiles <= 5,632 bytes."""
+    """Default discover() includes all 8 input_modes and 14 live tradition_profiles <= 5,632 bytes."""
     catalog = all_catalog()
     canonical_modes = get_args(InputMode)
     canonical_traditions = get_args(Tradition)
@@ -427,7 +429,11 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
     mcp_mode, mcp_bad_mode = asyncio.run(mcp_checks())
     assert not mcp_mode.is_error
     assert py_mode == rest_mode.json() == cli_mode == mcp_mode.structured_content
-    assert [row["tool"] for row in py_mode["tools"]] == ["sukuyo_compatibility"]
+    assert {row["tool"] for row in py_mode["tools"]} == {
+        "sukuyo_compatibility",
+        "mayan_calendar",
+        "numerology",
+    }
 
     with pytest.raises(ParameterError) as py_err:
         fatebridge.discover(input_mode="bogus")
@@ -487,7 +493,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     """brief closes all 5 blind-guess holes: 100% inline enums (<=64), defaults, nested input_models, divergence-safe shared_profiles, and 0 +N output truncation."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all 82 tools
+    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all 86 tools
     for spec_name, brief_rec in by_name.items():
         for field_key, shape_val in brief_rec["output_shape"].items():
             assert shape_val != "omit", (spec_name, field_key)
@@ -674,7 +680,7 @@ def _unwrap_request_annotation(annotation: object) -> object:
     return annotation
 
 
-def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_82_tools() -> (
+def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_86_tools() -> (
     None
 ):
     for spec in all_catalog():

@@ -13,6 +13,7 @@ from fastmcp import Client
 from jsonschema import Draft202012Validator
 from pydantic import ValidationError
 
+import fatebridge
 import fatebridge.api as api_module
 import fatebridge.mcp_server as mcp_module
 from fatebridge.cli import run as cli_run
@@ -62,7 +63,7 @@ from fatebridge.services.psychometrics import (
     calculate_jungian_type,
     calculate_romantic_competence,
 )
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.services.tool_catalog import all_catalog, get_spec
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import call_calculation, describe_capability
 
@@ -213,12 +214,21 @@ def test_jungian_all_16_types_and_grant_stacks(
 ) -> None:
     res = score_jungian_type(_jungian_answers_for_type(target_type, high_val=5))
     _assert_strict_snake_case_keys(res)
+    assert res["scale_id"] == "jungian_type_32"
     assert res["status"] == "complete"
     assert res["type_code"] == target_type
     assert res["ie_classification"] == target_type[0]
     assert res["has_tie"] is False
     assert res["candidate_type_codes"] == [target_type]
     assert res["temperament_code"] == expected_temp
+    diag = res["response_diagnostics"]
+    assert diag["answered_count"] == 32
+    assert diag["distinct_values_used"] == 2
+    assert diag["min_value"] == 1
+    assert diag["max_value"] == 5
+    assert diag["extreme_response_ratio"] == 1.0
+    assert diag["is_straightlined"] is False
+    assert diag["raw_std"] > 0.0
 
     stack = res["cognitive_function_stack"]
     assert stack is not None
@@ -244,6 +254,18 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert len(all_mid["candidate_type_codes"]) == 16
     assert all_mid["temperament_code"] is None
     assert all_mid["cognitive_function_stack"] is None
+    assert all_mid["response_diagnostics"]["is_straightlined"] is True
+    assert all_mid["response_diagnostics"]["max_consecutive_identical_run"] == 32
+    assert all_mid["response_diagnostics"]["midpoint_ratio"] == 1.0
+    assert all_mid["response_diagnostics"]["distinct_values_used"] == 1
+    assert all_mid["response_diagnostics"]["raw_std"] == 0.0
+    jungian_spec = get_spec("jungian_type")
+    assert jungian_spec is not None
+    assert "oejts" not in jungian_spec.keywords
+    audited_j = fatebridge.run(
+        "jungian_type", {"action": "list_items"}, include=["audit"]
+    )
+    assert audited_j["provenance"]["license"] == "Apache-2.0"
     for axis in AXIS_ORDER:
         assert all_mid["dichotomies"][axis]["clarity_band"] == "tie"
         assert all_mid["dichotomies"][axis]["polarity_score"] == 0.0
@@ -325,7 +347,18 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert sec["attachment_model"]["anxiety_score"] == 1.0
     assert sec["attachment_model"]["avoidance_score"] == 1.0
     assert sec["attachment_model"]["quadrant"] == "secure"
+    assert sec["attachment_model"]["is_borderline"] is False
+    assert sec["attachment_model"]["candidate_quadrants"] == ["secure"]
+    assert sec["attachment_model"]["model_of_self"] == 2.0
+    assert sec["attachment_model"]["model_of_other"] == 2.0
+    assert sec["attachment_model"]["circumplex_angle_deg"] == 45.0
+    assert sec["attachment_model"]["security_index_100"] == 100.0
     assert sec["attachment_model"]["distance_from_secure_origin"] == 0.0
+    assert sec["composite"]["is_complete"] is True
+    assert sec["composite"]["scored_dimensions"] == list(ROMANTIC_DIMENSION_ORDER)
+    assert sec["composite"]["unscored_dimensions"] == []
+    assert sec["response_diagnostics"]["answered_count"] == 30
+    assert sec["response_diagnostics"]["is_straightlined"] is False
     assert sec["composite"]["overall_mean"] == 4.4
     assert sec["composite"]["overall_index_100"] == 85.0
     assert sec["composite"]["dimension_spread"] == 1.0
@@ -379,11 +412,39 @@ def test_romantic_competence_items_and_quadrants() -> None:
     )
     assert fear["composite"]["overall_index_100"] == 0.0
 
-    # Borderline: any axis on midpoint 3.0
+    # Borderline: single axis on midpoint (anxiety=3.0, avoidance=2.0 -> 2 candidates)
+    border_pair_ans = _romantic_answers_by_dim(
+        {
+            "attachment_security": 3,  # anxiety=3.0
+            "intimacy_openness": 4,  # avoidance=2.0
+            "communication_repair": 4,
+            "empathy_attunement": 4,
+            "boundary_autonomy": 4,
+        }
+    )
+    border_pair = score_romantic_competence(border_pair_ans)["attachment_model"]
+    assert border_pair["quadrant"] == "borderline"
+    assert border_pair["is_borderline"] is True
+    assert border_pair["candidate_quadrants"] == ["secure", "preoccupied"]
+
+    # Borderline: both axes on midpoint 3.0 -> all 4 quadrants & straightlined diagnostics
     border_ans = _romantic_answers_by_dim({dim: 3 for dim in ROMANTIC_DIMENSION_ORDER})
+    border_res = score_romantic_competence(border_ans)
+    assert border_res["attachment_model"]["quadrant"] == "borderline"
+    assert border_res["attachment_model"]["is_borderline"] is True
+    assert border_res["attachment_model"]["candidate_quadrants"] == [
+        "secure",
+        "preoccupied",
+        "dismissing_avoidant",
+        "fearful_avoidant",
+    ]
+    assert border_res["attachment_model"]["circumplex_angle_deg"] is None
+    assert border_res["response_diagnostics"]["is_straightlined"] is True
     assert (
-        score_romantic_competence(border_ans)["attachment_model"]["quadrant"]
-        == "borderline"
+        fatebridge.run(
+            "romantic_competence", {"action": "list_items"}, include=["audit"]
+        )["provenance"]["license"]
+        == "Apache-2.0"
     )
 
 
@@ -403,6 +464,14 @@ def test_romantic_competence_proration_and_insufficient() -> None:
     assert res["dimensions"]["boundary_autonomy"]["mean"] is None
     assert res["dimensions"]["boundary_autonomy"]["rank"] is None
     assert res["composite"]["scored_dimension_count"] == 4
+    assert res["composite"]["is_complete"] is False
+    assert res["composite"]["scored_dimensions"] == [
+        "attachment_security",
+        "intimacy_openness",
+        "communication_repair",
+        "empathy_attunement",
+    ]
+    assert res["composite"]["unscored_dimensions"] == ["boundary_autonomy"]
     assert res["composite"]["overall_mean"] is None
 
 
@@ -483,6 +552,37 @@ def test_enneagram_items_and_full_profile() -> None:
     assert abs(ips_sum - 1.0) < 0.005
     assert abs(z_sum) < 0.005
     assert [row["type_number"] for row in res["ranking"]][:3] == [4, 9, 5]
+    assert res["profile_differentiation"] == 4.0  # 5.0 - 1.0
+    assert res["response_diagnostics"]["answered_count"] == 45
+    assert res["response_diagnostics"]["is_straightlined"] is False
+
+    expected_obj_rel = {
+        "type_1": "frustration",
+        "type_2": "rejection",
+        "type_3": "attachment",
+        "type_4": "frustration",
+        "type_5": "rejection",
+        "type_6": "attachment",
+        "type_7": "frustration",
+        "type_8": "rejection",
+        "type_9": "attachment",
+    }
+    for tk, exp_group in expected_obj_rel.items():
+        assert res["types"][tk]["object_relations_group"] == exp_group
+
+    triads = res["triad_profiles"]
+    assert triads["centers"]["dominant"] == "heart"
+    assert triads["centers"]["means"] == {
+        "gut": 2.8,
+        "heart": 3.3333,
+        "head": 2.3333,
+    }
+    assert triads["hornevian"]["dominant"] == "withdrawn"
+    assert triads["hornevian"]["means"]["withdrawn"] == 4.4667
+    assert triads["harmonic"]["dominant"] == "reactive"
+    assert triads["harmonic"]["means"]["reactive"] == 3.0
+    assert triads["object_relations"]["dominant"] == "rejection"
+    assert triads["object_relations"]["means"]["rejection"] == 3.0
 
 
 def test_enneagram_wing_wraparound_ties_and_proration() -> None:
@@ -528,7 +628,34 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert flat["top_margin"] == 0.0
     assert flat["wing"] is None
     assert flat["arrows"] is None
+    assert flat["profile_differentiation"] == 0.0
+    assert flat["response_diagnostics"]["is_straightlined"] is True
     assert all(flat["types"][k]["z_score"] == 0.0 for k in TYPE_ORDER)
+
+    # Two-way primary tie + tied tritype ordering permutations
+    tie_45_ans = _enneagram_answers_by_type(
+        {1: 2, 2: 2, 3: 2, 4: 5, 5: 5, 6: 2, 7: 2, 8: 2, 9: 3}
+    )
+    tie_45 = score_enneagram(tie_45_ans)
+    assert tie_45["has_primary_tie"] is True
+    assert tie_45["primary_type"] is None
+    assert tie_45["primary_type_candidates"] == [4, 5]
+    assert tie_45["wing"] is None
+    assert tie_45["arrows"] is None
+    assert [row["type_number"] for row in tie_45["candidate_profiles"]] == [4, 5]
+    assert tie_45["candidate_profiles"][0]["wing"]["wing_code"] == "4w5"
+    assert tie_45["candidate_profiles"][0]["arrows"]["integration_type"] == 1
+    assert tie_45["candidate_profiles"][1]["wing"]["wing_code"] == "5w4"
+    assert tie_45["tritype"]["has_tritype_tie"] is True
+    assert tie_45["tritype"]["tritype_code"] is None
+    assert tie_45["tritype"]["ordered_types"] == []
+    assert set(tie_45["tritype"]["tritype_candidates"]) == {"459", "549"}
+    assert (
+        fatebridge.run("enneagram", {"action": "list_items"}, include=["audit"])[
+            "provenance"
+        ]["license"]
+        == "Apache-2.0"
+    )
 
     # Proration: 4/5 on type_1 -> prorated; 3/5 on type_2 -> insufficient.
     partial_ans = dict(ans_1w9)

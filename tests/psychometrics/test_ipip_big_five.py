@@ -315,7 +315,12 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     client = _client(monkeypatch)
 
     tools_manifest = client.get("/api/tools", params={"family": "psychometrics"}).json()
-    assert [t["tool"] for t in tools_manifest["tools"]] == ["ipip_big_five"]
+    assert [t["tool"] for t in tools_manifest["tools"]] == [
+        "ipip_big_five",
+        "jungian_type",
+        "romantic_competence",
+        "enneagram",
+    ]
     record = tools_manifest["tools"][0]
     assert record["surfaces"]["cli"] is True
     assert record["surfaces"]["rest"] == "/api/psychometrics/ipip-big-five"
@@ -377,7 +382,10 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
                 "discover_tools", {"family": "psychometrics"}
             )
             assert [item["tool"] for item in filtered.structured_content["tools"]] == [
-                "ipip_big_five"
+                "ipip_big_five",
+                "jungian_type",
+                "romantic_competence",
+                "enneagram",
             ]
             contract = await describe_capability(
                 mcp_client, "ipip_big_five", detail="full"
