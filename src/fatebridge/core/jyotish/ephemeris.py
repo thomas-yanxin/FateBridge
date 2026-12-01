@@ -93,9 +93,21 @@ def _require_recorded_instant(birth: AstroBirthInfo) -> None:
         raise ValueError("印占须保留记录钟时所指的物理时刻。")
 
 
+def uncertainty_sample_offsets(minutes: float) -> list[float]:
+    """Return symmetric second offsets across [-minutes, +minutes] for birth-time sensitivity."""
+    if not math.isfinite(minutes) or not 0 <= minutes <= 120:
+        raise ValueError("出生时间不确定范围须在 0–120 分钟内。")
+    if minutes == 0:
+        return [0.0]
+    step = 30.0 if minutes < 1.0 else 60.0
+    n_steps = max(1, int(round(minutes * 60.0 / step)))
+    return [i * step for i in range(-n_steps, n_steps + 1)]
+
+
 def moon_longitude(
     birth: AstroBirthInfo,
     *,
+    moment: datetime | PhysicalEpoch | None = None,
     ayanamsa: str = "lahiri",
     ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
@@ -107,7 +119,10 @@ def moon_longitude(
         raise ValueError("印占需要可用的 Swiss Ephemeris。")
     swe = runtime.swe
     sid_mode, ayanamsa_id = resolve_sid_mode(swe, ayanamsa)
-    times = birth.time_scales
+    if isinstance(moment, PhysicalEpoch):
+        times = moment.time
+    else:
+        times = birth.time_scales if moment is None else ephemeris_time(moment)
     if times.tt is None:
         raise ValueError("印占不以缺失的 TT 时间尺度计算星位。")
     jd_tt = times.tt.as_float()

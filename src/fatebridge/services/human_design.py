@@ -24,6 +24,7 @@ from fatebridge.core.human_design.time import (
     chart_at_tt,
     resolve_birth_clock,
 )
+from fatebridge.core.requests.human_design import HumanDesignPartner
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.places import resolve_place_location
 
@@ -110,7 +111,7 @@ def calculate_human_design(
     birth_time_uncertainty_minutes: int | None = None,
     cycle_reference_datetime: str | None = None,
     transit_datetime: str | None = None,
-    partner: dict[str, Any] | None = None,
+    partner: HumanDesignPartner | dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
     if ephemeris_policy not in ("auto", "require_data_files"):
@@ -202,19 +203,24 @@ def calculate_human_design(
             **transit_overlay(chart, t_pos),
         }
     if partner is not None:
+        partner_data = (
+            partner.model_dump()
+            if isinstance(partner, HumanDesignPartner)
+            else dict(partner)
+        )
         partner_timezone = _resolve_timezone(
-            partner.get("birth_timezone"),
-            partner.get("birth_place"),
+            partner_data.get("birth_timezone"),
+            partner_data.get("birth_place"),
             place_field="partner.birth_place",
             tz_label="partner.birth_timezone",
         )
         _, partner_chart = _single_chart(
-            birth_year=partner["birth_year"],
-            birth_month=partner["birth_month"],
-            birth_day=partner["birth_day"],
-            birth_hour=partner["birth_hour"],
-            birth_minute=partner.get("birth_minute", 0),
-            birth_second=partner.get("birth_second", 0),
+            birth_year=partner_data["birth_year"],
+            birth_month=partner_data["birth_month"],
+            birth_day=partner_data["birth_day"],
+            birth_hour=partner_data["birth_hour"],
+            birth_minute=partner_data.get("birth_minute", 0),
+            birth_second=partner_data.get("birth_second", 0),
             birth_timezone=partner_timezone,
             node_mode=node_mode,
             require_swiss_files=require_swiss_files,

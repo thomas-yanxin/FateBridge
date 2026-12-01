@@ -427,10 +427,8 @@ def circuitry_summary(
     }
 
 
-def bodygraph(personality: Iterable[int], design: Iterable[int]) -> dict[str, Any]:
-    """Compute Type, Authority, Strategy, Definition, Centers, Channels, and Circuitry."""
-    p, d = set(personality), set(design)
-    active = p | d
+def _evaluate_bodygraph(active: set[int]) -> dict[str, Any]:
+    """Compute core bodygraph mechanics for an arbitrary set of activated gates."""
     if not active <= set(GATE_CENTER):
         raise ValueError("人类图门号必须在 1 至 64 之间")
     groups = _components(active)
@@ -471,9 +469,6 @@ def bodygraph(personality: Iterable[int], design: Iterable[int]) -> dict[str, An
                     "gates": [a, b],
                     "centers": [GATE_CENTER[a], GATE_CENTER[b]],
                     "circuit": circuit,
-                    "personality_complete": {a, b} <= p,
-                    "design_complete": {a, b} <= d,
-                    "mixed_only": not ({a, b} <= p or {a, b} <= d),
                 }
             )
     completed = {gate for ch in channels for gate in ch["gates"]}
@@ -508,14 +503,27 @@ def bodygraph(personality: Iterable[int], design: Iterable[int]) -> dict[str, An
         "circuitry": circuitry_summary(channels, active),
         "activated_gates": sorted(active),
         "hanging_gates": sorted(active - completed),
-        "gate_sources": {
-            str(g): [
-                *(["personality"] if g in p else []),
-                *(["design"] if g in d else []),
-            ]
-            for g in sorted(active)
-        },
     }
+
+
+def bodygraph(personality: Iterable[int], design: Iterable[int]) -> dict[str, Any]:
+    """Compute Type, Authority, Strategy, Definition, Centers, Channels, and Circuitry."""
+    p, d = set(personality), set(design)
+    active = p | d
+    graph = _evaluate_bodygraph(active)
+    for ch in graph["channels"]:
+        gates = set(ch["gates"])
+        ch["personality_complete"] = gates <= p
+        ch["design_complete"] = gates <= d
+        ch["mixed_only"] = not (gates <= p or gates <= d)
+    graph["gate_sources"] = {
+        str(g): [
+            *(["personality"] if g in p else []),
+            *(["design"] if g in d else []),
+        ]
+        for g in sorted(active)
+    }
+    return graph
 
 
 def definition_bridging(graph: dict[str, Any]) -> dict[str, Any]:
@@ -787,7 +795,8 @@ def composite_bodygraph(
     gates_b = set(chart_b["bodygraph"]["activated_gates"])
     ch_a = {ch["id"] for ch in chart_a["bodygraph"]["channels"]}
     ch_b = {ch["id"] for ch in chart_b["bodygraph"]["channels"]}
-    combined = bodygraph(gates_a, gates_b)
+    active = gates_a | gates_b
+    combined = _evaluate_bodygraph(active)
     electromagnetic: list[str] = []
     dominance_a: list[str] = []
     dominance_b: list[str] = []
@@ -800,18 +809,34 @@ def composite_bodygraph(
         in_a, in_b = cid in ch_a, cid in ch_b
         if in_a and in_b:
             companionship.append(cid)
+            conn_kind = "companionship"
         elif in_a and not in_b:
             if (a_gate in gates_b) or (b_gate in gates_b):
                 compromise_a.append(cid)
+                conn_kind = "compromise_person_a"
             else:
                 dominance_a.append(cid)
+                conn_kind = "dominance_person_a"
         elif in_b and not in_a:
             if (a_gate in gates_a) or (b_gate in gates_a):
                 compromise_b.append(cid)
+                conn_kind = "compromise_person_b"
             else:
                 dominance_b.append(cid)
+                conn_kind = "dominance_person_b"
         else:
             electromagnetic.append(cid)
+            conn_kind = "electromagnetic"
+        ch["person_a_complete"] = in_a
+        ch["person_b_complete"] = in_b
+        ch["connection_type"] = conn_kind
+    combined["gate_sources"] = {
+        str(g): [
+            *(["person_a"] if g in gates_a else []),
+            *(["person_b"] if g in gates_b else []),
+        ]
+        for g in sorted(active)
+    }
     return {
         "composite_bodygraph": combined,
         "connection_channels": {
@@ -840,7 +865,7 @@ def transit_overlay(
         for body, state in transit_positions.items()
     ]
     transit_gates = {a["gate"] for a in transit_activations}
-    combined = bodygraph(natal_gates, transit_gates)
+    combined = _evaluate_bodygraph(natal_gates | transit_gates)
     newly_activated_channels = [
         ch["id"] for ch in combined["channels"] if ch["id"] not in natal_channels
     ]

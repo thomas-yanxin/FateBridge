@@ -301,17 +301,57 @@ def calculate_cycle_context(
     }
 
 
+def _sixth_line_phase(context: dict[str, Any], profile: str) -> dict[str, Any]:
+    applicable = "6" in profile.split("/")
+    if not applicable:
+        return {
+            "applicable": False,
+            "phase_status": "not_applicable_no_sixth_profile_line",
+            "current_phase": None,
+        }
+    if context.get("status") == "not_requested":
+        return {
+            "applicable": True,
+            "phase_status": "not_assessed",
+            "current_phase": None,
+        }
+    by_body = {row["body"]: row for row in context.get("bodies", ())}
+    sat_row = by_body.get("saturn")
+    chi_row = by_body.get("chiron")
+    sat_rel = sat_row.get("reference_relation") if sat_row else None
+    chi_rel = chi_row.get("reference_relation") if chi_row else None
+    if sat_rel == "before_first_observed_contact":
+        status, phase = "resolved", "trial_and_error"
+    elif sat_rel == "between_observed_contacts":
+        status, phase = "transition_between_contacts", "saturn_return_transition"
+    elif sat_rel == "after_last_observed_contact":
+        if chi_rel == "before_first_observed_contact":
+            status, phase = "resolved", "on_the_roof"
+        elif chi_rel == "between_observed_contacts":
+            status, phase = "transition_between_contacts", "chiron_return_transition"
+        elif chi_rel == "after_last_observed_contact":
+            status, phase = "resolved", "role_model"
+        else:
+            status, phase = "chiron_contacts_unavailable", None
+    else:
+        status, phase = "saturn_contacts_unavailable", None
+    return {
+        "applicable": True,
+        "phase_status": status,
+        "current_phase": phase,
+        "saturn_reference_relation": sat_rel,
+        "chiron_reference_relation": chi_rel,
+    }
+
+
 def cycle_summary(context: dict[str, Any], profile: str) -> dict[str, Any]:
+    sixth_line = _sixth_line_phase(context, profile)
     if context.get("status") == "not_requested":
         return {
             "status": "not_requested",
             "reference_utc": None,
             "bodies": [],
-            "sixth_line": {
-                "applicable": "6" in profile.split("/"),
-                "phase_status": "not_assessed",
-                "current_phase": None,
-            },
+            "sixth_line": sixth_line,
         }
     return {
         "status": context["status"],
@@ -326,13 +366,5 @@ def cycle_summary(context: dict[str, Any], profile: str) -> dict[str, Any]:
             }
             for row in context["bodies"]
         ],
-        "sixth_line": {
-            "applicable": "6" in profile.split("/"),
-            "phase_status": (
-                "unassigned_source_contact_conventions_unresolved"
-                if "6" in profile.split("/")
-                else "not_applicable_no_sixth_profile_line"
-            ),
-            "current_phase": None,
-        },
+        "sixth_line": sixth_line,
     }

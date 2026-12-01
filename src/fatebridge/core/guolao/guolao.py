@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from datetime import datetime, timezone
 from fractions import Fraction
 from typing import Any, Literal
 
@@ -38,6 +39,7 @@ from fatebridge.core.guolao.classical import relation
 from fatebridge.core.guolao.ephemeris import (
     MansionFrame,
     fast_lichun_year,
+    is_zi_shen_precession_inverted,
     mansion_at,
     positions,
 )
@@ -81,6 +83,18 @@ def _jie_month_branch(tropical_sun_longitude: float) -> str:
 
 def _utc_label(birth: AstroBirthInfo) -> str:
     return utc_calendar(birth.recorded_datetime or birth.local_datetime).isoformat()
+
+
+def fractional_birth_year(birth: AstroBirthInfo) -> float:
+    """Return exact fractional UTC Gregorian year of birth for Dongwei Daxian."""
+    dt = birth.recorded_datetime or birth.local_datetime
+    utc_dt = utc_calendar(dt).as_datetime()
+    if utc_dt is not None:
+        yr = utc_dt.year
+        start = datetime(yr, 1, 1, tzinfo=timezone.utc)
+        end = datetime(yr + 1, 1, 1, tzinfo=timezone.utc)
+        return yr + (utc_dt - start).total_seconds() / (end - start).total_seconds()
+    return float(dt.year)
 
 
 def _canonical_guolao_body_id(name: str) -> str:
@@ -239,7 +253,7 @@ def build_chart(
 
     sun_deg_in_palace = sun_body["zodiac_longitude"] % 30.0
     if life_degree_method == "ascendant" and asc is not None:
-        life_lon = (asc - shift) % 360.0
+        life_lon = asc % 360.0
         life_deg_in_palace = life_lon % 30.0
         life_mansion = _life_mansion(
             life_lon, shift, raw["obliquity"], raw["boundaries"], mansion_frame
@@ -250,7 +264,11 @@ def build_chart(
         life_mansion = _life_mansion(
             life_lon, shift, raw["obliquity"], raw["boundaries"], mansion_frame
         )
-        degree_status = "resolved"
+        degree_status = (
+            "fallback_sun_degree_no_ascendant"
+            if life_degree_method == "ascendant"
+            else "resolved"
+        )
 
     life = {
         "longitude": round(life_lon, 6),
@@ -305,8 +323,13 @@ def build_chart(
         sun_branch=sun_branch,
         moon_branch=moon_body["palace_branch"],
     )
-    gods_sign_idx = {
-        name: PALACE_BRANCHES.index(br) for name, br in all_33_gods.items()
+    gods_sign_idx: dict[str, int | list[int]] = {
+        name: (
+            [PALACE_BRANCHES.index(b) for b in br]
+            if isinstance(br, list)
+            else PALACE_BRANCHES.index(br)
+        )
+        for name, br in all_33_gods.items()
     }
 
     # 恩用难仇 (by 命宫主 & 命度主) + 12 functional palaces
@@ -343,7 +366,11 @@ def build_chart(
                     ELEMENT_EN_BY_ZH[p]: RELATION_EN_BY_ZH[relation(lord, p)]
                     for p in "木火土金水"
                 },
-                "gods_in_palace": [g for g, g_br in all_33_gods.items() if g_br == br],
+                "gods_in_palace": [
+                    g
+                    for g, g_br in all_33_gods.items()
+                    if (br in g_br if isinstance(g_br, list) else g_br == br)
+                ],
             }
         )
 
@@ -351,10 +378,13 @@ def build_chart(
     dongwei = dongwei_daxian(
         life_branch_str=life_branch,
         sun_degree_in_palace=sun_deg_in_palace,
-        birth_year=selected_year,
+        birth_year=fractional_birth_year(birth),
     )
 
-    moira_god_signidx = {GOD_ZH_BY_EN[slug]: idx for slug, idx in gods_sign_idx.items()}
+    moira_god_signidx = {
+        GOD_ZH_BY_EN[slug]: (idx[0] if isinstance(idx, list) else idx)
+        for slug, idx in gods_sign_idx.items()
+    }
     current_season = _season(raw["states"]["sun"]["longitude"])
     patterns = moira.calculate(
         {
@@ -436,6 +466,9 @@ def build_chart(
             else "modern_research_anchors_v1"
         ),
         "mansion_frame": mansion_frame,
+        "zi_shen_precession_inverted": is_zi_shen_precession_inverted(
+            raw["boundaries"], mansion_frame
+        ),
         "weekday_ruler": canonical_body_id(_week_ruler(birth.local_datetime)),
         "planetary_mansions": mansions,
         "moon_mansion": moon_mansion["su28"],

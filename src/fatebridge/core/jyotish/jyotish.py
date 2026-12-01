@@ -8,7 +8,7 @@ from typing import Any, Literal
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.jyotish.ashtakavarga import for_charts as ashtakavarga_for_charts
 from fatebridge.core.jyotish.dasha import nakshatra
-from fatebridge.core.jyotish.ephemeris import positions
+from fatebridge.core.jyotish.ephemeris import positions, uncertainty_sample_offsets
 from fatebridge.core.jyotish.panchanga import compute_panchanga
 from fatebridge.core.jyotish.shadbala import calculate_shadbala_bundle
 from fatebridge.core.jyotish.vargas import (
@@ -97,6 +97,9 @@ def build_india(
         sun_longitude=raw["longitudes"]["sun"],
         ascendant=raw["ascendant"],
         jd_ut1=raw["julian_day_ut1"],
+        birth_latitude=birth.latitude,
+        birth_longitude=birth.longitude,
+        ayanamsa=ayanamsa,
         solar_context=solar_ctx,
     )
 
@@ -105,10 +108,7 @@ def build_india(
         "uncertainty_minutes": birth_time_uncertainty_minutes,
     }
     if birth_time_uncertainty_minutes is not None:
-        step = 30.0 if birth_time_uncertainty_minutes < 1.0 else 60.0
-        half_sec = birth_time_uncertainty_minutes * 60.0
-        n_steps = max(1, int(round(half_sec / step)))
-        offsets = [i * step for i in range(-n_steps, n_steps + 1)]
+        offsets = uncertainty_sample_offsets(birth_time_uncertainty_minutes)
         alts: dict[str, dict[str, list[dict[str, Any]]]] = {
             f"d{d}": {p: [] for p in GRAHAS} for d in SHODASHAVARGA_DIVISIONS
         }

@@ -2,10 +2,74 @@
 
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+
+
+def _validate_hd_birth_clock(model: BaseModel) -> None:
+    from fatebridge.core.human_design.time import resolve_birth_clock
+
+    apply_place_location(
+        model,
+        place_field="birth_place",
+        lon_field=None,
+        lat_field=None,
+        tz_field="birth_timezone",
+    )
+    birth_timezone = getattr(model, "birth_timezone", None)
+    if birth_timezone is None or not str(birth_timezone).strip():
+        raise PydanticCustomError(
+            "missing_birth_timezone",
+            "必须提供 birth_timezone（IANA 时区或 UTC 偏移），或提供支持的 birth_place 自动解析时区",
+            {"path": "birth_timezone"},
+        )
+    resolve_birth_clock(
+        birth_year=getattr(model, "birth_year"),
+        birth_month=getattr(model, "birth_month"),
+        birth_day=getattr(model, "birth_day"),
+        birth_hour=getattr(model, "birth_hour"),
+        birth_minute=getattr(model, "birth_minute"),
+        birth_second=getattr(model, "birth_second"),
+        birth_timezone=birth_timezone,
+    )
+
+
+class HumanDesignPartner(BaseModel):
+    """合盘对象出生时间参数（与主盘同口径，不采纳地理坐标或宫位制）。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, description="合盘对象显示名称，不参与计算")
+    birth_year: int = Field(ge=1800, le=2399, description="公历年；不自动转换儒略历")
+    birth_month: int = Field(ge=1, le=12, description="公历出生月，1至12")
+    birth_day: int = Field(ge=1, le=31, description="公历出生日，另校验月份实际天数")
+    birth_hour: int = Field(
+        ge=0, le=23, description="记录的当地民用出生时；未知时不能套默认"
+    )
+    birth_minute: int = Field(
+        default=0, ge=0, le=59, description="出生分钟（0-59），省略默认 0"
+    )
+    birth_second: int = Field(
+        default=0,
+        ge=0,
+        le=60,
+        description="省略按第0秒计算；60仅接受冻结IERS已公布的UTC正闰秒",
+    )
+    birth_place: str | None = Field(
+        default=None,
+        description="出生地名称（支持离线地名库自动补全 birth_timezone）",
+    )
+    birth_timezone: str | None = Field(
+        default=None,
+        description="IANA 时区、UTC 偏移或十进制小时数；省略时可由 birth_place 自动补全",
+    )
+
+    @model_validator(mode="after")
+    def _validate_clock(self) -> "HumanDesignPartner":
+        _validate_hd_birth_clock(self)
+        return self
 
 
 class HumanDesignRequest(FateBridgeBaseRequest):
@@ -55,40 +119,18 @@ class HumanDesignRequest(FateBridgeBaseRequest):
         default=None,
         description="可选带时区ISO行运时刻，叠加当前行运闸门与通道",
     )
-    partner: dict[str, object] | None = Field(
+    partner: HumanDesignPartner | None = Field(
         default=None,
-        description="可选合盘对象出生参数（含 birth_year..birth_hour，可选 birth_minute 与 birth_timezone/birth_place），计算关系合盘通道",
+        description="可选合盘对象出生参数，计算关系合盘通道与中心连接",
     )
 
     @model_validator(mode="after")
     def _validate_clock(self) -> "HumanDesignRequest":
-        from fatebridge.core.human_design.time import resolve_birth_clock
-
-        apply_place_location(
-            self,
-            place_field="birth_place",
-            lon_field=None,
-            lat_field=None,
-            tz_field="birth_timezone",
-        )
-        if self.birth_timezone is None or not self.birth_timezone.strip():
-            raise PydanticCustomError(
-                "missing_birth_timezone",
-                "必须提供 birth_timezone（IANA 时区或 UTC 偏移），或提供支持的 birth_place 自动解析时区",
-                {"path": "birth_timezone"},
-            )
-        resolve_birth_clock(
-            birth_year=self.birth_year,
-            birth_month=self.birth_month,
-            birth_day=self.birth_day,
-            birth_hour=self.birth_hour,
-            birth_minute=self.birth_minute,
-            birth_second=self.birth_second,
-            birth_timezone=self.birth_timezone,
-        )
+        _validate_hd_birth_clock(self)
         if self.cycle_reference_datetime is not None:
             from fatebridge.core.human_design.cycles import validate_cycle_reference
 
+            assert self.birth_timezone is not None
             validate_cycle_reference(
                 birth_year=self.birth_year,
                 birth_month=self.birth_month,
