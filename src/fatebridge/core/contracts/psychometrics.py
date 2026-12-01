@@ -7,15 +7,29 @@ from typing import Literal
 from pydantic import JsonValue
 
 from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
-from fatebridge.core.psychometrics.ipip_big_five import (
-    BigFiveDomain,
-    DomainStatus,
-    ScaleStatus,
+from fatebridge.core.psychometrics.engine import DimensionStatus, Keying, ScaleStatus
+from fatebridge.core.psychometrics.enneagram import (
+    EnneagramCenter,
+    EnneagramTypeKey,
+    HarmonicGroup,
+    HornevianGroup,
+)
+from fatebridge.core.psychometrics.ipip_big_five import BigFiveDomain
+from fatebridge.core.psychometrics.jungian_type import (
+    ClarityBand,
+    JungianAxis,
+    TemperamentCode,
+)
+from fatebridge.core.psychometrics.romantic_competence import (
+    AttachmentQuadrant,
+    RomanticDimension,
 )
 from fatebridge.core.receipt_models import RunMetadata
 
 
-class IpipScaleProvenance(AuditOutput):
+class ScaleProvenanceBase(AuditOutput):
+    """Shared Tier-2 scholarly/engineering provenance fields for psychometric scales."""
+
     method_id: str | None = None
     scale_id: str | None = None
     scale_name: str | None = None
@@ -24,19 +38,22 @@ class IpipScaleProvenance(AuditOutput):
     license: str | None = None
     scale_url: str | None = None
     scoring_url: str | None = None
-    domains: dict[str, dict[str, JsonValue]] | None = None
     response_scale: dict[str, str] | None = None
     reverse_scoring_rule: str | None = None
     missing_item_policy: str | None = None
+    total_items: int | None = None
+
+
+class IpipScaleProvenance(ScaleProvenanceBase):
+    domains: dict[str, dict[str, JsonValue]] | None = None
     min_answered_per_domain: int | None = None
     items_per_domain: int | None = None
-    total_items: int | None = None
 
 
 class IpipItemDefinitionOutput(PartialOutput):
     item_id: int
     domain: BigFiveDomain
-    keying: Literal[1, -1]
+    keying: Keying
     text: str
     gloss_zh: str
 
@@ -45,7 +62,7 @@ class IpipDomainScoreOutput(PartialOutput):
     domain: BigFiveDomain | None = None
     domain_label_zh: str | None = None
     factor: int | None = None
-    status: DomainStatus | None = None
+    status: DimensionStatus | None = None
     answered_count: int | None = None
     missing_count: int | None = None
     total_items: int | None = None
@@ -58,7 +75,7 @@ class IpipDomainScoreOutput(PartialOutput):
 class IpipItemBreakdownOutput(PartialOutput):
     item_id: int
     domain: BigFiveDomain
-    keying: Literal[1, -1]
+    keying: Keying
     raw_score: int | None = None
     scored_value: int | None = None
     status: Literal["answered", "missing"]
@@ -78,3 +95,268 @@ class IpipBigFiveOutput(ProjectedOutput):
     domains: dict[str, IpipDomainScoreOutput] | None = None
     item_breakdown: list[IpipItemBreakdownOutput] | None = None
     provenance: IpipScaleProvenance | None = None
+
+
+class JungianScaleProvenance(ScaleProvenanceBase):
+    dichotomies: dict[str, dict[str, JsonValue]] | None = None
+    min_answered_per_axis: int | None = None
+    items_per_axis: int | None = None
+
+
+class JungianItemDefinitionOutput(PartialOutput):
+    item_id: int
+    axis: JungianAxis
+    keying: Keying
+    text: str
+    gloss_zh: str
+    low_anchor: str | None = None
+    high_anchor: str | None = None
+    low_anchor_zh: str | None = None
+    high_anchor_zh: str | None = None
+
+
+class JungianDichotomyOutput(PartialOutput):
+    axis: JungianAxis | None = None
+    label_zh: str | None = None
+    low_pole: str | None = None
+    high_pole: str | None = None
+    status: DimensionStatus | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    missing_item_ids: list[int] | None = None
+    raw_sum: int | None = None
+    prorated_sum: float | None = None
+    mean: float | None = None
+    midpoint: float | None = None
+    polarity_score: float | None = None
+    low_pole_pct: float | None = None
+    high_pole_pct: float | None = None
+    dominant_pole: str | None = None
+    margin_from_midpoint: float | None = None
+    clarity_band: ClarityBand | None = None
+
+
+class CognitiveFunctionOutput(PartialOutput):
+    position: int
+    role: str
+    function: str
+    attitude: Literal["introverted", "extraverted"]
+    kind: Literal["perceiving", "judging"]
+
+
+class JungianItemBreakdownOutput(PartialOutput):
+    item_id: int
+    axis: JungianAxis
+    keying: Keying
+    raw_score: int | None = None
+    scored_value: int | None = None
+    status: Literal["answered", "missing"]
+
+
+class JungianTypeOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    mode: Literal["score", "list_items"] | None = None
+    scale_id: str | None = None
+    status: ScaleStatus | None = None
+    axis_filter: JungianAxis | None = None
+    item_count: int | None = None
+    items: list[JungianItemDefinitionOutput] | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    ie_classification: Literal["I", "E", "tie"] | None = None
+    type_code: str | None = None
+    has_tie: bool | None = None
+    candidate_type_codes: list[str] | None = None
+    temperament_code: TemperamentCode | None = None
+    dichotomies: dict[str, JungianDichotomyOutput] | None = None
+    cognitive_function_stack: list[CognitiveFunctionOutput] | None = None
+    item_breakdown: list[JungianItemBreakdownOutput] | None = None
+    provenance: JungianScaleProvenance | None = None
+
+
+class RomanticScaleProvenance(ScaleProvenanceBase):
+    dimensions: dict[str, dict[str, JsonValue]] | None = None
+    min_answered_per_dimension: int | None = None
+    items_per_dimension: int | None = None
+
+
+class RomanticItemDefinitionOutput(PartialOutput):
+    item_id: int
+    dimension: RomanticDimension
+    keying: Keying
+    text: str
+    gloss_zh: str
+
+
+class RomanticDimensionOutput(PartialOutput):
+    dimension: RomanticDimension | None = None
+    label_zh: str | None = None
+    status: DimensionStatus | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    missing_item_ids: list[int] | None = None
+    raw_sum: int | None = None
+    prorated_sum: float | None = None
+    mean: float | None = None
+    normalized_100: float | None = None
+    rank: int | None = None
+
+
+class AttachmentModelOutput(PartialOutput):
+    anxiety_score: float | None = None
+    avoidance_score: float | None = None
+    midpoint: float | None = None
+    quadrant: AttachmentQuadrant | None = None
+    anxiety_margin: float | None = None
+    avoidance_margin: float | None = None
+    distance_from_secure_origin: float | None = None
+
+
+class RomanticCompositeOutput(PartialOutput):
+    scored_dimension_count: int | None = None
+    overall_mean: float | None = None
+    overall_index_100: float | None = None
+    dimension_spread: float | None = None
+    highest_dimensions: list[RomanticDimension] | None = None
+    lowest_dimensions: list[RomanticDimension] | None = None
+
+
+class RomanticItemBreakdownOutput(PartialOutput):
+    item_id: int
+    dimension: RomanticDimension
+    keying: Keying
+    raw_score: int | None = None
+    scored_value: int | None = None
+    status: Literal["answered", "missing"]
+
+
+class RomanticCompetenceOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    mode: Literal["score", "list_items"] | None = None
+    scale_id: str | None = None
+    status: ScaleStatus | None = None
+    dimension_filter: RomanticDimension | None = None
+    item_count: int | None = None
+    items: list[RomanticItemDefinitionOutput] | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    dimensions: dict[str, RomanticDimensionOutput] | None = None
+    attachment_model: AttachmentModelOutput | None = None
+    composite: RomanticCompositeOutput | None = None
+    item_breakdown: list[RomanticItemBreakdownOutput] | None = None
+    provenance: RomanticScaleProvenance | None = None
+
+
+class EnneagramScaleProvenance(ScaleProvenanceBase):
+    types: dict[str, dict[str, JsonValue]] | None = None
+    min_answered_per_type: int | None = None
+    items_per_type: int | None = None
+
+
+class EnneagramItemDefinitionOutput(PartialOutput):
+    item_id: int
+    type_key: EnneagramTypeKey
+    keying: Keying
+    text: str
+    gloss_zh: str
+
+
+class EnneagramTypeScoreOutput(PartialOutput):
+    type_key: EnneagramTypeKey | None = None
+    type_number: int | None = None
+    type_name: str | None = None
+    label_zh: str | None = None
+    center: EnneagramCenter | None = None
+    hornevian_group: HornevianGroup | None = None
+    harmonic_group: HarmonicGroup | None = None
+    status: DimensionStatus | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    missing_item_ids: list[int] | None = None
+    raw_sum: int | None = None
+    prorated_sum: float | None = None
+    mean: float | None = None
+    ipsative_share: float | None = None
+    z_score: float | None = None
+    rank: int | None = None
+
+
+class EnneagramWingOutput(PartialOutput):
+    left_type: int | None = None
+    left_mean: float | None = None
+    right_type: int | None = None
+    right_mean: float | None = None
+    wing_type: int | None = None
+    wing_code: str | None = None
+    wing_candidates: list[int] | None = None
+    wing_margin: float | None = None
+    is_balanced_wing: bool | None = None
+
+
+class EnneagramTritypeOutput(PartialOutput):
+    gut_top: int | None = None
+    heart_top: int | None = None
+    head_top: int | None = None
+    gut_candidates: list[int] | None = None
+    heart_candidates: list[int] | None = None
+    head_candidates: list[int] | None = None
+    center_means: dict[str, float] | None = None
+    dominant_center: EnneagramCenter | None = None
+    dominant_center_candidates: list[EnneagramCenter] | None = None
+    ordered_types: list[int] | None = None
+    tritype_code: str | None = None
+    tritype_candidates: list[str] | None = None
+
+
+class EnneagramArrowsOutput(PartialOutput):
+    integration_type: int | None = None
+    integration_mean: float | None = None
+    disintegration_type: int | None = None
+    disintegration_mean: float | None = None
+
+
+class EnneagramRankEntryOutput(PartialOutput):
+    rank: int | None = None
+    type_key: EnneagramTypeKey
+    type_number: int
+    mean: float | None = None
+    ipsative_share: float | None = None
+    z_score: float | None = None
+
+
+class EnneagramItemBreakdownOutput(PartialOutput):
+    item_id: int
+    type_key: EnneagramTypeKey
+    keying: Keying
+    raw_score: int | None = None
+    scored_value: int | None = None
+    status: Literal["answered", "missing"]
+
+
+class EnneagramOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    mode: Literal["score", "list_items"] | None = None
+    scale_id: str | None = None
+    status: ScaleStatus | None = None
+    type_filter: EnneagramTypeKey | None = None
+    item_count: int | None = None
+    items: list[EnneagramItemDefinitionOutput] | None = None
+    answered_count: int | None = None
+    missing_count: int | None = None
+    total_items: int | None = None
+    primary_type: int | None = None
+    primary_type_candidates: list[int] | None = None
+    has_primary_tie: bool | None = None
+    top_margin: float | None = None
+    types: dict[str, EnneagramTypeScoreOutput] | None = None
+    wing: EnneagramWingOutput | None = None
+    tritype: EnneagramTritypeOutput | None = None
+    arrows: EnneagramArrowsOutput | None = None
+    ranking: list[EnneagramRankEntryOutput] | None = None
+    item_breakdown: list[EnneagramItemBreakdownOutput] | None = None
+    provenance: EnneagramScaleProvenance | None = None

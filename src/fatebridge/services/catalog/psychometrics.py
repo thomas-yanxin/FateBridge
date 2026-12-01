@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from functools import partial
+from importlib import import_module
+from typing import TYPE_CHECKING, cast
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
 from fatebridge.application.tool_spec import (
     OmitView,
     OutputContractError,
+    RequiredOutputValidator,
     ServiceResult,
     ToolSpec,
 )
@@ -18,25 +21,48 @@ if TYPE_CHECKING:
 calculate_ipip_big_five = service_ref(
     "fatebridge.services.psychometrics", "calculate_ipip_big_five"
 )
+calculate_jungian_type = service_ref(
+    "fatebridge.services.psychometrics", "calculate_jungian_type"
+)
+calculate_romantic_competence = service_ref(
+    "fatebridge.services.psychometrics", "calculate_romantic_competence"
+)
+calculate_enneagram = service_ref(
+    "fatebridge.services.psychometrics", "calculate_enneagram"
+)
 
 
-def _validate_ipip_output(
-    _spec: ToolSpec,
-    result: ServiceResult,
-    _request: BaseModel | None,
-) -> None:
-    mode = result.get("mode")
-    if mode == "list_items":
-        items = result.get("items")
-        if not isinstance(items, list) or not items:
-            raise OutputContractError("IPIP-50 list_items 输出缺少题项列表")
-        return
-    if mode == "score":
-        domains = result.get("domains")
-        if not isinstance(domains, dict) or len(domains) != 5:
-            raise OutputContractError("IPIP-50 score 输出缺少完整五因子结果")
-        return
-    raise OutputContractError(f"IPIP-50 输出 mode 非法：{mode}")
+def _load_psychometrics_model(attr_name: str) -> type[BaseModel]:
+    model = getattr(import_module("fatebridge.core.contracts.psychometrics"), attr_name)
+    return cast("type[BaseModel]", model)
+
+
+def _make_scale_validator(
+    label: str,
+    score_key: str,
+    expected_count: int,
+) -> RequiredOutputValidator:
+    def _validate(
+        _spec: ToolSpec,
+        result: ServiceResult,
+        _request: BaseModel | None,
+    ) -> None:
+        mode = result.get("mode")
+        if mode == "list_items":
+            items = result.get("items")
+            if not isinstance(items, list) or not items:
+                raise OutputContractError(f"{label} list_items 输出缺少题项列表")
+            return
+        if mode == "score":
+            dims = result.get(score_key)
+            if not isinstance(dims, dict) or len(dims) != expected_count:
+                raise OutputContractError(
+                    f"{label} score 输出缺少完整 {expected_count} 维度结果"
+                )
+            return
+        raise OutputContractError(f"{label} 输出 mode 非法：{mode}")
+
+    return _validate
 
 
 SPECS: list[ToolSpec] = [
@@ -46,8 +72,9 @@ SPECS: list[ToolSpec] = [
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.psychometrics", "IpipBigFiveRequest"
         ),
+        output_model_loader=partial(_load_psychometrics_model, "IpipBigFiveOutput"),
         required_output_fields=("mode", "scale_id", "provenance"),
-        required_output_validator=_validate_ipip_output,
+        required_output_validator=_make_scale_validator("IPIP-50", "domains", 5),
         summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
         operation_label_zh="IPIP大五人格量表",
         family="psychometrics",
@@ -83,5 +110,156 @@ SPECS: list[ToolSpec] = [
                 purpose="展开 50 题逐项原始作答与正反向折算明细。",
             ),
         },
-    )
+    ),
+    ToolSpec(
+        name="jungian_type",
+        bind=bind_kwargs(calculate_jungian_type),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.psychometrics", "JungianTypeRequest"
+        ),
+        output_model_loader=partial(_load_psychometrics_model, "JungianTypeOutput"),
+        required_output_fields=("mode", "scale_id", "provenance"),
+        required_output_validator=_make_scale_validator("Jungian-32", "dichotomies", 4),
+        summary="荣格心理类型32题双极量表（I人/E人及四维16型）：列题项或计算四维连续极性分、四字母类型、气质型与Grant八维认知功能栈。",
+        operation_label_zh="荣格心理类型量表",
+        family="psychometrics",
+        tradition="psychometrics",
+        intent=("natal",),
+        input_modes=("questionnaire",),
+        keywords=(
+            "I人",
+            "E人",
+            "i人e人",
+            "16型人格",
+            "mbti",
+            "荣格心理类型",
+            "荣格八维",
+            "认知功能",
+            "外倾",
+            "内倾",
+            "直觉",
+            "实感",
+            "性格",
+            "人格",
+            "心理测量",
+            "量表",
+            "问卷",
+            "无需生辰",
+            "jungian",
+            "oejts",
+            "introversion",
+            "extraversion",
+            "cognitive functions",
+            "temperament",
+            "psychometrics",
+        ),
+        rest_path="/api/psychometrics/jungian-type",
+        uses_astronomy_runtime=False,
+        omit_views={
+            "item_breakdown": OmitView(
+                paths=("item_breakdown",),
+                purpose="展开 32 题双极逐项原始作答与正反向折算明细。",
+            ),
+        },
+    ),
+    ToolSpec(
+        name="romantic_competence",
+        bind=bind_kwargs(calculate_romantic_competence),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.psychometrics", "RomanticCompetenceRequest"
+        ),
+        output_model_loader=partial(
+            _load_psychometrics_model, "RomanticCompetenceOutput"
+        ),
+        required_output_fields=("mode", "scale_id", "provenance"),
+        required_output_validator=_make_scale_validator(
+            "RomanticCompetence-30", "dimensions", 5
+        ),
+        summary="恋爱能力30题五维评估量表：列题项或计算依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限。",
+        operation_label_zh="恋爱能力五维量表",
+        family="psychometrics",
+        tradition="psychometrics",
+        intent=("natal",),
+        input_modes=("questionnaire",),
+        keywords=(
+            "恋爱能力",
+            "亲密关系",
+            "依恋类型",
+            "依恋安全",
+            "安全型",
+            "焦虑型",
+            "回避型",
+            "恐惧型",
+            "共情能力",
+            "冲突修复",
+            "边界感",
+            "情感评估",
+            "心理测量",
+            "量表",
+            "问卷",
+            "无需生辰",
+            "romantic competence",
+            "attachment",
+            "bartholomew horowitz",
+            "intimacy",
+            "relationship",
+            "empathy",
+            "psychometrics",
+        ),
+        rest_path="/api/psychometrics/romantic-competence",
+        uses_astronomy_runtime=False,
+        omit_views={
+            "item_breakdown": OmitView(
+                paths=("item_breakdown",),
+                purpose="展开 30 题逐项原始作答与正反向折算明细。",
+            ),
+        },
+    ),
+    ToolSpec(
+        name="enneagram",
+        bind=bind_kwargs(calculate_enneagram),
+        request_model_loader=request_model_ref(
+            "fatebridge.core.requests.psychometrics", "EnneagramRequest"
+        ),
+        output_model_loader=partial(_load_psychometrics_model, "EnneagramOutput"),
+        required_output_fields=("mode", "scale_id", "provenance"),
+        required_output_validator=_make_scale_validator("Enneagram-45", "types", 9),
+        summary="九型人格45题标准量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
+        operation_label_zh="九型人格量表",
+        family="psychometrics",
+        tradition="psychometrics",
+        intent=("natal",),
+        input_modes=("questionnaire",),
+        keywords=(
+            "九型人格",
+            "恩尼格玛",
+            "侧翼",
+            "翼型",
+            "三元组",
+            "腹心脑",
+            "动态箭头",
+            "整合",
+            "解离",
+            "性格",
+            "人格",
+            "心理测量",
+            "量表",
+            "问卷",
+            "无需生辰",
+            "enneagram",
+            "wing",
+            "tritype",
+            "hornevian",
+            "harmonic",
+            "psychometrics",
+        ),
+        rest_path="/api/psychometrics/enneagram",
+        uses_astronomy_runtime=False,
+        omit_views={
+            "item_breakdown": OmitView(
+                paths=("item_breakdown",),
+                purpose="展开 45 题逐项原始作答明细。",
+            ),
+        },
+    ),
 ]
