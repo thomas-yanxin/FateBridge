@@ -33,10 +33,7 @@ from fatebridge.core.ephemeris_installation import (
     verified_user_ephemeris_dir,
 )
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.runtime import (
-    get_auto_download_ephemeris,
-    get_ephemeris_base_url,
-)
+from fatebridge.utils.runtime import get_ephemeris_base_url
 
 LOGGER = logging.getLogger(__name__)
 
@@ -156,14 +153,27 @@ def parse_auto_download_policy(
     return False, frozenset(selected)
 
 
+def auto_download_policy_token() -> tuple[bool | str | None, str | None]:
+    """Return an O(1) snapshot of the active auto-download override and env value."""
+    return _AUTO_DOWNLOAD_OVERRIDE.get(), os.environ.get(
+        "FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS"
+    )
+
+
 def is_auto_download_enabled(dataset: str, *, explicit_mode: bool = False) -> bool:
     """Return True when on-demand download is enabled for the requested dataset."""
     if dataset not in ALL_DATASETS:
         raise ValueError(f"Unknown ephemeris dataset: {dataset!r}")
     override = _AUTO_DOWNLOAD_OVERRIDE.get()
-    raw: bool | str | None = (
-        override if override is not None else get_auto_download_ephemeris()
-    )
+    if override is None:
+        raw_env = os.environ.get("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS")
+        if not raw_env:
+            return False
+        raw: bool | str | None = raw_env.strip() or None
+        if raw is None:
+            return False
+    else:
+        raw = override
     is_default_true, selected = parse_auto_download_policy(raw)
     if dataset in selected:
         return True
@@ -506,6 +516,7 @@ __all__ = [
     "RELEASE_DATASETS",
     "ReleaseManifest",
     "auto_download_ephemeris",
+    "auto_download_policy_token",
     "dataset_summary",
     "default_dataset_dir",
     "ensure_dataset",

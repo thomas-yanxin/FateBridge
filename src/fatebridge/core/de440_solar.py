@@ -28,7 +28,10 @@ from fatebridge.core.astro.chebyshev import chebyshev_eval_float
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.tdb import Parameters as TDBParameters
 from fatebridge.core.astro.tdb import fairhead_seconds
-from fatebridge.core.ephemeris_download import ensure_dataset
+from fatebridge.core.ephemeris_download import (
+    ensure_dataset,
+    is_auto_download_enabled,
+)
 from fatebridge.core.ephemeris_installation import default_de440_solar_dir
 from fatebridge.core.native_solar_loader import (
     validate_crossing_inputs,
@@ -100,6 +103,14 @@ def de440_solar_dir_explicitly_configured() -> bool:
     return get_de440_solar_dir() is not None
 
 
+_CACHE_GENERATION: int = 0
+
+
+def cache_generation() -> int:
+    """Return a monotonic counter bumped whenever DE440 caches are cleared."""
+    return _CACHE_GENERATION
+
+
 def resolved_atlas_path(
     *, allow_auto_download: bool = False, explicit_mode: bool = False
 ) -> Path | None:
@@ -110,7 +121,9 @@ def resolved_atlas_path(
         candidate = explicit_dir / filename
         if candidate.is_file() and not candidate.is_symlink():
             return candidate
-        if allow_auto_download:
+        if allow_auto_download and is_auto_download_enabled(
+            "de440_solar", explicit_mode=True
+        ):
             downloaded = ensure_dataset(
                 "de440_solar", dest=explicit_dir, explicit_mode=True
             )
@@ -120,7 +133,9 @@ def resolved_atlas_path(
     default_candidate = default_de440_solar_dir() / filename
     if default_candidate.is_file() and not default_candidate.is_symlink():
         return default_candidate
-    if allow_auto_download:
+    if allow_auto_download and is_auto_download_enabled(
+        "de440_solar", explicit_mode=explicit_mode
+    ):
         downloaded = ensure_dataset("de440_solar", explicit_mode=explicit_mode)
         if downloaded is not None and (downloaded / filename).is_file():
             return downloaded / filename
@@ -197,6 +212,8 @@ def _profile(profile_id: str = MODEL_ID) -> _Profile:
 
 def cache_clear() -> None:
     """Clear cached DE440 coefficient arrays and profile manifests."""
+    global _CACHE_GENERATION
+    _CACHE_GENERATION += 1
     _load_profile.cache_clear()
     _coefficient_data.cache_clear()
     _atlas_manifest.cache_clear()

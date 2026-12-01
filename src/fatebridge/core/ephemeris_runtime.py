@@ -25,7 +25,10 @@ from typing import Any, Iterator
 
 from fatebridge.core.astro_models import native_rotation_call
 from fatebridge.core.compressed_ephemeris import compressed_endpoint_call
-from fatebridge.core.ephemeris_download import ensure_swiss_ephemeris
+from fatebridge.core.ephemeris_download import (
+    ensure_swiss_ephemeris,
+    is_auto_download_enabled,
+)
 from fatebridge.core.ephemeris_installation import (
     default_jpl_dir,
     ephemeris_path_fits,
@@ -227,11 +230,13 @@ def _maybe_auto_download_swiss_ephemeris() -> str | None:
     global _configured_path, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
     if swe is None or os.environ.get("SE_EPHE_PATH") or _configured_path is not None:
         return _configured_path
+    if not is_auto_download_enabled("se1"):
+        return None
     existing = default_ephe_dir()
     if existing is not None:
         resolved = _validated_ephemeris_path(existing)
     else:
-        downloaded = ensure_swiss_ephemeris()
+        downloaded = ensure_swiss_ephemeris(auto_download=True)
         resolved = _validated_ephemeris_path(downloaded) if downloaded else None
     if resolved is not None:
         swe.set_ephe_path(resolved)

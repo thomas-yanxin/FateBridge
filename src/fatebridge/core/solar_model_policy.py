@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+from functools import lru_cache
 from typing import Any
 
 from fatebridge.core import de440_solar
@@ -13,13 +15,18 @@ from fatebridge.core.de440_solar import EXTENDED_MODEL_ID
 from fatebridge.core.de440_solar import MODEL_ID as DE440_MODEL_ID
 from fatebridge.core.de440_solar import cache_key as de440_cache_key
 from fatebridge.core.de441_solar import CACHE_IDENTITY
-from fatebridge.core.ephemeris_runtime import has_swiss_data_files
+from fatebridge.core.ephemeris_download import auto_download_policy_token
+from fatebridge.core.ephemeris_runtime import ephemeris_generation, has_swiss_data_files
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.spk_solar import MODEL_ID as SPK_MODEL_ID
 from fatebridge.core.spk_solar import cache_key as spk_cache_key
 from fatebridge.core.vsop2013_solar import MODEL_ID as VSOP2013_MODEL_ID
 from fatebridge.core.vsop2013_solar import cache_key as vsop2013_cache_key
-from fatebridge.utils.runtime import get_solar_term_model
+from fatebridge.utils.runtime import (
+    get_de440_solar_dir,
+    get_de441_dir,
+    get_solar_term_model,
+)
 
 ENVIRONMENT_NAME = "FATEBRIDGE_SOLAR_TERM_MODEL"
 MODES = frozenset(
@@ -39,6 +46,38 @@ def solar_model_policy() -> str:
     return mode
 
 
+def _home_env_key() -> tuple[str | None, str | None, str | None]:
+    return (
+        os.environ.get("FATEBRIDGE_HOME"),
+        os.environ.get("HOME"),
+        os.environ.get("USERPROFILE"),
+    )
+
+
+@lru_cache(maxsize=16)
+def _cached_de440_auto_available(
+    _ephe_gen: int,
+    _de440_gen: int,
+    _home_env: tuple[str | None, str | None, str | None],
+    explicit_dir: str | None,
+    _auto_download_token: tuple[bool | str | None, str | None],
+) -> bool:
+    return (
+        de440_solar.atlas_available(allow_auto_download=True)
+        or explicit_dir is not None
+    )
+
+
+def _de440_auto_available() -> bool:
+    return _cached_de440_auto_available(
+        ephemeris_generation(),
+        de440_solar.cache_generation(),
+        _home_env_key(),
+        get_de440_solar_dir(),
+        auto_download_policy_token(),
+    )
+
+
 def de440_selected(year: int) -> bool:
     mode = solar_model_policy()
     inside = DE440_SOFTWARE_YEARS[0] <= year <= DE440_SOFTWARE_YEARS[1]
@@ -49,10 +88,7 @@ def de440_selected(year: int) -> bool:
     if mode == "de440":
         return True
     if mode == "auto" and configured_jpl_file() is None:
-        return (
-            de440_solar.atlas_available(allow_auto_download=True)
-            or de440_solar.de440_solar_dir_explicitly_configured()
-        )
+        return _de440_auto_available()
     return False
 
 
@@ -90,13 +126,28 @@ def solar_context_input_years(year: int) -> tuple[int, int]:
     return VALIDATED_SOFTWARE_YEARS
 
 
-def _de441_fallback_cache_token() -> tuple[Any, ...]:
+@lru_cache(maxsize=16)
+def _cached_de441_fallback_cache_token(
+    _ephe_gen: int,
+    _home_env: tuple[str | None, str | None, str | None],
+    explicit_dir: str | None,
+    _auto_download_token: tuple[bool | str | None, str | None],
+) -> tuple[Any, ...]:
     resolved = de441_source.resolved_archive_dir(allow_auto_download=True)
     if resolved is not None and de441_source.coefficient_files_available():
         return (*CACHE_IDENTITY, str(resolved))
-    if de441_source.de441_dir_explicitly_configured():
+    if explicit_dir is not None:
         return (*CACHE_IDENTITY, "explicit_missing", str(resolved))
     return ("moshier_or_analytic", MODEL_ID)
+
+
+def _de441_fallback_cache_token() -> tuple[Any, ...]:
+    return _cached_de441_fallback_cache_token(
+        ephemeris_generation(),
+        _home_env_key(),
+        get_de441_dir(),
+        auto_download_policy_token(),
+    )
 
 
 def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
@@ -164,10 +215,7 @@ def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
             ),
         )
     if mode == "auto":
-        if (
-            de440_solar.atlas_available(allow_auto_download=True)
-            or de440_solar.de440_solar_dir_explicitly_configured()
-        ):
+        if _de440_auto_available():
             selected = de440_profile_for_year(year)
             return (
                 mode,

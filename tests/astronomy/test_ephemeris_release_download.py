@@ -17,8 +17,9 @@ from fatebridge import cli as cli_module
 from fatebridge import fetch_data
 from fatebridge.core import almanac, de440_solar
 from fatebridge.core import ephemeris_download as dl
-from fatebridge.core import ephemeris_runtime
+from fatebridge.core import ephemeris_runtime, solar_model_policy
 from fatebridge.core.astro import de441_source
+from fatebridge.core.solar_term_runtime import solar_term_cache_context
 from fatebridge.utils.errors import EphemerisSourceError
 from scripts import check_pypi_release
 
@@ -349,3 +350,87 @@ def test_check_pypi_release_skips_non_package_data_release_tag(
     assert check_pypi_release.main() == 0
     assert "skip build and publish" in capsys.readouterr().out
     assert "should_publish=false" in out_file.read_text(encoding="utf-8")
+
+
+def test_disabled_auto_download_keeps_ephemeris_and_solar_cache_key_o1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Zero-byte hot paths must not repeat filesystem discovery when auto-download is off."""
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path))
+    monkeypatch.delenv("SE_EPHE_PATH", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_DE440_SOLAR_DIR", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_DE441_DIR", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_SOLAR_TERM_MODEL", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
+    monkeypatch.delenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", raising=False)
+
+    original_configured = ephemeris_runtime._configured_path
+    ephemeris_runtime.configure_ephemeris_path("")
+    try:
+        # 1. With auto-download disabled, repeated Swiss calls must never probe disk.
+        def fail_probe(*_args: object, **_kwargs: object) -> object:
+            raise AssertionError(
+                "Filesystem probe must not run when auto-download is off"
+            )
+
+        monkeypatch.setattr(ephemeris_runtime, "default_ephe_dir", fail_probe)
+        monkeypatch.setattr(ephemeris_runtime, "ensure_swiss_ephemeris", fail_probe)
+        for _ in range(10):
+            assert ephemeris_runtime.has_swiss_data_files() is False
+            if ephemeris_runtime.swe is not None:
+                ephemeris_runtime.ephemeris_call(
+                    "calc",
+                    2461075.0,
+                    ephemeris_runtime.swe.SUN,
+                    ephemeris_runtime.swe.FLG_SWIEPH,
+                )
+
+        # 2. Repeated solar_term_cache_context calls probe DE440/DE441 once per generation/env.
+        de440_probes = 0
+        de441_probes = 0
+        real_atlas_available = de440_solar.atlas_available
+        real_de441_resolve = de441_source.resolved_archive_dir
+
+        def counting_atlas_available(**kwargs: bool) -> bool:
+            nonlocal de440_probes
+            de440_probes += 1
+            return real_atlas_available(**kwargs)
+
+        def counting_de441_resolve(**kwargs: bool) -> Path | None:
+            nonlocal de441_probes
+            de441_probes += 1
+            return real_de441_resolve(**kwargs)
+
+        monkeypatch.setattr(de440_solar, "atlas_available", counting_atlas_available)
+        monkeypatch.setattr(
+            de441_source, "resolved_archive_dir", counting_de441_resolve
+        )
+        ephemeris_runtime.bump_ephemeris_generation()
+
+        first = solar_term_cache_context(almanac.swe, year=2026)
+        for _ in range(20):
+            assert solar_term_cache_context(almanac.swe, year=2026) == first
+        assert de440_probes == 1
+        assert de441_probes == 1
+
+        # Bumping ephemeris generation invalidates both cached probes.
+        ephemeris_runtime.bump_ephemeris_generation()
+        solar_model_policy.solar_model_cache_key(year=2026)
+        assert de440_probes == 2
+        assert de441_probes == 2
+
+        # Clearing DE440 caches invalidates the DE440 probe.
+        de440_solar.cache_clear()
+        solar_model_policy.solar_model_cache_key(year=2026)
+        assert de440_probes == 3
+        assert de441_probes == 2
+
+        # Switching auto-download policy invalidates both cached probes.
+        with dl.auto_download_ephemeris(False):
+            solar_model_policy.solar_model_cache_key(year=2026)
+        assert de440_probes == 4
+        assert de441_probes == 3
+    finally:
+        ephemeris_runtime.configure_ephemeris_path(
+            original_configured if original_configured is not None else ""
+        )

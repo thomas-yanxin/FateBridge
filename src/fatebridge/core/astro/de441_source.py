@@ -25,7 +25,10 @@ from fatebridge.core.astro.chebyshev import chebyshev_kinematics
 from fatebridge.core.astro.coefficient_storage import RecordBlock, unpack_records
 from fatebridge.core.astro.de441_storage import BASENAME, MODEL_ID
 from fatebridge.core.astro.tdb import geocentric_tdb_state
-from fatebridge.core.ephemeris_download import ensure_dataset
+from fatebridge.core.ephemeris_download import (
+    ensure_dataset,
+    is_auto_download_enabled,
+)
 from fatebridge.core.ephemeris_installation import default_de441_dir
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.runtime import get_de441_dir
@@ -99,7 +102,9 @@ def resolved_archive_dir(*, allow_auto_download: bool = False) -> Path | None:
     """Return explicit FATEBRIDGE_DE441_DIR, else complete default dir, else None."""
     if (explicit := get_de441_dir()) is not None:
         explicit_dir = Path(explicit).expanduser()
-        if allow_auto_download:
+        if allow_auto_download and is_auto_download_enabled(
+            "de441", explicit_mode=True
+        ):
             try:
                 if not explicit_dir.is_dir() or not all(
                     (explicit_dir / chunk["file"]).is_file()
@@ -122,7 +127,9 @@ def resolved_archive_dir(*, allow_auto_download: bool = False) -> Path | None:
             (candidate / chunk["file"]).is_file() for chunk in _parameters()["chunks"]
         ):
             return candidate
-        if allow_auto_download:
+        if allow_auto_download and is_auto_download_enabled(
+            "de441", explicit_mode=False
+        ):
             downloaded = ensure_dataset("de441", explicit_mode=False)
             if downloaded is not None:
                 return downloaded
