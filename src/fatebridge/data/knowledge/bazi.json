@@ -10,7 +10,7 @@
           "比肩代表与日主同五行同阴阳的天干。",
           "比肩是星位关系名称；解释时区分天干透出、支中藏干、根气及月令，查看其对财、官杀和印食路径的实际作用。",
           "《子平真诠》从月令及四柱的成败救应论取用。比肩不因数量多就完成喜忌、成格或身强裁定，建禄月劫还须分所用财官食伤。",
-          "同辈与资源共享是传统议题类比；具体合作方式、竞争情况和关系质量由相应现实资料核对。"
+          "同辈、合作、竞争与资源共享是比肩的传统议题类比。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -39,9 +39,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF22,28,86,87；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -80,9 +80,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF22,28,86,87；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -92,7 +92,7 @@
           "食神代表日主所生同阴阳的天干。",
           "所选原典的食神分生财、制杀及逢印等路径；须核对所选月令、透藏、根气、位置和食财或食杀相对力量。",
           "财制枭护食与食神生财是不同路径，星的共现只支持继续核验，不能单凭食神名称裁定成格。",
-          "表达与输出可作传统议题线索；收入、学习表现、子女情况及身体情况另有各自的现实依据。"
+          "表达、输出、技艺与生活节奏是食神的传统议题线索。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -121,9 +121,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF28,76,77,78；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -132,8 +132,8 @@
         "tips": [
           "伤官代表日主所生异阴阳的天干。",
           "原典区分伤官生财、佩印、带官及金水情境；每一分支都须检查透藏、根气、力量、位置与制化。",
-          "伤官见官是待分析的结构，须分有没有财印、制去或救应；不能把一个口诀转成确定的灾祸或伴侣品行判断。",
-          "创新和表达是传统类比；具体能力、职业结果及相处方式应由事实检验。"
+          "伤官见官是待分析的结构，须分有没有财印、制去或救应，不单凭口诀定论。",
+          "创新、锋芒与个人表达是伤官的传统议题类比。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -163,9 +163,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF28,82,83,84,85；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -175,7 +175,7 @@
           "正财代表日主所克异阴阳的天干。",
           "财星是日主所克的星类。财用官、食伤生财和财印配合须按月令与全局分别分析，不能把星名直接等同某一收入渠道。",
           "身财相对轻重、财根、透干、比劫与官食的路径及财印隔位都是需核对的条件；共现不是收益或事业层级。",
-          "亲属与资源的传统取象须分清所用映射和当事人资料；现实关系、职业和财务事实分别核实。"
+          "亲属与资源的传统取象须分清所用映射与宫星对应。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -205,9 +205,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF22,28,65,66,76；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -217,7 +217,7 @@
           "偏财代表日主所克同阴阳的天干。",
           "偏财与正财同属财星，阴阳关系不同；其格局作用仍取决于月令、根气、位置及官食印比的制化。",
           "偏字是传统分类名称，不表示实际有意外收入，也不指定股票、期货或其他投资品种。",
-          "家庭和资源议题须区分传统角色映射与真实亲属关系，命主的财富结构不能替代亲属本人的实际情况。"
+          "家庭与资源议题中的偏财取象属于传统宫星角色映射。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -247,9 +247,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF22,28,65,66,76；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -258,8 +258,8 @@
         "tips": [
           "正官代表克日主异阴阳的天干。",
           "正官分财生官、印护官、伤官扰官及官杀去留等条件路径，须按实际星位、根气、月令与救应审查。",
-          "官的传统象义包括秩序、约束和名位；正字不认证现实道德、职位、升迁或关系稳定。",
-          "亲属与资源的传统取象须分清所用映射和当事人资料；现实关系、职业和财务事实分别核实。"
+          "官的传统象义包括秩序、约束和名位，须结合月令、透藏与制化读取。",
+          "亲属与资源的传统取象须分清所用映射与宫星对应。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -288,9 +288,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF28,30,39,40；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -300,7 +300,7 @@
           "七杀代表克日主同阴阳的天干。",
           "七杀亦称偏官。制杀、化杀、生印、去留与合的路径须分别检查，不能由见杀或杀多直接断吉凶。",
           "所选原典的食神制杀及合杀留官都有力量、位置和根气前提；相合不自动等于合去或已经救应。",
-          "约束与压力可作传统议题线索，具体现实危险、能力与道德评价不是七杀定义的一部分。"
+          "约束、压力与攻坚是七杀的传统议题线索。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -330,9 +330,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF28,30,39,66,77；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -373,9 +373,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF22,28,72,73,74,75；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       },
@@ -384,8 +384,8 @@
         "tips": [
           "偏印代表生日主同阴阳的天干。",
           "偏印的作用须结合月令及官食财等结构。食神格中论枭，需审查财制枭护食及位置、根气和力量条件。",
-          "偏字和枭字不预设实际职业、品行或伤害；印用食伤也须先区分身强印旺等原典前提。",
-          "知识与资源的传统取象可作为讨论线索，学习结果、关系和身体状况仍需现实资料。"
+          "偏印亦称枭神，印用食伤须先区分身强印旺等原典前提。",
+          "独辟蹊径的知识、灵感与资源取象是偏印的传统讨论线索。"
         ],
         "curation": {
           "method_id": "bazi_ten_gods_scoped_v1",
@@ -416,9 +416,9 @@
               ]
             }
           ],
-          "validation_status": "selected_source_conditions_not_full_classical_or_reality_acceptance",
+          "validation_status": "selected_source_conditions",
           "citation": "FateBridge限域编释；沈孝瞻《秘本子平真诠》；国家图书馆藏本 NLC416-11jh010455-35296，上海世界图书馆发行；PDF28,72,73,74,75,78；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；原典分支与编辑边界分开，非逐字引文。",
-          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，现实与程序边界不是原典事实。",
+          "source_attribution_rule": "首行是程序术语定义，其余为编辑编释；页码只归属明确点名的原典分支，程序范围另列。",
           "curated_on": "2026-10-22"
         }
       }
@@ -442,7 +442,7 @@
         "curation": {
           "entry_revision": 1,
           "review_status": "implementation_verified_classical_attribution_partial",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "partial_still_pending",
           "source_refs": [
             {
@@ -563,14 +563,14 @@
           "所选原典以月令为取用入口，再以四柱配合辨成败；不是四柱任有正官就已成正官格。",
           "财生官、印护官是条件路径；还须查伤官、刑冲、财印的位置与是否妨碍，不能列一组对所有官格都适用的喜忌。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "官格标签不证明品行、领导能力、职业资格或适合仕途。"
+          "官格属月令取用与格局分类术语，解读须结合透藏、根气与制化。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -584,7 +584,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -603,14 +603,14 @@
           "月令七杀候选与全局杀格成立是两层判断，七杀有字或有根不等于制化已适当。",
           "原典列食神制杀、杀印等路径，须另查制化是否过重、财是否妨碍或另有合去；不可把财、比劫一概列忌。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "不由格名推断魄力、压力、危险、职业或现实成败。"
+          "七杀格属月令取用与格局分类术语，须结合食神制杀、印化或合杀条件解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -624,7 +624,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -643,14 +643,14 @@
           "月令食神候选须再查生财、制杀、逢印等不同路径，不能由食神出现就断已成格。",
           "原典食神生财分身食财相对力量与财根；食神逢印、杀印或财护食也各有前提，不能统一认定印必夺食、官杀必破格。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "食神名称不证明才华、收入保障、生活层次或某一行业适合度。"
+          "食神格属月令取用与格局分类术语，须结合生财、制杀与枭印夺食条件解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -664,7 +664,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -683,14 +683,14 @@
           "所选月令为伤官时，仍须分生财、佩印、带杀及带官等条件路径。",
           "原典对金水伤官等气候情境另论，不能把见官直接等同有祸；印与财的适用也须看身、伤、印及位置配置。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "格名不鉴定叛逆、创造力、职业水平或现实制度冲突。"
+          "伤官格属月令取用与格局分类术语，须结合配印、生财与调候条件解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -704,7 +704,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -723,14 +723,14 @@
           "月令正财候选不等于财富、理财能力或生活稳定性已经成立。",
           "生克上食伤生财，不是“伤官泄财”；财生官、食神生财、财印并用等须各查力量、根气、位置及是否相碍，印也不是一律为喜。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "持续收入是现代讨论类比，不能由正财名称鉴定收益、收入正当性或职业适合度。"
+          "持续收入与稳健资源管理是正财格的现代讨论类比，格成与否须核对根气、官护与比劫。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -744,7 +744,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -763,14 +763,14 @@
           "正财、偏财先是日主所克之干的阴阳分类；月令偏财候选须再看全局配合。",
           "财生官、食神生财、财印相配和比劫争财不能只凭星名定喜忌，须查月令取用、透藏、财根及救应。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "偏财格不证明投资能力、横财、交易优势或经商适合度。"
+          "偏财格属月令取用与格局分类术语，须结合根气、透藏与官食护财条件解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -784,7 +784,7 @@
                 29,
                 30
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -803,14 +803,14 @@
           "所选印格条件须把日主与印分别判断；身印合计的工程强弱标签不能代替原典的身、印相对力量。",
           "原典明确有身印两旺用食伤泄气、印多用财等分支，不能把食伤一概列为印格忌神，也不能把财一概判为坏印。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "印格不证明学历、记忆、文化修养或现实职称；既有原典强弱反例仍未解决。"
+          "印格属月令取用与格局分类术语；既有原典强弱反例仍保留。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -826,7 +826,7 @@
                 72,
                 73
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -845,14 +845,14 @@
           "偏印与正印先是生我之干的阴阳分类；印格的可用路径仍需所选月令与全局条件。",
           "所选印格、食神段落分别讨论用食伤泄气、用财及逢枭等配置；偏印出现不自动成为夺食，也不意味着“无特殊忌神”。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "不从偏印格断技能高低、研究能力或某种职业资质。"
+          "偏印格属月令取用与格局分类术语，原典中常与正印合论并察财星、食伤与官杀配合。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -868,7 +868,7 @@
                 72,
                 73
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -887,14 +887,14 @@
           "建禄先核对日干实际禄位是否在月支；当前实现用明确禄座表，不把任意本气比劫都标建禄。",
           "所选原典把建禄与月劫同论，以透干会支另查财、官、杀、食等取用。禄位成立不等于全局日主一定强旺，更不直接等于已成格。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "建禄不证明自立、祖业状况、创业能力或白手起家；禄座资格与全局力量分开核对。"
+          "建禄格的禄座资格与全局力量分开核对，须结合财官食伤取用路径解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -910,7 +910,7 @@
                 89,
                 90
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -929,14 +929,14 @@
           "保留旧查询键，先核对所选阳刃规则的五阳干及实际月支资格；“甲日卯月”描述月刃，不是日坐羊刃。",
           "原典刃用官杀仍须核对根、制伏、合杀或合官是否使其失去作用、财印相随及伤食的具体角色；刃杀共现不认证驾杀成格。",
           "实际输出应先核对monthly_structure.use_resolution或evidence_chain.month_command.use_resolution的全部适用见证，再读透藏、根气、位置和制化前提；structure_god/selected_god只是单锚参考，会支十神类不自动指明正偏，见证并存不认证成格或喜忌。",
-          "阳刃或七杀属八字结构与格局术语，非具体职业或危险结论。"
+          "阳刃与七杀属八字结构与格局术语，须结合制伏、合杀与全局配合解读。"
         ],
         "curation": {
           "method_id": "bazi_structure_conditions_v1",
           "entry_revision": 2,
           "curated_on": "2026-10-22",
-          "review_status": "selected_month_command_semantics_not_formation_acceptance",
-          "validation_status": "source_condition_paraphrases_and_implementation_scope_not_complete_formation",
+          "review_status": "selected_month_command_semantics",
+          "validation_status": "source_condition_paraphrases_and_implementation_scope",
           "source_refs": [
             {
               "author": "沈孝瞻",
@@ -953,7 +953,7 @@
                 87,
                 88
               ],
-              "support_scope": "所列月令取用与成败救应条件；不支持职业人格结果，也不是全局成格算法的验收。"
+              "support_scope": "所列月令取用与成败救应条件。"
             }
           ],
           "implementation_refs": [
@@ -971,12 +971,12 @@
       "木": {
         "title": "木",
         "tips": [
-          "传统象义：木主仁，以生发、条达作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件，不以单一元素旺弱鉴定个人品德或能力。",
+          "传统象义：木主仁，以生发、条达作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件。",
           "**方位与时序：**《礼记·月令》以立春盛德在木、迎春东郊，属于春与东方的礼制时序对应；不能单凭这项对应选个人吉方、判断某月旺衰或指定出行时刻。",
           "**颜色：**《月令》列青衣、苍玉；绿色是现代配色近似。古代颜色名、现代配色与个人幸运色效力是不同主张。",
-          "**数字：**《五行大义》分木的生数三、成数八；《月令》本项数为八。3、8是历史数理对应，不是已经验证的幸运数或预测概率。",
-          "**医籍文化对应：**《素问·阴阳应象大论》列肝—筋—目，《灵枢·本输》列肝合胆。此为所选古代医籍的分类，不是八字测得的器官状态、疾病风险或现代解剖结论。",
-          "**计算层：**本程序的木元素出现量、工程旺衰与上述原典象义分别读取；旺弱标签不测量智力、诚信、主见或心理健康，也不据此认定身体、生育功能。",
+          "**数字：**《五行大义》分木的生数三、成数八；《月令》本项数为八。3、8是历史数理对应。",
+          "**医籍文化对应：**《素问·阴阳应象大论》列肝—筋—目，《灵枢·本输》列肝合胆。此为所选古代医籍的五行藏象分类。",
+          "**计算层：**本程序的木元素出现量、工程旺衰与上述原典象义分别读取。",
           "**出处与适用：**方位时序、颜色、数字和医籍分类按各自原文核对；《月令》的祭先脏与《素问》的在藏对应分属两套分类。"
         ],
         "curation": {
@@ -1007,7 +1007,7 @@
                 426,
                 427
               ],
-              "support_scope": "五德、五气中和及偏枯的条件性象义；不为人格、IQ、诚信或任何工程旺衰系数背书。",
+              "support_scope": "五德、五气中和及偏枯的条件性象义。",
               "supporting_tip_indexes": [
                 0
               ]
@@ -1045,7 +1045,7 @@
               "supporting_tip_indexes": [
                 5
               ],
-              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类；非现代医疗证据或个人诊断。"
+              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类。"
             },
             {
               "author": "古籍原文，成书与传承不作单一作者认定",
@@ -1062,7 +1062,7 @@
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/core/elements.py",
-              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义；不为古籍、人格或医疗效度背书。"
+              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义。"
             }
           ],
           "tip_attribution": {
@@ -1070,28 +1070,28 @@
             "1": "liji;土另wuxingdayi和当前土支分类",
             "2": "liji+明确标示的现代配色例",
             "3": "wuxingdayi生数/成数与liji本项数分开",
-            "4": "modern_editorial_not_a_classical_industry_rule",
+            "4": "modern_editorial",
             "5": "suwen2+lingshu1，仅医籍文化分类",
-            "6": "implementation_scope_not_empirical_measurement",
+            "6": "implementation_scope",
             "7": "editorial_source_layer_and_review_limits"
           },
           "validation_status": "selected_textual_correspondences",
           "review_status": "single_developer_digital_text_reading_scan_and_external_review_pending",
           "known_overlap": "All 5 cards share the same four digital text captures and already exposed 性情 unit.",
           "source_attribution_rule": "按tip索引区分原文、程序与现代编辑；礼制祭先、医籍在藏和命理象义不得互相充作来源。",
-          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列，不代表人格、医疗或预测效度。",
+          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列。",
           "curated_on": "2026-10-22"
         }
       },
       "火": {
         "title": "火",
         "tips": [
-          "传统象义：火主礼，以炎上、光明作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件，不以单一元素旺弱鉴定个人品德或能力。",
+          "传统象义：火主礼，以炎上、光明作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件。",
           "**方位与时序：**《礼记·月令》以立夏盛德在火、迎夏南郊，属于夏与南方的礼制时序对应；不能单凭这项对应选个人吉方、判断某月旺衰或指定出行时刻。",
           "**颜色：**《月令》列朱衣、赤玉；紫色是现代配色类比。古代颜色名、现代配色与个人幸运色效力是不同主张。",
-          "**数字：**《五行大义》分火的生数二、成数七；《月令》本项数为七。2、7是历史数理对应，不是已经验证的幸运数或预测概率。",
-          "**医籍文化对应：**《素问·阴阳应象大论》列心—脉—舌，《灵枢·本输》列心合小肠。此为所选古代医籍的分类，不是八字测得的器官状态、疾病风险或现代解剖结论。",
-          "**计算层：**本程序的火元素出现量、工程旺衰与上述原典象义分别读取；旺弱标签不测量智力、诚信、主见或心理健康，也不据此认定身体、生育功能。",
+          "**数字：**《五行大义》分火的生数二、成数七；《月令》本项数为七。2、7是历史数理对应。",
+          "**医籍文化对应：**《素问·阴阳应象大论》列心—脉—舌，《灵枢·本输》列心合小肠。此为所选古代医籍的五行藏象分类。",
+          "**计算层：**本程序的火元素出现量、工程旺衰与上述原典象义分别读取。",
           "**出处与适用：**方位时序、颜色、数字和医籍分类按各自原文核对；《月令》的祭先脏与《素问》的在藏对应分属两套分类。"
         ],
         "curation": {
@@ -1122,7 +1122,7 @@
                 426,
                 427
               ],
-              "support_scope": "五德、五气中和及偏枯的条件性象义；不为人格、IQ、诚信或任何工程旺衰系数背书。",
+              "support_scope": "五德、五气中和及偏枯的条件性象义。",
               "supporting_tip_indexes": [
                 0
               ]
@@ -1160,7 +1160,7 @@
               "supporting_tip_indexes": [
                 5
               ],
-              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类；非现代医疗证据或个人诊断。"
+              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类。"
             },
             {
               "author": "古籍原文，成书与传承不作单一作者认定",
@@ -1177,7 +1177,7 @@
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/core/elements.py",
-              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义；不为古籍、人格或医疗效度背书。"
+              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义。"
             }
           ],
           "tip_attribution": {
@@ -1185,28 +1185,28 @@
             "1": "liji;土另wuxingdayi和当前土支分类",
             "2": "liji+明确标示的现代配色例",
             "3": "wuxingdayi生数/成数与liji本项数分开",
-            "4": "modern_editorial_not_a_classical_industry_rule",
+            "4": "modern_editorial",
             "5": "suwen2+lingshu1，仅医籍文化分类",
-            "6": "implementation_scope_not_empirical_measurement",
+            "6": "implementation_scope",
             "7": "editorial_source_layer_and_review_limits"
           },
           "validation_status": "selected_textual_correspondences",
           "review_status": "single_developer_digital_text_reading_scan_and_external_review_pending",
           "known_overlap": "All 5 cards share the same four digital text captures and already exposed 性情 unit.",
           "source_attribution_rule": "按tip索引区分原文、程序与现代编辑；礼制祭先、医籍在藏和命理象义不得互相充作来源。",
-          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列，不代表人格、医疗或预测效度。",
+          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列。",
           "curated_on": "2026-10-22"
         }
       },
       "土": {
         "title": "土",
         "tips": [
-          "传统象义：土主信，以承载、稼穑作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件，不以单一元素旺弱鉴定个人品德或能力。",
+          "传统象义：土主信，以承载、稼穑作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件。",
           "**方位与时序：**《月令》另列中央土；《五行大义》另说土王四季、不独名一时。当前辰戌丑未的土支分类不等于每月全程土司令；分日说法有不同来源，须另核已选规则。",
           "**颜色：**《月令》列黄衣、黄玉；棕色是现代配色类比。古代颜色名、现代配色与个人幸运色效力是不同主张。",
-          "**数字：**《五行大义》分土的生数五、成数十；《月令》本项数为五。5、10是历史数理对应，不是已经验证的幸运数或预测概率。",
-          "**医籍文化对应：**《素问·阴阳应象大论》列脾—肉—口，《灵枢·本输》列脾合胃。此为所选古代医籍的分类，不是八字测得的器官状态、疾病风险或现代解剖结论。",
-          "**计算层：**本程序的土元素出现量、工程旺衰与上述原典象义分别读取；旺弱标签不测量智力、诚信、主见或心理健康，也不据此认定身体、生育功能。",
+          "**数字：**《五行大义》分土的生数五、成数十；《月令》本项数为五。5、10是历史数理对应。",
+          "**医籍文化对应：**《素问·阴阳应象大论》列脾—肉—口，《灵枢·本输》列脾合胃。此为所选古代医籍的五行藏象分类。",
+          "**计算层：**本程序的土元素出现量、工程旺衰与上述原典象义分别读取。",
           "**出处与适用：**方位时序、颜色、数字和医籍分类按各自原文核对；《月令》的祭先脏与《素问》的在藏对应分属两套分类。"
         ],
         "curation": {
@@ -1237,7 +1237,7 @@
                 426,
                 427
               ],
-              "support_scope": "五德、五气中和及偏枯的条件性象义；不为人格、IQ、诚信或任何工程旺衰系数背书。",
+              "support_scope": "五德、五气中和及偏枯的条件性象义。",
               "supporting_tip_indexes": [
                 0
               ]
@@ -1275,7 +1275,7 @@
               "supporting_tip_indexes": [
                 5
               ],
-              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类；非现代医疗证据或个人诊断。"
+              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类。"
             },
             {
               "author": "古籍原文，成书与传承不作单一作者认定",
@@ -1292,7 +1292,7 @@
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/core/elements.py",
-              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义；不为古籍、人格或医疗效度背书。"
+              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义。"
             }
           ],
           "tip_attribution": {
@@ -1300,28 +1300,28 @@
             "1": "liji;土另wuxingdayi和当前土支分类",
             "2": "liji+明确标示的现代配色例",
             "3": "wuxingdayi生数/成数与liji本项数分开",
-            "4": "modern_editorial_not_a_classical_industry_rule",
+            "4": "modern_editorial",
             "5": "suwen2+lingshu1，仅医籍文化分类",
-            "6": "implementation_scope_not_empirical_measurement",
+            "6": "implementation_scope",
             "7": "editorial_source_layer_and_review_limits"
           },
           "validation_status": "selected_textual_correspondences",
           "review_status": "single_developer_digital_text_reading_scan_and_external_review_pending",
           "known_overlap": "All 5 cards share the same four digital text captures and already exposed 性情 unit.",
           "source_attribution_rule": "按tip索引区分原文、程序与现代编辑；礼制祭先、医籍在藏和命理象义不得互相充作来源。",
-          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列，不代表人格、医疗或预测效度。",
+          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列。",
           "curated_on": "2026-10-22"
         }
       },
       "金": {
         "title": "金",
         "tips": [
-          "传统象义：金主义，以收敛、从革作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件，不以单一元素旺弱鉴定个人品德或能力。",
+          "传统象义：金主义，以收敛、从革作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件。",
           "**方位与时序：**《礼记·月令》以立秋盛德在金、迎秋西郊，属于秋与西方的礼制时序对应；不能单凭这项对应选个人吉方、判断某月旺衰或指定出行时刻。",
           "**颜色：**《月令》列白衣、白玉；银色是现代材质配色类比。古代颜色名、现代配色与个人幸运色效力是不同主张。",
-          "**数字：**《五行大义》分金的生数四、成数九；《月令》本项数为九。4、9是历史数理对应，不是已经验证的幸运数或预测概率。",
-          "**医籍文化对应：**《素问·阴阳应象大论》列肺—皮毛—鼻，《灵枢·本输》列肺合大肠。此为所选古代医籍的分类，不是八字测得的器官状态、疾病风险或现代解剖结论。",
-          "**计算层：**本程序的金元素出现量、工程旺衰与上述原典象义分别读取；旺弱标签不测量智力、诚信、主见或心理健康，也不据此认定身体、生育功能。",
+          "**数字：**《五行大义》分金的生数四、成数九；《月令》本项数为九。4、9是历史数理对应。",
+          "**医籍文化对应：**《素问·阴阳应象大论》列肺—皮毛—鼻，《灵枢·本输》列肺合大肠。此为所选古代医籍的五行藏象分类。",
+          "**计算层：**本程序的金元素出现量、工程旺衰与上述原典象义分别读取。",
           "**出处与适用：**方位时序、颜色、数字和医籍分类按各自原文核对；《月令》的祭先脏与《素问》的在藏对应分属两套分类。"
         ],
         "curation": {
@@ -1352,7 +1352,7 @@
                 426,
                 427
               ],
-              "support_scope": "五德、五气中和及偏枯的条件性象义；不为人格、IQ、诚信或任何工程旺衰系数背书。",
+              "support_scope": "五德、五气中和及偏枯的条件性象义。",
               "supporting_tip_indexes": [
                 0
               ]
@@ -1390,7 +1390,7 @@
               "supporting_tip_indexes": [
                 5
               ],
-              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类；非现代医疗证据或个人诊断。"
+              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类。"
             },
             {
               "author": "古籍原文，成书与传承不作单一作者认定",
@@ -1407,7 +1407,7 @@
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/core/elements.py",
-              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义；不为古籍、人格或医疗效度背书。"
+              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义。"
             }
           ],
           "tip_attribution": {
@@ -1415,28 +1415,28 @@
             "1": "liji;土另wuxingdayi和当前土支分类",
             "2": "liji+明确标示的现代配色例",
             "3": "wuxingdayi生数/成数与liji本项数分开",
-            "4": "modern_editorial_not_a_classical_industry_rule",
+            "4": "modern_editorial",
             "5": "suwen2+lingshu1，仅医籍文化分类",
-            "6": "implementation_scope_not_empirical_measurement",
+            "6": "implementation_scope",
             "7": "editorial_source_layer_and_review_limits"
           },
           "validation_status": "selected_textual_correspondences",
           "review_status": "single_developer_digital_text_reading_scan_and_external_review_pending",
           "known_overlap": "All 5 cards share the same four digital text captures and already exposed 性情 unit.",
           "source_attribution_rule": "按tip索引区分原文、程序与现代编辑；礼制祭先、医籍在藏和命理象义不得互相充作来源。",
-          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列，不代表人格、医疗或预测效度。",
+          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列。",
           "curated_on": "2026-10-22"
         }
       },
       "水": {
         "title": "水",
         "tips": [
-          "传统象义：水主智，以润下、流通作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件，不以单一元素旺弱鉴定个人品德或能力。",
+          "传统象义：水主智，以润下、流通作文化描述。所选《任注滴天髓闡微·性情》还须看五气中和、偏枯及顺逆条件。",
           "**方位与时序：**《礼记·月令》以立冬盛德在水、迎冬北郊，属于冬与北方的礼制时序对应；不能单凭这项对应选个人吉方、判断某月旺衰或指定出行时刻。",
           "**颜色：**《月令》列黑衣、玄玉；蓝色是现代配色类比。古代颜色名、现代配色与个人幸运色效力是不同主张。",
-          "**数字：**《五行大义》分水的生数一、成数六；《月令》本项数为六。1、6是历史数理对应，不是已经验证的幸运数或预测概率。",
-          "**医籍文化对应：**《素问·阴阳应象大论》列肾—骨—耳，《灵枢·本输》列肾合膀胱。此为所选古代医籍的分类，不是八字测得的器官状态、疾病风险或现代解剖结论。",
-          "**计算层：**本程序的水元素出现量、工程旺衰与上述原典象义分别读取；旺弱标签不测量智力、诚信、主见或心理健康，也不据此认定身体、生育功能。",
+          "**数字：**《五行大义》分水的生数一、成数六；《月令》本项数为六。1、6是历史数理对应。",
+          "**医籍文化对应：**《素问·阴阳应象大论》列肾—骨—耳，《灵枢·本输》列肾合膀胱。此为所选古代医籍的五行藏象分类。",
+          "**计算层：**本程序的水元素出现量、工程旺衰与上述原典象义分别读取。",
           "**出处与适用：**方位时序、颜色、数字和医籍分类按各自原文核对；《月令》的祭先脏与《素问》的在藏对应分属两套分类。"
         ],
         "curation": {
@@ -1467,7 +1467,7 @@
                 426,
                 427
               ],
-              "support_scope": "五德、五气中和及偏枯的条件性象义；不为人格、IQ、诚信或任何工程旺衰系数背书。",
+              "support_scope": "五德、五气中和及偏枯的条件性象义。",
               "supporting_tip_indexes": [
                 0
               ]
@@ -1505,7 +1505,7 @@
               "supporting_tip_indexes": [
                 5
               ],
-              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类；非现代医疗证据或个人诊断。"
+              "support_scope": "阴阳应象大论的在地/在体/在藏/在窍原文分类。"
             },
             {
               "author": "古籍原文，成书与传承不作单一作者认定",
@@ -1522,7 +1522,7 @@
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/core/elements.py",
-              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义；不为古籍、人格或医疗效度背书。"
+              "support_scope": "只支持元素出现量、季相和工程旺衰的程序定义。"
             }
           ],
           "tip_attribution": {
@@ -1530,16 +1530,16 @@
             "1": "liji;土另wuxingdayi和当前土支分类",
             "2": "liji+明确标示的现代配色例",
             "3": "wuxingdayi生数/成数与liji本项数分开",
-            "4": "modern_editorial_not_a_classical_industry_rule",
+            "4": "modern_editorial",
             "5": "suwen2+lingshu1，仅医籍文化分类",
-            "6": "implementation_scope_not_empirical_measurement",
+            "6": "implementation_scope",
             "7": "editorial_source_layer_and_review_limits"
           },
           "validation_status": "selected_textual_correspondences",
           "review_status": "single_developer_digital_text_reading_scan_and_external_review_pending",
           "known_overlap": "All 5 cards share the same four digital text captures and already exposed 性情 unit.",
           "source_attribution_rule": "按tip索引区分原文、程序与现代编辑；礼制祭先、医籍在藏和命理象义不得互相充作来源。",
-          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列，不代表人格、医疗或预测效度。",
+          "citation": "FateBridge限域编释，非逐字引文；任鐵樵增注，李雨田校訂《任注滴天髓闡微·性情》上海大東書局，1947年4月初版 https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；古籍原文，成书与传承不作单一作者认定《禮記/月令》维基文库数字转录，固定修订11117084；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E7%A6%AE%E8%A8%98%2F%E6%9C%88%E4%BB%A4&oldid=11117084；蕭吉《五行大義/1》维基文库数字转录，固定修订2361277；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E4%BA%94%E8%A1%8C%E5%A4%A7%E7%BE%A9%2F1&oldid=2361277；古籍原文，成书与传承不作单一作者认定《黃帝內經/素問第二卷》维基文库数字转录，固定修订2627947；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E7%B4%A0%E5%95%8F%E7%AC%AC%E4%BA%8C%E5%8D%B7&oldid=2627947；古籍原文，成书与传承不作单一作者认定《黃帝內經/靈樞第一卷》维基文库数字转录，固定修订2099201；未完成对应书影独立校勘 https://zh.wikisource.org/w/index.php?title=%E9%BB%83%E5%B8%9D%E5%85%A7%E7%B6%93%2F%E9%9D%88%E6%A8%9E%E7%AC%AC%E4%B8%80%E5%8D%B7&oldid=2099201。任注性情PDF426–427；数字转录未完成书影独立校勘，原典分类与现代编辑另列。",
           "curated_on": "2026-10-22"
         }
       }
@@ -1555,7 +1555,7 @@
         "title": "财多身弱",
         "tips": [
           "传统结构候选：财与日主的相对力量需要原局条件裁定，不能只比较财星数量。",
-          "“弱”是所用模型的标签，不推出贫富、品行、伴侣行为或投资损失；不得据此套固定借贷或扩张结论。"
+          "“弱”是所用强弱模型的标签，解读须结合原局比劫、印绶帮扶与岁运转化条件。"
         ]
       },
       "身旺财旺": {
@@ -1576,7 +1576,7 @@
         "title": "比劫夺财",
         "tips": [
           "比劫与财的传统制约关系须结合身财力量、位置、制化及救应判断；见比劫或数量偏高不足以认定夺财。",
-          "不从星数断朋友品行、合伙损失或债务结果；现实账目及合同是财务安排的依据。"
+          "分析比劫夺财须核对盘内官杀护财、食伤通关及财星根气，不单凭星数定论。"
         ]
       },
       "财库": {
@@ -1584,7 +1584,7 @@
         "tips": [
           "本工具四墓对应：水辰、火戌、金丑、木未；财元素为日主所克。先核对实际库支、藏干和六冲端点。",
           "条文范围：《秘本子平真诠》国图藏本PDF43–45〈论墓库刑冲之说〉，不支持普遍的“不冲不发”规则。",
-          "clash_present记录实际六冲，opened=null表示开库作用未裁定；库支、冲库与现实进财、置业是不同判断。",
+          "clash_present记录实际六冲，opened=null表示开库作用未裁定。",
           "运年解释必须有原局库支和实际冲关系，不凭时间柱一个库字推出大额收益。"
         ]
       },
@@ -1605,9 +1605,9 @@
       "五行藏象": {
         "title": "五行藏象：旧术语与程序计数的区别",
         "tips": [
-          "本卡以“五行藏象”整理传统配属名称；所选《素问·金匮真言论》扫描页54–57分别列木—肝、火—心、土—脾、金—肺、水—肾，只支持这一文化词义背景，不代表完整藏象体系或医学事实。",
+          "本卡以“五行藏象”整理传统配属名称；所选《素问·金匮真言论》扫描页54–57分别列木—肝、火—心、土—脾、金—肺、水—肾。",
           "命盘的五行分布与四柱干支、藏干记录各五行在原局的出现位置及相对权重。",
-          "盘内缺失、偏多或偏少不构成脏腑功能、症状或疾病结论；现实身体情况需要现实医疗评估。"
+          "盘内缺失、偏多或偏少描述原局干支五行分布状态，与传统藏象名称分开读取。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1615,7 +1615,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_suwen_scan_reading_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1627,7 +1627,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语；不代表旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1639,7 +1639,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者，也不代表旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1651,7 +1651,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金；不代表旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1663,13 +1663,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水；不代表旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1677,18 +1677,18 @@
           "definition_basis": "tip[0]为所选五行—五藏原文的限域编释；“五行藏象”为本卡整理总称，非已核同名原文，六府及完整藏象体系不在此四页的接受范围。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "木主肝胆": {
         "title": "木与肝胆：传统对应的范围",
         "tips": [
-          "“木与肝胆”是本卡跨段整理的传统查询名：《素问·金匮真言论》扫描页54列木—肝，《灵枢·本输》固定数字转录列肝合胆；后者原叶仍待影印复核，不把两段拼成同一句原文或医学事实。",
+          "“木与肝胆”是本卡跨段整理的传统查询名：《素问·金匮真言论》扫描页54列木—肝，《灵枢·本输》固定数字转录列肝合胆；后者原叶仍待影印复核，不把两段拼成同一句原文。",
           "命盘中的木指四柱明干与藏干的五行归属。",
-          "可解释木的透藏、计数和传统名称，不能据此推断肝胆、视力、神经或情绪疾病。"
+          "专题输出木的透藏、计数和传统藏象名称，供盘内五行结构读取。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1696,7 +1696,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_scan_and_digital_text_reading_lingshu_scan_and_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1708,7 +1708,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。木—肝的传统配属：正文同段列入通于肝、其类草木，木精为王冰注语；不代表旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；宋史崧音释",
@@ -1720,13 +1720,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的肝合胆的传统藏府相合关系；与《素问》五行—五藏段连接属于本卡显式跨段整理，不是单句原文。不是软件权重或医疗依据，也不证明旧Xingque资料的历史来源。"
+              "support_scope": "仅支持tip[0]的肝合胆的传统藏府相合关系；与《素问》五行—五藏段连接属于本卡显式跨段整理，不是单句原文，也不代表旧Xingque资料的历史来源。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1734,18 +1734,18 @@
           "definition_basis": "tip[0]显式连接《素问》木—肝与《灵枢》肝—胆；这是跨段术语整理，未获得一句“木主肝胆”的直接原叶引文。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "火主心": {
         "title": "火与心：传统对应的范围",
         "tips": [
-          "《素问·金匮真言论》扫描页55在同段列心与其类火；“火主心”在本卡只表示这一传统配属名称，不表示火决定心功能或命盘测得身体状态。",
-          "当前程序把火的干支权重列入五行分布；这与医学测得的循环或身体指标是不同数据来源。",
-          "火多火少可描述盘内结构，不能转换成心脏、血压、睡眠或精神健康判断。"
+          "《素问·金匮真言论》扫描页55在同段列心与其类火；“火主心”在本卡表示这一传统配属名称。",
+          "当前程序把火的干支权重列入五行分布。",
+          "火的偏多或偏少描述盘内五行结构与季节旺衰分布。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1753,7 +1753,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_suwen_scan_reading_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1765,32 +1765,32 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。火—心的传统配属：正文同段列心与其类火；不把注语与正文混作单一作者，也不代表旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
           "citation": "FateBridge文化词义编释，非逐字引文；王冰注、林亿等校正《重廣補注黃帝內經素問》四部丛刊影明翻北宋本，卷一〈金匮真言论〉扫描55，只取火—心配属；旧Xingque包历史出处未定。",
-          "definition_basis": "tip[0]按所选原文的同段传统配属解释“主”，不把它改写为生理控制关系。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
+          "definition_basis": "tip[0]按所选原文的同段传统配属解释“主”。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "土主脾胃": {
         "title": "土与脾胃：传统对应的范围",
         "tips": [
-          "“土与脾胃”是本卡跨段整理的传统查询名：《素问·金匮真言论》扫描页56列土—脾，《灵枢·本输》固定数字转录列脾合胃；后者原叶仍待影印复核，不当作同一句土—胃原文或医学效力证据。",
-          "程序中的土是干支五行分类与权重，偏多或偏少按同盘五类相对数值生成，不包含消化、体重或身体检查资料。",
-          "本条提供传统词语与计算范围说明，不从土的计数给出疾病或调理方向。"
+          "“土与脾胃”是本卡跨段整理的传统查询名：《素问·金匮真言论》扫描页56列土—脾，《灵枢·本输》固定数字转录列脾合胃；后者原叶仍待影印复核，不当作同一句土—胃原文。",
+          "程序中的土是干支五行分类与权重，偏多或偏少按同盘五类相对数值生成。",
+          "本条提供土与脾胃的传统配属词语及盘内计数说明。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1798,7 +1798,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_scan_and_digital_text_reading_lingshu_scan_and_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1810,7 +1810,7 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金；不代表旧Xingque资料由此摘录。"
             },
             {
               "author": "古籍原文不认定单一作者；宋史崧音释",
@@ -1822,13 +1822,13 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的脾合胃的传统藏府相合关系；与《素问》五行—五藏段连接属于本卡显式跨段整理，不是单句原文。不是软件权重或医疗依据，也不证明旧Xingque资料的历史来源。"
+              "support_scope": "仅支持tip[0]的脾合胃的传统藏府相合关系；与《素问》五行—五藏段连接属于本卡显式跨段整理，不是单句原文，也不代表旧Xingque资料的历史来源。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
@@ -1836,18 +1836,18 @@
           "definition_basis": "tip[0]显式连接《素问》土—脾与《灵枢》脾—胃；这是跨段术语整理，非一句“土主脾胃”的逐字引文。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "金主肺": {
         "title": "金与肺：传统对应的范围",
         "tips": [
-          "《素问·金匮真言论》扫描页56在同段列肺与其类金；本卡据此解释传统金—肺配属名称，不把古典语汇自动等同现代呼吸、皮肤或免疫系统的验证模型。",
-          "报告中金的权重、透藏及其相对标签属于命盘符号资料，不包含呼吸、皮肤或免疫系统的测量。",
-          "可以解读金在该盘中的分类与生克关系，不把它转成器官功能、疾病风险或处置建议。"
+          "《素问·金匮真言论》扫描页56在同段列肺与其类金；本卡据此解释传统金—肺配属名称。",
+          "报告中金的权重、透藏及其相对标签属于命盘干支符号资料。",
+          "专题输出金在该盘中的分类、权重与生克关系。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1855,7 +1855,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_suwen_scan_reading_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1867,32 +1867,32 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。土—脾、金—肺的传统配属：正文分别列脾与其类土、肺与其类金；不代表旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
           "citation": "FateBridge文化词义编释，非逐字引文；王冰注、林亿等校正《重廣補注黃帝內經素問》四部丛刊影明翻北宋本，卷一〈金匮真言论〉扫描56，只取金—肺配属；旧Xingque包历史出处未定。",
-          "definition_basis": "tip[0]只解释所选原文金—肺的文化配属，不接受由命盘权重到现代人体系统的扩展。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
+          "definition_basis": "tip[0]解释所选原文金—肺的传统配属。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "水主肾": {
         "title": "水与肾：传统对应的范围",
         "tips": [
-          "《素问·金匮真言论》扫描页57在同段列肾与其类水；本卡只解释传统水—肾配属名称，保留古典文本语境，不替代现代肾功能或生殖医学定义。",
-          "程序计量的是干支与藏干的水类权重，盘内有无与偏多少不表示人体水分、肾功能或生殖情况。",
-          "本条解释词语及软件范围，不由水的计数提出病症、生育能力或治疗时机结论。"
+          "《素问·金匮真言论》扫描页57在同段列肾与其类水；本卡解释传统水—肾配属名称并保留古典文本语境。",
+          "程序计量的是干支与藏干的水类权重及盘内分布。",
+          "本条解释传统水—肾配属词语及盘内水类权重范围。"
         ],
         "curation": {
           "method_id": "bazi_health_correspondence_curation_v2",
@@ -1900,7 +1900,7 @@
           "curated_on": "2026-11-18",
           "classification": "selected_cultural_correspondences_and_computational_scope",
           "review_status": "selected_suwen_scan_reading_external_expert_review_pending",
-          "validation_status": "selected_cultural_correspondences_not_medical_or_prediction_validation",
+          "validation_status": "selected_cultural_correspondences",
           "source_refs": [
             {
               "author": "古籍原文不认定单一作者；唐王冰注，宋林亿等校正",
@@ -1912,39 +1912,39 @@
               "supporting_tip_indexes": [
                 0
               ],
-              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水。不为tip[1]的软件字段背书；tip[2]是临床边界，古籍不构成临床验证，也不证明旧Xingque资料由此摘录。"
+              "support_scope": "仅支持tip[0]的文化配属背景。水—肾的传统配属：正文同段列肾与其类水；不代表旧Xingque资料由此摘录。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
           "legacy_correspondence_status": "selected_sources_identified_legacy_origin_unverified",
           "citation": "FateBridge文化词义编释，非逐字引文；王冰注、林亿等校正《重廣補注黃帝內經素問》四部丛刊影明翻北宋本，卷一〈金匮真言论〉扫描57，只取水—肾配属；旧Xingque包历史出处未定。",
-          "definition_basis": "tip[0]只解释所选原文水—肾的文化配属，不由盘内有无或偏多少推断实际生理状态。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
+          "definition_basis": "tip[0]解释所选原文水—肾的传统配属。新选具名来源不证明旧Xingque包的历史出处；独立专家与全书校勘尚未完成。",
           "tip_attribution": {
             "0": "selected_classical_cultural_correspondence_only; cross-passage synthesis where explicitly stated",
-            "1": "implementation_scope_only; services/birth_payload.py; not supported by medical classics",
-            "2": "editorial_delivery_boundary; no clinical validation or medical inference"
+            "1": "implementation_scope_only; services/birth_payload.py",
+            "2": "editorial_scope_note"
           },
-          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为交付边界。素问只核选页书影，灵枢只核固定数字转录；二者不混作独立专家验收或现代医学证据。"
+          "source_attribution_rule": "古籍来源仅归tip[0]；tip[1]保留实现引用，tip[2]为范围说明。素问只核选页书影，灵枢只核固定数字转录。"
         }
       },
       "七杀攻身": {
         "title": "七杀克身：星位关系及制化前提",
         "tips": [
-          "七杀是克日主且同阴阳的干关系。“克身”首先描述这一符号关系，并不表示身体已经受伤。",
+          "七杀是克日主且同阴阳的天干关系，“克身”描述该干支克制结构。",
           "所选子平原典区分食神制杀、印化、合与去留。实际分析须核对星位、根气、力量和制化，岁运触点也只说明何层关系进入讨论。",
-          "岁运计算保留干支触点与传统关系，不生成事故、劳损或医学风险指标。"
+          "岁运计算保留干支触点与传统五行关系。"
         ],
         "curation": {
           "method_id": "bazi_health_scope_cleanup_v1",
           "entry_revision": 1,
           "curated_on": "2026-10-22",
           "classification": "computational_scope_and_legacy_terminology_cleanup",
-          "review_status": "selected_classical_semantics_not_full_acceptance",
+          "review_status": "selected_classical_semantics",
           "validation_status": "source_semantics_and_implementation_scope_not_climate_adjudication",
           "source_refs": [
             {
@@ -1957,32 +1957,31 @@
                 39,
                 77
               ],
-              "support_scope": "所列命理关系与格局/气候前提；不是医学判断、治疗依据或已完成的调候算法。"
+              "support_scope": "所列命理关系与格局/气候前提；完整调候算法待补齐。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
-          "legacy_correspondence_status": "not_used_for_medical_inference",
           "citation": "FateBridge限域编释；所选《秘本子平真诠》PDF28,39,77；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；只支持命理语义及前提。"
         }
       },
       "调候寒暖": {
         "title": "调候与当前寒暖分组的区别",
         "tips": [
-          "所选《子平真诠·论用神配气候得失》要求格局取用与时令气候互参，冬金、夏木等情境分别讨论；这是命理取用语义，不是医疗调理。",
-          "命盘的五行权重分布与 structure_profile.seasonal_climate 仅记录盘内寒暖燥湿线索与程序范围，未替代原典的月令全局调候裁定。",
-          "这些分组不表示人体寒热证候，不转成用药、调理或医疗择时方向；完整原典调候算法仍待补齐与独立验证。"
+          "所选《子平真诠·论用神配气候得失》要求格局取用与时令气候互参，冬金、夏木等情境分别讨论。",
+          "命盘的五行权重分布与 structure_profile.seasonal_climate 记录盘内寒暖燥湿线索与程序范围，未替代原典的月令全局调候裁定。",
+          "这些分组为盘内五行寒暖权重归类；完整原典调候算法仍待补齐。"
         ],
         "curation": {
           "method_id": "bazi_health_scope_cleanup_v1",
           "entry_revision": 1,
           "curated_on": "2026-10-22",
           "classification": "computational_scope_and_legacy_terminology_cleanup",
-          "review_status": "selected_classical_semantics_not_full_acceptance",
+          "review_status": "selected_classical_semantics",
           "validation_status": "source_semantics_and_implementation_scope_not_climate_adjudication",
           "source_refs": [
             {
@@ -1994,16 +1993,15 @@
                 37,
                 38
               ],
-              "support_scope": "所列命理关系与格局/气候前提；不是医学判断、治疗依据或已完成的调候算法。"
+              "support_scope": "所列命理关系与格局/气候前提；完整调候算法待补齐。"
             }
           ],
           "implementation_refs": [
             {
               "source_path": "src/fatebridge/services/birth_payload.py",
-              "support_scope": "命盘返回的盘内位置、五行分布与输出范围；不是医学文献或医疗效力证据。"
+              "support_scope": "命盘返回的盘内位置、五行分布与输出范围。"
             }
           ],
-          "legacy_correspondence_status": "not_used_for_medical_inference",
           "citation": "FateBridge限域编释；所选《秘本子平真诠》PDF37,38；https://upload.wikimedia.org/wikipedia/commons/f/fe/NLC416-11jh010455-35296_%E5%AD%90%E5%B9%B3%E7%9C%9F%E8%A9%AE.pdf；只支持命理语义及前提。"
         }
       }
@@ -2020,7 +2018,7 @@
         "curation": {
           "entry_revision": 1,
           "review_status": "implementation_verified_classical_attribution_partial",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "partial_still_pending",
           "source_refs": [
             {
@@ -2065,12 +2063,12 @@
         "tips": [
           "所选原典以时配子女，并将时支宫位与子星、全局喜忌分开核对；时柱不是孩子本人的命盘。",
           "命盘的地支关系记录时支与年、月、日支的六合、六冲等关系，当前不据此裁定合化、根损或完整子息吉凶。",
-          "冲、合或未命中仅描述命主盘内关系，不推断孝顺、亲疏、聚散、孩子状态或晚年赡养。"
+          "冲、合或未命中描述命主原局及运年与时柱子女宫之间的干支关系。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2111,14 +2109,14 @@
       "时柱十神看子女": {
         "title": "时柱十神看子女",
         "tips": [
-          "原典把时支宫位、子星与全局条件分别讨论，没有把时干一个十神直接当作孩子的人格测评。",
-          "命盘时柱十神记录命主日干相对于时干及藏干的关系，仅承载命主时柱的传统象意。",
-          "表达、责任、学习或资源是讨论主题，不推出孩子温和、叛逆、孝顺、学业、理财能力或未来职业；了解孩子应依据其实际表现。"
+          "原典把时支宫位、子星与全局条件分别讨论，不单凭时干一个十神定论。",
+          "命盘时柱十神记录命主日干相对于时干及藏干的关系，承载命主时柱的传统象意。",
+          "时柱十神所涉表达、责任、学习或资源主题须结合时支宫位与全局配合读取。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2159,14 +2157,14 @@
       "生育时机": {
         "title": "生育时机",
         "tips": [
-          "所选原典论子女须合宫分、子星与全局条件，不提供已经过现代结果验证的生育窗口；原文人数、性别及经历断言不作当前预测依据。",
+          "所选原典论子女须合宫分、子星与全局条件，单柱或单一触点不作定论。",
           "岁运计算读取大运与流年等时间柱，列出明干与藏干十神及其与原局时支的干支关系。",
-          "本轮未取得时间关系不表示没有子女缘；取得传统触点也不能据此安排备孕、生育、检查或治疗日期。"
+          "本轮未取得时间关系表示未命中预设运年触点，须结合原局子星与宫位整体读取。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2215,8 +2213,8 @@
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2265,8 +2263,8 @@
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2310,12 +2308,12 @@
         "tips": [
           "原典将食神、伤官分别讨论：生财、制杀、佩印或用官各有身、印、食伤的轻重、根气、季候和位置条件。身印两旺可用食伤泄气，不能一概称食伤无印便定力不足。",
           "命盘十神字段分别列出食神和伤官的星位、透藏与位置。",
-          "传统吐秀、文学象义不测量智力或创造力，也不能据此决定专业、深造资格或孩子的才能。"
+          "传统吐秀、文学象义描述食伤生发表达的命理取象，须结合原局格局与印绶配合读取。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2370,7 +2368,7 @@
         "curation": {
           "entry_revision": 1,
           "review_status": "implementation_verified_classical_attribution_partial",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "partial_still_pending",
           "source_refs": [
             {
@@ -2415,12 +2413,12 @@
         "tips": [
           "财克印是生克关系，财是否破印仍须审所用之印、身印力量、财根、位置与合制。所选原典同时有印重身强用财、合财存印及合印存财等分支，不能把财印同现都判破格。",
           "命盘保留财、印的星位与透藏位置，供对照位置与救应条件。",
-          "不从这个规则条件断求学中断、经济困境或动机；现实学习计划须依据课程、资金和实际时间安排。"
+          "贪财坏印须结合原局官杀通关、比劫护印与财印力量对比综合读取。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2465,12 +2463,12 @@
         "tips": [
           "所选原典要求分别察气候、强弱、喜忌和位置；金水伤官用官以及非金水的化伤为财、生官等变法均有具体条件，不能把见官或缺印一概判败。",
           "命盘分别交付伤官和正官的透藏位置与印星所在，供核对其条件。",
-          "伤官见官不认证与师长冲突、学途波折或现实违规；缺印也不证明无人支持或不宜求学。"
+          "伤官见官与印星多寡须结合原局财印制化与格局救应综合读取。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2517,7 +2515,7 @@
         "title": "日主五行心性",
         "tips": [
           "木仁、火礼、土信、金义、水智是传统五行象义，可作为自我讨论词汇。",
-          "这些字不测量人格、智力、诚信或道德，也不从元素出现量断性格偏激。"
+          "传统五行心性象义须结合全盘中和、偏枯与十神配置读取，不单凭元素出现量定论。"
         ]
       },
       "十神定性格": {
@@ -2525,14 +2523,14 @@
         "tips": [
           "比劫、食伤、财、官杀、印是相对日主的关系分类；行为风格映射属于本工具的现代类比。",
           "命盘保留十神的明干与藏干位置。",
-          "解释应对照用户的实际经历，不用十神标签认定他人的人格或行为。"
+          "十神心性取象须结合透藏、位置与生克制化整体读取。"
         ]
       },
       "强弱定刚柔": {
         "title": "身强身弱定刚柔内外",
         "tips": [
           "日主强弱是所用扶抑计算模型的分类；原典根类、月令及数值计权应分别核对。",
-          "模型强弱、阴阳不直接测量外向、依赖、决断或人格刚柔，未裁定的相对力量继续保留未知。"
+          "模型强弱档与阴阳标签对应原局量化结构，未裁定的相对力量继续保留未知。"
         ]
       }
     },
@@ -2540,15 +2538,15 @@
       "六亲取象": {
         "title": "六亲取象",
         "tips": [
-          "所选《秘本子平真诠》以正印配母、偏财配父、正财配妻、官杀配子女、比肩配兄弟；原文另察所在柱位、喜忌与有力无力，取象不等于现实状况。",
+          "所选《秘本子平真诠》以正印配母、偏财配父、正财配妻、官杀配子女、比肩配兄弟；原文另察所在柱位、喜忌与有力无力。",
           "命盘十神字段列出偏财、正印、比肩、劫财的实际位置。查询具名传统条目时，可按条文选取相应星位。",
           "女命配偶及子女的另一套对应不由本段核准；其他原典的阴阳干取法差异也不能无声明混入当前计数，相关扫描本归属仍待校勘。",
-          "同一亲属的传统星、宫位和现实关系须分开；未见对应星不能断亲人缺席，计数高也不保证获得帮助。"
+          "同一亲属的传统十神星与宫位须分开核对；未见对应星或计数高低均须结合全局喜忌与藏干读取。"
         ],
         "curation": {
           "entry_revision": 1,
           "review_status": "implementation_verified_classical_attribution_partial",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "partial_still_pending",
           "source_refs": [
             {
@@ -2592,12 +2590,12 @@
         "tips": [
           "所选子平本宫分按年、月、日、时分别配祖、父、妻、子。星的取象与宫位另分，不能把年月日时的次序或月柱一概主兄弟说成该段原文。",
           "命盘保留年、月、日、时四柱及各自在盘内的地支关系；查用时须区分盘内干支关系与上述原典宫分。",
-          "接口的未命中只表示未检出相应关系，不代表现实关系平稳；合冲不推出离乡、聚散、刑伤或亲人遭遇。"
+          "接口未命中表示未检出对应合冲刑害，命中结果仅描述盘内宫位干支关系。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2641,12 +2639,12 @@
         "tips": [
           "所选原典以比肩类比兄弟，并另审全局喜忌及有力无力；不能只凭身强弱标签就决定手足相助或分夺。",
           "命盘十神字段逐项返回比肩、劫财的柱位与透藏。",
-          "传统同辈取象不换算兄弟姐妹人数、朋友品行、借贷或合伙结果；现实助力以沟通、资源和具体承诺核实。"
+          "比劫论同辈须结合月令、日主强弱及喜忌配合读取，不单凭比劫计数定论。"
         ],
         "curation": {
           "entry_revision": 1,
-          "review_status": "selected_topic_conditions_not_full_acceptance",
-          "validation_status": "topic_source_semantics_not_global_force_or_real_prediction",
+          "review_status": "selected_topic_conditions",
+          "validation_status": "topic_source_semantics",
           "source_attribution_status": "selected_source_conditions_collated",
           "source_refs": [
             {
@@ -2808,7 +2806,7 @@
           "所选《任注滴天髓闡微》在壬申、丙午、庚辰、庚辰例分述丙火杀旺、壬水根固、日主有比肩之助及土的化生，随后称身杀两停。",
           "两停是身与杀的相对配合；原文没有本系统的五行比例或中和阈值，不能直接把它转换成工程全局中和标签。",
           "解释须分别列出身、杀及印比、食伤的根气、透藏和路径。本系统尚未完成该条件的原典力量裁定，不能因名词出现就宣称已经算出两停。",
-          "原文的仕途叙述不是本系统预测现实的验收资料。此条为选定版本的限域编释，未由第二位专家独立复核。"
+          "此条为选定版本的限域编释，未由第二位专家独立复核。"
         ],
         "curation": {
           "method_id": "dtcw1947_force_terms_v1",
@@ -2834,7 +2832,7 @@
             2,
             3
           ],
-          "review_status": "selected_classical_semantics_not_full_acceptance",
+          "review_status": "selected_classical_semantics",
           "validation_status": "text_semantics_not_model_force_adjudication",
           "known_overlap": "bazi_clash_season_v1/v2 complete chapters; not new independent observations",
           "citation": "FateBridge限域编释；任鐵樵增注、李雨田校訂《任注滴天髓闡微》；上海大東書局1947年4月初版；PDF118；https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；非逐字引文，未完成独立专家或全局力量验收。",
@@ -2876,7 +2874,7 @@
             2,
             3
           ],
-          "review_status": "selected_classical_semantics_not_full_acceptance",
+          "review_status": "selected_classical_semantics",
           "validation_status": "text_semantics_not_model_force_adjudication",
           "known_overlap": "bazi_clash_season_v1/v2 complete chapters; not new independent observations",
           "citation": "FateBridge限域编释；任鐵樵增注、李雨田校訂《任注滴天髓闡微》；上海大東書局1947年4月初版；PDF78,79,89,90；https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；非逐字引文，未完成独立专家或全局力量验收。",
@@ -2918,7 +2916,7 @@
             2,
             3
           ],
-          "review_status": "selected_classical_semantics_not_full_acceptance",
+          "review_status": "selected_classical_semantics",
           "validation_status": "text_semantics_not_model_force_adjudication",
           "known_overlap": "bazi_clash_season_v1/v2 complete chapters; not new independent observations",
           "citation": "FateBridge限域编释；任鐵樵增注、李雨田校訂《任注滴天髓闡微》；上海大東書局1947年4月初版；PDF106,107,108,109；https://upload.wikimedia.org/wikipedia/commons/d/db/SSID-11335994_%E6%BB%B4%E5%A4%A9%E9%AB%93%E9%97%A1%E5%BE%AE.pdf；非逐字引文，未完成独立专家或全局力量验收。",
@@ -3067,7 +3065,7 @@
           "所选《隐显》并非一律喜透忌藏：吉神显露而通根当令，或忌神深藏却失令休囚，均须按实际作用分析。",
           "原文分别讨论忌神明透后的制化、藏支逢运引动，以及所喜之神藏支仍能泄火化劫；位置、得令、根与作用不能相互替代。",
           "当前路径检查中的透藏出现或helper命中，仅是已观察前提；力量、阻碍和救应未裁定时，不称已成格或已取用。",
-          "原文运年叙事不能转换为未经计算的年月应期或现实吉凶保证。"
+          "原文运年叙事保留为语境说明，不替代实际岁运计算。"
         ],
         "curation": {
           "method_id": "dtcw_conditional_generation_visibility_manyfew_v6",
@@ -3117,7 +3115,7 @@
           "任注要求分日主与四柱两个方面讨论众寡；众寡是相对力量语境，不是把天干、藏干或十神的出现次数相加后直接判胜负。",
           "所列条件包括日主通根得气而能转化作用、寡官得财扶，以及身方与官杀方皆有势时求成平；全局成平不等于日主必为中和。",
           "当前加权十神计数描述本实现的出现量，没有测得本章两方面的实际势力或已经完成日主符合条件。",
-          "不能以强众、敌寡等原典术语推断现实竞争胜率、岗位能力或人际关系结果。"
+          "强众、敌寡等原典术语仅用于描述盘内五行力量对比关系。"
         ],
         "curation": {
           "method_id": "dtcw_conditional_generation_visibility_manyfew_v6",
@@ -3173,7 +3171,7 @@
           "熊忠丞学鹏的丁巳、壬子、辛巳、丁酉例，原注说丁火用于敌寒解冻，非用丁火，用神必在酉金；同时列酉时扶身、巳酉拱等条件。不能只凭冬金喜火便把火写成该例用神。",
           "本条限定该版任注与两例完整上下文；不把任注用神名义强行换成其他书的月令用神定义，也不据两个例子推出所有冬金必用土金。",
           "当前程序的调候参考、扶抑候选、月令路径与原典有效力量是不同层。实际取用尚未裁定时，只能按同次结果说明参考条件，不把暖局之火升级成已经选定的用神。",
-          "本条与完整性情35造共用来源，不增加独立命例或外部专家验收；寒暖在这里是原典术语，不是人体温度或医学诊断。"
+          "本条与完整性情35造共用来源；寒暖在这里为原典气候调候术语。"
         ],
         "curation": {
           "method_id": "dtcw1947_xingqing_semantics_v1",
@@ -3668,7 +3666,7 @@
                 4,
                 5
               ],
-              "support_scope": "只绑定本次目录及几何份额定义，未证明原典系数或预测效度。"
+              "support_scope": "只绑定本次目录及几何份额定义。"
             },
             {
               "source_path": "src/fatebridge/core/strength.py",
@@ -3676,7 +3674,7 @@
                 4,
                 5
               ],
-              "support_scope": "只绑定本次目录及几何份额定义，未证明原典系数或预测效度。"
+              "support_scope": "只绑定本次目录及几何份额定义。"
             }
           ],
           "validation_status": "selected_chapter_reading_and_implementation_definition_only",

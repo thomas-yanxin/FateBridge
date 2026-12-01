@@ -9,17 +9,19 @@ from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
-from fatebridge.core.predictive._common import (
+from fatebridge.core.astro.western_points import (
     TIMING_POINT_NAMES,
-    build_subject,
     collect_aspect_hits,
-    extract_reference_longitudes,
-    extract_reference_points,
     normalize_sign_name,
     planet_label,
+    sign_label,
+)
+from fatebridge.core.predictive._common import (
+    build_subject,
+    extract_reference_longitudes,
+    extract_reference_points,
     resolve_last_birthday,
     resolve_local_birthday_anniversary,
-    sign_label,
 )
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
@@ -216,7 +218,7 @@ def build_monthly_profections_payload(
             "house": house,
             "house_label": f"第{house}宫",
             "sign": None,
-            "sign_label": None,
+            "sign_zh": None,
             "lord": None,
             "lord_label": None,
             "start": format_local_time_or_utc(start),
@@ -228,7 +230,7 @@ def build_monthly_profections_payload(
             ruler = RULER_BY_SIGN[sign_name]
             entry.update(
                 sign=sign_name,
-                sign_label=sign_label(sign_name),
+                sign_zh=sign_label(sign_name),
                 lord=ruler,
                 lord_label=planet_label(ruler),
             )
@@ -244,11 +246,11 @@ def build_given_year_payload(
     *,
     analysis_datetime: datetime,
     annual_profection: dict[str, Any],
-    return_longitude: float,
-    return_latitude: float,
-    return_timezone: str,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
     analysis_subject: NativeSubject | None = None,
@@ -256,7 +258,7 @@ def build_given_year_payload(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    zone = parse_timezone_name(return_timezone)
+    zone = parse_timezone_name(analysis_timezone)
     year_start_iso = annual_profection.get("year_start")
     year_end_iso = annual_profection.get("year_end")
     if isinstance(year_start_iso, str) and isinstance(year_end_iso, str):
@@ -286,9 +288,9 @@ def build_given_year_payload(
     given_year_subject = analysis_subject or build_subject(
         name=f"{birth_info.name}-given-year",
         local_datetime=analysis_local,
-        longitude=return_longitude,
-        latitude=return_latitude,
-        timezone_name=return_timezone,
+        longitude=analysis_longitude,
+        latitude=analysis_latitude,
+        timezone_name=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
     )
@@ -400,15 +402,15 @@ def build_given_year_payload(
         "sun": reference["sun"],
         "moon": reference["moon"],
         "ascendant": reference["ascendant"],
-        "medium_coeli": reference["medium_coeli"],
+        "midheaven": reference["midheaven"],
         "annual_profection": annual_profection,
         "monthly_profections": monthly_profections,
-        "hits": selected_hits,
-        "hits_total_count": hits_total_count,
+        "aspects": selected_hits,
+        "aspects_total_count": hits_total_count,
         "location": {
-            "longitude": return_longitude,
-            "latitude": return_latitude,
-            "timezone": return_timezone,
+            "longitude": analysis_longitude,
+            "latitude": analysis_latitude,
+            "timezone": analysis_timezone,
         },
     }
     if not natal_asc_resolved or not given_year_asc_resolved:

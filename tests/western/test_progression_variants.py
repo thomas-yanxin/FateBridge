@@ -38,13 +38,13 @@ def _separation(a: float, b: float) -> float:
 
 
 def test_vedic_progression_reports_real_aspects() -> None:
-    natal = {"Sun": 10.0, "Moon": 200.0}
+    natal = {"sun": 10.0, "moon": 200.0}
     progressed = {
-        "Sun": 70.0,
-        "Moon": 199.5,
+        "sun": 70.0,
+        "moon": 199.5,
     }  # Sun→Moon? 70 vs 200; Sun sextiles natal Sun
-    payload = build_vedic_progression_payload(natal, progressed, orb=1.0)
-    for hit in payload["hits"]:
+    payload = build_vedic_progression_payload(natal, progressed, orb_limit=1.0)
+    for hit in payload["aspects"]:
         angle = _ASPECT_ANGLES[hit["aspect"]]
         sep = _separation(
             (
@@ -61,7 +61,7 @@ def test_vedic_progression_reports_real_aspects() -> None:
 def test_vedicprog_end_to_end_is_sidereal() -> None:
     result = calculate_vedicprog(
         analysis_year=2026,
-        house_system="P",
+        house_system="placidus",
         birth_year=2000,
         birth_month=12,
         birth_day=10,
@@ -72,19 +72,19 @@ def test_vedicprog_end_to_end_is_sidereal() -> None:
         birth_latitude=32.54,
     )
     assert result.get("error") is None, result
-    assert result["analysis_context"]["zodiac_type"] == "Sidereal"
-    assert result["sidereal_progressions"]["zodiac"] == "sidereal"
+    assert result["analysis_context"]["zodiac_type"] == "sidereal"
+    assert result["zodiac"] == "sidereal"
 
 
 def test_declination_parallel_and_contraparallel() -> None:
-    progressed = {"Sun": 20.0, "Mars": -15.0}
-    natal = {"Moon": 20.4, "Venus": 15.2}
-    payload = build_jaynes_declination_payload(progressed, natal, orb=0.5)
+    progressed = {"sun": 20.0, "mars": -15.0}
+    natal = {"moon": 20.4, "venus": 15.2}
+    payload = build_jaynes_declination_payload(progressed, natal, orb_limit=0.5)
     pairs = {(p["progressed"], p["natal"], p["kind"]) for p in payload["parallels"]}
     # Sun(+20.0) ∥ Moon(+20.4): same sign, |Δ|=0.4 ≤ 0.5 → parallel.
-    assert ("Sun", "Moon", "parallel") in pairs
+    assert ("sun", "moon", "parallel") in pairs
     # Mars(-15.0) vs Venus(+15.2): opposite sign, |sum|=0.2 ≤ 0.5 → contraparallel.
-    assert ("Mars", "Venus", "contraparallel") in pairs
+    assert ("mars", "venus", "contraparallel") in pairs
     for p in payload["parallels"]:
         if p["kind"] == "parallel":
             assert abs(p["progressed_declination"] - p["natal_declination"]) <= 0.5
@@ -93,21 +93,23 @@ def test_declination_parallel_and_contraparallel() -> None:
 
 
 def test_declination_dual_orb_uses_the_nonzero_hemispheres() -> None:
-    rows = build_jaynes_declination_payload({"Sun": 0.125}, {"Moon": -0.25}, orb=0.5)[
-        "parallels"
-    ]
+    rows = build_jaynes_declination_payload(
+        {"sun": 0.125}, {"moon": -0.25}, orb_limit=0.5
+    )["parallels"]
     assert [(row["kind"], row["orb"]) for row in rows] == [("contraparallel", 0.125)]
 
 
 def test_declination_orb_uses_the_exact_supplied_coordinates() -> None:
-    progressed = {"Sun": float.fromhex("-0x1.716e5b896cd81p-2")}
-    natal = {"Sun": float.fromhex("0x1.cd6a946c82fdep-6")}
+    progressed = {"sun": float.fromhex("-0x1.716e5b896cd81p-2")}
+    natal = {"sun": float.fromhex("0x1.cd6a946c82fdep-6")}
     # The exact distance is one 2**-57 degree step above its binary64 image.
     rounded_distance = float.fromhex("0x1.5497b242a4a83p-2")
-    outside = build_jaynes_declination_payload(progressed, natal, orb=rounded_distance)
+    outside = build_jaynes_declination_payload(
+        progressed, natal, orb_limit=rounded_distance
+    )
     assert outside["parallels"] == []
     inside = build_jaynes_declination_payload(
-        progressed, natal, orb=nextafter(rounded_distance, inf)
+        progressed, natal, orb_limit=nextafter(rounded_distance, inf)
     )
     assert [(row["kind"], row["orb"]) for row in inside["parallels"]] == [
         ("contraparallel", 0.3326)
@@ -116,11 +118,11 @@ def test_declination_orb_uses_the_exact_supplied_coordinates() -> None:
 
 def test_declination_hits_sort_before_rounding_for_display() -> None:
     rows = build_jaynes_declination_payload(
-        {"Sun": 10.0}, {"Moon": 10.00004, "Venus": 10.00003}, orb=0.5
+        {"sun": 10.0}, {"moon": 10.00004, "venus": 10.00003}, orb_limit=0.5
     )["parallels"]
     assert [(row["natal"], row["orb"]) for row in rows] == [
-        ("Venus", 0.0),
-        ("Moon", 0.0),
+        ("venus", 0.0),
+        ("moon", 0.0),
     ]
 
 
@@ -137,8 +139,8 @@ def test_jaynesprog_end_to_end() -> None:
         birth_latitude=32.54,
     )
     assert result.get("error") is None, result
-    parallels = result["declination_progressions"]["parallels"]
-    orb = result["declination_progressions"]["orb"]
+    parallels = result["parallels"]
+    orb = result["orb_limit"]
     for p in parallels:
         if p["kind"] == "parallel":
             assert abs(p["progressed_declination"] - p["natal_declination"]) <= orb

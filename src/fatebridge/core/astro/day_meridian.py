@@ -1,9 +1,7 @@
 """The explicit ecliptic day-meridian equation in Witte's April 1924 article.
 
-This is not a transcription of his 1923 house-table procedure or the complete
-Hamburg progression system. Their printed difference follows the earlier cusp
-construction in the worked example; it is not a universal correction.
-Only coordinates are calculated; the articles' event claims are not adopted.
+This implements the explicit p.15 ecliptic coordinate equation, distinct from
+the 1923 house-table construction.
 """
 
 from __future__ import annotations
@@ -48,7 +46,7 @@ SOURCE = {
     "author": "Alfred Witte",
     "title": "Die Differenzierung der Radixsonne und die des unteren Geburtsmeridians, Astrologische Rundschau XVI/1, April 1924, pp.13-16",
     "sections": ["p.15: explicit lower-meridian equation and printed arithmetic"],
-    "scope": "Selected ecliptic equation only; no gravitational theory, event interpretation, infallibility claim or full-book acceptance",
+    "scope": "Explicit ecliptic lower-meridian equation (p.15)",
 }
 SOURCE_1923 = {
     "id": "witte_1923_progressive_meridian",
@@ -73,7 +71,6 @@ def source_method_comparison() -> dict[str, Any]:
         "separate_printed_sensitive_point_residual_arcminutes": 4,
         "difference_is_universal_correction": False,
         "original_variants_fully_reconciled": False,
-        "original_progression_time_key_accepted": False,
     }
 
 
@@ -176,11 +173,11 @@ def _qualified_coordinates(
     coordinates: Mapping[str, Any], definition: Mapping[str, Any] | None
 ) -> dict[str, Any]:
     result = dict(coordinates)
-    basis = reference_angle_basis(definition, "Midheaven")
+    basis = reference_angle_basis(definition, "midheaven")
     if basis is not None:
         resolved = basis not in UNRESOLVED_REFERENCE_BASES
         result.update(
-            reference_angle_basis={"Midheaven": basis},
+            reference_angle_basis={"midheaven": basis},
             physical_reference_geometry_resolved=resolved,
         )
         if not resolved:
@@ -239,7 +236,7 @@ def build_day_meridian(
         "status": uncertainty["status"],
         "uncertainty_minutes": uncertainty["uncertainty_minutes"],
         "continuous_interval_proven": False,
-        "scope": "Upper/lower symbolic day-meridian coordinates only, not contact-set or interpretation stability",
+        "scope": "Upper/lower day-meridian coordinates on the supplied birth-time grid",
         **{
             key: uncertainty[key]
             for key in (

@@ -15,11 +15,11 @@ from typing_extensions import TypedDict
 
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
-from fatebridge.core.predictive._common import (
-    determine_sect,
+from fatebridge.core.astro.western_points import (
     planet_label,
     point_absolute_position,
 )
+from fatebridge.core.predictive._common import determine_sect
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc
@@ -31,22 +31,22 @@ DECENNIAL_DAY_METHOD_VALENS = "valens"
 DECENNIAL_CALENDAR_TRADITIONAL = "calendar_360"
 DECENNIAL_CALENDAR_ACTUAL = "calendar_365_25"
 DECENNIAL_TRADITIONAL_PLANETS = [
-    "Saturn",
-    "Jupiter",
-    "Mars",
-    "Sun",
-    "Venus",
-    "Mercury",
-    "Moon",
+    "saturn",
+    "jupiter",
+    "mars",
+    "sun",
+    "venus",
+    "mercury",
+    "moon",
 ]
 DECENNIAL_PLANET_BASE_MONTHS = {
-    "Saturn": 30,
-    "Jupiter": 12,
-    "Mars": 15,
-    "Sun": 19,
-    "Venus": 8,
-    "Mercury": 20,
-    "Moon": 25,
+    "saturn": 30,
+    "jupiter": 12,
+    "mars": 15,
+    "sun": 19,
+    "venus": 8,
+    "mercury": 20,
+    "moon": 25,
 }
 DECENNIAL_TOTAL_BASE_MONTHS = 129
 DECENNIAL_TOTAL_L1_DAYS = DECENNIAL_TOTAL_BASE_MONTHS * 30
@@ -124,7 +124,7 @@ def _build_decennial_zodiacal_order(subject: NativeSubject) -> list[str]:
 def resolve_decennial_start_planet(subject: NativeSubject, start_mode: str) -> str:
     if start_mode != DECENNIAL_START_MODE_SECT_LIGHT:
         return start_mode
-    return "Sun" if determine_sect(subject) == "day" else "Moon"
+    return "sun" if determine_sect(subject) == "day" else "moon"
 
 
 def get_decennial_order(

@@ -12,13 +12,13 @@ from fatebridge.core.requests.base import (
     AstroHouseValidatorMixin,
     CardinalIngress,
     FateBridgeBaseRequest,
-    TimeWindowMixin,
     WesternChartSystemFields,
     apply_place_location,
 )
 from fatebridge.core.requests.western_lifespan import AstroLifespanRequest
-from fatebridge.core.time_window import WindowPolicy
-from fatebridge.utils.house_systems import TWELVE_HOUSE_SYSTEM_NOTE
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.core.western_clock_origin import event_wall_datetime
+from fatebridge.utils.house_systems import TWELVE_HOUSE_SYSTEM_NOTE, HouseSystem
 
 
 class AstroMundaneRequest(
@@ -27,45 +27,55 @@ class AstroMundaneRequest(
     """Request model for the 世俗入宫盘 (mundane ingress) tool — cast at a solar ingress, no birth data."""
 
     name: str | None = Field(default=None, description="Optional chart name")
-    year: int = Field(description="Civil year of the ingress, e.g. 2026")
+    analysis_year: int = Field(description="Civil year of the ingress, e.g. 2026")
     ingress_term: CardinalIngress = Field(
         default="vernal_equinox",
         description="Cardinal ingress: vernal_equinox (春分) / summer_solstice (夏至) / autumnal_equinox (秋分) / winter_solstice (冬至)",
     )
-    longitude: float | None = Field(
+    analysis_longitude: float | None = Field(
         default=None,
         ge=-180,
         le=180,
-        description="Observation longitude (e.g. capital / place of interest; optional when place is given)",
+        description="Observation longitude (e.g. capital / place of interest; optional when analysis_place is given)",
     )
-    latitude: float | None = Field(
+    analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="Observation latitude (optional when place is given)",
+        description="Observation latitude (optional when analysis_place is given)",
     )
-    place: str | None = Field(
+    analysis_place: str | None = Field(
         default=None,
-        description="起盘地点名称（支持离线地名库自动补全 longitude / latitude / timezone_name）",
+        description="起盘地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
     )
-    timezone_name: str = Field(
+    analysis_timezone: str = Field(
         default="+08:00", description="Observation timezone (IANA name or UTC offset)"
     )
 
     @model_validator(mode="after")
     def _resolve_mundane_place(self) -> "AstroMundaneRequest":
-        apply_place_location(self, tz_field="timezone_name")
-        if self.longitude is None or self.latitude is None:
-            missing_path = "longitude" if self.longitude is None else "latitude"
+        apply_place_location(
+            self,
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
+        )
+        if self.analysis_longitude is None or self.analysis_latitude is None:
+            missing_path = (
+                "analysis_longitude"
+                if self.analysis_longitude is None
+                else "analysis_latitude"
+            )
             raise PydanticCustomError(
                 "missing_coordinates",
-                "需要 longitude / latitude，或提供 FateBridge 支持的 place 以补全坐标",
+                "需要 analysis_longitude / analysis_latitude，或提供 FateBridge 支持的 analysis_place 以补全坐标",
                 {"path": missing_path},
             )
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"place"})
+        return self.model_dump(exclude={"analysis_place"})
 
 
 class AstroExtraReturnsRequest(
@@ -110,108 +120,133 @@ class LillyRadicalityContext(BaseModel):
 class WesternEventClockFields(
     AstroHouseValidatorMixin, WesternChartSystemFields, FateBridgeBaseRequest
 ):
-    """Shared location, UT1 earth-rotation, and Regiomontanus defaults for horary/election."""
+    """Shared analysis clock, location, UT1 earth-rotation, and Regiomontanus defaults for horary/election."""
 
     name: str | None = Field(default=None, description="Optional chart name")
+    analysis_hour_origin: Literal["midnight", "noon"] = Field(
+        default="midnight",
+        description="Hour-label origin, independent of civil/LMT/LAT: midnight(default) hour0=00:00; noon hour0=same-date12:00 and hour12..23=next-date00:00..11:00. Select noon only for confirmed noon-based labels, e.g. Lilly1647 pp30-31 ephemeris tables, not all charts. Nominal labels, not elapsed duration, timezone or JD epoch correction. Calendar and day carry normalize before timezone validation.",
+    )
+    analysis_calendar: Literal["proleptic_gregorian", "julian"] = Field(
+        default="proleptic_gregorian",
+        description="Explicit calendar for event date labels; CE year starts Jan1. No country reform, March25 year rollover or historical clock inferred. Converted before the supplied timezone is applied.",
+    )
+    analysis_year: int = Field(description="Year of the event moment")
+    analysis_month: int = Field(
+        ge=1, le=12, description="Month of the event moment (1-12)"
+    )
+    analysis_day: int = Field(ge=1, le=31, description="Day of the event moment (1-31)")
+    analysis_hour: int = Field(
+        ge=0, le=23, description="Hour of the event moment (0-23)"
+    )
+    analysis_minute: int = Field(
+        default=0, ge=0, le=59, description="Minute of the event moment"
+    )
+    analysis_second: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        strict=True,
+        description="Confirmed whole second of the event clock label (0-59); omitted defaults to 0. Fractional seconds and second 60 are unsupported.",
+    )
+    analysis_clock_basis: Literal[
+        "civil", "local_mean_solar", "local_apparent_solar"
+    ] = Field(
+        default="civil",
+        description="Explicit event clock: civil zone clock, local mean solar (UT1 + east longitude/360), or geocentric local apparent solar (adds EOT). Do not infer an original author's clock by fitting the chart. Solar labels require analysis_timezone omitted/null.",
+    )
     ut1_source: Literal["swiss_delta_t", "iers_c04"] = Field(
         default="swiss_delta_t",
-        description="Earth-rotation source: modeled Swiss Delta T(default), or pinned IERS20 C04 final daily data,1962-01-01T00:00UTC..2026-09-19T00:00UTC. C04 uses declared TT interpolation and tidal corrections; managed houses/horizons also apply polar motion and source-qualified celestial-pole offsets. No out-of-range prediction,extrapolation or model fallback; no clock-record or absolute-accuracy certification. Geocentric TT longitude-event searches need no trial UT1; houses and horizons require covered epochs.",
+        description="Earth-rotation source: modeled Swiss Delta T(default), or pinned IERS20 C04 final daily data,1962-01-01T00:00UTC..2026-09-19T00:00UTC. C04 uses declared TT interpolation and tidal corrections; managed houses/horizons also apply polar motion and source-qualified celestial-pole offsets. No out-of-range prediction, extrapolation or model fallback. Geocentric TT longitude-event searches need no trial UT1; houses and horizons require covered epochs.",
     )
-    timezone_name: str | None = Field(
+    analysis_timezone: str | None = Field(
         default=None,
-        description="Civil timezone (IANA or UTC offset). Required under civil clock_basis unless resolved from place. Solar clock bases must omit/null this field to prevent double correction.",
+        description="Civil timezone (IANA or UTC offset). Required under civil analysis_clock_basis unless resolved from analysis_place. Solar clock bases must omit/null this field to prevent double correction.",
     )
-    longitude: float | None = Field(
+    analysis_longitude: float | None = Field(
         default=None,
         ge=-180,
         le=180,
-        description="Longitude where the chart is cast (optional when place is given)",
+        description="Longitude where the chart is cast (optional when analysis_place is given)",
     )
-    latitude: float | None = Field(
+    analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="Latitude where the chart is cast (optional when place is given)",
+        description="Latitude where the chart is cast (optional when analysis_place is given)",
     )
-    place: str | None = Field(
+    analysis_place: str | None = Field(
         default=None,
-        description="起盘地点名称（支持离线地名库自动补全 longitude / latitude 及民用时钟下的 timezone_name）",
+        description="起盘地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude 及民用时钟下的 analysis_timezone）",
     )
-    house_system: int | str = Field(
-        default="R",
-        description="House system, any convention (SE letter / key / integer "
-        "code 0..8); Regiomontanus (R, code 2) is traditional for horary and elections."
+    house_system: HouseSystem = Field(
+        default="regiomontanus",
+        description="Canonical snake_case house system name; 'regiomontanus' is traditional for horary and elections."
         + TWELVE_HOUSE_SYSTEM_NOTE,
     )
 
     @model_validator(mode="after")
-    def _resolve_event_place(self) -> "WesternEventClockFields":
-        clock_basis = getattr(
-            self,
-            "question_clock_basis",
-            getattr(self, "candidate_clock_basis", "civil"),
-        )
+    def _resolve_event_place_and_clock(self) -> "WesternEventClockFields":
+        if self.analysis_hour_origin == "noon":
+            try:
+                event_wall_datetime(
+                    self.analysis_year,
+                    self.analysis_month,
+                    self.analysis_day,
+                    self.analysis_hour,
+                    self.analysis_minute,
+                    self.analysis_calendar,
+                    "noon",
+                    second=self.analysis_second,
+                )
+            except (ValueError, TypeError):
+                raise PydanticCustomError(
+                    "invalid_clock_origin_datetime",
+                    "无效的正午起算日期／小时标签，或最终钟面超出支持范围",
+                    {"path": "analysis_datetime"},
+                ) from None
+        if self.analysis_clock_basis != "civil" and self.analysis_timezone is not None:
+            raise PydanticCustomError(
+                "conflicting_solar_clock_timezone",
+                "Solar clock must omit analysis_timezone",
+                {"path": "analysis_timezone"},
+            )
         apply_place_location(
-            self, tz_field="timezone_name", resolve_tz=clock_basis == "civil"
+            self,
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
+            resolve_tz=self.analysis_clock_basis == "civil",
         )
-        if self.longitude is None or self.latitude is None:
-            missing_path = "longitude" if self.longitude is None else "latitude"
+        if self.analysis_longitude is None or self.analysis_latitude is None:
+            missing_path = (
+                "analysis_longitude"
+                if self.analysis_longitude is None
+                else "analysis_latitude"
+            )
             raise PydanticCustomError(
                 "missing_coordinates",
-                "需要 longitude / latitude，或提供 FateBridge 支持的 place 以补全坐标",
+                "需要 analysis_longitude / analysis_latitude，或提供 FateBridge 支持的 analysis_place 以补全坐标",
                 {"path": missing_path},
             )
-        if clock_basis == "civil" and not (
-            self.timezone_name and self.timezone_name.strip()
+        if self.analysis_clock_basis == "civil" and not (
+            self.analysis_timezone and self.analysis_timezone.strip()
         ):
             raise PydanticCustomError(
                 "missing_timezone",
-                "民用时钟需要明确提供 timezone_name，或提供 FateBridge 支持的 place 以补全时区",
-                {"path": "timezone_name"},
+                "民用时钟需要明确提供 analysis_timezone，或提供 FateBridge 支持的 analysis_place 以补全时区",
+                {"path": "analysis_timezone"},
             )
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"place"})
+        return self.model_dump(exclude={"analysis_place"})
 
 
 class AstroHoraryRequest(WesternEventClockFields):
     """Request model for the 卜卦 (horary) tool — chart cast at the question moment."""
 
-    question_hour_origin: Literal["midnight", "noon"] = Field(
-        default="midnight",
-        description="Hour-label origin, independent of civil/LMT/LAT: midnight(default) hour0=00:00; noon hour0=same-date12:00 and hour12..23=next-date00:00..11:00. Select noon only for confirmed noon-based labels, e.g. Lilly1647 pp30-31 ephemeris tables, not all charts. Nominal labels, not elapsed duration, timezone or JD epoch correction. Calendar and day carry normalize before timezone validation.",
-    )
-    question_year: int = Field(description="Year the question was asked")
-    question_calendar: Literal["proleptic_gregorian", "julian"] = Field(
-        default="proleptic_gregorian",
-        description="Explicit calendar for question date labels; CE year starts Jan1. No country reform, March25 year rollover or historical clock inferred. Converted before the supplied timezone is applied.",
-    )
-    question_month: int = Field(
-        ge=1, le=12, description="Month the question was asked (1-12)"
-    )
-    question_day: int = Field(
-        ge=1, le=31, description="Day the question was asked (1-31)"
-    )
-    question_hour: int = Field(
-        ge=0, le=23, description="Hour the question was asked (0-23)"
-    )
-    question_minute: int = Field(
-        default=0, ge=0, le=59, description="Minute the question was asked"
-    )
-    question_second: int = Field(
-        default=0,
-        ge=0,
-        le=59,
-        strict=True,
-        description="Confirmed whole second of the question clock label (0-59); omitted defaults to0. Fractional seconds and second60 are unsupported. Input resolution does not certify the original record's accuracy.",
-    )
-    question_clock_basis: Literal[
-        "civil", "local_mean_solar", "local_apparent_solar"
-    ] = Field(
-        default="civil",
-        description="Explicit question clock: civil zone clock, local mean solar (UT1 + east longitude/360), or geocentric local apparent solar (adds EOT). Do not infer an original author's clock by fitting the chart. Solar labels require timezone_name omitted/null.",
-    )
     category: Literal[
         "general",
         "wealth",
@@ -257,56 +292,10 @@ class AstroHoraryRequest(WesternEventClockFields):
         description="Whether audit output expands all 0-contribution inactive fortitude rows per planet (default false keeps row_catalog + active/unknown rows + inactive_row_codes).",
     )
 
-    @model_validator(mode="after")
-    def _exclusive_question_clock(self) -> "AstroHoraryRequest":
-        if self.question_clock_basis != "civil" and self.timezone_name is not None:
-            raise PydanticCustomError(
-                "conflicting_solar_clock_timezone",
-                "Solar question clock must omit timezone_name",
-                {"path": "timezone_name"},
-            )
-        return self
-
 
 class AstroElectionRequest(WesternEventClockFields):
     """Request model for the 择日 (electional) tool — chart cast at the candidate moment."""
 
-    candidate_hour_origin: Literal["midnight", "noon"] = Field(
-        default="midnight",
-        description="Explicit hour-label origin: midnight(default) hour0=00:00; noon hour0=same-date12:00 and hour12..23=next-date00:00..11:00. Confirm the source convention first; independent of civil/LMT/LAT, never an elapsed duration, timezone offset or automatic historical inference. Normalize calendar/day carry before applying timezone.",
-    )
-    candidate_calendar: Literal["proleptic_gregorian", "julian"] = Field(
-        default="proleptic_gregorian",
-        description="Explicit calendar for candidate date labels; CE Jan1 years, no automatic regional reform or old-style year/clock reconstruction. Normalize date labels before applying timezone.",
-    )
-    candidate_year: int = Field(
-        description="Year of the candidate moment being evaluated"
-    )
-    candidate_month: int = Field(
-        ge=1, le=12, description="Month of the candidate moment (1-12)"
-    )
-    candidate_day: int = Field(
-        ge=1, le=31, description="Day of the candidate moment (1-31)"
-    )
-    candidate_hour: int = Field(
-        ge=0, le=23, description="Hour of the candidate moment (0-23)"
-    )
-    candidate_minute: int = Field(
-        default=0, ge=0, le=59, description="Minute of the candidate moment"
-    )
-    candidate_second: int = Field(
-        default=0,
-        ge=0,
-        le=59,
-        strict=True,
-        description="Confirmed whole second of the candidate clock label (0-59); omitted defaults to0. Fractional seconds and second60 are unsupported. Input resolution does not certify the original record's accuracy.",
-    )
-    candidate_clock_basis: Literal[
-        "civil", "local_mean_solar", "local_apparent_solar"
-    ] = Field(
-        default="civil",
-        description="Explicit candidate clock: civil, local mean solar (UT1 + east longitude/360), or geocentric local apparent solar (adds EOT). Solar labels require timezone_name omitted/null; unknown original clocks stay unknown.",
-    )
     topic_id: Literal[
         "marriage",
         "business",
@@ -332,7 +321,7 @@ class AstroElectionRequest(WesternEventClockFields):
         description=(
             "Optional candidate window scanner duration (hours, 0..168). When > 0, "
             "scans forward in steps of max(1, search_window_hours // 24) hours from "
-            "candidate datetime (0..search_window_hours inclusive) for top non-VOC, "
+            "analysis datetime (0..search_window_hours inclusive) for top non-VOC, "
             "benefic-supported windows."
         ),
     )
@@ -344,13 +333,7 @@ class AstroElectionRequest(WesternEventClockFields):
     )
 
     @model_validator(mode="after")
-    def _exclusive_candidate_clock(self) -> "AstroElectionRequest":
-        if self.candidate_clock_basis != "civil" and self.timezone_name is not None:
-            raise PydanticCustomError(
-                "conflicting_solar_clock_timezone",
-                "Solar candidate clock must omit timezone_name",
-                {"path": "timezone_name"},
-            )
+    def _validate_candidate_window_options(self) -> "AstroElectionRequest":
         if (
             self.search_window_hours == 0
             and "max_candidate_windows" in self.model_fields_set

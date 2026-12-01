@@ -25,9 +25,9 @@ STEP_DAYS = 2.0
 ROOT_SECONDS = 0.0002
 RESIDUAL_DEGREES = 1e-7
 BODIES: dict[str, tuple[int, float]] = {
-    "Saturn": (6, 360.0),
-    "Uranus": (7, 180.0),
-    "Chiron": (15, 360.0),
+    "saturn": (6, 360.0),
+    "uranus": (7, 180.0),
+    "chiron": (15, 360.0),
 }
 Row = list[float | int]
 Reader = Callable[[float], Row]
@@ -128,7 +128,7 @@ def validate_cycle_reference(
     birth_month: int,
     birth_day: int,
     birth_hour: int,
-    birth_minute: int,
+    birth_minute: int = 0,
     birth_timezone: str,
     cycle_reference_datetime: str,
     birth_second: int = 0,

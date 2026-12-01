@@ -4,7 +4,7 @@
   "edition": "大正藏T21 No.1299; CBETA TEI P5 header 2025-01-30",
   "author": "不空译；下卷二十七宿所为吉凶历",
   "locator": "T21n1299_p0395b23-0396c01",
-  "selection_method": "27 named source entries are indexed (XML paragraph boundaries are not assumed to equal mansion boundaries). Safe topic clauses are manually mapped; narrower sale/lending/direction/skill clauses remain conditional without activity detail. No clinical, lifespan or harmful instructions are supplied. An unattributed paragraph is preserved without silently assigning it. Existing upper-volume and named-day long-distance and education clauses are qualified per activity as well.",
+  "selection_method": "27 named source entries are indexed (XML paragraph boundaries are not assumed to equal mansion boundaries). Topic clauses are manually mapped; narrower sale/lending/direction/skill clauses remain conditional without activity detail. An unattributed paragraph is preserved without silently assigning it. Existing upper-volume and named-day long-distance and education clauses are qualified per activity as well.",
   "records": [
     {
       "mansion": "昴",
@@ -123,7 +123,7 @@
       "locator": "T21n1299_p0396a20-0396a24",
       "textual_issues": [],
       "mapping_notes": [
-        "唯除营功德事自余不可的限定保留，不改成个人品德或必然灾祸判断。"
+        "保留原文「唯除营功德事自余不可」的限定。"
       ]
     },
     {
@@ -449,7 +449,7 @@
       "assessment": "favorable",
       "locator": "T21n1299_p0395c14-15",
       "source_excerpt": "此宿所作事皆成吉",
-      "meaning": "下卷井宿本段泛称所作事皆成吉；此处仅作为文献泛称，医疗例外不作为服务事项。",
+      "meaning": "下卷井宿本段泛称所作事皆成吉。",
       "volume": "lower",
       "applicability": "topic_level",
       "topic_condition": null,
@@ -635,7 +635,7 @@
       "assessment": "favorable",
       "locator": "T21n1299_p0396a02",
       "source_excerpt": "學伎藝",
-      "meaning": "下卷轸宿宜学伎艺；不是所有考试或专业选择的判断。",
+      "meaning": "下卷轸宿宜学伎艺，按技艺学习条款匹配。",
       "volume": "lower",
       "applicability": "activity_detail_required",
       "topic_condition": "学习技艺",

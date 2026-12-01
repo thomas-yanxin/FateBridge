@@ -21,14 +21,18 @@ _CASE1 = {"year": "甲子", "month": "丁卯", "day": "庚申", "hour": "庚辰"
 def test_heluo_documented_anchors() -> None:
     """heluoLocal.js:3-4 算例：甲子…→天風姤/上九；丁巳…→水風井。"""
     c1 = calculate(
-        four_pillars=_CASE1, gender="男", hour_zhi="辰", birth_year=1924, month_zhi="卯"
+        four_pillars=_CASE1,
+        gender="male",
+        hour_zhi="辰",
+        birth_year=1924,
+        month_zhi="卯",
     )
     assert c1["xian"]["name"] == "天風姤"
     assert c1["xian"]["yuan"] == 6  # 上九
 
     c2 = calculate(
         four_pillars={"year": "丁巳", "month": "丙午", "day": "壬寅", "hour": "辛丑"},
-        gender="男",
+        gender="male",
         hour_zhi="丑",
         birth_year=1917,
         month_zhi="午",
@@ -38,11 +42,14 @@ def test_heluo_documented_anchors() -> None:
 
 def test_heluo_service_shape() -> None:
     result = calculate_heluo_analysis(
-        date="2000-05-15",
-        time="09:33:00",
-        timezone="+08:00",
-        gender="男",
-        longitude="121e28",
+        birth_year=2000,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=9,
+        birth_minute=33,
+        birth_timezone="+08:00",
+        gender="male",
+        birth_longitude=121.47,
     )
     assert result["analysis_type"] == "河洛理数"
     assert result["chart"]["xian"]["name"] and result["chart"]["hou"]["name"]
@@ -65,7 +72,7 @@ def test_heluo_oracle_1984_sovereign_and_nayin_fortune() -> None:
     """§7.6 Heluo oracle (1984 甲子 丙寅 戊辰 甲寅 男) + 十二辟卦 + 六十甲子纳音吉凶."""
     c = calculate(
         four_pillars={"year": "甲子", "month": "丙寅", "day": "戊辰", "hour": "甲寅"},
-        gender="男",
+        gender="male",
         hour_zhi="寅",
         birth_year=1984,
         month_zhi="寅",
@@ -85,18 +92,24 @@ def test_heluo_oracle_1984_sovereign_and_nayin_fortune() -> None:
 def test_heluo_modern_gregorian_year_and_budget() -> None:
     """Verify Gregorian analysis_year Lichun bounds and <15ms / <25KB audit budget."""
     build_heluo_result(
-        date="1984-02-14",
-        time="04:00",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1984,
+        birth_month=2,
+        birth_day=14,
+        birth_hour=4,
+        birth_minute=0,
+        birth_timezone="+08:00",
+        gender="male",
         use_true_solar_time=False,
     )
     t0 = time.perf_counter()
     res = build_heluo_result(
-        date="1984-02-14",
-        time="04:00",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1984,
+        birth_month=2,
+        birth_day=14,
+        birth_hour=4,
+        birth_minute=0,
+        birth_timezone="+08:00",
+        gender="male",
         use_true_solar_time=False,
     )
     elapsed_ms = (time.perf_counter() - t0) * 1000
@@ -106,10 +119,13 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
     assert "nayin_fortune" in res["judge"]
 
     res_yr = build_heluo_result(
-        date="1984-02-14",
-        time="04:00",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1984,
+        birth_month=2,
+        birth_day=14,
+        birth_hour=4,
+        birth_minute=0,
+        birth_timezone="+08:00",
+        gender="male",
         analysis_year=2025,
         use_true_solar_time=False,
     )
@@ -128,9 +144,12 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
 
     spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
-        "date": "1984-02-14",
-        "time": "04:00:00",
-        "timezone": "+08:00",
+        "birth_year": 1984,
+        "birth_month": 2,
+        "birth_day": 14,
+        "birth_hour": 4,
+        "birth_minute": 0,
+        "birth_timezone": "+08:00",
         "gender": "male",
         "use_true_solar_time": False,
     }
@@ -188,9 +207,12 @@ def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:
 
     spec = next(s for s in all_catalog() if s.name == "heluo")
     args = {
-        "date": "1990-06-15",
-        "time": "10:30:00",
-        "timezone": "Asia/Shanghai",
+        "birth_year": 1990,
+        "birth_month": 6,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
         "gender": "male",
         "use_true_solar_time": False,
     }
@@ -206,3 +228,84 @@ def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:
 
     res_2026 = run_tool(spec, {**args, "analysis_year": 2026}).payload
     assert res_2026["heluo_timing"]["selected_annual"]["year_label"] == 2026
+
+
+def test_numerology_canonical_birth_dialect_place_resolution_and_batch() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.core.requests.divination import CanpingRequest, HeluoRequest
+    from fatebridge.services.tool_catalog import all_catalog
+
+    for model_cls in (HeluoRequest, CanpingRequest):
+        req = model_cls.model_validate(
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 10,
+                "birth_minute": 30,
+                "birth_place": "北京",
+                "gender": "female",
+            }
+        )
+        assert req.birth_longitude is not None
+        assert req.birth_latitude is not None
+        assert req.birth_timezone == "Asia/Shanghai"
+        assert "birth_place" not in req.service_inputs()
+        with pytest.raises(ValidationError):
+            model_cls.model_validate(
+                {
+                    "date": "1990-05-15",
+                    "time": "10:30",
+                    "gender": "female",
+                }
+            )
+        with pytest.raises(ValidationError):
+            model_cls.model_validate(
+                {
+                    "birth_year": 1990,
+                    "birth_month": 5,
+                    "birth_day": 15,
+                    "birth_hour": 10,
+                    "birth_place": "北京",
+                    "gender": "女",
+                }
+            )
+
+    catalog = {spec.name: spec for spec in all_catalog()}
+    batch_req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p1": {
+                    "birth_year": 1990,
+                    "birth_month": 5,
+                    "birth_day": 15,
+                    "birth_hour": 10,
+                    "birth_minute": 30,
+                    "birth_place": "北京",
+                    "gender": "male",
+                }
+            },
+            "calls": [
+                {
+                    "id": "h",
+                    "tool": "heluo",
+                    "subject": "p1",
+                    "fields": ["chart.xian.name"],
+                },
+                {"id": "c", "tool": "canping", "subject": "p1", "fields": ["element"]},
+            ],
+        }
+    )
+    batch_out = execute_batch(catalog, batch_req)
+    assert all(not item.get("is_error") for item in batch_out["results"])
+    assert batch_out["results"][0]["result"]["chart"]["xian"]["name"]
+    assert batch_out["results"][1]["result"]["element"] in {
+        "金",
+        "木",
+        "水",
+        "火",
+        "土",
+    }

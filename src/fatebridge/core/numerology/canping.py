@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Literal
 
-from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import get_nayin
 from fatebridge.utils.errors import NumerologySourceError
 
@@ -484,12 +484,17 @@ def _kind_for_gender(gender: str | None) -> Literal["male", "female"] | None:
     if gender is None:
         return None
     if isinstance(gender, str):
-        normalized_gender = normalize_gender(gender)
-        if normalized_gender == "女":
+        try:
+            resolved = canonical_gender(gender)
+        except ValueError:
+            resolved = "unknown"
+        if resolved == "female":
             return "female"
-        if normalized_gender == "男":
+        if resolved == "male":
             return "male"
-    raise ValueError("参评本命选栏需要明确男／女；未提供时可算数，但不能默认性别。")
+    raise ValueError(
+        "参评本命选栏需要明确male/female；未提供时可算数，但不能默认性别。"
+    )
 
 
 def _year_ganzhi(year: int) -> str:
@@ -508,9 +513,6 @@ def calculate(
 ) -> dict[str, Any]:
     """本命起数与条文。"""
     kind_main = _kind_for_gender(gender)
-    normalized_gender = (
-        None if kind_main is None else ("女" if kind_main == "female" else "男")
-    )
     element = nayin_element(year_gz)
     dp_branch = day_palace(month_branch, day_branch, method)
 
@@ -519,7 +521,7 @@ def calculate(
 
     return {
         "method": method,
-        "gender": normalize_gender_en(normalized_gender),
+        "gender": kind_main if kind_main is not None else "unknown",
         "element": element,
         "part_name": PART_NAMES.get(element, f"{element}部"),
         "four_pillars": {

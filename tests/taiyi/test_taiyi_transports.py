@@ -59,37 +59,56 @@ def test_published_first_views_preserve_evidence_and_adjudications(
 ) -> None:
     target_name = "taiyi" if key == "taiyi" else "sanshi_combined_chart"
     spec = next(s for s in all_catalog() if s.name == target_name)
-    inputs = example_input(spec)
-    assert inputs is not None
     if key == "taiyi":
+        inputs = dict(example_input(spec) or {})
         inputs["calculation_mode"] = mode
         if month_profile:
             inputs["month_profile"] = month_profile
         if hour_profile:
             inputs["hour_profile"] = hour_profile
     else:
-        inputs["taiyi_options"] = {"calculation_mode": mode}
+        inputs = {
+            "analysis_year": 2026,
+            "analysis_month": 4,
+            "analysis_day": 4,
+            "analysis_hour": 12,
+            "analysis_timezone": "Asia/Shanghai",
+            "use_true_solar_time": False,
+            "taiyi_options": {"calculation_mode": mode},
+        }
         if month_profile:
             inputs["taiyi_options"]["month_profile"] = month_profile
         if hour_profile:
             inputs["taiyi_options"]["hour_profile"] = hour_profile
 
     call_args = {**inputs, **({"include": [view]} if view is not None else {})}
+    audit_includes = [view, "audit"] if view is not None else ["audit"]
 
     async def protocol():
         async with Client(create_mcp_app()) as client:
-            return await call_calculation(
+            primary = await call_calculation(
                 client,
                 spec.name,
                 call_args,
                 raise_on_error=False,
             )
+            audited = await call_calculation(
+                client,
+                spec.name,
+                {**inputs, "include": audit_includes},
+                raise_on_error=False,
+            )
+            return primary, audited
 
-    result = asyncio.run(protocol())
+    result, audit_result = asyncio.run(protocol())
     assert not result.is_error, result
+    assert not audit_result.is_error, audit_result
     body = result.structured_content
+    audit_body = audit_result.structured_content
+    taiyi_board = body if key == "taiyi" else body["taiyi"]
+    audit_taiyi = audit_body if key == "taiyi" else audit_body["taiyi"]
     if view in {"gates_and_patterns", "taiyi_gates"}:
-        assessment = body["taiyi"]["condition_assessment"]
+        assessment = taiyi_board["condition_assessment"]
         assert len(assessment["five_generals"]["clauses"]) == 3
         assert assessment["three_gates"]["status"] == "computed"
         assert type(assessment["three_gates"]["conditions_satisfied"]) is bool
@@ -98,16 +117,17 @@ def test_published_first_views_preserve_evidence_and_adjudications(
             assessment["five_generals"]["conditions_satisfied"],
             assessment["three_gates"]["conditions_satisfied"],
         )
-        assert body["taiyi"]["ruleset"]["classical_conformance"] == "implemented"
-        assert body["taiyi"]["ruleset"]["classical_acceptance_passed"] is True
-        gates = body["taiyi"]["gates"]
+        assert "ruleset" not in taiyi_board
+        assert audit_taiyi["ruleset"]["classical_conformance"] == "implemented"
+        assert audit_taiyi["ruleset"]["classical_acceptance_passed"] is True
+        gates = taiyi_board["gates"]
         assert gates["status"] == "computed"
         assert gates["selected_profile"]
         assert gates["ruleset"]["classical_acceptance_passed"] is True
     elif view == "cycles":
-        det = body["taiyi"]["determinate_calculation"]
+        det = taiyi_board["determinate_calculation"]
         assert det["status"] == "computed"
-        cycles = body["taiyi"]["long_cycles"]
+        cycles = taiyi_board["long_cycles"]
         assert cycles["time_granularity"] == "year"
         if mode == "year":
             assert len(cycles["records"]) == 11
@@ -115,7 +135,8 @@ def test_published_first_views_preserve_evidence_and_adjudications(
         else:
             assert cycles["status"] == "not_computed_for_selected_mode"
     if key == "sanshiunited" and view is None:
-        assert body["liuren"]["ruleset"]
+        assert "ruleset" not in body["liuren"]
+        assert audit_body["liuren"]["ruleset"]
         assert body["liuren"]["three_transmissions"]
 
 
@@ -132,14 +153,16 @@ def test_published_first_views_preserve_evidence_and_adjudications(
                 "analysis_timezone": "Asia/Shanghai",
                 "use_true_solar_time": False,
             },
-            ["taiyi"],
+            ["ruleset", "core_board", "palace_marks"],
         ),
         (
             "sanshiunited",
             {
-                "date": "2026-02-04",
-                "time": "12:00:00",
-                "timezone": "Asia/Shanghai",
+                "analysis_year": 2026,
+                "analysis_month": 2,
+                "analysis_day": 4,
+                "analysis_hour": 12,
+                "analysis_timezone": "Asia/Shanghai",
                 "use_true_solar_time": False,
             },
             ["taiyi", "synthesis"],
@@ -175,7 +198,7 @@ def test_taiyi_evidence_across_real_transports(
         if hour_profile:
             payload["hour_profile"] = hour_profile
     else:
-        payload.update(taiyi_options={"calculation_mode": mode}, time="12:00:02")
+        payload.update(taiyi_options={"calculation_mode": mode}, analysis_second=2)
         if month_profile:
             payload["taiyi_options"]["month_profile"] = month_profile
         if hour_profile:
@@ -229,7 +252,7 @@ def test_taiyi_evidence_across_real_transports(
         for body in (response.json(), mcp, cli)
     ]
     assert bodies[0] == bodies[1] == bodies[2]
-    taiyi = bodies[0]["taiyi"]
+    taiyi = bodies[0] if key == "taiyi" else bodies[0]["taiyi"]
     assert taiyi["ruleset"]["classical_acceptance_passed"] is True
     assert taiyi["core_board"]["main_count"] > 0
 
@@ -272,7 +295,7 @@ def test_taiyi_day_minute_and_fate_modes() -> None:
         use_true_solar_time=False,
     )
     # Default jinjing_day_v1
-    day_jj = build_taiyi_board(seed, "男", calculation_mode="day")
+    day_jj = build_taiyi_board(seed, "male", calculation_mode="day")
     assert day_jj["calendar_rules"]["day_profile"] == "jinjing_day_v1"
     assert day_jj["gates"]["status"] == "computed"
     assert type(day_jj["condition_assessment"]["menju_jiangfa"]) is bool
@@ -280,21 +303,21 @@ def test_taiyi_day_minute_and_fate_modes() -> None:
 
     # Key day profile
     day_key = build_taiyi_board(
-        seed, "男", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
+        seed, "male", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
     )
     assert day_key["calendar_rules"]["day_profile"] == "key_day_winter_jiazi_v1"
     assert day_key["ten_jing"]["classical_acceptance_passed"] is True
     assert len(day_key["ten_jing"]["records"]) == 9
 
     # Minute (刻家太乙)
-    minute_b = build_taiyi_board(seed, "男", calculation_mode="minute")
+    minute_b = build_taiyi_board(seed, "male", calculation_mode="minute")
     assert minute_b["calendar_rules"]["calculation_mode"] == "minute"
     assert minute_b["counter_cycles"]["counter_unit"] == "刻"
     assert minute_b["gates"]["status"] == "computed"
     assert type(minute_b["condition_assessment"]["menju_jiangfa"]) is bool
 
     # Fate (太乙命法)
-    fate_b = build_taiyi_board(seed, "男", calculation_mode="fate")
+    fate_b = build_taiyi_board(seed, "male", calculation_mode="fate")
     assert fate_b["calendar_rules"]["calculation_mode"] == "fate"
     assert fate_b["interpretation_scope"]["gender_used"] is True
     assert len(fate_b["fate_palaces"]["twelve_palaces"]) == 12
@@ -323,7 +346,9 @@ def test_taiyi_historical_year_profiles_format_display_without_reign_label_keyer
         analysis_timezone="+08:00",
         use_true_solar_time=False,
     )
-    board = build_taiyi_board(seed, "男", calculation_mode="year", year_profile=profile)
+    board = build_taiyi_board(
+        seed, "male", calculation_mode="year", year_profile=profile
+    )
     calendar_rules = board["calendar_rules"]
     assert calendar_rules["year_profile"] == profile
     historical = calendar_rules["historical_calendar"]
@@ -362,7 +387,7 @@ def test_taiyi_english_long_cycle_keys_and_empty_gate_dicts() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    year_board = build_taiyi_board(seed, "男", calculation_mode="year")
+    year_board = build_taiyi_board(seed, "male", calculation_mode="year")
     assert set(year_board["long_cycle_summary"]["positions"]) == {
         "junji",
         "chenji",
@@ -380,12 +405,12 @@ def test_taiyi_english_long_cycle_keys_and_empty_gate_dicts() -> None:
         year_board["calendar_rules"]["civil_lunar_calendar"]["conversion_source"] == {}
     )
 
-    day_board = build_taiyi_board(seed, "男", calculation_mode="day")
+    day_board = build_taiyi_board(seed, "male", calculation_mode="day")
     assert day_board["gates"]["old_open_frames"] == {}
     assert day_board["gates"]["old_open_summary"] == {}
 
     key_day_board = build_taiyi_board(
-        seed, "男", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
+        seed, "male", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
     )
     assert key_day_board["gates"]["old_open_frames"] == {}
     assert key_day_board["gates"]["old_open_summary"] == {}
@@ -400,8 +425,13 @@ def test_taiyi_solar_anchors_view_fields_succeed_across_all_modes(mode: str) -> 
     base = dict(example_input(spec) or {})
     inc = run_tool(spec, {**base, "calculation_mode": mode}, include=["solar_anchors"])
     assert not inc.failed and inc.status_code == 200, inc.payload
-    assert inc.payload["taiyi"]["calendar_summary"]["calculation_mode"] == mode
+    assert "calendar_summary" not in inc.payload
+    inc_audit = run_tool(
+        spec, {**base, "calculation_mode": mode}, include=["solar_anchors", "audit"]
+    )
+    assert not inc_audit.failed and inc_audit.status_code == 200, inc_audit.payload
+    assert inc_audit.payload["calendar_summary"]["calculation_mode"] == mode
     if mode in {"month", "day", "hour", "minute"}:
         out = run_tool(spec, {**base, "calculation_mode": mode}, fields=solar_fields)
         assert not out.failed and out.status_code == 200, out.payload
-        assert "solar_anchors" in out.payload["taiyi"]
+        assert "solar_anchors" in out.payload

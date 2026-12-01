@@ -8,10 +8,10 @@ from itertools import cycle
 from typing import Any
 
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.western_points import planet_label
 from fatebridge.core.predictive._common import (
     TROPICAL_YEAR_DAYS,
     determine_sect,
-    planet_label,
     resolve_local_birthday_anniversary,
     sect_label,
 )
@@ -21,26 +21,26 @@ from fatebridge.utils.timezones import format_local_time_or_utc, validate_local_
 
 # 日盘与夜盘的行星时主顺序（planet, years）
 FIRDARIA_DAY_SEQUENCE = [
-    ("Sun", 10),
-    ("Venus", 8),
-    ("Mercury", 13),
-    ("Moon", 9),
-    ("Saturn", 11),
-    ("Jupiter", 12),
-    ("Mars", 7),
-    ("North Node", 3),
-    ("South Node", 2),
+    ("sun", 10),
+    ("venus", 8),
+    ("mercury", 13),
+    ("moon", 9),
+    ("saturn", 11),
+    ("jupiter", 12),
+    ("mars", 7),
+    ("north_node", 3),
+    ("south_node", 2),
 ]
 FIRDARIA_NIGHT_SEQUENCE = [
-    ("Moon", 9),
-    ("Saturn", 11),
-    ("Jupiter", 12),
-    ("Mars", 7),
-    ("Sun", 10),
-    ("Venus", 8),
-    ("Mercury", 13),
-    ("North Node", 3),
-    ("South Node", 2),
+    ("moon", 9),
+    ("saturn", 11),
+    ("jupiter", 12),
+    ("mars", 7),
+    ("sun", 10),
+    ("venus", 8),
+    ("mercury", 13),
+    ("north_node", 3),
+    ("south_node", 2),
 ]
 FIRDARIA_NIGHT_NODES_AFTER_MARS_SEQUENCE = [
     *FIRDARIA_NIGHT_SEQUENCE[:4],
@@ -119,7 +119,7 @@ def _build_calendar_payload(
     else:
         horizon = target.shifted(timedelta(days=90 * TROPICAL_YEAR_DAYS))
     microsecond = timedelta(microseconds=1)
-    planet_order = [planet for planet, _ in sequence if "Node" not in planet]
+    planet_order = [planet for planet, _ in sequence if "_node" not in planet]
     timeline: list[dict[str, Any]] = []
     current_major = None
     current_sub = None
@@ -163,7 +163,7 @@ def _build_calendar_payload(
             "nominal_end_age": end_age,
             "subperiods": [],
         }
-        if "Node" not in planet:
+        if "_node" not in planet:
             index = planet_order.index(planet)
             order = planet_order[index:] + planet_order[:index]
             ticks = end_utc.elapsed_since(start_utc) // microsecond
@@ -301,7 +301,7 @@ def _build_fixed_year_payload(
             ZonedCalendar(point, display_zone).require_datetime()
         )
 
-    sub_planet_order = [planet for planet, _ in sequence if "Node" not in planet]
+    sub_planet_order = [planet for planet, _ in sequence if "_node" not in planet]
     timeline: list[dict[str, Any]] = []
     cursor = birth_info.utc_calendar
     target = utc_calendar(analysis_datetime)
@@ -357,7 +357,7 @@ def _build_fixed_year_payload(
             "years": years,
             "subperiods": [],
         }
-        if "Node" not in planet:
+        if "_node" not in planet:
             index = sub_planet_order.index(planet)
             order = sub_planet_order[index:] + sub_planet_order[:index]
             sub_duration = duration / 7

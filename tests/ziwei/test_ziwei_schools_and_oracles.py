@@ -21,11 +21,11 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
         birth_hour=8,
         birth_minute=40,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
-    default_chart = calculate_ziwei_birth(person)["ziwei_birth"]
-    zz_chart = calculate_ziwei_birth(person, school="zhongzhou")["ziwei_birth"]
+    default_chart = calculate_ziwei_birth(person)
+    zz_chart = calculate_ziwei_birth(person, school="zhongzhou")
 
     # 命主 by year branch 巳 = 武曲, 身主 by year branch 巳 = 天机
     assert zz_chart["chart_masters"]["life"]["selection_basis"] == "natal_year_branch"
@@ -34,8 +34,14 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     assert zz_chart["chart_masters"]["body"]["star"] == "天机"
 
     # 阴男天伤/天使互换: 天伤在疾厄宫, 天使在仆役宫
-    by_name_def = {p["palace_name"]: set(p["stars"]) for p in default_chart["palaces"]}
-    by_name_zz = {p["palace_name"]: set(p["stars"]) for p in zz_chart["palaces"]}
+    by_name_def = {
+        p["palace_name"]: {s["name"] for s in p["stars_detail"]}
+        for p in default_chart["palaces"]
+    }
+    by_name_zz = {
+        p["palace_name"]: {s["name"] for s in p["stars_detail"]}
+        for p in zz_chart["palaces"]
+    }
     assert "天伤" in by_name_def["仆役宫"] and "天使" in by_name_def["疾厄宫"]
     assert "天伤" in by_name_zz["疾厄宫"] and "天使" in by_name_zz["仆役宫"]
 
@@ -53,12 +59,8 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     assert "岁破" in suiqian_names and "大耗" not in suiqian_names
 
     # 天地人三盘: earth 以身宫为命宫, human 以福德宫为命宫
-    earth = calculate_ziwei_birth(person, school="zhongzhou", astro_type="earth")[
-        "ziwei_birth"
-    ]
-    human = calculate_ziwei_birth(person, school="zhongzhou", astro_type="human")[
-        "ziwei_birth"
-    ]
+    earth = calculate_ziwei_birth(person, school="zhongzhou", astro_type="earth")
+    human = calculate_ziwei_birth(person, school="zhongzhou", astro_type="human")
     assert earth["ming_gong"]["branch"] == zz_chart["shen_gong"]["branch"]
     fude_branch = next(
         p["palace_branch"] for p in zz_chart["palaces"] if p["palace_name"] == "福德宫"
@@ -75,10 +77,10 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
         birth_hour=14,
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
-    fx = calculate_ziwei_birth(person, school="feixing")["ziwei_birth"]
+    fx = calculate_ziwei_birth(person, school="feixing")
     assert fx["laiyin_gong"]["ganzhi"][0] == "庚"
     assert fx["laiyin_gong"]["branch"] not in ("子", "丑")
     assert fx["sihua"] == {
@@ -90,7 +92,7 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
 
     liang = calculate_ziwei_birth(
         person, school="feixing", sihua_source="feixing_liang"
-    )["ziwei_birth"]
+    )
     assert liang["sihua"] == {
         "lu": "太阳",
         "quan": "武曲",
@@ -98,7 +100,7 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
         "ji": "天相",
     }
 
-    naj = calculate_ziwei_birth(person, sihua_source="naj_ming_v1")["ziwei_birth"]
+    naj = calculate_ziwei_birth(person, sihua_source="naj_ming_v1")
     assert naj["sihua"] == {
         "lu": "太阳",
         "quan": "武曲",
@@ -116,11 +118,11 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         birth_hour=10,
         birth_minute=0,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
-    normal = calculate_ziwei_birth(person, year_divide="normal")["ziwei_birth"]
-    exact = calculate_ziwei_birth(person, year_divide="exact")["ziwei_birth"]
+    normal = calculate_ziwei_birth(person, year_divide="normal")
+    exact = calculate_ziwei_birth(person, year_divide="exact")
     assert normal["year_stem"] == "辛"
     assert exact["year_stem"] == "壬"
 
@@ -132,7 +134,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         birth_hour=12,
         birth_minute=0,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
     h_normal = calculate_ziwei_horoscope(
@@ -142,7 +144,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_day=10,
         analysis_hour=12,
         age_divide="normal",
-    )["ziwei_horoscope"]
+    )
     h_bday = calculate_ziwei_horoscope(
         p2,
         analysis_year=2024,
@@ -150,7 +152,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_day=10,
         analysis_hour=12,
         age_divide="birthday",
-    )["ziwei_horoscope"]
+    )
     assert h_normal["nominal_age"] == 35
     assert h_bday["nominal_age"] == 34
 
@@ -162,7 +164,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_day=5,
         analysis_hour=12,
         horoscope_divide="exact",
-    )["ziwei_horoscope"]
+    )
     liuyue = h_exact["scopes"]["monthly"]
     assert liuyue["flowing_star_basis"]["stem"] == "丙"
     assert liuyue["flowing_star_basis"]["branch"] == "辰"
@@ -176,7 +178,7 @@ def test_warm_latency_and_payload_budgets() -> None:
         birth_hour=14,
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
     calculate_ziwei_birth(person)

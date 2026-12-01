@@ -201,7 +201,7 @@ def test_bazi_timing_summary_reflects_omitted_vs_included_sections() -> None:
     assert "干支交互" in full_out["summary"]
 
     assert summary_only["summary"] == "八字时运综合计算结果。"
-    assert set(summary_only) == {"run_metadata", "summary"}
+    assert set(summary_only) == {"summary"}
 
     assert "流年" in projected["summary"]
     assert "五行效应=" in projected["summary"]
@@ -319,7 +319,14 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
 
 def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> None:
     spec = SPECS["lunar_calendar_time"]
-    payload = {k: v for k, v in (example_input(spec) or {}).items() if k != "gender"}
+    payload = {
+        "analysis_year": 2026,
+        "analysis_month": 4,
+        "analysis_day": 1,
+        "analysis_hour": 9,
+        "analysis_timezone": "Asia/Shanghai",
+        "time_alg": 1,
+    }
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
     default_out = deliver_response(canonical, spec=spec)
 
@@ -346,21 +353,23 @@ def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
         fields = suggested_fields(spec, view=view_name) or []
         if fields and not any("*" in path for path in fields):
             projected = deliver_response(canonical, spec=spec, fields=fields)
-            assert projected.get("run_metadata")
+            spec.output_model.model_validate(projected)
+            assert any(k != "run_metadata" for k in projected)
 
 
-def test_solar_terms_for_year_filtered_supports_solar_term_precision_view() -> None:
+def test_solar_terms_for_year_filtered_supports_audit_view() -> None:
     spec = SPECS["solar_terms_for_year"]
     req = spec.request_model(
-        year=2026, timezone="Asia/Shanghai", jieqis=["立春", "冬至"]
+        analysis_year=2026, analysis_timezone="Asia/Shanghai", jieqis=["立春", "冬至"]
     )
     canonical = execute_with_receipt(spec, req)
 
-    included = deliver_response(
-        canonical, spec=spec, include=["solar_term_precision"], request=req
-    )
-    spec.output_model.model_validate(included)
-    assert "omitted_views" not in included["run_metadata"]
+    default_out = deliver_response(canonical, spec=spec, request=req)
+    assert default_out["run_metadata"]["omitted_views"] == ["audit"]
+    assert all("civil_point" not in term for term in default_out["jieqi_year"])
+
+    included = deliver_response(canonical, spec=spec, include=["audit"], request=req)
+    assert "audit" not in (included["run_metadata"].get("omitted_views") or [])
     assert "omitted_fields" not in included["run_metadata"]
     assert [term["name"] for term in included["jieqi_year"]] == ["立春", "冬至"]
     assert all("civil_point" in term for term in included["jieqi_year"])
@@ -429,7 +438,7 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
                 },
                 "context": {
                     "analysis_datetime": "2026-04-06T10:00:00+08:00",
-                    "place": "北京",
+                    "analysis_place": "北京",
                 },
                 "calls": [
                     {
@@ -447,7 +456,6 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
                     {
                         "id": "lunar_dst",
                         "tool": "lunar_calendar_time",
-                        "subject": "p1",
                     },
                 ],
             }
@@ -495,6 +503,10 @@ def test_english_enum_discriminators_in_timing_dayun_shensha_and_structure() -> 
     luck_out = deliver_response(
         execute_with_receipt(luck_spec, luck_req), spec=luck_spec, request=luck_req
     )
+    assert luck_out["dayun_timeline"]
+    for item in luck_out["dayun_timeline"]:
+        assert "start" in item and "end" in item
+        assert "start_at" not in item and "end_at" not in item
     directions = [
         event["source"]["direction"]
         for event in luck_out["birth_time_sensitivity"]["dayun_event_analysis"][

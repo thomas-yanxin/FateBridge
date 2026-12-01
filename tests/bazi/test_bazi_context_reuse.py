@@ -20,7 +20,7 @@ def _build_person():
         birth_hour=9,
         birth_minute=33,
         name="性能测试",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_timezone="Asia/Shanghai",
         birth_longitude=121.4667,
@@ -244,5 +244,7 @@ async def test_heavy_api_routes_honor_shared_concurrency_limit(
 
     assert tracked_semaphore.entries == 5
     assert tracked_semaphore.max_in_flight <= 2
-    assert all(result["analysis_type"] == "bazi_timing" for result in results)
+    assert all(
+        "four_pillars" in result and "analysis_type" not in result for result in results
+    )
     assert all("run_metadata" in result for result in results)

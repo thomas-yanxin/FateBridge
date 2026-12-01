@@ -17,15 +17,12 @@ from typing import Any
 
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.place_catalog import PLACE_SPECIFICITY as PLACE_SPECIFICITY
 from fatebridge.utils.place_catalog import (
     PlaceEntry,
     SqlitePlaceIndex,
     fold_place_text,
     get_place_index,
-)
-from fatebridge.utils.place_catalog import (
-    normalize_birth_place_text as normalize_birth_place_text,
+    normalize_birth_place_text,
 )
 
 DEFAULT_BIRTH_TIMEZONE = "Asia/Shanghai"

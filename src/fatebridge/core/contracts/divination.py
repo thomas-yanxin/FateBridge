@@ -58,7 +58,6 @@ class FanfuEvidence(PartialOutput):
     moving_line_relations: list[FanfuLine] | None = None
     explicit_body_example: FanfuBodyExample | None = None
     body_classification: str | None = None
-    efficacy: str | None = None
     textual_issues: list[dict[str, OpenJsonValue]] | None = None
     scope: str | None = None
 
@@ -280,7 +279,30 @@ class SixyaoFlags(PartialOutput):
     liuhe_changed: bool | None = None
 
 
-class Tongshefa(PartialOutput):
+class GuaLookupOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_type: str | None = None
+    lookup_mode: str | None = None
+    queries: list[str] | None = None
+    results: list[GuaLookupResult] | None = None
+    summary: str | None = None
+
+
+class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: AnalysisContext | None = None
+    analysis_type: str | None = None
+    calendar_context: CalendarContext | None = None
+    four_pillars: FourPillars | None = None
+    interpretation: Object | None = None
+    summary: str | None = None
+
+
+class CombineFourGuaOutput(ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: AnalysisContext | None = None
+    analysis_type: str | None = None
+    selected: dict[str, str] | None = None
     base_left: Hexagram | None = None
     base_right: Hexagram | None = None
     mutual_left: Hexagram | None = None
@@ -296,34 +318,7 @@ class Tongshefa(PartialOutput):
     right_elem: str | None = None
     lower_left_elem: str | None = None
     lower_right_elem: str | None = None
-
-
-class GuaLookupOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_type: str | None = None
-    lookup_mode: str | None = None
-    queries: list[str] | None = None
-    results: list[GuaLookupResult] | None = None
     summary: str | None = None
-
-
-class MeihuaTimeCastOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_pillars: FourPillars | None = None
-    interpretation: Object | None = None
-    meihua: Meihua | None = None
-    summary: str | None = None
-
-
-class CombineFourGuaOutput(ProjectedOutput):
-    run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
-    analysis_type: str | None = None
-    summary: str | None = None
-    tongshefa: Tongshefa | None = None
 
 
 class LiuyaoOutput(ProjectedOutput):

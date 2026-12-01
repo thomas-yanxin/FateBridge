@@ -29,7 +29,7 @@ METHOD_ID = "native_apparent_solar_disc_conventions_v2"
 SOLAR_RADIUS_AU = math.radians(959.63 / 3600)
 SOURCE_VERSION = ("2.10.03", "2.10.3.2")
 TARGETS = frozenset(
-    {"Mercury", "Venus", "Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
+    {"mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
 )
 
 

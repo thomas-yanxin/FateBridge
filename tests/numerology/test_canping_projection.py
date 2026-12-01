@@ -26,10 +26,13 @@ from fatebridge.core.numerology.timing import APPENDIX, CONTINUOUS
 from fatebridge.utils.civil_time import CivilPoint, utc_calendar
 
 INPUT = dict(
-    date="2200-05-15",
-    time="09:00",
-    timezone="UTC",
-    gender="男",
+    birth_year=2200,
+    birth_month=5,
+    birth_day=15,
+    birth_hour=9,
+    birth_minute=0,
+    birth_timezone="UTC",
+    gender="male",
     use_true_solar_time=False,
 )
 
@@ -61,13 +64,21 @@ def test_complete_120_years_and_query_use_same_selected_model(
 
 @pytest.mark.parametrize("mode", ["de440", "analytic"])
 @pytest.mark.parametrize(
-    "date,zone,origin", [("1800-01-01", "+14:00", 1799), ("2200-01-01", "-12:00", 2199)]
+    "year,zone,origin", [(1800, "+14:00", 1799), (2200, "-12:00", 2199)]
 )
 def test_january_endpoints_use_local_civil_origin_without_clipping(
-    monkeypatch: MonkeyPatch, mode: str, date: str, zone: str, origin: int
+    monkeypatch: MonkeyPatch, mode: str, year: int, zone: str, origin: int
 ) -> None:
     monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", mode)
-    result = build_canping_result(**{**INPUT, "date": date, "timezone": zone})
+    result = build_canping_result(
+        **{
+            **INPUT,
+            "birth_year": year,
+            "birth_month": 1,
+            "birth_day": 1,
+            "birth_timezone": zone,
+        }
+    )
     series = result["liunian_series"]
     assert series["birth_pillar_year"] == origin
     assert len(series["rows"]) == 120
@@ -189,19 +200,25 @@ def test_receipt_contract_rejects_changed_instant_and_clipped_count() -> None:
 
 def test_canping_latency_and_audit_payload_budget() -> None:
     build_canping_result(
-        date="1990-06-15",
-        time="09:33",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1990,
+        birth_month=6,
+        birth_day=15,
+        birth_hour=9,
+        birth_minute=33,
+        birth_timezone="+08:00",
+        gender="male",
         method="ming",
         use_true_solar_time=False,
     )
     t0 = time.perf_counter()
     res = build_canping_result(
-        date="1990-06-15",
-        time="09:33",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1990,
+        birth_month=6,
+        birth_day=15,
+        birth_hour=9,
+        birth_minute=33,
+        birth_timezone="+08:00",
+        gender="male",
         method="ming",
         use_true_solar_time=False,
     )

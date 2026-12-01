@@ -45,7 +45,7 @@ from fatebridge.core.metaphysics.ren_gods import (
     GuirenProfile,
     noble_start,
 )
-from fatebridge.utils.birth_input import normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,
@@ -268,7 +268,7 @@ def derive_selection(
 
 def _liureng_board_cache_key(
     seed: MetaphysicsSeed,
-    gender: str = "未知",
+    gender: str = "unknown",
     month_general_override: str | None = None,
     is_diurnal_override: bool | None = None,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
@@ -302,7 +302,7 @@ def _liureng_board_cache_key(
 )
 def build_liureng_board(
     seed: MetaphysicsSeed,
-    gender: str = "未知",
+    gender: str = "unknown",
     month_general_override: str | None = None,
     is_diurnal_override: bool | None = None,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
@@ -539,7 +539,7 @@ def build_liureng_board(
             "month_general_basis": general_info["basis"],
             "month_general_mode": month_general_mode,
             "lunar_display": lunar.get("display"),
-            "questioner_gender": normalize_gender_en(gender),
+            "questioner_gender": canonical_gender(gender),
             "is_diurnal": is_day,
             "diurnal_mode": diurnal_mode,
             "diurnal_evidence": diurnal,

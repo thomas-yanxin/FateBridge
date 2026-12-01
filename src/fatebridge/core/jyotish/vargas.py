@@ -9,15 +9,15 @@ from typing import Any
 from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH, SIGNS
 
 GRAHAS = [
-    "Sun",
-    "Moon",
-    "Mars",
-    "Mercury",
-    "Jupiter",
-    "Venus",
-    "Saturn",
-    "Rahu",
-    "Ketu",
+    "sun",
+    "moon",
+    "mars",
+    "mercury",
+    "jupiter",
+    "venus",
+    "saturn",
+    "rahu",
+    "ketu",
 ]
 LABELS = dict(
     zip(
@@ -25,67 +25,67 @@ LABELS = dict(
     )
 )
 RASI_LORDS = [
-    "Mars",
-    "Venus",
-    "Mercury",
-    "Moon",
-    "Sun",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Saturn",
-    "Jupiter",
+    "mars",
+    "venus",
+    "mercury",
+    "moon",
+    "sun",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "saturn",
+    "jupiter",
 ]
 EXALTATION = {
-    "Sun": 0,
-    "Moon": 1,
-    "Mars": 9,
-    "Mercury": 5,
-    "Jupiter": 3,
-    "Venus": 11,
-    "Saturn": 6,
+    "sun": 0,
+    "moon": 1,
+    "mars": 9,
+    "mercury": 5,
+    "jupiter": 3,
+    "venus": 11,
+    "saturn": 6,
 }
 EXALTATION_PEAKS = {
-    "Sun": 10.0,
-    "Moon": 33.0,
-    "Mars": 298.0,
-    "Mercury": 165.0,
-    "Jupiter": 95.0,
-    "Venus": 357.0,
-    "Saturn": 200.0,
+    "sun": 10.0,
+    "moon": 33.0,
+    "mars": 298.0,
+    "mercury": 165.0,
+    "jupiter": 95.0,
+    "venus": 357.0,
+    "saturn": 200.0,
 }
 MOOLATRIKONA = {
-    "Sun": (4, 0, 20),
-    "Moon": (1, 3, 30),
-    "Mars": (0, 0, 12),
-    "Mercury": (5, 15, 20),
-    "Jupiter": (8, 0, 10),
-    "Venus": (6, 0, 15),
-    "Saturn": (10, 0, 20),
+    "sun": (4, 0, 20),
+    "moon": (1, 3, 30),
+    "mars": (0, 0, 12),
+    "mercury": (5, 15, 20),
+    "jupiter": (8, 0, 10),
+    "venus": (6, 0, 15),
+    "saturn": (10, 0, 20),
 }
 COMBUSTION_ORBS = {
-    "Moon": (12, 12),
-    "Mars": (17, 8),
-    "Mercury": (14, 12),
-    "Jupiter": (11, 11),
-    "Venus": (10, 8),
-    "Saturn": (16, 16),
+    "moon": (12, 12),
+    "mars": (17, 8),
+    "mercury": (14, 12),
+    "jupiter": (11, 11),
+    "venus": (10, 8),
+    "saturn": (16, 16),
 }
-ASPECT_OFFSETS = {"Mars": [4, 7, 8], "Jupiter": [5, 7, 9], "Saturn": [3, 7, 10]}
+ASPECT_OFFSETS = {"mars": [4, 7, 8], "jupiter": [5, 7, 9], "saturn": [3, 7, 10]}
 SUPPORTED_DIVISIONS = (2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60)
 SHODASHAVARGA_DIVISIONS = (1, *SUPPORTED_DIVISIONS)
 SAPTA_DIVISIONS = (1, 2, 3, 7, 9, 12, 30)
 
 NATURAL_RELATIONS = {
-    "Sun": ({"Moon", "Mars", "Jupiter"}, {"Venus", "Saturn"}),
-    "Moon": ({"Sun", "Mercury"}, set()),
-    "Mars": ({"Sun", "Moon", "Jupiter"}, {"Mercury"}),
-    "Mercury": ({"Sun", "Venus"}, {"Moon"}),
-    "Jupiter": ({"Sun", "Moon", "Mars"}, {"Mercury", "Venus"}),
-    "Venus": ({"Mercury", "Saturn"}, {"Sun", "Moon"}),
-    "Saturn": ({"Mercury", "Venus"}, {"Sun", "Moon", "Mars"}),
+    "sun": ({"moon", "mars", "jupiter"}, {"venus", "saturn"}),
+    "moon": ({"sun", "mercury"}, set()),
+    "mars": ({"sun", "moon", "jupiter"}, {"mercury"}),
+    "mercury": ({"sun", "venus"}, {"moon"}),
+    "jupiter": ({"sun", "moon", "mars"}, {"mercury", "venus"}),
+    "venus": ({"mercury", "saturn"}, {"sun", "moon"}),
+    "saturn": ({"mercury", "venus"}, {"sun", "moon", "mars"}),
 }
 COMPOUND_LABELS = {
     -2: "great_enemy",
@@ -235,7 +235,7 @@ def dignity(planet: str, sign: int) -> dict[str, Any]:
 
 def partition_longitudes(raw: dict[str, Any]) -> dict[str, float | Fraction]:
     longitudes: dict[str, float | Fraction] = raw["longitudes"]
-    return {**longitudes, "Ketu": (Fraction(longitudes["Rahu"]) + 180) % 360}
+    return {**longitudes, "ketu": (Fraction(longitudes["rahu"]) + 180) % 360}
 
 
 def _d1_physical_state(
@@ -259,7 +259,7 @@ def _d1_physical_state(
         else dignity(planet, sign)["state"]
     )
     state: dict[str, Any] = {
-        "retrograde": speed < 0 and planet not in {"Sun", "Moon"},
+        "retrograde": speed < 0 and planet not in {"sun", "moon"},
         "speed_deg_per_day": round(speed, 6),
         "baladi_avastha": baladi,
         "degree_zone": zone,
@@ -270,7 +270,7 @@ def _d1_physical_state(
         state["combustion"] = {
             "combust": sep < orb,
             "sun_separation_deg": round(sep, 4),
-            "orb_deg": orb,
+            "orb": orb,
         }
     return state
 
@@ -308,17 +308,24 @@ def divisional_chart(
 
     if division == 1:
         signs = {p["id"]: int(p["longitude"] // 30) for p in planets}
-        sun_lon = float(longitudes["Sun"])
+        sun_lon = float(longitudes["sun"])
         speeds = raw.get("speeds", {})
         for planet in planets:
             pid = planet["id"]
             if pid in EXALTATION:
-                planet["physical_state"] = _d1_physical_state(
+                phys = _d1_physical_state(
                     pid, float(longitudes[pid]), sun_lon, float(speeds.get(pid, 1.0))
                 )
+                planet["retrograde"] = phys["retrograde"]
+                planet["longitude_speed"] = phys["speed_deg_per_day"]
+                planet["physical_state"] = phys
                 planet["dispositor_relationship"] = relationship(
                     pid, RASI_LORDS[signs[pid]], signs
                 )
+            elif pid in speeds:
+                speed = float(speeds[pid])
+                planet["retrograde"] = speed < 0
+                planet["longitude_speed"] = round(speed, 6)
 
     houses = []
     for house in range(1, 13):
@@ -337,7 +344,7 @@ def divisional_chart(
 
     aspects = []
     for planet in planets:
-        if planet["id"] in {"Rahu", "Ketu"}:
+        if planet["id"] in {"rahu", "ketu"}:
             continue
         for distance in ASPECT_OFFSETS.get(planet["id"], [7]):
             target = (planet["house"] + distance - 2) % 12 + 1
@@ -357,7 +364,7 @@ def divisional_chart(
         "division": division,
         "method": VARGA_METHODS[division],
         "ascendant": {
-            "id": "Ascendant",
+            "id": "ascendant",
             "label_zh": "上升",
             "longitude": asc,
             "sign": SIGNS[asc_sign],

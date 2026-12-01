@@ -194,7 +194,6 @@ def boundary_context(
         "horizon_years": horizon,
         "observed_models": models,
         "public_model_years_extended": False,
-        "not_a_lifespan_estimate": True,
     }
     if boundaries:
         ctx["boundary_count"] = len(boundaries)

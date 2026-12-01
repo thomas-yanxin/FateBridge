@@ -9,7 +9,7 @@
     "url": "https://upload.wikimedia.org/wikipedia/commons/a/af/NLC416-12jh005426-44577_%E6%A2%85%E8%8A%B1%E6%98%93%E6%95%B8.pdf",
     "reader": "assistant selected-span visual reading",
     "independent_human_expert_review": false,
-    "attribution_scope": "Hosting catalogue metadata; no independent authorship certification"
+    "attribution_scope": "Hosting catalogue metadata"
   },
   "comparison_sources": {
     "volume1": {
@@ -410,10 +410,8 @@
     "direction_role": "changed_use_trigram_under_selected_operational_reading",
     "direction_role_uniquely_adjudicated": false,
     "direction_witness_policy": "Use the requested 方道 table as selected witness, preserve the same edition 地理 and fixed transcription separately; no single geographic direction adjudicated",
-    "no_attacker_scope": "Known four internal auxiliary roles only; any attacker refutes absence, absence internally does not authenticate full inner/outer absence",
-    "source_hazards_are_historical_words_not_real_personnel_or_hazard_verdicts": true,
+    "no_attacker_scope": "Evaluated across the four internal auxiliary roles (use, body_mutual, use_mutual, changed_use).",
     "calendar_anchor": null,
-    "numeric_event_time": null,
-    "outcome_or_probability": null
+    "numeric_event_time": null
   }
 }

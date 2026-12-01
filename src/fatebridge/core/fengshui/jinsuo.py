@@ -58,15 +58,13 @@ def jinsuo(req: JinsuoRequest) -> dict[str, Any]:
                 f"features.{feature.object_id}.single_confirmed_classification"
             )
         assert feature.direction is not None
-        direction_key = feature.direction.lower()
         if feature.mountain is not None:
             preference = mountains_24[feature.mountain]["preferred_classification"]
         else:
-            preference = preferences[direction_key]["preferred_classification"]
+            preference = preferences[feature.direction]["preferred_classification"]
         findings.append(
             {
                 **feature.model_dump(),
-                "direction": direction_key,
                 "method": "jinsuo",
                 "preferred_classification": preference,
                 "finding": (

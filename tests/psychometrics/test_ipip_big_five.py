@@ -404,7 +404,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
             assert "provenance" not in mcp_list_default.structured_content
             assert mcp_list_default.structured_content["run_metadata"][
                 "omitted_views"
-            ] == ["provenance"]
+            ] == ["audit"]
             assert len(mcp_list_default.structured_content["items"]) == 50
             mcp_score_default = await mcp_client.call_tool(
                 "run_calculation",
@@ -413,9 +413,10 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
             assert not mcp_score_default.is_error
             assert "result_delivery" not in mcp_score_default.structured_content
             assert "provenance" not in mcp_score_default.structured_content
+            assert "item_breakdown" not in mcp_score_default.structured_content
             assert mcp_score_default.structured_content["run_metadata"][
                 "omitted_views"
-            ] == ["provenance"]
+            ] == ["item_breakdown", "audit"]
             mcp_score = await call_calculation(
                 mcp_client, "ipip_big_five", {**score_payload, "include": ["*"]}
             )
@@ -452,7 +453,7 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
     assert cli_run(["ipip_big_five", "--ratings", *(["3"] * 50)]) == 0
     cli_ratings_body = json.loads(capsys.readouterr().out)
     assert "provenance" not in cli_ratings_body
-    assert cli_ratings_body["run_metadata"]["omitted_views"] == ["provenance"]
+    assert cli_ratings_body["run_metadata"]["omitted_views"] == ["audit"]
     assert "scale_raw_sum" not in cli_ratings_body
     assert cli_ratings_body["domains"]["extraversion"]["mean"] == 3.0
 

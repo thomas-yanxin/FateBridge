@@ -6,9 +6,9 @@ from typing import ClassVar, Literal
 
 from pydantic import Field
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
+from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.core.requests.birth import FateBridgeRequest
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.core.ziwei.tables import (
     BRIGHTNESS_SOURCE_DESCRIPTION,
     DEFAULT_ZIWEI_AGE_DIVIDE,
@@ -53,7 +53,7 @@ class ZiweiSharedOptions(FateBridgeRequest):
         default=DEFAULT_ZIWEI_PROFILE,
         description="紫微规则配置：iztro_2_5_8（软件基线）或 quanshu_v2_excerpt（全书摘录）。",
     )
-    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
+    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
         default=None,
         description="闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
     )

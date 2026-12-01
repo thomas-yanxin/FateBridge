@@ -13,8 +13,12 @@ from fatebridge.core.almanac import (
     get_bazi_month_boundaries,
     localize_datetime,
 )
-from fatebridge.core.bazi.calendar import ChangshengSchool, DutyProfile, ZiHourPolicy
-from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.policies import (
+    ChangshengSchool,
+    DutyProfile,
+    YearBoundaryPolicy,
+    ZiHourPolicy,
+)
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.time_window import overlaps_window
 from fatebridge.services.birth_context import (

@@ -19,7 +19,7 @@ J2000_UNRESOLVED_ASC_SITE = {
 def _birth_payload(
     *,
     name: str = "张三",
-    gender: str = "男",
+    gender: str = "male",
     birth_place: str = "上海",
     birth_longitude: float = 121.4737,
 ) -> dict:
@@ -81,7 +81,7 @@ def western_pd_payload() -> dict:
     return {
         **western_base_payload(),
         "pd_method": "astroapp_alchabitius",
-        "pd_time_key": "Naibod",
+        "pd_time_key": "naibod",
         "pd_aspects": [0, 90, 180],
     }
 
@@ -95,38 +95,38 @@ def western_payload() -> dict:
 
 def _mundane_payload() -> dict:
     return {
-        "year": 2026,
+        "analysis_year": 2026,
         "ingress_term": "vernal_equinox",
-        "longitude": 116.4074,
-        "latitude": 39.9042,
-        "timezone_name": "Asia/Shanghai",
+        "analysis_longitude": 116.4074,
+        "analysis_latitude": 39.9042,
+        "analysis_timezone": "Asia/Shanghai",
     }
 
 
 def _horary_payload() -> dict:
     return {
-        "question_year": 2024,
-        "question_month": 6,
-        "question_day": 1,
-        "question_hour": 14,
-        "question_minute": 30,
-        "timezone_name": "Asia/Shanghai",
-        "longitude": 116.4074,
-        "latitude": 39.9042,
+        "analysis_year": 2024,
+        "analysis_month": 6,
+        "analysis_day": 1,
+        "analysis_hour": 14,
+        "analysis_minute": 30,
+        "analysis_timezone": "Asia/Shanghai",
+        "analysis_longitude": 116.4074,
+        "analysis_latitude": 39.9042,
         "category": "marriage",
     }
 
 
 def _election_payload() -> dict:
     return {
-        "candidate_year": 2025,
-        "candidate_month": 3,
-        "candidate_day": 15,
-        "candidate_hour": 10,
-        "candidate_minute": 0,
-        "timezone_name": "Asia/Shanghai",
-        "longitude": 116.4074,
-        "latitude": 39.9042,
+        "analysis_year": 2025,
+        "analysis_month": 3,
+        "analysis_day": 15,
+        "analysis_hour": 10,
+        "analysis_minute": 0,
+        "analysis_timezone": "Asia/Shanghai",
+        "analysis_longitude": 116.4074,
+        "analysis_latitude": 39.9042,
         "topic_id": "marriage",
     }
 
@@ -152,7 +152,7 @@ def _compatibility_payload() -> dict:
         "person1_birth_day": 15,
         "person1_birth_hour": 10,
         "person1_birth_minute": 30,
-        "person1_gender": "男",
+        "person1_gender": "male",
         "person1_birth_place": "上海",
         "person1_birth_timezone": "Asia/Shanghai",
         "person1_birth_longitude": 121.4737,
@@ -162,7 +162,7 @@ def _compatibility_payload() -> dict:
         "person2_birth_day": 2,
         "person2_birth_hour": 8,
         "person2_birth_minute": 18,
-        "person2_gender": "女",
+        "person2_gender": "female",
         "person2_birth_place": "北京",
         "person2_birth_timezone": "Asia/Shanghai",
         "person2_birth_longitude": 116.4074,
@@ -193,18 +193,34 @@ def relationship_payload() -> dict:
         "outer_name": "乙",
         "outer_birth_place": "北京",
         "relative_mode": "composite",
-        "house_system": 0,
-        "zodiac_type": "Tropic",
+        "house_system": "placidus",
+        "zodiac_type": "tropical",
     }
 
 
 def _local_base() -> dict:
     return {
-        "date": "2028-04-06",
-        "time": "09:33:00",
-        "timezone": "+08:00",
-        "latitude": "31n13",
-        "longitude": "121e28",
+        "analysis_year": 2028,
+        "analysis_month": 4,
+        "analysis_day": 6,
+        "analysis_hour": 9,
+        "analysis_minute": 33,
+        "analysis_timezone": "+08:00",
+        "analysis_latitude": 31 + 13 / 60,
+        "analysis_longitude": 121 + 28 / 60,
+    }
+
+
+def _birth_divination_base() -> dict:
+    return {
+        "birth_year": 2028,
+        "birth_month": 4,
+        "birth_day": 6,
+        "birth_hour": 9,
+        "birth_minute": 33,
+        "birth_timezone": "+08:00",
+        "birth_latitude": 31 + 13 / 60,
+        "birth_longitude": 121 + 28 / 60,
     }
 
 
@@ -247,17 +263,20 @@ REST_POST_CASES = {
         "lookup_mode": "hexagram",
     },
     "/api/calendar/solar-terms": lambda: {
-        "year": 2028,
-        "timezone": "Asia/Shanghai",
-        "latitude": "31n13",
-        "longitude": "121e28",
+        "analysis_year": 2028,
+        "analysis_timezone": "Asia/Shanghai",
+        "analysis_latitude": 31 + 13 / 60,
+        "analysis_longitude": 121 + 28 / 60,
         "jieqis": ["春分", "冬至"],
     },
     "/api/calendar/lunar-time": lambda: {
-        "date": "2028-04-01",
-        "time": "09:00:00",
-        "timezone": "Asia/Shanghai",
-        "longitude": "121e28",
+        "analysis_year": 2028,
+        "analysis_month": 4,
+        "analysis_day": 1,
+        "analysis_hour": 9,
+        "analysis_minute": 0,
+        "analysis_timezone": "Asia/Shanghai",
+        "analysis_longitude": 121 + 28 / 60,
     },
     "/api/knowledge/catalog": lambda: {
         "domain": "astro",
@@ -266,8 +285,8 @@ REST_POST_CASES = {
         "domain": "astro",
         "category": "aspect",
         "aspect_degree": 90,
-        "object_a": "Sun",
-        "object_b": "Jupiter",
+        "object_a": "sun",
+        "object_b": "jupiter",
     },
     "/api/places/lookup": lambda: {
         "query": "北京",
@@ -299,21 +318,24 @@ REST_POST_CASES = {
     },
     "/api/divination/liuyao": lambda: {
         **_local_base(),
-        "latitude": 31.2,
-        "longitude": 121.4,
+        "analysis_latitude": 31.2,
+        "analysis_longitude": 121.4,
     },
     "/api/divination/canping": lambda: {
-        **_local_base(),
-        "gender": "男",
+        **_birth_divination_base(),
+        "gender": "male",
         "method": "ming",
     },
     "/api/divination/heluo": lambda: {
         # mid-立夏 quarter, far from any 节气 boundary or 四立 土用 window → the
         # 节气-coupled 命运篇 stays cross-platform deterministic for the golden.
-        **_local_base(),
-        "date": "2000-05-15",
-        "time": "09:33:00",
-        "gender": "男",
+        **_birth_divination_base(),
+        "birth_year": 2000,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 9,
+        "birth_minute": 33,
+        "gender": "male",
     },
     "/api/divination/suzhan": lambda: {
         **_local_base(),
@@ -323,16 +345,22 @@ REST_POST_CASES = {
         "doubing_su28": False,
     },
     "/api/compatibility/sukuyo": lambda: {
-        "person1_date": "1990-06-15",
-        "person1_time": "08:30:00",
-        "person2_date": "1992-03-20",
-        "person2_time": "14:00:00",
+        "person1_birth_year": 1990,
+        "person1_birth_month": 6,
+        "person1_birth_day": 15,
+        "person1_birth_hour": 8,
+        "person1_birth_minute": 30,
+        "person2_birth_year": 1992,
+        "person2_birth_month": 3,
+        "person2_birth_day": 20,
+        "person2_birth_hour": 14,
+        "person2_birth_minute": 0,
     },
     "/api/divination/astrology-dice/interpret": lambda: {
         **_local_base(),
-        "sign": "Aries",
+        "sign": "aries",
         "house": 6,
-        "planet": "Sun",
+        "planet": "sun",
         "question": "合作",
     },
     "/api/divination/sanshi": lambda: {
@@ -343,14 +371,14 @@ REST_POST_CASES = {
         "liuren_is_diurnal": False,
     },
     "/api/ziwei/birth-chart": lambda: {
-        **_birth_payload(name="张三", gender="男"),
+        **_birth_payload(name="张三", gender="male"),
         "birth_year": 1994,
         "birth_month": 8,
         "birth_day": 23,
         "birth_hour": 14,
     },
     "/api/ziwei/timing": lambda: {
-        **_birth_payload(name="张三", gender="男"),
+        **_birth_payload(name="张三", gender="male"),
         "birth_year": 1994,
         "birth_month": 8,
         "birth_day": 23,
@@ -365,10 +393,10 @@ REST_POST_CASES = {
     },
     "/api/liuren/chart": lambda: {
         **_metaphysics_payload(),
-        "gender": "男",
+        "gender": "male",
     },
     "/api/liuren/timing/yearly": lambda: {
-        **_birth_payload(name="张三", gender="男"),
+        **_birth_payload(name="张三", gender="male"),
         "birth_year": 1994,
         "birth_month": 8,
         "birth_day": 23,
@@ -387,7 +415,7 @@ REST_POST_CASES = {
     },
     "/api/taiyi": lambda: {
         **_metaphysics_payload(),
-        "gender": "男",
+        "gender": "male",
     },
     "/api/jinkou": lambda: {
         **_metaphysics_payload(),
@@ -556,8 +584,8 @@ MCP_CASES = {
             "domain": "astro",
             "category": "aspect",
             "aspect_degree": 90,
-            "object_a": "Sun",
-            "object_b": "Jupiter",
+            "object_a": "sun",
+            "object_b": "jupiter",
         },
     ),
     "place_lookup": (
@@ -567,20 +595,23 @@ MCP_CASES = {
     "solar_terms_for_year": (
         "solar_terms_for_year",
         lambda: {
-            "year": 2028,
-            "timezone": "Asia/Shanghai",
-            "latitude": "31n13",
-            "longitude": "121e28",
+            "analysis_year": 2028,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_latitude": 31 + 13 / 60,
+            "analysis_longitude": 121 + 28 / 60,
             "jieqis": ["春分", "冬至"],
         },
     ),
     "lunar_calendar_time": (
         "lunar_calendar_time",
         lambda: {
-            "date": "2028-04-01",
-            "time": "09:00:00",
-            "timezone": "Asia/Shanghai",
-            "longitude": "121e28",
+            "analysis_year": 2028,
+            "analysis_month": 4,
+            "analysis_day": 1,
+            "analysis_hour": 9,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_longitude": 121 + 28 / 60,
         },
     ),
     "gua_lookup": (
@@ -624,27 +655,30 @@ MCP_CASES = {
     ),
     "liuyao": (
         "liuyao",
-        lambda: {**_local_base(), "latitude": 31.2, "longitude": 121.4},
+        lambda: {**_local_base(), "analysis_latitude": 31.2, "analysis_longitude": 121.4},
     ),
     "canping": (
         "canping",
-        lambda: {**_local_base(), "gender": "男", "method": "ming"},
+        lambda: {**_birth_divination_base(), "gender": "male", "method": "ming"},
     ),
     "heluo": (
         "heluo",
         lambda: {
-            **_local_base(),
-            "date": "2000-05-15",
-            "time": "09:33:00",
-            "gender": "男",
+            **_birth_divination_base(),
+            "birth_year": 2000,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 9,
+            "birth_minute": 33,
+            "gender": "male",
         },
     ),
     "suzhan": (
         "suzhan",
         lambda: {
             **_local_base(),
-            "latitude": 31.2,
-            "longitude": 121.4,
+            "analysis_latitude": 31.2,
+            "analysis_longitude": 121.4,
             "szchart": 1,
             "szshape": 1,
             "house_start_mode": 2,
@@ -654,21 +688,25 @@ MCP_CASES = {
     "sukuyo_compatibility": (
         "sukuyo_compatibility",
         lambda: {
-            "person1_date": "1990-06-15",
-            "person1_time": "08:30:00",
-            "person2_date": "1992-03-20",
-            "person2_time": "14:00:00",
+            "person1_birth_year": 1990,
+            "person1_birth_month": 6,
+            "person1_birth_day": 15,
+            "person1_birth_hour": 8,
+            "person1_birth_minute": 30,
+            "person2_birth_year": 1992,
+            "person2_birth_month": 3,
+            "person2_birth_day": 20,
+            "person2_birth_hour": 14,
+            "person2_birth_minute": 0,
         },
     ),
     "interpret_astrology_dice": (
         "interpret_astrology_dice",
         lambda: {
             **_local_base(),
-            "latitude": 31 + 13 / 60,
-            "longitude": 121 + 28 / 60,
-            "sign": "Aries",
+            "sign": "aries",
             "house": 6,
-            "planet": "Sun",
+            "planet": "sun",
             "question": "合作",
         },
     ),
@@ -676,8 +714,8 @@ MCP_CASES = {
         "sanshi_combined_chart",
         lambda: {
             **_local_base(),
-            "latitude": 31.2,
-            "longitude": 121.4,
+            "analysis_latitude": 31.2,
+            "analysis_longitude": 121.4,
             "qimen_options": {"layout": "direct"},
             "taiyi_options": {},
             "liuren_yue": "申",
@@ -687,7 +725,7 @@ MCP_CASES = {
     "ziwei_birth_chart": (
         "ziwei_birth_chart",
         lambda: {
-            **_birth_payload(name="张三", gender="男"),
+            **_birth_payload(name="张三", gender="male"),
             "birth_year": 1994,
             "birth_month": 8,
             "birth_day": 23,
@@ -697,7 +735,7 @@ MCP_CASES = {
     "ziwei_timing": (
         "ziwei_timing",
         lambda: {
-            **_birth_payload(name="张三", gender="男"),
+            **_birth_payload(name="张三", gender="male"),
             "birth_year": 1994,
             "birth_month": 8,
             "birth_day": 23,
@@ -716,13 +754,13 @@ MCP_CASES = {
         "liuren_chart",
         lambda: {
             **_metaphysics_payload(),
-            "gender": "男",
+            "gender": "male",
         },
     ),
     "liuren_yearly_timing": (
         "liuren_yearly_timing",
         lambda: {
-            **_birth_payload(name="张三", gender="男"),
+            **_birth_payload(name="张三", gender="male"),
             "birth_year": 1994,
             "birth_month": 8,
             "birth_day": 23,
@@ -744,7 +782,7 @@ MCP_CASES = {
         "taiyi",
         lambda: {
             **_metaphysics_payload(),
-            "gender": "男",
+            "gender": "male",
         },
     ),
     "jinkou": (

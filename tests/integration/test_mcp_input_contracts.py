@@ -157,7 +157,7 @@ def test_placement_schema_and_runtime_preserve_cross_field_contract(
     omitted = object()
     roles = [omitted, None, "door_facing", "headboard", "desk_facing", "fire_mouth"]
     for location, facing, role in product(
-        [omitted, None, "NE"], [omitted, None, "W"], roles
+        [omitted, None, "ne"], [omitted, None, "w"], roles
     ):
         inputs = {"purpose": purpose}
         for field, value in [
@@ -200,7 +200,7 @@ def test_published_mcp_schema_auto_populates_and_rejects_mismatched_role() -> No
                 # Omitting facing_role and object_id is valid and auto-populated.
                 auto_placement = {
                     "purpose": purpose,
-                    "facing_direction": "E",
+                    "facing_direction": "e",
                 }
                 auto_inputs = {
                     "methods": ["bazhai"],
@@ -247,7 +247,7 @@ def test_form_only_calls_need_no_compass_placeholder_and_invalid_layout_stays_re
                     {
                         "object_id": "desk",
                         "purpose": "desk",
-                        "location_direction": "N",
+                        "location_direction": "n",
                     }
                 ],
             }

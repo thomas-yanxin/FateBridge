@@ -32,30 +32,31 @@ from fatebridge.core.astro.geometry import (
     longitude_float,
 )
 from fatebridge.core.fixed_stars import build_layer
+from fatebridge.utils.astro_vocab import canonical_body_id
 
 # Chaldean decan faces — each sign's three 10° faces, Chaldean order from Mars at
 # 0° Aries. Ported verbatim from horosa data/dignities.js FACES (lowercased there).
 CHALDEAN_FACES: dict[str, list[str]] = {
-    "Aries": ["Mars", "Sun", "Venus"],
-    "Taurus": ["Mercury", "Moon", "Saturn"],
-    "Gemini": ["Jupiter", "Mars", "Sun"],
-    "Cancer": ["Venus", "Mercury", "Moon"],
-    "Leo": ["Saturn", "Jupiter", "Mars"],
-    "Virgo": ["Sun", "Venus", "Mercury"],
-    "Libra": ["Moon", "Saturn", "Jupiter"],
-    "Scorpio": ["Mars", "Sun", "Venus"],
-    "Sagittarius": ["Mercury", "Moon", "Saturn"],
-    "Capricorn": ["Jupiter", "Mars", "Sun"],
-    "Aquarius": ["Venus", "Mercury", "Moon"],
-    "Pisces": ["Saturn", "Jupiter", "Mars"],
+    "aries": ["mars", "sun", "venus"],
+    "taurus": ["mercury", "moon", "saturn"],
+    "gemini": ["jupiter", "mars", "sun"],
+    "cancer": ["venus", "mercury", "moon"],
+    "leo": ["saturn", "jupiter", "mars"],
+    "virgo": ["sun", "venus", "mercury"],
+    "libra": ["moon", "saturn", "jupiter"],
+    "scorpio": ["mars", "sun", "venus"],
+    "sagittarius": ["mercury", "moon", "saturn"],
+    "capricorn": ["jupiter", "mars", "sun"],
+    "aquarius": ["venus", "mercury", "moon"],
+    "pisces": ["saturn", "jupiter", "mars"],
 }
 
 # Dorothean triplicity rulers by element → day / night / participating ruler.
 DOROTHEAN_TRIPLICITY: dict[str, dict[str, str]] = {
-    "Fire": {"day": "Sun", "night": "Jupiter", "participating": "Saturn"},
-    "Earth": {"day": "Venus", "night": "Moon", "participating": "Mars"},
-    "Air": {"day": "Saturn", "night": "Mercury", "participating": "Jupiter"},
-    "Water": {"day": "Venus", "night": "Mars", "participating": "Moon"},
+    "fire": {"day": "sun", "night": "jupiter", "participating": "saturn"},
+    "earth": {"day": "venus", "night": "moon", "participating": "mars"},
+    "air": {"day": "saturn", "night": "mercury", "participating": "jupiter"},
+    "water": {"day": "venus", "night": "mars", "participating": "moon"},
 }
 
 # Lilly's essential-dignity scores (domicile +5 … face +1; detriment −5 / fall −4).
@@ -83,22 +84,22 @@ DIGNITY_LABELS_ZH: dict[str, str] = {
 # Planetary joys by house (Hellenistic): Mercury 1, Moon 3, Venus 5, Mars 6,
 # Sun 9, Jupiter 11, Saturn 12.
 PLANETARY_JOYS: dict[str, int] = {
-    "Mercury": 1,
-    "Moon": 3,
-    "Venus": 5,
-    "Mars": 6,
-    "Sun": 9,
-    "Jupiter": 11,
-    "Saturn": 12,
+    "mercury": 1,
+    "moon": 3,
+    "venus": 5,
+    "mars": 6,
+    "sun": 9,
+    "jupiter": 11,
+    "saturn": 12,
 }
 
 # Natural sect of the seven traditional planets (Mercury is sect-neutral —
 # resolved by orientality at call sites).
-DIURNAL_PLANETS = frozenset({"Sun", "Jupiter", "Saturn"})
-NOCTURNAL_PLANETS = frozenset({"Moon", "Venus", "Mars"})
+DIURNAL_PLANETS = frozenset({"sun", "jupiter", "saturn"})
+NOCTURNAL_PLANETS = frozenset({"moon", "venus", "mars"})
 
 TRADITIONAL_PLANETS = frozenset(
-    {"Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"}
+    {"sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"}
 )
 
 # Traditional ponderosity, not instantaneous angular-speed ranking. Lilly's
@@ -281,7 +282,6 @@ def orientality_policy() -> dict[str, Any]:
         "nonzero_deadband": "none",
         "physical_rise_set_verified": False,
         "heliacal_visibility_verified": False,
-        "author_transition_endpoints_certified": False,
     }
 
 
@@ -291,7 +291,7 @@ def planet_sect(planet: str, orientality_value: str | None) -> str | None:
         return "day"
     if planet in NOCTURNAL_PLANETS:
         return "night"
-    if planet == "Mercury":
+    if planet == "mercury":
         if orientality_value == "oriental":
             return "day"
         if orientality_value == "occidental":
@@ -472,7 +472,7 @@ def planetary_hour_sequence(day_ruler: str) -> list[str]:
 # Selected essential-dignity tally over five hylegic points. This mixed-table
 # subset is not the full historical ruler-of-the-nativity procedure. Order is
 # fixed for deterministic JSON; unavailable points do not contribute.
-ALMUTEN_FIGURIS_POINTS = ("Sun", "Moon", "Ascendant", "fortune", "syzygy")
+ALMUTEN_FIGURIS_POINTS = ("sun", "moon", "ascendant", "fortune", "syzygy")
 
 
 def build_almuten_figuris(
@@ -712,13 +712,13 @@ def build_lots_layer(
     return out
 
 
-BENEFICS = frozenset({"Jupiter", "Venus"})
-MALEFICS = frozenset({"Mars", "Saturn"})
+BENEFICS = frozenset({"jupiter", "venus"})
+MALEFICS = frozenset({"mars", "saturn"})
 # Of-sect benefic/malefic: by day Jupiter/Saturn are the diurnal pair, by night
 # Venus/Mars the nocturnal pair (the of-sect benefic helps most, of-sect malefic
 # harms least).
-SECT_BENEFIC = {"day": "Jupiter", "night": "Venus"}
-SECT_MALEFIC = {"day": "Saturn", "night": "Mars"}
+SECT_BENEFIC = {"day": "jupiter", "night": "venus"}
+SECT_MALEFIC = {"day": "saturn", "night": "mars"}
 
 SIGN_INDEX = {sign: index for index, sign in enumerate(SIGNS)}
 # Whole-sign aspect by sign distance (both directions fold to the same aspect).
@@ -1059,7 +1059,6 @@ def build_classical_patterns(
             "collection_judgement_page": 126,
             "weight_order": list(LIGHT_WEIGHT_ORDER),
             "status": "instantaneous_structural_candidates",
-            "full_original_text_acceptance": False,
             "unverified_conditions": [
                 "future_event_order_and_presently",
                 "source_specific_reception",
@@ -1073,7 +1072,7 @@ def build_classical_patterns(
             "rule_id": "instantaneous_longitude_phase_v1",
             "method": "one_sided_derivative_of_longitude_aspect_gap",
             "speed_unit": "degrees_per_day",
-            "scope": "longitude_only_not_future_perfection_or_complete_original_text_conditions",
+            "scope": "instantaneous_longitude_only",
         },
         "bonification": {
             k: v
@@ -1181,7 +1180,7 @@ def build_fixed_star_layer(
     julian_day_tt: float | None = None,
     sidereal: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    return build_layer(
+    hits, profile = build_layer(
         points,
         julian_day,
         FIXED_STARS,
@@ -1189,41 +1188,54 @@ def build_fixed_star_layer(
         sidereal=sidereal,
         orb=orb,
     )
+    normalized_hits = [
+        {
+            **row,
+            "point": canonical_body_id(str(row["point"])),
+            "nature": [canonical_body_id(str(p)) for p in row.get("nature", [])],
+            "nature_components": [
+                {**comp, "planet": canonical_body_id(str(comp["planet"]))}
+                for comp in row.get("nature_components", [])
+            ],
+        }
+        for row in hits
+    ]
+    return normalized_hits, profile
 
 
 # Sign → governed body parts (head-to-foot). Ported verbatim from horosa
 # data/signs.js body_parts (卜卦构建清单 §1.6).
 SIGN_BODY_PARTS: dict[str, list[str]] = {
-    "Aries": ["头", "脸", "眼", "鼻", "耳"],
-    "Taurus": ["喉", "颈", "甲状腺"],
-    "Gemini": ["手臂", "肩", "肺", "神经", "气管"],
-    "Cancer": ["胃", "胸", "子宫", "卵巢", "牙"],
-    "Leo": ["心脏", "脊椎", "背", "脊髓"],
-    "Virgo": ["小肠", "胰", "脾", "腹", "十二指肠"],
-    "Libra": ["下背", "肾", "静脉", "卵巢"],
-    "Scorpio": ["生殖", "排泄", "结肠", "膀胱", "摄护腺"],
-    "Sagittarius": ["大腿", "臀", "坐骨神经", "肝", "动脉"],
-    "Capricorn": ["膝", "关节", "胆囊", "头发", "皮肤"],
-    "Aquarius": ["小腿", "踝", "血液循环", "脊髓"],
-    "Pisces": ["脚掌", "淋巴"],
+    "aries": ["头", "脸", "眼", "鼻", "耳"],
+    "taurus": ["喉", "颈", "甲状腺"],
+    "gemini": ["手臂", "肩", "肺", "神经", "气管"],
+    "cancer": ["胃", "胸", "子宫", "卵巢", "牙"],
+    "leo": ["心脏", "脊椎", "背", "脊髓"],
+    "virgo": ["小肠", "胰", "脾", "腹", "十二指肠"],
+    "libra": ["下背", "肾", "静脉", "卵巢"],
+    "scorpio": ["生殖", "排泄", "结肠", "膀胱", "摄护腺"],
+    "sagittarius": ["大腿", "臀", "坐骨神经", "肝", "动脉"],
+    "capricorn": ["膝", "关节", "胆囊", "头发", "皮肤"],
+    "aquarius": ["小腿", "踝", "血液循环", "脊髓"],
+    "pisces": ["脚掌", "淋巴"],
 }
 
 # Classical primary qualities. Sign qualities follow the element; planet
 # qualities ported from horosa data/planets.js (Mercury = common/neutral).
 ELEMENT_QUALITIES: dict[str, list[str]] = {
-    "Fire": ["hot", "dry"],
-    "Earth": ["cold", "dry"],
-    "Air": ["hot", "moist"],
-    "Water": ["cold", "moist"],
+    "fire": ["hot", "dry"],
+    "earth": ["cold", "dry"],
+    "air": ["hot", "moist"],
+    "water": ["cold", "moist"],
 }
 PLANET_QUALITIES: dict[str, list[str]] = {
-    "Sun": ["hot", "dry"],
-    "Moon": ["cold", "moist"],
-    "Mercury": [],  # common / takes on what it is connected to
-    "Venus": ["cold", "moist"],
-    "Mars": ["hot", "dry"],
-    "Jupiter": ["hot", "moist"],
-    "Saturn": ["cold", "dry"],
+    "sun": ["hot", "dry"],
+    "moon": ["cold", "moist"],
+    "mercury": [],  # common / takes on what it is connected to
+    "venus": ["cold", "moist"],
+    "mars": ["hot", "dry"],
+    "jupiter": ["hot", "moist"],
+    "saturn": ["cold", "dry"],
 }
 # Humor by dominant (thermal, hygral) quality pair.
 HUMORS = {
@@ -1248,10 +1260,10 @@ def dodekatemorion(sign: str, degree_in_sign: float) -> str | None:
 # Cancer (the dominant Parashari convention, equivalent to the Hellenistic
 # ninth-part's triplicity reset). Pure geometry; no degree-ruler doctrine.
 NINTH_PART_START = {
-    "Fire": "Aries",
-    "Earth": "Capricorn",
-    "Air": "Libra",
-    "Water": "Cancer",
+    "fire": "aries",
+    "earth": "capricorn",
+    "air": "libra",
+    "water": "cancer",
 }
 
 
@@ -1318,8 +1330,8 @@ def build_temperament(
     add_sign(sun_sign)
     add_sign(moon_sign)
     add_planet(asc_ruler)
-    add_planet("Sun")
-    add_planet("Moon")
+    add_planet("sun")
+    add_planet("moon")
 
     if not ascendant_resolved:
         return {
@@ -1363,7 +1375,7 @@ def build_planet_classical(
     # Whole-sign, Vehlow and MC-anchored house numbers do not encode which
     # side of the physical horizon the planet occupies. Unknown stays unknown.
     above = altitude >= 0.0 if altitude is not None else None
-    orient = None if planet == "Sun" else orientality(longitude, sun_longitude)
+    orient = None if planet == "sun" else orientality(longitude, sun_longitude)
     return {
         "essential": essential_dignities(
             planet,
@@ -1374,7 +1386,7 @@ def build_planet_classical(
         "angularity": angularity(house),
         "above_horizon": above,
         "combustion": (
-            None if planet == "Sun" else combustion_state(longitude, sun_longitude)
+            None if planet == "sun" else combustion_state(longitude, sun_longitude)
         ),
         "orientality": orient,
         "sect_placement": sect_placement(planet, chart_sect, orient),

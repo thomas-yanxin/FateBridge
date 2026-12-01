@@ -124,9 +124,22 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         )
         assert not calc_res.is_error
         payload = calc_res.structured_content
-        assert payload["run_metadata"]["tool_name"] == "firdaria"
+        assert "tool_name" not in payload["run_metadata"]
+        assert "audit" in payload["run_metadata"]["omitted_views"]
         for forbidden in FORBIDDEN_SURFACE_KEYS:
             assert forbidden not in payload
+
+        audit_res = await client.call_tool(
+            "run_calculation",
+            {
+                "tool": "firdaria",
+                "arguments": example,
+                "include": ["audit"],
+                "as_of": "2026-10-12T12:00:00+08:00",
+            },
+        )
+        assert not audit_res.is_error
+        assert audit_res.structured_content["run_metadata"]["tool_name"] == "firdaria"
 
         # 6. Error recovery on misspelled tool -> constraints.suggestions.
         bad_tool = await client.call_tool(
@@ -155,7 +168,7 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
         assert bad_fields.structured_content["error_code"] == "validation_error"
         issue = bad_fields.structured_content["issues"][0]
         assert issue["code"] == "unknown_projection_path"
-        assert "firdaria" in issue["constraints"]["available"]
+        assert "current_major" in issue["constraints"]["available"]
 
 
 @pytest.mark.parametrize(

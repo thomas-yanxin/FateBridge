@@ -16,6 +16,7 @@ from fatebridge.core.astro.solar_sources import SunSourceCohort
 from fatebridge.core.astro.source_session import source_session
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.house_systems import normalize_house_system
 
 METHOD = "fatebridge.western_event_clock.v1"
 
@@ -26,11 +27,11 @@ def _compare_sun_sources(
     """Compare observed source identities, not equatorial/ecliptic coordinates."""
     observed = solar["solar_source_comparison"]
     native = subject.calculation_basis["physical_ephemeris_source"]
-    row = native["by_factor"]["Sun"]
+    row = native["by_factor"]["sun"]
     ids = set(row["file_ids"])
     chart_source = {
         **native,
-        "by_factor": {"Sun": row},
+        "by_factor": {"sun": row},
         "files": [f for f in native["files"] if f["id"] in ids],
         "has_unidentified_sources": row["status"]
         in {"identity_unavailable", "se1_contexts_partly_identified"},
@@ -50,7 +51,7 @@ def _compare_sun_sources(
         "chart_sun_source": chart_source,
         "has_unidentified_sources": observed["has_unidentified_sources"]
         or chart_source["has_unidentified_sources"],
-        "scope": "Clock equatorial Sun and native ecliptic Sun: returned model, overlapping observed slot DE editions and same-name hashes compared. Native contexts are not exclusive read sets. Endpoint checks do not prove atomic reads, source completeness, measured Earth rotation or accuracy.",
+        "scope": "Clock equatorial Sun and native ecliptic Sun: returned model, overlapping observed slot DE editions and same-name hashes compared.",
     }
 
 
@@ -62,8 +63,8 @@ def build_event_subject(
     latitude: float,
     timezone_name: str | None = None,
     clock_basis: str = "civil",
-    house_system: str = "R",
-    zodiac_type: str = "Tropic",
+    house_system: str = "regiomontanus",
+    zodiac_type: str = "tropical",
 ) -> tuple[NativeSubject, dict[str, Any]]:
     """Keep the input wall label separate from the resolved physical instant.
 
@@ -113,7 +114,7 @@ def build_event_subject(
             longitude=longitude,
             latitude=latitude,
             timezone_name=chart_zone,
-            house_system=house_system,
+            house_system=normalize_house_system(house_system),
             zodiac_type=zodiac_type,
         )
         if solar is not None:
@@ -149,8 +150,7 @@ def build_event_subject(
             ),
             "modeled_solar_conversion_performed": solar is not None,
             "source_clock_identification_performed": False,
-            "input_clock_accuracy_certified": False,
             "solar_conversion": solar,
             "clock_chart_source_comparison": comparison,
-            "scope": "Normalized Gregorian whole-second labels; omitted second defaults to0. Explicit civil/LMT/geocentric LAT convention. Before 1960 the UTC-named carrier denotes modeled UT1 labels, not atomic UTC. Numerical resolution does not establish original record accuracy. No regional clock, original author's convention, measured EOP or event outcome inferred.",
+            "scope": "Normalized Gregorian whole-second labels (omitted second defaults to 0) under explicit civil/LMT/geocentric LAT convention; before 1960 the UTC-named carrier denotes modeled UT1 labels.",
         }

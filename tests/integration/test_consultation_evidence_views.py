@@ -116,8 +116,9 @@ async def test_named_relationship_mode_keeps_its_primary_evidence(mode: str) -> 
                 assert len(payload[side]["chart"]["planets"]) >= 10
                 assert len(payload[side]["chart"]["houses"]) == 12
         elif mode == "marks":
+            assert "chart" not in payload
             assert set(payload["marks_charts"]) == {"inner", "outer"}
-            assert payload["relationship_profile"]["primary_chart_role"] == "inner"
+            assert "primary_chart_role" not in payload["relationship_profile"]
             for side in ["inner", "outer"]:
                 personal = payload["marks_charts"][side]
                 assert personal["chart_profile"]["chart_type"] == "marks"
@@ -129,6 +130,7 @@ async def test_named_relationship_mode_keeps_its_primary_evidence(mode: str) -> 
                 != payload["marks_charts"]["outer"]["planets"]
             )
         else:
+            assert "marks_charts" not in payload
             assert len(payload["chart"]["planets"]) >= 10
             assert payload["chart"]["angles"] and payload["chart"]["aspects"]
 
@@ -139,8 +141,8 @@ async def test_divination_views_keep_palaces_and_line_cast_facts(name: str) -> N
     async with Client(create_mcp_app()) as client:
         payload = await original_payload(client, await call_view(client, name))
     if name == "qimen":
-        assert len(payload["qimen"]["palaces"]) == 9
-        assert payload["qimen"]["zhifu"] and payload["qimen"]["zhishi"]
+        assert len(payload["palaces"]) == 9
+        assert payload["zhifu"] and payload["zhishi"]
         assert payload["four_pillars"]["day"]
     else:
         assert len(payload["lines"]) == 6
@@ -175,7 +177,7 @@ async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
     assert payload["returns"]["solar_return"]["sun"]["house"]
     assert payload["returns"]["solar_return"]["ascendant"]["sign"]
     transit = payload["transits"]["current_transit"]
-    assert isinstance(transit["hits"], list) and transit["hits"]
+    assert isinstance(transit["aspects"], list) and transit["aspects"]
     if view == "career":
         assert "solar_arc" in payload["directions"]
         assert "primary_directions" in payload["directions"]

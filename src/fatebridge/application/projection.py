@@ -9,6 +9,7 @@ from typing import Literal
 from pydantic import JsonValue
 
 from fatebridge.application.tool_spec import ServiceResult
+from fatebridge.core.public_output import AUDIT_VIEW_NAME, is_audit_entry
 from fatebridge.utils.errors import ParameterError
 
 SelectionTree = dict[str, "Literal[True] | SelectionTree"]
@@ -20,7 +21,7 @@ def project_fields(
     *,
     validate_against: ServiceResult | None = None,
 ) -> ServiceResult:
-    """Select dotted object paths strictly and keep the run receipt whole."""
+    """Select dotted object paths strictly without injecting unrequested keys."""
     if fields is None:
         return result
     field_list = list(fields)
@@ -36,7 +37,6 @@ def project_fields(
 
 def _apply_projection(result: dict[str, JsonValue], fields: list[str]) -> ServiceResult:
     tree = build_selection_tree(fields)
-    tree["run_metadata"] = True
     return {
         name: apply_selection(result[name], child)
         for name, child in tree.items()
@@ -95,8 +95,12 @@ def _validate_include_segments(
             return ("non_object_projection_path", None, depth)
         if part not in node:
             candidates = (
-                sorted(set(node.keys()) | set(views.keys()))
-                if is_root and views
+                sorted(
+                    set(node.keys())
+                    | (set(views.keys()) if views else set())
+                    | {AUDIT_VIEW_NAME}
+                )
+                if is_root
                 else sorted(node.keys())
             )
             limit = 60 if is_root else 30
@@ -180,7 +184,7 @@ def include_issues(
     issues: list[dict[str, object]] = []
     default_omit_set = set(default_omit)
     for item in dict.fromkeys(includes):
-        if item == "*":
+        if item == "*" or item == AUDIT_VIEW_NAME:
             continue
         if views is not None and item in views:
             continue
@@ -394,6 +398,118 @@ def prune_omitted_paths(
             ordered_omitted.append(item)
             seen.add(item)
     return pruned, ordered_omitted
+
+
+def _prune_audit_node(
+    node: JsonValue,
+    active_schema: list[tuple[str, ...]],
+    active_include: list[tuple[str, ...]],
+    *,
+    depth: int,
+) -> tuple[JsonValue, bool]:
+    if () in active_include:
+        return node, False
+
+    if isinstance(node, dict):
+        changed = False
+        any_pruned = False
+        out: dict[str, JsonValue] = {}
+        for key, child in node.items():
+            if depth == 0 and key == "run_metadata":
+                out[key] = child
+                continue
+            next_schema = [
+                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
+            ]
+            next_inc = [
+                segs[1:] for segs in active_include if segs and segs[0] in (key, "*")
+            ]
+            schema_terminates = any(not segs for segs in next_schema)
+            if schema_terminates or is_audit_entry(key, child, depth=depth):
+                if () in next_inc:
+                    out[key] = child
+                elif next_inc:
+                    projected, matched, sub_omitted = _project_descendants(
+                        child, next_inc, key
+                    )
+                    if matched:
+                        out[key] = projected if sub_omitted else child
+                        if sub_omitted:
+                            changed = True
+                            any_pruned = True
+                    else:
+                        changed = True
+                        any_pruned = True
+                else:
+                    changed = True
+                    any_pruned = True
+                continue
+
+            deeper_schema = [segs for segs in next_schema if segs]
+            if isinstance(child, (dict, list)):
+                new_child, child_pruned = _prune_audit_node(
+                    child, deeper_schema, next_inc, depth=depth + 1
+                )
+                if (
+                    child_pruned
+                    and isinstance(child, dict)
+                    and child
+                    and isinstance(new_child, dict)
+                    and not new_child
+                ):
+                    changed = True
+                    any_pruned = True
+                    continue
+                if new_child is not child:
+                    changed = True
+                if child_pruned:
+                    any_pruned = True
+                out[key] = new_child
+            else:
+                out[key] = child
+        return (out if changed else node), any_pruned
+
+    if isinstance(node, list):
+        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
+        next_inc = [segs[1:] for segs in active_include if segs and segs[0] == "*"]
+        if () in next_inc:
+            return node, False
+        changed = False
+        any_pruned = False
+        out_list: list[JsonValue] = []
+        for elem in node:
+            if isinstance(elem, (dict, list)):
+                new_elem, elem_pruned = _prune_audit_node(
+                    elem, next_schema, next_inc, depth=depth + 1
+                )
+                if new_elem is not elem:
+                    changed = True
+                if elem_pruned:
+                    any_pruned = True
+                out_list.append(new_elem)
+            else:
+                out_list.append(elem)
+        return (out_list if changed else node), any_pruned
+
+    return node, False
+
+
+def prune_audit_fields(
+    result: dict[str, JsonValue],
+    *,
+    schema_paths: Iterable[str] = (),
+    include_paths: Iterable[str] = (),
+) -> tuple[dict[str, JsonValue], bool]:
+    """Copy-on-write removal of Tier-2 audit fields not explicitly included."""
+    schema_rules = [
+        tuple(path.split(".")) for path in dict.fromkeys(schema_paths) if path
+    ]
+    inc_rules = [
+        tuple(path.split(".")) for path in dict.fromkeys(include_paths) if path
+    ]
+    pruned, any_pruned = _prune_audit_node(result, schema_rules, inc_rules, depth=0)
+    assert isinstance(pruned, dict)
+    return pruned, any_pruned
 
 
 def build_selection_tree(fields: Iterable[str]) -> SelectionTree:

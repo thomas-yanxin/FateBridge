@@ -71,10 +71,10 @@ def build_india(
     nominal_longitudes = partition_longitudes(raw)
     nominal_nakshatras = {
         p: nakshatra(lon)
-        for p, lon in {**nominal_longitudes, "Ascendant": raw["ascendant"]}.items()
+        for p, lon in {**nominal_longitudes, "ascendant": raw["ascendant"]}.items()
     }
     charts = {
-        f"D{d}": divisional_chart(raw, d, partition_longitudes_map=nominal_longitudes)
+        f"d{d}": divisional_chart(raw, d, partition_longitudes_map=nominal_longitudes)
         for d in [1, *selected]
     }
     ashtakavarga = ashtakavarga_for_charts(charts, profile=ashtakavarga_profile)
@@ -89,20 +89,20 @@ def build_india(
     )
     solar_ctx = shadbala_bundle["solar_context"]
     panchanga = compute_panchanga(
-        nominal_longitudes["Sun"],
-        nominal_longitudes["Moon"],
-        dict(nominal_nakshatras["Moon"]),
+        nominal_longitudes["sun"],
+        nominal_longitudes["moon"],
+        dict(nominal_nakshatras["moon"]),
         local_datetime=birth.local_datetime,
         solar_context=solar_ctx,
-        sun_speed=raw["speeds"]["Sun"],
-        moon_speed=raw["speeds"]["Moon"],
+        sun_speed=raw["speeds"]["sun"],
+        moon_speed=raw["speeds"]["moon"],
         jd_ut1=raw["julian_day_ut1"],
     )
     yogas = evaluate_yogas(raw["longitudes"], raw["ascendant"])
     karakas = chara_karakas(raw["longitudes"])
     arudhas = arudha_padas(raw["longitudes"], raw["ascendant"])
     upagrahas = upagrahas_and_special_lagnas(
-        sun_longitude=raw["longitudes"]["Sun"],
+        sun_longitude=raw["longitudes"]["sun"],
         ascendant=raw["ascendant"],
         jd_ut1=raw["julian_day_ut1"],
         solar_context=solar_ctx,
@@ -118,10 +118,10 @@ def build_india(
         n_steps = max(1, int(round(half_sec / step)))
         offsets = [i * step for i in range(-n_steps, n_steps + 1)]
         alts: dict[str, dict[str, list[dict[str, Any]]]] = {
-            f"D{d}": {p: [] for p in GRAHAS} for d in [1, *selected]
+            f"d{d}": {p: [] for p in GRAHAS} for d in [1, *selected]
         }
         seen_signs: dict[str, dict[str, set[str]]] = {
-            f"D{d}": {p: set() for p in GRAHAS} for d in [1, *selected]
+            f"d{d}": {p: set() for p in GRAHAS} for d in [1, *selected]
         }
         nak_counts: dict[str, dict[tuple[int, int], dict[str, Any]]] = {
             p: {} for p in GRAHAS
@@ -145,9 +145,9 @@ def build_india(
                 s_chart = divisional_chart(s_raw, d, partition_longitudes_map=s_lons)
                 for pt in s_chart["planets"]:
                     pid = pt["id"]
-                    if pt["sign"] not in seen_signs[f"D{d}"][pid]:
-                        seen_signs[f"D{d}"][pid].add(pt["sign"])
-                        alts[f"D{d}"][pid].append(
+                    if pt["sign"] not in seen_signs[f"d{d}"][pid]:
+                        seen_signs[f"d{d}"][pid].add(pt["sign"])
+                        alts[f"d{d}"][pid].append(
                             {"sign": pt["sign"], "house": pt["house"]}
                         )
             for p in GRAHAS:
@@ -170,9 +170,9 @@ def build_india(
         "status": "complete",
         "ruleset_id": RULESET,
         "ayanamsa": ayanamsa,
-        "ayanamsha": raw["ayanamsha"],
-        "moon_nakshatra": nominal_nakshatras["Moon"]["name"],
-        "rising_nakshatra": nominal_nakshatras["Ascendant"]["name"],
+        "ayanamsa_degrees": raw["ayanamsa_degrees"],
+        "moon_nakshatra": nominal_nakshatras["moon"]["name"],
+        "rising_nakshatra": nominal_nakshatras["ascendant"]["name"],
         "panchanga": panchanga,
         "profile": {
             "engine": "swisseph_api",

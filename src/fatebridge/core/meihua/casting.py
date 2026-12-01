@@ -64,8 +64,6 @@ class ClockInputReceipt(TypedDict):
     status: Literal["nominal_defaults", "optional_components_supplied"]
     uncertainty_interval: None
     calendar_stability: Literal["not_assessed"]
-    observed_precision_certified: Literal[False]
-    original_text_uniquely_prescribes_this_precision: Literal[False]
     statement: str
 
 
@@ -75,8 +73,6 @@ class SecondInputEvidence(TypedDict):
     rule_kind: str
     value: int
     seconds_enter_cast_seed: Literal[False]
-    input_precision_certifies_accuracy: Literal[False]
-    original_text_uniquely_prescribes_seconds: Literal[False]
 
 
 class CivilClockEvidence(TypedDict):
@@ -96,7 +92,6 @@ class CivilClockEvidence(TypedDict):
     calendar_zone_replaced_by_offset: Literal[False]
     clock_label_precision: str
     input_second: NotRequired[SecondInputEvidence]
-    original_text_uniquely_prescribes_iana_or_fold: Literal[False]
     input_components: ClockInputReceipt
 
 
@@ -274,8 +269,6 @@ def clock_input_receipt(
         "status": "nominal_defaults" if omitted else "optional_components_supplied",
         "uncertainty_interval": None,
         "calendar_stability": "not_assessed",
-        "observed_precision_certified": False,
-        "original_text_uniquely_prescribes_this_precision": False,
         "statement": statement,
     }
 
@@ -340,7 +333,6 @@ def resolve_meihua_clock(
                 )
             )
         ),
-        "original_text_uniquely_prescribes_iana_or_fold": False,
         "input_components": clock_input_receipt(
             resolved_clock, instant_utc, supplied_components, component_provenance
         ),
@@ -352,8 +344,6 @@ def resolve_meihua_clock(
             "rule_kind": "software_convention",
             "value": wall.second,
             "seconds_enter_cast_seed": False,
-            "input_precision_certifies_accuracy": False,
-            "original_text_uniquely_prescribes_seconds": False,
         }
     return ResolvedMeihuaClock(resolved_clock, evidence)
 
@@ -597,7 +587,7 @@ def cast_explicit_meihua(
                     "moving_palace": variant["moving_palace"],
                     "body_use_relation": variant["body_use_relation"],
                     "stage_relations": meihua_stage_relations(
-                        variant, fact_prefix=f"meihua.counting_variants.{len(variants)}"
+                        variant, fact_prefix=f"counting_variants.{len(variants)}"
                     ),
                 }
             )

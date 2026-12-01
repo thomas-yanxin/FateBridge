@@ -129,8 +129,12 @@ def compute_party_counts(meihua: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _join_fact_path(prefix: str, subpath: str) -> str:
+    return f"{prefix}.{subpath}" if prefix else subpath
+
+
 def meihua_stage_relations(
-    meihua: dict[str, Any], *, fact_prefix: str = "meihua"
+    meihua: dict[str, Any], *, fact_prefix: str = ""
 ) -> list[dict[str, Any]]:
     """Compute pure structural body-vs-stage element relations."""
     changed = meihua["changed_hexagram"]
@@ -139,25 +143,25 @@ def meihua_stage_relations(
     body_position = "upper" if meihua["moving_palace"] == "下卦" else "lower"
     use_position = "lower" if body_position == "upper" else "upper"
     stages = []
-    for role, stage, trigram, path in (
-        ("use", "initial", use, "meihua.use_trigram"),
+    for role, stage, trigram, subpath in (
+        ("use", "initial", use, "use_trigram"),
         (
             "body_mutual",
             "middle",
             mutual[body_position],
-            f"meihua.mutual_hexagram.{body_position}",
+            f"mutual_hexagram.{body_position}",
         ),
         (
             "use_mutual",
             "middle",
             mutual[use_position],
-            f"meihua.mutual_hexagram.{use_position}",
+            f"mutual_hexagram.{use_position}",
         ),
         (
             "changed_use",
             "final",
             changed[use_position],
-            f"meihua.changed_hexagram.{use_position}",
+            f"changed_hexagram.{use_position}",
         ),
     ):
         relation = relationship_by_role(body["element"], trigram["element"])
@@ -171,7 +175,7 @@ def meihua_stage_relations(
                 "element": trigram["element"],
                 "relation": relation,
                 "traditional_tendency": RELATION_SYMBOLS[relation],
-                "fact_path": fact_prefix + path.removeprefix("meihua"),
+                "fact_path": _join_fact_path(fact_prefix, subpath),
                 "rule_id": "stages" if stage != "middle" else "mutual_roles",
             }
         )
@@ -182,7 +186,7 @@ def meihua_seasonal_strength(
     meihua: dict[str, Any],
     month_branch: str | None,
     *,
-    fact_prefix: str = "meihua",
+    fact_prefix: str = "",
 ) -> dict[str, Any]:
     """Compute seasonal strength (旺/衰/原文未定) for body and stage trigrams."""
     if month_branch is None:
@@ -190,7 +194,12 @@ def meihua_seasonal_strength(
     season, strong, weak = _season(month_branch)
     body = meihua["body_trigram"]
     roles = [
-        ("body", body["name"], body["element"], fact_prefix + ".body_trigram"),
+        (
+            "body",
+            body["name"],
+            body["element"],
+            _join_fact_path(fact_prefix, "body_trigram"),
+        ),
         *[
             (row["role"], row["trigram"], row["element"], row["fact_path"])
             for row in meihua_stage_relations(meihua, fact_prefix=fact_prefix)

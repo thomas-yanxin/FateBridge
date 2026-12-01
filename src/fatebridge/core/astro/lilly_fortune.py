@@ -20,6 +20,10 @@ from fatebridge.core.astro.lilly import SIGNS, dignity_at
 from fatebridge.core.astro.lilly_house_assignment import assign_from_cusps
 from fatebridge.core.astro.lilly_orbs import STELLAR_ORB_DEGREES
 from fatebridge.core.classical_western import combustion_state
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    normalize_zodiac_type,
+)
 
 ROW_SPECS = (
     ("P01", 5, "sign_taurus_pisces"),
@@ -98,18 +102,28 @@ def evaluate_fortune(
     zodiac_type: str | None = None,
 ) -> dict[str, Any]:
     """Compute ASC + Moon - Sun in both sects, without a fictional orb for a lot."""
+    canonical_hs = (
+        canonical_house_system_name(house_system)
+        if isinstance(house_system, str) and house_system
+        else house_system
+    )
+    canonical_zt = (
+        normalize_zodiac_type(zodiac_type)
+        if isinstance(zodiac_type, str) and zodiac_type
+        else zodiac_type
+    )
     positions = {
         p: None if s.get("longitude") is None else angle_fraction(s["longitude"]) % 360
         for p, s in states.items()
     }
-    sun, moon = positions.get("Sun"), positions.get("Moon")
+    sun, moon = positions.get("sun"), positions.get("moon")
     lon = (
         None
         if ascendant is None or sun is None or moon is None
         else (angle_fraction(ascendant) + moon - sun) % 360
     )
     sign = None if lon is None else SIGNS[int(lon // 30)]
-    term = None if lon is None else dignity_at("Mars", lon, None)["lords"]["bound"]
+    term = None if lon is None else dignity_at("mars", lon, None)["lords"]["bound"]
     assignment = dict(
         house_assignment
         if house_assignment is not None
@@ -126,32 +140,32 @@ def evaluate_fortune(
         evaluated[code] = (holds, facts)
 
     for code, signs in [
-        ("P01", {"Taurus", "Pisces"}),
-        ("P02", {"Libra", "Sagittarius", "Leo", "Cancer"}),
-        ("P03", {"Gemini"}),
-        ("Z01", {"Aries"}),
-        ("N01", {"Scorpio", "Capricorn", "Aquarius"}),
+        ("P01", {"taurus", "pisces"}),
+        ("P02", {"libra", "sagittarius", "leo", "cancer"}),
+        ("P03", {"gemini"}),
+        ("Z01", {"aries"}),
+        ("N01", {"scorpio", "capricorn", "aquarius"}),
     ]:
         put(code, None if sign is None else sign in signs, sign=sign)
     put(
         "P04",
-        None if sign is None else sign == "Virgo" and term in {"Jupiter", "Venus"},
+        None if sign is None else sign == "virgo" and term in {"jupiter", "venus"},
         sign=sign,
         bound_lord=term,
     )
     put(
         "N06",
-        None if term is None else term in {"Saturn", "Mars"},
+        None if term is None else term in {"saturn", "mars"},
         bound_lord=term,
         bound_table="Lilly1647 p104 half-open intervals",
     )
     for code, planets, angle in [
-        ("P05", ["Jupiter", "Venus"], 0),
-        ("P06", ["Jupiter", "Venus"], 120),
-        ("P07", ["Jupiter", "Venus"], 60),
-        ("N02", ["Saturn", "Mars"], 0),
-        ("N04", ["Saturn", "Mars"], 180),
-        ("N05", ["Saturn", "Mars"], 90),
+        ("P05", ["jupiter", "venus"], 0),
+        ("P06", ["jupiter", "venus"], 120),
+        ("P07", ["jupiter", "venus"], 60),
+        ("N02", ["saturn", "mars"], 0),
+        ("N04", ["saturn", "mars"], 180),
+        ("N05", ["saturn", "mars"], 90),
     ]:
         gaps: dict[str, Fraction | None] = {}
         for p in planets:
@@ -203,7 +217,7 @@ def evaluate_fortune(
             assignment_policy=assignment.get("assignment_policy"),
             p145_separate_from_planet_house_points=True,
         )
-    for code, star in [("P14", "Regulus"), ("P15", "Spica"), ("N10", "Algol")]:
+    for code, star in [("P14", "regulus"), ("P15", "spica"), ("N10", "algol")]:
         position = physical_inputs.get("star_longitudes", {}).get(star)
         gap = (
             None
@@ -219,7 +233,7 @@ def evaluate_fortune(
             orb_degrees=STELLAR_ORB_DEGREES[star],
             star_policy=(
                 f"{star} {STELLAR_ORB_DEGREES[star]}-degree planetary range from "
-                f"p{115 if star == 'Algol' else 179}, transferred to p145 lot row "
+                f"p{115 if star == 'algol' else 179}, transferred to p145 lot row "
                 "as declared convention; p145 itself supplies no range; full interpretation unaccepted"
             ),
             current_position_policy=physical_inputs.get("star_position_policy"),
@@ -319,14 +333,12 @@ def evaluate_fortune(
         ],
         "source_method_scope": (
             "tropical_regiomontanus_declared_p145_policy"
-            if house_system == "R" and zodiac_type in {"Tropic", "Tropical"}
+            if canonical_hs == "regiomontanus" and canonical_zt == "tropical"
             else "other_or_unknown_chart_method_modern_extension"
         ),
         "interpretation_policies": [
             "p143 planets cast rays to Fortune; Fortune emits none",
-            "p145 exact aspect policy and p179 stellar range transfer explicitly unaccepted as exhaustive source interpretation",
+            "p145 exact aspect policy and p179 stellar range transfer follow the declared rule scope",
             "p180 beyond-five-degree assignment and omitted p145 rows retained as failed source controls",
         ],
-        "full_original_text_acceptance": False,
-        "full_judgement_accepted": False,
     }

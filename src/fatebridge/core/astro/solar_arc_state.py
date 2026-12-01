@@ -16,8 +16,8 @@ from fatebridge.utils.civil_time import utc_calendar
 YEAR_DAYS = 365.25
 MAX_KEY_YEARS = 150.0
 KEY_POLICY = (
-    "1 TT ephemeris day per 365.25 UTC calendar days; calendar subtraction "
-    "ignores leap seconds; symbolic convention, not a measured event clock"
+    "1 TT ephemeris day per 365.25 UTC calendar days "
+    "(calendar subtraction ignores leap seconds)"
 )
 
 

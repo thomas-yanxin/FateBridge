@@ -17,7 +17,7 @@ BIRTH = dict(
     birth_minute=30,
     birth_timezone="Asia/Shanghai",
     use_true_solar_time=False,
-    gender="男",
+    gender="male",
 )
 TRANSFORMATIONS = ("lu", "quan", "ke", "ji")
 DEFAULT_ROWS = {
@@ -71,9 +71,7 @@ def test_flying_sihua_matrix_and_laiyin_palace(
     profile, source, rule, geng, ren
 ) -> None:
     person = create_person_info(**BIRTH)
-    chart = calculate_ziwei_birth(person, rule_profile=profile, sihua_source=source)[
-        "ziwei_birth"
-    ]
+    chart = calculate_ziwei_birth(person, rule_profile=profile, sihua_source=source)
     assert chart["year_stem"] == "壬"
     laiyin = chart["laiyin_gong"]
     assert laiyin["ganzhi"][0] == "壬"
@@ -226,7 +224,7 @@ def test_scope_mutagens_remain_layered_by_timing_stems() -> None:
         analysis_day=12,
         analysis_hour=10,
         analysis_timezone="Asia/Shanghai",
-    )["ziwei_horoscope"]
+    )
     assert [
         (scope["scope"], scope["stem"]) for scope in horoscope["scopes"].values()
     ] == [

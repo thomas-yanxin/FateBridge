@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import bind_kwargs, request_model_ref, service_ref
-from fatebridge.application.tool_spec import OmitView, ServiceResult, ToolSpec
+from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -89,12 +89,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/knowledge/catalog",
         uses_astronomy_runtime=False,
-        omit_views={
-            "provenance": OmitView(
-                paths=("provenance",),
-                purpose="查看内置知识域来源与版本清单。",
-            ),
-        },
     ),
     ToolSpec(
         name="knowledge_read",
@@ -127,12 +121,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/knowledge/read",
         uses_astronomy_runtime=False,
-        omit_views={
-            "provenance": OmitView(
-                paths=("provenance", "reference_details"),
-                purpose="查看当前条目完整来源与校勘依据。",
-            ),
-        },
     ),
     ToolSpec(
         name="place_lookup",

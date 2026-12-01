@@ -7,7 +7,7 @@ from fractions import Fraction
 from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
-from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN as RULER_BY_SIGN
+from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN
 from fatebridge.core.astro.birth_clock import solar_wall_clock
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import (
@@ -422,9 +422,9 @@ def _build_classical_layer(
         except runtime.native_ephemeris_errors() as error:
             runtime._log_swe_runtime_failure("ECL_NUT(obliquity)", error)
     is_day = chart_sect == "day"
-    sun = next((item for item in planets if item["id"] == "Sun"), None)
+    sun = next((item for item in planets if item["id"] == "sun"), None)
     sun_longitude = sun["longitude"] if sun else None
-    moon = next((item for item in planets if item["id"] == "Moon"), None)
+    moon = next((item for item in planets if item["id"] == "moon"), None)
     asc_sign = _sign_name(ascendant) if ascendant is not None else None
 
     planet_layer: dict[str, Any] = {}
@@ -479,11 +479,11 @@ def _build_classical_layer(
     fortune = lots.get("fortune")
     figuris_points: dict[str, dict[str, Any]] = {}
     if sun:
-        figuris_points["Sun"] = sun
+        figuris_points["sun"] = sun
     if moon:
-        figuris_points["Moon"] = moon
+        figuris_points["moon"] = moon
     if ascendant is not None:
-        figuris_points["Ascendant"] = {
+        figuris_points["ascendant"] = {
             "sign": asc_sign,
             "degree_in_sign": ascendant % 30.0,
         }
@@ -505,7 +505,7 @@ def _build_classical_layer(
         "almuten_figuris": build_almuten_figuris(
             figuris_points,
             is_day,
-            unknown_points=("Ascendant", "fortune") if ascendant is None else (),
+            unknown_points=("ascendant", "fortune") if ascendant is None else (),
         ),
         "temperament": build_temperament(
             asc_sign,
@@ -533,8 +533,8 @@ def _build_fixed_stars(
     """
     points = {planet["id"]: planet["longitude"] for planet in planets}
     if ascendant is not None:
-        points["Ascendant"] = normalize_angle(ascendant)
-    points["Midheaven"] = normalize_angle(midheaven)
+        points["ascendant"] = normalize_angle(ascendant)
+    points["midheaven"] = normalize_angle(midheaven)
     return build_fixed_star_layer(
         points,
         julian_day,
@@ -565,7 +565,7 @@ def _build_classical_patterns(
         if state.get("longitude_speed") is not None
     }
     node_longitude = next(
-        (p["longitude"] for p in planets if p["id"] == "North Node"), None
+        (p["longitude"] for p in planets if p["id"] == "north_node"), None
     )
     return build_classical_patterns(
         planets,

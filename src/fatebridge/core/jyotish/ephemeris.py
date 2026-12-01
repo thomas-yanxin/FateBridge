@@ -17,17 +17,17 @@ from fatebridge.utils.civil_time import utc_calendar
 
 AyanamsaMode = Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"]
 
-SEVEN_GRAHAS = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
-NINE_GRAHAS = (*SEVEN_GRAHAS, "Rahu", "Ketu")
+SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
+NINE_GRAHAS = (*SEVEN_GRAHAS, "rahu", "ketu")
 
 # Simon et al. (1994) secular mean longitudes (degrees + arcsec polynomial in J2000 millennia)
 SIMON_LOWER_TT, SIMON_UPPER_TT = 2415020.5, 2470172.5  # 1900-01-01 to 2050-12-31
 SIMON_LONGITUDE_COEFFICIENTS = {
-    "Mercury": ("252.25090552", "5381016286.88982", "-1.92789", "0.00639"),
-    "Venus": ("181.97980085", "2106641364.33548", "0.59381", "-0.00627"),
-    "Earth": ("100.46645683", "1295977422.83429", "-2.04411", "-0.00523"),
-    "Mars": ("355.43299958", "689050774.93988", "0.94264", "-0.01043"),
-    "Jupiter": (
+    "mercury": ("252.25090552", "5381016286.88982", "-1.92789", "0.00639"),
+    "venus": ("181.97980085", "2106641364.33548", "0.59381", "-0.00627"),
+    "earth": ("100.46645683", "1295977422.83429", "-2.04411", "-0.00523"),
+    "mars": ("355.43299958", "689050774.93988", "0.94264", "-0.01043"),
+    "jupiter": (
         "34.35151874",
         "109256603.77991",
         "-30.60378",
@@ -36,7 +36,7 @@ SIMON_LONGITUDE_COEFFICIENTS = {
         "0.00591",
         "-0.00034",
     ),
-    "Saturn": (
+    "saturn": (
         "50.07744430",
         "43996098.55732",
         "75.61614",
@@ -75,7 +75,7 @@ def simon1994_mean_longitudes(jd_tt: float) -> dict[str, float] | None:
         for coefficient in reversed(values[1:]):
             power_sum = (power_sum + Fraction(coefficient)) * t
         result[planet] = (Fraction(values[0]) + power_sum / 3600) % 360
-    result["Sun"] = (result["Earth"] + 180) % 360
+    result["sun"] = (result["earth"] + 180) % 360
     return {planet: float(lon) for planet, lon in result.items()}
 
 
@@ -134,7 +134,7 @@ def moon_longitude(
         "moon_speed": float(coords[3]),
         "ayanamsa": ayanamsa,
         "ayanamsa_id": ayanamsa_id,
-        "ayanamsha": float(ayan_val),
+        "ayanamsa_degrees": float(ayan_val),
         "ephemeris_model": model,
         "julian_day_tt": jd_tt,
         "julian_day_ut1": times.ut1.as_float(),
@@ -193,28 +193,28 @@ def positions(
         eq_flags = swe.FLG_SWIEPH | swe.FLG_EQUATORIAL
         j2000_flags = swe.FLG_SWIEPH | swe.FLG_J2000 | swe.FLG_NOABERR | swe.FLG_NOGDEFL
 
-        ayan_flag, ayanamsha = runtime.ephemeris_call(
+        ayan_flag, ayanamsa_deg = runtime.ephemeris_call(
             "get_ayanamsa_ex", jd_tt, swe.FLG_SWIEPH
         )
-        if ayan_flag < 0 or not math.isfinite(ayanamsha):
+        if ayan_flag < 0 or not math.isfinite(ayanamsa_deg):
             raise ValueError("Swiss Ephemeris 无法计算岁差。")
 
-        for planet in (*SEVEN_GRAHAS, "Rahu"):
+        for planet in (*SEVEN_GRAHAS, "rahu"):
             pid = (
                 (swe.MEAN_NODE if node_mode == "mean" else swe.TRUE_NODE)
-                if planet == "Rahu"
+                if planet == "rahu"
                 else getattr(swe, planet.upper())
             )
             coords, flag = runtime.ephemeris_call("calc", jd_tt, pid, sid_flags)
             if flag < 0 or not all(math.isfinite(coords[i]) for i in (0, 1, 3)):
                 raise ValueError(f"Swiss Ephemeris 无法计算 {planet}。")
             model = runtime.ephemeris_model_from_retflag(flag)
-            if planet != "Rahu":
+            if planet != "rahu":
                 models.add(model)
             body_models[planet] = native_factor_model(pid, flag)
             if (
                 ephemeris_policy == "require_data_files"
-                and planet != "Rahu"
+                and planet != "rahu"
                 and model not in {"swieph", "jpl"}
             ):
                 raise ValueError(
@@ -223,7 +223,7 @@ def positions(
             values[planet] = float(coords[0]) % 360.0
             speeds[planet] = float(coords[3])
 
-            if planet != "Rahu":
+            if planet != "rahu":
                 eq_coords, eq_flag = runtime.ephemeris_call(
                     "calc", jd_tt, pid, eq_flags
                 )
@@ -233,7 +233,7 @@ def positions(
                     "right_ascension": float(eq_coords[0]) % 360.0,
                     "declination": float(eq_coords[1]),
                 }
-                if planet not in {"Sun", "Moon"} and cheshta_model == "simon1994_j2000":
+                if planet not in {"sun", "moon"} and cheshta_model == "simon1994_j2000":
                     j_coords, j_flag = runtime.ephemeris_call(
                         "calc", jd_tt, pid, j2000_flags
                     )
@@ -244,9 +244,9 @@ def positions(
                         }
 
         # Ketu = exact 180° antipode of Rahu
-        values["Ketu"] = combine_longitudes(values["Rahu"], 180.0)
-        speeds["Ketu"] = speeds["Rahu"]
-        body_models["Ketu"] = body_models["Rahu"]
+        values["ketu"] = combine_longitudes(values["rahu"], 180.0)
+        speeds["ketu"] = speeds["rahu"]
+        body_models["ketu"] = body_models["rahu"]
 
         # Sidereal Ascendant & Midheaven + local apparent sidereal meridian
         cusps, ascmc = runtime.ephemeris_call(
@@ -264,7 +264,7 @@ def positions(
 
     return {
         "ayanamsa": ayanamsa,
-        "ayanamsha": float(ayanamsha),
+        "ayanamsa_degrees": float(ayanamsa_deg),
         "ayanamsa_id": ayanamsa_id,
         "ascendant": ascendant,
         "midheaven": midheaven,

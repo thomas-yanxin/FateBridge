@@ -323,8 +323,8 @@ def test_empty_root_counterexamples_are_internal_errors(key: str, body) -> None:
 @pytest.mark.parametrize(
     "key,root,identity",
     [
-        ("qimen", "qimen", "palaces"),
-        ("ziwei_birth_chart", "ziwei_birth", "palaces"),
+        ("qimen", None, "palaces"),
+        ("ziwei_birth_chart", None, "palaces"),
         ("astrology_chart", None, "planets"),
     ],
 )
@@ -351,7 +351,7 @@ def test_complete_nested_fact_rules_are_published_and_fingerprinted() -> None:
 
     qimen_spec = next(item for item in all_catalog() if item.name == "qimen")
     schema = model_schema(qimen_spec.output_model)
-    field = schema["$defs"]["Qimen"]["properties"]["palaces"]
+    field = schema["properties"]["palaces"]
     assert field["x-fatebridge-full-result"] == "non_null"
     assert field["x-fatebridge-full-result-unique-by"] == "index"
     assert field["type"] == ["array", "null"]

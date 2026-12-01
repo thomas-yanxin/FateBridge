@@ -9,19 +9,14 @@ from typing import Any
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import (
-    SECONDARY_PROGRESSION_YEAR_KEY as SECONDARY_PROGRESSION_YEAR_KEY,
+    SECONDARY_PROGRESSION_YEAR_KEY,
+    ProgressionClockOptions,
+    secondary_progression_clock_options,
 )
-from fatebridge.core.astro.time_scales import (
-    ProgressionClockOptions as ProgressionClockOptions,
-)
-from fatebridge.core.astro.time_scales import (
-    secondary_progression_clock_options as secondary_progression_clock_options,
-)
+from fatebridge.core.astro.western_points import collect_aspect_hits, point_to_dict
 from fatebridge.core.predictive._common import (
     build_subject,
-    collect_aspect_hits,
     extract_reference_longitudes,
-    point_to_dict,
 )
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
@@ -58,8 +53,8 @@ def build_secondary_progression_payload(
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
 ) -> dict[str, Any]:
@@ -93,14 +88,14 @@ def build_secondary_progression_payload(
         "calculation_options": calculation_options,
         "calculation_basis": progressed_subject.calculation_basis,
         "progressed_datetime": format_local_time_or_utc(progressed_local),
-        "sun": point_to_dict("Sun", progressed_subject.sun),
-        "moon": point_to_dict("Moon", progressed_subject.moon),
-        "ascendant": point_to_dict("Ascendant", progressed_subject.ascendant),
-        "medium_coeli": point_to_dict(
-            "Medium_Coeli",
+        "sun": point_to_dict("sun", progressed_subject.sun),
+        "moon": point_to_dict("moon", progressed_subject.moon),
+        "ascendant": point_to_dict("ascendant", progressed_subject.ascendant),
+        "midheaven": point_to_dict(
+            "midheaven",
             progressed_subject.medium_coeli,
         ),
-        "hits": selected_hits,
-        "hits_total_count": hits_total_count,
+        "aspects": selected_hits,
+        "aspects_total_count": hits_total_count,
         "subject": progressed_subject,
     }

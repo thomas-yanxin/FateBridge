@@ -7,16 +7,16 @@ from typing import Any
 from fatebridge.core.astro import runtime
 
 PHYSICAL_BODIES = (
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Uranus",
-    "Neptune",
-    "Pluto",
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    "pluto",
 )
 
 
@@ -96,14 +96,14 @@ SU28 = [
 ]
 
 
-PLANET_SEQUENCE = [*PHYSICAL_BODIES, "North Node"]
+PLANET_SEQUENCE = [*PHYSICAL_BODIES, "north_node"]
 
 
 # 月亮交点（虚点）。元素 / 模式平衡按行星本体统计，不计交点。
-NODE_BODIES = frozenset({"North Node", "South Node"})
+NODE_BODIES = frozenset({"north_node", "south_node"})
 
 # 非物理星体 / 瑞士星历解析虚点（不依赖 .se1 物理星历文件，不计入物理星历来源追踪）。
-NON_PHYSICAL_BODIES = NODE_BODIES | frozenset({"True Node", "Lilith"})
+NON_PHYSICAL_BODIES = NODE_BODIES | frozenset({"true_node", "lilith"})
 
 
 # 元素 / 模式平衡的统计口径说明（随盘面输出，供解读时标明基准）。
@@ -112,17 +112,17 @@ BALANCE_BASIS = "行星本体计入；月亮交点（虚点）不计入元素/�
 
 PLANET_SWISSEPH_IDS = (
     {
-        "Sun": runtime.swe.SUN,
-        "Moon": runtime.swe.MOON,
-        "Mercury": runtime.swe.MERCURY,
-        "Venus": runtime.swe.VENUS,
-        "Mars": runtime.swe.MARS,
-        "Jupiter": runtime.swe.JUPITER,
-        "Saturn": runtime.swe.SATURN,
-        "Uranus": runtime.swe.URANUS,
-        "Neptune": runtime.swe.NEPTUNE,
-        "Pluto": runtime.swe.PLUTO,
-        "North Node": runtime.swe.MEAN_NODE,
+        "sun": runtime.swe.SUN,
+        "moon": runtime.swe.MOON,
+        "mercury": runtime.swe.MERCURY,
+        "venus": runtime.swe.VENUS,
+        "mars": runtime.swe.MARS,
+        "jupiter": runtime.swe.JUPITER,
+        "saturn": runtime.swe.SATURN,
+        "uranus": runtime.swe.URANUS,
+        "neptune": runtime.swe.NEPTUNE,
+        "pluto": runtime.swe.PLUTO,
+        "north_node": runtime.swe.MEAN_NODE,
     }
     if runtime.swe is not None
     else {}
@@ -130,32 +130,32 @@ PLANET_SWISSEPH_IDS = (
 
 EXTRA_BODY_SWISSEPH_IDS = (
     {
-        "Chiron": getattr(runtime.swe, "CHIRON", 15),
-        "Lilith": getattr(runtime.swe, "MEAN_APOG", 12),
-        "Ceres": getattr(runtime.swe, "CERES", 17),
-        "Pallas": getattr(runtime.swe, "PALLAS", 18),
-        "Juno": getattr(runtime.swe, "JUNO", 19),
-        "Vesta": getattr(runtime.swe, "VESTA", 20),
-        "True Node": runtime.swe.TRUE_NODE,
+        "chiron": getattr(runtime.swe, "CHIRON", 15),
+        "lilith": getattr(runtime.swe, "MEAN_APOG", 12),
+        "ceres": getattr(runtime.swe, "CERES", 17),
+        "pallas": getattr(runtime.swe, "PALLAS", 18),
+        "juno": getattr(runtime.swe, "JUNO", 19),
+        "vesta": getattr(runtime.swe, "VESTA", 20),
+        "true_node": runtime.swe.TRUE_NODE,
     }
     if runtime.swe is not None
     else {}
 )
 
 STATION_SPEED_THRESHOLDS: dict[str, float] = {
-    "Mercury": 0.1,
-    "Venus": 0.1,
-    "Mars": 0.05,
-    "Jupiter": 0.02,
-    "Saturn": 0.015,
-    "Uranus": 0.008,
-    "Neptune": 0.005,
-    "Pluto": 0.004,
-    "Chiron": 0.005,
-    "Ceres": 0.02,
-    "Pallas": 0.02,
-    "Juno": 0.02,
-    "Vesta": 0.02,
+    "mercury": 0.1,
+    "venus": 0.1,
+    "mars": 0.05,
+    "jupiter": 0.02,
+    "saturn": 0.015,
+    "uranus": 0.008,
+    "neptune": 0.005,
+    "pluto": 0.004,
+    "chiron": 0.005,
+    "ceres": 0.02,
+    "pallas": 0.02,
+    "juno": 0.02,
+    "vesta": 0.02,
 }
 
 
@@ -285,16 +285,16 @@ CORE_CHART_DEFAULT_ZODIACAL = {
 
 
 DEFAULT_PLANET_ORBS = {
-    "Sun": 10.0,
-    "Moon": 10.0,
-    "Mercury": 7.0,
-    "Venus": 7.0,
-    "Mars": 7.5,
-    "Jupiter": 9.0,
-    "Saturn": 9.0,
-    "Uranus": 5.0,
-    "Neptune": 5.0,
-    "Pluto": 5.0,
+    "sun": 10.0,
+    "moon": 10.0,
+    "mercury": 7.0,
+    "venus": 7.0,
+    "mars": 7.5,
+    "jupiter": 9.0,
+    "saturn": 9.0,
+    "uranus": 5.0,
+    "neptune": 5.0,
+    "pluto": 5.0,
 }
 
 
@@ -303,13 +303,13 @@ RELATIONSHIP_FOCUS_DEFS: dict[str, dict[str, Any]] = {
     "marriage": {
         "label_zh": "婚姻",
         "houses": [7],
-        "bodies": ["Sun", "Moon", "Venus", "Saturn"],
+        "bodies": ["sun", "moon", "venus", "saturn"],
         "note": "婚姻取向：重点观察第7宫（夫妻宫）与日/月/金星/土星之间的 synastry 相位。",
     },
     "romance": {
         "label_zh": "恋爱",
         "houses": [5],
-        "bodies": ["Sun", "Moon", "Venus", "Mars"],
+        "bodies": ["sun", "moon", "venus", "mars"],
         "note": "恋爱取向：重点观察第5宫（恋爱宫）与日/月/金星/火星之间的 synastry 相位。",
     },
 }

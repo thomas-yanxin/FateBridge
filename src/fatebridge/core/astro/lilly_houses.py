@@ -5,6 +5,10 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from fatebridge.core.planetary_event_order import ordered_contact
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    normalize_zodiac_type,
+)
 
 HOUSE_ORDER = (1, 10, 7, 4, 11, 5, 9, 3, 2, 8, 6, 12)
 HOUSE_POINTS = {
@@ -28,6 +32,16 @@ def house_condition(
 ) -> dict[str, Any]:
     if occupied_house is not None and occupied_house not in HOUSE_ORDER:
         raise ValueError("Occupied house must be 1..12 or unknown")
+    canonical_hs = (
+        canonical_house_system_name(house_system)
+        if isinstance(house_system, str) and house_system
+        else house_system
+    )
+    canonical_zt = (
+        normalize_zodiac_type(zodiac_type)
+        if isinstance(zodiac_type, str) and zodiac_type
+        else zodiac_type
+    )
     return {
         "occupied_house": occupied_house,
         "house_class": (
@@ -42,21 +56,20 @@ def house_condition(
         "p48_strength_rank": (
             None if occupied_house is None else HOUSE_ORDER.index(occupied_house) + 1
         ),
-        "p48_rank_condition": "Ordinal comparison only when two planets are otherwise equally dignified; not sorted by p115 points or a probability",
+        "p48_rank_condition": "Ordinal comparison when two planets are otherwise equally dignified; distinct from p115 house points",
         "p115_house_points": (
             None if occupied_house is None else HOUSE_POINTS[occupied_house]
         ),
-        "points_scope": "House row only; not the complete accidental dignity/debility table or a summed judgement",
-        "assignment_policy": "Literal selected-chart occupied house only; the separate house_assignment receipt evaluates p33 cusp virtue. Geometric occupancy is not overwritten by that policy; full historical assignment variants remain unverified",
-        "house_system": house_system,
-        "zodiac_type": zodiac_type,
+        "points_scope": "House row only",
+        "assignment_policy": "Literal selected-chart occupied house; the separate house_assignment receipt evaluates p33 cusp virtue",
+        "house_system": canonical_hs,
+        "zodiac_type": canonical_zt,
         "source_method_scope": (
             "selected_regiomontanus_tropical_house_facts"
-            if house_system == "R" and zodiac_type in {"Tropic", "Tropical"}
-            else "other_or_unknown_chart_method_not_original_edition_acceptance"
+            if canonical_hs == "regiomontanus" and canonical_zt == "tropical"
+            else "other_or_unknown_chart_method_modern_extension"
         ),
         "source_pages": [48, 50, 115],
-        "full_original_text_acceptance": False,
     }
 
 
@@ -76,11 +89,12 @@ def dwelling_clause(
 
     The Moon's last/next physical contacts and current separating/applying rays
     are checked separately from the stricter p126 reception/path conditions.
-    Passing this finite subset does not certify full historical translation.
     """
-    occupied = states[quesited].get("occupied_house")
+    occupied = states[quesited].get("geometric_house")
+    if occupied is None:
+        occupied = states[quesited].get("house")
     in_first = None if occupied is None else occupied == 1
-    distinct = len({querent, quesited, "Moon"}) == 3
+    distinct = len({querent, quesited, "moon"}) == 3
     prior = following = None
     last_source = next_target = separates = applies = None
     available = (
@@ -90,8 +104,8 @@ def dwelling_clause(
     if available and distinct:
         events = history.get("events", [])
         unresolved = history.get("unresolved_intervals", [])
-        prior, prior_order = ordered_contact(events, unresolved, "Moon", past=True)
-        following, following_order = ordered_contact(events, unresolved, "Moon")
+        prior, prior_order = ordered_contact(events, unresolved, "moon", past=True)
+        following, following_order = ordered_contact(events, unresolved, "moon")
         last_source = (
             None
             if prior_order is not True or prior is None
@@ -102,8 +116,8 @@ def dwelling_clause(
             if following_order is not True or following is None
             else querent in following["bodies"]
         )
-        source_phase = phase(states["Moon"], states[quesited])
-        target_phase = phase(states["Moon"], states[querent])
+        source_phase = phase(states["moon"], states[quesited])
+        target_phase = phase(states["moon"], states[querent])
         separates = (
             None
             if source_phase is None
@@ -129,7 +143,7 @@ def dwelling_clause(
     indexes = [
         i
         for i, p in enumerate(event_paths.get("paths", []))
-        if p["mode"] == "translation" and p["actors"] == [quesited, "Moon", querent]
+        if p["mode"] == "translation" and p["actors"] == [quesited, "moon", querent]
     ]
     return {
         "rule_id": "lilly_1647_p126_127_dwelling_necessary_conditions_v1",
@@ -151,7 +165,5 @@ def dwelling_clause(
         "event_history_unavailable_reason": history.get("unavailable_reason"),
         "event_history_window_tt": history.get("window_tt"),
         "event_history_completeness_scope": history.get("completeness_scope"),
-        "scope": "Question-epoch literal occupancy and last/next seven-planet longitude contacts in declared finite history; no missing contact inferred, no complete source translation, reception-epoch, obstruction or reality acceptance",
-        "full_judgement_accepted": False,
-        "full_original_text_acceptance": False,
+        "scope": "Question-epoch literal occupancy and last/next seven-planet longitude contacts in declared finite history",
     }

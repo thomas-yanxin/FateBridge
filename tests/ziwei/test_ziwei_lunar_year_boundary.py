@@ -20,10 +20,10 @@ from fatebridge.core.ziwei.chart import build_ziwei_chart
 # (year, month, day, hour, gender) -> 期望 (五行局, 命宫干支, 命宫大限)
 # 四个 case 均出生在立春之后、正月初一之前（或正月初一之后、立春之前）的年界窗口。
 BOUNDARY_CASES = [
-    ((2002, 2, 8, 10, "男"), ("火六局", "丙申", "6~15")),
-    ((1995, 2, 3, 2, "男"), ("火六局", "己丑", "6~15")),
-    ((1974, 2, 4, 12, "男"), ("金四局", "壬申", "4~13")),
-    ((1985, 2, 15, 6, "男"), ("火六局", "甲戌", "6~15")),
+    ((2002, 2, 8, 10, "male"), ("火六局", "丙申", "6~15")),
+    ((1995, 2, 3, 2, "male"), ("火六局", "己丑", "6~15")),
+    ((1974, 2, 4, 12, "male"), ("金四局", "壬申", "4~13")),
+    ((1985, 2, 15, 6, "male"), ("火六局", "甲戌", "6~15")),
 ]
 
 
@@ -48,7 +48,7 @@ def test_boundary_charts_match_lunar_year() -> None:
 
 def test_non_boundary_chart_unaffected() -> None:
     # 五月出生远离年界，农历年与立春年一致：修复不改变其结果。
-    chart = _chart(1990, 5, 15, 10, "男")
+    chart = _chart(1990, 5, 15, 10, "male")
     assert chart["ming_gong"]["ganzhi"] == "戊子"
     assert chart["wuxing_ju"]["label"] == "火六局"
 
@@ -69,7 +69,7 @@ def test_missing_lunar_year_cannot_use_different_lichun_year(
     )
     assert seed.calendar_context["lunar_calendar"]["year"] == lunar_year
     assert seed.pillars["year"] == bazi_year_pillar
-    chart = build_ziwei_chart(seed, "男")
+    chart = build_ziwei_chart(seed, "male")
     assert chart["ming_gong"]["ganzhi"] == expected_ming
     cycles = chart["calendar_cycles"]["year_branch_cycles"]
     assert cycles["year_branch"] == {2001: "巳", 1995: "亥"}[lunar_year]
@@ -79,8 +79,8 @@ def test_missing_lunar_year_cannot_use_different_lichun_year(
     del incomplete_context["lunar_calendar"]["year"]
     incomplete_seed = replace(seed, calendar_context=incomplete_context)
     with pytest.raises(ValueError, match="农历年缺失"):
-        build_ziwei_chart(incomplete_seed, "男")
+        build_ziwei_chart(incomplete_seed, "male")
 
     incomplete_context["lunar_calendar"]["year"] = None
     with pytest.raises(ValueError, match="农历年缺失"):
-        build_ziwei_chart(incomplete_seed, "男")
+        build_ziwei_chart(incomplete_seed, "male")

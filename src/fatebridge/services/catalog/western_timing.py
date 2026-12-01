@@ -75,8 +75,8 @@ def _zr_summary_clause(zr: Mapping[str, object]) -> str:
         if not isinstance(track, Mapping):
             continue
         l1 = track.get("current_level_1")
-        if isinstance(l1, Mapping) and l1.get("sign_label"):
-            return f"{lot_labels[lot_key]} 黄道释放 L1 {l1['sign_label']}"
+        if isinstance(l1, Mapping) and l1.get("sign_zh"):
+            return f"{lot_labels[lot_key]} 黄道释放 L1 {l1['sign_zh']}"
         tl = track.get("level_1_timeline")
         if isinstance(tl, list):
             return f"{lot_labels[lot_key]} 黄道释放 L1 {len(tl)} 段"
@@ -122,7 +122,7 @@ def _build_western_timing_summary(
             if "ascendant" in gy:
                 asc = gy.get("ascendant")
                 asc_lbl = (
-                    asc.get("sign_label") if isinstance(asc, Mapping) else None
+                    asc.get("sign_zh") if isinstance(asc, Mapping) else None
                 ) or "未解析"
                 parts.append(f"指定年盘上升 {asc_lbl}")
             elif gy.get("year_start") and gy.get("year_end"):
@@ -132,8 +132,8 @@ def _build_western_timing_summary(
         sp = directions.get("secondary_progression")
         if isinstance(sp, Mapping):
             sun = sp.get("sun")
-            if isinstance(sun, Mapping) and sun.get("sign_label"):
-                parts.append(f"次限太阳 {sun['sign_label']}")
+            if isinstance(sun, Mapping) and sun.get("sign_zh"):
+                parts.append(f"次限太阳 {sun['sign_zh']}")
         sa = directions.get("solar_arc")
         if isinstance(sa, Mapping) and sa.get("arc_degrees") is not None:
             parts.append(f"太阳弧 {_float_val(sa.get('arc_degrees')):.2f}°")
@@ -180,9 +180,9 @@ def _build_western_timing_summary(
                 )
             else:
                 sun = ct.get("sun")
-                if isinstance(sun, Mapping) and sun.get("sign_label"):
-                    text = f"行运太阳 {sun['sign_label']}"
-                    hits = ct.get("hits")
+                if isinstance(sun, Mapping) and sun.get("sign_zh"):
+                    text = f"行运太阳 {sun['sign_zh']}"
+                    hits = ct.get("aspects")
                     if isinstance(hits, list) and hits and isinstance(hits[0], Mapping):
                         top = hits[0]
                         text += (
@@ -197,15 +197,18 @@ def _build_western_timing_summary(
     return head + "，".join(parts) + "。"
 
 
-def _build_return_summary(tool_key: str, body_label: str) -> SummaryBuilder:
+def _build_return_summary(body_label: str) -> SummaryBuilder:
     def _builder(delivered: ServiceResult, _request: BaseModel | None) -> str:
         prefix = _date_prefix(delivered)
         head = f"{prefix} 西占{body_label}返照" if prefix else f"西占{body_label}返照"
-        payload = delivered.get(tool_key)
-        if not isinstance(payload, Mapping):
+        if (
+            delivered.get("return_datetime") is None
+            and delivered.get("return_datetime_utc") is None
+            and delivered.get("solver") is None
+        ):
             return f"{head}。"
-        event_label = _return_label(payload)
-        in_win = payload.get("returns_in_window")
+        event_label = _return_label(delivered)
+        in_win = delivered.get("returns_in_window")
         if isinstance(in_win, list):
             return f"{head}：返照发生于 {event_label}，窗口内共 {len(in_win)} 次返照。"
         return f"{head}：返照发生于 {event_label}。"
@@ -218,23 +221,20 @@ def _build_transit_chart_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占行运" if prefix else "西占行运"
-    payload = delivered.get("transit_chart")
-    if not isinstance(payload, Mapping):
-        return f"{head}。"
-    if "ingresses" in payload or "aspect_events" in payload:
-        ing_count = _int_count(payload, "ingresses_total_count", "ingresses")
-        ev_count = _int_count(payload, "aspect_events_total_count", "aspect_events")
-        ws = payload.get("window_start", "")
-        we = payload.get("window_end", "")
+    if "ingresses" in delivered or "aspect_events" in delivered:
+        ing_count = _int_count(delivered, "ingresses_total_count", "ingresses")
+        ev_count = _int_count(delivered, "aspect_events_total_count", "aspect_events")
+        ws = delivered.get("window_start", "")
+        we = delivered.get("window_end", "")
         return (
             f"{head}区间扫描（{ws}..{we}）："
             f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次。"
         )
-    sun = payload.get("sun")
-    if not isinstance(sun, Mapping) or not sun.get("sign_label"):
+    sun = delivered.get("sun")
+    if not isinstance(sun, Mapping) or not sun.get("sign_zh"):
         return f"{head}。"
-    summary = f"{head}：行运太阳 {sun['sign_label']}"
-    hits = payload.get("hits")
+    summary = f"{head}：行运太阳 {sun['sign_zh']}"
+    hits = delivered.get("aspects")
     if isinstance(hits, list) and hits and isinstance(hits[0], Mapping):
         top = hits[0]
         summary += (
@@ -249,10 +249,9 @@ def _build_solar_arc_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占太阳弧" if prefix else "西占太阳弧"
-    payload = delivered.get("solar_arc")
-    if not isinstance(payload, Mapping) or payload.get("arc_degrees") is None:
+    if delivered.get("arc_degrees") is None:
         return f"{head}。"
-    return f"{head}：当前太阳弧 {_float_val(payload.get('arc_degrees')):.2f}°。"
+    return f"{head}：当前太阳弧 {_float_val(delivered.get('arc_degrees')):.2f}°。"
 
 
 def _build_chart_for_year_summary(
@@ -260,17 +259,14 @@ def _build_chart_for_year_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占指定年盘" if prefix else "西占指定年盘"
-    payload = delivered.get("chart_for_year")
-    if not isinstance(payload, Mapping):
-        return f"{head}。"
-    annual_profection = payload.get("annual_profection")
+    annual_profection = delivered.get("annual_profection")
     if not isinstance(annual_profection, Mapping):
         return f"{head}。"
     asc_clause = ""
-    if "ascendant" in payload:
-        asc = payload.get("ascendant")
+    if "ascendant" in delivered:
+        asc = delivered.get("ascendant")
         asc_label = (
-            asc.get("sign_label") if isinstance(asc, Mapping) else None
+            asc.get("sign_zh") if isinstance(asc, Mapping) else None
         ) or "未解析"
         asc_clause = f"上升 {asc_label}，"
     activated_sign_label = annual_profection.get("activated_sign_label")
@@ -292,37 +288,32 @@ def _build_profection_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占年小限" if prefix else "西占年小限"
-    payload = delivered.get("profection")
-    if not isinstance(payload, Mapping) or payload.get("activated_house") is None:
+    if delivered.get("activated_house") is None:
         return f"{head}。"
     if (
-        payload.get("status") == "underdetermined_ascendant"
-        or payload.get("activated_sign_label") is None
+        delivered.get("status") == "underdetermined_ascendant"
+        or delivered.get("activated_sign_label") is None
     ):
         return (
-            f"{head}：落第{payload['activated_house']}宫"
+            f"{head}：落第{delivered['activated_house']}宫"
             "（本命上升未解析，落座与主星待定）。"
         )
     return (
-        f"{head}：落第{payload['activated_house']}宫"
-        f"{payload['activated_sign_label']}，主星 {payload.get('lord_label', '未知')}。"
+        f"{head}：落第{delivered['activated_house']}宫"
+        f"{delivered['activated_sign_label']}，主星 {delivered.get('lord_label', '未知')}。"
     )
 
 
-def _build_pd_summary(tool_key: str, label: str) -> SummaryBuilder:
+def _build_pd_summary(label: str) -> SummaryBuilder:
     def _builder(delivered: ServiceResult, _request: BaseModel | None) -> str:
         prefix = _date_prefix(delivered)
         head = f"{prefix} {label}" if prefix else label
-        payload = delivered.get(tool_key)
-        if (
-            not isinstance(payload, Mapping)
-            or payload.get("current_arc_degrees") is None
-        ):
+        if delivered.get("current_arc_degrees") is None:
             return f"{head}。"
         return (
-            f"{head}：{payload.get('direction_mode_label', '')} "
-            f"{payload.get('time_key_label', '')} {payload.get('coordinate_label', '')} "
-            f"{_float_val(payload.get('current_arc_degrees')):.2f}°。"
+            f"{head}：{delivered.get('direction_mode_label', '')} "
+            f"{delivered.get('time_key_label', '')} {delivered.get('coordinate_label', '')} "
+            f"{_float_val(delivered.get('current_arc_degrees')):.2f}°。"
         )
 
     return _builder
@@ -333,19 +324,16 @@ def _build_zodiacal_releasing_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占黄道释放" if prefix else "西占黄道释放"
-    payload = delivered.get("zodiacal_releasing")
-    if not isinstance(payload, Mapping):
-        return f"{head}。"
-    if payload.get("status") == "underdetermined_ascendant":
+    if delivered.get("status") == "underdetermined_ascendant":
         return f"{head}：本命上升未解析，无法计算福点与精神点释放。"
     lot_labels = {"spirit": "Spirit", "fortune": "Fortune", "eros": "Eros"}
     for lot_key in ("spirit", "fortune", "eros"):
-        track = payload.get(lot_key)
+        track = delivered.get(lot_key)
         if not isinstance(track, Mapping):
             continue
         l1 = track.get("current_level_1")
         if isinstance(l1, Mapping):
-            return f"{head}：{lot_labels[lot_key]} L1 {l1.get('sign_label', '未知')}。"
+            return f"{head}：{lot_labels[lot_key]} L1 {l1.get('sign_zh', '未知')}。"
         tl = track.get("level_1_timeline")
         if isinstance(tl, list):
             return f"{head}：{lot_labels[lot_key]} L1 {len(tl)} 段。"
@@ -358,11 +346,8 @@ def _build_firdaria_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占法达星限" if prefix else "西占法达星限"
-    payload = delivered.get("firdaria")
-    if not isinstance(payload, Mapping):
-        return f"{head}。"
-    cm = payload.get("current_major")
-    cs = payload.get("current_sub")
+    cm = delivered.get("current_major")
+    cs = delivered.get("current_sub")
     if not isinstance(cm, Mapping) and not isinstance(cs, Mapping):
         return f"{head}。"
     cm_lbl = cm.get("planet_label", "未知") if isinstance(cm, Mapping) else "未知"
@@ -375,11 +360,8 @@ def _build_decennials_summary(
 ) -> str:
     prefix = _date_prefix(delivered)
     head = f"{prefix} 西占十年星限" if prefix else "西占十年星限"
-    payload = delivered.get("decennials")
-    if not isinstance(payload, Mapping):
-        return f"{head}。"
-    l1 = payload.get("current_level_1")
-    l2 = payload.get("current_level_2")
+    l1 = delivered.get("current_level_1")
+    l2 = delivered.get("current_level_2")
     if not isinstance(l1, Mapping):
         return f"{head}。"
     summary = f"{head}：L1 {l1.get('planet_label', '未知')}"
@@ -413,6 +395,7 @@ def _western_module_spec(
     name: str,
     label: str,
     *,
+    required_output_fields: tuple[str, ...],
     request_model_name: str = "WesternTimingBaseRequest",
     input_modes: tuple[InputMode, ...] = ("birth_timed",),
     tier: ToolTier = "specialized",
@@ -424,7 +407,7 @@ def _western_module_spec(
         name=name,
         bind=bind_kwargs(calculate_timing_tool, fixed={"tool_name": name}),
         request_model_loader=request_model_ref(_REQ_MODULE, request_model_name),
-        required_output_fields=(name,),
+        required_output_fields=required_output_fields,
         summary=f"{label}：单项西占行运。",
         operation_label_zh=label,
         family="western_timing",
@@ -530,14 +513,12 @@ SPECS: list[ToolSpec] = [
                 ),
                 purpose="展开事业/重大节点核对常用的太阳弧、主限与指定年盘。",
             ),
-            "calculation_basis": OmitView(
+            "transit_reference": OmitView(
                 paths=(
-                    "returns.solar_return.calculation_basis",
-                    "transits.current_transit.calculation_basis",
                     "transits.current_transit.transit_reference",
                     "transits.current_transit.location",
                 ),
-                purpose="展开太阳返照与行运历表求解明细及行运参考坐标。",
+                purpose="展开当前行运星体参考坐标与地点。",
             ),
         },
         summary_builder=_build_western_timing_summary,
@@ -546,6 +527,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "solar_return",
         "西占太阳返照",
+        required_output_fields=("analysis_context", "solver", "summary"),
         request_model_name="WesternReturnTimingRequest",
         keywords=(
             "太阳返照",
@@ -558,18 +540,13 @@ SPECS: list[ToolSpec] = [
             "solar return",
             "timing",
         ),
-        omit_views={
-            "natal_reference": _NATAL_REFERENCE_VIEW,
-            "calculation_basis": OmitView(
-                paths=("solar_return.calculation_basis.physical_ephemeris_source",),
-                purpose="查看太阳返照历表求解星历源明细。",
-            ),
-        },
-        summary_builder=_build_return_summary("solar_return", "太阳"),
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
+        summary_builder=_build_return_summary("太阳"),
     ),
     _western_module_spec(
         "lunar_return",
         "西占月亮返照",
+        required_output_fields=("analysis_context", "solver", "summary"),
         request_model_name="WesternReturnTimingRequest",
         keywords=(
             "月亮返照",
@@ -581,18 +558,13 @@ SPECS: list[ToolSpec] = [
             "lunar return",
             "timing",
         ),
-        omit_views={
-            "natal_reference": _NATAL_REFERENCE_VIEW,
-            "calculation_basis": OmitView(
-                paths=("lunar_return.calculation_basis.physical_ephemeris_source",),
-                purpose="查看月亮返照历表求解星历源明细。",
-            ),
-        },
-        summary_builder=_build_return_summary("lunar_return", "月亮"),
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
+        summary_builder=_build_return_summary("月亮"),
     ),
     _western_module_spec(
         "transit_chart",
         "西占行运盘",
+        required_output_fields=("analysis_context", "summary"),
         request_model_name="WesternTransitRequest",
         keywords=(
             "行运",
@@ -607,23 +579,17 @@ SPECS: list[ToolSpec] = [
         ),
         omit_views={
             "transit_reference": OmitView(
-                paths=("transit_chart.transit_reference",),
+                paths=("transit_reference",),
                 purpose="展开行运星体全量落点。",
             ),
-            "natal_reference": OmitView(
-                paths=("natal_reference", "transit_chart.natal_reference"),
-                purpose="展开本命星体参考落点。",
-            ),
-            "calculation_basis": OmitView(
-                paths=("transit_chart.calculation_basis.physical_ephemeris_source",),
-                purpose="查看行运盘星历源与求解依据。",
-            ),
+            "natal_reference": _NATAL_REFERENCE_VIEW,
         },
         summary_builder=_build_transit_chart_summary,
     ),
     _western_module_spec(
         "solar_arc",
         "西占太阳弧",
+        required_output_fields=("arc_degrees", "summary"),
         request_model_name="WesternAspectTimingRequest",
         keywords=(
             "太阳弧",
@@ -639,6 +605,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "chart_for_year",
         "西占指定年盘",
+        required_output_fields=("annual_profection", "summary"),
         request_model_name="WesternAspectTimingRequest",
         keywords=(
             "指定年盘",
@@ -655,6 +622,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "profection",
         "西占年小限",
+        required_output_fields=("activated_house", "summary"),
         keywords=(
             "小限",
             "年小限",
@@ -672,6 +640,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "primary_directions",
         "西占主限",
+        required_output_fields=("current_arc_degrees", "current_window", "summary"),
         request_model_name="WesternPrimaryDirectionsRequest",
         keywords=(
             "主限",
@@ -685,41 +654,42 @@ SPECS: list[ToolSpec] = [
         ),
         omit_views={
             "timeline": OmitView(
-                paths=("primary_directions.timeline",),
+                paths=("timeline",),
                 purpose="展开主限法完整时间线。",
                 unomit_when=has_time_window,
             ),
             "windows": OmitView(
                 paths=(
-                    "primary_directions.past_window",
-                    "primary_directions.future_window",
+                    "past_window",
+                    "future_window",
                 ),
                 purpose="展开主限前后窗口事件。",
             ),
             "coordinates": OmitView(
                 paths=(
-                    "primary_directions.coordinate_diagnostics",
-                    "primary_directions.coordinate_points",
-                    "primary_directions.coordinate_lots",
-                    "primary_directions.current_coordinate_points",
-                    "primary_directions.current_coordinate_lots",
+                    "coordinate_diagnostics",
+                    "coordinate_points",
+                    "coordinate_lots",
+                    "current_coordinate_points",
+                    "current_coordinate_lots",
                 ),
                 purpose="展开主限球面赤道坐标明细。",
             ),
             "significators": OmitView(
                 paths=(
-                    "primary_directions.promissors",
-                    "primary_directions.significators",
+                    "promissors",
+                    "significators",
                 ),
                 purpose="展开主限征象星与承诺星清单。",
             ),
             "natal_reference": _NATAL_REFERENCE_VIEW,
         },
-        summary_builder=_build_pd_summary("primary_directions", "西占主限"),
+        summary_builder=_build_pd_summary("西占主限"),
     ),
     _western_module_spec(
         "primary_directions_chart",
         "西占主限法盘",
+        required_output_fields=("current_arc_degrees", "directed_points", "summary"),
         request_model_name="WesternPrimaryDirectionsChartRequest",
         keywords=(
             "主限法盘",
@@ -734,30 +704,31 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "bounds_overlay": OmitView(
                 paths=(
-                    "primary_directions_chart.bounds_overlay",
-                    "primary_directions_chart.sign_changes",
-                    "primary_directions_chart.directed_lots",
+                    "bounds_overlay",
+                    "sign_changes",
+                    "directed_lots",
                 ),
                 purpose="展开主限推进界主星、换座与推进希腊签。",
             ),
             "coordinates": OmitView(
                 paths=(
-                    "primary_directions_chart.coordinate_hits",
-                    "primary_directions_chart.coordinate_diagnostics",
-                    "primary_directions_chart.natal_coordinate_points",
-                    "primary_directions_chart.natal_coordinate_lots",
-                    "primary_directions_chart.directed_coordinate_points",
-                    "primary_directions_chart.directed_coordinate_lots",
+                    "coordinate_hits",
+                    "coordinate_diagnostics",
+                    "natal_coordinate_points",
+                    "natal_coordinate_lots",
+                    "directed_coordinate_points",
+                    "directed_coordinate_lots",
                 ),
                 purpose="展开主限法盘球面坐标与命中明细。",
             ),
             "natal_reference": _NATAL_REFERENCE_VIEW,
         },
-        summary_builder=_build_pd_summary("primary_directions_chart", "西占主限法盘"),
+        summary_builder=_build_pd_summary("西占主限法盘"),
     ),
     _western_module_spec(
         "zodiacal_releasing",
         "西占黄道释放",
+        required_output_fields=("analysis_context", "summary"),
         request_model_name="WesternZodiacalReleasingRequest",
         keywords=(
             "黄道释放",
@@ -774,30 +745,30 @@ SPECS: list[ToolSpec] = [
         ),
         omit_views={
             "level_1_timeline": OmitView(
-                paths=("zodiacal_releasing.*.level_1_timeline",),
+                paths=("*.level_1_timeline",),
                 purpose="展开黄道释放 L1 大运时间线。",
                 unomit_when=has_time_window,
             ),
             "level_2_timeline": OmitView(
-                paths=("zodiacal_releasing.*.level_2_timeline",),
+                paths=("*.level_2_timeline",),
                 purpose="展开黄道释放 L2 次运时间线。",
                 unomit_when=lambda req: has_time_window(req)
                 and _zr_effective_max_level(req) >= 2,
             ),
             "level_3_timeline": OmitView(
-                paths=("zodiacal_releasing.*.level_3_timeline",),
+                paths=("*.level_3_timeline",),
                 purpose="展开黄道释放 L3 子运时间线。",
                 unomit_when=lambda req: has_time_window(req)
                 and _zr_effective_max_level(req) >= 3,
             ),
             "level_4_timeline": OmitView(
-                paths=("zodiacal_releasing.*.level_4_timeline",),
+                paths=("*.level_4_timeline",),
                 purpose="展开黄道释放 L4 细运时间线。",
                 unomit_when=lambda req: has_time_window(req)
                 and _zr_effective_max_level(req) >= 4,
             ),
             "peak_signs": OmitView(
-                paths=("zodiacal_releasing.*.peak_signs",),
+                paths=("*.peak_signs",),
                 purpose="展开福点角宫高峰星座。",
             ),
             "natal_reference": _NATAL_REFERENCE_VIEW,
@@ -807,6 +778,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "firdaria",
         "西占法达星限",
+        required_output_fields=("sect", "current_major", "summary"),
         request_model_name="WesternFirdariaRequest",
         keywords=(
             "法达",
@@ -822,7 +794,7 @@ SPECS: list[ToolSpec] = [
         ),
         omit_views={
             "timeline": OmitView(
-                paths=("firdaria.timeline",),
+                paths=("timeline",),
                 purpose="展开法达星限完整大运与子运时间线。",
                 unomit_when=has_time_window,
             ),
@@ -833,6 +805,7 @@ SPECS: list[ToolSpec] = [
     _western_module_spec(
         "decennials",
         "西占十年星限",
+        required_output_fields=("resolved_start_planet", "current_level_1", "summary"),
         keywords=(
             "十年星限",
             "希腊占星",
@@ -844,15 +817,15 @@ SPECS: list[ToolSpec] = [
         ),
         omit_views={
             "timeline": OmitView(
-                paths=("decennials.timeline",),
+                paths=("timeline",),
                 purpose="展开十年星限 L1 时间线。",
                 unomit_when=has_time_window,
             ),
             "sublevels": OmitView(
                 paths=(
-                    "decennials.current_level_1.sublevel",
-                    "decennials.current_level_2.sublevel",
-                    "decennials.current_level_3.sublevel",
+                    "current_level_1.sublevel",
+                    "current_level_2.sublevel",
+                    "current_level_3.sublevel",
                 ),
                 purpose="展开十年星限当前层级子运。",
             ),

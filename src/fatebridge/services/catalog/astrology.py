@@ -45,10 +45,8 @@ def _chart_profile_notes(delivered: ServiceResult) -> list[str]:
         return []
     notes: list[str] = []
     for field in (
-        "ephemeris_reference_points",
         "angle_definition",
         "house_axis_convention",
-        "house_position_projection",
         "orbital_fallback",
         "fixed_stars",
     ):
@@ -156,11 +154,19 @@ def _build_relationship_chart_summary(
 
     marks_charts = delivered.get("marks_charts")
     if isinstance(marks_charts, dict) and marks_charts:
-        marks_bits = [
-            f"{role} {len(mc['planets'])} 星"
-            for role, mc in marks_charts.items()
-            if isinstance(mc, dict) and isinstance(mc.get("planets"), list)
-        ]
+        marks_bits: list[str] = []
+        for role, mc in marks_charts.items():
+            if not isinstance(mc, dict):
+                continue
+            role_bits: list[str] = []
+            if isinstance(mc.get("planets"), list):
+                role_bits.append(f"{len(mc['planets'])} 星")
+            if isinstance(mc.get("houses"), list):
+                role_bits.append(f"{len(mc['houses'])} 宫")
+            if isinstance(mc.get("aspects"), list):
+                role_bits.append(f"{len(mc['aspects'])} 条相位")
+            if role_bits:
+                marks_bits.append(f"{role} {'/'.join(role_bits)}")
         if marks_bits:
             parts.append(f"马克斯个人盘：{'，'.join(marks_bits)}。")
 
@@ -255,23 +261,20 @@ def _build_human_design_summary(
 def _build_vedic_chart_summary(
     delivered: ServiceResult, _request: BaseModel | None, /
 ) -> str:
-    vedic = delivered.get("vedic_chart")
-    if not isinstance(vedic, dict):
-        return "印占本命。"
-    ayanamsa = vedic.get("ayanamsa")
+    ayanamsa = delivered.get("ayanamsa")
     header = (
         f"印占本命（{ayanamsa}）"
         if isinstance(ayanamsa, str) and ayanamsa
         else "印占本命"
     )
-    charts = vedic.get("charts")
+    charts = delivered.get("charts")
     chart_codes = [str(k) for k in charts.keys()] if isinstance(charts, dict) else []
-    d1 = charts.get("D1") if isinstance(charts, dict) else None
+    d1 = charts.get("d1") if isinstance(charts, dict) else None
     asc = d1.get("ascendant") if isinstance(d1, dict) else None
     asc_sign = (
         (asc.get("sign_zh") or asc.get("sign")) if isinstance(asc, dict) else None
     )
-    moon_nak = vedic.get("moon_nakshatra")
+    moon_nak = delivered.get("moon_nakshatra")
 
     info_bits: list[str] = []
     if isinstance(asc_sign, str) and asc_sign:
@@ -551,9 +554,8 @@ SPECS: list[ToolSpec] = [
                     "modality_balance",
                     "balance_basis",
                     "chart_profile.aspect_policy",
-                    "chart_profile.physical_ephemeris_source",
                 ),
-                purpose="展开元素模式分布、相位策略与星历源回执。",
+                purpose="展开元素模式分布与相位策略。",
             ),
             "sector_evidence": OmitView(
                 paths=("planets.*.sector13_evidence",),
@@ -564,9 +566,7 @@ SPECS: list[ToolSpec] = [
                     "birth_time_sensitivity.factor_spans",
                     "birth_time_sensitivity.sector_assignments",
                     "birth_time_sensitivity.clock_policy",
-                    "birth_time_sensitivity.scope",
                     "birth_time_sensitivity.samples",
-                    "birth_time_sensitivity.physical_ephemeris_sources",
                 ),
                 purpose="展开出生时间不确定窗口内的 13 扇区漂移与采样明细。",
             ),
@@ -616,9 +616,8 @@ SPECS: list[ToolSpec] = [
                     "aspect_evidence",
                     "balance_basis",
                     "chart_profile.aspect_policy",
-                    "planets.*.dignity.scope",
                 ),
-                purpose="展开相位依据、元素统计与尊贵口径说明。",
+                purpose="展开相位依据、元素统计与相位策略。",
             ),
             "fixed_stars": OmitView(
                 paths=("fixed_stars",),
@@ -639,7 +638,7 @@ SPECS: list[ToolSpec] = [
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.guolao", "GuolaoChartRequest"
         ),
-        required_output_fields=("guolao",),
+        required_output_fields=("bodies", "life_palace", "palaces", "dongwei_daxian"),
         summary="果老研究盘：七政四余坐标、赤经宿界、宫度主、命度身宫、十干化曜、神煞与洞微大限。",
         operation_label_zh="果老星宗盘",
         family="astro",
@@ -668,10 +667,7 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/astrology/guolao-chart",
         omit_views={
             "dongwei": OmitView(
-                paths=(
-                    "guolao.dongwei_daxian.periods",
-                    "guolao.timing.dongwei_daxian.periods",
-                ),
+                paths=("dongwei_daxian.periods",),
                 purpose="展开 106 年洞微大限起限童限与十二宫限段明细。",
                 unomit_when=has_time_window,
             ),
@@ -681,62 +677,57 @@ SPECS: list[ToolSpec] = [
             ),
             "palaces_and_mansions": OmitView(
                 paths=(
-                    "guolao.palaces",
-                    "guolao.planetary_mansions",
-                    "guolao.mansion_boundaries",
-                    "guolao.si_yu_sign_index",
-                    "guolao.god_sign_index",
+                    "palaces",
+                    "planetary_mansions",
+                    "mansion_boundaries",
+                    "si_yu_sign_index",
+                    "god_sign_index",
                 ),
                 purpose="展开十二功能宫、二十八宿赤经宿界与四余/神煞宫位索引。",
             ),
             "body_coordinates": OmitView(
                 paths=(
-                    "guolao.bodies.*.latitude",
-                    "guolao.bodies.*.longitude_speed",
-                    "guolao.bodies.*.right_ascension",
-                    "guolao.bodies.*.declination",
-                    "guolao.bodies.*.mansion.right_ascension",
-                    "guolao.bodies.*.mansion.longitude",
-                    "guolao.bodies.*.mansion.coordinate",
-                    "guolao.bodies.*.mansion.degree_in_mansion",
-                    "guolao.bodies.*.mansion.mansion_width",
-                    "guolao.bodies.*.mansion.boundary_distance",
-                    "guolao.bodies.*.mansion.determinative_star",
-                    "guolao.bodies.*.mansion.coordinate_unit",
-                    "guolao.bodies.*.mansion.placement_basis",
+                    "bodies.*.latitude",
+                    "bodies.*.longitude_speed",
+                    "bodies.*.right_ascension",
+                    "bodies.*.declination",
+                    "bodies.*.mansion.right_ascension",
+                    "bodies.*.mansion.longitude",
+                    "bodies.*.mansion.coordinate",
+                    "bodies.*.mansion.degree_in_mansion",
+                    "bodies.*.mansion.mansion_width",
+                    "bodies.*.mansion.boundary_distance",
+                    "bodies.*.mansion.determinative_star",
+                    "bodies.*.mansion.coordinate_unit",
+                    "bodies.*.mansion.placement_basis",
                 ),
                 purpose="展开七政四余赤道/黄道精细坐标与宿度距星依据。",
             ),
             "timing_details": OmitView(
                 paths=(
-                    "guolao.timing.transit_bodies",
-                    "guolao.timing.mansion_boundaries",
-                    "guolao.timing.profile",
-                    "guolao.timing.small_limit.source_id",
-                    "guolao.timing.small_limit.locator",
-                    "guolao.timing.small_limit.method",
-                    "guolao.timing.small_limit.year_boundary_basis",
+                    "timing.transit_bodies",
+                    "timing.mansion_boundaries",
+                    "timing.profile",
+                    "timing.small_limit.method",
+                    "timing.small_limit.year_boundary_basis",
                 ),
-                purpose="展开流年行运星体、宿界与小限规则出处。",
+                purpose="展开流年行运星体、宿界与小限起法细节。",
             ),
             "derivation_basis": OmitView(
                 paths=(
-                    "guolao.profile",
-                    "guolao.validation",
-                    "guolao.god_positions.branches",
-                    "guolao.god_positions.aliases",
-                    "guolao.god_positions.source_id",
-                    "guolao.god_positions.locator",
-                    "guolao.life_palace.mansion",
-                    "guolao.life_palace.birth_clock",
-                    "guolao.life_palace.clock_basis",
-                    "guolao.life_palace.method",
-                    "guolao.life_palace.sun_palace_basis",
-                    "guolao.life_palace.seasonal_anchor_policy",
-                    "guolao.body_palace.mansion",
-                    "guolao.body_palace.basis",
+                    "profile",
+                    "god_positions.branches",
+                    "god_positions.aliases",
+                    "life_palace.mansion",
+                    "life_palace.birth_clock",
+                    "life_palace.clock_basis",
+                    "life_palace.method",
+                    "life_palace.sun_palace_basis",
+                    "life_palace.seasonal_anchor_policy",
+                    "body_palace.mansion",
+                    "body_palace.basis",
                 ),
-                purpose="复核命宫/身宫起法依据、神煞来源定位与校勘档案。",
+                purpose="复核命宫/身宫起法依据、神煞分支与配置档案。",
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
@@ -749,7 +740,7 @@ SPECS: list[ToolSpec] = [
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.jyotish", "VedicChartRequest"
         ),
-        required_output_fields=("vedic_chart",),
+        required_output_fields=("charts", "ayanamsa", "person_info", "summary"),
         summary="印占整宫与十六分盘，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
         operation_label_zh="印度盘",
         family="astro",
@@ -785,76 +776,76 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/astrology/vedic-chart",
         omit_views={
             "d9": OmitView(
-                paths=("vedic_chart.charts.D9",),
+                paths=("charts.d9",),
                 purpose="展开九分盘（D9 Navamsha）。",
                 unomit_when=_vedic_division_requested(9),  # type: ignore[arg-type]
             ),
             "d10": OmitView(
-                paths=("vedic_chart.charts.D10",),
+                paths=("charts.d10",),
                 purpose="展开十分盘（D10 Dashamsha）。",
                 unomit_when=_vedic_division_requested(10),  # type: ignore[arg-type]
             ),
             "divisions": OmitView(
                 paths=(
-                    "vedic_chart.charts.D2",
-                    "vedic_chart.charts.D3",
-                    "vedic_chart.charts.D4",
-                    "vedic_chart.charts.D7",
-                    "vedic_chart.charts.D9",
-                    "vedic_chart.charts.D10",
-                    "vedic_chart.charts.D12",
-                    "vedic_chart.charts.D16",
-                    "vedic_chart.charts.D20",
-                    "vedic_chart.charts.D24",
-                    "vedic_chart.charts.D27",
-                    "vedic_chart.charts.D30",
-                    "vedic_chart.charts.D40",
-                    "vedic_chart.charts.D45",
-                    "vedic_chart.charts.D60",
+                    "charts.d2",
+                    "charts.d3",
+                    "charts.d4",
+                    "charts.d7",
+                    "charts.d9",
+                    "charts.d10",
+                    "charts.d12",
+                    "charts.d16",
+                    "charts.d20",
+                    "charts.d24",
+                    "charts.d27",
+                    "charts.d30",
+                    "charts.d40",
+                    "charts.d45",
+                    "charts.d60",
                 ),
                 purpose="展开全部已计算分盘（D2–D60）。",
                 unomit_when=lambda req: bool(getattr(req, "divisions", None)),
             ),
             "houses": OmitView(
                 paths=(
-                    "vedic_chart.charts.D1.houses",
-                    "vedic_chart.charts.D1.graha_aspects",
-                    "vedic_chart.charts.D1.planets.*.dispositor_relationship",
-                    "vedic_chart.charts.D1.planets.*.physical_state",
+                    "charts.d1.houses",
+                    "charts.d1.graha_aspects",
+                    "charts.d1.planets.*.dispositor_relationship",
+                    "charts.d1.planets.*.physical_state",
                 ),
                 purpose="展开 D1 十二宫宫主、行星相位与落点物理/定位星状态。",
             ),
             "strengths": OmitView(
                 paths=(
-                    "vedic_chart.strengths.sthana_bala",
-                    "vedic_chart.strengths.dig_bala",
-                    "vedic_chart.strengths.naisargika_bala",
-                    "vedic_chart.strengths.drik_bala",
-                    "vedic_chart.strengths.kala_bala",
-                    "vedic_chart.strengths.cheshta_bala",
-                    "vedic_chart.strengths.bhava_bala",
-                    "vedic_chart.strengths.shadbala_assessment.ishta_kashta",
+                    "strengths.sthana_bala",
+                    "strengths.dig_bala",
+                    "strengths.naisargika_bala",
+                    "strengths.drik_bala",
+                    "strengths.kala_bala",
+                    "strengths.cheshta_bala",
+                    "strengths.bhava_bala",
+                    "strengths.shadbala_assessment.ishta_kashta",
                 ),
                 purpose="展开六力与宫位力（Shadbala / Bhava Bala）明细。",
             ),
             "ashtakavarga": OmitView(
-                paths=("vedic_chart.ashtakavarga",),
+                paths=("ashtakavarga",),
                 purpose="展开八分表（Ashtakavarga 与 Pinda）。",
             ),
             "nakshatras": OmitView(
-                paths=("vedic_chart.nakshatras",),
+                paths=("nakshatras",),
                 purpose="展开全盘星体二十七宿（Nakshatra / Pada）。",
             ),
             "bhava_chalit": OmitView(
                 paths=(
-                    "vedic_chart.bhava_chalit.bhavas",
-                    "vedic_chart.bhava_chalit.placements",
+                    "bhava_chalit.bhavas",
+                    "bhava_chalit.placements",
                 ),
                 purpose="展开宫位偏移盘（Bhava Chalit）。",
             ),
-            "profile_and_sensitivity": OmitView(
-                paths=("vedic_chart.profile", "vedic_chart.birth_time_sensitivity"),
-                purpose="展开印占配置档案与出生时间敏感度。",
+            "profile": OmitView(
+                paths=("profile",),
+                purpose="展开印占配置档案与时标细节。",
             ),
         },
         summary_builder=_build_vedic_chart_summary,
@@ -871,7 +862,7 @@ SPECS: list[ToolSpec] = [
         required_output_fields=(
             "analysis_context",
             "person_info",
-            "vimshottari",
+            "timeline",
             "summary",
         ),
         summary="印占 Vimshottari 分期（及可选 Yogini / Ashtottari / Chara）：2–6层大运子期与出生剩余运。",
@@ -903,17 +894,17 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/astrology/vimshottari-dasha",
         omit_views={
             "timeline": OmitView(
-                paths=("vimshottari.timeline.*.antardashas",),
+                paths=("timeline.*.antardashas",),
                 purpose="展开各大运期下的二级子运（Antardasha）完整时间线。",
                 unomit_when=_vimshottari_needs_antardashas,
             ),
             "subdivisions": OmitView(
-                paths=("vimshottari.subdivisions.siblings_by_level",),
+                paths=("subdivisions.siblings_by_level",),
                 purpose="展开 3–6 层递归运主链的同层九星分期。",
             ),
             "birth_time_sensitivity": OmitView(
-                paths=("vimshottari.birth_time_sensitivity", "vimshottari.rule_ids"),
-                purpose="展开月宿交界与出生时间敏感度摘要及规则编号。",
+                paths=("birth_time_sensitivity",),
+                purpose="展开月宿交界与出生时间敏感度摘要。",
             ),
             "yogini_timeline": OmitView(
                 paths=("yogini.timeline",),
@@ -985,7 +976,6 @@ SPECS: list[ToolSpec] = [
                 paths=(
                     "midpoint_analysis.factors",
                     "midpoint_analysis.midpoint_axes",
-                    "midpoint_analysis.profile.physical_ephemeris_source",
                 ),
                 purpose="展开 22 因素与 253 条完整中点轴明细。",
             ),
@@ -1001,7 +991,6 @@ SPECS: list[ToolSpec] = [
                     "midpoint_analysis.solar_arc_analysis.directed_factors",
                     "midpoint_analysis.solar_arc_analysis.original_table_1925",
                     "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
-                    "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
                     "midpoint_analysis.solar_arc_analysis.daily_meridian",
                     "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry",
                 ),
@@ -1012,7 +1001,6 @@ SPECS: list[ToolSpec] = [
                     "midpoint_analysis.birth_time_sensitivity.factor_spans",
                     "midpoint_analysis.birth_time_sensitivity.source_pattern",
                     "midpoint_analysis.birth_time_sensitivity.samples",
-                    "midpoint_analysis.birth_time_sensitivity.physical_ephemeris_sources",
                     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
                     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
                     "midpoint_analysis.comparative_geometry",
@@ -1093,11 +1081,9 @@ SPECS: list[ToolSpec] = [
                     "chart.aspects",
                     "chart.planets.*.dignity",
                     "chart.balance_basis",
-                    "chart.chart_profile.derivation_policy",
                     "chart.chart_profile.aspect_policy",
-                    "chart.chart_profile.physical_ephemeris_source",
                 ),
-                purpose="展开合盘主盘宫位、相位详表、尊贵与推导口径。",
+                purpose="展开合盘主盘宫位、相位详表、尊贵与相位策略。",
             ),
             "marks_details": OmitView(
                 paths=(
@@ -1106,11 +1092,9 @@ SPECS: list[ToolSpec] = [
                     "marks_charts.*.aspects",
                     "marks_charts.*.planets.*.dignity",
                     "marks_charts.*.balance_basis",
-                    "marks_charts.*.chart_profile.derivation_policy",
                     "marks_charts.*.chart_profile.aspect_policy",
-                    "marks_charts.*.chart_profile.physical_ephemeris_source",
                 ),
-                purpose="展开 Marks 个人盘宫位、相位详表、尊贵与推导口径。",
+                purpose="展开 Marks 个人盘宫位、相位详表、尊贵与相位策略。",
             ),
         },
         summary_builder=_build_relationship_chart_summary,

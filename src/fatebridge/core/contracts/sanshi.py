@@ -6,12 +6,11 @@ from collections.abc import Mapping
 
 from pydantic import BaseModel, JsonValue, ValidationInfo, model_validator
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
 from fatebridge.core.contracts.common import (
     AnalysisContext,
     CalendarContext,
     FourPillars,
-    Object,
 )
 from fatebridge.core.contracts.jinkou import (
     Jinkou,
@@ -69,7 +68,7 @@ from fatebridge.core.metaphysics.liureng.stars import (
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
 from fatebridge.core.metaphysics.ren_diurnal import resolve_diurnal
 from fatebridge.core.metaphysics.ren_gods import noble_start
-from fatebridge.core.receipt_models import RunMetadata
+from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.utils.data import (
     BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
@@ -94,15 +93,11 @@ __all__ = [
     "NobleSourceComparison",
     "PalaceCorrespondence",
     "PalaceCorrespondences",
-    "QimenSubresult",
     "REN_ANCHOR_TOOLS",
     "RenAnchoredOutput",
     "SanshiCombinedChartOutput",
     "SanshiFact",
-    "SanshiSubresult",
-    "SanshiSubresults",
     "SanshiSynthesis",
-    "TaiyiSubresult",
     "require_complete_ren_anchors",
 ]
 
@@ -146,7 +141,7 @@ class PalaceCorrespondence(PartialOutput):
     liuren: CorrespondenceLiuren | None = None
 
 
-class CorrespondenceRuleset(PartialOutput):
+class CorrespondenceRuleset(AuditOutput):
     id: str | None = None
     version: str | None = None
     conformance: str | None = None
@@ -187,28 +182,6 @@ class SanshiSynthesis(PartialOutput):
     facts: list[SanshiFact] | None = None
     palace_correspondences: PalaceCorrespondences | None = None
     noble_source_assessment: NobleSourceAssessment | None = None
-
-
-class SanshiSubresult(PartialOutput):
-    analysis_context: AnalysisContext | None = None
-    analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
-    four_pillars: FourPillars | None = None
-    liuren: Liuren | None = None
-
-
-class QimenSubresult(SanshiSubresult):
-    pan: Qimen | None = None
-
-
-class TaiyiSubresult(SanshiSubresult):
-    pan: Taiyi | None = None
-
-
-class SanshiSubresults(PartialOutput):
-    liuren: SanshiSubresult | None = None
-    qimen: QimenSubresult | None = None
-    taiyi: TaiyiSubresult | None = None
 
 
 def _get(obj: object, *parts: str) -> object:
@@ -627,18 +600,13 @@ class RenAnchoredOutput(PartialOutput):
     def shared_ren_calculation_anchors(self, info: ValidationInfo) -> RenAnchoredOutput:
         complete = bool(info.context and info.context.get("full_result"))
         pillars = _get(self, "four_pillars")
-        board = _get(self, "liuren")
-        sub = _get(self, "subresults", "liuren")
-        if sub is not None:
-            subpillars = _get(sub, "four_pillars")
-            _liuren(_get(sub, "liuren"), subpillars, complete=complete)
-            if pillars is None:
-                pillars = subpillars
+        board = self if isinstance(self, Liuren) else _get(self, "liuren")
         _liuren(board, pillars, _get(self, "runyear"), complete=complete)
-        _jinkou(_get(self, "jinkou"), pillars, board)
-        _jinkou(_get(self, "jinkou", "year_fate", "course"), pillars, board)
+        jinkou_board = self if isinstance(self, Jinkou) else _get(self, "jinkou")
+        _jinkou(jinkou_board, pillars, board)
+        _jinkou(_get(jinkou_board, "year_fate", "course"), pillars, board)
         _jinkou(
-            _get(self, "jinkou", "natal_course", "course"),
+            _get(jinkou_board, "natal_course", "course"),
             pillars,
             board,
         )
@@ -720,23 +688,19 @@ def require_complete_ren_anchors(
         validate_selection(obj, complete=True)
 
     if not _year_course:
-        board = _get(result, "liuren")
-        if key == "sanshi_combined_chart":
-            sub = _get(result, "subresults", "liuren")
-            pillars(_get(sub, "four_pillars"))
-            sub_board = _get(sub, "liuren")
-            if sub_board is not None and sub_board is not board:
-                liuren(sub_board)
-        else:
-            pillars(_get(result, "four_pillars"))
-        if key != "jinkou" or board is not None:
-            liuren(board)
+        pillars(_get(result, "four_pillars"))
+        if key == "liuren_chart":
+            liuren(result)
+        elif key in {"liuren_yearly_timing", "sanshi_combined_chart"}:
+            liuren(_get(result, "liuren"))
+        elif key == "jinkou":
+            board = _get(result, "liuren")
+            if board is not None:
+                liuren(board)
     if key == "liuren_yearly_timing":
         require(result, ("runyear.year_fate.day_ganzhi",))
     if key == "jinkou":
-        jinkou_board = result.get("jinkou")
-        if not isinstance(jinkou_board, Mapping):
-            raise ValueError("完整金口诀输出缺少主盘依据")
+        jinkou_board = result
         align_branch_breaks(jinkou_board, complete=True)
         published_dates_policy = _get(
             result, "calendar_context", "ren_calendar_policy"
@@ -747,38 +711,39 @@ def require_complete_ren_anchors(
         require_complete_branch_stars(jinkou_board)
         require_complete_relations(jinkou_board)
         require(
-            result,
+            jinkou_board,
             (
-                "jinkou.calendar_policy.effective_day_ganzhi",
-                "jinkou.stem_relations.day_stem",
-                "jinkou.definition_evidence.day_stem",
-                "jinkou.definition_evidence.hour_branch",
-                "jinkou.definition_evidence.day_night_candidates",
-                "jinkou.definition_evidence.ding_routes",
-                "jinkou.overview.di_fen",
-                "jinkou.overview.month_general.branch",
-                "jinkou.overview.is_diurnal",
-                "jinkou.overview.diurnal_evidence.hour_branch",
-                "jinkou.rows",
-                "jinkou.relations.si_jue.natal.left_branch",
-                "jinkou.relations.si_jue.natal.status",
-                "jinkou.relations.si_jue.natal.input_source",
-                "jinkou.relations.si_jue.unavailable",
+                "calendar_policy.effective_day_ganzhi",
+                "stem_relations.day_stem",
+                "definition_evidence.day_stem",
+                "definition_evidence.hour_branch",
+                "definition_evidence.day_night_candidates",
+                "definition_evidence.ding_routes",
+                "overview.di_fen",
+                "overview.month_general.branch",
+                "overview.is_diurnal",
+                "overview.diurnal_evidence.hour_branch",
+                "rows",
+                "relations.si_jue.natal.left_branch",
+                "relations.si_jue.natal.status",
+                "relations.si_jue.natal.input_source",
+                "relations.si_jue.unavailable",
             ),
         )
-        natal = _get(result, "jinkou", "relations", "si_jue", "natal")
+        natal = _get(jinkou_board, "relations", "si_jue", "natal")
         if not isinstance(natal, dict) or any(
             k not in natal for k in ("right_branch", "matched", "element")
         ):
             raise ValueError("完整金口诀须保留大绝的本命支及可空判定")
         if not _year_course:
             require_complete_natal_course(jinkou_board)
-            natal_child = _get(result, "jinkou", "natal_course", "course")
+            natal_child = _get(jinkou_board, "natal_course", "course")
             if isinstance(natal_child, Mapping) and natal_child:
-                require_complete_ren_anchors(
-                    key, dict(result, jinkou=natal_child), _year_course=True
-                )
-            annual = _get(result, "jinkou", "year_fate")
+                natal_payload: dict[str, object] = dict(natal_child)
+                if "calendar_context" in result:
+                    natal_payload["calendar_context"] = result["calendar_context"]
+                require_complete_ren_anchors(key, natal_payload, _year_course=True)
+            annual = _get(jinkou_board, "year_fate")
             if not isinstance(annual, dict) or any(
                 name not in annual
                 for name in (
@@ -805,17 +770,18 @@ def require_complete_ren_anchors(
             annual_course = annual.get("course")
             if isinstance(annual_course, Mapping) and annual_course:
                 require(annual_course, ("overview.di_fen_source",))
-                child = dict(result, jinkou=annual_course)
-                require_complete_ren_anchors(key, child, _year_course=True)
+                annual_payload: dict[str, object] = dict(annual_course)
+                if "calendar_context" in result:
+                    annual_payload["calendar_context"] = result["calendar_context"]
+                require_complete_ren_anchors(key, annual_payload, _year_course=True)
 
 
-class LiurenChartOutput(ProjectedOutput, RenAnchoredOutput):
+class LiurenChartOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
-    liuren: Liuren | None = None
 
 
 class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
@@ -829,13 +795,12 @@ class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
     runyear: Runyear | None = None
 
 
-class JinkouOutput(ProjectedOutput, RenAnchoredOutput):
+class JinkouOutput(ProjectedOutput, Jinkou, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
-    jinkou: Jinkou | None = None
 
 
 class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
@@ -846,6 +811,5 @@ class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
     liuren: Liuren | None = None
     qimen: Qimen | None = None
     taiyi: Taiyi | None = None
-    subresults: SanshiSubresults | None = None
     summary: str | None = None
     synthesis: SanshiSynthesis | None = None

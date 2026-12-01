@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.time_scales import ephemeris_time
@@ -25,6 +25,29 @@ from fatebridge.core.human_design.time import (
     resolve_birth_clock,
 )
 from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.places import resolve_place_location
+
+
+def _resolve_timezone(
+    birth_timezone: str | None,
+    birth_place: str | None,
+    *,
+    place_field: str = "birth_place",
+    tz_label: str = "birth_timezone",
+) -> str:
+    if isinstance(birth_timezone, str) and birth_timezone.strip():
+        return birth_timezone
+    if (
+        isinstance(birth_place, str)
+        and birth_place.strip()
+        and birth_place.strip() != "未提供"
+    ):
+        resolved = resolve_place_location(birth_place, place_field=place_field)
+        if resolved.timezone is not None:
+            return resolved.timezone
+    raise ValueError(
+        f"必须提供 {tz_label}（IANA 时区或 UTC 偏移），或提供支持的 {place_field} 自动解析时区"
+    )
 
 
 def _single_chart(
@@ -33,7 +56,7 @@ def _single_chart(
     birth_month: int,
     birth_day: int,
     birth_hour: int,
-    birth_minute: int,
+    birth_minute: int = 0,
     birth_timezone: str,
     birth_second: int = 0,
     node_mode: str = "true",
@@ -74,18 +97,23 @@ def calculate_human_design(
     birth_month: int,
     birth_day: int,
     birth_hour: int,
-    birth_minute: int,
-    birth_timezone: str,
+    birth_minute: int = 0,
+    birth_timezone: str | None = None,
+    birth_place: str | None = None,
     birth_second: int = 0,
     name: str | None = None,
     node_mode: str = "true",
-    require_swiss_files: bool = False,
+    ephemeris_policy: Literal["auto", "require_data_files"] = "auto",
     birth_time_uncertainty_minutes: int = 0,
     cycle_reference_datetime: str | None = None,
     transit_datetime: str | None = None,
     partner: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
+    if ephemeris_policy not in ("auto", "require_data_files"):
+        raise ValueError("ephemeris_policy 必须为 auto 或 require_data_files")
+    require_swiss_files = ephemeris_policy == "require_data_files"
+    resolved_timezone = _resolve_timezone(birth_timezone, birth_place)
     clock, chart = _single_chart(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -93,7 +121,7 @@ def calculate_human_design(
         birth_hour=birth_hour,
         birth_minute=birth_minute,
         birth_second=birth_second,
-        birth_timezone=birth_timezone,
+        birth_timezone=resolved_timezone,
         node_mode=node_mode,
         require_swiss_files=require_swiss_files,
     )
@@ -120,7 +148,7 @@ def calculate_human_design(
             a["ephemeris_model"]
             for values in chart["activations"].values()
             for a in values
-            if a["body"] in BODY_IDS
+            if a["id"] in BODY_IDS
         }
     )
     bg = chart["bodygraph"]
@@ -136,11 +164,11 @@ def calculate_human_design(
         "calculation_policy": {
             "calendar": "proleptic_gregorian",
             "birth_local": clock.local_label,
-            "birth_timezone": birth_timezone,
+            "birth_timezone": resolved_timezone,
             "node_mode": node_mode,
             "ephemeris_model": "+".join(models),
             "ephemeris_version": runtime.swe.version if runtime.swe else None,
-            "require_swiss_files": require_swiss_files,
+            "ephemeris_policy": ephemeris_policy,
             "gate_41_start_degrees": 302.0,
         },
         "summary": (
@@ -165,14 +193,20 @@ def calculate_human_design(
             **transit_overlay(chart, t_pos),
         }
     if partner is not None:
+        partner_timezone = _resolve_timezone(
+            partner.get("birth_timezone"),
+            partner.get("birth_place"),
+            place_field="partner.birth_place",
+            tz_label="partner.birth_timezone",
+        )
         _, partner_chart = _single_chart(
             birth_year=partner["birth_year"],
             birth_month=partner["birth_month"],
             birth_day=partner["birth_day"],
             birth_hour=partner["birth_hour"],
-            birth_minute=partner["birth_minute"],
+            birth_minute=partner.get("birth_minute", 0),
             birth_second=partner.get("birth_second", 0),
-            birth_timezone=partner["birth_timezone"],
+            birth_timezone=partner_timezone,
             node_mode=node_mode,
             require_swiss_files=require_swiss_files,
         )

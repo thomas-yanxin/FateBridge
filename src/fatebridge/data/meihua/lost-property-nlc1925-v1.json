@@ -15,7 +15,7 @@
       "卷二一六",
       "卷二一七"
     ],
-    "attribution_scope": "Hosting catalogue metadata; no independent authorship certification"
+    "attribution_scope": "Hosting catalogue metadata"
   },
   "comparison_source": {
     "id": "wikisource_1441921",
@@ -39,9 +39,9 @@
       "source_id": "nlc_1925",
       "section": "失物占第十五",
       "quote": "體尅用可尋遲得",
-      "reading": "所选本取可寻但迟得的传统象义；迟得没有数值期限",
+      "reading": "所选本取可寻但迟得之象",
       "semantic_tags": [
-        "source_symbol_not_verified_loss_or_recovery"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "relative_delay_only",
       "source_witness": {
@@ -64,9 +64,9 @@
       "source_id": "nlc_1925",
       "section": "失物占第十五",
       "quote": "用尅體不可尋",
-      "reading": "所选本取难以寻得的传统象义；不是停止寻找的指令或实际失而不得的核实",
+      "reading": "所选本取不可寻之象",
       "semantic_tags": [
-        "source_symbol_not_verified_loss_or_recovery"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -89,9 +89,9 @@
       "source_id": "nlc_1925",
       "section": "失物占第十五",
       "quote": "體生用物難見",
-      "reading": "所选本取物难见的传统象义；未核定物品状态",
+      "reading": "所选本取物难见之象",
       "semantic_tags": [
-        "source_symbol_not_verified_loss_or_recovery"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -114,9 +114,9 @@
       "source_id": "nlc_1925",
       "section": "失物占第十五",
       "quote": "用生體物易尋",
-      "reading": "所选本取物易寻的传统象义；未核定寻获或概率",
+      "reading": "所选本取物易寻之象",
       "semantic_tags": [
-        "source_symbol_not_verified_loss_or_recovery"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -139,9 +139,9 @@
       "source_id": "nlc_1925",
       "section": "失物占第十五",
       "quote": "體用比和物不失矣",
-      "reading": "物不失矣仅为原文占辞，不能否认已报遗失，也不能据此断定未丢或已找回",
+      "reading": "所选本取物不失矣之象",
       "semantic_tags": [
-        "source_symbol_not_verified_loss_or_recovery"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -373,9 +373,6 @@
     "directions_from_lost_property_chapter_not_early_heaven_numbers": true,
     "physical_reference_origin": null,
     "numeric_bearings": null,
-    "geographic_coordinates": null,
-    "search_permission": null,
-    "real_location": null,
-    "outcome": null
+    "geographic_coordinates": null
   }
 }

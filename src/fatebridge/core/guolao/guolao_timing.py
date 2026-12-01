@@ -62,8 +62,7 @@ def enrich_guolao_timing(
     if utc_ordering_key(instant) < utc_ordering_key(recorded):
         raise ValueError("果老目标时刻不能早于记录的出生时刻")
 
-    g = payload["guolao"]
-    mansion_frame = g.get("mansion_frame", "modern_equatorial")
+    mansion_frame = payload.get("mansion_frame", "modern_equatorial")
     calendar_clock = _calendar_clock(instant, recorded)
     calendar_datetime = (
         None
@@ -75,16 +74,18 @@ def enrich_guolao_timing(
     if target_scales.tt is None:
         raise RuntimeError("果老目标时刻缺少可用 TT 星历")
     target_jd_tt = target_scales.tt.as_float()
-    birth_year_num = ephemeris.fast_lichun_year(recorded, g["profile"]["julian_day_tt"])
+    birth_year_num = ephemeris.fast_lichun_year(
+        recorded, payload["profile"]["julian_day_tt"]
+    )
     target_year_num = ephemeris.fast_lichun_year(calendar_clock, target_jd_tt)
     year_stem, year_branch = year_ganzhi(target_year_num)
 
-    birth_gods = g["god_positions"]
-    life = g["life_palace"]
+    birth_gods = payload["god_positions"]
+    life = payload["life_palace"]
     branch = classical.small_limit_branch(
         life["branch"], birth_gods["year_branch"], year_branch
     )
-    palace_by_branch = {p["branch"]: p for p in g["palaces"]}
+    palace_by_branch = {p["branch"]: p for p in payload["palaces"]}
     palace = palace_by_branch[branch]
 
     context = replace(
@@ -100,7 +101,7 @@ def enrich_guolao_timing(
     )
     raw = ephemeris.positions(
         context,
-        hsys=0,
+        hsys="whole_sign",
         zodiacal=zodiacal,
         observer_geometry=False,
         mansion_frame=mansion_frame,
@@ -120,9 +121,9 @@ def enrich_guolao_timing(
         bodies.append(body)
 
     # 洞微大限 current period by elapsed Julian years
-    target_age = (target_jd_tt - g["profile"]["julian_day_tt"]) / 365.25
+    target_age = (target_jd_tt - payload["profile"]["julian_day_tt"]) / 365.25
     sun_deg_in_palace = next(
-        b["zodiac_longitude"] % 30.0 for b in g["bodies"] if b["id"] == "Sun"
+        b["zodiac_longitude"] % 30.0 for b in payload["bodies"] if b["id"] == "sun"
     )
     dongwei = classical.dongwei_daxian(
         life_branch_str=life["branch"],
@@ -130,6 +131,7 @@ def enrich_guolao_timing(
         birth_year=birth_year_num,
         target_age=max(0.0, target_age),
     )
+    payload["dongwei_daxian"] = dongwei
 
     small_limit = {
         "branch": branch,
@@ -147,14 +149,13 @@ def enrich_guolao_timing(
         "placement_classical_acceptance": False,
     }
 
-    g["timing"] = {
+    payload["timing"] = {
         "status": "complete",
         "analysis_datetime": target_calendar.isoformat(),
         "calendar_datetime": calendar_datetime,
         "calendar_timezone": birth.timezone,
         "calendar": "proleptic_gregorian",
         "small_limit": small_limit,
-        "dongwei_daxian": dongwei,
         "transit_bodies": bodies,
         "mansion_boundaries": raw["boundaries"],
         "profile": {
@@ -168,20 +169,22 @@ def enrich_guolao_timing(
             "ayanamsha": raw["ayanamsha"],
             "zodiac": raw["zodiac_info"]["zodiac"],
             "position_basis": "geocentric_apparent_target_sky",
-            "mansion_basis": g["lunar_mansion_system"],
+            "mansion_basis": payload["lunar_mansion_system"],
             "purple_model": moira.PURPLE_CLOUDS_MODEL_ID,
         },
         "limitations": [],
     }
 
     if month_basis == "jie_month":
-        birth_sun_lon = next(b["longitude"] for b in g["bodies"] if b["id"] == "Sun")
-        target_sun_lon = raw["states"]["Sun"]["longitude"]
+        birth_sun_lon = next(
+            b["longitude"] for b in payload["bodies"] if b["id"] == "sun"
+        )
+        target_sun_lon = raw["states"]["sun"]["longitude"]
         bm_num, bm_br = _jie_month_number(birth_sun_lon)
         tm_num, tm_br = _jie_month_number(target_sun_lon)
         m_branch = classical.month_limit_branch(branch, bm_num, tm_num)
         m_palace = palace_by_branch[m_branch]
-        g["timing"]["month_limit"] = {
+        payload["timing"]["month_limit"] = {
             "status": "complete",
             "model_id": "guolao_month_limit_jie_v1",
             "source_id": guolao.EDITION,
@@ -200,7 +203,7 @@ def enrich_guolao_timing(
         tm_num = max(1, min(12, int(t_lunar.get("month", 1))))
         m_branch = classical.month_limit_branch(branch, bm_num, tm_num)
         m_palace = palace_by_branch[m_branch]
-        g["timing"]["month_limit"] = {
+        payload["timing"]["month_limit"] = {
             "status": "complete",
             "model_id": "guolao_month_limit_lunar_utc8_v1",
             "source_id": guolao.EDITION,

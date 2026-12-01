@@ -28,8 +28,7 @@
         "fixed_transcription_variant": "余三為初爻",
         "variant_resolution": "Selected facsimile reads 零三為爻; total 27 modulo 6 is 3 and supplied 豐變震 also moves line 3. Fixed revision remains unchanged. Counts are supplied historical-example facts, not universal glyph stroke counts."
       },
-      "selected_source_id": "nlc_1925",
-      "historical_examples_are_observed_validation": false
+      "selected_source_id": "nlc_1925"
     },
     {
       "id": "object_count",
@@ -92,7 +91,7 @@
       "section": "一字占至十一字占、今日動靜如何",
       "kind": "text_rule",
       "quote": "平聲為一數，上聲為二數，去聲為三數，入聲為四數。",
-      "statement": "四至十字按所报平上去入1/2/3/4分组，奇数少字为上，以原总数取爻且不加时。原例动静取去声，与所列广韵片段归上声不同；不能把四声一概认作唯一中古音，或用拼音调号代替。tone_reference只记录调用方音系和来源声明，未独立鉴定；原例类别比较不改输入，也不认定哪个音系为唯一古法。",
+      "statement": "四至十字按所报平上去入1/2/3/4分组，奇数少字为上，以原总数取爻且不加时。原例动静取去声，与所列广韵片段归上声不同，不可用现代拼音调号代替。tone_reference按调用方声明记录音系与来源，原例比较不改动输入。",
       "tone_evidence_profile": "meihua_tone_input_v1@1.0.0"
     },
     {
@@ -117,7 +116,7 @@
       "section": "一字占至十一字占",
       "kind": "text_rule",
       "quote": "止用字數。如字數均平，則以半為上卦，以半為下卦。又合二卦總數取爻。",
-      "statement": "默认固定转录2690596保留十一至百字的工作范围；所选文明书局和德聚堂影印作百餘字，精确上限未裁定。须显式text_basis选择文明书局选段才可超过100，且仅标为软件算术扩展，不以1百万的软件保护上限宣称原书数量范围已验证。合二卦总数按明示原字数或两卦卦序数取爻，不加时数；有分歧时两套实际卦变和解释均保留，原字数默认数值不改，不裁定唯一古法。",
+      "statement": "默认固定转录2690596工作范围为11至100字；所选文明书局与德聚堂影印作“百餘字”，精确上限未定，需显式选择 text_basis=nlc1925_selected_span 方可超过100字（软件上限1,000,000）。合二卦总数按明示原字数或两卦卦序数取爻，不加时数；分歧时保留两套候选。",
       "source_witnesses": [
         {
           "source_id": "meihua-volume-1",
@@ -155,7 +154,7 @@
     {
       "id": "specific_over_general",
       "kind": "software_convention",
-      "statement": "丈尺及字占遵对应章节和具体演算例，不将一般取爻加时句机械套到全部方法；不足以认定全书无分歧。"
+      "statement": "丈尺及字占遵对应章节和具体演算例，不将一般取爻加时句机械套到全部方法。"
     },
     {
       "id": "context_overrides",
@@ -163,7 +162,7 @@
       "section": "卦斷遺論",
       "kind": "text_rule",
       "quote": "凡占卜決斷，固以體用為主，然有不拘體用者。",
-      "statement": "比和或生助不自动等于现实成败；西林寺是原文反例，不把四段关系投票或累加成通用吉分。"
+      "statement": "体用比和或生助需结合外应与具体语境参看（如西林寺例），不把四段关系简单累加为单一评分。"
     }
   ],
   "sources": [
@@ -184,7 +183,7 @@
       "url": "https://commons.wikimedia.org/w/index.php?title=File:GGZBCK415_梅花易數_増補詳注六爻一撮金易數_官板大六壬神課金口訣_邵子易數_大六壬課經集.pdf&oldid=1155031066",
       "original_pdf_index": 7,
       "selected_pdf_index": 1,
-      "scope": "Only selected十一字以上至於百餘字and合二卦總數span; assistant visual reading, not full-book or independent expert authentication."
+      "scope": "Selected 十一字以上至於百餘字 and 合二卦總數 span from Dejutang facsimile."
     },
     {
       "id": "nlc_1925_today_tones",
@@ -195,5 +194,5 @@
       ]
     }
   ],
-  "edition": "基础规则沿用维基文库固定修订转录；加数例据文明书局本所选影印段，非全书校勘或作者认证"
+  "edition": "基础规则沿用维基文库固定修订转录；加数例据文明书局本所选影印段。"
 }

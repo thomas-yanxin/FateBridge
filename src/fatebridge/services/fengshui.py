@@ -234,7 +234,7 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
                 query_at=(
                     None if request.effective_year is not None else request.query_at
                 ),
-                timezone_name=request.timezone_name,
+                analysis_timezone=request.analysis_timezone,
                 ruleset_id=request.annual_ruleset_id,
             )
         )
@@ -255,7 +255,7 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
         layers["xuankong_natal"] = _natal_layer(natal, request.placements)
     if "monthly_stars" in request.selected_methods:
         monthly = request.monthly or MonthlyRequest(
-            query_at=request.query_at, timezone_name=request.timezone_name
+            query_at=request.query_at, analysis_timezone=request.analysis_timezone
         )
         layers["monthly_stars"] = monthly_stars(monthly)
 

@@ -13,6 +13,7 @@ import fatebridge
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
+from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.services.tool_catalog import all_catalog, all_plugins
 
 VALID_TRADITIONS = frozenset(get_args(Tradition))
@@ -97,7 +98,7 @@ def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadat
 
     for tool_name, guidance in call_guidance.items():
         assert tool_name in spec_by_name, f"Unknown tool {tool_name!r} in call_guidance"
-        valid_views = set(spec_by_name[tool_name].omit_views)
+        valid_views = set(spec_by_name[tool_name].omit_views) | {AUDIT_VIEW_NAME}
         for text in _iter_guidance_strings(guidance):
             assert (
                 "first_view" not in text
@@ -130,7 +131,7 @@ def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadat
             ):
                 other_tool = match.group(1)
                 target_views = (
-                    set(spec_by_name[other_tool].omit_views)
+                    set(spec_by_name[other_tool].omit_views) | {AUDIT_VIEW_NAME}
                     if other_tool in spec_by_name
                     else valid_views
                 )
@@ -161,8 +162,11 @@ def test_omit_views_are_ssot_with_zero_zombies() -> None:
                     assert (
                         path in static_omit
                     ), f"Zombie OmitView {spec.name}.{view_name}: path {path!r} not in default_omit"
+        assert AUDIT_VIEW_NAME not in spec.omit_views, spec.name
         derived = evidence_views(spec) or {}
-        assert set(derived.keys()) == set(spec.omit_views.keys())
+        assert set(derived.keys()) == set(spec.omit_views.keys()) | {AUDIT_VIEW_NAME}
+        assert derived[AUDIT_VIEW_NAME]["fields"] == []
+        assert derived[AUDIT_VIEW_NAME]["purpose"].strip()
         for view_name, view in spec.omit_views.items():
             assert derived[view_name]["fields"] == list(view.paths)
 
@@ -226,9 +230,9 @@ def test_vedic_chart_explicit_divisions_auto_unomit() -> None:
             "divisions": [2, 9],
         },
     )
-    charts = res["vedic_chart"]["charts"]
-    assert "D2" in charts
-    assert "D9" in charts
+    charts = res["charts"]
+    assert "d2" in charts
+    assert "d9" in charts
     omitted_views = set(res["run_metadata"].get("omitted_views", []))
     assert "d9" not in omitted_views
     assert "divisions" not in omitted_views
@@ -243,7 +247,7 @@ def test_windowed_timelines_and_optional_dasha_auto_unomit() -> None:
             "window_end": "2028-12-31",
         },
     )
-    assert "timeline" in firdaria_win["firdaria"]
+    assert "timeline" in firdaria_win
     assert "timeline" not in firdaria_win["run_metadata"].get("omitted_views", [])
 
     vedic_birth = {k: v for k, v in _BIRTH_SAMPLE.items() if k != "gender"}
@@ -302,16 +306,53 @@ def test_slim_run_metadata_omits_empty_boilerplate_and_replay_shell() -> None:
     meta = res["run_metadata"]
     assert "replay" not in meta
     assert "effective_time" not in meta
-    assert isinstance(meta["as_of"], str) and meta["as_of"]
-    assert "warnings" not in meta
-    assert "clock_timezones" not in meta
-    assert "replay_overrides" not in meta
-    assert "engine_is_approximate" not in meta
+    for hidden in (
+        "run_id",
+        "generated_at",
+        "duration_ms",
+        "tool_name",
+        "engine",
+        "as_of",
+        "warnings",
+        "clock_timezones",
+        "replay_overrides",
+        "engine_is_approximate",
+    ):
+        assert hidden not in meta, hidden
+    assert AUDIT_VIEW_NAME in meta["omitted_views"]
+
+    audited = fatebridge.run("bazi_overview", dict(_BIRTH_SAMPLE), include=["audit"])
+    audit_meta = audited["run_metadata"]
+    for key in (
+        "run_id",
+        "tool_name",
+        "generated_at",
+        "engine",
+        "as_of",
+        "duration_ms",
+    ):
+        assert key in audit_meta, key
+    assert AUDIT_VIEW_NAME not in audit_meta.get("omitted_views", [])
 
 
 # ---------------------------------------------------------------------------
 # 6. Batch $ref Hoisting, Redundant Metadata Strip & Ergonomics
 # ---------------------------------------------------------------------------
+
+
+def _normalize_geocoder_source(payload: dict[str, Any]) -> dict[str, Any]:
+    """Ignore batch SubjectProfile pre-resolution provenance when comparing business equivalence."""
+    person = payload.get("person_info")
+    if not isinstance(person, dict) or not isinstance(
+        person.get("time_adjustment"), dict
+    ):
+        return payload
+    ta = {
+        k: v
+        for k, v in person["time_adjustment"].items()
+        if k not in {"longitude_source", "resolved_place", "resolution_level"}
+    }
+    return {**payload, "person_info": {**person, "time_adjustment": ta}}
 
 
 def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> None:
@@ -334,14 +375,23 @@ def test_batch_hoists_shared_blocks_losslessly_and_strips_redundant_meta() -> No
     )
     for item in batch["results"]:
         meta = item["result"]["run_metadata"]
-        assert "tool_name" not in meta
-        assert "as_of" not in meta
+        for hidden in (
+            "tool_name",
+            "as_of",
+            "run_id",
+            "generated_at",
+            "duration_ms",
+            "engine",
+        ):
+            assert hidden not in meta, hidden
 
     # Verify lossless resolution against standalone call
-    standalone_chart = fatebridge.run(
-        "bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of
+    standalone_chart = _normalize_geocoder_source(
+        fatebridge.run("bazi_birth_chart", dict(_BIRTH_SAMPLE), as_of=as_of)
     )
-    resolved_chart = _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
+    resolved_chart = _normalize_geocoder_source(
+        _resolve_batch_refs(batch["results"][1]["result"], batch["shared"])
+    )
     for key, val in standalone_chart.items():
         if key != "run_metadata":
             assert resolved_chart[key] == val
@@ -361,13 +411,13 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
         context={
-            "year": 2026,
-            "month": 6,
-            "day": 15,
-            "hour": 12,
-            "minute": 0,
-            "timezone": "Asia/Shanghai",
-            "place": "上海",
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_place": "上海",
             "use_true_solar_time": True,
         },
     )
@@ -383,11 +433,11 @@ def test_batch_context_injects_return_location_and_blocks_birth_leak() -> None:
             "analysis_minute": 0,
         },
     )
-    sr_asc = batch["results"][0]["result"]["solar_return"]["ascendant"]["longitude"]
+    sr_asc = batch["results"][0]["result"]["ascendant"]["longitude"]
     wt_asc = batch["results"][1]["result"]["returns"]["solar_return"]["ascendant"][
         "longitude"
     ]
-    bj_asc = sr_standalone_bj["solar_return"]["ascendant"]["longitude"]
+    bj_asc = sr_standalone_bj["ascendant"]["longitude"]
     assert sr_asc == pytest.approx(wt_asc, abs=1e-4)
     assert abs(sr_asc - bj_asc) > 5.0  # Relocated from Beijing to Shanghai
 
@@ -408,7 +458,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
                 "id": "st",
                 "tool": "solar_terms_for_year",
                 "subject": "p1",
-                "arguments": {"year": 2026},
+                "arguments": {"analysis_year": 2026},
             }
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
@@ -425,7 +475,7 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
             {
                 "id": "st",
                 "tool": "solar_terms_for_year",
-                "arguments": {"year": 2026},
+                "arguments": {"analysis_year": 2026},
             }
         ],
         defaults={"nonexistent_flag": True},
@@ -441,21 +491,21 @@ def test_batch_rejects_unsupported_subject_unused_defaults_and_gives_ergonomic_h
             {
                 "id": "st",
                 "tool": "solar_terms_for_year",
-                "year": 2026,
+                "analysis_year": 2026,
             }
         ]
     )
     assert call_res["error_code"] == "validation_error"
     assert any("arguments" in issue["message"] for issue in call_res["issues"])
 
-    # 4. AnalysisContext extra_forbidden hints year synonym
+    # 4. AnalysisContext extra_forbidden hints analysis_year synonym
     ctx_res = fatebridge.batch(
         calls=[{"id": "st", "tool": "solar_terms_for_year"}],
-        context={"analysis_year": 2026},
+        context={"year": 2026},
     )
     assert ctx_res["error_code"] == "validation_error"
     assert any(
-        "year" in (issue.get("constraints", {}).get("suggestions") or [])
+        "analysis_year" in (issue.get("constraints", {}).get("suggestions") or [])
         for issue in ctx_res["issues"]
     )
 
@@ -479,12 +529,12 @@ def test_bazi_timing_person_info_hoists_identically_with_natal_tools_in_batch() 
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
         context={
-            "year": 2026,
-            "month": 6,
-            "day": 15,
-            "hour": 12,
-            "minute": 0,
-            "timezone": "Asia/Shanghai",
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
         },
     )
     assert batch["failed"] == 0
@@ -504,18 +554,18 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
                 "id": "sr_ny",
                 "tool": "solar_return",
                 "subject": "p1",
-                "arguments": {"return_place": "纽约"},
+                "arguments": {"analysis_place": "纽约"},
             },
         ],
         subjects={"p1": dict(_BIRTH_SAMPLE)},
         context={
-            "year": 2026,
-            "month": 6,
-            "day": 15,
-            "hour": 12,
-            "minute": 0,
-            "timezone": "Asia/Shanghai",
-            "place": "上海",
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_place": "上海",
         },
     )
     assert batch["failed"] == 0
@@ -528,11 +578,9 @@ def test_batch_explicit_return_place_overrides_context_location_atomically() -> 
             "analysis_day": 15,
             "analysis_hour": 12,
             "analysis_minute": 0,
-            "return_place": "纽约",
+            "analysis_place": "纽约",
         },
     )
-    assert batch["results"][0]["result"]["solar_return"]["ascendant"][
-        "longitude"
-    ] == pytest.approx(
-        sr_standalone_ny["solar_return"]["ascendant"]["longitude"], abs=1e-4
+    assert batch["results"][0]["result"]["ascendant"]["longitude"] == pytest.approx(
+        sr_standalone_ny["ascendant"]["longitude"], abs=1e-4
     )

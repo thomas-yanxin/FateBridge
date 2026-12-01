@@ -95,30 +95,56 @@ def test_sukuyo_day_evidence_ryohan_and_kuyou_integration() -> None:
 
 
 def test_sukuyo_latency_and_audit_payload_budget() -> None:
-    build_suzhan_result(date="2024-08-04", time="09:00:00", timezone="+08:00")
+    build_suzhan_result(
+        analysis_year=2024,
+        analysis_month=8,
+        analysis_day=4,
+        analysis_hour=9,
+        analysis_minute=0,
+        analysis_timezone="+08:00",
+    )
     t0 = time.perf_counter()
-    res = build_suzhan_result(date="2024-08-04", time="09:00:00", timezone="+08:00")
+    res = build_suzhan_result(
+        analysis_year=2024,
+        analysis_month=8,
+        analysis_day=4,
+        analysis_hour=9,
+        analysis_minute=0,
+        analysis_timezone="+08:00",
+    )
     ms = (time.perf_counter() - t0) * 1000
     sz = len(json.dumps(res, ensure_ascii=False))
     assert ms < 15.0, f"Suzhan took {ms:.2f}ms >= 15ms"
     assert sz < 20 * 1024, f"Suzhan audit payload {sz}B >= 20KB"
 
     calculate_sukuyo_compatibility(
-        person1_date="1990-06-15",
-        person1_time="09:33:00",
-        person1_zone="+08:00",
-        person2_date="1992-08-20",
-        person2_time="14:00:00",
-        person2_zone="+08:00",
+        person1_birth_year=1990,
+        person1_birth_month=6,
+        person1_birth_day=15,
+        person1_birth_hour=9,
+        person1_birth_minute=33,
+        person1_birth_timezone="+08:00",
+        person2_birth_year=1992,
+        person2_birth_month=8,
+        person2_birth_day=20,
+        person2_birth_hour=14,
+        person2_birth_minute=0,
+        person2_birth_timezone="+08:00",
     )
     t1 = time.perf_counter()
     compat = calculate_sukuyo_compatibility(
-        person1_date="1990-06-15",
-        person1_time="09:33:00",
-        person1_zone="+08:00",
-        person2_date="1992-08-20",
-        person2_time="14:00:00",
-        person2_zone="+08:00",
+        person1_birth_year=1990,
+        person1_birth_month=6,
+        person1_birth_day=15,
+        person1_birth_hour=9,
+        person1_birth_minute=33,
+        person1_birth_timezone="+08:00",
+        person2_birth_year=1992,
+        person2_birth_month=8,
+        person2_birth_day=20,
+        person2_birth_hour=14,
+        person2_birth_minute=0,
+        person2_birth_timezone="+08:00",
     )
     ms2 = (time.perf_counter() - t1) * 1000
     sz2 = len(json.dumps(compat, ensure_ascii=False))
@@ -131,11 +157,15 @@ def test_unknown_dates_explain_all_four_directed_relationship_rows() -> None:
 
     result = calculate_sukuyo_compatibility(
         person1_name="甲",
-        person1_date="1346-07-17",
-        person1_zone="+08:00",
+        person1_birth_year=1346,
+        person1_birth_month=7,
+        person1_birth_day=17,
+        person1_birth_timezone="+08:00",
         person2_name="乙",
-        person2_date="1346-08-29",
-        person2_zone="+08:00",
+        person2_birth_year=1346,
+        person2_birth_month=8,
+        person2_birth_day=29,
+        person2_birth_timezone="+08:00",
         calendar_basis="japanese_naoj_historical_utc09",
     )
     assert result["pair"] is None
@@ -153,10 +183,14 @@ def test_unresolved_leap_candidate_and_declared_half_matrix() -> None:
     from fatebridge.services.divination import calculate_sukuyo_compatibility
 
     unresolved = calculate_sukuyo_compatibility(
-        person1_date="2025-07-25",
-        person1_zone="+08:00",
-        person2_date="2025-03-04",
-        person2_zone="+08:00",
+        person1_birth_year=2025,
+        person1_birth_month=7,
+        person1_birth_day=25,
+        person1_birth_timezone="+08:00",
+        person2_birth_year=2025,
+        person2_birth_month=3,
+        person2_birth_day=4,
+        person2_birth_timezone="+08:00",
     )
     assert not unresolved["candidate_relation_analysis"][
         "candidate_set_complete_within_profile"
@@ -164,10 +198,14 @@ def test_unresolved_leap_candidate_and_declared_half_matrix() -> None:
     assert unresolved["pair"] is None
 
     declared = calculate_sukuyo_compatibility(
-        person1_date="1341-05-24",
-        person1_zone="+09:00",
-        person2_date="1349-07-24",
-        person2_zone="+09:00",
+        person1_birth_year=1341,
+        person1_birth_month=5,
+        person1_birth_day=24,
+        person1_birth_timezone="+09:00",
+        person2_birth_year=1349,
+        person2_birth_month=7,
+        person2_birth_day=24,
+        person2_birth_timezone="+09:00",
         calendar_basis="japanese_naoj_historical_utc09",
         calendar_profile="hinoo_t1299_host27",
         person1_calendar_day_part="first_half",
@@ -228,14 +266,84 @@ def test_pair_structured_data_preserves_date_candidates_and_resolved_palace() ->
 
     r = calculate_sukuyo_compatibility(
         person1_name="甲",
-        person1_date="1346-07-17",
-        person1_zone="+08:00",
+        person1_birth_year=1346,
+        person1_birth_month=7,
+        person1_birth_day=17,
+        person1_birth_timezone="+08:00",
         person2_name="乙",
-        person2_date="1346-08-29",
-        person2_zone="+08:00",
+        person2_birth_year=1346,
+        person2_birth_month=8,
+        person2_birth_day=29,
+        person2_birth_timezone="+08:00",
         calendar_basis="japanese_naoj_historical_utc09",
     )
     assert r["person2"]["palace_reference"]["selected_palace"]["name"] == "蝎宫"
     assert r["person1"]["calendar"]["date_support"]["utc_support_intervals"]
     assert r["person2"]["calendar"]["date_support"]["utc_support_intervals"]
     assert "candidate_relation_analysis" in r
+
+
+def test_sukuyo_canonical_inputs_and_batch_birth_fields() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.core.requests.divination import SuZhanRequest
+    from fatebridge.services.tool_catalog import all_catalog
+
+    req = SuZhanRequest(
+        analysis_year=2024,
+        analysis_month=8,
+        analysis_day=4,
+        analysis_place="北京",
+    )
+    assert req.analysis_hour is None
+    assert req.house_system == "equal_mc"
+    assert req.zodiac_type == "tropical"
+    assert req.analysis_timezone == "Asia/Shanghai"
+    assert req.analysis_longitude is not None and req.analysis_latitude is not None
+
+    with pytest.raises(ValidationError):
+        SuZhanRequest(
+            analysis_year=2024,
+            analysis_month=8,
+            analysis_day=4,
+            zodiac_type="Tropic",  # type: ignore[arg-type]
+        )
+
+    catalog = {spec.name: spec for spec in all_catalog()}
+    batch_req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p1": {
+                    "name": "甲",
+                    "birth_year": 1990,
+                    "birth_month": 6,
+                    "birth_day": 15,
+                    "birth_hour": 9,
+                    "birth_minute": 33,
+                    "birth_timezone": "+08:00",
+                },
+                "p2": {
+                    "name": "乙",
+                    "birth_year": 1992,
+                    "birth_month": 8,
+                    "birth_day": 20,
+                    "birth_hour": 14,
+                    "birth_minute": 0,
+                    "birth_timezone": "+08:00",
+                },
+            },
+            "calls": [
+                {
+                    "id": "sc",
+                    "tool": "sukuyo_compatibility",
+                    "subjects": ["p1", "p2"],
+                    "fields": ["pair", "status"],
+                }
+            ],
+        }
+    )
+    batch_out = execute_batch(catalog, batch_req)
+    assert not batch_out["results"][0].get("is_error")
+    assert batch_out["results"][0]["result"]["status"] == "computed"
+    assert batch_out["results"][0]["result"]["pair"]

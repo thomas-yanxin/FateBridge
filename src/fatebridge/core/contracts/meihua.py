@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
@@ -15,9 +20,9 @@ class ClassicalLine(PartialOutput):
 
 
 class ClassicalHexagram(PartialOutput):
-    corpus_id: str | None = None
-    source_kind: str | None = None
-    edition_status: str | None = None
+    corpus_id: str | None = AUDIT_FACT
+    source_kind: str | None = AUDIT_FACT
+    edition_status: str | None = AUDIT_FACT
     number: int | None = None
     name: str | None = None
     code: str | None = None
@@ -25,7 +30,7 @@ class ClassicalHexagram(PartialOutput):
     daxiang: str | None = None
     yaoci: list[ClassicalLine] | None = None
     special: ClassicalLine | None = None
-    source_revision: int | None = None
+    source_revision: int | None = AUDIT_FACT
 
 
 class CalendarPrecisionSource(PartialOutput):
@@ -40,15 +45,6 @@ class CalendarReviewScopePolicy(PartialOutput):
     kind: str | None = None
     start: str | None = None
     end_exclusive: str | None = None
-    review_windows_are_not_published_hko_intervals: bool | None = None
-    other_published_month_anchors_assumed_fixed_for_review_scope: bool | None = None
-    no_shift_direction_probability_or_alternate_lunar_labels_inferred: bool | None = (
-        None
-    )
-    unlisted_boundaries_are_not_certified_exact: bool | None = None
-    solar_term_dates_in_same_source_not_treated_as_lunar_month_starts: bool | None = (
-        None
-    )
 
 
 class CalendarMonthReviewEvent(PartialOutput):
@@ -60,12 +56,11 @@ class CalendarMonthReviewEvent(PartialOutput):
     review_start: str | None = None
     review_end_exclusive: str | None = None
     review_scope_kind: str | None = None
-    review_window_is_not_a_published_hko_interval: bool | None = None
     shift_direction_or_probability: str | None = None
     alternate_calendar_computed: bool | None = None
 
 
-class MeihuaCalendarPrecision(PartialOutput):
+class MeihuaCalendarPrecision(AuditOutput):
     profile_id: str | None = None
     version: str | None = None
     selected_civil_date: str | None = None
@@ -76,8 +71,6 @@ class MeihuaCalendarPrecision(PartialOutput):
     matched_events: list[CalendarMonthReviewEvent] | None = None
     calculation_policy: str | None = None
     date_label_revision_may_change_month_day_and_cast: bool | None = None
-    absence_of_named_event_certifies_exactness: bool | None = None
-    exact_astronomical_accuracy_established: bool | None = None
 
 
 class MeihuaSolarDateEvent(PartialOutput):
@@ -117,8 +110,6 @@ class MeihuaSolarDateReference(PartialOutput):
     original_month_branch_retained: bool | None = None
     original_lunar_seed_retained: bool | None = None
     alternate_event_time_inferred: bool | None = None
-    published_date_match_certifies_exactness: bool | None = None
-    exact_astronomical_accuracy_established: bool | None = None
 
 
 class MeihuaSource(PartialOutput):
@@ -137,7 +128,7 @@ class MeihuaRule(PartialOutput):
     statement: str | None = None
 
 
-class MeihuaRuleset(PartialOutput):
+class MeihuaRuleset(AuditOutput):
     id: str | None = None
     version: str | None = None
     title: str | None = None
@@ -147,7 +138,7 @@ class MeihuaRuleset(PartialOutput):
     scope: str | None = None
 
 
-class MeihuaCalendarPolicy(PartialOutput):
+class MeihuaCalendarPolicy(AuditOutput):
     civil_clock_resolution: dict[str, JsonValue] | None = None
     label_precision: MeihuaCalendarPrecision | None = None
     solar_term_date_reference: MeihuaSolarDateReference | None = None
@@ -212,7 +203,6 @@ class MeihuaEvidenceScope(PartialOutput):
     implemented: list[str] | None = None
     not_implemented: list[str] | None = None
     interpretation_basis: str | None = None
-    authority_certified: bool | None = None
 
 
 class MeihuaCountingVariant(PartialOutput):
@@ -299,13 +289,13 @@ class Meihua(PartialOutput):
     body_use_summary: str | None = None
     element_relation: str | None = None
     moving_palace: str | None = None
+    party_counts: dict[str, JsonValue] | None = None
     summary: str | None = None
 
 
-class MeihuaCastOutput(ProjectedOutput):
+class MeihuaCastOutput(Meihua, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
     analysis_context: dict[str, JsonValue] | None = None
-    meihua: Meihua | None = None
     interpretation: dict[str, JsonValue] | None = None
     summary: str | None = None

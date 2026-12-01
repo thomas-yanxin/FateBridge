@@ -95,16 +95,12 @@ def test_extra_returns_service_uses_native_lahiri_for_natal_and_events() -> None
         analysis_year=2002,
         analysis_month=1,
         analysis_day=12,
-        zodiac_type="Sidereal",
+        zodiac_type="sidereal",
     )
     assert "error" not in result, result
-    row = next(
-        row
-        for row in result["planetary_returns"]["returns"]
-        if row["body"] == "Jupiter"
-    )
+    row = next(row for row in result["returns"] if row["id"] == "jupiter")
     target = native_longitude(swe.JUPITER, BIRTH, True)
-    assert row["natal_longitude"]["longitude"] == pytest.approx(target, abs=1e-10)
+    assert row["natal_position"]["longitude"] == pytest.approx(target, abs=1e-10)
     at = datetime.fromisoformat(row["next_return"]["datetime_utc"])
     assert (at.year, at.month, at.day) == (2002, 4, 25)
     assert (
@@ -275,7 +271,7 @@ def test_extra_returns_service_preserves_selected_side_and_original_display(
         analysis_day=25,
     )
     assert "error" not in result
-    for row in result["planetary_returns"]["returns"]:
+    for row in result["returns"]:
         assert row["most_recent_return"]["datetime_utc"] == displayed_past.isoformat()
         assert row["next_return"]["datetime_utc"] == displayed_future.isoformat()
 
@@ -312,15 +308,14 @@ def test_extra_returns_service_keeps_extended_utc_clock_coordinates(
         analysis_day=1,
     )
     assert "error" not in result
-    body_count = len(result["planetary_returns"]["returns"])
+    body_count = len(result["returns"])
     assert body_count == 10
-    assert (
-        birth_labels == reference_labels == ["0000-12-31T23:59:00+00:00"] * body_count
-    )
+    assert birth_labels == ["0000-12-31T23:59:00+00:00"] * body_count
+    assert reference_labels == ["0000-12-31T10:00:00+00:00"] * body_count
 
 
 @pytest.mark.parametrize("latitude", [0, 80])
-@pytest.mark.parametrize("zodiac, expected_day", [("Tropic", 24), ("Sidereal", 25)])
+@pytest.mark.parametrize("zodiac, expected_day", [("tropical", 24), ("sidereal", 25)])
 def test_nearest_return_and_zodiac_agree_across_rest_mcp_cli(
     zodiac: str, expected_day: int, latitude: int, surface_calls
 ) -> None:
@@ -339,7 +334,7 @@ def test_nearest_return_and_zodiac_agree_across_rest_mcp_cli(
         analysis_day=12,
         zodiac_type=zodiac,
     )
-    fields = ["planetary_returns.returns", "analysis_context.zodiac_type"]
+    fields = ["returns", "analysis_context.zodiac_type"]
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
@@ -354,18 +349,14 @@ def test_nearest_return_and_zodiac_agree_across_rest_mcp_cli(
     assert business(outputs[0]) == business(outputs[1]) == business(outputs[2])
     for output in outputs:
         assert output["analysis_context"]["zodiac_type"] == zodiac
-        row = next(
-            row
-            for row in output["planetary_returns"]["returns"]
-            if row["body"] == "Jupiter"
-        )
-        target = native_longitude(swe.JUPITER, BIRTH, zodiac == "Sidereal")
-        assert row["natal_longitude"]["longitude"] == pytest.approx(target, abs=1e-10)
+        row = next(row for row in output["returns"] if row["id"] == "jupiter")
+        target = native_longitude(swe.JUPITER, BIRTH, zodiac == "sidereal")
+        assert row["natal_position"]["longitude"] == pytest.approx(target, abs=1e-10)
         at = datetime.fromisoformat(row["next_return"]["datetime_utc"])
         assert (at.year, at.month, at.day) == (2002, 4, expected_day)
         assert (
             abs(
-                (native_longitude(swe.JUPITER, at, zodiac == "Sidereal") - target + 180)
+                (native_longitude(swe.JUPITER, at, zodiac == "sidereal") - target + 180)
                 % 360
                 - 180
             )
@@ -424,23 +415,23 @@ def test_extra_returns_preserve_the_root_when_utc_has_no_datetime(
             analysis_year=analysis_year,
             analysis_month=analysis_month,
             analysis_day=analysis_day,
-            house_system="W",
+            house_system="whole_sign",
         )
     assert "error" not in result, result
-    returns = result["planetary_returns"]["returns"]
-    assert {row["body"] for row in returns} == {
-        "Saturn",
-        "Jupiter",
-        "Mars",
-        "Venus",
-        "Mercury",
-        "North Node",
-        "Chiron",
-        "Uranus",
-        "Neptune",
-        "Pluto",
+    returns = result["returns"]
+    assert {row["id"] for row in returns} == {
+        "saturn",
+        "jupiter",
+        "mars",
+        "venus",
+        "mercury",
+        "north_node",
+        "chiron",
+        "uranus",
+        "neptune",
+        "pluto",
     }
-    node = next(row for row in returns if row["body"] == "North Node")
+    node = next(row for row in returns if row["id"] == "north_node")
     assert node["most_recent_return"] is None
     event = node["next_return"]
     assert abs(event["julian_day_tt"] - expected_tt) * 86400 <= 0.002

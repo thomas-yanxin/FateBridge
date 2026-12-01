@@ -177,33 +177,39 @@ def test_native_pattern_trace_and_classical_features(
         },
     )
     assert "error" not in r
-    g = r["guolao"]
-    assert g["profile"]["pattern_model_id"] == m.PATTERN_MODEL_ID
-    assert g["life_palace"]["longitude"] is not None
-    assert g["life_palace"]["mansion"] is not None
-    assert g["body_palace"]["branch"] is not None
-    assert len(g["god_positions"]["branches"]) == 33
-    assert len(g["hua_yao"]["by_transformation"]) == 10
-    assert len(g["dongwei_daxian"]["periods"]) == 12
-    assert set(g["en_yong_nan_chou"]["by_life_palace"]) == {
+    assert "guolao" not in r
+    assert r["profile"]["pattern_model_id"] == m.PATTERN_MODEL_ID
+    assert r["life_palace"]["longitude"] is not None
+    assert r["life_palace"]["mansion"] is not None
+    assert r["body_palace"]["branch"] is not None
+    assert len(r["god_positions"]["branches"]) == 33
+    assert len(r["hua_yao"]["by_transformation"]) == 10
+    assert len(r["dongwei_daxian"]["periods"]) == 12
+    assert "dongwei_daxian" not in r["timing"]
+    if target is not None:
+        assert "current_period" in r["dongwei_daxian"]
+        assert "target_age" in r["dongwei_daxian"]
+    assert set(r["en_yong_nan_chou"]["by_life_palace"]) == {
         "en",
         "yong",
         "nan",
         "chou",
         "tong",
     }
-    assert g["conditions"]["season"] in {"spring", "summer", "autumn", "winter"}
-    assert all(isinstance(b["hua_yao"], list) for b in g["bodies"])
+    assert r["conditions"]["season"] in {"spring", "summer", "autumn", "winter"}
+    assert all(isinstance(b["hua_yao"], list) for b in r["bodies"])
+    assert all("label_zh" in b and "name_zh" not in b for b in r["bodies"])
     assert all(p["dignity"] == {} for p in r["planets"])
-    assert "rule_trace" not in g
-    assert "rulesets" not in g
+    assert "rule_trace" not in r
+    assert "rulesets" not in r
     assert all(
-        p["evidence"]["granularity"] == "palace_index" for p in g["moira_patterns"]
+        p["evidence"]["granularity"] == "palace_index" for p in r["moira_patterns"]
     )
 
 
 def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     import json
+    import re
 
     result = calculate_guolao_chart(
         birth_year=1990,
@@ -218,32 +224,58 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
         analysis_datetime=datetime.fromisoformat("2026-06-01T12:00:00+08:00"),
         month_basis="jie_month",
     )
-    g = result["guolao"]
-    bodies = {b["name_zh"]: b for b in g["bodies"]}
+    assert "guolao" not in result
+    assert "dongwei_daxian" not in result["timing"]
+    assert result["dongwei_daxian"]["current_period"] is not None
+    assert result["dongwei_daxian"]["target_age"] is not None
+
+    expected_body_ids = [
+        "sun",
+        "moon",
+        "mercury",
+        "venus",
+        "mars",
+        "jupiter",
+        "saturn",
+        "luo_hou",
+        "yue_bei",
+        "ji_du",
+        "zi_qi",
+    ]
+    assert [b["id"] for b in result["bodies"]] == expected_body_ids
+    assert [b["id"] for b in result["timing"]["transit_bodies"]] == expected_body_ids
+    assert [
+        m_item["id"] for m_item in result["planetary_mansions"]
+    ] == expected_body_ids
+    assert result["weekday_ruler"] == "mars"
+    assert result["chart_profile"]["zodiac"] == "tropical"
+    assert result["timing"]["profile"]["zodiac"] == "tropical"
+    assert result["angles"]["ascendant"]["sign"].islower()
+    assert result["angles"]["midheaven"]["sign"].islower()
+
+    bodies = {b["label_zh"]: b for b in result["bodies"]}
     assert 54.0 < bodies["日"]["longitude"] < 54.3
     assert bodies["日"]["palace_branch"] == "酉"
-    assert g["life_palace"]["branch"] == "巳"
-    assert g["life_palace"]["palace_lord"] == "水"
+    assert result["life_palace"]["branch"] == "巳"
+    assert result["life_palace"]["palace_lord"] == "水"
     assert 293.5 < bodies["月"]["longitude"] < 294.1
-    assert g["body_palace"]["branch"] == "丑"
-    assert g["body_palace"]["palace_lord"] == "土"
-    assert g["god_positions"]["year_stem"] == "庚"
-    assert g["god_positions"]["year_branch"] == "午"
-    assert g["god_positions"]["branches"]["tian_gui"] == "丑"
-    assert g["god_positions"]["branches"]["yu_gui"] == "未"
-    assert g["god_positions"]["branches"]["sui_jia"] == "午"
-    assert g["hua_yao"]["by_transformation"]["tian_lu"] == "mercury"
+    assert result["body_palace"]["branch"] == "丑"
+    assert result["body_palace"]["palace_lord"] == "土"
+    assert result["god_positions"]["year_stem"] == "庚"
+    assert result["god_positions"]["year_branch"] == "午"
+    assert result["god_positions"]["branches"]["tian_gui"] == "丑"
+    assert result["god_positions"]["branches"]["yu_gui"] == "未"
+    assert result["god_positions"]["branches"]["sui_jia"] == "午"
+    assert result["hua_yao"]["by_transformation"]["tian_lu"] == "mercury"
     assert bodies["日"]["hua_yao"] == []
     assert bodies["水"]["hua_yao"] == ["tian_lu"]
     assert bodies["计"]["derived_from"] == "luo_hou"
-    assert g["timing"]["small_limit"]["branch"] == "巳"
-    assert g["timing"]["small_limit"]["natal_functional_palace"] == "命"
+    assert result["timing"]["small_limit"]["branch"] == "巳"
+    assert result["timing"]["small_limit"]["natal_functional_palace"] == "命"
     assert 311.0 < bodies["罗"]["longitude"] < 311.7
     assert 131.0 < bodies["计"]["longitude"] < 131.7
     assert 231.0 < bodies["孛"]["longitude"] < 231.9
     assert 64.5 < bodies["炁"]["longitude"] < 65.2
-
-    import re
 
     def assert_snake_case_keys(obj: object, path: str = "") -> None:
         if isinstance(obj, dict):
@@ -270,12 +302,10 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
         use_true_solar_time=False,
         mansion_frame="shoushi_ecliptic",
     )
-    assert (
-        shoushi["guolao"]["life_palace"]["mansion"]["coordinate_unit"]
-        == "shoushi_du_365_2575"
-    )
+    assert shoushi["life_palace"]["mansion"]["coordinate_unit"] == "shoushi_du_365_2575"
 
     spec = next(s for s in all_catalog() if s.name == "guolao_chart")
+    assert spec.request_model.window_policy.unomit_paths == ("dongwei_daxian.periods",)
     req = spec.request_model.model_validate(
         {
             "birth_year": 1990,
@@ -302,8 +332,20 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
         k: v for k, v in raw.items() if k != "run_metadata"
     }
     dongwei_view = deliver_response(deepcopy(raw), spec=spec, include=["dongwei"])
-    assert (
-        dongwei_view["guolao"]["dongwei_daxian"]["periods"]
-        == raw["guolao"]["dongwei_daxian"]["periods"]
+    assert dongwei_view["dongwei_daxian"]["periods"] == raw["dongwei_daxian"]["periods"]
+    assert default_out["moira_patterns"] == raw["moira_patterns"]
+
+    windowed = calculate_guolao_chart(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_timezone="Asia/Shanghai",
+        birth_longitude=116.4,
+        birth_latitude=39.9,
+        use_true_solar_time=False,
+        window_start="2020-01-01",
+        window_end="2030-12-31",
     )
-    assert default_out["guolao"]["moira_patterns"] == raw["guolao"]["moira_patterns"]
+    assert 0 < len(windowed["dongwei_daxian"]["periods"]) < 12

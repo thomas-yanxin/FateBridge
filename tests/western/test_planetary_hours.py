@@ -37,8 +37,8 @@ _NATAL = dict(
 
 def test_hour_sequence_starts_at_day_ruler_and_steps_chaldean() -> None:
     # Sun day → Sun, then Chaldean order from there.
-    seq = planetary_hour_sequence("Sun")
-    assert seq[:4] == ["Sun", "Venus", "Mercury", "Moon"]
+    seq = planetary_hour_sequence("sun")
+    assert seq[:4] == ["sun", "venus", "mercury", "moon"]
     assert len(seq) == 24
 
 
@@ -46,18 +46,18 @@ def test_hour_chain_rolls_into_next_weekday_ruler() -> None:
     # Continuing one hour past the 24 returns to hour 1 of the *next* day, whose
     # ruler must be the next weekday's planet — this is why the week runs
     # Sun→Mon→Tue…. Sunday(Sun)'s hour-25 ruler is Monday's Moon.
-    order = ["Saturn", "Jupiter", "Mars", "Sun", "Venus", "Mercury", "Moon"]
-    hour_25_ruler = order[(order.index("Sun") + 24) % 7]
-    assert hour_25_ruler == "Moon"
+    order = ["saturn", "jupiter", "mars", "sun", "venus", "mercury", "moon"]
+    hour_25_ruler = order[(order.index("sun") + 24) % 7]
+    assert hour_25_ruler == "moon"
     # And the day's own 24 hours never skip a Chaldean step.
-    seq = planetary_hour_sequence("Sun")
+    seq = planetary_hour_sequence("sun")
     for earlier, later in zip(seq, seq[1:]):
         assert (order.index(later) - order.index(earlier)) % 7 == 1
 
 
 def test_hour_sequence_rejects_non_traditional_ruler() -> None:
-    assert planetary_hour_sequence("Uranus") == []
-    assert planetary_hour_sequence("North Node") == []
+    assert planetary_hour_sequence("uranus") == []
+    assert planetary_hour_sequence("north_node") == []
 
 
 # ── integration: real arc geometry on the natal chart ─────────────────────────
@@ -74,14 +74,14 @@ def test_dec_10_2000_is_a_daytime_sunday_sun_ruled_chart(natal_hours) -> None:
     assert natal_hours is not None
     assert natal_hours["is_day"] is True
     # 2000-12-10 is a Sunday → planetary day ruler is the Sun.
-    assert natal_hours["day_ruler"] == "Sun"
+    assert natal_hours["day_ruler"] == "sun"
 
 
 @_requires_swe
 def test_birth_falls_in_the_fourth_day_hour_ruled_by_the_moon(natal_hours) -> None:
     # ~3h after sunrise → 4th unequal day hour. From Sun: Sun→Venus→Mercury→Moon.
     assert natal_hours["hour_number"] == 4
-    assert natal_hours["hour_ruler"] == "Moon"
+    assert natal_hours["hour_ruler"] == "moon"
 
 
 @_requires_swe
@@ -119,14 +119,14 @@ def test_chart13_uses_declared_solar_weekday() -> None:
         birth_clock_basis="local_mean_solar",
         birth_longitude=150.0,
         birth_latitude=40.0,
-        house_system=0,
+        house_system="whole_sign",
     )
 
     hours = chart["planetary_hours"]
     assert hours["planetary_day_start_utc"].startswith("1999-12-31T")
     assert hours["weekday_opening_sunrise_label"].startswith("2000-01-01T")
     assert hours["weekday_clock_basis"] == "local_mean_solar"
-    assert hours["day_ruler"] == "Saturn"
+    assert hours["day_ruler"] == "saturn"
 
 
 @_requires_swe
@@ -152,7 +152,7 @@ def test_solar_weekday_retains_opening_sunrise_in_a_utc_leap_second(
     assert hours is not None
     assert hours["planetary_day_start_utc"].startswith("2016-12-31T23:59:60")
     assert hours["weekday_opening_sunrise_label"].startswith("2017-01-01T")
-    assert hours["day_ruler"] == "Sun"
+    assert hours["day_ruler"] == "sun"
 
 
 @_requires_swe

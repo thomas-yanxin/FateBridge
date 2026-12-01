@@ -48,7 +48,7 @@ def test_all384_casts_confirmed_neither_only_disables_four_prior_clauses(
                     "hexagram_code": "".join(bits),
                     "moving_line": line,
                 }
-            )["meihua"]
+            )
             unknown = build_weather_interpretation(cast, {"many_min_count": threshold})
             neither = build_weather_interpretation(
                 cast,

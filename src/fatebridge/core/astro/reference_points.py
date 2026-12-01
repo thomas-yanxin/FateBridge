@@ -11,10 +11,11 @@ from typing import Any
 
 from fatebridge.core.astro.orbits import FALLBACK_MODELS, MEAN_NODE_MODEL, ORBITAL_MODEL
 from fatebridge.core.astro.profiles import ANALYTICAL_MEAN_NODE_MODEL
+from fatebridge.utils.astro_vocab import canonical_body_id
 
-BODY_CENTERS = frozenset({"Sun", "Moon", "Mercury", "Venus"})
+BODY_CENTERS = frozenset({"sun", "moon", "mercury", "venus"})
 SYSTEM_BARYCENTERS = frozenset(
-    {"Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
+    {"mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
 )
 NATIVE_MODELS = frozenset({"swieph", "moshier", "jpl"})
 
@@ -29,8 +30,9 @@ def ephemeris_reference_points(
         "approximate_points": [],
         "unresolved_points": [],
     }
-    for name, model in planetary_models.items():
-        if name == "North Node" and model in {
+    for raw_name, model in planetary_models.items():
+        name = canonical_body_id(raw_name)
+        if name == "north_node" and model in {
             ANALYTICAL_MEAN_NODE_MODEL,
             MEAN_NODE_MODEL,
         }:
@@ -45,7 +47,7 @@ def ephemeris_reference_points(
             key = "body_centers"
         elif name in SYSTEM_BARYCENTERS:
             key = "system_barycenters"
-        elif name == "North Node":
+        elif name == "north_node":
             key = "theoretical_points"
         else:
             key = "unresolved_points"
@@ -70,7 +72,7 @@ def ephemeris_reference_points(
     return {
         "policy_id": "fatebridge_ephemeris_reference_points_v2",
         **groups,
-        "derived_points": list(derived_points),
+        "derived_points": [canonical_body_id(p) for p in derived_points],
         "center_body_correction_applied": False,
         "source_section": "2.4",
         "note_zh": "".join(notes),

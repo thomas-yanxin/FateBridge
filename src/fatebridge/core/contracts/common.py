@@ -9,13 +9,15 @@ from typing import Annotated, Literal
 from pydantic import Field, ValidationInfo, field_validator, model_validator
 
 from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
     FULL_FACT,
     PRESENT_FACT,
+    AuditOutput,
     OpenJsonValue,
     PartialOutput,
+    audit_field,
 )
 from fatebridge.core.contracts.meihua import Meihua
-from fatebridge.core.receipt_models import Object as Object
 from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar
 
 
@@ -63,13 +65,13 @@ class CivilPointEvidence(CivilRationalEvidence):
 class CivilPointLabelEvidence(PartialOutput):
     """A retained coordinate and its display, shared by source receipts."""
 
-    civil_point: CivilPointEvidence | None = None
+    civil_point: CivilPointEvidence | None = AUDIT_FACT
     datetime_with_offset: str | None = None
     datetime_utc: str | None = Field(
         None,
         description="当地钟时未定义时的带零偏移UTC显示，沿用名义日期及排除端点政策",
     )
-    comparison_policy: Literal["retained_nominal_civil_point_v1"] | None = None
+    comparison_policy: Literal["retained_nominal_civil_point_v1"] | None = AUDIT_FACT
 
     @property
     def display_with_offset(self) -> str | None:
@@ -99,12 +101,12 @@ class CivilPointLabelEvidence(PartialOutput):
         return self
 
 
-class UTCDefinitionEvidence(PartialOutput):
+class UTCDefinitionEvidence(AuditOutput):
     policy_id: str | None = None
     leap_table_expires_at: str | None = None
 
 
-class WesternUTCRepresentation(PartialOutput):
+class WesternUTCRepresentation(AuditOutput):
     utc_label: str | None = None
     utc_is_leap_second: bool | None = None
     datetime_representable: bool | None = None
@@ -113,7 +115,7 @@ class WesternUTCRepresentation(PartialOutput):
     scope: str | None = None
 
 
-class C04UT1Evidence(PartialOutput):
+class C04UT1Evidence(AuditOutput):
     method_id: str | None = None
     source_series: str | None = None
     tidal_model_id: str | None = None
@@ -229,27 +231,26 @@ class AnalysisContext(PartialOutput):
 
 
 class SolarTerm(CivilPointLabelEvidence):
-    utc_definition: UTCDefinitionEvidence | None = None
-    resolution_provider: str | None = None
-    ephemeris_model: str | None = None
-    solar_model_details: dict[str, OpenJsonValue] | None = None
+    utc_definition: UTCDefinitionEvidence | None = AUDIT_FACT
+    resolution_provider: str | None = AUDIT_FACT
+    ephemeris_model: str | None = AUDIT_FACT
+    solar_model_details: dict[str, OpenJsonValue] | None = AUDIT_FACT
     date_key: str | None = None
     datetime_with_offset: str | None = Field(
         None,
         description="实际民用钟时的带偏移ISO表示；沿用声明时标政策，不认证绝对UTC精度",
     )
-    utc_offset_seconds: float | None = Field(
-        None, gt=-86400, lt=86400, allow_inf_nan=False
+    utc_offset_seconds: float | None = audit_field(
+        gt=-86400, lt=86400, allow_inf_nan=False
     )
     fold: Literal[0, 1] | None = None
     timezone: str | None = None
     day_ganzhi: str | None = None
     name: str | None = None
-    civil_point: CivilPointEvidence | None = Field(
-        None,
+    civil_point: CivilPointEvidence | None = audit_field(
         description="保留数值主点的精确名义Gregorian日；十进制字符串分数，不表示UTC quasi-JD、均匀SI日或物理精度认证",
     )
-    comparison_policy: Literal["retained_nominal_civil_point_v1"] | None = None
+    comparison_policy: Literal["retained_nominal_civil_point_v1"] | None = AUDIT_FACT
 
     @field_validator("fold", mode="before")
     @classmethod
@@ -327,7 +328,7 @@ class SolarTermDelta(PartialOutput):
     description: str | None = None
 
 
-class LunarSupport(PartialOutput):
+class LunarSupport(AuditOutput):
     supported: bool | None = None
     supported_range: dict[str, str] | None = None
 

@@ -77,7 +77,9 @@ def test_bazi_timing_and_luck_cycles_expose_dayun_hidden_stems() -> None:
         assert dayun["hidden_stems"] == expected
         assert all(set(item) == {"stem", "ten_god"} for item in dayun["hidden_stems"])
 
-    assert timing_default["dayun"]["hidden_stems"] == luck_default["dayun"]["hidden_stems"]
+    assert (
+        timing_default["dayun"]["hidden_stems"] == luck_default["dayun"]["hidden_stems"]
+    )
     assert set(timing_default["dayun"]["hidden_stems"][0]) == set(
         timing_default["liunian"]["hidden_stems"][0]
     )
@@ -305,9 +307,7 @@ def test_bazi_timing_and_luck_cycles_surface_new_timing_shensha_stars() -> None:
     day_stem = timing_2026["four_pillars"]["day"]["stem"]
     guoyin_branch = GUO_YIN_TARGETS[day_stem]
     # 2024 is 甲辰 (branch index 4); compute year offset to guoyin_branch
-    offset = (
-        EARTHLY_BRANCHES.index(guoyin_branch) - EARTHLY_BRANCHES.index("辰")
-    ) % 12
+    offset = (EARTHLY_BRANCHES.index(guoyin_branch) - EARTHLY_BRANCHES.index("辰")) % 12
     hit_out = _run_tool(
         "bazi_timing",
         {

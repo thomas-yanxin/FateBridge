@@ -53,7 +53,7 @@ calculate_bazi_overview = service_ref(
 _BAZI_COMMON_OMIT_VIEWS: dict[str, OmitView] = {
     "calendar_basis": OmitView(
         paths=("calendar_context",),
-        purpose="复核同次出生历法、节气来源与实际星历模型。",
+        purpose="复核同次出生历法与节气上下文。",
     ),
     "patterns": OmitView(
         paths=("patterns",),
@@ -140,11 +140,11 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "calendar_basis": OmitView(
                 paths=("calendar_context",),
-                purpose="复核出生历法、节气来源及星历模型。",
+                purpose="复核出生历法与节气上下文。",
             ),
             "analysis_calendar": OmitView(
                 paths=("analysis_calendar_context",),
-                purpose="复核分析日历法、节气来源及星历模型。",
+                purpose="复核分析日历法与节气上下文。",
             ),
             "patterns": _BAZI_COMMON_OMIT_VIEWS["patterns"],
             "shensha": OmitView(

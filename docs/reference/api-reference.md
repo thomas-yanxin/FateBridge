@@ -43,11 +43,11 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.3 输出控制与字段投影
 
-三端统一支持 `include`（在核心层基础上增量追加指定点号路径、`evidence_views` 名称或 `["*"]` 无损全量）、`fields`（严格点号路径替换投影，`run_metadata` 始终保留）与 `as_of`（带时区 ISO 8601 冻结时钟）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available` 与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
+三端统一支持三层交付控制：`include`（在默认确定性核心层基础上增量追加指定点号路径、领域 `omit_views` / `evidence_views` 名称、通用 `"audit"` 视图或 `["*"]` 无损全量）、`fields`（严格点号路径替换投影；无告警且未显式投影 `run_metadata` 时省略之）与 `as_of`（带时区 ISO 8601 冻结时钟）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available` 与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
 
 ### 2.4 精度与依赖
 
-核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件，请核对 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`，配置方式见[星历数据安装](../developer/ephemeris.md)。
+核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件：发生降级时默认响应直接返回 `run_metadata.engine_is_approximate=true`，需要核对详细模型（如 `chart_profile.ephemeris_model`）时可传 `include=["audit"]`，配置方式见[星历数据安装](../developer/ephemeris.md)。
 
 ### 2.5 渐进发现与按需 Schema
 
@@ -74,7 +74,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 2.6 确定性与复现元数据
 
-三端支持 `as_of`（ISO 8601 带时区时刻）。精简后的 `run_metadata` 包含 `run_id`、`generated_at`、`engine`、`duration_ms`（单工具响应另带 `tool_name` 与 `as_of`），其余字段仅在非空或生效时输出：`engine_is_approximate`（仅 `true` 时输出）、`clock_timezones`、`replay_overrides`、`warnings`、`omitted_views`（默认或局部 `include` 响应实际省略的 `OmitView` 视图名）与 `omitted_fields`（未归组或局部省略的精确路径；`include=["*"]` 或无省略时不输出）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
+三端支持 `as_of`（ISO 8601 带时区时刻）。默认交付下 `run_metadata` 采用确定性可操作信号模式，仅在非空或生效时输出：`warnings`、`engine_is_approximate`（仅 `true` 时输出）、`replay_overrides`、`clock_timezones`、`as_of`（仅当读取了隐式当前时钟时输出）、`omitted_views`（实际省略的领域 `OmitView` 视图名与通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径），全部为空时完全省略 `run_metadata`；传入 `include=["audit"]`、`["*"]` 或 `["run_metadata"]`（或失败响应）时返回完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
 
 ### 2.7 Python SDK 入口
 
@@ -93,13 +93,13 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 | 字段 | 类型 | 必需 | 说明 |
 | --- | --- | --- | --- |
-| `name` / `gender` | string | 否 | `name` 默认空，`gender` 默认 `"unknown"`（推荐使用英文 `male`/`female`/`unknown`）；`bazi_luck_cycles` 等须传有效性别 |
+| `name` / `gender` | string | 否 | `name` 默认空，`gender` 默认 `"unknown"`（严格枚举 `male`/`female`/`unknown`）；`bazi_luck_cycles` 等须传 `male` 或 `female` |
 | `birth_year` / `birth_month` / `birth_day` / `birth_hour` | int | 是（`birth_hour` 在 `birth_time_unknown=true` 时可省略） | 出生年月日时（公历） |
 | `birth_time_unknown` | bool | 否 | 默认 `false`；八字与 `liuren_yearly_timing` 支持显式置 `true`，按三柱模式计算（`four_pillars.hour=null` 并附 `coverage`） |
 | `birth_minute` | int | 否 | 默认 `0` |
 | `birth_second` | int / null | 否 | 八字与时运入口支持已确认整秒 `0..59`（需同时显式给出分钟） |
 | `birth_utc_offset` | string / null | 否 | 已确认民用偏移 `±HH:MM[:SS]`，用于消歧重复钟时 |
-| `birth_place` / `birth_timezone` | string | 否 | 内置[离线 SQLite 地名索引](place-catalog.md)解析或 IANA 时区；`qimen`/`liuren_*`/`jinkou`/`taiyi`/`meihua_time_cast` 支持 `analysis_place`，`liuyao`/`canping`/`heluo`/`suzhan`/`interpret_astrology_dice`/`sanshi_combined_chart`/历法与部分西占事件盘支持 `place`（`planetary_returns` 使用 `birth_place`） |
+| `birth_place` / `birth_timezone` | string | 否 | 内置[离线 SQLite 地名索引](place-catalog.md)解析或 IANA 时区；出生盘工具统一使用 `birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude`，起局、事件、历法与返照类工具统一使用 `analysis_place` / `analysis_timezone` / `analysis_longitude` / `analysis_latitude` |
 | `birth_longitude` | float | 否 | `-180..180` |
 | `use_true_solar_time` | bool | 否 | 中式出生家族默认 `true`（无经度回退钟表时间；显式 `true` 无经度报错） |
 
@@ -111,15 +111,15 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.3 `WesternTimingRequest` 家族（`/api/astrology/timing*`）
 
-`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（省略 `analysis_hour` / `analysis_minute` 时沿用出生时分）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具）、`return_longitude/latitude/timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
+`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（日期全缺省时按调用时钟补全；显式给出任一日期字段且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具）、`analysis_place/analysis_longitude/analysis_latitude/analysis_timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
 
 ### 3.4 占卜、历法与三式复合请求约定
 
-`solar_terms_for_year`、`lunar_calendar_time`、`liuyao`、`canping`、`heluo`、`suzhan`、`interpret_astrology_dice` 与 `sanshi_combined_chart` 等统一使用 `timezone`（常见默认 `+08:00`）、`latitude` / `longitude`；按工具契约配合 `date` / `time`（或 `year`）。`suzhan` 在省略 `time` 时仅做日期历法候选计算；已知钟时则需完整经纬度。`suzhan` 与 `interpret_astrology_dice` 同样支持 `house_system` 与 `zodiac_type`。
+`solar_terms_for_year`、`lunar_calendar_time`、`liuyao`、`suzhan`、`interpret_astrology_dice` 与 `sanshi_combined_chart` 等事件/历法工具统一使用 `analysis_year`/`analysis_month`/`analysis_day`/`analysis_hour`/`analysis_minute`/`analysis_second` 与 `analysis_place`/`analysis_timezone`/`analysis_latitude`/`analysis_longitude`（`canping` 与 `heluo` 统一使用出生盘字段 `birth_year`..`birth_minute`、`birth_place`/`birth_timezone`/`birth_latitude`/`birth_longitude` 与 `gender`）。`suzhan` 在省略 `analysis_hour` 时仅做日期历法候选计算；已知钟时则需完整经纬度（或可解析 `analysis_place`）。`suzhan` 与 `interpret_astrology_dice` 同样支持严格 `snake_case` 的 `house_system` 与 `zodiac_type`（`tropical` / `sidereal`）。
 
 ### 3.5 双人关系请求
 
-`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy`）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/compatibility/sukuyo` 使用 `person1_date/time`、`person2_date/time` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
+`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy`）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/compatibility/sukuyo` 使用 `person1_birth_year/month/day/hour/minute/timezone`、`person2_birth_year/month/day/hour/minute/timezone` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
 
 ## 4. REST 端点家族
 
@@ -223,7 +223,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/events/horary-chart` | 卜卦盘（支持 `orb_profile` 与 `radicality_context`） |
 | `POST` | `/api/astrology/events/evaluate-election-time` | 择日盘 |
 
-事件工具支持 `question_calendar` / `candidate_calendar`（`proleptic_gregorian` / `julian`）、`question_clock_basis` / `candidate_clock_basis`（`civil` / `local_mean_solar` / `local_apparent_solar`）、`question_hour_origin` / `candidate_hour_origin`（`midnight` / `noon`）、整秒 `question_second` / `candidate_second` 及 `ut1_source`（`swiss_delta_t` / `iers_c04`）。
+事件工具统一支持 `analysis_calendar`（`proleptic_gregorian` / `julian`）、`analysis_clock_basis`（`civil` / `local_mean_solar` / `local_apparent_solar`）、`analysis_hour_origin`（`midnight` / `noon`）、整秒 `analysis_second` 及 `ut1_source`（`swiss_delta_t` / `iers_c04`）。
 
 ### 4.9 全生命周期技法
 
@@ -233,7 +233,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/timing/planetary-ages` | 行星年龄 |
 | `POST` | `/api/astrology/timing/triplicity-ruler-periods` | 三分主星推运（`division=thirds/halves`） |
 | `POST` | `/api/astrology/timing/lunar-phase-progressions` | 月相推运 |
-| `POST` | `/api/astrology/timing/bounds-directions` | 界推运（`time_key=Ptolemy/Naibod`） |
+| `POST` | `/api/astrology/timing/bounds-directions` | 界推运（`time_key=ptolemy/naibod`） |
 | `POST` | `/api/astrology/timing/balbillus-periods` | Balbillus 129 年系统（`mode=nearest/forward`） |
 | `POST` | `/api/astrology/timing/numeric-aspect-periods` | 数字相位推运（`release_mode=soul/body`） |
 | `POST` | `/api/astrology/timing/planetary-periods-129-years` | 129 年系统 |
@@ -251,7 +251,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
 | `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
-| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 地点透传至 `return_*`，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
+| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
 
@@ -302,7 +302,7 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
   }'
 ```
 
-`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算（业务选项放入 `calls[].arguments`，`context` 地点自动透传至 `return_*`，重复结果子树提升至顶层 `shared` `$ref`）：
+`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算（业务选项放入 `calls[].arguments`，`context` 中的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，重复结果子树提升至顶层 `shared` `$ref`）：
 
 ```json
 {
@@ -318,11 +318,11 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
-    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
@@ -473,7 +473,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 - **命理类**：`person_info`、`four_pillars`、`day_master`、`element_distribution`、`favorable_elements`、`structure_profile`、`ten_gods`、`patterns`、`calendar_context`。
 - **占星类**：`chart_profile`、`angles`、`houses`、`planets`、`aspects`、`aspect_evidence`、`classical`。
-- **推运类**：`summary`、`analysis_context`、各技法字段（如 `solar_return`、`primary_directions`、`firdaria`、`transit_chart`）。
+- **推运类**：`summary`、`analysis_context`；单项推运工具扁平返回顶层字段（如 `return_datetime`、`aspects`、`aspect_events`、`periods`、`current_major`/`current_sub`），综合总览 `western_timing` 按 `returns`、`transits`、`directions`、`time_lords` 分组返回。
 
 ## 8. 调试建议
 

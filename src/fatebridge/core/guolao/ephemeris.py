@@ -25,6 +25,7 @@ from fatebridge.core.guolao.moira import (
     PURPLE_CLOUDS_RATE_DEG_PER_DAY,
     purple_clouds_longitude,
 )
+from fatebridge.utils.astro_vocab import canonical_body_id
 
 __all__ = [
     "DATA",
@@ -62,7 +63,7 @@ def fast_lichun_year(local_dt: datetime, jd_tt: float) -> int:
 def positions(
     birth: AstroBirthInfo,
     *,
-    hsys: int | str | None = None,
+    hsys: str | None = None,
     zodiacal: int | str | None = None,
     observer_geometry: bool = True,
     mansion_frame: MansionFrame = "modern_equatorial",
@@ -85,10 +86,22 @@ def positions(
     jd_tt = times.tt.as_float()
     ut = times.ut1
     flags = swe.FLG_SWIEPH | swe.FLG_SPEED
+    states = {canonical_body_id(name): state for name, state in base["states"].items()}
+    ephemeris_provenance = base.get("ephemeris_provenance")
+    if isinstance(ephemeris_provenance, dict) and isinstance(
+        ephemeris_provenance.get("by_body"), dict
+    ):
+        ephemeris_provenance = {
+            **ephemeris_provenance,
+            "by_body": {
+                canonical_body_id(k): v
+                for k, v in ephemeris_provenance["by_body"].items()
+            },
+        }
     extra: dict[str, Any] = {}
     with runtime.preserve_ephemeris_path():
         swe.set_ephe_path(configured_ephemeris_path() or "")
-        for name, body in [("罗", swe.MEAN_NODE), ("孛", swe.MEAN_APOG)]:
+        for name, body in [("luo_hou", swe.MEAN_NODE), ("yue_bei", swe.MEAN_APOG)]:
             coords, flag = runtime.ephemeris_call("calc", jd_tt, body, flags)
             lon, lat, _ = require_spherical_coordinates(coords, flag, native=swe)
             speed = require_longitude_speed(coords, flag, swe.FLG_SPEED)
@@ -104,25 +117,27 @@ def positions(
                 "right_ascension": ra % 360.0,
                 "longitude_speed": float(speed),
                 "retrograde": float(speed) < 0,
-                "model": "mean_lunar_node" if name == "罗" else "mean_lunar_apogee",
+                "model": (
+                    "mean_lunar_node" if name == "luo_hou" else "mean_lunar_apogee"
+                ),
             }
-        extra["计"] = {
-            **extra["罗"],
-            "longitude": float((Fraction(extra["罗"]["longitude"]) + 180) % 360)
+        extra["ji_du"] = {
+            **extra["luo_hou"],
+            "longitude": float((Fraction(extra["luo_hou"]["longitude"]) + 180) % 360)
             % 360.0,
             "right_ascension": float(
-                (Fraction(extra["罗"]["right_ascension"]) + 180) % 360
+                (Fraction(extra["luo_hou"]["right_ascension"]) + 180) % 360
             )
             % 360.0,
-            "latitude": -extra["罗"]["latitude"],
+            "latitude": -extra["luo_hou"]["latitude"],
             "model": "opposite_mean_lunar_node",
             "derived_from": "luo_hou",
-            "derivation_source_longitude": extra["罗"]["longitude"],
-            "derivation_source_right_ascension": extra["罗"]["right_ascension"],
+            "derivation_source_longitude": extra["luo_hou"]["longitude"],
+            "derivation_source_right_ascension": extra["luo_hou"]["right_ascension"],
         }
         purple = purple_clouds_longitude(ut.as_float())
         purple_ra, _, _ = swe.cotrans((purple, 0, 1), -base["obliquity"])
-        extra["炁"] = {
+        extra["zi_qi"] = {
             "longitude": purple,
             "latitude": 0.0,
             "right_ascension": purple_ra % 360.0,
@@ -130,4 +145,9 @@ def positions(
             "retrograde": False,
             "model": PURPLE_CLOUDS_MODEL_ID,
         }
-    return {**base, "extra": extra}
+    return {
+        **base,
+        "states": states,
+        "ephemeris_provenance": ephemeris_provenance,
+        "extra": extra,
+    }

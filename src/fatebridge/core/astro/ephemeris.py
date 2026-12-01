@@ -130,7 +130,7 @@ def _planet_set(
             if body not in seen and (
                 body in PLANET_SWISSEPH_IDS
                 or body in EXTRA_BODY_SWISSEPH_IDS
-                or body == "South Node"
+                or body == "south_node"
             ):
                 base.append(body)
                 seen.add(body)
@@ -140,7 +140,7 @@ def _planet_set(
 def _resolve_swe_body_id(planet: str, *, node_mode: str = "mean") -> int | None:
     if runtime.swe is None:
         return None
-    if planet == "North Node":
+    if planet == "north_node":
         return int(
             runtime.swe.TRUE_NODE if node_mode == "true" else runtime.swe.MEAN_NODE
         )
@@ -163,9 +163,9 @@ def _swisseph_planet_state(
     """One coherent physical state, with optional shared batch file tracing."""
     if runtime.swe is None:
         return None
-    if planet == "South Node":
+    if planet == "south_node":
         north = _swisseph_planet_state(
-            "North Node",
+            "north_node",
             julian_day,
             julian_day_tt=julian_day_tt,
             source_trace=source_trace,
@@ -302,8 +302,8 @@ def _build_planet_states(
             elif planet not in EXTRA_BODY_SWISSEPH_IDS:
                 if fallback is None:
                     fallback = ApproximateEphemeris(julian_day, julian_day_tt)
-                if planet == "South Node":
-                    north = fallback.state("North Node")
+                if planet == "south_node":
+                    north = fallback.state("north_node")
                     ephemeris_states[planet] = {
                         "longitude": normalize_angle(north["longitude"] + 180.0),
                         "latitude": -float(north["latitude"]),
@@ -313,7 +313,7 @@ def _build_planet_states(
                 else:
                     ephemeris_states[planet] = fallback.state(planet)
                     models[planet] = (
-                        MEAN_NODE_MODEL if planet == "North Node" else ORBITAL_MODEL
+                        MEAN_NODE_MODEL if planet == "north_node" else ORBITAL_MODEL
                     )
                     trace.observe(planet, models[planet])
             assert_physical_configuration(selected)

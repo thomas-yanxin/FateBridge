@@ -23,7 +23,7 @@ SOURCE = {
         "p.58: RA relation",
         "p.59: cusp comparison",
     ],
-    "scope": "Named natal equatorial house geometry only; no source claims about harm, lifespan, or keywords adopted",
+    "scope": "Natal equatorial meridian house placement geometry",
 }
 
 
@@ -166,13 +166,12 @@ def attach_factor_placement(
         "factor_julian_day_tt": profile["shared_julian_day_tt"],
         "projection_obliquity_julian_day_tt": profile["native_angle_julian_day_tt"],
         "coordinate_policy": "Same-run native ecliptic longitude/latitude; sidereal longitude restored with factor-epoch apparent offset. Projected using the disclosed native house obliquity; no factor time changed or new ephemeris query",
-        "sector_policy": "House1 starts at ARMC+90deg; half-open30deg RA sectors. No cusp bias or Swiss house_pos near-cusp snapping adopted; reported floats are not physical error bounds",
+        "sector_policy": "House 1 starts at ARMC+90deg; half-open 30deg RA sectors without near-cusp snapping",
         "pole_horizontal_norm_threshold": POLE_NORM_THRESHOLD,
         "reference_points_included": False,
-        "scope": "Actual orbital-factor set with physical bodies, analytical mean node and any supplied mathematical hypothetical factors counted separately; reference angle points excluded; applying named geometry does not assert an original interpretation for every modern factor",
+        "scope": "Orbital-factor set (physical bodies, analytical mean node, and supplied hypothetical factors counted separately; reference angle points excluded)",
         "source_example_reconciliation": "Witte1924 p59 printed comparison remains unreconciled against the two predeclared obliquity models; no fitted correction adopted",
         "sources": [SOURCE],
-        "full_original_method_accepted": False,
     }
 
 

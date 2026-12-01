@@ -35,7 +35,7 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 同一份请求中，出生时间、分析时间与“现在”属于不同时钟，不能混用：
 
 - `birth_*` 描述出生事实，接口统一采用公历，农历须先转换；未知出生小时不得用默认值或示例值补齐（支持三柱模式的工具显式传入 `birth_time_unknown=true`）。
-- `analysis_*` 或查询时刻（如 `query_at`、`date`/`time`）指定本次分析目标，字段名以具体工具 Schema 为准。
+- `analysis_*`（如 `analysis_year`..`analysis_second`、`analysis_datetime`）或特定查询时刻（如风水 `query_at`）指定本次分析目标，字段名以具体工具 Schema 为准。
 - `as_of` 冻结未显式指定的当前时钟以便复现；它不能替代出生时刻，也不能覆盖工具要求显式给出的目标钟时。
 
 出生时区取决于地点与历史日期；中式命理与西占本命盘对真太阳时的默认策略不同，需以实际工具合同和返回的 `time_adjustment` 为准。
@@ -45,9 +45,9 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 | 内容 | 用途 | 阅读时注意 |
 | --- | --- | --- |
 | 结构化业务字段 | 本次实际计算值、规则命中与分层证据 | 根键随工具变化，以输出合同或 `discover` 为准 |
-| `run_metadata` | 工具名、引擎、`as_of`、`duration_ms`、`replay_overrides` 与 `omitted_views`/`omitted_fields` | 始终保留；默认省略真实存在的可选重型块时在 `omitted_views` / `omitted_fields` 列出 |
+| `run_metadata` | 可操作告警（`warnings`、`engine_is_approximate`、`replay_overrides`、`clock_timezones`、隐式时钟 `as_of`）与省略导航（`omitted_views`/`omitted_fields`） | 默认仅在有可操作信号或省略项时输出（全空时省略）；传 `include=["audit"]`、`["*"]` 或 `["run_metadata"]` 可获取完整执行回执（`run_id`、`generated_at`、`engine`、`duration_ms` 等） |
 
-四端默认返回核心层，可通过正交参数 `include`（按视图名、点号路径或 `*` 增量展开）或 `fields`（按点号对象路径严格替换投影）控制交付范围，**`include` 与 `fields` 互斥**。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
+四端默认采用三层交付模型：核心层仅返回确定性领域事实与可操作信号，领域重型次级块由 `omit_views` 折叠，学术溯源、工程依据与完整执行回执统一归入通用 `"audit"` 视图。可通过正交参数 `include`（按领域视图名、`"audit"`、点号路径或 `"*"` 增量展开）或 `fields`（按点号对象路径严格替换投影，无告警且未显式投影 `run_metadata` 时省略之）控制交付范围，**`include` 与 `fields` 互斥**。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
 
 ## 状态与覆盖分开阅读
 
@@ -65,4 +65,4 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 
 ## 计算事实与解释
 
-读取与转述结果时应保持分层清晰：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历精度需核对实际 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`（详见[星历数据](../developer/ephemeris.md)）。
+读取与转述结果时应保持分层清晰：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历降级会在默认响应直接通过 `run_metadata.engine_is_approximate=true` 提示，需进一步核对详细模型（如 `chart_profile.ephemeris_model`）时可传 `include=["audit"]`（详见[星历数据](../developer/ephemeris.md)）。

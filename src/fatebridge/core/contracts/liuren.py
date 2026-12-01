@@ -17,7 +17,12 @@ from pydantic import (
     model_validator,
 )
 
-from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    AuditOutput,
+    OpenJsonValue,
+    PartialOutput,
+)
 from fatebridge.core.contracts.common import BranchName
 from fatebridge.core.metaphysics.common import (
     BRANCH_SLUG_TO_ZH,
@@ -2421,7 +2426,7 @@ class LiurenPattern(PartialOutput):
     name: str | None = None
 
 
-class RenDiurnalEvidence(PartialOutput):
+class RenDiurnalEvidence(AuditOutput):
     method_id: str | None = None
     hour_branch: str | None = None
     explicit_choice: bool | None = None
@@ -2435,7 +2440,7 @@ class RenDiurnalEvidence(PartialOutput):
     scope: str | None = None
 
 
-class LiurenMeta(PartialOutput):
+class LiurenMeta(AuditOutput):
     guiren_profile: str | None = None
     current_term: str | None = None
     month_general_basis: str | None = None
@@ -2449,7 +2454,7 @@ class LiurenMeta(PartialOutput):
     diurnal_evidence: RenDiurnalEvidence | None = None
 
 
-class RenRuleset(PartialOutput):
+class RenRuleset(AuditOutput):
     id: str | None = None
     version: str | None = None
     source_title: str | None = None
@@ -2527,7 +2532,7 @@ class RenSolarLongitudeDefinition(PartialOutput):
     scope: str | None = None
 
 
-class RenCalendarPolicy(PartialOutput):
+class RenCalendarPolicy(AuditOutput):
     mode: str | None = None
     civil_datetime: str | None = None
     civil_instant_utc: str | None = None
@@ -2563,7 +2568,7 @@ class Liuren(PartialOutput):
     board_style_detail: str | None = None
     guiren_system: str | None = None
     kongwang: str | None = None
-    meta: LiurenMeta | None = None
+    meta: LiurenMeta | None = AUDIT_FACT
     month_general: BranchName | None = None
     overview: list[str] | None = None
     patterns: list[LiurenPattern] | None = None

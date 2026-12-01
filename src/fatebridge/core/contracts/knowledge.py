@@ -6,7 +6,12 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, JsonValue
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
@@ -54,21 +59,21 @@ class KnowledgeSourceRecord(PartialOutput):
     source_witnesses: JsonValue | None = None
 
 
-class NumerologyKnowledgeDetails(PartialOutput):
+class NumerologyKnowledgeDetails(AuditOutput):
     policy_id: Literal["numerology_source_reference_v1"] | None = None
     reference_only: ReferenceTrue | None = None
     personal_applicability_assessed: ReferenceFalse | None = None
     record: dict[str, JsonValue] | None = None
 
 
-class HumanDesignKnowledgeDetails(PartialOutput):
+class HumanDesignKnowledgeDetails(AuditOutput):
     policy_id: Literal["human_design_line_reference_v1"] | None = None
     reference_only: ReferenceTrue | None = None
     personal_applicability_assessed: ReferenceFalse | None = None
     record: dict[str, JsonValue] | None = None
 
 
-class KnowledgeProvenance(PartialOutput):
+class KnowledgeProvenance(AuditOutput):
     source_domain: str | None = None
     domain: str | None = None
     category: str | None = None
@@ -92,7 +97,7 @@ class KnowledgeProvenance(PartialOutput):
 
 class KnowledgeDomain(PartialOutput):
     domain: str | None = None
-    source: str | None = None
+    source: str | None = AUDIT_FACT
     bundle_version: int | None = None
     provenance: KnowledgeProvenance | None = None
     categories: list[KnowledgeCategory] | None = None
@@ -112,14 +117,14 @@ class KnowledgeCatalogOutput(ProjectedOutput):
     bundle_version: int | None = None
     domains: list[KnowledgeDomain] | None = None
     provenance: KnowledgeProvenance | None = None
-    source: str | None = None
+    source: str | None = AUDIT_FACT
 
 
 class KnowledgeReadOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     bundle_version: int | None = None
     category: str | None = None
-    citation: str | None = None
+    citation: str | None = AUDIT_FACT
     domain: str | None = None
     key: str | None = None
     lines: list[str] | None = None
@@ -130,7 +135,7 @@ class KnowledgeReadOutput(ProjectedOutput):
         NumerologyKnowledgeDetails | HumanDesignKnowledgeDetails | None
     ) = None
     rendered_text: str | None = None
-    source: str | None = None
+    source: str | None = AUDIT_FACT
     title: str | None = None
 
 

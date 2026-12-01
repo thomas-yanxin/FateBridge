@@ -57,7 +57,7 @@ fatebridge discover --intent timing --tradition bazi
 fatebridge discover bazi_birth_chart --detail brief
 ```
 
-输出分层（`default_omit` / `include` / `fields`）与批量执行规则见 [Agent 消费协议](../agent/protocol.md#输出控制与结果读取)。
+输出三层分级（核心层 / 领域 `omit_views` / 通用 `audit` 视图、`include` 与 `fields`）及批量执行规则见 [Agent 消费协议](../agent/protocol.md#输出控制与结果读取)。
 
 ## 启动 REST 并检查状态
 
@@ -121,7 +121,7 @@ fatebridge doctor --mcp
 
 ## 星历数据与精度
 
-首次 CLI 与基础八字示例无需下载外部星历。占星与历法调用前须留意：`swisseph` Python 库可导入不代表已加载 `.se1` 数据文件；缺少外部数据时核心星盘可能使用内置 Moshier 模型或离线近似轨道，而显式复杂宫制与西占推运则会返回 `dependency_missing`。如需安装或校验外部星历（Swiss `.se1`、DE441、VSOP2013 等），按[星历数据安装与运行模型](ephemeris.md)配置路径并重启服务，再核对返回中的 `chart_profile.ephemeris_model` 与 `run_metadata.engine_is_approximate`。
+首次 CLI 与基础八字示例无需下载外部星历。占星与历法调用前须留意：`swisseph` Python 库可导入不代表已加载 `.se1` 数据文件；缺少外部数据时核心星盘可能使用内置 Moshier 模型或离线近似轨道，而显式复杂宫制与西占推运则会返回 `dependency_missing`。如需安装或校验外部星历（Swiss `.se1`、DE441、VSOP2013 等），按[星历数据安装与运行模型](ephemeris.md)配置路径并重启服务，再核对默认返回中的 `run_metadata.engine_is_approximate`（如需查看 `chart_profile.ephemeris_model` 等详细依据，附加 `include=["audit"]`）。
 
 ## 下一步
 

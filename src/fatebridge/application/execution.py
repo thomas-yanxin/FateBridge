@@ -137,7 +137,7 @@ def execute_with_receipt(
             if base_metadata["engine_is_approximate"]:
                 receipt["warnings"].append("approximate_engine")
             metadata: ServiceResult = {**base_metadata, **receipt}
-            RunMetadata.model_validate(metadata)
+            RunMetadata.model_validate(metadata, context={"full_result": True})
             result = {**result, "run_metadata": metadata}
         except DomainSourceError as exc:
             return handle_calculation_error(exc, spec.operation_label_zh)

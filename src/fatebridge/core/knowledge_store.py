@@ -17,6 +17,12 @@ from fatebridge.core.knowledge_rule_tables import (
     astro_rule_cards,
     qimen_rule_cards,
 )
+from fatebridge.utils.astro_vocab import (
+    canonical_body_id,
+    canonical_house_label,
+    canonical_sign_id,
+    to_snake_key,
+)
 
 RULE_REFERENCE_DOMAINS = {"astro", "qimen"}
 RULE_REFERENCE_SOURCE = "fatebridge_rule_references"
@@ -36,47 +42,91 @@ class ToolValidationError(ValueError):
 
 
 ASTRO_LABELS = {
-    "Sun": "太阳",
-    "Moon": "月亮",
-    "Mercury": "水星",
-    "Venus": "金星",
-    "Mars": "火星",
-    "Jupiter": "木星",
-    "Saturn": "土星",
-    "Uranus": "天王星",
-    "Neptune": "海王星",
-    "Pluto": "冥王星",
-    "North Node": "北交",
-    "South Node": "南交",
-    "Pars Fortuna": "福点",
-    "Pars Spirit": "灵点",
-    "Pars Venus": "爱点",
-    "Pars Mercury": "弱点",
-    "Pars Mars": "勇点",
-    "Pars Jupiter": "赢点",
-    "Pars Saturn": "罪点",
-    "Pars Father": "父权点",
-    "Pars Mother": "母爱点",
-    "Pars Brothers": "友情点",
-    "Pars Wedding [Male]": "婚姻点（男性）",
-    "Pars Wedding [Female]": "婚姻点（女性）",
-    "Pars Sons": "子嗣点",
-    "Pars Diseases": "灾厄点",
-    "Pars Life": "生命点",
-    "Pars Radix": "光耀点",
-    "Aries": "牡羊",
-    "Taurus": "金牛",
-    "Gemini": "双子",
-    "Cancer": "巨蟹",
-    "Leo": "狮子",
-    "Virgo": "室女",
-    "Libra": "天秤",
-    "Scorpio": "天蝎",
-    "Sagittarius": "射手",
-    "Capricorn": "摩羯",
-    "Aquarius": "宝瓶",
-    "Pisces": "双鱼",
+    "sun": "太阳",
+    "moon": "月亮",
+    "mercury": "水星",
+    "venus": "金星",
+    "mars": "火星",
+    "jupiter": "木星",
+    "saturn": "土星",
+    "uranus": "天王星",
+    "neptune": "海王星",
+    "pluto": "冥王星",
+    "north_node": "北交",
+    "south_node": "南交",
+    "pars_fortuna": "福点",
+    "pars_spirit": "灵点",
+    "pars_venus": "爱点",
+    "pars_mercury": "弱点",
+    "pars_mars": "勇点",
+    "pars_jupiter": "赢点",
+    "pars_saturn": "罪点",
+    "pars_father": "父权点",
+    "pars_mother": "母爱点",
+    "pars_brothers": "友情点",
+    "pars_wedding_male": "婚姻点（男性）",
+    "pars_wedding_female": "婚姻点（女性）",
+    "pars_sons": "子嗣点",
+    "pars_diseases": "灾厄点",
+    "pars_life": "生命点",
+    "pars_radix": "光耀点",
+    "aries": "牡羊",
+    "taurus": "金牛",
+    "gemini": "双子",
+    "cancer": "巨蟹",
+    "leo": "狮子",
+    "virgo": "室女",
+    "libra": "天秤",
+    "scorpio": "天蝎",
+    "sagittarius": "射手",
+    "capricorn": "摩羯",
+    "aquarius": "宝瓶",
+    "pisces": "双鱼",
 }
+
+_ASTRO_REVERSE_LABELS = {label: name for name, label in ASTRO_LABELS.items()}
+_ASTRO_LOT_ALIASES = {
+    "fortune": "pars_fortuna",
+    "part_of_fortune": "pars_fortuna",
+    "spirit": "pars_spirit",
+    "part_of_spirit": "pars_spirit",
+    "children": "pars_sons",
+    "sons": "pars_sons",
+}
+
+
+def _astro_rule_card_labels() -> dict[str, str]:
+    labels = dict(ASTRO_LABELS)
+    for key, label in ASTRO_LABELS.items():
+        labels[key.title()] = label
+    return labels
+
+
+def _normalize_astro_category_keys(
+    categories: Mapping[str, dict[str, KnowledgeCard]],
+) -> dict[str, dict[str, KnowledgeCard]]:
+    normalized: dict[str, dict[str, KnowledgeCard]] = {}
+    for category, entries in categories.items():
+        if category == "planet":
+            normalized[category] = {
+                canonical_body_id(key): card for key, card in entries.items()
+            }
+        elif category == "sign":
+            normalized[category] = {
+                canonical_sign_id(key): card for key, card in entries.items()
+            }
+        elif category == "house":
+            normalized[category] = {
+                canonical_house_label(key): card for key, card in entries.items()
+            }
+        elif category == "lot":
+            normalized[category] = {
+                to_snake_key(key): card for key, card in entries.items()
+            }
+        else:
+            normalized[category] = dict(entries)
+    return normalized
+
 
 QIMEN_GOD_ALIASES = {
     "腾蛇": "螣蛇",
@@ -162,7 +212,11 @@ KNOWLEDGE_SUPPLEMENT: TypeAdapter[KnowledgeSupplement] = TypeAdapter(
 @lru_cache(maxsize=1)
 def load_knowledge_bundles() -> dict[str, KnowledgeBundle]:
     bundles: dict[str, KnowledgeBundle] = {
-        "astro": {"categories": astro_rule_cards(ASTRO_LABELS)},
+        "astro": {
+            "categories": _normalize_astro_category_keys(
+                astro_rule_cards(_astro_rule_card_labels())
+            )
+        },
         "liureng": KNOWLEDGE_BUNDLE.validate_json(
             _data_path("liureng.json").read_bytes(), strict=True
         ),
@@ -324,25 +378,37 @@ def _normalize_house_key(key: str) -> str:
     if match:
         number = int(match.group(1))
         if 1 <= number <= 12:
-            return f"House{number}"
+            return f"house_{number}"
     normalized = (
         text.replace("第", "").replace("宫", "").replace("房", "").strip().lower()
     )
     aliases = {
-        "asc": "House1",
-        "命": "House1",
+        "asc": "house_1",
+        "命": "house_1",
     }
-    return aliases.get(normalized, text)
+    if normalized in aliases:
+        return aliases[normalized]
+    return canonical_house_label(text)
 
 
 def _normalize_astro_key(category: str, key: str) -> str:
     text = (key or "").strip()
+    if not text:
+        return ""
     if category == "house":
         return _normalize_house_key(text)
     if category == "aspect":
         return text
-    reverse_labels = {label: name for name, label in ASTRO_LABELS.items()}
-    return reverse_labels.get(text, text)
+    if text in _ASTRO_REVERSE_LABELS:
+        return _ASTRO_REVERSE_LABELS[text]
+    if category == "planet":
+        return canonical_body_id(text)
+    if category == "sign":
+        return canonical_sign_id(text)
+    if category == "lot":
+        snake = to_snake_key(text)
+        return _ASTRO_LOT_ALIASES.get(snake, snake)
+    return to_snake_key(text)
 
 
 def _normalize_qimen_key(category: str, key: str) -> str:
@@ -625,12 +691,14 @@ def read_knowledge_entry(
         title = entry["title"]
         tips = list(entry["tips"])
         if is_aspect:
-            object_a = f"{payload.get('object_a') or ''}".strip()
-            object_b = f"{payload.get('object_b') or ''}".strip()
+            raw_a = f"{payload.get('object_a') or ''}".strip()
+            raw_b = f"{payload.get('object_b') or ''}".strip()
+            object_a = _normalize_astro_key("planet", raw_a) if raw_a else ""
+            object_b = _normalize_astro_key("planet", raw_b) if raw_b else ""
             query.update(object_a=object_a or None, object_b=object_b or None)
             if object_a and object_b:
-                first = ASTRO_LABELS.get(object_a, object_a)
-                second = ASTRO_LABELS.get(object_b, object_b)
+                first = ASTRO_LABELS.get(object_a, raw_a)
+                second = ASTRO_LABELS.get(object_b, raw_b)
                 title = f"{first} - {second}：{title}"
                 tips.insert(0, f"对象：{first} 与 {second}")
         return {
@@ -710,7 +778,7 @@ def read_knowledge_entry(
                 **provenance,
                 "source_domain": "fatebridge_curated_bazi",
                 "review_status": curation.get(
-                    "review_status", "source_scoped_curation_not_full_acceptance"
+                    "review_status", "source_scoped_curation"
                 ),
                 "build_timestamp_scope": "original_upstream_bundle_stamp_not_current_curation",
                 "entry_curation": deepcopy(curation),

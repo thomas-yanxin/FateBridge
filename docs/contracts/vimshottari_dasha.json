@@ -1,17 +1,16 @@
 {
   "call_guidance": {
     "additional_systems": "可选include_yogini、include_ashtottari与include_chara（此时使用node_mode=mean|true）分别输出yogini、ashtottari与chara。",
-    "birth_sensitivity": "vimshottari.birth_time_sensitivity（DashaGrid）输出status、nakshatra_options与sample_count。",
+    "birth_sensitivity": "birth_time_sensitivity（DashaGrid）输出status、nakshatra_options与sample_count。",
     "clock": "公历。analysis_year给定时缺月/日各取1，缺时/分取0；analysis_year省略时按as_of（或当前）在analysis_timezone下的当地瞬间计算，详见analysis_context（analysis_datetime、timezone、ayanamsa）。",
     "full_export": "完整JSON或时间线导出使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（timeline、subdivisions、birth_time_sensitivity、yogini_timeline、ashtottari_timeline、chara_timeline）传入 include。",
-    "periods": "基于Moon宿度，次运从完整原始主运按比例起算；year_basis支持julian_365_25（默认）、sidereal_365_25636、tropical_365_2425与savana_360（见vimshottari.year_days），dasha_depth支持2..6层。vimshottari.timeline_scope为120年规则周期。",
-    "strength": "本工具仅输出分期时间线与宿度依据，不包含本命行星力量（Shadbala）与时标明细，不将分期直接等同于事件概率。"
+    "periods": "基于Moon宿度，次运从完整原始主运按比例起算；year_basis支持julian_365_25（默认）、sidereal_365_25636、tropical_365_2425与savana_360（见year_days），dasha_depth支持2..6层。timeline_scope为120年规则周期。",
+    "strength": "本工具输出分期时间线与宿度依据，不包含本命行星力量（Shadbala）与时标明细。"
   },
   "default_omit": [
-    "vimshottari.timeline.*.antardashas",
-    "vimshottari.subdivisions.siblings_by_level",
-    "vimshottari.birth_time_sensitivity",
-    "vimshottari.rule_ids",
+    "timeline.*.antardashas",
+    "subdivisions.siblings_by_level",
+    "birth_time_sensitivity",
     "yogini.timeline",
     "ashtottari.timeline",
     "chara.timeline"
@@ -23,12 +22,15 @@
       ],
       "purpose": "展开 Ashtottari 108年分期完整时间线。"
     },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "birth_time_sensitivity": {
       "fields": [
-        "vimshottari.birth_time_sensitivity",
-        "vimshottari.rule_ids"
+        "birth_time_sensitivity"
       ],
-      "purpose": "展开月宿交界与出生时间敏感度摘要及规则编号。"
+      "purpose": "展开月宿交界与出生时间敏感度摘要。"
     },
     "chara_timeline": {
       "fields": [
@@ -38,13 +40,13 @@
     },
     "subdivisions": {
       "fields": [
-        "vimshottari.subdivisions.siblings_by_level"
+        "subdivisions.siblings_by_level"
       ],
       "purpose": "展开 3–6 层递归运主链的同层九星分期。"
     },
     "timeline": {
       "fields": [
-        "vimshottari.timeline.*.antardashas"
+        "timeline.*.antardashas"
       ],
       "purpose": "展开各大运期下的二级子运（Antardasha）完整时间线。"
     },
@@ -59,13 +61,13 @@
     "fields": [
       "analysis_context",
       "person_info",
-      "vimshottari.method_id",
-      "vimshottari.year_basis",
-      "vimshottari.seed",
-      "vimshottari.birth_balance",
-      "vimshottari.current_major",
-      "vimshottari.current_sub",
-      "vimshottari.timeline",
+      "method_id",
+      "year_basis",
+      "seed",
+      "birth_balance",
+      "current_major",
+      "current_sub",
+      "timeline",
       "summary"
     ]
   },
@@ -147,8 +149,7 @@
         "type": "integer"
       },
       "birth_latitude": {
-        "default": 28.6139,
-        "description": "出生地纬度",
+        "description": "出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
         "maximum": 90,
         "minimum": -90,
         "type": [
@@ -157,8 +158,7 @@
         ]
       },
       "birth_longitude": {
-        "default": 77.209,
-        "description": "出生地经度",
+        "description": "出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
         "maximum": 180,
         "minimum": -180,
         "type": [

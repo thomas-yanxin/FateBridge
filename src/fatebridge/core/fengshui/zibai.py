@@ -372,7 +372,7 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
         we = parse_window_bound(req.window_end, is_end=True)
         periods: list[AnnualPeriodItem] = []
         for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
-            y_ctx = year_context(y, None, req.timezone_name)
+            y_ctx = year_context(y, None, req.analysis_timezone)
             v_from = y_ctx.get("valid_from")
             v_until = y_ctx.get("valid_until")
             if _half_open_overlaps_window(
@@ -393,7 +393,7 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
         return {
             "status": "complete",
             "time_context": {
-                "timezone_name": req.timezone_name,
+                "timezone_name": req.analysis_timezone,
                 "year_boundary": "lichun",
                 "interval_policy": "start_inclusive_end_exclusive",
                 "input_basis": "time_window_scan",
@@ -406,7 +406,7 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
             "missing_inputs": [],
         }
 
-    time = year_context(req.effective_year, req.query_at, req.timezone_name)
+    time = year_context(req.effective_year, req.query_at, req.analysis_timezone)
     year = time["effective_year"]
     if time.get("effective_year_status") == "requires_confirmation":
         return {
@@ -561,7 +561,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         periods: list[MonthlyPeriodItem] = []
         for y in range(max(1800, ws.year - 1), min(2199, we.year + 1) + 1):
             for m in range(1, 13):
-                m_ctx = solar_month_context(y, m, None, req.timezone_name)
+                m_ctx = solar_month_context(y, m, None, req.analysis_timezone)
                 v_from = m_ctx.get("valid_from")
                 v_until = m_ctx.get("valid_until")
                 if _half_open_overlaps_window(
@@ -586,7 +586,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         return {
             "status": "complete",
             "time_context": {
-                "timezone_name": req.timezone_name,
+                "timezone_name": req.analysis_timezone,
                 "year_boundary": "lichun",
                 "month_boundary": "twelve_jie_instants",
                 "interval_policy": "start_inclusive_end_exclusive",
@@ -604,7 +604,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         req.effective_solar_year,
         req.solar_month_number,
         req.query_at,
-        req.timezone_name,
+        req.analysis_timezone,
     )
     year = time["effective_solar_year"]
     complete = year is not None and time["solar_month_number"] is not None
@@ -659,8 +659,8 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         if has_window:
             result["window_matched"] = True
     if req.query_at is not None and req.include_daily_hourly:
-        result["daily_stars"] = daily_stars(req.query_at, req.timezone_name)
-        result["hourly_stars"] = hourly_stars(req.query_at, req.timezone_name)
+        result["daily_stars"] = daily_stars(req.query_at, req.analysis_timezone)
+        result["hourly_stars"] = hourly_stars(req.query_at, req.analysis_timezone)
     return result
 
 
@@ -669,7 +669,16 @@ def build_palace_overlay(
 ) -> dict[str, PalaceOverlayEntry] | None:
     """Build 9-palace star stack overlaying xuankong_natal, annual, monthly, daily, hourly."""
     natal_layer = layers.get("xuankong_natal")
-    natal_chart = natal_layer.get("chart") if isinstance(natal_layer, Mapping) else None
+    natal_candidates = (
+        natal_layer.get("candidates")
+        if isinstance(natal_layer, Mapping) and natal_layer.get("status") == "complete"
+        else None
+    )
+    natal_chart = (
+        natal_candidates[0]
+        if isinstance(natal_candidates, list) and len(natal_candidates) == 1
+        else None
+    )
     natal_palaces = (
         natal_chart.get("palaces")
         if isinstance(natal_chart, Mapping) and bool(natal_chart)

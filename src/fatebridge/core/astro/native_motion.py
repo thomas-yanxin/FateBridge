@@ -34,18 +34,18 @@ def context_motion(
     derivative_policy: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Describe supplied display-frame rates without inventing derivatives."""
-    if name == "Pars Fortuna":
+    if name == "fortune":
         rate = None
         basis = "ascendant_rate_not_computed"
         model = None
-    elif name == "South Node":
-        rate = rates.get("North Node")
+    elif name == "south_node":
+        rate = rates.get("north_node")
         basis = (
             "opposite_point_inherits_same_longitude_rate"
             if rate is not None
             else "north_node_rate_not_computed"
         )
-        model = models.get("North Node")
+        model = models.get("north_node")
     else:
         rate = rates.get(name)
         basis = (
@@ -73,7 +73,7 @@ def context_motion(
         "source_model": model,
     }
     if model in FALLBACK_MODELS and rate is not None:
-        source = fallback_factor_source("North Node" if name == "South Node" else name)
+        source = fallback_factor_source("north_node" if name == "south_node" else name)
         result.update(
             method_id=source["method_id"],
             correction_status="approximate_model",
@@ -128,7 +128,7 @@ def context_motion(
         )
         result["correction_status"] = (
             "partial"
-            if name == "Moon" and light is None and position is None and origin is None
+            if name == "moon" and light is None and position is None and origin is None
             else (
                 "applied"
                 if light is not None
@@ -138,7 +138,7 @@ def context_motion(
                 else "native_only"
             )
         )
-        if name != "South Node" and (
+        if name != "south_node" and (
             light is not None
             or rotation is not None
             or position is not None

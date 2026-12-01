@@ -114,7 +114,7 @@ def build_general_casting_readings(
     """Build compact per-candidate readings when counting variants differ."""
     readings = []
     for index, variant in enumerate(cast.get("counting_variants", [])):
-        prefix = f"meihua.counting_variants.{index}"
+        prefix = f"counting_variants.{index}"
         stages = deepcopy(variant["stage_relations"])
         seasonal = meihua_seasonal_strength(variant, month_branch, fact_prefix=prefix)
         stage_readings, traditional = meihua_traditional_readings(stages, seasonal)
@@ -254,11 +254,17 @@ def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, An
     }
 
 
+def _join_fact_path(prefix: str, subpath: str) -> str:
+    return f"{prefix}.{subpath}" if prefix else subpath
+
+
 def _weather_frequency_views(
-    slots: list[dict[str, str]], moving_line: int, *, fact_prefix: str = "meihua"
+    slots: list[dict[str, str]], moving_line: int, *, fact_prefix: str = ""
 ) -> list[dict[str, Any]]:
     static_position = "upper" if moving_line <= 3 else "lower"
-    repeated_static = f"{fact_prefix}.changed_hexagram.{static_position}"
+    repeated_static = _join_fact_path(
+        fact_prefix, f"changed_hexagram.{static_position}"
+    )
     five_slots = [row for row in slots if row["path"] != repeated_static]
     variants = []
     for name, selected, rows in (
@@ -337,7 +343,7 @@ def _build_weather_one(
     meihua: dict[str, Any],
     context: dict[str, Any] | None = None,
     *,
-    fact_prefix: str = "meihua",
+    fact_prefix: str = "",
 ) -> dict[str, Any]:
     confirmed = normalize_weather_context(context)
     profile = load_meihua_json("weather-v1.json")
@@ -346,7 +352,10 @@ def _build_weather_one(
         for key in ("base_hexagram", "mutual_hexagram", "changed_hexagram")
     ]
     slots = [
-        {"path": f"{fact_prefix}.{key}.{position}", "trigram": value[position]["name"]}
+        {
+            "path": _join_fact_path(fact_prefix, f"{key}.{position}"),
+            "trigram": value[position]["name"],
+        }
         for key, value in hexagrams
         for position in ("upper", "lower")
     ]
@@ -536,7 +545,7 @@ def _external_reading(
                 "reported_fact_path": f"{interpretation_prefix}.external_omens.reported_observations.{index}",
                 "body": body["name"],
                 "body_element": body["element"],
-                "body_fact_path": fact_prefix + ".body_trigram",
+                "body_fact_path": _join_fact_path(fact_prefix, "body_trigram"),
                 "external_element": category["element"],
                 "raw_relation_to_body": raw,
                 "qualification": (
@@ -570,7 +579,7 @@ def apply_external_omens(
     selected = _external_reading(
         cast["body_trigram"],
         observations,
-        fact_prefix="meihua",
+        fact_prefix="",
         interpretation_prefix="interpretation",
     )
     interpretation["external_omens"] = selected
@@ -578,7 +587,7 @@ def apply_external_omens(
         row["external_omens"] = _external_reading(
             cast["counting_variants"][index]["body_trigram"],
             observations,
-            fact_prefix=f"meihua.counting_variants.{index}",
+            fact_prefix=f"counting_variants.{index}",
             interpretation_prefix=f"interpretation.casting_readings.{index}",
         )
     interpretation["comprehensive_judgement"] += selected["summary"]

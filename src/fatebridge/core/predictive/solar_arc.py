@@ -11,14 +11,16 @@ from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.geometry import longitude_float, native_lahiri_ayanamsha
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.astro.western_points import ASPECT_DEGREES, planet_label
-from fatebridge.core.predictive._common import (
+from fatebridge.core.astro.western_points import (
+    ASPECT_DEGREES,
     collect_aspect_hits,
-    extract_reference_longitudes,
     longitude_to_point_dict,
+    planet_label,
     point_absolute_position,
     source_arc_positions,
+    swe_body_key,
 )
+from fatebridge.core.predictive._common import extract_reference_longitudes
 from fatebridge.core.predictive.progressions import (
     ProgressionCalculationOptions,
     calculate_secondary_progression_clock,
@@ -28,11 +30,11 @@ from fatebridge.core.time_window import parse_window_bound
 
 def _unresolved_ascendant_point() -> dict[str, Any]:
     return {
-        "point": "Ascendant",
-        "point_label": "上升点",
+        "id": "ascendant",
+        "label_zh": "上升点",
         "sign": None,
-        "sign_label": None,
-        "degree": None,
+        "sign_zh": None,
+        "degree_in_sign": None,
         "longitude": None,
         "status": "underdetermined_ascendant",
     }
@@ -52,7 +54,7 @@ def _solar_arc_at(
     if jd_prog is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for solar arc scan")
     state_res = _swisseph_planet_state(
-        "Sun", julian_day_tt=jd_prog, include_declination=False
+        swe_body_key("sun"), julian_day_tt=jd_prog, include_declination=False
     )
     if state_res is None:
         raise ValueError("Solar arc ephemeris failed for progressed Sun")
@@ -89,8 +91,8 @@ def _scan_solar_arc_events(
         if ws_utc < birth_dt:
             ws_utc = birth_dt
 
-    sidereal = natal_subject.zodiac_type == "Sidereal"
-    natal_sun_lon = point_absolute_position(natal_subject, "Sun")
+    sidereal = str(natal_subject.zodiac_type).casefold() == "sidereal"
+    natal_sun_lon = point_absolute_position(natal_subject, "sun")
     total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
     steps = min(80, max(1, int(math.ceil((total_seconds / 86400.0) / 90.0))))
     ts = [
@@ -175,8 +177,8 @@ def build_solar_arc_payload(
     natal_longitudes = extract_reference_longitudes(natal_subject)
     arc_degrees, directed_points = source_arc_positions(
         natal_longitudes,
-        point_absolute_position(natal_subject, "Sun"),
-        point_absolute_position(progressed_subject, "Sun"),
+        point_absolute_position(natal_subject, "sun"),
+        point_absolute_position(progressed_subject, "sun"),
     )
     hits = collect_aspect_hits(
         source_longitudes=directed_points,
@@ -194,26 +196,26 @@ def build_solar_arc_payload(
     payload: dict[str, Any] = {
         "calculation_options": calculation_options,
         "arc_degrees": round(float(arc_degrees), 4),
-        "sun": longitude_to_point_dict("Sun", longitude_float(directed_points["Sun"])),
+        "sun": longitude_to_point_dict("sun", longitude_float(directed_points["sun"])),
         "moon": longitude_to_point_dict(
-            "Moon", longitude_float(directed_points["Moon"])
+            "moon", longitude_float(directed_points["moon"])
         ),
         "ascendant": (
             longitude_to_point_dict(
-                "Ascendant", longitude_float(directed_points["Ascendant"])
+                "ascendant", longitude_float(directed_points["ascendant"])
             )
-            if "Ascendant" in directed_points
+            if "ascendant" in directed_points
             else _unresolved_ascendant_point()
         ),
-        "medium_coeli": longitude_to_point_dict(
-            "Medium_Coeli",
-            longitude_float(directed_points["Medium_Coeli"]),
+        "midheaven": longitude_to_point_dict(
+            "midheaven",
+            longitude_float(directed_points["midheaven"]),
         ),
-        "hits": selected_hits,
-        "hits_total_count": hits_total_count,
+        "aspects": selected_hits,
+        "aspects_total_count": hits_total_count,
     }
     if (window_start is not None or window_end is not None) and birth_info is not None:
-        payload["solar_arc_events"] = _scan_solar_arc_events(
+        payload["aspect_events"] = _scan_solar_arc_events(
             birth_info,
             natal_subject,
             natal_longitudes=natal_longitudes,

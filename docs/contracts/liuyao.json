@@ -12,6 +12,10 @@
     "liuyao_evidence.month_model_comparison"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "classical_and_calendar": {
       "fields": [
         "descriptions",
@@ -97,6 +101,81 @@
     "additionalProperties": false,
     "description": "Request model for sixyao.",
     "properties": {
+      "analysis_day": {
+        "description": "Analysis day (1-31)",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_hour": {
+        "description": "Analysis hour (0-23)",
+        "maximum": 23,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_latitude": {
+        "description": "Analysis latitude in decimal degrees (optional)",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_longitude": {
+        "description": "Analysis longitude",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_minute": {
+        "default": 0,
+        "description": "Analysis minute (0-59)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_month": {
+        "description": "Analysis month (1-12)",
+        "maximum": 12,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_place": {
+        "description": "起局/起课地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_second": {
+        "default": 0,
+        "description": "Analysis second (0-59)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_timezone": {
+        "description": "Analysis timezone (IANA name or UTC offset)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_utc_offset": {
+        "description": "已确认的民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_year": {
+        "description": "Analysis year, e.g., 2026",
+        "type": "integer"
+      },
       "changed_code": {
         "description": "Changed hexagram code, initial line first",
         "pattern": "^[01]{6}$",
@@ -118,10 +197,6 @@
           "array",
           "null"
         ]
-      },
-      "date": {
-        "description": "Date string, e.g. 2028-04-06",
-        "type": "string"
       },
       "focus_kind": {
         "description": "明确取本爻visible、实际变爻changed、已列伏神hidden、月建month或日辰day；日月不带爻位，未指定时保留本变候选",
@@ -170,15 +245,6 @@
           "null"
         ]
       },
-      "latitude": {
-        "default": "31n13",
-        "description": "Latitude text or decimal",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
-      },
       "lines": {
         "description": "Optional six lines, initial line first",
         "items": {
@@ -186,15 +252,6 @@
         },
         "maxItems": 6,
         "type": "array"
-      },
-      "longitude": {
-        "default": "121e28",
-        "description": "Longitude text or decimal",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
       },
       "method": {
         "default": "auto",
@@ -205,13 +262,6 @@
           "time"
         ],
         "type": "string"
-      },
-      "place": {
-        "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "type": [
-          "string",
-          "null"
-        ]
       },
       "question": {
         "description": "Question or topic",
@@ -227,18 +277,6 @@
           "null"
         ]
       },
-      "time": {
-        "description": "Time string, e.g. 09:33:00",
-        "type": "string"
-      },
-      "timezone": {
-        "default": "+08:00",
-        "description": "Timezone spec",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "timing_days": {
         "default": 0,
         "description": "按已明确的用爻列未来0至60个干支日的条件候选；0不展开，不是事件发生保证",
@@ -248,8 +286,10 @@
       }
     },
     "required": [
-      "date",
-      "time"
+      "analysis_year",
+      "analysis_month",
+      "analysis_day",
+      "analysis_hour"
     ],
     "type": "object"
   },

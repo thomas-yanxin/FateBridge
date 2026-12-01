@@ -160,7 +160,7 @@ def evaluate_event_paths(
         and len(set(e["bodies"]) & {querent, quesited}) == 1
         and (future is None or e["root_bracket_tt"][0] <= future["root_bracket_tt"][1])
     ]
-    velocities = [states[p]["speed"] for p in (querent, quesited)]
+    velocities = [states[p]["longitude_speed"] for p in (querent, quesited)]
     if (
         direct
         and direct["phase"] == "applying"
@@ -169,7 +169,9 @@ def evaluate_event_paths(
         and velocities[0] != velocities[1]
     ):
         applicant, recipient = sorted(
-            (querent, quesited), key=lambda p: states[p]["speed"], reverse=True
+            (querent, quesited),
+            key=lambda p: states[p]["longitude_speed"],
+            reverse=True,
         )
         for event in transitions:
             if (
@@ -218,11 +220,11 @@ def evaluate_event_paths(
                     )
         if future and future["aspect"] == "conjunction":
             for third in LIGHT_WEIGHT_ORDER:
-                speed = states[third]["speed"]
+                speed = states[third]["longitude_speed"]
                 if (
                     third in {querent, quesited}
                     or speed is None
-                    or speed <= states[applicant]["speed"]
+                    or speed <= states[applicant]["longitude_speed"]
                 ):
                     continue
                 for a in intervention:
@@ -352,7 +354,7 @@ def evaluate_event_paths(
                 last_order = None
             if earliest is not following or earliest_order is None:
                 following_order = None
-            speed = states[carrier]["speed"]
+            speed = states[carrier]["longitude_speed"]
             lighter = LIGHT_WEIGHT_ORDER.index(carrier) > max(
                 LIGHT_WEIGHT_ORDER.index(p) for p in (source, target)
             )

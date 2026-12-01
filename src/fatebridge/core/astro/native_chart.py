@@ -43,11 +43,13 @@ from fatebridge.core.ephemeris_runtime import (
     preserve_ephemeris_path,
     swe,
 )
+from fatebridge.utils.astro_vocab import canonical_body_id, canonical_sign_id
 from fatebridge.utils.civil_time import (
     UTCCalendar,
     ZonedCalendar,
     utc_calendar,
 )
+from fatebridge.utils.house_systems import normalize_zodiac_type
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
     parse_timezone_name,
@@ -68,7 +70,7 @@ HOUSE_ATTRIBUTES = (
     "eleventh_house",
     "twelfth_house",
 )
-HOUSE_NAMES = tuple(name.title() for name in HOUSE_ATTRIBUTES)
+HOUSE_NAMES = tuple(f"house_{i}" for i in range(1, 13))
 
 
 @dataclass(frozen=True)
@@ -128,7 +130,7 @@ def build_native_subject(
     latitude: float,
     timezone_name: str,
     house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    zodiac_type: str = "tropical",
     physical_epoch: PhysicalEpoch | None = None,
     high_latitude_fallback: str = "error",
 ) -> NativeSubject:
@@ -142,8 +144,9 @@ def build_native_subject(
         raise ValueError("Invalid chart longitude")
     if not math.isfinite(latitude) or not -90 < latitude < 90:
         raise ValueError("Chart latitude must be strictly between the geographic poles")
-    if zodiac_type not in {"Tropic", "Tropical", "Sidereal"}:
-        raise ValueError("Unsupported zodiac_type; use Tropic, Tropical or Sidereal")
+    normalized_zodiac = normalize_zodiac_type(zodiac_type)
+    if normalized_zodiac not in {"tropical", "sidereal"}:
+        raise ValueError("Unsupported zodiac_type; use tropical or sidereal")
     # Swiss distinguishes the two Sunshine variants I/i.
     code = house_system if house_system == "i" else house_system.upper()
     if len(code) != 1 or not code.isascii():
@@ -177,7 +180,7 @@ def build_native_subject(
             "Swiss Ephemeris is required for predictive chart positions"
         )
     native_tt = tt.as_float()
-    sidereal = zodiac_type == "Sidereal"
+    sidereal = normalized_zodiac == "sidereal"
     offset = native_lahiri_ayanamsha(julian_day_tt=native_tt) if sidereal else 0.0
     offset_speed = (
         math.remainder(
@@ -302,7 +305,7 @@ def build_native_subject(
             name,
             lon,
             lon % 30,
-            SIGNS[int(lon // 30)],
+            canonical_sign_id(SIGNS[int(lon // 30)]),
             int(lon // 30),
             HOUSE_NAMES[number - 1],
             speed < 0,
@@ -329,7 +332,7 @@ def build_native_subject(
         assert_physical_configuration(selected_path)
         models[planet] = model
         states[planet] = state
-        key = "mean_north_lunar_node" if planet == "North Node" else planet.lower()
+        key = "mean_north_lunar_node" if planet == "north_node" else planet
         points[key] = point(
             planet,
             state["longitude"] - offset,
@@ -355,13 +358,15 @@ def build_native_subject(
         "descendant": float(angles[0]) + 180,
         "imum_coeli": float(angles[1]) + 180,
     }.items():
-        points[key] = point(key, lon - offset, tropical_longitude=lon)
+        points[key] = point(
+            canonical_body_id(key), lon - offset, tropical_longitude=lon
+        )
     altitude, method = horizon_altitude(
         times.ut1,
         longitude,
         latitude,
-        states["Sun"]["longitude"],
-        states["Sun"]["latitude"],
+        states["sun"]["longitude"],
+        states["sun"]["latitude"],
         julian_day_tt=tt,
     )
     assert_physical_configuration(selected_path)
@@ -384,8 +389,8 @@ def build_native_subject(
         "julian_day_ut1": times.jd_ut1,
         "future_leap_seconds_assumed_unchanged": times.future_leap_seconds_assumed_unchanged,
         "horizon_method": method,
-        "ayanamsha_model": "Lahiri" if sidereal else None,
-        "ayanamsha_degrees": offset,
+        "ayanamsa_model": "lahiri" if sidereal else None,
+        "ayanamsa_degrees": offset,
     }
     if angle_definition is not None:
         basis["angle_definition"] = angle_definition
@@ -447,8 +452,8 @@ def build_native_subject(
         times.ut1,
         tt,
         code,
-        "Sidereal" if sidereal else "Tropical",
-        "LAHIRI" if sidereal else None,
+        "sidereal" if sidereal else "tropical",
+        "lahiri" if sidereal else None,
         altitude >= 0,
         points,
         basis,

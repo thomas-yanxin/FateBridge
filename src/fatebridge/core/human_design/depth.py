@@ -8,7 +8,9 @@ from functools import lru_cache
 from importlib.resources import files
 from typing import Any
 
-NODES = frozenset({"NorthNode", "SouthNode"})
+from fatebridge.utils.astro_vocab import canonical_body_id
+
+NODES = frozenset({"north_node", "south_node"})
 SIDES = ("personality", "design")
 
 ANGLE_PREFIX: dict[str, str] = {
@@ -29,14 +31,35 @@ def _load_json(filename: str) -> dict[str, Any]:
     return data
 
 
+def _canonical_optional_body(name: str | None) -> str | None:
+    return canonical_body_id(name) if name is not None else None
+
+
 @lru_cache(maxsize=1)
 def depth_reference() -> dict[str, Any]:
-    return _load_json("rave-2001-depth.json")
+    data = _load_json("rave-2001-depth.json")
+    for row in data["gates"]:
+        for polarity in row["line_polarities"]:
+            polarity["exaltation_planet"] = _canonical_optional_body(
+                polarity["exaltation_planet"]
+            )
+            polarity["detriment_planet"] = _canonical_optional_body(
+                polarity["detriment_planet"]
+            )
+    return data
 
 
 @lru_cache(maxsize=1)
 def _additional_polarities() -> tuple[dict[str, Any], ...]:
-    return tuple(_load_json("additional-polarities-2001.json")["facts"])
+    facts: list[dict[str, Any]] = []
+    for row in _load_json("additional-polarities-2001.json")["facts"]:
+        normalized = dict(row)
+        normalized["primary_marker_planet"] = canonical_body_id(
+            row["primary_marker_planet"]
+        )
+        normalized["additional_planet"] = canonical_body_id(row["additional_planet"])
+        facts.append(normalized)
+    return tuple(facts)
 
 
 def facts_for(gate: int, line: int) -> list[dict[str, Any]]:
@@ -81,6 +104,7 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
         raise ValueError("Unknown activation side")
     for side, items in side_items:
         for index, activation in enumerate(items):
+            body_id = canonical_body_id(activation["id"])
             gate, line = activation["gate"], activation["line"]
             row = reference["gates"][gate - 1]
             polarity = row["line_polarities"][line - 1]
@@ -103,7 +127,8 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
                     continue
                 for source_side, sources in side_items:
                     for source_index, source in enumerate(sources):
-                        if source["body"] not in planets or source["body"] in NODES:
+                        source_id = canonical_body_id(source["id"])
+                        if source_id not in planets or source_id in NODES:
                             continue
                         if source["gate"] not in harmonics | {gate}:
                             continue
@@ -119,7 +144,7 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
                         triggers[role].append(
                             {
                                 "side": source_side,
-                                "body": source["body"],
+                                "body": source_id,
                                 "gate": source["gate"],
                                 "line": source["line"],
                                 "relation": relation,
@@ -147,7 +172,7 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
             )
             record: dict[str, Any] = {
                 "side": side,
-                "body": activation["body"],
+                "body": body_id,
                 "gate": gate,
                 "line": line,
                 "calculation_path": f"activations.{side}.{index}",
@@ -156,9 +181,7 @@ def line_fixings(activations: dict[str, list[dict[str, Any]]]) -> list[dict[str,
                 "status": status,
                 "fixing_state": state,
                 "recipient_kind": (
-                    "node_activation"
-                    if activation["body"] in NODES
-                    else "planet_activation"
+                    "node_activation" if body_id in NODES else "planet_activation"
                 ),
                 "fixing_planets": triggers,
             }

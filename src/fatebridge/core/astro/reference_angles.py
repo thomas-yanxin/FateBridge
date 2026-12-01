@@ -18,13 +18,13 @@ def reference_angle_basis(
 ) -> str | None:
     if not definition:
         return None
-    if name == "Ascendant":
+    if name == "ascendant":
         basis = definition.get("retained_ascendant_role", definition["status"])
         if basis is None or isinstance(basis, str):
             return basis
         raise ValueError("Reference-angle basis must be a string or unknown")
     if (
-        name == "Midheaven"
+        name == "midheaven"
         and definition["status"] == "geographic_pole_meridian_convention"
     ):
         return "geographic_pole_meridian_convention"

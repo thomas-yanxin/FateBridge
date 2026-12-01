@@ -79,7 +79,7 @@ def test_node_return_resolves_despite_retrograde_motion() -> None:
     moments = find_planet_returns(
         10,
         node_lon,
-        period_days=RETURN_BODIES["North Node"]["period_days"],
+        period_days=RETURN_BODIES["north_node"]["period_days"],
         reference_utc=reference,
         past=1,
         future=1,
@@ -91,35 +91,35 @@ def test_node_return_resolves_despite_retrograde_motion() -> None:
 
 def test_mundane_casts_ingress_chart() -> None:
     result = calculate_mundane(
-        year=2026,
+        analysis_year=2026,
         ingress_term="vernal_equinox",
-        longitude=116.40,
-        latitude=39.90,
-        timezone_name="Asia/Shanghai",
+        analysis_longitude=116.40,
+        analysis_latitude=39.90,
+        analysis_timezone="Asia/Shanghai",
     )
     assert "error" not in result, result
-    payload = result["mundane_ingress_chart"]
-    assert payload["ingress_term"] == "vernal_equinox"
+    assert result["ingress_term"] == "vernal_equinox"
     assert result["analysis_context"]["ingress_term"] == "vernal_equinox"
-    assert payload["ingress_datetime_utc"].startswith("2026-03-20")
-    assert payload["ascendant"]["sign"]
+    assert result["ingress_datetime_utc"].startswith("2026-03-20")
+    assert result["ascendant"]["sign"]
 
 
 def test_mundane_keeps_the_ingress_when_local_clock_is_undefined() -> None:
     inputs = dict(
-        year=1994,
+        analysis_year=1994,
         ingress_term="vernal_equinox",
-        longitude=105,
-        latitude=0,
-        house_system="W",
+        analysis_longitude=105,
+        analysis_latitude=0,
+        house_system="whole_sign",
     )
-    local = calculate_mundane(**inputs, timezone_name="Antarctica/Vostok")
-    utc = calculate_mundane(**inputs, timezone_name="UTC")
+    local = calculate_mundane(**inputs, analysis_timezone="Antarctica/Vostok")
+    utc = calculate_mundane(**inputs, analysis_timezone="UTC")
     assert local["analysis_context"]["ingress_datetime_local"] is None
-    assert local["mundane_ingress_chart"] == {
-        **utc["mundane_ingress_chart"],
-        "ingress_datetime_local": None,
-    }
+    assert local["ingress_datetime_local"] is None
+    assert local["ingress_datetime_utc"] == utc["ingress_datetime_utc"]
+    assert local["points"] == utc["points"]
+    assert local["ascendant"] == utc["ascendant"]
+    assert local["midheaven"] == utc["midheaven"]
     assert "UTC（当地钟时未定义）" in local["summary"]
 
 
@@ -142,35 +142,32 @@ def test_mundane_cast_consumes_the_solved_source_tt(
     )
     monkeypatch.setattr(western_events, "build_subject", observe_subject)
     result = western_events.calculate_mundane(
-        year=2026,
-        longitude=116.4,
-        latitude=39.9,
-        timezone_name="Asia/Shanghai",
+        analysis_year=2026,
+        analysis_longitude=116.4,
+        analysis_latitude=39.9,
+        analysis_timezone="Asia/Shanghai",
     )
     assert "error" not in result
     assert len(epochs) == 1
     assert epochs[0].time.tt == resolved.tt
-    assert result["mundane_ingress_chart"]["ingress_datetime_utc"] == (
-        resolved.utc_datetime.isoformat()
-    )
+    assert result["ingress_datetime_utc"] == resolved.utc_datetime.isoformat()
 
 
 def test_mundane_delivers_one_utc_label_for_the_solved_epoch() -> None:
     result = calculate_mundane(
-        year=1,
+        analysis_year=1,
         ingress_term="winter_solstice",
-        longitude=0,
-        latitude=0,
-        timezone_name="Etc/GMT+12",
-        house_system="W",
+        analysis_longitude=0,
+        analysis_latitude=0,
+        analysis_timezone="Etc/GMT+12",
+        house_system="whole_sign",
     )
     assert "error" not in result, result
-    mundane = result["mundane_ingress_chart"]
     context = result["analysis_context"]
-    utc_label = mundane["calculation_basis"]["utc_representation"]["utc_label"]
+    utc_label = result["calculation_basis"]["utc_representation"]["utc_label"]
     assert context["ingress_datetime_utc"] == utc_label
-    assert mundane["ingress_datetime_utc"] == utc_label
-    local_label = mundane["ingress_datetime_local"]
+    assert result["ingress_datetime_utc"] == utc_label
+    local_label = result["ingress_datetime_local"]
     assert context["ingress_datetime_local"] == local_label
     assert datetime.fromisoformat(local_label) == datetime.fromisoformat(utc_label)
 
@@ -180,33 +177,33 @@ def test_extrareturns_reports_recent_and_next_for_each_body() -> None:
         **BIRTH, analysis_year=2025, analysis_month=1, analysis_day=1
     )
     assert "error" not in result, result
-    returns = result["planetary_returns"]["returns"]
-    bodies = {item["body"] for item in returns}
+    returns = result["returns"]
+    bodies = {item["id"] for item in returns}
     assert bodies == {
-        "Saturn",
-        "Jupiter",
-        "Mars",
-        "Venus",
-        "Mercury",
-        "North Node",
-        "Chiron",
-        "Uranus",
-        "Neptune",
-        "Pluto",
+        "saturn",
+        "jupiter",
+        "mars",
+        "venus",
+        "mercury",
+        "north_node",
+        "chiron",
+        "uranus",
+        "neptune",
+        "pluto",
     }
     for item in returns:
         if item.get("status") == "unavailable":
-            assert item["body"] == "Chiron"
+            assert item["id"] == "chiron"
             continue
-        assert item["next_return"] is not None, item["body"]
-        if item["body"] == "Chiron":
+        assert item["next_return"] is not None, item["id"]
+        if item["id"] == "chiron":
             # Chiron period ~50.7y: first return has not occurred by age 34.6; no pre-birth phantom return.
-            assert item["most_recent_return"] is None, item["body"]
+            assert item["most_recent_return"] is None, item["id"]
             continue
-        if item["body"] == "Uranus":
+        if item["id"] == "uranus":
             # Uranus period ~84y: check post-birth recent return or None without pre-birth leakage.
             continue
-        assert item["most_recent_return"] is not None, item["body"]
+        assert item["most_recent_return"] is not None, item["id"]
         # most-recent precedes next.
         assert (
             item["most_recent_return"]["datetime_utc"]
@@ -223,16 +220,12 @@ def test_extrareturns_preserves_utc_when_local_time_is_undefined() -> None:
         birth_timezone="Antarctica/Vostok",
         birth_longitude=0,
         birth_latitude=51.5,
-        house_system="W",
+        house_system="whole_sign",
         analysis_year=1994,
         analysis_month=1,
         analysis_day=30,
     )
-    jupiter = next(
-        item
-        for item in result["planetary_returns"]["returns"]
-        if item["body"] == "Jupiter"
-    )
+    jupiter = next(item for item in result["returns"] if item["id"] == "jupiter")
     assert jupiter["next_return"]["datetime_local"] is None
     assert jupiter["next_return"]["datetime_utc"].startswith("1994-06-27T")
     assert "木星下次返照 1994-06-27（UTC）" in result["summary"]
@@ -240,28 +233,28 @@ def test_extrareturns_preserves_utc_when_local_time_is_undefined() -> None:
 
 def test_cardinal_ingress_cast_is_on_the_entered_side_of_each_sign_boundary() -> None:
     expected = {
-        "vernal_equinox": (0.0, "Aries"),
-        "summer_solstice": (90.0, "Cancer"),
-        "autumnal_equinox": (180.0, "Libra"),
-        "winter_solstice": (270.0, "Capricorn"),
+        "vernal_equinox": (0.0, "aries"),
+        "summer_solstice": (90.0, "cancer"),
+        "autumnal_equinox": (180.0, "libra"),
+        "winter_solstice": (270.0, "capricorn"),
     }
     for term, (target, sign) in expected.items():
         result = calculate_mundane(
-            year=2026,
+            analysis_year=2026,
             ingress_term=term,
-            longitude=116.4,
-            latitude=39.9,
-            timezone_name="Asia/Shanghai",
+            analysis_longitude=116.4,
+            analysis_latitude=39.9,
+            analysis_timezone="Asia/Shanghai",
         )
         assert "error" not in result
-        sun = result["mundane_ingress_chart"]["points"]["sun"]
+        sun = result["points"]["sun"]
         assert sun["sign"] == sign
         assert 0 <= (sun["longitude"] - target) % 360 < 1e-6
         assert 0 <= sun["longitude"] < 360
-        assert 0 <= sun["degree"] < 30
+        assert 0 <= sun["degree_in_sign"] < 30
         assert (
-            result["mundane_ingress_chart"]["calculation_basis"]["julian_day_tt"]
-            > result["mundane_ingress_chart"]["calculation_basis"]["julian_day_ut1"]
+            result["calculation_basis"]["julian_day_tt"]
+            > result["calculation_basis"]["julian_day_ut1"]
         )
 
 
@@ -290,15 +283,15 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
         spec, req, options=ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
     )
     delivered = deliver_response(raw, spec=spec, request=req)
-    PlanetaryReturnsOutput.model_validate(delivered)
+    audited = deliver_response(raw, spec=spec, request=req, include=["audit"])
+    PlanetaryReturnsOutput.model_validate(audited)
     assert len(json.dumps(delivered, ensure_ascii=False).encode("utf-8")) <= 16384
 
-    pr = delivered["planetary_returns"]
-    assert pr["window_start"] == w_start
-    assert pr["window_end"] == w_end
-    by_body = {row["body"]: row for row in pr["returns"]}
-    assert by_body["Pluto"]["returns_in_window"] == []
-    for fast_body in ("Mercury", "Venus", "Mars"):
+    assert delivered["window_start"] == w_start
+    assert delivered["window_end"] == w_end
+    by_body = {row["id"]: row for row in delivered["returns"]}
+    assert by_body["pluto"]["returns_in_window"] == []
+    for fast_body in ("mercury", "venus", "mars"):
         win_list = by_body[fast_body]["returns_in_window"]
         assert isinstance(win_list, list) and len(win_list) >= 1
         for m in win_list:
@@ -314,5 +307,5 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
         window_start="1980-01-01",
         window_end="1985-12-31",
     )
-    for row in pre["planetary_returns"]["returns"]:
+    for row in pre["returns"]:
         assert row["returns_in_window"] == []

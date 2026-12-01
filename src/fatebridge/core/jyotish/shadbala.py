@@ -21,19 +21,19 @@ from fatebridge.core.jyotish.vargas import (
     varga_sign,
 )
 
-PLANETS = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
-STARS = ("Mars", "Mercury", "Jupiter", "Venus", "Saturn")
+PLANETS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
+STARS = ("mars", "mercury", "jupiter", "venus", "saturn")
 NATURAL_RANKS = dict(
-    zip(("Saturn", "Mars", "Mercury", "Jupiter", "Venus", "Moon", "Sun"), range(1, 8))
+    zip(("saturn", "mars", "mercury", "jupiter", "venus", "moon", "sun"), range(1, 8))
 )
 REQUIRED_SHADBALA_RUPA = {
-    "Sun": 6.5,
-    "Moon": 6.0,
-    "Mars": 5.0,
-    "Mercury": 7.0,
-    "Jupiter": 6.5,
-    "Venus": 5.5,
-    "Saturn": 5.0,
+    "sun": 6.5,
+    "moon": 6.0,
+    "mars": 5.0,
+    "mercury": 7.0,
+    "jupiter": 6.5,
+    "venus": 5.5,
+    "saturn": 5.0,
 }
 SAPTA_PROFILES = {
     "santhanam_27": {
@@ -57,13 +57,13 @@ SAPTA_PROFILES = {
 }
 DREKKANA_GROUPS = {
     "santhanam_27_6": [
-        ["Sun", "Mars", "Jupiter"],
-        ["Moon", "Venus"],
-        ["Mercury", "Saturn"],
+        ["sun", "mars", "jupiter"],
+        ["moon", "venus"],
+        ["mercury", "saturn"],
     ],
-    "raman_36": [["Sun", "Mars", "Jupiter"], ["Mercury", "Saturn"], ["Moon", "Venus"]],
+    "raman_36": [["sun", "mars", "jupiter"], ["mercury", "saturn"], ["moon", "venus"]],
 }
-BIMBA = {"Mars": 9.4, "Mercury": 6.6, "Jupiter": 190.4, "Venus": 16.6, "Saturn": 158.0}
+BIMBA = {"mars": 9.4, "mercury": 6.6, "jupiter": 190.4, "venus": 16.6, "saturn": 158.0}
 
 
 def _directed_angle(a_lon: float, b_lon: float) -> Fraction:
@@ -113,7 +113,7 @@ def compute_sthana_bala(
                 cond = relationship(p, lord, signs)["compound"]
             sapta += weights[cond]
         nav_sign = varga_sign(lon, 9)
-        pref_parity = 1 if p in {"Moon", "Venus"} else 0
+        pref_parity = 1 if p in {"moon", "venus"} else 0
         oja = (15.0 if signs[p] % 2 == pref_parity else 0.0) + (
             15.0 if nav_sign % 2 == pref_parity else 0.0
         )
@@ -137,13 +137,13 @@ def compute_dig_bala(
     longitudes: dict[str, float], ascendant: float, midheaven: float
 ) -> dict[str, float]:
     weak = {
-        "Sun": (midheaven + 180.0) % 360.0,
-        "Mars": (midheaven + 180.0) % 360.0,
-        "Moon": midheaven % 360.0,
-        "Venus": midheaven % 360.0,
-        "Mercury": (ascendant + 180.0) % 360.0,
-        "Jupiter": (ascendant + 180.0) % 360.0,
-        "Saturn": ascendant % 360.0,
+        "sun": (midheaven + 180.0) % 360.0,
+        "mars": (midheaven + 180.0) % 360.0,
+        "moon": midheaven % 360.0,
+        "venus": midheaven % 360.0,
+        "mercury": (ascendant + 180.0) % 360.0,
+        "jupiter": (ascendant + 180.0) % 360.0,
+        "saturn": ascendant % 360.0,
     }
     return {
         p: round(
@@ -180,29 +180,29 @@ def _aspect_virupa(aspector: str, angle: float) -> float:
     else:
         base = (300.0 - angle) / 2.0
     extra = 0.0
-    if aspector == "Mars" and (90 <= angle < 120 or 210 <= angle < 240):
+    if aspector == "mars" and (90 <= angle < 120 or 210 <= angle < 240):
         extra = 15.0
-    elif aspector == "Jupiter" and (120 <= angle < 150 or 240 <= angle < 270):
+    elif aspector == "jupiter" and (120 <= angle < 150 or 240 <= angle < 270):
         extra = 30.0
-    elif aspector == "Saturn" and (60 <= angle < 90 or 270 <= angle < 300):
+    elif aspector == "saturn" and (60 <= angle < 90 or 270 <= angle < 300):
         extra = 45.0
     return base + extra
 
 
 def _planet_natures(longitudes: dict[str, float]) -> dict[str, str]:
-    elongation = float(_directed_angle(longitudes["Sun"], longitudes["Moon"]))
+    elongation = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
     # Classical waxing / Shukla Paksha benefic Moon; Mercury benefic unless conjoined sole malefic without benefic
     signs = {p: int(longitudes[p] // 30) for p in PLANETS}
     moon_nature = "benefic" if 0 < elongation < 180 else "malefic"
-    benefics = {"Jupiter", "Venus", *(("Moon",) if moon_nature == "benefic" else ())}
+    benefics = {"jupiter", "venus", *(("moon",) if moon_nature == "benefic" else ())}
     malefics = {
-        "Sun",
-        "Mars",
-        "Saturn",
-        *(("Moon",) if moon_nature == "malefic" else ()),
+        "sun",
+        "mars",
+        "saturn",
+        *(("moon",) if moon_nature == "malefic" else ()),
     }
     merc_companions = {
-        p for p in PLANETS if p != "Mercury" and signs[p] == signs["Mercury"]
+        p for p in PLANETS if p != "mercury" and signs[p] == signs["mercury"]
     }
     merc_nature = (
         "malefic"
@@ -212,7 +212,7 @@ def _planet_natures(longitudes: dict[str, float]) -> dict[str, str]:
     return {
         p: (
             "benefic"
-            if p in benefics or (p == "Mercury" and merc_nature == "benefic")
+            if p in benefics or (p == "mercury" and merc_nature == "benefic")
             else "malefic"
         )
         for p in PLANETS
@@ -251,7 +251,7 @@ def compute_kala_and_cheshta(
     # Nathonnatha Bala
     arc = float(
         _directed_angle(
-            raw["equatorial"]["Sun"]["right_ascension"],
+            raw["equatorial"]["sun"]["right_ascension"],
             raw["local_apparent_sidereal_meridian"],
         )
     )
@@ -259,23 +259,23 @@ def compute_kala_and_cheshta(
     natha = {
         p: (
             60.0
-            if p == "Mercury"
-            else 60.0 - night_val if p in {"Sun", "Jupiter", "Venus"} else night_val
+            if p == "mercury"
+            else 60.0 - night_val if p in {"sun", "jupiter", "venus"} else night_val
         )
         for p in PLANETS
     }
 
     # Paksha Bala
-    elong = float(_directed_angle(longitudes["Sun"], longitudes["Moon"]))
+    elong = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
     benefic_paksha = min(elong, 360.0 - elong) / 3.0
     paksha = {}
     for p in PLANETS:
         val = benefic_paksha if natures[p] == "benefic" else 60.0 - benefic_paksha
-        paksha[p] = 2.0 * val if p == "Moon" else val
+        paksha[p] = 2.0 * val if p == "moon" else val
 
     # Tribhaga, Abda, Masa, Dina, Hora
     tribhaga = {
-        p: (60.0 if p in {"Jupiter", solar_ctx.get("tribhaga_lord")} else 0.0)
+        p: (60.0 if p in {"jupiter", solar_ctx.get("tribhaga_lord")} else 0.0)
         for p in PLANETS
     }
     # Ahargana for Abda & Masa lords
@@ -302,9 +302,9 @@ def compute_kala_and_cheshta(
     for p in PLANETS:
         dec = float(raw["equatorial"][p]["declination"])
         signed = (
-            abs(dec) if p == "Mercury" else -dec if p in {"Moon", "Saturn"} else dec
+            abs(dec) if p == "mercury" else -dec if p in {"moon", "saturn"} else dec
         )
-        ayana[p] = (23.45 + signed) * 30.0 / 23.45 * (2.0 if p == "Sun" else 1.0)
+        ayana[p] = (23.45 + signed) * 30.0 / 23.45 * (2.0 if p == "sun" else 1.0)
 
     # Pre-war Kala sum & Yuddha (Planetary War)
     prewar = {
@@ -360,20 +360,20 @@ def compute_kala_and_cheshta(
         simon1994_mean_longitudes(jd_tt) if cheshta_model == "simon1994_j2000" else None
     )
     cheshta_summary: dict[str, float] = {
-        "Sun": round(ayana["Sun"], 4),
-        "Moon": round(paksha["Moon"], 4),
+        "sun": round(ayana["sun"], 4),
+        "moon": round(paksha["moon"], 4),
     }
     for p in STARS:
         if means is not None and p in raw.get("motion_true_j2000", {}):
             true_lon = raw["motion_true_j2000"][p]["longitude"]
-            inner = p in {"Mercury", "Venus"}
-            mean_lon = means["Sun"] if inner else means[p]
-            seeghra = means[p] if inner else means["Sun"]
+            inner = p in {"mercury", "venus"}
+            mean_lon = means["sun"] if inner else means[p]
+            seeghra = means[p] if inner else means["sun"]
         else:
             # Fallback using tropical ecliptic true longitude vs mean Sun approximation
-            mean_lon = float(longitudes["Sun"])
+            mean_lon = float(longitudes["sun"])
             true_lon = float(longitudes[p])
-            seeghra = float(longitudes["Sun"])
+            seeghra = float(longitudes["sun"])
         delta = (true_lon - mean_lon) % 360.0
         if delta > 180.0:
             delta -= 360.0
@@ -429,7 +429,7 @@ def compute_bhava_bala(
         for p in PLANETS:
             ang = float(_directed_angle(longitudes[p], cusp))
             raw_asp = _aspect_virupa(p, ang)
-            weight = 1.0 if p in {"Jupiter", "Mercury"} else 0.25
+            weight = 1.0 if p in {"jupiter", "mercury"} else 0.25
             sign_mult = 1.0 if natures[p] == "benefic" else -1.0
             drishti += sign_mult * raw_asp * weight
         drishti = round(drishti, 4)

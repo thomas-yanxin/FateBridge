@@ -10,9 +10,9 @@ from typing import Any, DefaultDict, Literal, Mapping
 from fatebridge.core.bazi.calendar import (
     LU_SEATS,
     YANG_BLADE_SEATS,
-    ChangshengSchool,
     twelve_life_stage,
 )
+from fatebridge.core.bazi.policies import ChangshengSchool
 from fatebridge.core.bazi.relations import (
     ELEMENT_TO_EN,
     check_clash_patterns,

@@ -42,10 +42,11 @@ def test_original_input_replay_and_identity_agree_across_actual_surfaces(
 ) -> None:
     spec = next(s for s in SPECS if s.name == name)
     payload = omitted_payload(spec)
-    opts = dict(fields=[receipt_path(spec)])
+    opts = dict(fields=[receipt_path(spec), "run_metadata"])
     flags = [
         "--fields",
         receipt_path(spec),
+        "run_metadata",
     ]
     first = asyncio.run(native(spec, payload, **opts)).structured_content
     as_of = first["run_metadata"]["as_of"]

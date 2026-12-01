@@ -4,9 +4,11 @@ from dataclasses import replace
 from datetime import datetime, timezone
 
 import pytest
+from pydantic import ValidationError
 
 from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.guolao import guolao, guolao_timing
+from fatebridge.core.requests.guolao import GuolaoChartRequest
 from fatebridge.core.sukuyo.astronomy import build_equatorial_mansions
 from fatebridge.services.astrology import calculate_core_chart_analysis
 from fatebridge.services.guolao import calculate_guolao_chart
@@ -30,12 +32,12 @@ def _chart(**changes):
     )
 
 
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 @pytest.mark.parametrize("hour", [0, 9, 18])
 def test_whole_sign_cusps_and_planet_houses_obey_the_sign_definition(
     zodiac_type: str, hour: int
 ) -> None:
-    result = _chart(house_system=0, zodiac_type=zodiac_type, birth_hour=hour)
+    result = _chart(house_system="whole_sign", zodiac_type=zodiac_type, birth_hour=hour)
     asc_sign = int(result["angles"]["ascendant"]["longitude"] // 30)
     expected = [((asc_sign + i) % 12) * 30.0 for i in range(12)]
     assert [h["cusp_longitude"] for h in result["houses"]] == expected
@@ -45,26 +47,39 @@ def test_whole_sign_cusps_and_planet_houses_obey_the_sign_definition(
 
 
 def test_sidereal_fix_corrects_the_previously_wrong_fixture_planet_houses() -> None:
-    result = _chart(house_system=0, zodiac_type="Sidereal")
+    result = _chart(house_system="whole_sign", zodiac_type="sidereal")
     planets = {p["id"]: p for p in result["planets"]}
-    assert 60 < planets["Jupiter"]["longitude"] < 90
-    assert planets["Jupiter"]["house"] == 1
-    assert planets["Sun"]["house"] == 10
-    assert planets["Mercury"]["house"] == 11
-    assert planets["Mars"]["house"] == 8
+    assert 60 < planets["jupiter"]["longitude"] < 90
+    assert planets["jupiter"]["house"] == 1
+    assert planets["sun"]["house"] == 10
+    assert planets["mercury"]["house"] == 11
+    assert planets["mars"]["house"] == 8
 
 
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
-@pytest.mark.parametrize("house_system", range(1, 9))
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
+@pytest.mark.parametrize(
+    "house_system, expected_code",
+    [
+        ("alcabitus", 1),
+        ("regiomontanus", 2),
+        ("placidus", 3),
+        ("koch", 4),
+        ("vehlow_equal", 5),
+        ("polich_page", 6),
+        ("sripati", 7),
+        ("equal_mc", 8),
+    ],
+)
 def test_reference_house_choice_cannot_change_source_functional_palaces(
-    house_system, zodiac_type: str
+    house_system: str, expected_code: int, zodiac_type: str
 ) -> None:
-    whole = _chart(house_system=0, zodiac_type=zodiac_type)
+    whole = _chart(house_system="whole_sign", zodiac_type=zodiac_type)
     unequal = _chart(house_system=house_system, zodiac_type=zodiac_type)
     assert "error" not in whole and "error" not in unequal
-    assert unequal["chart_profile"]["house_system_code"] == house_system
-    profile = unequal["guolao"]["profile"]
-    is_sidereal = zodiac_type == "Sidereal"
+    assert "guolao" not in whole and "guolao" not in unequal
+    assert unequal["chart_profile"]["house_system_code"] == expected_code
+    profile = unequal["profile"]
+    is_sidereal = zodiac_type == "sidereal"
     assert profile["astronomical_house_frame"] == (
         "selected_lahiri_sidereal_zodiac" if is_sidereal else "tropical_zodiac"
     )
@@ -73,9 +88,9 @@ def test_reference_house_choice_cannot_change_source_functional_palaces(
         if is_sidereal
         else "swisseph_houses_ex_tropical"
     )
-    assert whole["guolao"]["bodies"] == unequal["guolao"]["bodies"]
-    assert whole["guolao"]["life_palace"] == unequal["guolao"]["life_palace"]
-    assert whole["guolao"]["palaces"] == unequal["guolao"]["palaces"]
+    assert whole["bodies"] == unequal["bodies"]
+    assert whole["life_palace"] == unequal["life_palace"]
+    assert whole["palaces"] == unequal["palaces"]
     assert whole["houses"] != unequal["houses"]
 
 
@@ -90,7 +105,7 @@ def test_explicit_timezone_including_utc_is_known_input(zone: str, solar: bool) 
     result = guolao.build_chart(birth)
     assert result["person_info"]["birth_timezone"] == zone
     assert result["person_info"]["utc_datetime"] == birth.utc_datetime.isoformat()
-    assert not result["guolao"]["validation"]["full_marks_established"]
+    assert not result["validation"]["full_marks_established"]
 
 
 @pytest.mark.parametrize(
@@ -108,8 +123,73 @@ def test_resolved_place_can_supply_timezone_without_moving_the_clock(
     explicit = calculate_guolao_chart(
         **CASE, birth_place=place, birth_timezone=zone, use_true_solar_time=False
     )
-    assert "guolao" in inferred, inferred
+    assert "bodies" in inferred, inferred
+    assert "guolao" not in inferred
     assert inferred == explicit
+
+
+def test_birth_place_resolves_its_own_coordinates_never_silent_beijing() -> None:
+    shanghai = resolve_birth_place_context("上海")
+    assert shanghai.longitude is not None and shanghai.latitude is not None
+    req = GuolaoChartRequest.model_validate(
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 14,
+            "birth_minute": 30,
+            "birth_place": "上海",
+        }
+    )
+    assert req.birth_longitude == pytest.approx(shanghai.longitude)
+    assert req.birth_latitude == pytest.approx(shanghai.latitude)
+    assert req.birth_timezone == "Asia/Shanghai"
+    assert req.birth_longitude != pytest.approx(116.4074)
+    assert req.birth_latitude != pytest.approx(39.9042)
+
+    direct = calculate_guolao_chart(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_place="上海",
+        use_true_solar_time=False,
+    )
+    assert "error" not in direct
+    assert direct["person_info"]["birth_longitude"] == pytest.approx(shanghai.longitude)
+    assert direct["person_info"]["birth_latitude"] == pytest.approx(shanghai.latitude)
+    assert direct["person_info"]["birth_timezone"] == "Asia/Shanghai"
+
+    # Without birth_place or explicit coordinates, Beijing fallback still applies.
+    fallback_req = GuolaoChartRequest.model_validate(
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 14,
+            "birth_timezone": "Asia/Shanghai",
+        }
+    )
+    assert fallback_req.birth_longitude == pytest.approx(116.4074)
+    assert fallback_req.birth_latitude == pytest.approx(39.9042)
+
+
+def test_legacy_tropic_zodiac_alias_is_rejected() -> None:
+    with pytest.raises(ValidationError):
+        GuolaoChartRequest.model_validate(
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 14,
+                "birth_timezone": "Asia/Shanghai",
+                "zodiac_type": "Tropic",
+            }
+        )
+    result = _chart(zodiac_type="Tropic")
+    assert result["error_code"] == "validation_error"
+    assert result["status_code"] == 400
 
 
 @pytest.mark.parametrize("place", [None, "未提供", "虚构的未知出生地", "通州区"])
@@ -139,7 +219,7 @@ def test_unresolved_timezone_rejects_before_native_ephemeris_calls(
     assert result["error_code"] == "validation_error"
     assert result["status_code"] == 400 and not result["retryable"]
     assert "坐标不能代替民用时区" in result["error"]
-    assert "guolao" not in result
+    assert "bodies" not in result
 
 
 def test_direct_temporal_layer_rejects_unknown_birth_before_reading_a_payload() -> None:
@@ -189,4 +269,4 @@ def test_explicit_different_offsets_cannot_be_replaced_by_a_longitude_guess() ->
     )
     assert utc["person_info"]["utc_datetime"] == "2000-01-01T09:30:00+00:00"
     assert utc8["person_info"]["utc_datetime"] == "2000-01-01T01:30:00+00:00"
-    assert utc["guolao"]["bodies"] != utc8["guolao"]["bodies"]
+    assert utc["bodies"] != utc8["bodies"]

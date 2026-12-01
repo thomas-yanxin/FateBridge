@@ -20,7 +20,7 @@ def _person(**overrides) -> PersonInfo:
         birth_day=10,
         birth_hour=9,
         birth_minute=55,
-        gender="男",
+        gender="male",
         use_true_solar_time=True,
     )
     base.update(overrides)

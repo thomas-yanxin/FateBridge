@@ -31,6 +31,23 @@ from fatebridge.utils.timezones import (
     validate_local_clock,
 )
 
+_DEFAULT_DELHI_LONGITUDE = 77.2090
+_DEFAULT_DELHI_LATITUDE = 28.6139
+
+
+def _default_delhi_if_no_place(
+    birth_place: str | None,
+    birth_longitude: float | None,
+    birth_latitude: float | None,
+) -> tuple[float | None, float | None]:
+    place_text = (birth_place or "").strip()
+    if not place_text or place_text == "未提供":
+        if birth_longitude is None:
+            birth_longitude = _DEFAULT_DELHI_LONGITUDE
+        if birth_latitude is None:
+            birth_latitude = _DEFAULT_DELHI_LATITUDE
+    return birth_longitude, birth_latitude
+
 
 @calculation_guard("印占全盘计算")
 def calculate_vedic_chart(
@@ -44,8 +61,8 @@ def calculate_vedic_chart(
     name: str | None = None,
     birth_place: str | None = None,
     birth_timezone: str | None = None,
-    birth_longitude: float | None = 77.2090,
-    birth_latitude: float | None = 28.6139,
+    birth_longitude: float | None = None,
+    birth_latitude: float | None = None,
     ayanamsa: str = "lahiri",
     node_mode: str = "mean",
     divisions: list[int] | None = None,
@@ -56,6 +73,9 @@ def calculate_vedic_chart(
     ephemeris_policy: str = "auto",
 ) -> dict[str, Any]:
     """Standalone Vedic Chart calculation without 135 KB Western natal payload (<10 ms)."""
+    eff_lon, eff_lat = _default_delhi_if_no_place(
+        birth_place, birth_longitude, birth_latitude
+    )
     birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -66,8 +86,8 @@ def calculate_vedic_chart(
         name=name,
         birth_place=birth_place,
         birth_timezone=birth_timezone,
-        birth_longitude=birth_longitude,
-        birth_latitude=birth_latitude,
+        birth_longitude=eff_lon,
+        birth_latitude=eff_lat,
         use_true_solar_time=False,
         preserve_instant=True,
         require_resolved_timezone=True,
@@ -83,8 +103,9 @@ def calculate_vedic_chart(
         drekkana_profile=drekkana_profile,
         cheshta_model=cheshta_model,
     )
-    asc = india["charts"]["D1"]["ascendant"]
+    asc = india["charts"]["d1"]["ascendant"]
     return {
+        **india,
         "person_info": {
             "name": birth.name,
             "birth_datetime": birth.local_datetime.isoformat(),
@@ -94,7 +115,6 @@ def calculate_vedic_chart(
             "birth_latitude": birth.latitude,
             "birth_place": birth.birth_place,
         },
-        "vedic_chart": india,
         "summary": (
             f"印占本命（{ayanamsa}）：上升{asc['sign_zh']}，月宿{india['moon_nakshatra']}；已包含分盘 {', '.join(india['charts'])}。"
         ),
@@ -142,7 +162,7 @@ def calculate_vimshottari(
     window_start: str | None = None,
     window_end: str | None = None,
     birth_time_uncertainty_minutes: float | None = None,
-    house_system: int | str | None = None,
+    house_system: str | None = None,
     zodiac_type: str | None = None,
     gender: str | None = None,
     **birth_kwargs: Unpack[VimshottariBirthArguments],
@@ -163,6 +183,13 @@ def calculate_vimshottari(
     birth_args["preserve_instant"] = True
     birth_args["solar_clock_ephemeris_policy"] = ephemeris_policy
     birth_args["require_resolved_timezone"] = True
+    eff_lon, eff_lat = _default_delhi_if_no_place(
+        birth_args.get("birth_place"),
+        birth_args.get("birth_longitude"),
+        birth_args.get("birth_latitude"),
+    )
+    birth_args["birth_longitude"] = eff_lon
+    birth_args["birth_latitude"] = eff_lat
     if birth_args.get("birth_clock_basis", "civil") == "civil":
         birth_args["use_true_solar_time"] = False
     birth = build_astro_birth_info(**birth_args)
@@ -202,7 +229,7 @@ def calculate_vimshottari(
             node_mode=node_mode,
             ephemeris_policy=ephemeris_policy,
         )
-        moon_lon = pos["longitudes"]["Moon"]
+        moon_lon = pos["longitudes"]["moon"]
     else:
         pos = None
         moon_info = calc_moon_longitude(
@@ -224,6 +251,7 @@ def calculate_vimshottari(
     result["birth_time_sensitivity"] = grid.result()
 
     output: dict[str, Any] = {
+        **result,
         "analysis_context": {
             "analysis_datetime": analysis.isoformat(),
             "timezone": target_timezone,
@@ -238,7 +266,6 @@ def calculate_vimshottari(
             "birth_latitude": birth.latitude,
             "birth_place": birth.birth_place,
         },
-        "vimshottari": result,
     }
     if include_yogini:
         output["yogini"] = yogini_dasha(

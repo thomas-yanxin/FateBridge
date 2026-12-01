@@ -89,7 +89,7 @@ def test_exact_fractions_and_nonexistent_dst_handling() -> None:
     with pytest.raises(ValidationError):
         MingguaRequest(
             birth_at=datetime(2026, 3, 8, 2, 30, tzinfo=ZoneInfo("America/New_York")),
-            timezone_name="America/New_York",
+            birth_timezone="America/New_York",
         )
 
 
@@ -142,7 +142,7 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
                 }
             ],
             "placements": [
-                {"object_id": "door", "purpose": "door", "location_direction": "SE"}
+                {"object_id": "door", "purpose": "door", "location_direction": "se"}
             ],
             "analyze_layout": True,
         }
@@ -184,19 +184,27 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
         House(facing_mountain="wu", sitting_trigram="li")
 
     # Placement auto-assigns object_id in BazhaiRequest and auto-populates facing_role
-    p = Placement(purpose="bed", facing_direction="E")
+    p = Placement(purpose="bed", facing_direction="e")
     assert p.facing_role == "headboard"
     with pytest.raises(ValidationError):
-        Placement(purpose="bed", facing_direction="E", facing_role="fire_mouth")
+        Placement(purpose="bed", facing_direction="e", facing_role="fire_mouth")
     with pytest.raises(ValidationError):
-        Placement(purpose="bed", location_direction="N", facing_role="headboard")
+        Placement(purpose="bed", location_direction="n", facing_role="headboard")
+    with pytest.raises(ValidationError):
+        Placement.model_validate({"purpose": "bed", "location_direction": "N"})
 
     bz = BazhaiRequest.model_validate(
         {
             "house": {"facing_mountain": "wu"},
-            "occupants": [{"birth_year": 1990, "gender": "male"}],
+            "occupants": [
+                {
+                    "birth_year": 1990,
+                    "gender": "male",
+                    "birth_timezone": "Asia/Shanghai",
+                }
+            ],
             "placements": [
-                {"purpose": "bed", "location_direction": "N", "facing_direction": "E"}
+                {"purpose": "bed", "location_direction": "n", "facing_direction": "e"}
             ],
         }
     )
@@ -205,19 +213,31 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
 
     # EnvironmentFeature defaults and JinsuoRequest auto-IDs
     js = JinsuoRequest.model_validate(
-        {"features": [{"direction": "N", "classification": "sand"}]}
+        {"features": [{"direction": "n", "classification": "sand"}]}
     )
     assert js.features[0].object_id == "feature_1"
     assert js.features[0].classification_basis == "user_confirmed"
     assert js.features[0].evidence is None
 
     # HousePeriod defaults
-    hp1 = HousePeriod(period_number=8)
+    hp1 = HousePeriod(period_number=8, analysis_timezone="Asia/Shanghai")
     assert hp1.basis == "expert_confirmed" and hp1.evidence is None
     hp2 = HousePeriod(event_year=2004)
     assert hp2.basis == "construction_completion"
     hp3 = HousePeriod(basis="confirmed_major_renovation", event_year=2024)
     assert hp3.qualifies_for_period_reset is True
+
+    # Old timezone_name is strictly rejected on all Fengshui time inputs
+    for cls in (
+        MingguaRequest,
+        models.Occupant,
+        models.AnnualRequest,
+        models.MonthlyRequest,
+        AssessRequest,
+        HousePeriod,
+    ):
+        with pytest.raises(ValidationError):
+            cls.model_validate({"timezone_name": "Asia/Shanghai"})
 
     # XuankongRequest & AssessRequest propagation + auto-methods + analyze_layout
     xk = XuankongRequest.model_validate(
@@ -227,7 +247,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             "current_period_number": 9,
             "city_gate": {},
             "interpretation": {
-                "external_forms": [{"direction": "S", "water_present": True}]
+                "external_forms": [{"direction": "s", "water_present": True}]
             },
         }
     )
@@ -247,7 +267,8 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             "house": {"facing_degrees": 255},
             "built_year": 2004,
             "query_at": "2026-04-06T12:00:00+08:00",
-            "placements": [{"purpose": "desk", "location_direction": "N"}],
+            "analysis_timezone": "Asia/Shanghai",
+            "placements": [{"purpose": "desk", "location_direction": "n"}],
             "xuankong": {
                 "city_gate": {},
                 "interpretation": {},

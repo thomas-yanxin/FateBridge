@@ -12,12 +12,14 @@ from fatebridge.core.astro.geometry import native_lahiri_ayanamsha
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.time_scales import ephemeris_time
+from fatebridge.core.astro.western_points import point_to_dict, swe_body_key
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path, swe
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.predictive._common import build_subject, point_to_dict
+from fatebridge.core.predictive._common import build_subject
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.civil_time import utc_calendar
+from fatebridge.utils.house_systems import house_system_name_for_letter
 
 
 def _longitude_tt(
@@ -34,7 +36,7 @@ def _longitude_tt(
         longitude = float(coords[0]) % 360.0
     else:
         state = _swisseph_planet_state(
-            "Sun" if body_id == swe.SUN else "Moon",
+            swe_body_key("sun" if body_id == swe.SUN else "moon"),
             julian_day_tt=julian_day_tt,
             include_declination=False,
         )
@@ -112,9 +114,9 @@ def build_return_payload(
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    return_longitude: float,
-    return_latitude: float,
-    return_timezone: str,
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str,
     include: list[str] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
@@ -132,7 +134,7 @@ def build_return_payload(
         if key not in (include or ["solar_return", "lunar_return"]):
             continue
         target = float(getattr(natal_subject, planet).abs_pos)
-        sidereal = natal_subject.zodiac_type == "Sidereal"
+        sidereal = str(natal_subject.zodiac_type).casefold() == "sidereal"
         solved = governing_return_tt(body_id, target, times.jd_tt, sidereal=sidereal)
         if solved == times.jd_tt:
             # This civil input witnesses the same native scalar query, not
@@ -146,20 +148,22 @@ def build_return_payload(
         chart = build_subject(
             name=f"{natal_subject.name}-{key}",
             physical_epoch=epoch,
-            longitude=return_longitude,
-            latitude=return_latitude,
-            timezone_name=return_timezone,
-            house_system=natal_subject.houses_system_identifier,
+            longitude=analysis_longitude,
+            latitude=analysis_latitude,
+            timezone_name=analysis_timezone,
+            house_system=house_system_name_for_letter(
+                natal_subject.houses_system_identifier
+            ),
             zodiac_type=natal_subject.zodiac_type,
         )
         actual = float(getattr(chart, planet).abs_pos)
         entry: dict[str, Any] = {
             "return_datetime": chart.iso_formatted_local_datetime,
             "return_datetime_utc": epoch.utc_label,
-            "sun": point_to_dict("Sun", chart.sun),
-            "moon": point_to_dict("Moon", chart.moon),
-            "ascendant": point_to_dict("Ascendant", chart.ascendant),
-            "medium_coeli": point_to_dict("Medium_Coeli", chart.medium_coeli),
+            "sun": point_to_dict("sun", chart.sun),
+            "moon": point_to_dict("moon", chart.moon),
+            "ascendant": point_to_dict("ascendant", chart.ascendant),
+            "midheaven": point_to_dict("midheaven", chart.medium_coeli),
             "solver": {
                 "method_id": "bracketed_tt_longitude_return_v1",
                 "julian_day_tt": solved,
@@ -202,10 +206,12 @@ def build_return_payload(
                 r_chart = build_subject(
                     name=f"{natal_subject.name}-{key}-win",
                     physical_epoch=r_epoch,
-                    longitude=return_longitude,
-                    latitude=return_latitude,
-                    timezone_name=return_timezone,
-                    house_system=natal_subject.houses_system_identifier,
+                    longitude=analysis_longitude,
+                    latitude=analysis_latitude,
+                    timezone_name=analysis_timezone,
+                    house_system=house_system_name_for_letter(
+                        natal_subject.houses_system_identifier
+                    ),
                     zodiac_type=natal_subject.zodiac_type,
                 )
                 r_actual = float(getattr(r_chart, planet).abs_pos)
@@ -213,12 +219,10 @@ def build_return_payload(
                     {
                         "return_datetime": r_chart.iso_formatted_local_datetime,
                         "return_datetime_utc": r_epoch.utc_label,
-                        "sun": point_to_dict("Sun", r_chart.sun),
-                        "moon": point_to_dict("Moon", r_chart.moon),
-                        "ascendant": point_to_dict("Ascendant", r_chart.ascendant),
-                        "medium_coeli": point_to_dict(
-                            "Medium_Coeli", r_chart.medium_coeli
-                        ),
+                        "sun": point_to_dict("sun", r_chart.sun),
+                        "moon": point_to_dict("moon", r_chart.moon),
+                        "ascendant": point_to_dict("ascendant", r_chart.ascendant),
+                        "midheaven": point_to_dict("midheaven", r_chart.medium_coeli),
                         "solver": {
                             "method_id": "bracketed_tt_longitude_return_v1",
                             "julian_day_tt": r_tt,

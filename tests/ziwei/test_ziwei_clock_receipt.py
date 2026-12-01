@@ -19,7 +19,7 @@ EVE_BIRTH = dict(
     birth_hour=23,
     birth_minute=30,
     birth_timezone="Asia/Shanghai",
-    gender="男",
+    gender="male",
     use_true_solar_time=False,
 )
 EVE_TARGET = dict(
@@ -44,10 +44,8 @@ def test_new_year_eve_chart_and_flows_share_the_placement_date(
 ) -> None:
     person = create_person_info(**EVE_BIRTH)
     birth = calculate_ziwei_birth(person, day_divide=policy)
-    chart = birth["ziwei_birth"]
-    horoscope = calculate_ziwei_horoscope(person, **EVE_TARGET, day_divide=policy)[
-        "ziwei_horoscope"
-    ]
+    chart = birth
+    horoscope = calculate_ziwei_horoscope(person, **EVE_TARGET, day_divide=policy)
     clocks = horoscope["calendar_basis"]
     assert clocks["birth"] == chart["calendar_basis"]
     assert chart["lunar_date"] == lunar
@@ -85,9 +83,7 @@ def test_new_year_eve_chart_and_flows_share_the_placement_date(
         "analysis_hour": 10,
         "analysis_minute": 0,
     }
-    after = calculate_ziwei_horoscope(person, **new_year, day_divide=policy)[
-        "ziwei_horoscope"
-    ]
+    after = calculate_ziwei_horoscope(person, **new_year, day_divide=policy)
     assert after["nominal_age"] == (1 if policy == "forward" else 2)
     assert after["nominal_age_calendar"]["target_lunar_date"] == CNY
 
@@ -100,7 +96,7 @@ def test_forward_day_divide_rolls_target_nominal_age_and_xiaoxian_together() -> 
         birth_hour=12,
         birth_minute=0,
         birth_timezone="Asia/Shanghai",
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
     h = calculate_ziwei_horoscope(
@@ -112,7 +108,7 @@ def test_forward_day_divide_rolls_target_nominal_age_and_xiaoxian_together() -> 
         analysis_minute=30,
         analysis_timezone="Asia/Shanghai",
         day_divide="forward",
-    )["ziwei_horoscope"]
+    )
     liunian = h["scopes"]["yearly"]
     assert liunian["palace_ganzhi"].endswith("辰")
     assert liunian["stem"] == "甲"
@@ -126,7 +122,7 @@ def test_supplied_seconds_do_not_create_hypothetical_minute_endpoints() -> None:
     person = create_person_info(
         **{**EVE_BIRTH, "birth_hour": 22, "birth_minute": 59, "birth_second": 30}
     )
-    basis = calculate_ziwei_birth(person)["ziwei_birth"]["calendar_basis"]
+    basis = calculate_ziwei_birth(person)["calendar_basis"]
     assert basis["placement_datetime"] == "2024-02-09 22:59:30"
     sensitivity = basis["time_input"]["minute_sensitivity"]
     assert sensitivity["birth_seconds_supplied"] is True
@@ -136,8 +132,8 @@ def test_supplied_seconds_do_not_create_hypothetical_minute_endpoints() -> None:
 
 
 def test_unknown_gender_still_reports_a_knowable_pre_decade_status() -> None:
-    person = create_person_info(**{**EVE_BIRTH, "gender": "未知"})
-    h = calculate_ziwei_horoscope(person, **EVE_TARGET)["ziwei_horoscope"]
+    person = create_person_info(**{**EVE_BIRTH, "gender": "unknown"})
+    h = calculate_ziwei_horoscope(person, **EVE_TARGET)
     assert h["nominal_age"] == 1
     decade = h["scopes"]["decadal"]
     small_limit = h["scopes"]["minor_limit"]
@@ -168,7 +164,7 @@ def test_rollover_resolves_the_actual_lunar_month_and_leap_day(
     for policy, (month, day, leap), effective in zip(
         ("current", "forward"), (before, after), effective_months
     ):
-        chart = calculate_ziwei_birth(person, day_divide=policy)["ziwei_birth"]
+        chart = calculate_ziwei_birth(person, day_divide=policy)
         expected = dict(year=2023, month=month, day=day, is_leap_month=leap)
         assert (
             chart["lunar_date"]
@@ -196,7 +192,7 @@ def test_solar_date_crossing_and_late_zi_are_distinct(
             "use_true_solar_time": True,
         }
     )
-    chart = calculate_ziwei_birth(person, day_divide=policy)["ziwei_birth"]
+    chart = calculate_ziwei_birth(person, day_divide=policy)
     receipt = chart["calendar_basis"]
     assert receipt["placement_clock"] == "apparent_solar"
     assert (
@@ -233,7 +229,7 @@ def test_target_civil_year_is_distinct_from_birth_zone_age_clock() -> None:
     for policy, expected_age in (("current", 1), ("forward", 2)):
         h = calculate_ziwei_horoscope(
             create_person_info(**birth), **target, day_divide=policy
-        )["ziwei_horoscope"]
+        )
         receipt = h["calendar_basis"]["target"]
         assert (
             receipt["civil_date_lunar_date"] == receipt["placement_lunar_date"] == CNY

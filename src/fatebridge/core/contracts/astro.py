@@ -7,14 +7,15 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue
 
 from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
     FULL_FACT,
+    AuditOutput,
     OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
     AnalysisContext,
-    Object,
     PersonInfo,
     UTCDefinitionEvidence,
     WesternUTCRepresentation,
@@ -31,10 +32,11 @@ from fatebridge.core.contracts.midpoints import (
     SolarEphemerisReference,
     SpecialtyTimeSensitivity,
 )
-from fatebridge.core.receipt_models import RunMetadata
+from fatebridge.core.receipt_models import Object, RunMetadata
+from fatebridge.utils.astro_vocab import TransitBodyName
 
 
-class EphemerisReferencePoints(PartialOutput):
+class EphemerisReferencePoints(AuditOutput):
     policy_id: str | None = None
     body_centers: list[str] | None = None
     system_barycenters: list[str] | None = None
@@ -89,13 +91,13 @@ PlanetsField = Annotated[
         json_schema_extra={
             "x-fatebridge-full-result-unique-by": "id",
             "x-fatebridge-full-result-identities": [
-                "Sun",
-                "Moon",
-                "Mercury",
-                "Venus",
-                "Mars",
-                "Jupiter",
-                "Saturn",
+                "sun",
+                "moon",
+                "mercury",
+                "venus",
+                "mars",
+                "jupiter",
+                "saturn",
             ],
         },
     ),
@@ -248,7 +250,7 @@ class HouseProjectionPrecision(PartialOutput):
     latitude_clamped: bool | None = None
 
 
-class HousePositionProjection(PartialOutput):
+class HousePositionProjection(AuditOutput):
     method: str | None = None
     library_version: str | None = None
     factor_source_versions: dict[str, str] | None = None
@@ -270,7 +272,7 @@ class HousePositionProjection(PartialOutput):
     note_zh: str | None = None
 
 
-class RelationshipDerivation(PartialOutput):
+class RelationshipDerivation(AuditOutput):
     method_id: str | None = None
     variant: str | None = None
     source_url: str | None = None
@@ -759,7 +761,7 @@ class LongitudeMotionPolicy(PartialOutput):
 
 
 class OpaqueSolarConvention(PartialOutput):
-    observer: Literal["Earth_geocenter"] | None = None
+    observer: Literal["earth_geocenter"] | None = None
     solar_radius_m: Literal[695700000] | None = None
     deflection: (
         Literal["finite_source_solar_monopole_except_intercepted_opaque_rays"] | None
@@ -769,14 +771,14 @@ class OpaqueSolarConvention(PartialOutput):
         None
     )
     deflection_limiter: float | None = Field(default=None, gt=0, allow_inf_nan=False)
-    aberration: Literal["ERFA_ab"] | None = None
+    aberration: Literal["erfa_ab"] | None = None
     light_speed_au_day: float | None = Field(default=None, gt=0, allow_inf_nan=False)
     inside_solar_disk: Literal["nonobservable_mathematical_extension"] | None = None
 
 
 class OpaqueSolarLightTimeSolution(PartialOutput):
     method_id: Literal["exact_source_light_cone_adjacent_tt_v1"] | None = None
-    selected_endpoint: Literal["first_nonnegative_F"] | None = None
+    selected_endpoint: Literal["first_nonnegative_f"] | None = None
     lower_jd_tt: float | None = Field(default=None, allow_inf_nan=False)
     upper_jd_tt: float | None = Field(default=None, allow_inf_nan=False)
     lower_residual_seconds: float | None = Field(
@@ -793,18 +795,7 @@ class OpaqueSolarLightTimeSolution(PartialOutput):
 
 
 class OpaqueSolarPosition(PartialOutput):
-    body: Literal[
-        "Sun",
-        "Moon",
-        "Mercury",
-        "Venus",
-        "Mars",
-        "Jupiter",
-        "Saturn",
-        "Uranus",
-        "Neptune",
-        "Pluto",
-    ]
+    body: TransitBodyName
     longitude: float = Field(ge=0, lt=360, allow_inf_nan=False)
     latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
     distance_au: float = Field(gt=0, allow_inf_nan=False)
@@ -895,7 +886,6 @@ class ChartProfile(PartialOutput):
     tradition: bool | None = None
     zodiac: str | None = None
     zodiac_label_zh: str | None = None
-    zodiacal: int | None = None
     analysis_focus: str | None = None
 
 
@@ -934,7 +924,6 @@ class OrientalityPolicy(PartialOutput):
     nonzero_deadband: Literal["none"] | None = None
     physical_rise_set_verified: Literal[False] | None = None
     heliacal_visibility_verified: Literal[False] | None = None
-    author_transition_endpoints_certified: Literal[False] | None = None
 
 
 class ClassicalPlanet(PartialOutput):
@@ -1023,7 +1012,7 @@ class AlmutenPoint(PartialOutput):
     winner: str | None = None
 
 
-AlmutenPointId = Literal["Sun", "Moon", "Ascendant", "fortune", "syzygy"]
+AlmutenPointId = Literal["sun", "moon", "ascendant", "fortune", "syzygy"]
 
 
 class AlmutenMethodSource(PartialOutput):
@@ -1234,7 +1223,6 @@ class LightConfigurationPolicy(PartialOutput):
     collection_judgement_page: int | None = None
     weight_order: list[str] | None = None
     status: str | None = None
-    full_original_text_acceptance: bool | None = None
     unverified_conditions: list[str] | None = None
 
 
@@ -1277,7 +1265,7 @@ class GuolaoMansion(PartialOutput):
 
 class GuolaoBody(PartialOutput):
     id: str | None = None
-    name_zh: str | None = None
+    label_zh: str | None = None
     longitude: float | None = None
     latitude: float | None = None
     longitude_speed: float | None = None
@@ -1461,13 +1449,13 @@ class GuolaoPatternEvidence(PartialOutput):
 
 class MoiraPattern(PartialOutput):
     basis: str | None = None
-    classical_acceptance: bool | None = None
+    classical_acceptance: bool | None = AUDIT_FACT
     detail: str | None = None
-    dsl: str | None = None
+    dsl: str | None = AUDIT_FACT
     level: str | None = None
     name: str | None = None
-    source: str | None = None
-    rule_id: str | None = None
+    source: str | None = AUDIT_FACT
+    rule_id: str | None = AUDIT_FACT
     evidence: GuolaoPatternEvidence | None = None
 
 
@@ -1542,7 +1530,7 @@ class GuolaoMoiraCalendar(PartialOutput):
     provenance: dict[str, str] | None = None
 
 
-class GuolaoMoiraSourceProvider(PartialOutput):
+class GuolaoMoiraSourceProvider(AuditOutput):
     profile_id: str | None = None
     source_commit: str | None = None
     source_url: str | None = None
@@ -1588,10 +1576,10 @@ class GuolaoGodPositions(PartialOutput):
     selected_noble: str | None = None
     selected_noble_branch: str | None = None
     source_id: str | None = None
-    locator: str | None = None
+    locator: str | None = AUDIT_FACT
 
 
-class GuolaoPurpleModelAudit(PartialOutput):
+class GuolaoPurpleModelAudit(AuditOutput):
     model_in_use: str | None = None
     period_days: float | None = None
     epoch_jd: float | None = None
@@ -1629,7 +1617,7 @@ class GuolaoSmallLimit(PartialOutput):
     target_year_branch: str | None = None
     year_boundary_basis: str | None = None
     source_id: str | None = None
-    locator: str | None = None
+    locator: str | None = AUDIT_FACT
     method: str | None = None
     placement_classical_acceptance: bool | None = None
 
@@ -1708,7 +1696,6 @@ class GuolaoTiming(PartialOutput):
     calendar_timezone: str | None = None
     calendar: str | None = None
     small_limit: GuolaoSmallLimit | None = None
-    dongwei_daxian: dict[str, OpenJsonValue] | None = None
     month_limit: GuolaoMonthLimit | None = None
     transit_bodies: list[GuolaoBody] | None = None
     mansion_boundaries: list[GuolaoBoundary] | None = None
@@ -1771,7 +1758,7 @@ class GuolaoSiYuSignIndex(PartialOutput):
 
 
 class GuolaoResearch(PartialOutput):
-    moira_rule_evaluation: GuolaoMoiraEvaluation | None = None
+    moira_rule_evaluation: GuolaoMoiraEvaluation | None = AUDIT_FACT
     moira_source_provider: GuolaoMoiraSourceProvider | None = None
     lunar_mansion_system: str | None = None
     mansion_frame: str | None = None
@@ -1795,15 +1782,6 @@ class GuolaoResearch(PartialOutput):
     god_positions: GuolaoGodPositions | None = None
     purple_model_audit: GuolaoPurpleModelAudit | None = None
     timing: GuolaoTiming | None = None
-
-
-class Guolao(GuolaoResearch):
-    god_sign_index: dict[str, int] | None = None
-    lunar_mansion_system: str | None = None
-    moon_mansion: str | None = None
-    planetary_mansions: list[GuolaoMansion] | None = None
-    si_yu_sign_index: GuolaoSiYuSignIndex | None = None
-    weekday_ruler: str | None = None
 
 
 class ThirteenSector(PartialOutput):
@@ -1984,21 +1962,18 @@ class RelationshipProfile(PartialOutput):
     relative_midpoint_policy: str | None = None
     derivation_policy: RelationshipDerivation | None = None
     davison_variant: str | None = None
-    primary_chart_role: str | None = None
     chart_type: str | None = None
     engine_backend: str | None = None
     engine_precision: str | None = None
     focus: RelationshipFocus | None = None
     house_system: str | None = None
     house_system_label_zh: str | None = None
-    hsys: int | None = None
     mode_status: str | None = None
     primary_layer: str | None = None
     relative_mode_label_zh: str | None = None
     relative_mode_normalized: str | None = None
     zodiac_label_zh: str | None = None
     zodiac_mode: str | None = None
-    zodiacal: int | None = None
 
 
 class LocalAngles(PartialOutput):
@@ -2007,8 +1982,8 @@ class LocalAngles(PartialOutput):
 
 
 class LocalHouse(PartialOutput):
-    id: str | None = None
-    lon: float | None = None
+    house: int | None = None
+    cusp_longitude: float | None = None
     sign: str | None = None
     sign_zh: str | None = None
 
@@ -2021,9 +1996,9 @@ class LocalObject(PartialOutput):
         description="原生宫位模型的工作相位（有理数文本，现代度）；保留细微边界供反向分宫，不代表物理精度或唯一性获证",
     )
     id: str | None = None
-    lon: float | None = None
+    longitude: float | None = None
     sign: str | None = None
-    signlon: float | None = None
+    degree_in_sign: float | None = None
 
 
 class LocalChart(PartialOutput):
@@ -2051,15 +2026,15 @@ class ConditionEvidence(PartialOutput):
 class SignCondition(PartialOutput):
     status: str | None = None
     conditions: list[str] | None = None
-    condition_evidence: list[ConditionEvidence] | None = None
+    condition_evidence: list[ConditionEvidence] | None = AUDIT_FACT
     domicile_ruler: str | None = None
     dispositor_status: str | None = None
     unassessed: list[str] | None = None
-    note: str | None = None
+    note: str | None = AUDIT_FACT
 
 
 class SymbolicHouse(PartialOutput):
-    house_number: int | None = None
+    house: int | None = None
     sign: str | None = None
     domicile_ruler: str | None = None
 
@@ -2068,8 +2043,8 @@ class HouseCondition(PartialOutput):
     status: str | None = None
     joy_house_number: int | None = None
     in_joy: bool | None = None
-    ruleset_id: str | None = None
-    scope: str | None = None
+    ruleset_id: str | None = AUDIT_FACT
+    scope: str | None = AUDIT_FACT
 
 
 class TriplicityRulers(PartialOutput):
@@ -2284,7 +2259,7 @@ class ThirteenSectorChartOutput(ProjectedOutput):
     planets: PlanetsField = None
     summary: str | None = None
     thirteen_sectors: list[ThirteenSector] | None = None
-    sector_profile: SectorProfile | None = None
+    sector_profile: SectorProfile | None = AUDIT_FACT
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
 
 
@@ -2308,31 +2283,29 @@ class HellenisticChartOutput(ProjectedOutput):
     summary: str | None = None
 
 
-class GuolaoChartOutput(ProjectedOutput):
+class GuolaoChartOutput(GuolaoResearch, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     angles: dict[str, ChartAngle] | None = None
     chart_profile: ChartProfile | None = None
-    guolao: Guolao | None = None
     houses: list[ChartHouse] | None = None
     person_info: ChartPerson | None = None
     planets: PlanetsField = None
+    summary: str | None = None
 
 
-class VedicChartOutput(ProjectedOutput):
+class VedicChartOutput(JyotishIndia, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     person_info: ChartPerson | None = None
     summary: str | None = None
-    vedic_chart: JyotishIndia | None = None
 
 
-class VimshottariDashaOutput(ProjectedOutput):
+class VimshottariDashaOutput(Vimshottari, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     ashtottari: Object | None = None
     chara: Object | None = None
     person_info: ChartPerson | None = None
     summary: str | None = None
-    vimshottari: Vimshottari | None = None
     yogini: Object | None = None
 
 

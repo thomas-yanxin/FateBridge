@@ -1,114 +1,108 @@
 {
   "call_guidance": {
-    "ephemeris_policy": "Read guolao.profile.ephemeris_models and, when requested, guolao.timing.profile.ephemeris_models. Seven physical bodies retain actual ecliptic/equatorial models and flags; incompatible frame models are rejected.",
-    "longitude_motion": "Seven physical bodies expose Swiss Ephemeris tropical ecliptic longitude_speed and retrograde status on guolao.bodies[*]; Luoji/Jidu/Yuebei use mean node/apogee rates and Purple Clouds uses the fixed mean daily rate.",
+    "ephemeris_policy": "Read profile.ephemeris_models and, when requested, timing.profile.ephemeris_models. Seven physical bodies retain actual ecliptic/equatorial models and flags; incompatible frame models are rejected.",
+    "longitude_motion": "Seven physical bodies expose Swiss Ephemeris tropical ecliptic longitude_speed and retrograde status on bodies[*]; Luoji/Jidu/Yuebei use mean node/apogee rates and Purple Clouds uses the fixed mean daily rate.",
     "nobles": "Native god_positions uses Lu Wei catalogue bundle vols.1-2 Tianyi day/Yutang night tables, including Wu/Geng same-branch exception. Read the disclosed year-boundary policy.",
-    "patterns": "Read guolao.moira_patterns[*].rule_id and guolao.moira_patterns[*].evidence (inputs/granularity) with guolao.bodies and guolao.palaces. guolao.profile.pattern_model_id identifies the selected condition model.",
-    "purple": "Purple Clouds (id='炁' in guolao.bodies) uses the named Horosa mean-motion formula (model='horosa_mean_purple_clouds_10fb75de_v1', also echoed in guolao.profile.ephemeris_models and guolao.timing.profile.purple_model when timing is requested); its modern epoch remains uncalibrated to classical sources.",
+    "patterns": "Read moira_patterns[*].rule_id and moira_patterns[*].evidence (inputs/granularity) with bodies and palaces. profile.pattern_model_id identifies the selected condition model.",
+    "purple": "Purple Clouds (id='炁' in bodies) uses the named Horosa mean-motion formula (model='horosa_mean_purple_clouds_10fb75de_v1', also echoed in profile.ephemeris_models and timing.profile.purple_model when timing is requested); its modern epoch remains uncalibrated to classical sources.",
     "reference_houses": "angles, houses and planets.house are astronomical references in the selected zodiac; Lahiri houses use native Swiss sidereal cusps.",
     "scope": "guolao_classical_v8; source ordinal life-palace counting with declared modern solar-palace/hour/term-endpoint settings; life degree and mansion unresolved; modern equatorial research anchors;",
     "solar_time": "Recorded physical instant remains fixed; optional apparent solar clock determines birth-hour branch and may change life palace and dependent patterns.",
     "target_instant": "Only pass analysis_datetime for an explicitly specified target instant with timezone offset, at or after recorded birth. Omission returns timing.status=not_requested."
   },
   "default_omit": [
-    "guolao.dongwei_daxian.periods",
-    "guolao.timing.dongwei_daxian.periods",
+    "dongwei_daxian.periods",
     "planets",
     "houses",
     "angles",
     "chart_profile",
-    "guolao.palaces",
-    "guolao.planetary_mansions",
-    "guolao.mansion_boundaries",
-    "guolao.si_yu_sign_index",
-    "guolao.god_sign_index",
-    "guolao.bodies.*.latitude",
-    "guolao.bodies.*.longitude_speed",
-    "guolao.bodies.*.right_ascension",
-    "guolao.bodies.*.declination",
-    "guolao.bodies.*.mansion.right_ascension",
-    "guolao.bodies.*.mansion.longitude",
-    "guolao.bodies.*.mansion.coordinate",
-    "guolao.bodies.*.mansion.degree_in_mansion",
-    "guolao.bodies.*.mansion.mansion_width",
-    "guolao.bodies.*.mansion.boundary_distance",
-    "guolao.bodies.*.mansion.determinative_star",
-    "guolao.bodies.*.mansion.coordinate_unit",
-    "guolao.bodies.*.mansion.placement_basis",
-    "guolao.timing.transit_bodies",
-    "guolao.timing.mansion_boundaries",
-    "guolao.timing.profile",
-    "guolao.timing.small_limit.source_id",
-    "guolao.timing.small_limit.locator",
-    "guolao.timing.small_limit.method",
-    "guolao.timing.small_limit.year_boundary_basis",
-    "guolao.profile",
-    "guolao.validation",
-    "guolao.god_positions.branches",
-    "guolao.god_positions.aliases",
-    "guolao.god_positions.source_id",
-    "guolao.god_positions.locator",
-    "guolao.life_palace.mansion",
-    "guolao.life_palace.birth_clock",
-    "guolao.life_palace.clock_basis",
-    "guolao.life_palace.method",
-    "guolao.life_palace.sun_palace_basis",
-    "guolao.life_palace.seasonal_anchor_policy",
-    "guolao.body_palace.mansion",
-    "guolao.body_palace.basis"
+    "palaces",
+    "planetary_mansions",
+    "mansion_boundaries",
+    "si_yu_sign_index",
+    "god_sign_index",
+    "bodies.*.latitude",
+    "bodies.*.longitude_speed",
+    "bodies.*.right_ascension",
+    "bodies.*.declination",
+    "bodies.*.mansion.right_ascension",
+    "bodies.*.mansion.longitude",
+    "bodies.*.mansion.coordinate",
+    "bodies.*.mansion.degree_in_mansion",
+    "bodies.*.mansion.mansion_width",
+    "bodies.*.mansion.boundary_distance",
+    "bodies.*.mansion.determinative_star",
+    "bodies.*.mansion.coordinate_unit",
+    "bodies.*.mansion.placement_basis",
+    "timing.transit_bodies",
+    "timing.mansion_boundaries",
+    "timing.profile",
+    "timing.small_limit.method",
+    "timing.small_limit.year_boundary_basis",
+    "profile",
+    "god_positions.branches",
+    "god_positions.aliases",
+    "life_palace.mansion",
+    "life_palace.birth_clock",
+    "life_palace.clock_basis",
+    "life_palace.method",
+    "life_palace.sun_palace_basis",
+    "life_palace.seasonal_anchor_policy",
+    "body_palace.mansion",
+    "body_palace.basis"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "body_coordinates": {
       "fields": [
-        "guolao.bodies.*.latitude",
-        "guolao.bodies.*.longitude_speed",
-        "guolao.bodies.*.right_ascension",
-        "guolao.bodies.*.declination",
-        "guolao.bodies.*.mansion.right_ascension",
-        "guolao.bodies.*.mansion.longitude",
-        "guolao.bodies.*.mansion.coordinate",
-        "guolao.bodies.*.mansion.degree_in_mansion",
-        "guolao.bodies.*.mansion.mansion_width",
-        "guolao.bodies.*.mansion.boundary_distance",
-        "guolao.bodies.*.mansion.determinative_star",
-        "guolao.bodies.*.mansion.coordinate_unit",
-        "guolao.bodies.*.mansion.placement_basis"
+        "bodies.*.latitude",
+        "bodies.*.longitude_speed",
+        "bodies.*.right_ascension",
+        "bodies.*.declination",
+        "bodies.*.mansion.right_ascension",
+        "bodies.*.mansion.longitude",
+        "bodies.*.mansion.coordinate",
+        "bodies.*.mansion.degree_in_mansion",
+        "bodies.*.mansion.mansion_width",
+        "bodies.*.mansion.boundary_distance",
+        "bodies.*.mansion.determinative_star",
+        "bodies.*.mansion.coordinate_unit",
+        "bodies.*.mansion.placement_basis"
       ],
       "purpose": "展开七政四余赤道/黄道精细坐标与宿度距星依据。"
     },
     "derivation_basis": {
       "fields": [
-        "guolao.profile",
-        "guolao.validation",
-        "guolao.god_positions.branches",
-        "guolao.god_positions.aliases",
-        "guolao.god_positions.source_id",
-        "guolao.god_positions.locator",
-        "guolao.life_palace.mansion",
-        "guolao.life_palace.birth_clock",
-        "guolao.life_palace.clock_basis",
-        "guolao.life_palace.method",
-        "guolao.life_palace.sun_palace_basis",
-        "guolao.life_palace.seasonal_anchor_policy",
-        "guolao.body_palace.mansion",
-        "guolao.body_palace.basis"
+        "profile",
+        "god_positions.branches",
+        "god_positions.aliases",
+        "life_palace.mansion",
+        "life_palace.birth_clock",
+        "life_palace.clock_basis",
+        "life_palace.method",
+        "life_palace.sun_palace_basis",
+        "life_palace.seasonal_anchor_policy",
+        "body_palace.mansion",
+        "body_palace.basis"
       ],
-      "purpose": "复核命宫/身宫起法依据、神煞来源定位与校勘档案。"
+      "purpose": "复核命宫/身宫起法依据、神煞分支与配置档案。"
     },
     "dongwei": {
       "fields": [
-        "guolao.dongwei_daxian.periods",
-        "guolao.timing.dongwei_daxian.periods"
+        "dongwei_daxian.periods"
       ],
       "purpose": "展开 106 年洞微大限起限童限与十二宫限段明细。"
     },
     "palaces_and_mansions": {
       "fields": [
-        "guolao.palaces",
-        "guolao.planetary_mansions",
-        "guolao.mansion_boundaries",
-        "guolao.si_yu_sign_index",
-        "guolao.god_sign_index"
+        "palaces",
+        "planetary_mansions",
+        "mansion_boundaries",
+        "si_yu_sign_index",
+        "god_sign_index"
       ],
       "purpose": "展开十二功能宫、二十八宿赤经宿界与四余/神煞宫位索引。"
     },
@@ -123,24 +117,22 @@
     },
     "timing_details": {
       "fields": [
-        "guolao.timing.transit_bodies",
-        "guolao.timing.mansion_boundaries",
-        "guolao.timing.profile",
-        "guolao.timing.small_limit.source_id",
-        "guolao.timing.small_limit.locator",
-        "guolao.timing.small_limit.method",
-        "guolao.timing.small_limit.year_boundary_basis"
+        "timing.transit_bodies",
+        "timing.mansion_boundaries",
+        "timing.profile",
+        "timing.small_limit.method",
+        "timing.small_limit.year_boundary_basis"
       ],
-      "purpose": "展开流年行运星体、宿界与小限规则出处。"
+      "purpose": "展开流年行运星体、宿界与小限起法细节。"
     }
   },
   "first_view": {
     "fields": [
       "person_info",
-      "guolao.life_palace",
-      "guolao.conditions",
-      "guolao.bodies",
-      "guolao.validation"
+      "life_palace",
+      "conditions",
+      "bodies",
+      "validation"
     ]
   },
   "input": {
@@ -167,7 +159,6 @@
         "type": "integer"
       },
       "birth_latitude": {
-        "default": 39.9042,
         "description": "出生地纬度",
         "maximum": 90,
         "minimum": -90,
@@ -177,7 +168,6 @@
         ]
       },
       "birth_longitude": {
-        "default": 116.4074,
         "description": "出生地经度",
         "maximum": 180,
         "minimum": -180,
@@ -200,7 +190,7 @@
         "type": "integer"
       },
       "birth_place": {
-        "description": "出生地名称（可辅助解析时区）",
+        "description": "出生地名称（支持离线地名库自动补全经纬度与时区）",
         "type": [
           "string",
           "null"
@@ -227,9 +217,21 @@
         "type": "integer"
       },
       "house_system": {
-        "description": "参考天文宫位制",
+        "description": "参考天文宫位制（规范 snake_case 离线宫制名）",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal",
+          null
+        ],
         "type": [
-          "integer",
           "string",
           "null"
         ]
@@ -293,10 +295,10 @@
         ]
       },
       "zodiac_type": {
-        "description": "黄道体制",
+        "description": "黄道体制（tropical 或 sidereal）",
         "enum": [
-          "Tropic",
-          "Sidereal",
+          "tropical",
+          "sidereal",
           null
         ],
         "type": [

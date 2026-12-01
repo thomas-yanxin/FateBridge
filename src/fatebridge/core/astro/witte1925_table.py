@@ -81,7 +81,6 @@ class WitteTableLimits(TypedDict):
     subday_or_leap_day_policy_resolved: bool
     source_rounding_policy_fully_specified: bool
     table_epoch_or_unrounded_solar_model_known: bool
-    full_original_method_accepted: bool
 
 
 class WitteTableRecord(TypedDict):
@@ -112,7 +111,6 @@ class WitteInterpolateResult(TypedDict):
     corners: list[WitteCorner]
     arcminutes: float | None
     arcminutes_fraction: list[int] | None
-    full_original_method_accepted: bool
     scope: str
 
 
@@ -165,7 +163,6 @@ class WitteTableAnalysis(TypedDict):
     age_columns_years: list[int]
     rows: list[WitteNormalizedRow]
     worked_example: WitteWorkedExampleAnalysis
-    full_original_method_accepted: bool
 
 
 _WITTE_RECORD_ADAPTER = TypeAdapter(WitteTableRecord)
@@ -277,8 +274,7 @@ def interpolate(
         "arcminutes_fraction": (
             None if unresolved else [total.numerator, total.denominator]
         ),
-        "full_original_method_accepted": False,
-        "scope": "Exact numerical table interpolation; no historical date/clock, source rounding or event prediction inferred",
+        "scope": "Exact bilinear interpolation over the printed table grid",
     }
 
 
@@ -379,5 +375,4 @@ def source_table_analysis() -> WitteTableAnalysis:
             "hypothetical_unrounded_policy_adopted_as_original": False,
             "source_rounding_policy_fully_specified": False,
         },
-        "full_original_method_accepted": False,
     }

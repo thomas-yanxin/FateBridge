@@ -18,7 +18,7 @@ def contact(other, offset, side, *, width=0.001, topology="crossing"):
     at = EPOCH + offset
     return {
         "kind": "contact",
-        "bodies": ["Moon", other],
+        "bodies": ["moon", other],
         "julian_day_tt": at,
         "root_bracket_tt": [at - width, at + width],
         "epoch_relation": side,
@@ -39,10 +39,10 @@ def source_case(monkeypatch):
         "method_id": "synthetic_order_control_not_physical_observations",
         "window_tt": [EPOCH - 30, EPOCH + 30],
         "events": [
-            contact("Jupiter", -0.5, "past"),
-            contact("Mars", -0.1, "past"),
-            contact("Venus", 0.1, "future"),
-            contact("Mercury", 0.5, "future"),
+            contact("jupiter", -0.5, "past"),
+            contact("mars", -0.1, "past"),
+            contact("venus", 0.1, "future"),
+            contact("mercury", 0.5, "future"),
         ],
         "unresolved_intervals": [],
     }
@@ -56,6 +56,7 @@ def source_case(monkeypatch):
     )
     subject = synthetic_subject()
     subject.houses_system_identifier = "R"
+    subject.zodiac_type = "tropical"
     return subject, history
 
 
@@ -68,12 +69,12 @@ def test_original_natural_and_lunar_roles_follow_the_two_adjacent_contacts(
     receipt = result["marriage_significators"]
     first, second = receipt["parties"]
     assert [first["natural_significator"], second["natural_significator"]] == [
-        "Sun",
-        "Venus",
+        "sun",
+        "venus",
     ]
     assert [first["lunar_significator"], second["lunar_significator"]] == [
-        "Mars",
-        "Venus",
+        "mars",
+        "venus",
     ]
     assert first["contact"]["epoch_relation"] == "past"
     assert second["contact"]["epoch_relation"] == "future"
@@ -105,7 +106,7 @@ def test_uncertain_history_preserves_other_facts(
 
 def test_overlapping_past_brackets_do_not_assign_the_source_party(source_case) -> None:
     subject, history = source_case
-    history["events"].insert(1, contact("Saturn", -0.101, "past"))
+    history["events"].insert(1, contact("saturn", -0.101, "past"))
     first, second = election.build_election_payload(subject, topic_id="marriage")[
         "marriage_significators"
     ]["parties"]
@@ -114,7 +115,7 @@ def test_overlapping_past_brackets_do_not_assign_the_source_party(source_case) -
         first["contact_order_established"] is None
         and first["lunar_significator"] is None
     )
-    assert second["lunar_significator"] == "Venus"
+    assert second["lunar_significator"] == "venus"
 
 
 def test_earlier_unclassified_contact_prevents_a_certain_next_party(
@@ -122,12 +123,12 @@ def test_earlier_unclassified_contact_prevents_a_certain_next_party(
 ) -> None:
     subject, history = source_case
     history["events"].insert(
-        2, contact("Saturn", 0.05, "future", topology="tangent_unclassified")
+        2, contact("saturn", 0.05, "future", topology="tangent_unclassified")
     )
     first, second = election.build_election_payload(subject, topic_id="marriage")[
         "marriage_significators"
     ]["parties"]
-    assert first["lunar_significator"] == "Mars"
+    assert first["lunar_significator"] == "mars"
     assert (
         second["contact_order_established"] is None
         and second["lunar_significator"] is None
@@ -148,14 +149,14 @@ def test_unknown_asc_does_not_erase_the_known_lunar_roles_or_mc(source_case) -> 
         and receipt["houses"][2]["ruler"] is not None
     )
     assert [row["lunar_significator"] for row in receipt["parties"]] == [
-        "Mars",
-        "Venus",
+        "mars",
+        "venus",
     ]
 
 
 def test_other_selected_zodiac_does_not_substitute_a_source_chart(source_case) -> None:
     subject, _ = source_case
-    subject.zodiac_type = "Sidereal"
+    subject.zodiac_type = "sidereal"
     receipt = election.build_election_payload(subject, topic_id="marriage")[
         "marriage_significators"
     ]

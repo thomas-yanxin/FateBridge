@@ -135,11 +135,14 @@ def test_zero_gps_coordinates_drive_the_actual_chart_on_every_transport(
     response, code, protocol, outputs = invoke(
         "suzhan",
         {
-            "date": "2026-10-20",
-            "time": "12:00",
-            "timezone": "UTC",
-            "latitude": 0,
-            "longitude": 0,
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "UTC",
+            "analysis_latitude": 0,
+            "analysis_longitude": 0,
         },
         monkeypatch,
         capsys,
@@ -162,13 +165,12 @@ def test_zero_gps_coordinates_drive_the_actual_chart_on_every_transport(
 @pytest.mark.parametrize(
     "coordinates",
     [
-        {"latitude": "31n13"},
-        {"longitude": "121e28"},
-        {"house_system": 8},
-        {"latitude": "", "longitude": "121e28"},
-        {"latitude": "31n13", "longitude": None},
-        {"latitude": 0},
-        {"longitude": 0},
+        {"analysis_latitude": 31.2167},
+        {"analysis_longitude": 121.4667},
+        {"house_system": "equal_mc"},
+        {"analysis_latitude": 31.2167, "analysis_longitude": None},
+        {"analysis_latitude": 0},
+        {"analysis_longitude": 0},
     ],
 )
 def test_timed_suzhan_requires_both_confirmed_coordinate_components(
@@ -176,7 +178,15 @@ def test_timed_suzhan_requires_both_confirmed_coordinate_components(
 ) -> None:
     response, code, protocol, outputs = invoke(
         "suzhan",
-        {"date": "2026-10-20", "time": "12:00", "timezone": "UTC", **coordinates},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "UTC",
+            **coordinates,
+        },
         monkeypatch,
         capsys,
     )
@@ -189,14 +199,25 @@ def test_timed_suzhan_requires_both_confirmed_coordinate_components(
 
 @pytest.mark.parametrize(
     "coordinates",
-    [{"latitude": "0", "longitude": 0}, {"latitude": 0, "longitude": "0"}],
+    [
+        {"analysis_latitude": "0", "analysis_longitude": 0},
+        {"analysis_latitude": 0, "analysis_longitude": "0"},
+    ],
 )
 def test_timed_suzhan_accepts_mixed_explicit_coordinate_sources(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], coordinates
 ) -> None:
     response, code, protocol, outputs = invoke(
         "suzhan",
-        {"date": "2026-10-20", "time": "12:00", "timezone": "UTC", **coordinates},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "UTC",
+            **coordinates,
+        },
         monkeypatch,
         capsys,
     )
@@ -208,7 +229,9 @@ def test_timed_suzhan_accepts_mixed_explicit_coordinate_sources(
     )
 
 
-@pytest.mark.parametrize("coordinates", [{}, {"latitude": None, "longitude": None}])
+@pytest.mark.parametrize(
+    "coordinates", [{}, {"analysis_latitude": None, "analysis_longitude": None}]
+)
 def test_timed_suzhan_keeps_calendar_clock_without_coordinates(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -216,7 +239,15 @@ def test_timed_suzhan_keeps_calendar_clock_without_coordinates(
 ) -> None:
     response, code, protocol, outputs = invoke(
         "suzhan",
-        {"date": "2026-10-20", "time": "12:00", "timezone": "UTC", **coordinates},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "UTC",
+            **coordinates,
+        },
         monkeypatch,
         capsys,
     )
@@ -229,14 +260,24 @@ def test_timed_suzhan_keeps_calendar_clock_without_coordinates(
 
 
 @pytest.mark.parametrize(
-    "unknown_time", [{}, {"time": None, "latitude": None, "longitude": None}]
+    "unknown_time",
+    [
+        {},
+        {"analysis_hour": None, "analysis_latitude": None, "analysis_longitude": None},
+    ],
 )
 def test_untimed_suzhan_keeps_date_only_mode_without_coordinates(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], unknown_time
 ) -> None:
     response, code, protocol, outputs = invoke(
         "suzhan",
-        {"date": "2026-10-20", "timezone": "UTC", **unknown_time},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_timezone": "UTC",
+            **unknown_time,
+        },
         monkeypatch,
         capsys,
     )
@@ -249,14 +290,26 @@ def test_untimed_suzhan_keeps_date_only_mode_without_coordinates(
 
 
 @pytest.mark.parametrize(
-    "changes", [{"longitude": "190"}, {"latitude": "31N90"}, {"longitude": -181}]
+    "changes",
+    [
+        {"analysis_longitude": 190},
+        {"analysis_latitude": 95},
+        {"analysis_longitude": -181},
+    ],
 )
 def test_bad_calendar_coordinates_fail_identically(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], changes
 ) -> None:
     response, code, protocol, outputs = invoke(
         "lunar_calendar_time",
-        {"date": "2026-10-20", "time": "12:00", **changes},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            **changes,
+        },
         monkeypatch,
         capsys,
     )
@@ -266,27 +319,33 @@ def test_bad_calendar_coordinates_fail_identically(
 
 
 @pytest.mark.parametrize(
-    "date,time,reason",
+    "year,month,day,hour,minute,reason",
     [
-        ("2024-03-10", "02:30", "nonexistent local time"),
-        ("2024-11-03", "01:30", "ambiguous local time"),
+        (2024, 3, 10, 2, 30, "nonexistent local time"),
+        (2024, 11, 3, 1, 30, "ambiguous local time"),
     ],
 )
 @pytest.mark.parametrize("time_alg", [0, 1])
 def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    date: str,
-    time: str,
+    year: int,
+    month: int,
+    day: int,
+    hour: int,
+    minute: int,
     reason: str,
     time_alg: int,
 ) -> None:
     response, code, protocol, outputs = invoke(
         "lunar_calendar_time",
         {
-            "date": date,
-            "time": time,
-            "timezone": "America/New_York",
+            "analysis_year": year,
+            "analysis_month": month,
+            "analysis_day": day,
+            "analysis_hour": hour,
+            "analysis_minute": minute,
+            "analysis_timezone": "America/New_York",
             "time_alg": time_alg,
         },
         monkeypatch,
@@ -301,16 +360,19 @@ def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
 
 
 @pytest.mark.parametrize(
-    "date,clock,lunar_day,year_pillar,month_pillar",
+    "year,month,day,hour,minute,lunar_day,year_pillar,month_pillar",
     [
-        ("2024-02-04", "16:25", (12, 25), "癸卯", "乙丑"),
-        ("2024-02-04", "16:29", (12, 25), "甲辰", "丙寅"),
-        ("2024-02-10", "00:10", (12, 30), "甲辰", "丙寅"),
+        (2024, 2, 4, 16, 25, (12, 25), "癸卯", "乙丑"),
+        (2024, 2, 4, 16, 29, (12, 25), "甲辰", "丙寅"),
+        (2024, 2, 10, 0, 10, (12, 30), "甲辰", "丙寅"),
     ],
 )
 def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(
-    date: str,
-    clock: str,
+    year: int,
+    month: int,
+    day: int,
+    hour: int,
+    minute: int,
     lunar_day: tuple[int, int],
     year_pillar: str,
     month_pillar: str,
@@ -320,10 +382,13 @@ def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(
     response, protocol, code, cli = surface_calls(
         SPECS["lunar_calendar_time"],
         {
-            "date": date,
-            "time": clock,
-            "timezone": "Asia/Shanghai",
-            "longitude": 60,
+            "analysis_year": year,
+            "analysis_month": month,
+            "analysis_day": day,
+            "analysis_hour": hour,
+            "analysis_minute": minute,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_longitude": 60,
             "time_alg": 0,
         },
         projection={
@@ -345,14 +410,20 @@ def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(
     )
     assert (cli["year_ganzhi"], cli["month_ganzhi"]) == (year_pillar, month_pillar)
     assert (cli["month_int"], cli["day_int"]) == lunar_day
-    assert cli["analysis_context"]["corrected_datetime"] < f"{date} {clock}"
+    assert (
+        cli["analysis_context"]["corrected_datetime"]
+        < f"{year:04d}-{month:02d}-{day:02d} {hour:02d}:{minute:02d}"
+    )
 
 
 def test_nongli_uses_selected_fold_for_seasonal_elapsed_time(surface_calls) -> None:
     inputs = {
-        "date": "2024-11-03",
-        "time": "01:30",
-        "timezone": "America/New_York",
+        "analysis_year": 2024,
+        "analysis_month": 11,
+        "analysis_day": 3,
+        "analysis_hour": 1,
+        "analysis_minute": 30,
+        "analysis_timezone": "America/New_York",
         "time_alg": 1,
     }
     elapsed_days = []
@@ -381,7 +452,7 @@ def test_unknown_gender_still_delivers_hourly_facts_on_every_transport(
             birth_month=5,
             birth_day=15,
             birth_hour=10,
-            gender="未知",
+            gender="unknown",
             birth_timezone="Asia/Shanghai",
             use_true_solar_time=False,
             analysis_year=2026,
@@ -405,7 +476,14 @@ def test_removed_rollover_switch_is_rejected_on_every_transport(
 ) -> None:
     response, code, protocol, outputs = invoke(
         "lunar_calendar_time",
-        {"date": "2026-10-20", "time": "23:30", "after23_new_day": False},
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 20,
+            "analysis_hour": 23,
+            "analysis_minute": 30,
+            "after23_new_day": False,
+        },
         monkeypatch,
         capsys,
     )
@@ -417,10 +495,16 @@ def test_removed_rollover_switch_is_rejected_on_every_transport(
 @pytest.mark.parametrize(
     "tool,inputs,canonical,removed",
     [
-        ("solar_terms_for_year", {"year": 2028}, "jieqi_year", {"jieqi24"}),
+        ("solar_terms_for_year", {"analysis_year": 2028}, "jieqi_year", {"jieqi24"}),
         (
             "lunar_calendar_time",
-            {"date": "2028-04-01", "time": "09:00:00"},
+            {
+                "analysis_year": 2028,
+                "analysis_month": 4,
+                "analysis_day": 1,
+                "analysis_hour": 9,
+                "analysis_minute": 0,
+            },
             "time_ganzhi",
             {"year", "time"},
         ),
@@ -444,7 +528,7 @@ def test_canonical_helper_results_agree_without_duplicate_fields(
 def test_default_solar_term_year_preserves_requested_filter(surface_calls) -> None:
     response, protocol, code, cli = surface_calls(
         SPECS["solar_terms_for_year"],
-        {"year": 2028, "jieqis": ["春分", "未知节气", "冬至"]},
+        {"analysis_year": 2028, "jieqis": ["春分", "未知节气", "冬至"]},
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     http = response.json()

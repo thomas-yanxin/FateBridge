@@ -174,7 +174,7 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
             },
             "context": {
                 "analysis_datetime": "2026-04-06T09:30:00+08:00",
-                "place": "杭州西湖区",
+                "analysis_place": "杭州西湖区",
             },
             "calls": [
                 {"id": "bo", "tool": "bazi_overview", "subject": "client"},
@@ -191,6 +191,13 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
     assert res["status"] == "ok", res
     assert res["succeeded"] == 6
     by_id = {item["id"]: item["result"] for item in res["results"]}
+    shared = res.get("shared") or {}
+
+    def _resolve(val: object) -> object:
+        if isinstance(val, dict) and set(val) == {"$ref"}:
+            return shared[str(val["$ref"]).removeprefix("#/shared/")]
+        return val
+
     assert by_id["bo"]["four_pillars"]["hour"] is None
-    assert by_id["jk"]["jinkou"]["birth_year_derivation"]["birth_year_ganzhi"] == "癸未"
-    assert by_id["lr"]["liuren"]["birth_year_derivation"]["natal_branch"] == "未"
+    assert _resolve(by_id["jk"]["birth_year_derivation"])["birth_year_ganzhi"] == "癸未"
+    assert _resolve(by_id["lr"]["birth_year_derivation"])["natal_branch"] == "未"

@@ -54,7 +54,7 @@ def test_zhirun_service_accepts_civil_endpoints_with_independent_day_facts(
     )
 
     assert "error" not in result, result
-    qimen = result["qimen"]
+    qimen = result
     assert qimen["ju_method"] == "zhirun"
     assert qimen["day_ganzhi"] == day_ganzhi
     assert qimen["fu_tou"] == fu_tou

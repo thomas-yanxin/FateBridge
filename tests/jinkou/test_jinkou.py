@@ -24,7 +24,7 @@ def test_jinkou_oracle_2024_05_20_1430_and_decoupling() -> None:
         use_true_solar_time=False,
     )
     # Build directly without passing liureng board
-    board = build_jinkou_board(seed, None, di_fen="申", gender="男")
+    board = build_jinkou_board(seed, None, di_fen="申", gender="male")
     JinkouCourse.model_validate(board)
 
     assert board["overview"]["month_general"]["branch"] == "酉"
@@ -107,7 +107,7 @@ def test_jinkou_full_contract_with_natal_and_year_fate_and_sunrise_mode() -> Non
         seed,
         None,
         di_fen="申",
-        gender="男",
+        gender="male",
         natal_branch="午",
         natal_branch_source="explicit_birth_year_ganzhi",
         diurnal_mode="sunrise_sunset",
@@ -120,7 +120,7 @@ def test_jinkou_full_contract_with_natal_and_year_fate_and_sunrise_mode() -> Non
         seed,
         None,
         birth_year_ganzhi="庚午",
-        gender="男",
+        gender="male",
         diurnal_mode="sunrise_sunset",
         month_general_mode="true_solar_longitude",
         latitude=39.9042,
@@ -130,7 +130,7 @@ def test_jinkou_full_contract_with_natal_and_year_fate_and_sunrise_mode() -> Non
         None,
         birth_year_ganzhi="庚午",
         age=35,
-        gender="男",
+        gender="male",
         diurnal_mode="sunrise_sunset",
         month_general_mode="true_solar_longitude",
         latitude=39.9042,
@@ -165,8 +165,12 @@ def test_jinkou_birth_date_mode_stays_within_10kb_and_keeps_diurnal_evidence() -
     )
     jinkou_default = deliver_response(jinkou_raw, spec=jinkou_spec)
     assert len(json.dumps(jinkou_default, ensure_ascii=False).encode("utf-8")) <= 10240
-    assert "diurnal_evidence" in jinkou_default["jinkou"]["overview"]
+    assert "diurnal_evidence" not in jinkou_default["overview"]
+    assert "audit" in jinkou_default["run_metadata"]["omitted_views"]
     Jinkou.model_validate(jinkou_default)
+    jinkou_audit = deliver_response(jinkou_raw, spec=jinkou_spec, include=["audit"])
+    assert "diurnal_evidence" in jinkou_audit["overview"]
+    Jinkou.model_validate(jinkou_audit)
 
 
 def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> None:
@@ -214,7 +218,7 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
         di_fen="you",
     )
     res = calculate_jinkou_analysis(**req.service_inputs())
-    jk = res["jinkou"]
+    jk = res
     Jinkou.model_validate(jk)
     assert set(jk["internal_strength"]["powers"]) == {
         "human",

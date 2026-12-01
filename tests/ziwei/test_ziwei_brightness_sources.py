@@ -21,7 +21,7 @@ BIRTH = dict(
     birth_hour=14,
     birth_minute=30,
     birth_timezone="Asia/Shanghai",
-    gender="男",
+    gender="male",
     use_true_solar_time=False,
 )
 TARGET = dict(analysis_year=2026, analysis_month=10, analysis_day=12, analysis_hour=10)
@@ -73,7 +73,8 @@ def test_source_specific_aliases_and_blanks_do_not_fall_back() -> None:
     assert lookup_star_brightness("月德", "子", brightness_source=QS) is None
     assert lookup_star_brightness("禄存", "丑", brightness_source=QS) is None
     assert lookup_star_brightness("擎羊", "卯", brightness_source=QS) == "陷"
-    assert lookup_star_brightness("qingyangMin", "卯") == "陷"
+    assert lookup_star_brightness("擎羊", "卯") == "陷"
+    assert lookup_star_brightness("qingyangMin", "卯") is None
 
 
 def _remove_brightness(value):
@@ -99,13 +100,11 @@ def _remove_brightness(value):
 @pytest.mark.parametrize("profile", ["iztro_2_5_8", "quanshu_v2_excerpt"])
 def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
     person = create_person_info(**BIRTH)
-    omitted = calculate_ziwei_birth(person, rule_profile=profile)["ziwei_birth"]
+    omitted = calculate_ziwei_birth(person, rule_profile=profile)
     inherited = calculate_ziwei_birth(
         person, rule_profile=profile, brightness_source="rule_profile"
-    )["ziwei_birth"]
-    selected = calculate_ziwei_birth(
-        person, rule_profile=profile, brightness_source=QS
-    )["ziwei_birth"]
+    )
+    selected = calculate_ziwei_birth(person, rule_profile=profile, brightness_source=QS)
     assert inherited == omitted
     assert "brightness_table" not in inherited["ruleset"]
     assert _remove_brightness(inherited) == _remove_brightness(selected)
@@ -128,12 +127,10 @@ def test_birth_and_horoscope_change_only_brightness_facts(profile) -> None:
     assert stars["左辅"]["brightness"] == "庙"
     assert stars["月德"]["brightness"] is None
 
-    default_timing = calculate_ziwei_horoscope(person, **TARGET, rule_profile=profile)[
-        "ziwei_horoscope"
-    ]
+    default_timing = calculate_ziwei_horoscope(person, **TARGET, rule_profile=profile)
     selected_timing = calculate_ziwei_horoscope(
         person, **TARGET, rule_profile=profile, brightness_source=QS
-    )["ziwei_horoscope"]
+    )
     assert _remove_brightness(default_timing) == _remove_brightness(selected_timing)
     assert selected_timing["ruleset"]["brightness_table"] == source
     for scope in selected_timing["scopes"].values():

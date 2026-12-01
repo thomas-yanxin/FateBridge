@@ -14,7 +14,7 @@
       "卷三九",
       "卷三十"
     ],
-    "reader": "assistant direct visual reading; punctuation editorial; no independent expert review",
+    "reader": "Selected-span reading from NLC1925; punctuation editorial.",
     "transcription_variants": [
       {
         "selected": "吉凶之未見也",
@@ -36,15 +36,14 @@
       "full_external_omen_valence",
       "inner_outer_motion_synthesis",
       "mental_stillness_and_casting_trigger_adjudication",
-      "absolute_event_time",
-      "real_predictive_validation"
+      "absolute_event_time"
     ],
     "reading_limits": [
       "External category alone does not establish movement",
       "Asked favorable matter is not a favorable omen",
       "Observer posture does not establish omen valence",
       "Source inner symbolic motion is not outer physical movement",
-      "Not moving is not a basis to erase an existing cast or predict no event",
+      "Stationary external observations do not alter an existing cast",
       "Observer mental stillness is a separate premise; exact implementation not adjudicated"
     ]
   },
@@ -54,7 +53,7 @@
     "url": "https://zh.wikisource.org/w/index.php?title=梅花易數/卷二&oldid=1441921",
     "edition_status": "fixed_transcription_not_independently_collated_facsimile",
     "definition": "向者，為事物之應，相向而來。背者，謂事物之應，相背而去也。",
-    "scope": "Conditional wording from the fixed transcription. Material qualification, motion speed, combined inner and external readings, and actual event timing remain unresolved across chapters.",
+    "scope": "Conditional wording from the fixed transcription; cross-chapter material qualification and combined inner/external synthesis are not adjudicated.",
     "clauses": [
       {
         "rule_id": "xiangbei_controlling_approach",

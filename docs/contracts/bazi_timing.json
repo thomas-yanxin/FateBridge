@@ -20,38 +20,24 @@
     "liushi.natal_relations",
     "liushi.shensha",
     "calendar_context",
-    "analysis_calendar.analysis_date_context.current_solar_term.civil_point",
-    "analysis_calendar.analysis_date_context.current_solar_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.next_solar_term.civil_point",
-    "analysis_calendar.analysis_date_context.next_solar_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.civil_point",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.civil_point",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi",
-    "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi"
+    "analysis_calendar"
   ],
   "evidence_views": {
     "analysis_calendar": {
       "fields": [
-        "analysis_calendar.analysis_date_context.current_solar_term.civil_point",
-        "analysis_calendar.analysis_date_context.current_solar_term.comparison_policy",
-        "analysis_calendar.analysis_date_context.next_solar_term.civil_point",
-        "analysis_calendar.analysis_date_context.next_solar_term.comparison_policy",
-        "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.civil_point",
-        "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.comparison_policy",
-        "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.civil_point",
-        "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.comparison_policy",
-        "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi",
-        "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi"
+        "analysis_calendar"
       ],
-      "purpose": "展开分析日历法、节气主点与比较口径细节。"
+      "purpose": "展开分析日历法与节气上下文。"
+    },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     },
     "calendar_basis": {
       "fields": [
         "calendar_context"
       ],
-      "purpose": "复核同次出生历法、节气来源与实际星历模型。"
+      "purpose": "复核同次出生历法与节气上下文。"
     },
     "element_effects": {
       "fields": [
@@ -273,7 +259,13 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。规范值：male / female / unknown；省略默认 unknown。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"

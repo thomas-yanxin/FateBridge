@@ -6,12 +6,13 @@ from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
 )
-from fatebridge.core.ziwei.chart import build_ziwei_chart, build_ziwei_horoscope
+from fatebridge.core.ziwei.chart import build_ziwei_chart
+from fatebridge.core.ziwei.horoscope import build_ziwei_horoscope
 from fatebridge.core.ziwei.tables import ZIWEI_SIHUA_RULES
 from fatebridge.utils.birth_input import create_person_info
 
 SCOPES = ["decadal", "minor_limit", "yearly", "monthly", "daily", "hourly"]
-BIRTH = dict(birth_year=1994, birth_month=8, birth_day=23, birth_hour=14, gender="男")
+BIRTH = dict(birth_year=1994, birth_month=8, birth_day=23, birth_hour=14, gender="male")
 TARGET = dict(year=2026, month=6, day=19, hour=14)
 
 
@@ -19,7 +20,7 @@ def _horoscope_for(birth, target, *, day_divide="current", **kwargs):
     person = create_person_info(**birth)
     natal_seed = build_ziwei_person_seed(person)
     chart = build_ziwei_chart(
-        natal_seed, person.gender or "未知", day_divide=day_divide
+        natal_seed, person.gender or "unknown", day_divide=day_divide
     )
     target_seed = build_ziwei_analysis_seed(
         analysis_year=target["year"],
@@ -30,7 +31,7 @@ def _horoscope_for(birth, target, *, day_divide="current", **kwargs):
     return build_ziwei_horoscope(
         birth_seed=natal_seed,
         chart=chart,
-        gender=person.gender or "未知",
+        gender=person.gender or "unknown",
         target_seed=target_seed,
         **kwargs,
     )
@@ -86,7 +87,7 @@ def test_annual_cycles_follow_the_target_lunar_year_at_late_zi(
 def test_daxian_palace_age_range_contains_nominal_age() -> None:
     person = create_person_info(**BIRTH)
     natal_seed = build_ziwei_person_seed(person)
-    chart = build_ziwei_chart(natal_seed, "男")
+    chart = build_ziwei_chart(natal_seed, "male")
     h = _horoscope_for(BIRTH, TARGET)
     daxian = h["scopes"]["decadal"]
     palace = next(p for p in chart["palaces"] if p["palace_branch"] == daxian["branch"])

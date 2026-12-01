@@ -105,6 +105,6 @@ def test_true_solar_shifts_birth_instant_and_positions() -> None:
     off = calculate_core_chart_analysis(**_BIRTH, use_true_solar_time=False)
     # Corrected clock is later than the raw 09:55 (east of the standard meridian).
     assert on["person_info"]["birth_datetime"] > off["person_info"]["birth_datetime"]
-    sun_on = next(p for p in on["planets"] if p["id"] == "Sun")["longitude"]
-    sun_off = next(p for p in off["planets"] if p["id"] == "Sun")["longitude"]
+    sun_on = next(p for p in on["planets"] if p["id"] == "sun")["longitude"]
+    sun_off = next(p for p in off["planets"] if p["id"] == "sun")["longitude"]
     assert sun_on != sun_off

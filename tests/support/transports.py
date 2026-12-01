@@ -383,7 +383,7 @@ def three_surfaces(spec, payload, fields, as_of, tmp_path, monkeypatch, capsys):
             encoding="utf-8",
         )
         body = dict(body)
-        body.pop("run_metadata")
+        body.pop("run_metadata", None)
         bodies.append(body)
     assert bodies[0] == bodies[1] == bodies[2]
     return bodies[0]

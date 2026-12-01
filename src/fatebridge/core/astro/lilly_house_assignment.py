@@ -6,6 +6,10 @@ from typing import Any, Sequence
 
 from fatebridge.core.astro.geometry import Angle, angle_fraction, longitude_float
 from fatebridge.core.astro.lilly_houses import house_condition
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    normalize_zodiac_type,
+)
 
 HOUSE_ATTRIBUTES = tuple(
     f"{name}_house"
@@ -55,6 +59,16 @@ def assign_cusp_virtue(
     """
     if occupied_house is not None and occupied_house not in range(1, 13):
         raise ValueError("Occupied house must be1..12 or unknown")
+    canonical_hs = (
+        canonical_house_system_name(house_system)
+        if isinstance(house_system, str) and house_system
+        else house_system
+    )
+    canonical_zt = (
+        normalize_zodiac_type(zodiac_type)
+        if isinstance(zodiac_type, str) and zodiac_type
+        else zodiac_type
+    )
     result: dict[str, Any] = {
         "rule_id": "lilly_1647_p33_nearest_cusp_virtue_v1",
         "source_pages": [33, 154, 180, 552],
@@ -66,15 +80,14 @@ def assign_cusp_virtue(
         "five_degree_limit": 5,
         "boundary_policy": "Closed five-degree operational convention; equal nearest cusps unresolved; no same-sign restriction added",
         "assignment_policy": "p33_nearest_adjacent_cusp_within_five_degrees",
-        "house_system": house_system,
-        "zodiac_type": zodiac_type,
+        "house_system": canonical_hs,
+        "zodiac_type": canonical_zt,
         "source_method_scope": (
             "tropical_regiomontanus_declared_p33_policy"
-            if house_system == "R" and zodiac_type in {"Tropic", "Tropical"}
+            if canonical_hs == "regiomontanus" and canonical_zt == "tropical"
             else "other_or_unknown_chart_method_modern_extension"
         ),
         "source_exception": "p180 assigns Fortune beyond five degrees to house2; this exception is not generalized or threshold-fitted",
-        "full_original_text_acceptance": False,
     }
     if (
         longitude is None

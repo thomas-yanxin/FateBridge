@@ -28,6 +28,7 @@ from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
 from fatebridge.core.astro.time_scales import ephemeris_time
+from fatebridge.core.astro.western_points import point_absolute_position
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_natal_subject,
@@ -37,7 +38,6 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
     extract_reference_longitudes,
     extract_reference_points,
-    point_absolute_position,
     sect_label,
 )
 from fatebridge.core.predictive.progressions import (
@@ -46,42 +46,33 @@ from fatebridge.core.predictive.progressions import (
 )
 from fatebridge.utils.civil_time import UTCCalendar
 from fatebridge.utils.errors import calculation_guard
-from fatebridge.utils.house_systems import house_system_fields, normalize_house_system
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    house_system_fields,
+    normalize_zodiac_type,
+)
 
 # Natal targets FateBridge directs in 波斯向运: the ten visible bodies plus the 12
 # house cusps (added by the core builder). This is the clean subset 星阙 shares —
 # it deliberately omits 星阙's enriched objects (asteroids / midpoints / Arabic lots
 # / 四余 / lunar nodes), which live in other FateBridge layers, not the natal chart.
 PERSIAN_TARGET_BODIES = [
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Uranus",
-    "Neptune",
-    "Pluto",
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    "pluto",
 ]
 # Bodies carried by the declination progression (赤纬推运) — the ten visible planets;
 # nodes/angles sit on the ecliptic and aren't used for declination parallels.
-DECLINATION_BODIES = [name for name in PLANET_SWISSEPH_IDS if name != "North Node"]
+DECLINATION_BODIES = [name for name in PLANET_SWISSEPH_IDS if name != "north_node"]
 # Ordered Koch house cusps (1st-12th) — 年龄推进点 sweeps these; index 0 = Ascendant.
-HOUSE_CUSP_POINTS = [
-    "First_House",
-    "Second_House",
-    "Third_House",
-    "Fourth_House",
-    "Fifth_House",
-    "Sixth_House",
-    "Seventh_House",
-    "Eighth_House",
-    "Ninth_House",
-    "Tenth_House",
-    "Eleventh_House",
-    "Twelfth_House",
-]
+HOUSE_CUSP_POINTS = [f"house_{index}" for index in range(1, 13)]
 
 
 def _prepare_chart(
@@ -91,7 +82,7 @@ def _prepare_chart(
     **birth_kwargs: Any,
 ) -> tuple[AstroBirthInfo, NativeSubject, dict[str, dict[str, Any]], str]:
     """Build birth info, natal subject, natal reference, and sect from kwargs."""
-    house_system = normalize_house_system(house_system)
+    house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_kwargs["birth_year"],
         birth_month=birth_kwargs["birth_month"],
@@ -125,7 +116,7 @@ def _analysis_context(
         "birth_datetime": birth_info.local_datetime.isoformat(),
         "timezone": birth_info.timezone,
         **house_system_fields(house_system),
-        "zodiac_type": zodiac_type,
+        "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
         "sect": sect,
         "sect_label": sect_label(sect),
         "engine": "fatebridge-offline",
@@ -135,7 +126,6 @@ def _analysis_context(
 def _envelope(
     *,
     analysis_type: str,
-    tool_name: str,
     context: dict[str, object],
     natal_reference: dict[str, dict[str, Any]],
     payload: dict[str, object],
@@ -146,7 +136,7 @@ def _envelope(
         "engine": "fatebridge-offline",
         "analysis_context": context,
         "natal_reference": natal_reference,
-        tool_name: payload,
+        **payload,
         "summary": summary,
     }
 
@@ -155,9 +145,9 @@ def _envelope(
 def calculate_harmonic_chart(
     *,
     harmonic: int = 9,
-    orb: float = 2.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    orb_limit: float = 2.0,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """生成调波盘（本命黄经 × 调波数）与同频合相。"""
@@ -165,11 +155,11 @@ def calculate_harmonic_chart(
     birth_info, _subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
-    payload = build_harmonic_payload(natal_reference, harmonic=harmonic, orb=orb)
-    conjunction_count = len(payload["resonant_conjunctions"])
-    summary = (
-        f"{harmonic} 调波盘：检出 {conjunction_count} 组同频合相（容许度 {orb}°）。"
+    payload = build_harmonic_payload(
+        natal_reference, harmonic=harmonic, orb_limit=orb_limit
     )
+    conjunction_count = len(payload["resonant_conjunctions"])
+    summary = f"{harmonic} 调波盘：检出 {conjunction_count} 组同频合相（容许度 {orb_limit}°）。"
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -179,7 +169,6 @@ def calculate_harmonic_chart(
     )
     return _envelope(
         analysis_type="西占调波盘",
-        tool_name="harmonic_chart",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -193,8 +182,8 @@ def calculate_planetary_ages(
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """生成托勒密七年龄段；给定参照日期则标注当前所处年龄段。"""
@@ -242,7 +231,6 @@ def calculate_planetary_ages(
         context["analysis_datetime"] = analysis_datetime.isoformat()
     return _envelope(
         analysis_type="西占行星年龄",
-        tool_name="planetary_ages",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -253,10 +241,10 @@ def calculate_planetary_ages(
 @calculation_guard("三分主星推运")
 def calculate_triplicity_rulers(
     *,
-    lifespan: float = 75.0,
+    max_age_years: float = 75.0,
     division: str = "thirds",
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """生成区间光体三分主星划分的人生阶段。"""
@@ -265,7 +253,7 @@ def calculate_triplicity_rulers(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
     payload = build_triplicity_rulers_payload(
-        natal_reference, sect=sect, lifespan=lifespan, division=division
+        natal_reference, sect=sect, max_age_years=max_age_years, division=division
     )
     rulers = "、".join(stage["ruler_label"] or "未定" for stage in payload["stages"])
     summary = (
@@ -281,7 +269,6 @@ def calculate_triplicity_rulers(
     )
     return _envelope(
         analysis_type="西占三分主星推运",
-        tool_name="triplicity_ruler_periods",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -293,8 +280,8 @@ def calculate_triplicity_rulers(
 def calculate_lunation_phase(
     *,
     max_age_years: float = 90.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -325,7 +312,6 @@ def calculate_lunation_phase(
     )
     return _envelope(
         analysis_type="西占月相推运",
-        tool_name="lunar_phase_progressions",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -336,10 +322,10 @@ def calculate_lunation_phase(
 @calculation_guard("界推运")
 def calculate_distributions(
     *,
-    time_key: str = "Ptolemy",
+    time_key: str = "ptolemy",
     max_age_years: float = 90.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -376,7 +362,6 @@ def calculate_distributions(
     )
     return _envelope(
         analysis_type="西占界推运",
-        tool_name="bounds_directions",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -387,11 +372,11 @@ def calculate_distributions(
 @calculation_guard("Balbillus 129年系统")
 def calculate_balbillus(
     *,
-    start_planet: str = "Sun",
+    start_planet: str = "sun",
     mode: str = "nearest",
     max_age_years: float = 120.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -410,20 +395,6 @@ def calculate_balbillus(
         window_start=window_start,
         window_end=window_end,
     )
-    payload = {
-        **payload,
-        "periods": [
-            {
-                **{k: v for k, v in period.items() if k != "sub_periods"},
-                **(
-                    {"subperiods": period["sub_periods"]}
-                    if "sub_periods" in period
-                    else {}
-                ),
-            }
-            for period in payload.get("periods", [])
-        ],
-    }
     summary = (
         f"Balbillus 129 年系统（{payload['mode_label']}）：自"
         f"{payload['start_planet_label']}起，{max_age_years} 岁内"
@@ -438,7 +409,6 @@ def calculate_balbillus(
     )
     return _envelope(
         analysis_type="西占Balbillus 129年系统",
-        tool_name="balbillus",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -451,8 +421,8 @@ def calculate_keypoints(
     *,
     release_mode: str = "soul",
     max_age_years: int = 120,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -489,7 +459,6 @@ def calculate_keypoints(
     )
     return _envelope(
         analysis_type="西占数字相位推运",
-        tool_name="numeric_aspect_periods",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -500,10 +469,10 @@ def calculate_keypoints(
 @calculation_guard("129年系统")
 def calculate_yearsystem129(
     *,
-    start_planet: str = "Sun",
+    start_planet: str = "sun",
     max_age_years: float = 129.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -535,7 +504,6 @@ def calculate_yearsystem129(
     )
     return _envelope(
         analysis_type="西占129年系统",
-        tool_name="planetary_periods_129_years",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -546,14 +514,14 @@ def calculate_yearsystem129(
 @calculation_guard("行星弧方向")
 def calculate_planetary_arc(
     *,
-    arc_source: str = "Moon",
-    orb: float = 1.0,
+    arc_source: str = "moon",
+    orb_limit: float = 1.0,
     max_hits: int | None = None,
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -582,7 +550,7 @@ def calculate_planetary_arc(
         natal_longitudes,
         extract_reference_longitudes(progression["subject"]),
         arc_source=arc_source,
-        orb=orb,
+        orb_limit=orb_limit,
         max_hits=effective_hits_cap,
     )
     payload["progressed_datetime"] = progression["progressed_datetime"]
@@ -597,8 +565,8 @@ def calculate_planetary_arc(
             window_end=window_end,
             max_hits=max_hits,
         )
-        payload["arc_events"] = arc_events
-        payload["arc_events_total_count"] = arc_events_total
+        payload["aspect_events"] = arc_events
+        payload["aspect_events_total_count"] = arc_events_total
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
@@ -619,7 +587,6 @@ def calculate_planetary_arc(
     context["age_years"] = round(age_years, 4)
     return _envelope(
         analysis_type="西占行星弧方向",
-        tool_name="planetary_arc",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -631,9 +598,9 @@ def calculate_planetary_arc(
 def calculate_persian_directed(
     *,
     max_age_years: float = 90.0,
-    limit: int | None = 120,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    max_hits: int | None = 120,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -653,13 +620,13 @@ def calculate_persian_directed(
         house_cusps,
         birth_datetime=birth_info.local_datetime,
         max_age_years=max_age_years,
-        limit=limit,
+        max_hits=max_hits,
         window_start=window_start,
         window_end=window_end,
     )
     summary = (
         f"波斯向运：7 政向运星每年 +1° 推动，"
-        f"在 0–{round(max_age_years)} 岁内共 {payload['hit_count']} 个应期。"
+        f"在 0–{round(max_age_years)} 岁内共 {payload['aspect_count']} 个应期。"
     )
     context = _analysis_context(
         label=label,
@@ -671,7 +638,6 @@ def calculate_persian_directed(
     context["max_age_years"] = max_age_years
     return _envelope(
         analysis_type="西占波斯向运",
-        tool_name="persian_directions",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -683,14 +649,14 @@ def calculate_persian_directed(
 def calculate_age_point(
     *,
     max_age_years: float = 72.0,
-    zodiac_type: str = "Tropic",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """生成年龄推进点盘（Huber Age Point，固定使用 Koch 宫，6 年/宫，72 年回归上升）。"""
     label = "年龄推进点"
-    house_system = "K"
+    house_system = "koch"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
@@ -721,7 +687,6 @@ def calculate_age_point(
     context["max_age_years"] = max_age_years
     return _envelope(
         analysis_type="西占年龄推进点",
-        tool_name="age_point",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -735,17 +700,17 @@ def calculate_vedicprog(
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
-    orb: float = 1.5,
+    orb_limit: float = 1.5,
     max_hits: int | None = None,
-    house_system: str = "P",
+    house_system: str = "placidus",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
-    """原生Lahiri恒星黄道次限，推运点与同一黄道本命点比较（固定使用 Sidereal）。"""
+    """原生Lahiri恒星黄道次限，推运点与同一黄道本命点比较（固定使用 sidereal）。"""
     label = "恒星推运"
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
-        house_system=house_system, zodiac_type="Sidereal", **birth_kwargs
+        house_system=house_system, zodiac_type="sidereal", **birth_kwargs
     )
     analysis_datetime = build_analysis_datetime(
         birth_info,
@@ -759,14 +724,14 @@ def calculate_vedicprog(
         natal_subject,
         analysis_datetime=analysis_datetime,
         house_system=house_system,
-        zodiac_type="Sidereal",
+        zodiac_type="sidereal",
     )
     natal_longitudes = extract_reference_longitudes(natal_subject)
     effective_hits_cap = 40 if max_hits is None else max_hits
     payload = build_vedic_progression_payload(
         extract_reference_longitudes(progression["subject"]),
         natal_longitudes,
-        orb=orb,
+        orb_limit=orb_limit,
         max_hits=effective_hits_cap,
     )
     payload["progressed_datetime"] = progression["progressed_datetime"]
@@ -779,29 +744,28 @@ def calculate_vedicprog(
             window_end=window_end,
             max_hits=max_hits,
         )
-        payload["progression_events"] = prog_events
-        payload["progression_events_total_count"] = prog_events_total
+        payload["aspect_events"] = prog_events
+        payload["aspect_events_total_count"] = prog_events_total
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
     summary = (
         f"恒星推运：恒星黄道二次推运（约 {round(age_years, 1)} 岁），"
-        f"检出 {len(payload['hits'])} 个推运相位（容许度 {orb}°）。"
+        f"检出 {len(payload['aspects'])} 个推运相位（容许度 {orb_limit}°）。"
     )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
         sect=sect,
         house_system=house_system,
-        zodiac_type="Sidereal",
+        zodiac_type="sidereal",
     )
-    context["ayanamsha"] = "Lahiri (Swiss Ephemeris native)"
+    context["ayanamsa"] = "Lahiri (Swiss Ephemeris native)"
     context["analysis_datetime"] = analysis_datetime.isoformat()
     context["age_years"] = round(age_years, 4)
     return _envelope(
         analysis_type="西占恒星推运",
-        tool_name="sidereal_progressions",
         context=context,
         natal_reference=natal_reference,
         payload=payload,
@@ -826,9 +790,9 @@ def calculate_jaynesprog(
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
-    orb: float = 1.0,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    orb_limit: float = 1.0,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
@@ -851,7 +815,7 @@ def calculate_jaynesprog(
     natal_declinations = {
         body: float(point.declination)
         for body in DECLINATION_BODIES
-        if (point := natal_subject.points.get(body.lower())) is not None
+        if (point := natal_subject.points.get(body)) is not None
         and point.declination is not None
     }
     if len(natal_declinations) < len(DECLINATION_BODIES):
@@ -859,7 +823,7 @@ def calculate_jaynesprog(
     payload = build_jaynes_declination_payload(
         _body_declinations(progressed_utc),
         natal_declinations,
-        orb=orb,
+        orb_limit=orb_limit,
         max_hits=35,
     )
     payload["progressed_datetime"] = progressed_utc.isoformat()
@@ -872,15 +836,15 @@ def calculate_jaynesprog(
             window_start=window_start,
             window_end=window_end,
         )
-        payload["parallel_events"] = par_events
-        payload["parallel_events_total_count"] = par_events_total
+        payload["aspect_events"] = par_events
+        payload["aspect_events_total_count"] = par_events_total
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
     summary = (
         f"赤纬推运：二次推运（约 {round(age_years, 1)} 岁）后，"
-        f"检出 {len(payload['parallels'])} 组赤纬平行/反平行（容许度 {orb}°）。"
+        f"检出 {len(payload['parallels'])} 组赤纬平行/反平行（容许度 {orb_limit}°）。"
     )
     context = _analysis_context(
         label=label,
@@ -893,7 +857,6 @@ def calculate_jaynesprog(
     context["age_years"] = round(age_years, 4)
     return _envelope(
         analysis_type="西占赤纬推运",
-        tool_name="declination_progressions",
         context=context,
         natal_reference=natal_reference,
         payload=payload,

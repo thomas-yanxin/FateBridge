@@ -8,37 +8,37 @@ from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.lilly_house_assignment import HOUSE_ATTRIBUTES
 
 CANDIDATE = dict(
-    candidate_year=2025,
-    candidate_month=3,
-    candidate_day=15,
-    candidate_hour=10,
-    candidate_minute=0,
-    timezone_name="Asia/Shanghai",
-    longitude=116.4,
-    latitude=39.9,
+    analysis_year=2025,
+    analysis_month=3,
+    analysis_day=15,
+    analysis_hour=10,
+    analysis_minute=0,
+    analysis_timezone="Asia/Shanghai",
+    analysis_longitude=116.4,
+    analysis_latitude=39.9,
 )
 
 
 QUESTION = dict(
-    question_year=2024,
-    question_month=6,
-    question_day=1,
-    question_hour=14,
-    question_minute=30,
-    timezone_name="Asia/Shanghai",
-    longitude=116.4,
-    latitude=39.9,
+    analysis_year=2024,
+    analysis_month=6,
+    analysis_day=1,
+    analysis_hour=14,
+    analysis_minute=30,
+    analysis_timezone="Asia/Shanghai",
+    analysis_longitude=116.4,
+    analysis_latitude=39.9,
 )
 
 
 def state(planet: str, longitude: float, speed: float | None) -> dict[str, JsonValue]:
     return {
-        "planet": planet,
-        "planet_label": planet,
+        "id": planet,
+        "label_zh": planet,
         "longitude": longitude,
-        "speed": speed,
-        "sign": "Aries",
-        "sign_label": "白羊",
+        "longitude_speed": speed,
+        "sign": "aries",
+        "sign_zh": "白羊",
         "dignities": [],
     }
 
@@ -60,7 +60,7 @@ def synthetic_subject(**changes: tuple[float, float | None]) -> SimpleNamespace:
     rows.update(changes)
     points = {
         p: SimpleNamespace(
-            abs_pos=float(lon), speed=speed, sign="Aries", house="First_House"
+            abs_pos=float(lon), speed=speed, sign="aries", house="First_House"
         )
         for p, (lon, speed) in rows.items()
     }
@@ -69,7 +69,7 @@ def synthetic_subject(**changes: tuple[float, float | None]) -> SimpleNamespace:
     return SimpleNamespace(
         **points,
         julian_day_tt=2451545.0,
-        zodiac_type="Tropical",
+        zodiac_type="tropical",
         is_diurnal=True,
         calculation_basis={"julian_day_tt": 2451545.0},
     )

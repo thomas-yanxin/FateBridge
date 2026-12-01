@@ -17,13 +17,14 @@ from pydantic import (
 from pydantic_core import InitErrorDetails, PydanticCustomError
 
 from fatebridge.core.civil_calendar import gregorian_date
-from fatebridge.core.time_window import TimeWindowMixin as TimeWindowMixin
 from fatebridge.core.western_clock_origin import event_wall_datetime
+from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.house_systems import (
     GAUQUELIN_UNSUPPORTED_MESSAGE,
     INVALID_HOUSE_CODE_MESSAGE,
     INVALID_HOUSE_SYSTEM_MESSAGE,
     TWELVE_HOUSE_SYSTEM_NOTE,
+    HouseSystem,
     InvalidHouseCodeError,
     InvalidHouseSystemError,
     UnsupportedGauquelinError,
@@ -99,8 +100,6 @@ class FateBridgeBaseRequest(BaseModel):
             "person1_birth_",
             "person2_birth_",
             "analysis_",
-            "candidate_",
-            "question_",
             "inner_birth_",
             "outer_birth_",
         ):
@@ -109,7 +108,7 @@ class FateBridgeBaseRequest(BaseModel):
             day: int | None = getattr(self, prefix + "day", None)
             if year is not None and month is not None and day is not None:
                 if (
-                    prefix in {"candidate_", "question_"}
+                    prefix == "analysis_"
                     and getattr(self, prefix + "hour_origin", None) == "noon"
                 ):
                     try:
@@ -193,7 +192,7 @@ class AstroHouseValidatorMixin:
 
 
 class OfflineHouseValidatorMixin:
-    """Mixin for offline chart models restricted to house codes 0..8 and Tropic/Sidereal."""
+    """Mixin for offline chart models restricted to canonical offline house systems and tropical/sidereal."""
 
     @field_validator("house_system", mode="before", check_fields=False)
     @classmethod
@@ -296,15 +295,13 @@ class RequiredAnalysisClockFields(BaseModel):
 class WesternChartSystemFields(BaseModel):
     """Shared Western chart house-system and zodiac fields."""
 
-    house_system: int | str = Field(
-        default="P",
-        description="House system, any convention: SE letter ('P'=Placidus, "
-        "'R'=Regiomontanus, 'W'=whole sign, 'D'=equal_mc), key ('placidus', "
-        "'equal_mc'), or integer code 0..8 (3=Placidus, 8=equal_mc)."
+    house_system: HouseSystem = Field(
+        default="placidus",
+        description="Canonical snake_case house system name (e.g. 'placidus', 'regiomontanus', 'whole_sign', 'koch', 'equal_mc', 'equal')."
         + TWELVE_HOUSE_SYSTEM_NOTE,
     )
-    zodiac_type: Literal["Tropic", "Sidereal"] = Field(
-        default="Tropic", description="Zodiac type: Tropic or Sidereal"
+    zodiac_type: ZodiacType = Field(
+        default="tropical", description="Zodiac type: tropical or sidereal"
     )
 
     @field_validator("zodiac_type", mode="before")
@@ -313,59 +310,59 @@ class WesternChartSystemFields(BaseModel):
         return normalize_zodiac_type(value)
 
 
-class ReturnLocationMixin(BaseModel):
-    """Shared atomic relocation/return location fields with place resolution."""
+class AnalysisLocationMixin(BaseModel):
+    """Shared atomic analysis/relocation location fields with place resolution."""
 
-    return_place: str | None = Field(
+    analysis_place: str | None = Field(
         default=None,
-        description="返照/重定位地点名称（支持离线地名库自动补全 return_longitude / return_latitude / return_timezone）",
+        description="分析/返照/重定位地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
     )
-    return_longitude: float | None = Field(
+    analysis_longitude: float | None = Field(
         default=None,
         ge=-180,
         le=180,
-        description="Return/relocation chart longitude",
+        description="Analysis/relocation chart longitude",
     )
-    return_latitude: float | None = Field(
+    analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
         le=90,
-        description="Return/relocation chart latitude",
+        description="Analysis/relocation chart latitude",
     )
-    return_timezone: str | None = Field(
+    analysis_timezone: str | None = Field(
         default=None,
-        description="Return/relocation chart timezone (IANA name or UTC offset)",
+        description="Analysis/relocation chart timezone (IANA name or UTC offset)",
     )
 
     @model_validator(mode="after")
-    def _resolve_and_validate_return_location(self) -> "ReturnLocationMixin":
+    def _resolve_and_validate_analysis_location(self) -> "AnalysisLocationMixin":
         apply_place_location(
             self,
-            place_field="return_place",
-            lon_field="return_longitude",
-            lat_field="return_latitude",
-            tz_field="return_timezone",
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
         )
         has_any = (
-            bool((self.return_place or "").strip())
-            or self.return_longitude is not None
-            or self.return_latitude is not None
-            or self.return_timezone is not None
+            bool((self.analysis_place or "").strip())
+            or self.analysis_longitude is not None
+            or self.analysis_latitude is not None
+            or self.analysis_timezone is not None
         )
         if has_any:
             missing = [
                 name
                 for name, value in (
-                    ("return_longitude", self.return_longitude),
-                    ("return_latitude", self.return_latitude),
-                    ("return_timezone", self.return_timezone),
+                    ("analysis_longitude", self.analysis_longitude),
+                    ("analysis_latitude", self.analysis_latitude),
+                    ("analysis_timezone", self.analysis_timezone),
                 )
                 if value is None
             ]
             if missing:
                 raise PydanticCustomError(
-                    "incomplete_return_location",
-                    "返照/重定位地点必须同时具备 return_longitude、return_latitude 与 return_timezone（或提供支持的 return_place 自动补全），不能与出生地坐标/时区混用",
+                    "incomplete_analysis_location",
+                    "分析/重定位地点必须同时具备 analysis_longitude、analysis_latitude 与 analysis_timezone（或提供支持的 analysis_place 自动补全），不能与出生地坐标/时区混用",
                     {"path": missing[0], "missing_fields": missing},
                 )
         return self
@@ -373,7 +370,7 @@ class ReturnLocationMixin(BaseModel):
     def service_inputs(self) -> dict[str, object]:
         parent_fn = getattr(super(), "service_inputs", None)
         data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
-        data.pop("return_place", None)
+        data.pop("analysis_place", None)
         return data
 
 

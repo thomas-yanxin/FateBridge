@@ -59,10 +59,10 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     eq = calculate_core_chart_analysis(
         **NATAL_1990,
         chart_variant="chart",
-        house_system="E",
+        house_system="equal",
         node_mode="true",
         include_minor_aspects=True,
-        extra_bodies=["Chiron", "Ceres", "Lilith", "Pallas"],
+        extra_bodies=["chiron", "ceres", "lilith", "pallas"],
     )
     assert "error" not in eq
     assert eq["chart_profile"]["house_system"] == "equal"
@@ -70,7 +70,7 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     profile_bytes = len(json.dumps(eq["chart_profile"], ensure_ascii=False).encode())
     assert profile_bytes < 1536, f"chart_profile too large: {profile_bytes} B"
 
-    sun = next(p for p in eq["planets"] if p["id"] == "Sun")
+    sun = next(p for p in eq["planets"] if p["id"] == "sun")
     for field in (
         "longitude_speed",
         "retrograde",
@@ -80,19 +80,19 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     ):
         assert field in sun
     planet_ids = {p["id"] for p in eq["planets"]}
-    assert "Lilith" in planet_ids
+    assert "lilith" in planet_ids
 
     # Check raw pyswisseph True Node parity
     jd_tt = eq["chart_profile"]["julian_day_tt"]
     raw_tn, _ = swe.calc(jd_tt, swe.TRUE_NODE, swe.FLG_SWIEPH | swe.FLG_SPEED)
-    node = next(p for p in eq["planets"] if p["id"] == "North Node")
+    node = next(p for p in eq["planets"] if p["id"] == "north_node")
     assert node["longitude"] == pytest.approx(raw_tn[0] % 360.0, abs=1e-6)
 
     # Geographic pole: Ascendant undefined (None), MC still defined
     pole = calculate_core_chart_analysis(
         **{**NATAL_1990, "birth_latitude": 90.0},
         chart_variant="chart",
-        house_system="W",
+        house_system="whole_sign",
     )
     assert pole["angles"]["ascendant"]["longitude"] is None
     assert pole["angles"]["midheaven"]["longitude"] is not None
@@ -102,7 +102,7 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
     arctic = calculate_core_chart_analysis(
         **{**NATAL_1990, "birth_latitude": 70.0},
         chart_variant="chart",
-        house_system="P",
+        house_system="placidus",
         high_latitude_fallback="porphyry",
     )
     assert "error" not in arctic
@@ -119,11 +119,10 @@ def test_primary_directions_all_authentic_methods_direct_converse_and_circumpola
             pd_method=method,
             pd_type=0,
             pd_direction_mode="zodiacal",
-            pd_time_key="Naibod",
+            pd_time_key="naibod",
         )
         assert "error" not in direct_res, method
-        pd = direct_res["primary_directions"]
-        assert pd["method"] == method
+        assert direct_res["method"] == method
         assert "calculation_basis" not in direct_res["natal_reference"]
         converse_res = calculate_timing_tool(
             tool_name="primary_directions",
@@ -131,15 +130,15 @@ def test_primary_directions_all_authentic_methods_direct_converse_and_circumpola
             pd_method=method,
             pd_type=1,
             pd_direction_mode="zodiacal",
-            pd_time_key="Naibod",
+            pd_time_key="naibod",
         )
         assert "error" not in converse_res, method
         sigs = {
             ev.get("significator")
-            for ev in pd.get("timeline", pd.get("directions", []))
+            for ev in direct_res.get("timeline", direct_res.get("directions", []))
         }
         assert any(
-            p in sigs for p in ("Sun", "Moon", "Fortune", "Ascendant", "Medium_Coeli")
+            p in sigs for p in ("sun", "moon", "fortune", "ascendant", "midheaven")
         )
 
     # Circumpolar latitude must degrade gracefully without crashing
@@ -161,10 +160,10 @@ def test_zodiacal_releasing_l4_eros_and_chiron_return_bounds() -> None:
         analysis_day=17,
     )
     assert "error" not in zr
-    eros = zr["zodiacal_releasing"]["eros"]
+    eros = zr["eros"]
     assert eros["current_level_4"] is not None
     assert len(eros["level_4_timeline"]) > 0
-    assert zr["zodiacal_releasing"]["calculation_basis"]["published_levels"] == [
+    assert zr["calculation_basis"]["published_levels"] == [
         1,
         2,
         3,
@@ -178,9 +177,7 @@ def test_zodiacal_releasing_l4_eros_and_chiron_return_bounds() -> None:
         analysis_day=1,
     )
     assert "error" not in ret
-    chiron = next(
-        r for r in ret["planetary_returns"]["returns"] if r["body"] == "Chiron"
-    )
+    chiron = next(r for r in ret["returns"] if r["id"] == "chiron")
     if chiron.get("status") != "unavailable":
         assert chiron["most_recent_return"] is None
         assert chiron["next_return"] is not None
@@ -188,44 +185,43 @@ def test_zodiacal_releasing_l4_eros_and_chiron_return_bounds() -> None:
 
 def test_horary_election_hamburg_and_relationship_features_and_no_prose_bloat() -> None:
     horary = calculate_horary(
-        question_year=2025,
-        question_month=3,
-        question_day=15,
-        question_hour=10,
-        question_minute=15,
-        timezone_name="Asia/Shanghai",
-        longitude=116.4,
-        latitude=39.9,
+        analysis_year=2025,
+        analysis_month=3,
+        analysis_day=15,
+        analysis_hour=10,
+        analysis_minute=15,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=116.4,
+        analysis_latitude=39.9,
         category="marriage",
         turned_from_house=5,
     )
     assert "error" not in horary
-    h = horary["horary_chart"]
-    assert h["quesited_house"] == 11
-    assert h["perfection"]["status"] != "source_conditions_incomplete"
+    assert horary["quesited_house"] == 11
+    assert horary["perfection"]["status"] != "source_conditions_incomplete"
     assert not (_walk_keys(horary) & PROSE_KEYS)
 
     elec = calculate_election(
-        candidate_year=2025,
-        candidate_month=3,
-        candidate_day=15,
-        candidate_hour=10,
-        candidate_minute=15,
-        timezone_name="Asia/Shanghai",
-        longitude=116.4,
-        latitude=39.9,
+        analysis_year=2025,
+        analysis_month=3,
+        analysis_day=15,
+        analysis_hour=10,
+        analysis_minute=15,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=116.4,
+        analysis_latitude=39.9,
         topic_id="marriage",
         search_window_hours=12,
     )
     assert "error" not in elec
-    assert elec["election"]["planetary_hour"] is not None
-    assert elec["election"].get("candidate_windows")
+    assert elec["planetary_hour"] is not None
+    assert elec.get("candidate_windows")
     assert not (_walk_keys(elec) & PROSE_KEYS)
 
     hamburg = calculate_germany_chart_analysis(
         **NATAL_1990,
         dial_degrees="22.5",
-        sensitive_point_query="Sun+Moon-Ascendant",
+        sensitive_point_query="sun+moon-ascendant",
     )
     assert "error" not in hamburg
     assert "22.5" in hamburg["midpoint_analysis"]["dials"]
@@ -271,14 +267,14 @@ def test_warm_latencies_meet_realtime_budgets() -> None:
         (
             "horary_chart",
             lambda: calculate_horary(
-                question_year=2025,
-                question_month=3,
-                question_day=15,
-                question_hour=10,
-                question_minute=15,
-                timezone_name="Asia/Shanghai",
-                longitude=116.4,
-                latitude=39.9,
+                analysis_year=2025,
+                analysis_month=3,
+                analysis_day=15,
+                analysis_hour=10,
+                analysis_minute=15,
+                analysis_timezone="Asia/Shanghai",
+                analysis_longitude=116.4,
+                analysis_latitude=39.9,
                 category="marriage",
             ),
             600.0,
@@ -286,14 +282,14 @@ def test_warm_latencies_meet_realtime_budgets() -> None:
         (
             "evaluate_election_time",
             lambda: calculate_election(
-                candidate_year=2025,
-                candidate_month=3,
-                candidate_day=15,
-                candidate_hour=10,
-                candidate_minute=15,
-                timezone_name="Asia/Shanghai",
-                longitude=116.4,
-                latitude=39.9,
+                analysis_year=2025,
+                analysis_month=3,
+                analysis_day=15,
+                analysis_hour=10,
+                analysis_minute=15,
+                analysis_timezone="Asia/Shanghai",
+                analysis_longitude=116.4,
+                analysis_latitude=39.9,
                 topic_id="marriage",
             ),
             200.0,

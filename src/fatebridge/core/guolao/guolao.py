@@ -17,13 +17,14 @@ from fatebridge.core.astro.parts import _build_houses, _build_planet_record
 from fatebridge.core.guolao import moira
 from fatebridge.core.guolao.classical import (
     BODY_EN_BY_ZH,
+    BODY_ZH_BY_EN,
     BRANCHES,
-    CN,
     ELEMENT_EN_BY_ZH,
     GOD_ZH_BY_EN,
     PALACE_BRANCHES,
     PALACE_LORDS,
     RELATION_EN_BY_ZH,
+    SEVEN_LUMINARY_IDS,
     body_relation_role,
     compute_all_33_gods,
     counting_anchor,
@@ -39,6 +40,12 @@ from fatebridge.core.guolao.ephemeris import (
     fast_lichun_year,
     mansion_at,
     positions,
+)
+from fatebridge.utils.astro_vocab import (
+    canonical_body_id,
+    canonical_element_id,
+    canonical_modality_id,
+    canonical_sign_id,
 )
 from fatebridge.utils.civil_time import utc_calendar
 from fatebridge.utils.data import year_ganzhi
@@ -76,6 +83,12 @@ def _utc_label(birth: AstroBirthInfo) -> str:
     return utc_calendar(birth.recorded_datetime or birth.local_datetime).isoformat()
 
 
+def _canonical_guolao_body_id(name: str) -> str:
+    if name in BODY_EN_BY_ZH:
+        return BODY_EN_BY_ZH[name]
+    return canonical_body_id(name)
+
+
 def body_placement(
     name: str,
     state: dict[str, Any],
@@ -85,7 +98,8 @@ def body_placement(
     mansion_frame: MansionFrame = "modern_equatorial",
 ) -> dict[str, Any]:
     """Place a planet or lunar extra into a 12-palace longitude and 28-mansion frame."""
-    chinese = CN.get(name, name)
+    body_id = _canonical_guolao_body_id(name)
+    chinese = BODY_ZH_BY_EN.get(body_id, name)
     source_longitude = Fraction(state["longitude"])
     right_ascension = Fraction(state["right_ascension"])
     if state.get("derived_from") == "luo_hou":
@@ -104,8 +118,8 @@ def body_placement(
     mansion = mansion_at(coord, boundaries, frame=mansion_frame)
     lord = PALACE_LORDS[index]
     return {
-        "id": name,
-        "name_zh": chinese,
+        "id": body_id,
+        "label_zh": chinese,
         **state,
         "zodiac_longitude": longitude,
         "palace_branch": PALACE_BRANCHES[index],
@@ -136,7 +150,7 @@ def _life_mansion(
 def build_chart(
     birth: AstroBirthInfo,
     *,
-    hsys: int | str | None = None,
+    hsys: str | None = None,
     zodiacal: int | str | None = None,
     seasonal_anchor_policy: str | None = None,
     mansion_frame: MansionFrame = "modern_equatorial",
@@ -176,14 +190,15 @@ def build_chart(
         body = body_placement(
             name, state, raw["boundaries"], shift, mansion_frame=mansion_frame
         )
-        chinese = body["name_zh"]
+        body_id = body["id"]
+        chinese = body["label_zh"]
         signs[chinese] = int(body["zodiac_longitude"] // 30)
         mansion = body["mansion"]
-        mansions.append({"id": name, **mansion})
+        mansions.append({"id": body_id, **mansion})
         bodies.append(body)
-        if name in CN:
+        if body_id in SEVEN_LUMINARY_IDS:
             record = _build_planet_record(
-                name,
+                body_id,
                 state["longitude"],
                 state["latitude"],
                 asc,
@@ -197,6 +212,10 @@ def build_chart(
                 obliquity=raw.get("obliquity"),
                 houses_resolved=bool(cusps),
             )
+            record["id"] = body_id
+            record["sign"] = canonical_sign_id(record["sign"])
+            record["element"] = canonical_element_id(record["element"])
+            record["modality"] = canonical_modality_id(record["modality"])
             record["dignity"] = {}
             record["su28"] = mansion["su28"]
             planets.append(record)
@@ -204,10 +223,10 @@ def build_chart(
     # 命宫 & 命度
     hour_branch = BRANCHES[((birth.local_datetime.hour + 1) // 2) % 12]
     birth_clock = birth.local_datetime.isoformat()
-    sun_body = next(b for b in bodies if b["id"] == "Sun")
-    moon_body = next(b for b in bodies if b["id"] == "Moon")
+    sun_body = next(b for b in bodies if b["id"] == "sun")
+    moon_body = next(b for b in bodies if b["id"] == "moon")
     sun_branch = sun_body["palace_branch"]
-    anchor = counting_anchor(raw["states"]["Sun"]["longitude"])
+    anchor = counting_anchor(raw["states"]["sun"]["longitude"])
     life_branch = compute_life_branch(sun_branch, hour_branch, anchor)
     life_idx = PALACE_BRANCHES.index(life_branch)
     life_lord = PALACE_LORDS[life_idx]
@@ -268,7 +287,7 @@ def build_chart(
     # Fast LiChun Year Pillar + 十干化曜 + 33 神煞
     selected_year = fast_lichun_year(birth.local_datetime, raw["julian_day_tt"])
     year_stem, year_branch = year_ganzhi(selected_year)
-    month_branch = _jie_month_branch(raw["states"]["Sun"]["longitude"])
+    month_branch = _jie_month_branch(raw["states"]["sun"]["longitude"])
     is_day = raw["solar_altitude"] >= 0
     hua_yao = hua_yao_for_stem(year_stem)
     all_33_gods = compute_all_33_gods(
@@ -296,12 +315,12 @@ def build_chart(
     branch_to_palace = {br: name for name, br in branches_map.items()}
     for b in bodies:
         b["natal_functional_palace"] = branch_to_palace[b["palace_branch"]]
-        body_slug = BODY_EN_BY_ZH[b["name_zh"]]
+        body_slug = b["id"]
         yao = hua_yao["by_body"].get(body_slug)
         b["hua_yao"] = [yao] if yao else []
-        b["role_vs_life_lord"] = body_relation_role(life_lord, b["name_zh"])
+        b["role_vs_life_lord"] = body_relation_role(life_lord, b["label_zh"])
         b["role_vs_degree_lord"] = body_relation_role(
-            life_mansion["degree_lord"], b["name_zh"]
+            life_mansion["degree_lord"], b["label_zh"]
         )
 
     palace_records = []
@@ -330,7 +349,7 @@ def build_chart(
     )
 
     moira_god_signidx = {GOD_ZH_BY_EN[slug]: idx for slug, idx in gods_sign_idx.items()}
-    current_season = _season(raw["states"]["Sun"]["longitude"])
+    current_season = _season(raw["states"]["sun"]["longitude"])
     patterns = moira.calculate(
         {
             "life_sign_idx": life_idx,
@@ -360,15 +379,53 @@ def build_chart(
         "locator": "馆藏卷1–2·神煞全表",
     }
 
-    moon_mansion = next(m for m in mansions if m["id"] == "Moon")
-    guolao = {
+    moon_mansion = next(m for m in mansions if m["id"] == "moon")
+
+    def angle(value: float | None) -> dict[str, Any]:
+        if value is None:
+            return {"longitude": None, "sign": None, "sign_zh": None}
+        sign = canonical_sign_id(_sign_name(value))
+        return {"longitude": value, "sign": sign, "sign_zh": SIGN_LABELS_ZH[sign]}
+
+    return {
+        "person_info": {
+            "name": birth.name,
+            "birth_place": birth.birth_place,
+            "birth_timezone": birth.timezone,
+            "birth_longitude": birth.longitude,
+            "birth_latitude": birth.latitude,
+            "birth_datetime": birth.local_datetime.isoformat(),
+            "utc_datetime": _utc_label(birth),
+            "true_solar": {
+                "applied": bool(birth.applied_true_solar),
+                "correction_minutes": birth.solar_correction_minutes,
+                "changes_instant": False,
+            },
+        },
+        "chart_profile": {
+            "chart_type": "guolao_chart",
+            "zodiac": zi["zodiac"],
+            "zodiac_label_zh": zi["label_zh"],
+            "ayanamsha": shift,
+            "house_system": hi["key"],
+            "house_system_code": hi["value"],
+            "house_system_label_zh": hi["label_zh"],
+            "house_system_source": hi.get("source", "explicit"),
+            "tradition": True,
+            "engine_precision": "ephemeris_runtime_model",
+            "engine_backend": "swisseph_api",
+            "ephemeris_model": raw["models"][0] if len(raw["models"]) == 1 else "mixed",
+        },
+        "angles": {"ascendant": angle(asc), "midheaven": angle(mc)},
+        "houses": _build_houses(asc, hi["key"], house_cusps=cusps) if cusps else [],
+        "planets": planets,
         "lunar_mansion_system": (
             "yuanshi_054_shoushi_1281"
             if mansion_frame.startswith("shoushi_")
             else "modern_research_anchors_v1"
         ),
         "mansion_frame": mansion_frame,
-        "weekday_ruler": _week_ruler(birth.local_datetime),
+        "weekday_ruler": canonical_body_id(_week_ruler(birth.local_datetime)),
         "planetary_mansions": mansions,
         "moon_mansion": moon_mansion["su28"],
         "si_yu_sign_index": {
@@ -428,46 +485,4 @@ def build_chart(
             "full_marks_established": False,
             "limitations": [],
         },
-    }
-
-    def angle(value: float | None) -> dict[str, Any]:
-        if value is None:
-            return {"longitude": None, "sign": None, "sign_zh": None}
-        sign = _sign_name(value)
-        return {"longitude": value, "sign": sign, "sign_zh": SIGN_LABELS_ZH[sign]}
-
-    return {
-        "person_info": {
-            "name": birth.name,
-            "birth_place": birth.birth_place,
-            "birth_timezone": birth.timezone,
-            "birth_longitude": birth.longitude,
-            "birth_latitude": birth.latitude,
-            "birth_datetime": birth.local_datetime.isoformat(),
-            "utc_datetime": _utc_label(birth),
-            "true_solar": {
-                "applied": bool(birth.applied_true_solar),
-                "correction_minutes": birth.solar_correction_minutes,
-                "changes_instant": False,
-            },
-        },
-        "chart_profile": {
-            "chart_type": "guolao_chart",
-            "zodiac": zi["zodiac"],
-            "zodiacal": zi["value"],
-            "zodiac_label_zh": zi["label_zh"],
-            "ayanamsha": shift,
-            "house_system": hi["key"],
-            "house_system_code": hi["value"],
-            "house_system_label_zh": hi["label_zh"],
-            "house_system_source": hi.get("source", "explicit"),
-            "tradition": True,
-            "engine_precision": "ephemeris_runtime_model",
-            "engine_backend": "swisseph_api",
-            "ephemeris_model": raw["models"][0] if len(raw["models"]) == 1 else "mixed",
-        },
-        "angles": {"ascendant": angle(asc), "midheaven": angle(mc)},
-        "houses": _build_houses(asc, hi["key"], house_cusps=cusps) if cusps else [],
-        "planets": planets,
-        "guolao": guolao,
     }

@@ -33,7 +33,7 @@ from fatebridge.core.metaphysics.ren_calendar import (
     ruleset_metadata,
 )
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode, resolve_diurnal
-from fatebridge.utils.birth_input import normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,
@@ -353,7 +353,7 @@ def _resolve_month_general(
 def build_jinkou_board(
     seed: MetaphysicsSeed,
     liureng_or_month_general: dict[str, Any] | str | None = None,
-    gender: str = "未知",
+    gender: str = "unknown",
     di_fen: str | None = None,
     runyear: dict[str, Any] | None = None,
     is_diurnal_override: bool | None = None,
@@ -526,7 +526,7 @@ def build_jinkou_board(
             "branch": month_general["branch"],
             "name": month_general["name"],
         },
-        "gender": normalize_gender_en(gender),
+        "gender": canonical_gender(gender),
         "power_basis": seasonal_power_basis(month_branch),
         "diurnal_mode": diurnal_mode,
         "diurnal_basis": (

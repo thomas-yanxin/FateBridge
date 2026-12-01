@@ -7,11 +7,15 @@ from typing import Literal
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
-from fatebridge.core.bazi.calendar import ZiHourPolicy
+from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
-from fatebridge.utils.birth_input import MAX_PERSON_BIRTH_YEAR, MIN_PERSON_BIRTH_YEAR
+from fatebridge.utils.birth_input import (
+    MAX_PERSON_BIRTH_YEAR,
+    MIN_PERSON_BIRTH_YEAR,
+    Gender,
+)
 
 
 class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
@@ -28,11 +32,11 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     )
     person1_birth_day: int = Field(ge=1, le=31, description="First person birth day")
     person1_birth_hour: int = Field(ge=0, le=23, description="First person birth hour")
-    person1_gender: str = Field(
+    person1_gender: Gender = Field(
         default="unknown",
         description=(
             "第一人性别（影响大运顺逆与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
+            "规范值：male / female / unknown；省略默认 unknown。"
         ),
     )
     person1_birth_place: str | None = Field(
@@ -78,11 +82,11 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     )
     person2_birth_day: int = Field(ge=1, le=31, description="Second person birth day")
     person2_birth_hour: int = Field(ge=0, le=23, description="Second person birth hour")
-    person2_gender: str = Field(
+    person2_gender: Gender = Field(
         default="unknown",
         description=(
             "第二人性别（影响大运顺逆与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
+            "规范值：male / female / unknown；省略默认 unknown。"
         ),
     )
     person2_birth_place: str | None = Field(
@@ -175,26 +179,54 @@ class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
     person1_name: str | None = Field(
         default=None, description="First person name / label"
     )
-    person1_date: str = Field(description="First person birth date, e.g. 1990-06-15")
-    person1_time: str | None = Field(
-        default=None,
-        description="已知出生时间；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    person1_birth_year: int = Field(description="First person birth year, e.g. 1990")
+    person1_birth_month: int = Field(
+        ge=1, le=12, description="First person birth month (1-12)"
     )
-    person1_zone: str | None = Field(
-        default="+08:00",
-        description="第一人出生时区，默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
+    person1_birth_day: int = Field(
+        ge=1, le=31, description="First person birth day (1-31)"
+    )
+    person1_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="已知出生小时 (0-23)；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    )
+    person1_birth_minute: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="第一人出生分钟 (0-59，默认 0)",
+    )
+    person1_birth_timezone: str | None = Field(
+        default=None,
+        description="第一人出生时区，省略默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
     )
     person2_name: str | None = Field(
         default=None, description="Second person name / label"
     )
-    person2_date: str = Field(description="Second person birth date")
-    person2_time: str | None = Field(
-        default=None,
-        description="已知出生时间；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    person2_birth_year: int = Field(description="Second person birth year, e.g. 1992")
+    person2_birth_month: int = Field(
+        ge=1, le=12, description="Second person birth month (1-12)"
     )
-    person2_zone: str | None = Field(
-        default="+08:00",
-        description="第二人出生时区，默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
+    person2_birth_day: int = Field(
+        ge=1, le=31, description="Second person birth day (1-31)"
+    )
+    person2_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="已知出生小时 (0-23)；未知可省略，按当地日期保留所选宿主历法的全部可能日期，不猜生时",
+    )
+    person2_birth_minute: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="第二人出生分钟 (0-59，默认 0)",
+    )
+    person2_birth_timezone: str | None = Field(
+        default=None,
+        description="第二人出生时区，省略默认+08:00；按calendar_basis转换，不因日本参考自动改成东京",
     )
 
     @model_validator(mode="after")

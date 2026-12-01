@@ -38,17 +38,7 @@ from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.timezones import parse_timezone_name
 
-Direction = Literal["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
-_LOWER_TO_UPPER_DIR: dict[str, Direction] = {
-    "n": "N",
-    "ne": "NE",
-    "e": "E",
-    "se": "SE",
-    "s": "S",
-    "sw": "SW",
-    "w": "W",
-    "nw": "NW",
-}
+Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 Trigram = Literal["kan", "gen", "zhen", "xun", "li", "kun", "dui", "qian"]
 NorthReference = Literal["magnetic", "true"]
 Basis = Literal["measured", "user_confirmed"]
@@ -245,17 +235,7 @@ class FengshuiInput(BaseModel):
             cls.model_rebuild(force=True)
 
 
-class TimeInput(FengshuiInput):
-    timezone_name: str = Field(
-        default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
-    )
-
-    @field_validator("timezone_name")
-    @classmethod
-    def timezone_exists(cls, value: str) -> str:
-        parse_timezone_name(value)
-        return value
-
+class _AwareClockInput(FengshuiInput):
     @field_validator("birth_at", "query_at", "event_at", check_fields=False)
     @classmethod
     def existing_aware_clock(cls, value: datetime | None) -> datetime | None:
@@ -264,6 +244,18 @@ class TimeInput(FengshuiInput):
 
             if not datetime_exists(value):
                 raise ValueError("nonexistent local time：该地区时区不存在此钟时")
+        return value
+
+
+class TimeInput(_AwareClockInput):
+    analysis_timezone: str = Field(
+        default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
+    )
+
+    @field_validator("analysis_timezone")
+    @classmethod
+    def timezone_exists(cls, value: str) -> str:
+        parse_timezone_name(value)
         return value
 
 
@@ -372,7 +364,10 @@ class DirectionsRequest(FengshuiInput):
         return self
 
 
-class MingguaRequest(TimeInput):
+class MingguaRequest(_AwareClockInput):
+    birth_timezone: str = Field(
+        default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
+    )
     birth_date: date | None = Field(
         default=None, description="公历出生日期；与有效生年/出生时刻三选一"
     )
@@ -388,6 +383,12 @@ class MingguaRequest(TimeInput):
         default="lichun", description="命卦换年约定"
     )
     ruleset_id: BazhaiRuleset = "bazhai_sitting_v1"
+
+    @field_validator("birth_timezone")
+    @classmethod
+    def timezone_exists(cls, value: str) -> str:
+        parse_timezone_name(value)
+        return value
 
     @model_validator(mode="after")
     def validate_birth(self) -> "MingguaRequest":
@@ -719,20 +720,21 @@ class EnvironmentFeature(FengshuiInput):
                 {"path": "direction"},
             )
         if self.mountain is not None:
-            m_dir = MOUNTAIN_BY_NAME[SLUG_TO_MOUNTAIN[self.mountain]]["direction"]
-            m_dir_upper = _LOWER_TO_UPPER_DIR[m_dir]
-            if self.direction is not None and self.direction.lower() != m_dir:
+            m_dir: Direction = MOUNTAIN_BY_NAME[SLUG_TO_MOUNTAIN[self.mountain]][
+                "direction"
+            ]
+            if self.direction is not None and self.direction != m_dir:
                 raise PydanticCustomError(
                     "direction_mountain_mismatch",
                     "mountain {mountain} 属 {expected} 宫，与 direction={actual} 冲突",
                     {
                         "path": "direction",
                         "mountain": self.mountain,
-                        "expected": m_dir_upper,
+                        "expected": m_dir,
                         "actual": self.direction,
                     },
                 )
-            self.direction = m_dir_upper
+            self.direction = m_dir
         return self
 
 
@@ -903,7 +905,9 @@ class HousePeriod(TimeInput):
                 else "construction_completion"
             )
         if self.event_at is not None:
-            AnnualRequest(query_at=self.event_at, timezone_name=self.timezone_name)
+            AnnualRequest(
+                query_at=self.event_at, analysis_timezone=self.analysis_timezone
+            )
         if self.basis == "expert_confirmed" and self.period_number is None:
             raise PydanticCustomError(
                 "missing_period_number",
@@ -1230,7 +1234,7 @@ class AssessRequest(BazhaiRequest):
     query_at: datetime | None = Field(
         default=None, description="含时区查询时刻，用于月/日/时紫白及默认年星"
     )
-    timezone_name: str = Field(default="Asia/Shanghai")
+    analysis_timezone: str = Field(default="Asia/Shanghai")
     built_year: Year | None = Field(
         default=None,
         ge=1800,
@@ -1249,7 +1253,7 @@ class AssessRequest(BazhaiRequest):
     xuankong: XuankongRequest | None = None
     monthly: MonthlyRequest | None = None
 
-    @field_validator("timezone_name")
+    @field_validator("analysis_timezone")
     @classmethod
     def valid_timezone(cls, value: str) -> str:
         parse_timezone_name(value)
@@ -1297,7 +1301,7 @@ class AssessRequest(BazhaiRequest):
             from fatebridge.core.fengshui.calendar import year_context
 
             eval_year = year_context(
-                None, self.query_at, self.timezone_name, resolve_interval=False
+                None, self.query_at, self.analysis_timezone, resolve_interval=False
             ).get("effective_year")
         if eval_year is None:
             return None
@@ -1344,7 +1348,7 @@ class AssessRequest(BazhaiRequest):
             flat_period = HousePeriod(
                 event_year=self.built_year,
                 period_number=self.period_number,
-                timezone_name=self.timezone_name,
+                analysis_timezone=self.analysis_timezone,
             )
         if (
             self.xuankong is not None or flat_period is not None

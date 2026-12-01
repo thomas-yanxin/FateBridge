@@ -13,7 +13,7 @@
       88,
       89
     ],
-    "attribution_scope": "Hosting catalogue metadata; not independent authorship or edition authentication"
+    "attribution_scope": "Hosting catalogue metadata"
   },
   "comparison_source": {
     "id": "wikisource_1441921",
@@ -34,10 +34,9 @@
       "topic": "dining",
       "relation": "体克用",
       "quote": "體尅用則飲食有阻",
-      "reading": "所选章句取饮食有阻的传统象义，未核实实际餐食安排或测得延误时长",
+      "reading": "所选章句取饮食有阻之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_meal"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_numeric_event_time",
       "source_witness": {
@@ -59,10 +58,9 @@
       "topic": "dining",
       "relation": "用克体",
       "quote": "用尅體飲食必無",
-      "reading": "所选章句取饮食必无的历史断语，未将其认定为现实无餐食或饮食安全结论",
+      "reading": "所选章句取饮食必无之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_meal"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_numeric_event_time",
       "source_witness": {
@@ -83,10 +81,9 @@
       "topic": "dining",
       "relation": "体生用",
       "quote": "體生用飲食難就",
-      "reading": "所选章句取饮食难就的传统象义，未核实餐食是否提供",
+      "reading": "所选章句取饮食难就之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_meal"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_numeric_event_time",
       "source_witness": {
@@ -107,10 +104,9 @@
       "topic": "dining",
       "relation": "用生体",
       "quote": "用生體飲食必豐",
-      "reading": "所选章句取饮食必丰的传统象义，未保证实际菜品、份量或供应",
+      "reading": "所选章句取饮食必丰之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_meal"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_numeric_event_time",
       "source_witness": {
@@ -131,10 +127,9 @@
       "topic": "dining",
       "relation": "体用比和",
       "quote": "體用比和飲食豐足",
-      "reading": "所选章句取饮食丰足的传统象义，未核实实际餐食结果",
+      "reading": "所选章句取饮食丰足之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_meal"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_numeric_event_time",
       "source_witness": {
@@ -187,8 +182,7 @@
   "absence_clause": {
     "quote": "無坎無兌則皆無",
     "original_pdf_index": 67,
-    "conjunction": "both_kan_and_dui_absent_in_selected_scope",
-    "physical_absence_inferred": false
+    "conjunction": "both_kan_and_dui_absent_in_selected_scope"
   },
   "generation_reference": {
     "quote": "兌坎生身酒肉醉飽",

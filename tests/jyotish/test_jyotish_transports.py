@@ -91,9 +91,9 @@ def test_1960_sofa_time_context_across_three_real_surfaces(
             "birth_minute": 34,
             "birth_timezone": "UTC",
         },
-        ["vedic_chart.profile"],
+        ["profile"],
     )
-    profile = result["vedic_chart"]["profile"]
+    profile = result["profile"]
     assert profile["julian_day_utc"] is not None
     assert profile["time_scale_context"]["method"].startswith("SOFA_1960")
 
@@ -123,9 +123,9 @@ def test_vimshottari_configurations_across_three_real_surfaces(
         capsys,
         "vimshottari_dasha",
         payload,
-        ["analysis_context", "vimshottari"],
+        ["analysis_context", "year_days", "timeline"],
     )
-    assert result["vimshottari"]["year_days"] == YEAR_DAYS[basis]
+    assert result["year_days"] == YEAR_DAYS[basis]
     assert result["analysis_context"]["analysis_datetime"].endswith("T00:00:00+08:00")
 
 
@@ -138,20 +138,19 @@ def test_extended_vargas_and_complete_shadbala_across_real_surfaces(
         "vedic_chart",
         {**astro_payload(), "divisions": [2, 3, 7, 9, 10, 12, 30]},
         [
-            "vedic_chart.charts",
-            "vedic_chart.strengths",
-            "vedic_chart.profile",
-            "vedic_chart.yogas",
+            "charts",
+            "strengths",
+            "profile",
+            "yogas",
         ],
     )
-    india = result["vedic_chart"]
-    assert set(india["charts"]) == {"D1", "D2", "D3", "D7", "D9", "D10", "D12", "D30"}
-    assert india["strengths"]["shadbala_assessment"]["status"] == "complete"
-    assert india["strengths"]["shadbala_assessment"]["total_virupa"]["Sun"] > 0
-    assert len(india["strengths"]["bhava_bala"]) == 12
+    assert set(result["charts"]) == {"d1", "d2", "d3", "d7", "d9", "d10", "d12", "d30"}
+    assert result["strengths"]["shadbala_assessment"]["status"] == "complete"
+    assert result["strengths"]["shadbala_assessment"]["total_virupa"]["sun"] > 0
+    assert len(result["strengths"]["bhava_bala"]) == 12
     for point in [
-        india["charts"]["D30"]["ascendant"],
-        *india["charts"]["D30"]["planets"],
+        result["charts"]["d30"]["ascendant"],
+        *result["charts"]["d30"]["planets"],
     ]:
         assert point["longitude"] is None
         assert point["degree_in_sign"] is None
@@ -192,7 +191,7 @@ def test_discovery_has_nested_output_contracts_and_new_standalone_requests() -> 
     expected_defs = {
         "vedic_chart": {"JyotishProfile", "VargaCharts", "VargaChart", "Nakshatra"},
         "vimshottari_dasha": {
-            "Vimshottari",
+            "Mahadasha",
             "DashaPeriod",
             "Antardasha",
             "Pratyantardasha",
@@ -226,8 +225,8 @@ def test_as_of_date_anchor_and_audit_timeline(monkeypatch: pytest.MonkeyPatch) -
     assert (
         result["analysis_context"]["analysis_datetime"] == "2026-10-22T00:00:00+08:00"
     )
-    assert len(result["vimshottari"]["timeline"]) == 9
-    assert sum(len(p["antardashas"]) for p in result["vimshottari"]["timeline"]) == 81
+    assert len(result["timeline"]) == 9
+    assert sum(len(p["antardashas"]) for p in result["timeline"]) == 81
 
 
 def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
@@ -286,7 +285,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     rest_vim_json = rest_vim_ok.json()
     assert any(
         ad.get("pratyantardashas")
-        for md in rest_vim_json["vimshottari"]["timeline"]
+        for md in rest_vim_json["timeline"]
         for ad in md["antardashas"]
     )
 
@@ -326,7 +325,7 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     )
     assert rest_ved_ok.status_code == 200
     rest_ved_json = rest_ved_ok.json()
-    assert set(rest_ved_json["vedic_chart"]["charts"].keys()) == {"D1", "D10"}
+    assert set(rest_ved_json["charts"].keys()) == {"d1", "d10"}
     assert {k: v for k, v in rest_ved_json.items() if k != "run_metadata"} == {
         k: v for k, v in mcp_ved_json.items() if k != "run_metadata"
     }

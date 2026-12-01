@@ -63,9 +63,10 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
 
     # Primary direction chart omits verbatim duplicated coordinate blocks when embedded.
     pdc = default_res["directions"]["primary_direction_chart"]
-    assert pdc["hits"]
+    assert pdc["aspects"]
     for dup_key in (
         "coordinate_hits",
+        "coordinate_aspects",
         "natal_coordinate_points",
         "natal_coordinate_lots",
         "directed_coordinate_points",
@@ -173,8 +174,9 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "primary_directions" in delivered["run_metadata"]["omitted_views"]
     assert "omitted_views" not in full["run_metadata"]
     assert "omitted_fields" not in full["run_metadata"]
-    assert delivered["analysis_context"] == full["analysis_context"]
-    assert delivered["time_lords"]["firdaria"] == full["time_lords"]["firdaria"]
+    audited = deliver_response(raw, spec=spec, include=["audit"])
+    assert audited["analysis_context"] == full["analysis_context"]
+    assert audited["time_lords"]["firdaria"] == full["time_lords"]["firdaria"]
     assert "月返" not in delivered["summary"]
     assert "黄道释放" not in delivered["summary"]
     assert "主限" not in delivered["summary"]
@@ -221,16 +223,15 @@ def test_transit_chart_scan_days_runs_range_scan_and_validates_bounds(
     res = calculate_timing_tool("transit_chart", **DEMO, scan_days=14)
     assert "error" not in res, res
     assert natal_calls == 1
-    tc = res["transit_chart"]
-    assert tc["scan_days"] == 14
-    assert "transit_timeline" not in tc
-    assert "tight_orb_limit" not in tc
-    assert tc["window_start"] == "2026-10-14T04:00:00Z"
-    assert tc["window_end"] == "2026-10-28T04:00:00Z"
-    assert isinstance(tc["ingresses"], list) and len(tc["ingresses"]) > 0
-    assert isinstance(tc["aspect_events"], list) and len(tc["aspect_events"]) > 0
-    assert tc["ingresses_total_count"] == len(tc["ingresses"])
-    assert tc["aspect_events_total_count"] == len(tc["aspect_events"])
+    assert res["scan_days"] == 14
+    assert "transit_timeline" not in res
+    assert "tight_orb_limit" not in res
+    assert res["window_start"] == "2026-10-14T04:00:00Z"
+    assert res["window_end"] == "2026-10-28T04:00:00Z"
+    assert isinstance(res["ingresses"], list) and len(res["ingresses"]) > 0
+    assert isinstance(res["aspect_events"], list) and len(res["aspect_events"]) > 0
+    assert res["ingresses_total_count"] == len(res["ingresses"])
+    assert res["aspect_events_total_count"] == len(res["aspect_events"])
 
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, scan_days=0)
@@ -255,7 +256,7 @@ def test_jaynesprog_reuses_natal_declinations_and_deduplicates_ephemeris(
     res = calculate_jaynesprog(**DEMO)
     assert "error" not in res, res
     assert decl_calls == 1
-    assert res["declination_progressions"]["parallels"]
+    assert res["parallels"]
 
 
 def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
@@ -300,7 +301,7 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
         natal_subject,
         analysis_datetime=dt,
         pd_method="placidus",
-        pd_time_key="Ptolemy",
+        pd_time_key="ptolemy",
         pd_type=0,
         pd_aspects=None,
         show_pd_bounds=True,
@@ -368,7 +369,7 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
     )
     assert birthday_calls == 1
     assert transit_aspect_calls == 1
-    assert pair_res["directions"]["given_year"]["hits"]
+    assert pair_res["directions"]["given_year"]["aspects"]
 
 
 def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
@@ -385,7 +386,7 @@ def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
     assert (
         business(http.json()) == business(protocol.structured_content) == business(cli)
     )
-    tc = http.json()["transit_chart"]
+    tc = http.json()
     assert "transit_timeline" not in tc
     assert tc["scan_days"] == 5
     assert isinstance(tc["ingresses"], list) and isinstance(tc["aspect_events"], list)

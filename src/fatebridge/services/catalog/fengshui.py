@@ -82,22 +82,15 @@ _XUANKONG_OMIT_VIEWS: dict[str, OmitView] = {
         paths=(
             "layers.xuankong_natal.period_context.timing",
             "layers.xuankong_natal.candidates.*.flight_details",
-            "layers.xuankong_natal.candidates.*.structure.classical_patterns",
-            "layers.xuankong_natal.candidates.*.structure.combination_of_ten",
         ),
-        purpose="展开玄空宅盘候选星盘的飞星轨迹、古典格局与合十明细。",
+        purpose="展开玄空宅盘各候选盘的定运时点与飞星轨迹明细。",
     ),
     "natal_patterns": OmitView(
         paths=(
-            "layers.xuankong_natal.period_context.timing",
-            "layers.xuankong_natal.chart.flight_details",
-            "layers.xuankong_natal.chart.structure.classical_patterns",
-            "layers.xuankong_natal.chart.structure.combination_of_ten",
-            "layers.xuankong_natal.candidates.*.flight_details",
             "layers.xuankong_natal.candidates.*.structure.classical_patterns",
             "layers.xuankong_natal.candidates.*.structure.combination_of_ten",
         ),
-        purpose="展开玄空主盘与候选盘的飞星轨迹、古典格局与合十对照。",
+        purpose="展开玄空宅盘各候选盘的古典格局与合十对照。",
     ),
     "natal_interpretation": OmitView(
         paths=("layers.xuankong_natal.interpretation.candidates.*.palaces",),

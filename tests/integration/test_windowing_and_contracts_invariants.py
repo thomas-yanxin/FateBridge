@@ -14,7 +14,7 @@ from fatebridge.core.requests.astrology import (
     AstroGermanyRequest,
     AstroRelativeFlatRequest,
 )
-from fatebridge.core.requests.base import ReturnLocationMixin, TimeWindowMixin
+from fatebridge.core.requests.base import AnalysisLocationMixin
 from fatebridge.core.requests.jyotish import VimshottariDashaRequest
 from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
 from fatebridge.core.requests.timing import (
@@ -32,7 +32,7 @@ from fatebridge.core.requests.western_timing import (
     WesternTransitRequest,
     WesternZodiacalReleasingRequest,
 )
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.services.tool_catalog import all_catalog
 
 _BIRTH_ASTRO = dict(
@@ -148,11 +148,10 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
     assert "error" not in out, out
     assert out["analysis_context"]["basis"] == "window_anchor_start"
     assert out["analysis_context"]["analysis_year"] == 2024
-    zh = out["ziwei_horoscope"]
-    years = [row["lunar_year"] for row in zh["yearly_list"]]
+    years = [row["lunar_year"] for row in out["yearly_list"]]
     # Spans across decadal boundary (2024 vs 2025..2034)
     assert {2024, 2025, 2026}.issubset(set(years))
-    month_years = {row["lunar_year"] for row in zh["monthly_list"]}
+    month_years = {row["lunar_year"] for row in out["monthly_list"]}
     assert {2024, 2025, 2026}.issubset(month_years)
 
     # Explicit include_monthly_list=False disables monthly_list
@@ -168,8 +167,8 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
         window_end="2026-12-31",
         include_monthly_list=False,
     )
-    assert "monthly_list" not in no_months["ziwei_horoscope"]
-    assert no_months["ziwei_horoscope"]["yearly_list"]
+    assert "monthly_list" not in no_months
+    assert no_months["yearly_list"]
 
 
 def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
@@ -204,13 +203,13 @@ def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:
         include=["*"],
     )
     assert "error" not in out, out
-    track = out["zodiacal_releasing"]["spirit"]
+    track = out["spirit"]
     assert "window_periods" not in track
     assert track["level_4_timeline"]
 
 
 def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
-    # PD chart window far from analysis_datetime still returns hits in window
+    # PD chart window far from analysis_datetime still returns aspects in window
     pd_chart = fatebridge.run(
         "primary_directions_chart",
         **_BIRTH_ASTRO,
@@ -221,11 +220,13 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
         window_end="2050-12-31",
     )
     assert "error" not in pd_chart, pd_chart
-    hits = pd_chart["primary_directions_chart"]["hits"]
+    aspects = pd_chart["aspects"]
     assert (
-        hits
-    ), "Expected PD chart hits in 2045..2050 window far from 2026 analysis_datetime"
-    assert all("2045-01-01" <= h["event_datetime"][:10] <= "2050-12-31" for h in hits)
+        aspects
+    ), "Expected PD chart aspects in 2045..2050 window far from 2026 analysis_datetime"
+    assert all(
+        "2045-01-01" <= h["event_datetime"][:10] <= "2050-12-31" for h in aspects
+    )
 
     # bazi_luck_cycles window pushdown
     luck_full = fatebridge.run("bazi_luck_cycles", **_BIRTH_BAZI, analysis_year=2026)
@@ -240,44 +241,47 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
 
     # guolao_chart window pushdown
     gl_full = fatebridge.run(
-        "guolao_chart", **_BIRTH_ASTRO, include=["guolao.dongwei_daxian.periods"]
+        "guolao_chart", **_BIRTH_ASTRO, include=["dongwei_daxian.periods"]
     )
     gl_win = fatebridge.run(
         "guolao_chart",
         **_BIRTH_ASTRO,
         window_start="2025-01-01",
         window_end="2030-12-31",
-        include=["guolao.dongwei_daxian.periods"],
+        include=["dongwei_daxian.periods"],
     )
-    full_periods = gl_full["guolao"]["dongwei_daxian"]["periods"]
-    win_periods = gl_win["guolao"]["dongwei_daxian"]["periods"]
+    full_periods = gl_full["dongwei_daxian"]["periods"]
+    win_periods = gl_win["dongwei_daxian"]["periods"]
     assert 1 <= len(win_periods) < len(full_periods)
 
 
-def test_return_location_mixin_atomic_validation_and_wiring() -> None:
+def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
     for cls in (
         WesternReturnTimingRequest,
         WesternTransitRequest,
         WesternTimingRequest,
     ):
-        assert issubclass(cls, ReturnLocationMixin)
+        assert issubclass(cls, AnalysisLocationMixin)
 
     # Partial relocation rejected atomically
     with pytest.raises(ValidationError) as exc:
-        WesternReturnTimingRequest(**_BIRTH_ASTRO, return_longitude=0.0)
-    assert any(e["type"] == "incomplete_return_location" for e in exc.value.errors())
+        WesternReturnTimingRequest(**_BIRTH_ASTRO, analysis_longitude=0.0)
+    assert any(e["type"] == "incomplete_analysis_location" for e in exc.value.errors())
 
-    # return_place resolves all three atomically
-    req = WesternReturnTimingRequest(**_BIRTH_ASTRO, return_place="伦敦")
-    assert req.return_longitude is not None
-    assert req.return_latitude is not None
-    assert req.return_timezone is not None
-    assert "return_place" not in req.service_inputs()
+    # analysis_place resolves all three atomically
+    req = WesternReturnTimingRequest(**_BIRTH_ASTRO, analysis_place="伦敦")
+    assert req.analysis_longitude is not None
+    assert req.analysis_latitude is not None
+    assert req.analysis_timezone is not None
+    assert "analysis_place" not in req.service_inputs()
 
     # Wired end-to-end on transit_chart
-    res = fatebridge.run("transit_chart", **_BIRTH_ASTRO, return_place="伦敦")
+    res = fatebridge.run("transit_chart", **_BIRTH_ASTRO, analysis_place="伦敦")
     assert "error" not in res, res
-    assert res["analysis_context"]["return_location"]["timezone"] == req.return_timezone
+    assert (
+        res["analysis_context"]["analysis_location"]["timezone"]
+        == req.analysis_timezone
+    )
 
 
 def test_silent_mode_conflicts_fail_closed() -> None:
@@ -314,13 +318,13 @@ def test_silent_mode_conflicts_fail_closed() -> None:
         )
     with pytest.raises(ValidationError):
         AstroElectionRequest(
-            candidate_year=2026,
-            candidate_month=5,
-            candidate_day=15,
-            candidate_hour=10,
-            longitude=116.4,
-            latitude=39.9,
-            timezone_name="Asia/Shanghai",
+            analysis_year=2026,
+            analysis_month=5,
+            analysis_day=15,
+            analysis_hour=10,
+            analysis_longitude=116.4,
+            analysis_latitude=39.9,
+            analysis_timezone="Asia/Shanghai",
             max_candidate_windows=3,
         )
     with pytest.raises(ValidationError):
@@ -357,11 +361,11 @@ def test_silent_mode_conflicts_fail_closed() -> None:
         analysis_month=10,
         analysis_day=12,
         orb_limit=10.0,
-        transit_bodies=["Sun"],
+        transit_bodies=["sun"],
     )
     assert "error" not in snap, snap
-    assert snap["transit_chart"]["hits"]
-    assert all(h["source"] == "Sun" for h in snap["transit_chart"]["hits"])
+    assert snap["aspects"]
+    assert all(h["source"] == "sun" for h in snap["aspects"])
 
 
 def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:

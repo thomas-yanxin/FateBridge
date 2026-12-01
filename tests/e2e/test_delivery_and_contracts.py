@@ -171,7 +171,10 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
 
         for view_name, view_card in sorted(views.items()):
             fields_list = list(view_card.get("fields") or [])
-            assert fields_list, f"{tool_name}.{view_name} empty fields"
+            if view_name == "audit":
+                assert fields_list == [], f"{tool_name}.audit should be dynamic ([])"
+            else:
+                assert fields_list, f"{tool_name}.{view_name} empty fields"
             if "when" in view_card:
                 continue
             inc_out = call_python_run(
@@ -185,6 +188,18 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
             assert (
                 view_name not in inc_omitted_views
             ), f"{tool_name} include=[{view_name!r}] left view in omitted_views"
+            if view_name == "audit":
+                for receipt_key in (
+                    "run_id",
+                    "tool_name",
+                    "generated_at",
+                    "engine",
+                    "as_of",
+                    "duration_ms",
+                ):
+                    assert (
+                        receipt_key in inc_meta
+                    ), f"{tool_name} include=['audit'] missing run_metadata.{receipt_key}"
             for fp in fields_list:
                 if has_dotted_path(full_out.payload, fp):
                     assert has_dotted_path(
@@ -195,7 +210,7 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
                     ), f"{tool_name} include=[{view_name!r}] left {fp!r} in omitted_fields"
 
     for tool_name, wildcard_path in (
-        ("ziwei_timing", "ziwei_horoscope.scopes.*.palace_map"),
+        ("ziwei_timing", "scopes.*.palace_map"),
         ("hamburg_midpoint_chart", "midpoint_analysis.factors"),
     ):
         payload = augmented_inputs_for(tool_name, all_tool_specs)
@@ -258,6 +273,12 @@ async def test_five_surface_delivery_parity_across_modes(
             {"include": [dotted_path]},
         ),
         (
+            "audit",
+            {"include": ["audit"]},
+            [("as_of", e2e_as_of), ("include", "audit")],
+            {"include": ["audit"]},
+        ),
+        (
             "star",
             {"include": ["*"]},
             [("as_of", e2e_as_of), ("include", "*")],
@@ -308,12 +329,17 @@ async def test_five_surface_delivery_parity_across_modes(
         ):
             assert strip_run_metadata(surface_payload) == expected_biz
             assert_isomorphic_subset(surface_payload, py_full.payload)
-            meta = surface_payload["run_metadata"]
+            meta = surface_payload.get("run_metadata") or {}
             if is_batch:
                 assert "as_of" not in meta and "tool_name" not in meta
-            else:
+            elif mode_name in {"star", "audit"} or "as_of" in meta:
                 assert meta["as_of"] == e2e_as_of
-            assert isinstance(meta["duration_ms"], (int, float))
+            if mode_name in {"star", "audit"}:
+                assert isinstance(meta["duration_ms"], (int, float))
+                assert "audit" not in (meta.get("omitted_views") or [])
+            else:
+                assert "duration_ms" not in meta
+                assert "run_id" not in meta
             if mode_name in {"star", "fields"}:
                 assert not meta.get("omitted_views")
                 assert not meta.get("omitted_fields")
@@ -434,8 +460,8 @@ def test_astro_and_western_scope_limits_and_total_counts(
         "transit_chart", {**tr_base, "max_hits": 2}, as_of=e2e_as_of, include=["*"]
     )
     assert tr_1.ok and tr_90.ok and tr_full.ok and tr_cap.ok
-    tr_1_tc = tr_1.payload["transit_chart"]
-    tr_90_tc = tr_90.payload["transit_chart"]
+    tr_1_tc = tr_1.payload
+    tr_90_tc = tr_90.payload
     assert "transit_timeline" not in tr_1_tc and "transit_timeline" not in tr_90_tc
     assert tr_1_tc["scan_days"] == 1 and tr_90_tc["scan_days"] == 90
     assert isinstance(tr_1_tc["ingresses"], list) and isinstance(
@@ -451,10 +477,8 @@ def test_astro_and_western_scope_limits_and_total_counts(
     _assert_total_count_invariants(
         "transit_chart", tr_cap.payload, expect_equal_when_no_limit=False
     )
-    assert len(tr_cap.payload["transit_chart"]["hits"]) == 2
-    assert tr_cap.payload["transit_chart"]["hits_total_count"] == len(
-        tr_full.payload["transit_chart"]["hits"]
-    )
+    assert len(tr_cap.payload["aspects"]) == 2
+    assert tr_cap.payload["aspects_total_count"] == len(tr_full.payload["aspects"])
     for invalid in (0, 91):
         err = call_python_run(
             "transit_chart", {**tr_base, "scan_days": invalid}, as_of=e2e_as_of
@@ -481,9 +505,9 @@ def test_astro_and_western_scope_limits_and_total_counts(
         include=["*"],
     )
     assert el_0.ok and el_24.ok
-    assert not el_0.payload["election"].get("candidate_windows")
-    assert el_24.payload["election"]["candidate_windows_total_count"] >= len(
-        el_24.payload["election"]["candidate_windows"]
+    assert not el_0.payload.get("candidate_windows")
+    assert el_24.payload["candidate_windows_total_count"] >= len(
+        el_24.payload["candidate_windows"]
     )
     for invalid in (-1, 169):
         err = call_python_run(
@@ -493,25 +517,27 @@ def test_astro_and_western_scope_limits_and_total_counts(
         )
         assert not err.ok and err.status_code == 422
 
-    # 4. orb & max_age_years monotonic scope & boundaries
-    for tool_name, key_field in (
-        ("planetary_arc_directions", "planetary_arc"),
-        ("sidereal_progressions", "sidereal_progressions"),
+    # 4. orb_limit & max_age_years monotonic scope & boundaries
+    for tool_name in (
+        "planetary_arc_directions",
+        "sidereal_progressions",
     ):
         base = augmented_inputs_for(tool_name, all_tool_specs)
         c0 = len(
             call_python_run(
-                tool_name, {**base, "orb": 0.0}, as_of=e2e_as_of, include=["*"]
-            ).payload[key_field]["hits"]
+                tool_name, {**base, "orb_limit": 0.0}, as_of=e2e_as_of, include=["*"]
+            ).payload["aspects"]
         )
         c15 = len(
             call_python_run(
-                tool_name, {**base, "orb": 15.0}, as_of=e2e_as_of, include=["*"]
-            ).payload[key_field]["hits"]
+                tool_name, {**base, "orb_limit": 15.0}, as_of=e2e_as_of, include=["*"]
+            ).payload["aspects"]
         )
         assert c0 < c15
         for bad_orb in (-0.1, 15.1):
-            err = call_python_run(tool_name, {**base, "orb": bad_orb}, as_of=e2e_as_of)
+            err = call_python_run(
+                tool_name, {**base, "orb_limit": bad_orb}, as_of=e2e_as_of
+            )
             assert not err.ok and err.status_code == 422
 
     persian_base = augmented_inputs_for("persian_directions", all_tool_specs)
@@ -533,9 +559,7 @@ def test_astro_and_western_scope_limits_and_total_counts(
         include=["*"],
     )
     assert p10.ok and p200.ok
-    assert len(p10.payload["persian_directions"]["hits"]) < len(
-        p200.payload["persian_directions"]["hits"]
-    )
+    assert len(p10.payload["aspects"]) < len(p200.payload["aspects"])
     for bad_age in (0.0, 200.1):
         err = call_python_run(
             "persian_directions",
@@ -619,7 +643,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     # solar_terms_for_year jieqis filter
     st = call_python_run(
         "solar_terms_for_year",
-        {"year": 2026, "jieqis": ["立春", "春分"]},
+        {"analysis_year": 2026, "jieqis": ["立春", "春分"]},
         as_of=e2e_as_of,
         include=["*"],
     )

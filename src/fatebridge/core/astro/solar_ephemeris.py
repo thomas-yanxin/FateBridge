@@ -26,10 +26,10 @@ def sun_source(source: dict[str, Any]) -> dict[str, Any]:
     the Sun return flag still says SWIEPH. Do not drop the Moon context to make
     a source cohort look consistent. This is still not an atomic read-set proof.
     """
-    row = source["by_factor"]["Sun"]
+    row = source["by_factor"]["sun"]
     files = [f for f in source["files"] if f["id"] in row["file_ids"]]
     return {
-        "by_factor": {"Sun": {**row, "file_ids": [f["id"] for f in files]}},
+        "by_factor": {"sun": {**row, "file_ids": [f["id"] for f in files]}},
         "files": files,
     }
 
@@ -82,7 +82,7 @@ class SolarEphemerisBatch:
         if flag < 0 or not math.isfinite(longitude) or not 0 <= longitude < 360:
             raise ValueError("Cannot calculate a valid tropical Sun")
         model = runtime.ephemeris_model_from_retflag(flag)
-        source = self._trace.observe("Sun", model)
+        source = self._trace.observe("sun", model)
         observation = {
             "index": len(self.observations),
             "julian_day_tt": jd_tt,
@@ -97,7 +97,7 @@ class SolarEphemerisBatch:
         row = self.observations[index]
         return sun_source(
             {
-                "by_factor": {"Sun": row},
+                "by_factor": {"sun": row},
                 "files": self._trace.snapshot()["files"],
             }
         )
@@ -105,8 +105,8 @@ class SolarEphemerisBatch:
     def check_native(self, source: dict[str, Any], natal_index: int) -> None:
         # Same TT epoch: require the same observed data identities, not
         # merely the same DE edition (adjacent files may overlap in time).
-        native = sun_source(source)["by_factor"]["Sun"]
-        current = self.source(natal_index)["by_factor"]["Sun"]
+        native = sun_source(source)["by_factor"]["sun"]
+        current = self.source(natal_index)["by_factor"]["sun"]
         if (native["model"], sorted(native["file_ids"])) != (
             current["model"],
             sorted(current["file_ids"]),

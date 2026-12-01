@@ -5,10 +5,32 @@ from typing import ClassVar, Literal
 from pydantic import Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest, TimeWindowMixin
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.requests.base import (
+    FateBridgeBaseRequest,
+    apply_place_location,
+)
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 
 VargaDivision = Literal[2, 3, 4, 7, 9, 10, 12, 16, 20, 24, 27, 30, 40, 45, 60]
+
+_DEFAULT_DELHI_LONGITUDE = 77.2090
+_DEFAULT_DELHI_LATITUDE = 28.6139
+
+
+def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
+    apply_place_location(
+        model,
+        place_field="birth_place",
+        lon_field="birth_longitude",
+        lat_field="birth_latitude",
+        tz_field="birth_timezone",
+    )
+    place_text = (getattr(model, "birth_place", None) or "").strip()
+    if not place_text or place_text == "未提供":
+        if getattr(model, "birth_longitude", None) is None:
+            setattr(model, "birth_longitude", _DEFAULT_DELHI_LONGITUDE)
+        if getattr(model, "birth_latitude", None) is None:
+            setattr(model, "birth_latitude", _DEFAULT_DELHI_LATITUDE)
 
 
 class VedicChartRequest(FateBridgeBaseRequest):
@@ -22,10 +44,16 @@ class VedicChartRequest(FateBridgeBaseRequest):
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
-        default=77.2090, ge=-180, le=180, description="出生地经度"
+        default=None,
+        ge=-180,
+        le=180,
+        description="出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
     )
     birth_latitude: float | None = Field(
-        default=28.6139, ge=-90, le=90, description="出生地纬度"
+        default=None,
+        ge=-90,
+        le=90,
+        description="出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
     )
     ayanamsa: Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"] = Field(
         default="lahiri", description="恒星岁差体系"
@@ -62,14 +90,16 @@ class VedicChartRequest(FateBridgeBaseRequest):
         default="auto", description="星历数据策略：auto 或 require_data_files"
     )
 
+    @model_validator(mode="after")
+    def _resolve_birth_location(self) -> "VedicChartRequest":
+        _resolve_jyotish_birth_location(self)
+        return self
+
 
 class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
-        unomit_paths=(
-            "vimshottari.mahadashas",
-            "vimshottari.mahadashas.*.subperiods",
-        ),
+        unomit_paths=("timeline.*.antardashas",),
     )
 
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")
@@ -82,10 +112,16 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
-        default=77.2090, ge=-180, le=180, description="出生地经度"
+        default=None,
+        ge=-180,
+        le=180,
+        description="出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
     )
     birth_latitude: float | None = Field(
-        default=28.6139, ge=-90, le=90, description="出生地纬度"
+        default=None,
+        ge=-90,
+        le=90,
+        description="出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
     )
     ayanamsa: Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"] = Field(
         default="lahiri", description="恒星岁差体系"
@@ -121,7 +157,8 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     )
 
     @model_validator(mode="after")
-    def _validate_chara_node_mode(self) -> "VimshottariDashaRequest":
+    def _validate_location_and_chara_node_mode(self) -> "VimshottariDashaRequest":
+        _resolve_jyotish_birth_location(self)
         if not self.include_chara and "node_mode" in self.model_fields_set:
             raise PydanticCustomError(
                 "invalid_mode_parameters",

@@ -21,7 +21,7 @@ def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
@@ -30,29 +30,28 @@ def test_calculate_ziwei_birth_returns_twelve_palaces() -> None:
     result = calculate_ziwei_birth(person)
 
     assert result["analysis_type"] == "紫微斗数命盘"
-    assert result["ziwei_birth"]["engine"] == "fatebridge-offline"
-    assert result["ziwei_birth"]["time_algorithm"] in {"直接时间", "真太阳时"}
-    assert len(result["ziwei_birth"]["palaces"]) == 12
-    assert result["ziwei_birth"]["ming_gong"]["name"] == "命宫"
-    assert result["ziwei_birth"]["shen_gong"]["name"] == "身宫"
-    assert set(result["ziwei_birth"]["sihua"].keys()) == {"lu", "quan", "ke", "ji"}
+    assert result["engine"] == "fatebridge-offline"
+    assert result["time_algorithm"] in {"直接时间", "真太阳时"}
+    assert len(result["palaces"]) == 12
+    assert result["ming_gong"]["name"] == "命宫"
+    assert result["shen_gong"]["name"] == "身宫"
+    assert set(result["sihua"].keys()) == {"lu", "quan", "ke", "ji"}
     assert any(
-        "紫微" in "、".join(palace["stars"])
-        for palace in result["ziwei_birth"]["palaces"]
+        s["name"] == "紫微"
+        for palace in result["palaces"]
+        for s in palace["stars_detail"]
     )
 
-    palaces = result["ziwei_birth"]["palaces"]
+    palaces = result["palaces"]
 
     for palace in palaces:
-        # additive: legacy `stars` list is preserved unchanged
-        assert "stars" in palace
+        assert "stars" not in palace
         assert "stars_detail" in palace
         # a star-less palace must still carry stars_detail as an empty list
         assert isinstance(palace["stars_detail"], list)
-        assert len(palace["stars_detail"]) == len(palace["stars"])
-        for legacy, detail in zip(palace["stars"], palace["stars_detail"]):
-            assert legacy == detail["label"]
+        for detail in palace["stars_detail"]:
             assert set(detail.keys()) == {"name", "label", "brightness", "mutagen"}
+            assert detail["label"].startswith(detail["name"])
 
     # at least one major star must carry a non-null brightness
     all_details = [d for p in palaces for d in p["stars_detail"]]
@@ -87,18 +86,18 @@ def test_calculate_liureng_gods_returns_core_sections() -> None:
         analysis_minute=18,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
         use_true_solar_time=True,
     )
 
     assert result["analysis_type"] == "大六壬起课"
-    assert result["liuren"]["engine"] == "fatebridge-offline"
-    assert result["liuren"]["month_general"]["branch"] == "戌"
-    assert result["liuren"]["month_general"]["branch"]
-    assert len(result["liuren"]["four_lessons"]) == 4
-    assert result["liuren"]["three_transmissions"]["initial"]["branch"]
-    assert result["liuren"]["overview"]
-    assert "空" in result["liuren"]["kongwang"]
+    assert result["engine"] == "fatebridge-offline"
+    assert result["month_general"]["branch"] == "戌"
+    assert result["month_general"]["branch"]
+    assert len(result["four_lessons"]) == 4
+    assert result["three_transmissions"]["initial"]["branch"]
+    assert result["overview"]
+    assert "空" in result["kongwang"]
 
 
 def test_calculate_liureng_runyear_uses_birth_context() -> None:
@@ -108,7 +107,7 @@ def test_calculate_liureng_runyear_uses_birth_context() -> None:
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
@@ -152,7 +151,7 @@ def test_liureng_runyear_independent_of_birth_pillars(
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
     )
 
@@ -183,18 +182,16 @@ def test_calculate_liureng_gods_distinguishes_liuhe_style() -> None:
         analysis_minute=33,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4667,
-        gender="男",
+        gender="male",
     )
-    first = result["liuren"]["four_lessons"][0]
+    first = result["four_lessons"][0]
     assert "relations" not in first
     lesson_1_row = next(
-        row
-        for row in result["liuren"]["branch_relations"]["rows"]
-        if row["id"] == "lesson.1"
+        row for row in result["branch_relations"]["rows"] if row["id"] == "lesson.1"
     )
     assert lesson_1_row["facts"].get("liuhe") is True
     assert first["style_hint"] == "六合"
-    assert result["liuren"]["board_style"] == "涉害"
+    assert result["board_style"] == "涉害"
 
 
 def test_calculate_liureng_gods_uses_zeike_transmission_rule() -> None:
@@ -207,10 +204,10 @@ def test_calculate_liureng_gods_uses_zeike_transmission_rule() -> None:
         analysis_minute=33,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4667,
-        gender="男",
+        gender="male",
     )
-    transmissions = result["liuren"]["three_transmissions"]
-    assert result["liuren"]["board_style"] == "涉害"
+    transmissions = result["three_transmissions"]
+    assert result["board_style"] == "涉害"
     assert [transmissions[k]["branch"] for k in ("initial", "middle", "final")] == [
         "未",
         "子",
@@ -229,11 +226,11 @@ def test_calculate_liureng_gods_uses_fanyin_transmission_rule() -> None:
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
 
-    transmissions = result["liuren"]["three_transmissions"]
-    assert result["liuren"]["board_style"] == "返吟"
+    transmissions = result["three_transmissions"]
+    assert result["board_style"] == "返吟"
     assert transmissions["method"] == "返吟贼克"
     # 阴日 (乙)：初=支上 (亥的上神=sky[亥]=巳)；中=初之冲=亥；末=sky[中]=巳。
     assert transmissions["initial"]["branch"] == "巳"
@@ -252,10 +249,10 @@ def test_calculate_liureng_gods_uses_fuyin_transmission_rule() -> None:
         analysis_hour=2,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
-    transmissions = result["liuren"]["three_transmissions"]
-    assert result["liuren"]["board_style"] == "伏吟"
+    transmissions = result["three_transmissions"]
+    assert result["board_style"] == "伏吟"
     assert transmissions["method"] == "伏吟循刑"
     assert [transmissions[k]["branch"] for k in ("initial", "middle", "final")] == [
         "辰",
@@ -275,12 +272,12 @@ def test_calculate_liureng_gods_prefers_zeike_over_yaoke() -> None:
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
 
-    assert result["liuren"]["board_style"] == "重审"
-    assert result["liuren"]["board_style_detail"] == "重审"
-    assert result["liuren"]["meta"]["selected_lesson_index"] == 4
+    assert result["board_style"] == "重审"
+    assert result["board_style_detail"] == "重审"
+    assert result["meta"]["selected_lesson_index"] == 4
 
 
 def test_calculate_liureng_gods_bazhuan_day_still_prefers_direct_clash() -> None:
@@ -293,10 +290,10 @@ def test_calculate_liureng_gods_bazhuan_day_still_prefers_direct_clash() -> None
         analysis_hour=10,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
-    assert result["liuren"]["board_style_detail"] == "元首"
-    assert result["liuren"]["meta"]["selected_lesson_relation"] == "上克下"
+    assert result["board_style_detail"] == "元首"
+    assert result["meta"]["selected_lesson_relation"] == "上克下"
 
 
 def test_calculate_liureng_gods_remote_clash_precedes_bieze() -> None:
@@ -307,12 +304,12 @@ def test_calculate_liureng_gods_remote_clash_precedes_bieze() -> None:
         analysis_hour=10,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
-    assert result["liuren"]["board_style"] == "遥克"
-    assert result["liuren"]["board_style_detail"] == "弹射"
+    assert result["board_style"] == "遥克"
+    assert result["board_style_detail"] == "弹射"
     assert [
-        result["liuren"]["three_transmissions"][k]["branch"]
+        result["three_transmissions"][k]["branch"]
         for k in ("initial", "middle", "final")
     ] == ["申", "辰", "子"]
 
@@ -328,12 +325,12 @@ def test_calculate_liureng_gods_marks_zhongshen_detail() -> None:
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
 
-    assert result["liuren"]["board_style_detail"] == "重审"
-    assert result["liuren"]["meta"]["selected_lesson_relation"] == "下贼上"
-    assert any(pattern["name"] == "重审课" for pattern in result["liuren"]["patterns"])
+    assert result["board_style_detail"] == "重审"
+    assert result["meta"]["selected_lesson_relation"] == "下贼上"
+    assert any(pattern["name"] == "重审课" for pattern in result["patterns"])
 
 
 def test_calculate_liureng_gods_first_lesson_uses_stem_element() -> None:
@@ -345,12 +342,12 @@ def test_calculate_liureng_gods_first_lesson_uses_stem_element() -> None:
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
     )
 
-    assert result["liuren"]["board_style_detail"] == "重审"
-    assert result["liuren"]["meta"]["selected_lesson_relation"] == "下贼上"
-    assert any(pattern["name"] == "重审课" for pattern in result["liuren"]["patterns"])
+    assert result["board_style_detail"] == "重审"
+    assert result["meta"]["selected_lesson_relation"] == "下贼上"
+    assert any(pattern["name"] == "重审课" for pattern in result["patterns"])
 
 
 def test_calculate_qimen_analysis_returns_nine_palaces() -> None:
@@ -366,19 +363,13 @@ def test_calculate_qimen_analysis_returns_nine_palaces() -> None:
     )
 
     assert result["analysis_type"] == "奇门遁甲"
-    assert result["qimen"]["dun_type"] in {"阳遁", "阴遁"}
-    assert len(result["qimen"]["palaces"]) == 9
-    assert result["qimen"]["zhifu"]["star"]
-    assert result["qimen"]["zhishi"]["door"]
-    assert result["qimen"]["palaces"][0]["door_hexagram"]["name"]
-    assert (
-        result["qimen"]["palaces"][0]["content_palace"]
-        == result["qimen"]["palaces"][0]["name"]
-    )
-    assert (
-        result["qimen"]["palaces"][0]["content_trigram"]
-        == result["qimen"]["palaces"][0]["trigram"]
-    )
+    assert result["dun_type"] in {"阳遁", "阴遁"}
+    assert len(result["palaces"]) == 9
+    assert result["zhifu"]["star"]
+    assert result["zhishi"]["door"]
+    assert result["palaces"][0]["door_hexagram"]["name"]
+    assert result["palaces"][0]["content_palace"] == result["palaces"][0]["name"]
+    assert result["palaces"][0]["content_trigram"] == result["palaces"][0]["trigram"]
 
     assert result["analysis_context"]["time_algorithm"] == "真太阳时"
     assert result["analysis_context"]["corrected_datetime"].startswith(
@@ -393,14 +384,14 @@ def test_calculate_qimen_analysis_returns_nine_palaces() -> None:
         "day": {"stem": "戊", "branch": "申"},
         "hour": {"stem": "癸", "branch": "亥"},
     }
-    assert result["qimen"]["ju_text"] == "阳遁六局下元"
-    assert result["qimen"]["yuan"] == "下元"
-    assert result["qimen"]["fu_tou"] == "甲辰"
-    assert result["qimen"]["day_xun_head"] == "甲辰"
-    assert result["qimen"]["xun_head"] == "甲寅"
-    assert result["qimen"]["day_kongwang"] == "寅卯空"
-    assert result["qimen"]["kongwang"] == "子丑空"
-    assert result["qimen"]["zhifu"] == {
+    assert result["ju_text"] == "阳遁六局下元"
+    assert result["yuan"] == "下元"
+    assert result["fu_tou"] == "甲辰"
+    assert result["day_xun_head"] == "甲辰"
+    assert result["xun_head"] == "甲寅"
+    assert result["day_kongwang"] == "寅卯空"
+    assert result["kongwang"] == "子丑空"
+    assert result["zhifu"] == {
         "star": "天芮",
         "palace": "坤二宫",
         "trigram": "坤",
@@ -408,7 +399,7 @@ def test_calculate_qimen_analysis_returns_nine_palaces() -> None:
         "content_trigram": "坤",
         "code": "芮",
     }
-    assert result["qimen"]["zhishi"] == {
+    assert result["zhishi"] == {
         "door": "死门",
         "palace": "坤二宫",
         "trigram": "坤",
@@ -418,16 +409,16 @@ def test_calculate_qimen_analysis_returns_nine_palaces() -> None:
     }
     zhifu_palace = next(
         palace
-        for palace in result["qimen"]["palaces"]
-        if palace["name"] == result["qimen"]["zhifu"]["palace"]
+        for palace in result["palaces"]
+        if palace["name"] == result["zhifu"]["palace"]
     )
     zhishi_palace = next(
         palace
-        for palace in result["qimen"]["palaces"]
-        if palace["name"] == result["qimen"]["zhishi"]["palace"]
+        for palace in result["palaces"]
+        if palace["name"] == result["zhishi"]["palace"]
     )
-    assert zhifu_palace["star"] == result["qimen"]["zhifu"]["star"]
-    assert zhishi_palace["door"] == result["qimen"]["zhishi"]["door"]
+    assert zhifu_palace["star"] == result["zhifu"]["star"]
+    assert zhishi_palace["door"] == result["zhishi"]["door"]
 
 
 def test_calculate_qimen_analysis_applies_qimen_options() -> None:
@@ -451,10 +442,10 @@ def test_calculate_qimen_analysis_applies_qimen_options() -> None:
         qimen_options={"ju_method": "chaibu"},
     )
 
-    assert optioned_result["qimen"]["ju_method"] == "chaibu"
-    assert optioned_result["qimen"]["ju_term"] == "清明"
-    assert optioned_result["qimen"]["ju_number"] == 7
-    assert default_result["qimen"]["ju_number"] == 6
+    assert optioned_result["ju_method"] == "chaibu"
+    assert optioned_result["ju_term"] == "清明"
+    assert optioned_result["ju_number"] == 7
+    assert default_result["ju_number"] == 6
 
 
 def test_calculate_taiyi_analysis_returns_sixteen_palaces() -> None:
@@ -466,20 +457,20 @@ def test_calculate_taiyi_analysis_returns_sixteen_palaces() -> None:
         analysis_minute=18,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=121.4737,
-        gender="男",
+        gender="male",
         use_true_solar_time=True,
     )
 
     assert result["analysis_type"] == "太乙神数"
-    assert result["taiyi"]["style_label"]
+    assert result["style_label"]
     # 金镜年计核心：724年的积年1937281逐年加一，2026年为1938583，55局。
     # 完整主客算独立验收见 test_taiyi_accuracy.py；软件同源一致不认证原典。
-    assert result["taiyi"]["taiyi_palace"] == "艮"
-    assert result["taiyi"]["wenchang_palace"] == "申"
-    assert len(result["taiyi"]["palace_marks"]) == 16
-    assert result["taiyi"]["core_board"]["main_calculation"] == "陽遁五十五局"
-    assert result["taiyi"]["core_board"]["kook_number"] == 55
-    assert result["taiyi"]["core_board"]["shiji"] == "艮"
+    assert result["taiyi_palace"] == "艮"
+    assert result["wenchang_palace"] == "申"
+    assert len(result["palace_marks"]) == 16
+    assert result["core_board"]["main_calculation"] == "陽遁五十五局"
+    assert result["core_board"]["kook_number"] == 55
+    assert result["core_board"]["shiji"] == "艮"
 
 
 def test_calculate_jinkou_analysis_returns_four_positions() -> None:
@@ -498,24 +489,24 @@ def test_calculate_jinkou_analysis_returns_four_positions() -> None:
 
     assert result["analysis_type"] == "金口诀"
     assert "liuren" not in result and "liureng" not in result
-    assert result["jinkou"]["engine"] == "fatebridge-offline"
-    assert result["jinkou"]["overview"]["di_fen"] == "酉"
-    assert result["jinkou"]["overview"]["month_general"]["branch"] == "戌"
-    assert result["jinkou"]["overview"]["yuejiang"]["branch"] == "申"
+    assert result["engine"] == "fatebridge-offline"
+    assert result["overview"]["di_fen"] == "酉"
+    assert result["overview"]["month_general"]["branch"] == "戌"
+    assert result["overview"]["yuejiang"]["branch"] == "申"
     # 金口诀戊日夜贵未：未贵、午蛇……酉太阴，不能借用大六壬天盘。
-    assert result["jinkou"]["overview"]["guishen"]["name"] == "太阴"
-    assert result["jinkou"]["overview"]["guishen"]["branch"] == "酉"
-    assert result["jinkou"]["overview"]["board_style"] == "金口诀四位"
-    assert result["jinkou"]["overview"]["use_position"] in {
+    assert result["overview"]["guishen"]["name"] == "太阴"
+    assert result["overview"]["guishen"]["branch"] == "酉"
+    assert result["overview"]["board_style"] == "金口诀四位"
+    assert result["overview"]["use_position"] in {
         "人元",
         "贵神",
         "将神",
         "地分",
     }
-    assert len(result["jinkou"]["rows"]) == 4
-    assert result["jinkou"]["overview"]["yuejiang"]["name"]
-    assert result["jinkou"]["overview"]["guishen"]["name"]
-    assert result["jinkou"]["shensha"]
+    assert len(result["rows"]) == 4
+    assert result["overview"]["yuejiang"]["name"]
+    assert result["overview"]["guishen"]["name"]
+    assert result["shensha"]
 
 
 def test_calculate_jinkou_analysis_does_not_borrow_liureng_transmission_rule() -> None:
@@ -532,19 +523,17 @@ def test_calculate_jinkou_analysis_does_not_borrow_liureng_transmission_rule() -
     )
 
     assert "liuren" not in result and "liureng" not in result
-    assert result["jinkou"]["overview"]["board_style_detail"] == "三阴一阳"
+    assert result["overview"]["board_style_detail"] == "三阴一阳"
     # 丙子日巳时巳位：癸 / 天空戌 / 大吉丑 / 巳，唯一阳位是贵神。
-    assert result["jinkou"]["overview"]["use_position"] == "贵神"
-    assert all(
-        item["label"] not in {"课体", "取传"} for item in result["jinkou"]["shensha"]
-    )
+    assert result["overview"]["use_position"] == "贵神"
+    assert all(item["label"] not in {"课体", "取传"} for item in result["shensha"])
 
 
 def test_ziwei_horoscope_request_allows_optional_analysis_datetime() -> None:
     from fatebridge.core.requests.ziwei import ZiweiHoroscopeRequest
 
     req = ZiweiHoroscopeRequest(
-        gender="男",
+        gender="male",
         birth_year=1994,
         birth_month=8,
         birth_day=23,
@@ -561,7 +550,7 @@ def test_ziwei_horoscope_request_allows_optional_analysis_datetime() -> None:
     assert payload["analysis_hour"] == 14
 
     partial_req = ZiweiHoroscopeRequest(
-        gender="男",
+        gender="male",
         birth_year=1994,
         birth_month=8,
         birth_day=23,
@@ -572,7 +561,7 @@ def test_ziwei_horoscope_request_allows_optional_analysis_datetime() -> None:
     assert partial_req.analysis_month is None
 
     omitted_req = ZiweiHoroscopeRequest(
-        gender="男",
+        gender="male",
         birth_year=1994,
         birth_month=8,
         birth_day=23,
@@ -589,7 +578,7 @@ def test_calculate_ziwei_horoscope_returns_six_scopes() -> None:
         birth_month=8,
         birth_day=23,
         birth_hour=14,
-        gender="男",
+        gender="male",
     )
     result = calculate_ziwei_horoscope(
         person,
@@ -599,10 +588,9 @@ def test_calculate_ziwei_horoscope_returns_six_scopes() -> None:
         analysis_hour=14,
     )
     assert result["analysis_type"] == "紫微斗数运限"
-    h = result["ziwei_horoscope"]
-    assert h["engine"] == "fatebridge-offline"
-    assert h["nominal_age"] == 2026 - 1994 + 1  # 虚岁 drives 大限 selection
-    assert set(h["scopes"]) == {
+    assert result["engine"] == "fatebridge-offline"
+    assert result["nominal_age"] == 2026 - 1994 + 1  # 虚岁 drives 大限 selection
+    assert set(result["scopes"]) == {
         "decadal",
         "minor_limit",
         "yearly",

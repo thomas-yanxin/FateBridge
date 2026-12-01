@@ -7,8 +7,8 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干�
 完整闭环、四端参数映射与错误恢复矩阵见[Agent 快速上手](docs/agent/quickstart.md)和[Agent 协议规范](docs/agent/protocol.md)。
 
 1. **发现（Discover）**：覆盖 12 套传统（`tradition`）、6 类意图（`intent`）与 8 种输入形态（`input_mode`）。MCP 已连接且定义清楚时直接调用；仅在参数不明时用 `discover_tools`（按名称/过滤条件检索，`detail="brief"` 或仅在需要完整输出 Schema 时传 `detail="full"` + `include_output_schema=True`），本地无连接可用 `fatebridge discover`（加 `--pretty` 缩进），离线快照见[按需合同索引](docs/contracts/README.md)（以实时连接为准，不因文件存在调用隐藏工具）。
-2. **调用（Call）**：未知出生时刻不能猜或填默认/示例；支持三柱模式的工具（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）在明确不知时辰时显式传 `birth_time_unknown=true`（不传 `birth_hour`），无法缺省时辰的排盘不强行补齐。多工具/多主体共享资料优先用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file`），支持 `subjects`、`context`（地点与时刻自动透传至 `return_*`）、`window_start`/`window_end` 及结果 `shared` `$ref` 提升；复现固定时钟传 `as_of`。风水口径与图层结构见[家居风水参考](docs/reference/domains/fengshui.md)。
-3. **解读（Interpret）**：默认交付返回核心层，被省略的可选重型次级块记入 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）。按需展开传 `include`（视图名、点号路径或 `["*"]` 无损全量），严格投影替换返回载荷传 `fields`（两者互斥，各端严格校验并附 `constraints.available` 与 `suggestions`）。
+2. **调用（Call）**：未知出生时刻不能猜或填默认/示例；支持三柱模式的工具（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）在明确不知时辰时显式传 `birth_time_unknown=true`（不传 `birth_hour`），无法缺省时辰的排盘不强行补齐。多工具/多主体共享资料优先用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file`），支持 `subjects`、`context`（`analysis_*` 地点与时刻自动透传至分析、事件与返照类工具）、`window_start`/`window_end` 及结果 `shared` `$ref` 提升；复现固定时钟传 `as_of`。风水口径与图层结构见[家居风水参考](docs/reference/domains/fengshui.md)。
+3. **解读（Interpret）**：交付遵循三层模型——默认核心层仅返回确定性领域事实与可操作信号（无告警且无省略时不输出 `run_metadata`）；可选重型领域块由各工具 `omit_views` 省略；学术溯源、工程依据与完整执行回执归入通用 `audit` 视图。被省略的视图名记入 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）。按需展开传 `include`（领域视图名、`"audit"`、点号路径或 `["*"]` 无损全量），严格投影替换返回载荷传 `fields`（无告警且未显式投影 `run_metadata` 时省略之；`include` 与 `fields` 互斥，各端严格校验并附 `constraints.available` 与 `suggestions`）。
 4. **恢复（Recover）**：核对 `isError`、实际时区与时间粒度；按 `error_code`、`issues[].code` 与 `constraints` 修正输入，仅 `retryable=true` 时重试。更正事实后重建受影响输入；解释未变结果无需重算。
 
 最小可运行 `batch` JSON 示例（键名与枚举均为英文 `snake_case`，工具业务参数放入 `arguments`）：
@@ -27,11 +27,11 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干�
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
-    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
@@ -45,7 +45,7 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干�
 
 - 变更前检查实际代码、共享契约、相关测试和 Git 状态，保留无关改动。1.0 发布前不保留向后兼容：直接删除过时接口、字段和实现，同步更新调用方、测试和文档，不为旧行为编写迁移脚本、兼容别名或回退分支。
 - 每条计算规则由一个领域组件负责；REST、MCP、CLI 与 Python SDK 共用领域服务与契约。变更后分别验证算法结果和三端一致性，验收时区分本地协议、真实模型行为与部署结果。
-- 书目元数据按来源维护一份，规则引用来源与版本，结果保留核验所需的规则轨迹、精度与缺项。
+- 书目元数据按来源维护一份，领域服务与输出契约完整保留核验所需的规则轨迹、精度与缺项（学术/工程溯源字段在契约中通过 `AUDIT_FACT` / `audit_field` / `AuditOutput` 声明）；默认交付仅暴露干净确定性的核心层，调用方传入 `include=["audit"]`（或 `["*"]`）即可无损获取完整溯源与执行回执。
 - 包管理统一使用 `uv`：`uv sync --extra dev` 准备源码环境，`uv run --extra dev` 运行命令，`uv add` / `uv remove` 变更依赖，`uv build` 构建。
 - 用 `uv run --extra dev python scripts/build_codex_call_contracts.py` 生成按需调用合同，加 `--check` 检查漂移；不得手改生成文件，完整 Schema 留在合同中。
 

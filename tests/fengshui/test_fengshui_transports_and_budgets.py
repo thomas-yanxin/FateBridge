@@ -64,7 +64,7 @@ TARGETED_INCLUDES: dict[str, list[str]] = {
     "annual_stars": ["layers.annual_stars.time_context.timing"],
     "monthly_stars": ["layers.monthly_stars.daily_stars.palaces"],
     "xuankong_house_chart": [
-        "layers.xuankong_natal.chart.structure.classical_patterns"
+        "layers.xuankong_natal.candidates.*.structure.classical_patterns"
     ],
     "assess": ["layout_analysis.element_relationships"],
 }
@@ -369,12 +369,12 @@ def test_wildcard_default_omit_over_empty_lists() -> None:
     )
     assert bz_inc["layers"]["bazhai"]["occupants"] == []
 
-    # Empty candidates=[] on uniquely resolved fengshui_xuankong_house_chart behaves identically.
+    # Empty candidates=[] on partial fengshui_xuankong_house_chart behaves identically.
     xk_spec = SPECS["xuankong_house_chart"]
-    xk_req = xk_spec.request_model.model_validate(payload("xuankong_house_chart"))
+    xk_req = xk_spec.request_model.model_validate({})
     xk_raw = execute_with_receipt(xk_spec, xk_req, options=options)
     xk_default = cast(dict[str, Any], deliver_response(xk_raw, spec=xk_spec))
-    xk_omitted_fields = xk_default["run_metadata"].get("omitted_fields") or []
+    xk_omitted_fields = xk_default.get("run_metadata", {}).get("omitted_fields") or []
     assert "layers.xuankong_natal.candidates.*.flight_details" not in xk_omitted_fields
     xk_inc = cast(
         dict[str, Any],
@@ -448,16 +448,15 @@ def test_latency_and_payload_and_schema_budgets() -> None:
 
         if spec.name == "fengshui_assess":
             assert set(default_out) == {
-                "analysis_type",
-                "engine",
                 "status",
                 "layers",
                 "palace_overlay",
                 "layout_analysis",
-                "coverage",
                 "summary",
                 "run_metadata",
             }
+            audit_out = deliver_response(raw, spec=spec, include=["audit"])
+            assert {"analysis_type", "engine", "coverage"} <= set(audit_out)
             assert set(full_out) == {
                 "analysis_type",
                 "engine",
@@ -734,7 +733,8 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
         spec=specs["fengshui_xuankong_house_chart"],
     )
     assert xk_empty["layers"]["xuankong_natal"]["period_context"] == {}
-    assert xk_empty["layers"]["xuankong_natal"]["chart"] == {}
+    assert "chart" not in xk_empty["layers"]["xuankong_natal"]
+    assert xk_empty["layers"]["xuankong_natal"]["candidates"] == []
 
     xk_full = deliver_response(
         execute_with_receipt(
@@ -747,7 +747,9 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
         spec=specs["fengshui_xuankong_house_chart"],
         include=["*"],
     )
-    qixing = xk_full["layers"]["xuankong_natal"]["chart"]["structure"][
+    assert "chart" not in xk_full["layers"]["xuankong_natal"]
+    assert len(xk_full["layers"]["xuankong_natal"]["candidates"]) == 1
+    qixing = xk_full["layers"]["xuankong_natal"]["candidates"][0]["structure"][
         "classical_patterns"
     ]["qixing_dajie"]
     assert qixing["li_gong_dajie"]["matched_group"] == []

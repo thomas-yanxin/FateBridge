@@ -17,47 +17,52 @@ from fatebridge.core.sukuyo.calendar import calendar_mansion, day_evidence
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
-from fatebridge.utils.house_systems import InvalidHouseSystemError, house_system_fields
+from fatebridge.utils.house_systems import (
+    InvalidHouseCodeError,
+    OfflineHouseSystem,
+    UnsupportedGauquelinError,
+    resolve_offline_house_code,
+)
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
 def _resolve_suzhan_chart_options(
-    house_system: int | str, zodiac_type: str
-) -> tuple[int, str, int, str]:
+    house_system: OfflineHouseSystem, zodiac_type: str
+) -> tuple[OfflineHouseSystem, OfflineHouseSystem, int, str]:
     if isinstance(house_system, bool):
         raise ValueError("house_system不能为布尔值")
     try:
-        house_fields = house_system_fields(house_system, default="D")
-    except InvalidHouseSystemError as exc:
+        resolve_offline_house_code(house_system)
+    except (InvalidHouseCodeError, UnsupportedGauquelinError) as exc:
         raise ValueError(str(exc)) from exc
-    hsys = house_fields["house_system_code"]
-    if hsys is None:
-        raise ValueError(
-            f"宿占星图暂仅支持0..8宫制，不支持 {house_fields['house_system']}。"
-        )
     if not isinstance(zodiac_type, str):
-        raise ValueError("zodiac_type必须为Tropic或Sidereal。")
+        raise ValueError("zodiac_type必须为tropical或sidereal。")
     token = zodiac_type.strip().casefold()
-    if token in {"tropic", "tropical"}:
-        return hsys, house_fields["house_system"], 0, "Tropic"
+    if token == "tropical":
+        return house_system, house_system, 0, "tropical"
     if token == "sidereal":
-        return hsys, house_fields["house_system"], 1, "Sidereal"
-    raise ValueError("zodiac_type必须为Tropic或Sidereal。")
+        return house_system, house_system, 1, "sidereal"
+    raise ValueError("zodiac_type必须为tropical或sidereal。")
 
 
 def build_suzhan_result(
     *,
-    date: str,
-    time: str | None = None,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int | None = None,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     szchart: int = 0,
     szshape: int = 0,
     house_start_mode: int = 1,
     doubing_su28: bool = True,
-    house_system: int | str = "D",
-    zodiac_type: str = "Tropic",
+    house_system: OfflineHouseSystem = "equal_mc",
+    zodiac_type: str = "tropical",
     leap_month_policy: str = "unresolved",
     natal_mansion: str | None = None,
     activity: str | None = None,
@@ -72,27 +77,55 @@ def build_suzhan_result(
     target_year: int | None = None,
     urgent: bool = False,
 ) -> dict[str, Any]:
-    if time is not None and not time.strip():
-        raise ValueError("钟时须为已知时间；未知请省略或用null，空字符串不能代替未知。")
     hsys, resolved_house_system, zodiacal, normalized_zodiac_type = (
         _resolve_suzhan_chart_options(house_system, zodiac_type)
     )
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
-    parsed_longitude = parse_geo_coordinate(longitude, axis="longitude")
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
+    parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
     coordinates_supplied = parsed_latitude is not None or parsed_longitude is not None
-    compute_chart = time is not None and (coordinates_supplied or chart_requested)
+    compute_chart = analysis_hour is not None and (
+        coordinates_supplied or chart_requested
+    )
     if compute_chart and (parsed_latitude is None or parsed_longitude is None):
-        raise ValueError("计算宿占星图需要完整经纬度，请提供latitude和longitude。")
+        raise ValueError(
+            "计算宿占星图需要完整经纬度，请提供analysis_latitude和analysis_longitude。"
+        )
     normalized_szchart = 1 if szchart else 0
     normalized_szshape = 1 if szshape else 0
     normalized_house_start_mode = 2 if house_start_mode == 2 else 1
     include_su28 = bool(doubing_su28)
     chart_variant = "guolao_chart" if normalized_szchart else "chart"
-    if compute_chart and normalized_szchart and (hsys != 8 or zodiacal != 0):
+    if compute_chart and normalized_szchart and (hsys != "equal_mc" or zodiacal != 0):
         raise ValueError("宿占果老盘模式暂仅支持固定离线宫制 / 黄道语义。")
-    date_text = normalize_date_text(date)
-    time_text = normalize_time_text(time) if time is not None else None
-    timezone_name = timezone or DEFAULT_BIRTH_TIMEZONE
+    date_text = normalize_date_text(
+        f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+    )
+    time_text = (
+        normalize_time_text(
+            f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
+        )
+        if analysis_hour is not None
+        else None
+    )
+    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    if analysis_utc_offset is not None and analysis_hour is not None:
+        from datetime import datetime as _dt
+
+        from fatebridge.utils.civil_clock import resolve_civil_clock
+
+        resolve_civil_clock(
+            _dt(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                analysis_second,
+            ),
+            timezone_name,
+            analysis_utc_offset,
+            offset_field="analysis_utc_offset",
+        )
     input_normalized: dict[str, Any] = {
         "date": date_text,
         "time": time_text,
@@ -118,7 +151,7 @@ def build_suzhan_result(
     if distance_rule != "symmetric":
         input_normalized["distance_rule"] = distance_rule
     if not compute_chart:
-        clock_known = time is not None
+        clock_known = analysis_hour is not None
         layer_status = (
             "not_computed_missing_coordinates"
             if clock_known
@@ -235,9 +268,7 @@ def build_suzhan_result(
     params = dict(response["params"])
     params["su28_method"] = METHOD
     params["su28_astronomical_accuracy"] = (
-        "declared_modern_anchor_model_not_classical_certified"
-        if astronomy
-        else "not_computed"
+        "declared_modern_anchor_model" if astronomy else "not_computed"
     )
     calculation_layers = {
         "calendar": response["sukuyo"]["calendar"]["status"],

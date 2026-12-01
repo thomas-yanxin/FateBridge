@@ -18,17 +18,17 @@ def controlled_history():
     at = epoch + 4
     following = math.nextafter(at, math.inf)
     positions = dict(
-        Sun=250, Moon=100, Mercury=160, Venus=200, Mars=7, Jupiter=330, Saturn=12
+        sun=250, moon=100, mercury=160, venus=200, mars=7, jupiter=330, saturn=12
     )
     speeds = {planet: 0.1 for planet in positions}
-    speeds.update(Mars=0.8, Saturn=0.02)
+    speeds.update(mars=0.8, saturn=0.02)
     states = {
         planet: {
-            "planet": planet,
-            "planet_label": planet,
+            "id": planet,
+            "label_zh": planet,
             "longitude": longitude,
-            "speed": speeds[planet],
-            "sign": "Aries",
+            "longitude_speed": speeds[planet],
+            "sign": "aries",
             "dignities": [],
         }
         for planet, longitude in positions.items()
@@ -40,7 +40,7 @@ def controlled_history():
         "events": [
             {
                 "kind": "station",
-                "bodies": ["Mars"],
+                "bodies": ["mars"],
                 "root_bracket_tt": [at, following],
                 "julian_day_tt": (at + following) / 2,
                 "epoch_relation": "future",
@@ -72,7 +72,7 @@ def test_recipient_reversal_that_can_precede_applicant_does_not_certify_pattern(
     history["events"].append(
         {
             "kind": "station",
-            "bodies": ["Saturn"],
+            "bodies": ["saturn"],
             "root_bracket_tt": [left, right],
             "julian_day_tt": (left + right) / 2,
             "epoch_relation": (
@@ -82,7 +82,7 @@ def test_recipient_reversal_that_can_precede_applicant_does_not_certify_pattern(
         }
     )
     history["events"].sort(key=lambda e: e["julian_day_tt"])
-    roles = ("Saturn", "Mars") if reverse_roles else ("Mars", "Saturn")
+    roles = ("saturn", "mars") if reverse_roles else ("mars", "saturn")
     result = evaluate_event_paths(history, *roles, "day", states, _applying_aspect)
     assert not result["refranation_patterns"]
     direct = next(path for path in result["paths"] if path["mode"] == "direct")
@@ -106,7 +106,7 @@ def test_no_recipient_station_or_a_strictly_later_one_preserves_selected_pattern
         history["events"].append(
             {
                 "kind": "station",
-                "bodies": ["Saturn"],
+                "bodies": ["saturn"],
                 "root_bracket_tt": [at, at],
                 "julian_day_tt": at,
                 "epoch_relation": "future",
@@ -116,10 +116,10 @@ def test_no_recipient_station_or_a_strictly_later_one_preserves_selected_pattern
     else:
         pass
     result = evaluate_event_paths(
-        history, "Mars", "Saturn", "day", states, _applying_aspect
+        history, "mars", "saturn", "day", states, _applying_aspect
     )
     assert len(result["refranation_patterns"]) == 1
-    assert result["refranation_patterns"][0]["applicant"] == "Mars"
+    assert result["refranation_patterns"][0]["applicant"] == "mars"
     assert "full_original_text_acceptance" not in result
 
 
@@ -150,7 +150,7 @@ def test_unresolved_principal_contact_must_be_after_the_refranation_station(
         right = math.nextafter(left, math.inf)
     else:
         left = right = math.nextafter(station["root_bracket_tt"][1], math.inf)
-    actors = ["Mars", "Saturn"] if principal_pair else ["Mercury", "Venus"]
+    actors = ["mars", "saturn"] if principal_pair else ["mercury", "venus"]
     if unresolved_kind == "continuous":
         history["unresolved_intervals"] = [
             dict(
@@ -176,7 +176,7 @@ def test_unresolved_principal_contact_must_be_after_the_refranation_station(
             )
         )
         history["events"].sort(key=lambda event: event["julian_day_tt"])
-    roles = ("Saturn", "Mars") if reverse_roles else ("Mars", "Saturn")
+    roles = ("saturn", "mars") if reverse_roles else ("mars", "saturn")
     result = evaluate_event_paths(history, *roles, "day", states, _applying_aspect)
     blocked = principal_pair and location in {"question", "before", "touching"}
     assert len(result["refranation_patterns"]) == (0 if blocked else 1)

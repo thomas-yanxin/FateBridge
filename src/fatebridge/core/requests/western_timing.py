@@ -8,27 +8,18 @@ from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
+    AnalysisLocationMixin,
     AstroHouseValidatorMixin,
     OptionalAnalysisClockFields,
-    ReturnLocationMixin,
-    TimeWindowMixin,
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
-from fatebridge.core.time_window import WindowPolicy, parse_window_bound
-
-TransitBodyName = Literal[
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Uranus",
-    "Neptune",
-    "Pluto",
-]
+from fatebridge.core.time_window import (
+    TimeWindowMixin,
+    WindowPolicy,
+    parse_window_bound,
+)
+from fatebridge.utils.astro_vocab import TransitBodyName
 
 WesternTimingTechnique = Literal[
     "firdaria",
@@ -58,7 +49,7 @@ class WesternTimingBaseRequest(
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
         default_span_days=1826,
-        unomit_paths=("decennials.timeline",),
+        unomit_paths=("timeline",),
     )
 
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
@@ -67,7 +58,7 @@ class WesternTimingBaseRequest(
     )
 
 
-class WesternReturnTimingRequest(ReturnLocationMixin, WesternTimingBaseRequest):
+class WesternReturnTimingRequest(AnalysisLocationMixin, WesternTimingBaseRequest):
     """Request model for solar and lunar return timing techniques."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
@@ -83,7 +74,7 @@ class WesternFirdariaRequest(WesternTimingBaseRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=7305,
-        unomit_paths=("firdaria.timeline",),
+        unomit_paths=("timeline",),
     )
 
     firdaria_night_order: Literal["nodes_at_end", "nodes_after_mars"] = Field(
@@ -124,9 +115,9 @@ class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
             "alcabitius, or equatorial (oblique ascension for Asc, RAMC for MC)."
         ),
     )
-    pd_time_key: Literal["Ptolemy", "Naibod", "Cardan", "Solar_Arc", "Van_Dam"] = Field(
-        default="Ptolemy",
-        description="Primary direction time key: Ptolemy, Naibod, Cardan, Solar_Arc, or Van_Dam.",
+    pd_time_key: Literal["ptolemy", "naibod", "cardan", "solar_arc", "van_dam"] = Field(
+        default="ptolemy",
+        description="Primary direction time key: ptolemy, naibod, cardan, solar_arc, or van_dam.",
     )
     pd_direction_mode: Literal["zodiacal", "mundane"] = Field(
         default="zodiacal",
@@ -188,7 +179,7 @@ class WesternPrimaryDirectionsRequest(
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
-        unomit_paths=("primary_directions.timeline",),
+        unomit_paths=("timeline",),
     )
 
     @model_validator(mode="after")
@@ -244,7 +235,7 @@ class WesternAspectHitsFields(BaseModel):
 
 
 class WesternAspectTimingRequest(
-    ReturnLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+    AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
     """Request model for standalone aspect-hit timing tools (solar_arc, chart_for_year)."""
 
@@ -260,10 +251,10 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
         unomit_paths=(
-            "zodiacal_releasing.*.level_1_timeline",
-            "zodiacal_releasing.*.level_2_timeline",
-            "zodiacal_releasing.*.level_3_timeline",
-            "zodiacal_releasing.*.level_4_timeline",
+            "*.level_1_timeline",
+            "*.level_2_timeline",
+            "*.level_3_timeline",
+            "*.level_4_timeline",
         ),
     )
 
@@ -307,7 +298,7 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
 
 
 class WesternTransitRequest(
-    ReturnLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+    AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
 
@@ -337,7 +328,7 @@ class WesternTransitRequest(
     transit_bodies: list[TransitBodyName] | None = Field(
         default=None,
         min_length=1,
-        description="Optional subset of transiting planets (Sun..Pluto) to evaluate.",
+        description="Optional subset of transiting planets (sun..pluto) to evaluate.",
     )
 
     @model_validator(mode="after")
@@ -356,10 +347,10 @@ class WesternTransitRequest(
         return self
 
 
-_RETURN_LOCATION_FIELDS = frozenset(
-    {"return_place", "return_longitude", "return_latitude", "return_timezone"}
+_ANALYSIS_LOCATION_FIELDS = frozenset(
+    {"analysis_place", "analysis_longitude", "analysis_latitude", "analysis_timezone"}
 )
-_RETURN_LOCATION_TECHNIQUES = frozenset(
+_ANALYSIS_LOCATION_TECHNIQUES = frozenset(
     {"solar_return", "lunar_return", "transit", "given_year"}
 )
 _FIRDARIA_FIELDS = frozenset({"firdaria_night_order", "firdaria_year_basis"})
@@ -432,8 +423,8 @@ class WesternTimingRequest(
             return self
 
         fields_set = self.model_fields_set
-        if not (effective_techniques & _RETURN_LOCATION_TECHNIQUES):
-            bad = sorted(fields_set & _RETURN_LOCATION_FIELDS)
+        if not (effective_techniques & _ANALYSIS_LOCATION_TECHNIQUES):
+            bad = sorted(fields_set & _ANALYSIS_LOCATION_FIELDS)
             if bad:
                 raise PydanticCustomError(
                     "invalid_mode_parameters",

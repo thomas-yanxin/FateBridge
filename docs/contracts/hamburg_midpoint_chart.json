@@ -6,11 +6,11 @@
     "comparative_geometry": "Witte1924 comparative_geometry reconstructs five stated anchor rotations and the four-point mirror system from the same native factors. Coordinates are symbolic; use the actual Aries Point for tropical axes in a sidereal display.",
     "daily_meridian": "The selected Witte 1924 p.15 equation is solar_arc_analysis.daily_meridian: IC.day=IC.natal+solar_arc-Sun.natal.tropical+Sun.target.tropical, MC.day=IC.day+180.",
     "fictitious_elements": "Hypothetical factors in midpoint_analysis.factors[*] emit kind=\"hypothetical\", model=\"swisseph_fictitious_elements\", and element_name; do not infer hypothetical orbit provenance from physical-body Moshier/Swiss flags.",
-    "house_roles": "Keep the selected base-chart12-house system separate from native reference-angle extraction, Meridian cusps and the custom13-sector partition. In the current numeric policy hsys1 is Alcabitus (SwissB), never Equal.",
+    "house_roles": "Keep the selected base-chart 12-house system separate from native reference-angle extraction, Meridian cusps and the custom 13-sector partition. Use canonical snake_case house_system keys (e.g. alcabitus, equal, placidus, whole_sign).",
     "meridian_houses": "The selected Witte 1923 p.34 natal construction (Swiss X) spaces cusp right ascensions by 30 degrees. Cusp 1 is the equatorial ascendant. Read the physical Ascendant and Midheaven in factors and the selected base houses in base_chart.",
     "meridian_placement": {
       "coordinates": "使用同run原生黄经与黄纬；恒星显示先按天体同历元的实际视偏移还原回归黄经，投影交角与其原生角度历元另列。10物理天体、1解析平均月交点和8数学假设点分开计数，3个角点参考未纳入。",
-      "limits": "生时误差未知不补0；极点数值退化保留未定。原刊p59第11、12、2宫与两个预定交角模型尚未协调，不拟合勘误；几何关系不是整部原书、宫内关键词、寿命或现实事件预测的验收。",
+      "limits": "生时误差未知不补0；极点数值退化保留未定。原刊p59第11、12、2宫与两个预定交角模型尚未协调，不拟合勘误。",
       "purpose": "读取Witte1924具名子午宫赤经落宫，不按黄经区间代替三维投影。",
       "reading": "按factor_placement.factors的id、kind、model、input_ecliptic_latitude、right_ascension、house/house_position和latitude_changes_house解读；longitude_only_control只是反事实诊断。"
     },
@@ -18,7 +18,7 @@
     "native_layer": "midpoint_analysis uses unrounded 22-factor geometry and a shared UTC/TT/UT1 policy. Sensitive-point equations double the midpoint period and orb; folded-only occupancy does not activate the direct source example.",
     "physical_ephemeris": "Read midpoint_analysis.profile.physical_ephemeris_source for actual per-factor models and observed se1 file names, ranges and DE headers. Files, hypothetical orbit elements and Earth rotation are distinct.",
     "progression_key": {
-      "limits": "精确算术与真实接口一致性不代表原典整体已验收。",
+      "limits": "仅覆盖已实现的星历日推进算术与接口一致性。",
       "purpose": "核对实际太阳弧年长钥匙及其与Witte1923推运常数原刊的关系。只在给定analysis_datetime时读取该层。",
       "reading": "读取profile.key_policy/year_days/key_years/progressed_julian_day_tt与key_source_comparison。原刊八项时角运算有两项不一致，残差单位为时角时间秒；它们不属于当前命盘，不能加到用户钟时或黄经。民用夜间日期与正午起算天文日标签尚未独立裁定，不从事件反推。",
       "source_boundary": "实际使用1个TT星历日/365.25个UTC日历日的FateBridge符号约定；不是该原刊常数法的完整实现。"
@@ -44,24 +44,25 @@
     "midpoint_aspects",
     "midpoint_analysis.factors",
     "midpoint_analysis.midpoint_axes",
-    "midpoint_analysis.profile.physical_ephemeris_source",
     "midpoint_analysis.dials",
     "midpoint_analysis.solar_arc_analysis.dials",
     "midpoint_analysis.solar_arc_analysis.directed_factors",
     "midpoint_analysis.solar_arc_analysis.original_table_1925",
     "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
-    "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
     "midpoint_analysis.solar_arc_analysis.daily_meridian",
     "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry",
     "midpoint_analysis.birth_time_sensitivity.factor_spans",
     "midpoint_analysis.birth_time_sensitivity.source_pattern",
     "midpoint_analysis.birth_time_sensitivity.samples",
-    "midpoint_analysis.birth_time_sensitivity.physical_ephemeris_sources",
     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
     "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
     "midpoint_analysis.comparative_geometry"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "base_chart": {
       "fields": [
         "base_chart.chart_profile",
@@ -78,7 +79,6 @@
         "midpoint_analysis.birth_time_sensitivity.factor_spans",
         "midpoint_analysis.birth_time_sensitivity.source_pattern",
         "midpoint_analysis.birth_time_sensitivity.samples",
-        "midpoint_analysis.birth_time_sensitivity.physical_ephemeris_sources",
         "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.samples",
         "midpoint_analysis.solar_arc_analysis.birth_time_sensitivity.source_pattern",
         "midpoint_analysis.comparative_geometry"
@@ -95,8 +95,7 @@
     "midpoint_axes": {
       "fields": [
         "midpoint_analysis.factors",
-        "midpoint_analysis.midpoint_axes",
-        "midpoint_analysis.profile.physical_ephemeris_source"
+        "midpoint_analysis.midpoint_axes"
       ],
       "purpose": "展开 22 因素与 253 条完整中点轴明细。"
     },
@@ -112,7 +111,6 @@
         "midpoint_analysis.solar_arc_analysis.directed_factors",
         "midpoint_analysis.solar_arc_analysis.original_table_1925",
         "midpoint_analysis.solar_arc_analysis.profile.key_source_comparison",
-        "midpoint_analysis.solar_arc_analysis.profile.sun_ephemeris_source",
         "midpoint_analysis.solar_arc_analysis.daily_meridian",
         "midpoint_analysis.solar_arc_analysis.mixed_pair_geometry"
       ],
@@ -243,7 +241,13 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
+        "description": "性别（可选：male / female / unknown，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"
@@ -260,9 +264,21 @@
         "type": "string"
       },
       "house_system": {
-        "description": "Optional offline house system override; if omitted, FateBridge keeps each chart variant's historical default. Accepts SE letters, keys, or integer codes 0..8 (0=whole_sign, 1=Alcabitus, 2=Regiomontanus, 3=Placidus, 4=Koch, 5=Vehlow Equal, 6=Polich Page, 7=Sripati, 8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
+        "description": "Optional canonical offline snake_case house system override; if omitted, FateBridge keeps each chart variant's historical default. Explicit values must be a supported canonical offline snake_case house system name (whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal",
+          null
+        ],
         "type": [
-          "integer",
           "string",
           "null"
         ]
@@ -307,10 +323,10 @@
         "type": "boolean"
       },
       "zodiac_type": {
-        "description": "Optional offline zodiac override ('Tropic' or 'Sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
+        "description": "Optional offline zodiac override ('tropical' or 'sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
         "enum": [
-          "Tropic",
-          "Sidereal",
+          "tropical",
+          "sidereal",
           null
         ],
         "type": [

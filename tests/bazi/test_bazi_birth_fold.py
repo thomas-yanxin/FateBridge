@@ -110,13 +110,13 @@ def test_opt_in_receipt_states_actual_instant_rules_and_unverified_source_precis
 
 
 def test_selected_timezone_is_kept_for_future_dayun_boundaries() -> None:
-    a = PersonInfo(**SHANGHAI, birth_utc_offset="+09:00", gender="男")
+    a = PersonInfo(**SHANGHAI, birth_utc_offset="+09:00", gender="male")
     aa = normalize_birth_time(a)
     b = a.model_copy(update={"birth_timezone": "+09:00"})
     bb = normalize_birth_time(b)
     fixed, named = [
         TimingAnalysis.calculate_dayun_timeline(
-            n.input_datetime, "男", ("丁", "酉"), timezone_name=n.timezone, periods=2
+            n.input_datetime, "male", ("丁", "酉"), timezone_name=n.timezone, periods=2
         )
         for n in (bb, aa)
     ]

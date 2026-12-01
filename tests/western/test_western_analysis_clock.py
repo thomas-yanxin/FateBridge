@@ -48,22 +48,40 @@ AS_OF = "2026-10-14T12:00:00+08:00"
 @pytest.mark.parametrize(
     "clock,expected",
     [
-        ({}, "10:30"),
+        ({}, "00:00"),
         ({"analysis_hour": 12, "analysis_minute": 0}, "12:00"),
         ({"analysis_hour": 0, "analysis_minute": 0}, "00:00"),
         ({"analysis_hour": 23, "analysis_minute": 59}, "23:59"),
-        ({"analysis_hour": 12}, "12:30"),
-        ({"analysis_minute": 7}, "10:07"),
+        ({"analysis_hour": 12}, "12:00"),
+        ({"analysis_minute": 7}, "00:07"),
     ],
 )
-def test_target_clock_overrides_preserve_date_only_defaults(
+def test_target_clock_overrides_default_to_midnight_on_explicit_date(
     clock, expected: str
 ) -> None:
     info = build_predictive_birth_info(**BIRTH)
-    with call_clock("2031-01-01T00:00:00Z"):
+    with call_clock("2031-01-01T15:45:00Z"):
         target = build_analysis_datetime(info, **DATE, **clock)
     assert target.isoformat() == f"2026-10-14T{expected}:00+08:00"
     assert info.local_datetime.isoformat() == "1990-05-15T10:30:00+09:00"
+
+
+@pytest.mark.parametrize(
+    "clock,expected",
+    [
+        ({}, "2031-01-01T23:45:00+08:00"),
+        ({"analysis_hour": 6}, "2031-01-01T06:45:00+08:00"),
+        ({"analysis_minute": 5}, "2031-01-01T23:05:00+08:00"),
+        ({"analysis_hour": 0, "analysis_minute": 0}, "2031-01-01T00:00:00+08:00"),
+    ],
+)
+def test_omitted_date_uses_call_clock_instead_of_natal_clock(
+    clock, expected: str
+) -> None:
+    info = build_predictive_birth_info(**BIRTH)
+    with call_clock("2031-01-01T15:45:00Z"):
+        target = build_analysis_datetime(info, **clock)
+    assert target.isoformat() == expected
 
 
 @pytest.mark.parametrize(
@@ -80,7 +98,7 @@ def test_target_clock_overrides_preserve_date_only_defaults(
             "+08:00",
             "9999-12-31T23:59:59.999999Z",
             {},
-            "2026-10-14T10:30:00+08:00",
+            "2026-10-14T00:00:00+08:00",
             id="upper",
         ),
     ],
@@ -236,7 +254,9 @@ def test_exact_clock_reaches_every_timing_engine_through_all_transports(
         context = output["analysis_context"]
         assert context["analysis_datetime"] == "2026-10-14T12:07:00+08:00"
         assert context["birth_datetime"] == "1990-05-15T10:30:00+09:00"
-        assert "current_time_frozen" not in output["run_metadata"].get("warnings", [])
+        assert "current_time_frozen" not in output.get("run_metadata", {}).get(
+            "warnings", []
+        )
     business = [
         {k: v for k, v in output.items() if k != "run_metadata"}
         for output in [response.json(), complete, cli_payload]
@@ -274,7 +294,7 @@ def test_invalid_clock_is_rejected_consistently(
 
 def test_exact_clock_changes_computed_transit_and_matches_standalone() -> None:
     kwargs = {**BIRTH, **DATE}
-    legacy = calculate_timing_tool("transit_chart", **kwargs)
+    midnight = calculate_timing_tool("transit_chart", **kwargs)
     noon = calculate_western_timing_analysis(
         **kwargs, analysis_hour=12, analysis_minute=0
     )
@@ -284,24 +304,26 @@ def test_exact_clock_changes_computed_transit_and_matches_standalone() -> None:
     later = calculate_timing_tool(
         "transit_chart", **kwargs, analysis_hour=12, analysis_minute=37
     )
+    assert (
+        midnight["analysis_context"]["analysis_datetime"] == "2026-10-14T00:00:00+08:00"
+    )
     assert noon["analysis_context"]["analysis_datetime"] == "2026-10-14T12:00:00+08:00"
     assert "natal_reference" not in noon["transits"]["current_transit"]
-    assert noon["transits"]["current_transit"] == {
-        k: v for k, v in standalone["transit_chart"].items() if k != "natal_reference"
+    envelope_keys = {
+        "run_metadata",
+        "analysis_type",
+        "analysis_context",
+        "engine",
+        "natal_reference",
+        "summary",
     }
-    assert noon["natal_reference"]["sun"] == legacy["natal_reference"]["sun"]
-    assert (
-        standalone["transit_chart"]["moon"]["longitude"]
-        != legacy["transit_chart"]["moon"]["longitude"]
-    )
-    assert (
-        later["transit_chart"]["moon"]["longitude"]
-        != standalone["transit_chart"]["moon"]["longitude"]
-    )
-    assert (
-        later["transit_chart"]["ascendant"]["longitude"]
-        != standalone["transit_chart"]["ascendant"]["longitude"]
-    )
+    assert noon["transits"]["current_transit"] == {
+        k: v for k, v in standalone.items() if k not in envelope_keys
+    }
+    assert noon["natal_reference"]["sun"] == midnight["natal_reference"]["sun"]
+    assert standalone["moon"]["longitude"] != midnight["moon"]["longitude"]
+    assert later["moon"]["longitude"] != standalone["moon"]["longitude"]
+    assert later["ascendant"]["longitude"] != standalone["ascendant"]["longitude"]
 
 
 def test_target_clock_keeps_the_instant_when_return_location_changes() -> None:
@@ -311,12 +333,12 @@ def test_target_clock_keeps_the_instant_when_return_location_changes() -> None:
         **DATE,
         analysis_hour=0,
         analysis_minute=0,
-        return_longitude=-74,
-        return_latitude=40.7,
-        return_timezone="America/New_York",
+        analysis_longitude=-74,
+        analysis_latitude=40.7,
+        analysis_timezone="America/New_York",
     )
     target = result["analysis_context"]["analysis_datetime"]
-    transit_target = result["transit_chart"]["analysis_datetime"]
+    transit_target = result["analysis_datetime"]
     assert target == "2026-10-14T00:00:00+08:00"
     assert transit_target == "2026-10-13T12:00:00-04:00"
     assert datetime.fromisoformat(target) == datetime.fromisoformat(transit_target)
@@ -391,12 +413,12 @@ def test_transit_accepts_representable_local_clock_in_utc_year_zero(
         analysis_day=1,
         analysis_hour=hour,
         analysis_minute=minute,
-        house_system="W",
-        return_timezone=return_zone,
+        house_system="whole_sign",
+        analysis_timezone=return_zone,
     )
     assert result["analysis_context"]["analysis_datetime"] == label
     assert result["analysis_context"]["age_years"] == -1899.0373
-    assert result["transit_chart"]["analysis_datetime"] == return_label
-    basis = result["transit_chart"]["calculation_basis"]
+    assert result["analysis_datetime"] == return_label
+    basis = result["calculation_basis"]
     assert basis["time_scale"] == "pre_1972_swiss_UT1_delta_t"
     assert basis["julian_day_ut1"] == nominal_jd

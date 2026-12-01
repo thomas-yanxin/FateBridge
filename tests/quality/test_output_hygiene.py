@@ -190,18 +190,21 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
 
 def test_interpret_astrology_dice_sky_context_keys_are_snake_case() -> None:
     """interpret_astrology_dice with sky context emits snake_case source_contexts keys."""
-    for zodiac_type in ("Tropic", "Sidereal"):
+    for zodiac_type in ("tropical", "sidereal"):
         payload = run_tool_api(
             "interpret_astrology_dice",
             {
-                "planet": "Mars",
-                "sign": "Aries",
+                "planet": "mars",
+                "sign": "aries",
                 "house": 1,
-                "date": "2026-10-12",
-                "time": "12:00",
-                "timezone": "Asia/Shanghai",
-                "latitude": 39.9,
-                "longitude": 116.4,
+                "analysis_year": 2026,
+                "analysis_month": 10,
+                "analysis_day": 12,
+                "analysis_hour": 12,
+                "analysis_minute": 0,
+                "analysis_timezone": "Asia/Shanghai",
+                "analysis_latitude": 39.9,
+                "analysis_longitude": 116.4,
                 "zodiac_type": zodiac_type,
             },
             include=["*"],

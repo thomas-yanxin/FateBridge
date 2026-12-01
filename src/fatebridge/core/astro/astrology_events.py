@@ -59,16 +59,16 @@ class ReturnBodySpec(TypedDict):
 # Inner planets (Mercury/Venus) orbit the Sun and return geocentrically once per
 # ~365.25 days (with retrograde loops resolved via station splitting).
 RETURN_BODIES: dict[str, ReturnBodySpec] = {
-    "Pluto": {"planet_id": 9, "period_days": 90560.0, "label": "冥王星返照"},
-    "Neptune": {"planet_id": 8, "period_days": 60195.0, "label": "海王星返照"},
-    "Uranus": {"planet_id": 7, "period_days": 30688.5, "label": "天王星返照"},
-    "Chiron": {"planet_id": 15, "period_days": 18530.0, "label": "凯龙星返照"},
-    "Saturn": {"planet_id": 6, "period_days": 10759.22, "label": "土星返照"},
-    "North Node": {"planet_id": 10, "period_days": 6798.38, "label": "月交点返照"},
-    "Jupiter": {"planet_id": 5, "period_days": 4332.59, "label": "木星返照"},
-    "Mars": {"planet_id": 4, "period_days": 686.98, "label": "火星返照"},
-    "Venus": {"planet_id": 3, "period_days": 365.25, "label": "金星返照"},
-    "Mercury": {"planet_id": 2, "period_days": 365.25, "label": "水星返照"},
+    "pluto": {"planet_id": 9, "period_days": 90560.0, "label": "冥王星返照"},
+    "neptune": {"planet_id": 8, "period_days": 60195.0, "label": "海王星返照"},
+    "uranus": {"planet_id": 7, "period_days": 30688.5, "label": "天王星返照"},
+    "chiron": {"planet_id": 15, "period_days": 18530.0, "label": "凯龙星返照"},
+    "saturn": {"planet_id": 6, "period_days": 10759.22, "label": "土星返照"},
+    "north_node": {"planet_id": 10, "period_days": 6798.38, "label": "月交点返照"},
+    "jupiter": {"planet_id": 5, "period_days": 4332.59, "label": "木星返照"},
+    "mars": {"planet_id": 4, "period_days": 686.98, "label": "火星返照"},
+    "venus": {"planet_id": 3, "period_days": 365.25, "label": "金星返照"},
+    "mercury": {"planet_id": 2, "period_days": 365.25, "label": "水星返照"},
 }
 
 
@@ -102,24 +102,24 @@ def _motion_source(sample: MotionSample) -> MotionSource:
 
 
 BODY_SOURCE_NAMES: dict[int, str] = {
-    0: "Sun",
-    1: "Moon",
-    2: "Mercury",
-    3: "Venus",
-    4: "Mars",
-    5: "Jupiter",
-    6: "Saturn",
-    7: "Uranus",
-    8: "Neptune",
-    9: "Pluto",
-    10: "North Node",
-    11: "True Node",
-    15: "Chiron",
+    0: "sun",
+    1: "moon",
+    2: "mercury",
+    3: "venus",
+    4: "mars",
+    5: "jupiter",
+    6: "saturn",
+    7: "uranus",
+    8: "neptune",
+    9: "pluto",
+    10: "north_node",
+    11: "true_node",
+    15: "chiron",
 }
 SYSTEM_BARYCENTER_BODIES: frozenset[str] = frozenset(
-    {"Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
+    {"mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
 )
-THEORETICAL_NODE_BODIES: frozenset[str] = frozenset({"North Node", "True Node"})
+THEORETICAL_NODE_BODIES: frozenset[str] = frozenset({"north_node", "true_node"})
 GOLDEN_RATIO_RECIPROCAL = (math.sqrt(5.0) - 1.0) / 2.0
 
 

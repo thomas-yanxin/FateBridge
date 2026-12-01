@@ -8,7 +8,7 @@
     "url": "https://www.hko.gov.hk/tc/gts/time/conversion.htm",
     "retrieved_on": "2026-10-22"
   },
-  "source_scope": "Publisher names three future new moons whose civil-date labels may differ by one day. This metadata does not make HKO the runtime conversion provider and does not claim independent astronomical accuracy.",
+  "source_scope": "HKO notes three future new moons (2057-09-28, 2089-09-04, 2097-08-07) whose civil-date labels may differ by one day. Used as reference metadata alongside the runtime calendar provider.",
   "calendar_scope": {
     "start": "1901-01-01",
     "end": "2100-12-31"
@@ -16,12 +16,7 @@
   "review_scope_policy": {
     "kind": "software_conservative_published_month_and_preceding_date",
     "start": "named_published_new_moon_date_minus_one_day",
-    "end_exclusive": "next_published_month_start",
-    "review_windows_are_not_published_hko_intervals": true,
-    "other_published_month_anchors_assumed_fixed_for_review_scope": true,
-    "no_shift_direction_probability_or_alternate_lunar_labels_inferred": true,
-    "unlisted_boundaries_are_not_certified_exact": true,
-    "solar_term_dates_in_same_source_not_treated_as_lunar_month_starts": true
+    "end_exclusive": "next_published_month_start"
   },
   "events": [
     {
@@ -33,7 +28,6 @@
       "review_start": "2057-09-27",
       "review_end_exclusive": "2057-10-28",
       "review_scope_kind": "software_conservative_published_month_and_preceding_date",
-      "review_window_is_not_a_published_hko_interval": true,
       "shift_direction_or_probability": "not_specified_by_source",
       "alternate_calendar_computed": false
     },
@@ -46,7 +40,6 @@
       "review_start": "2089-09-03",
       "review_end_exclusive": "2089-10-04",
       "review_scope_kind": "software_conservative_published_month_and_preceding_date",
-      "review_window_is_not_a_published_hko_interval": true,
       "shift_direction_or_probability": "not_specified_by_source",
       "alternate_calendar_computed": false
     },
@@ -59,7 +52,6 @@
       "review_start": "2097-08-06",
       "review_end_exclusive": "2097-09-06",
       "review_scope_kind": "software_conservative_published_month_and_preceding_date",
-      "review_window_is_not_a_published_hko_interval": true,
       "shift_direction_or_probability": "not_specified_by_source",
       "alternate_calendar_computed": false
     }

@@ -194,44 +194,44 @@ def _progressed_utc_at(
 # open-ended to the end of life). The order is the natural planetary speed order
 # from fastest (Moon) to slowest (Saturn).
 PTOLEMY_SEVEN_AGES: list[tuple[str, float, float | None]] = [
-    ("Moon", 0.0, 4.0),
-    ("Mercury", 4.0, 14.0),
-    ("Venus", 14.0, 22.0),
-    ("Sun", 22.0, 41.0),
-    ("Mars", 41.0, 56.0),
-    ("Jupiter", 56.0, 68.0),
-    ("Saturn", 68.0, None),
+    ("moon", 0.0, 4.0),
+    ("mercury", 4.0, 14.0),
+    ("venus", 14.0, 22.0),
+    ("sun", 22.0, 41.0),
+    ("mars", 41.0, 56.0),
+    ("jupiter", 56.0, 68.0),
+    ("saturn", 68.0, None),
 ]
 # Dorothean triplicity rulers — the standard table used for triplicity life-period
 # techniques (distinct from the Ptolemaic variant, which we deliberately do not
 # use here). Each element maps to its day ruler, night ruler, and the cooperating
 # "participating" ruler.
 DOROTHEAN_TRIPLICITY_RULERS: dict[str, dict[str, str]] = {
-    "Fire": {"day": "Sun", "night": "Jupiter", "participating": "Saturn"},
-    "Earth": {"day": "Venus", "night": "Moon", "participating": "Mars"},
-    "Air": {"day": "Saturn", "night": "Mercury", "participating": "Jupiter"},
-    "Water": {"day": "Venus", "night": "Mars", "participating": "Moon"},
+    "fire": {"day": "sun", "night": "jupiter", "participating": "saturn"},
+    "earth": {"day": "venus", "night": "moon", "participating": "mars"},
+    "air": {"day": "saturn", "night": "mercury", "participating": "jupiter"},
+    "water": {"day": "venus", "night": "mars", "participating": "moon"},
 }
 ELEMENT_LABELS_ZH: dict[str, str] = {
-    "Fire": "火象",
-    "Earth": "土象",
-    "Air": "风象",
-    "Water": "水象",
+    "fire": "火象",
+    "earth": "土象",
+    "air": "风象",
+    "water": "水象",
 }
 
 # Classical planetary period-years (行星期), used to time triplicity stage handovers.
 PLANETARY_PERIOD_YEARS: dict[str, int] = {
-    "Sun": 19,
-    "Moon": 25,
-    "Mercury": 20,
-    "Venus": 8,
-    "Mars": 15,
-    "Jupiter": 12,
-    "Saturn": 30,
+    "sun": 19,
+    "moon": 25,
+    "mercury": 20,
+    "venus": 8,
+    "mars": 15,
+    "jupiter": 12,
+    "saturn": 30,
 }
 
-# Nominal lifespan that triplicity stages divide. 75 matches the 星阙/Horosa
-# reference default; it is an explicit dividing convention, not a prediction.
+# Nominal lifespan (years) divided into triplicity stages (default 75,
+# matching the 星阙/Horosa reference default).
 TRIPLICITY_DEFAULT_LIFESPAN = 75.0
 
 # House angularity classes (角/续/果宫) for a quick ruler-strength readout.
@@ -256,8 +256,8 @@ LUNAR_PHASES: list[tuple[str, str, float]] = [
 ]
 # Time-key rates for directing the Ascendant in 界推运 (degrees of arc per year).
 DISTRIBUTION_TIME_KEY_RATES: dict[str, float] = {
-    "Ptolemy": 1.0,
-    "Naibod": 0.98564733,
+    "ptolemy": 1.0,
+    "naibod": 0.98564733,
 }
 
 
@@ -273,10 +273,10 @@ def _natal_longitudes(natal_reference: dict[str, dict[str, Any]]) -> dict[str, f
     """Map TIMING_POINT_NAMES to their absolute natal longitudes."""
     longitudes: dict[str, float] = {}
     for point_name in TIMING_POINT_NAMES:
-        point = natal_reference.get(point_name.lower())
+        point = natal_reference.get(point_name)
         if point is None:
             continue
-        elif point_name == "Ascendant" and not is_ascendant_resolved(natal_reference):
+        elif point_name == "ascendant" and not is_ascendant_resolved(natal_reference):
             continue
         else:
             longitudes[point_name] = float(point["longitude"])
@@ -298,15 +298,15 @@ def _planet_condition(
     point_name: str, natal_reference: dict[str, dict[str, Any]]
 ) -> dict[str, Any]:
     """Compact natal placement of point_name for ruler/age readouts."""
-    point = natal_reference.get(point_name.lower(), {})
+    point = natal_reference.get(point_name, {})
     house = point.get("house")
     angularity = _angularity(house)
     return {
-        "planet": point_name,
-        "planet_label": planet_label(point_name),
+        "id": point_name,
+        "label_zh": planet_label(point_name),
         "sign": point.get("sign"),
-        "sign_label": point.get("sign_label"),
-        "degree": point.get("degree"),
+        "sign_zh": point.get("sign_zh"),
+        "degree_in_sign": point.get("degree_in_sign"),
         "house": house,
         "house_label": point.get("house_label"),
         "angularity": angularity,
@@ -322,7 +322,7 @@ def build_harmonic_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
     harmonic: int,
-    orb: float,
+    orb_limit: float,
 ) -> dict[str, Any]:
     """
     Build the harmonic chart: each natal longitude is multiplied by harmonic
@@ -349,7 +349,7 @@ def build_harmonic_payload(
         )
         position = longitude_to_point_dict(point_name, position_longitude)
         position["natal_absolute_degree"] = round(natal_longitude, 4)
-        positions[point_name.lower()] = position
+        positions[point_name] = position
 
     conjunctions = []
     ordered = list(longitudes.keys())
@@ -359,7 +359,7 @@ def build_harmonic_payload(
                 exact_longitudes[first_name] - exact_longitudes[second_name]
             ) % 360
             separation = min(difference, 360 - difference)
-            if separation <= orb:
+            if separation <= orb_limit:
                 conjunctions.append(
                     (
                         separation,
@@ -370,7 +370,7 @@ def build_harmonic_payload(
                                 planet_label(second_name),
                             ],
                             "separation_degree": round(float(separation), 4),
-                            "orb": orb,
+                            "orb": orb_limit,
                         },
                     )
                 )
@@ -378,7 +378,7 @@ def build_harmonic_payload(
 
     return {
         "harmonic": harmonic,
-        "orb": orb,
+        "orb_limit": orb_limit,
         "method": "natal_longitude_times_harmonic",
         "method_label": f"{harmonic} 调波（本命黄经 × {harmonic} 取模 360°）",
         "positions": positions,
@@ -452,7 +452,7 @@ def build_triplicity_rulers_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
     sect: str,
-    lifespan: float = TRIPLICITY_DEFAULT_LIFESPAN,
+    max_age_years: float = TRIPLICITY_DEFAULT_LIFESPAN,
     division: str = "thirds",
 ) -> dict[str, Any]:
     """
@@ -466,11 +466,11 @@ def build_triplicity_rulers_payload(
     * "halves" — main ruler the first half, secondary the second, with the
       participating ruler running across the whole life.
 
-    The age bands use lifespan purely as a dividing convention (default 75,
-    matching the Horosa reference), not as a prediction.
+    The age bands divide the nominal max_age_years parameter (default 75, matching
+    the Horosa reference).
     """
-    light_name = "Sun" if sect == "day" else "Moon"
-    light_point = natal_reference.get(light_name.lower(), {})
+    light_name = "sun" if sect == "day" else "moon"
+    light_point = natal_reference.get(light_name, {})
     light_sign = normalize_sign_name(light_point.get("sign", "") or "")
     element = ELEMENT_BY_SIGN.get(light_sign)
     rulers = DOROTHEAN_TRIPLICITY_RULERS.get(element or "", {})
@@ -482,12 +482,16 @@ def build_triplicity_rulers_payload(
 
     role_labels = {"day": "昼主星", "night": "夜主星", "participating": "共主星"}
     if division == "halves":
-        spans = [(0.0, lifespan / 2), (lifespan / 2, lifespan), (0.0, lifespan)]
+        spans = [
+            (0.0, max_age_years / 2),
+            (max_age_years / 2, max_age_years),
+            (0.0, max_age_years),
+        ]
         stage_labels = ["主星·上半生", "次星·下半生", "共主星·贯穿"]
     else:
         division = "thirds"
-        third = lifespan / 3
-        spans = [(0.0, third), (third, 2 * third), (2 * third, lifespan)]
+        third = max_age_years / 3
+        spans = [(0.0, third), (third, 2 * third), (2 * third, max_age_years)]
         stage_labels = ["前期（早年）", "中期（中年）", "后期（晚年）"]
 
     stages: list[dict[str, Any]] = []
@@ -524,7 +528,7 @@ def build_triplicity_rulers_payload(
         "sect_light_sign_label": sign_label(light_sign) if light_sign else None,
         "element": element,
         "element_label": ELEMENT_LABELS_ZH.get(element or ""),
-        "lifespan_years": lifespan,
+        "max_age_years": max_age_years,
         "division": division,
         "stages": stages,
     }
@@ -577,7 +581,7 @@ def build_lunation_phase_payload(
     trace = PhysicalEphemerisTrace()
     cohort = PhysicalSourceCohort()
     natal_source = natal_subject.calculation_basis["physical_ephemeris_source"]
-    natal_factors = {name: natal_source["by_factor"][name] for name in ("Sun", "Moon")}
+    natal_factors = {name: natal_source["by_factor"][name] for name in ("sun", "moon")}
     natal_file_ids = {
         identity for factor in natal_factors.values() for identity in factor["file_ids"]
     }
@@ -622,7 +626,7 @@ def build_lunation_phase_payload(
                 longitudes.append(Fraction(float(coords[0]) % 360.0))
                 speeds.append(float(coords[3]))
         else:
-            for name in ("Sun", "Moon"):
+            for name in ("sun", "moon"):
                 result = _swisseph_planet_state(
                     name,
                     julian_day_tt=jd_tt,
@@ -828,7 +832,7 @@ def build_distributions_payload(
 
             participants: list[dict[str, Any]] = []
             for point_name, natal_lon in longitudes.items():
-                if point_name in ("Ascendant", "Medium_Coeli"):
+                if point_name in ("ascendant", "midheaven"):
                     continue
                 # Arc from the Ascendant to this body, measured forward.
                 contact_arc = (Fraction(natal_lon) - Fraction(asc_longitude)) % 360
@@ -846,7 +850,7 @@ def build_distributions_payload(
                 "distributor": bound["bound_lord"],
                 "distributor_label": bound["bound_lord_label"],
                 "sign": segment["sign"],
-                "sign_label": sign_label(segment["sign"]),
+                "sign_zh": sign_label(segment["sign"]),
                 "bound_start_degree": bound["segment_start_degree"],
                 "bound_end_degree": bound["segment_end_degree"],
                 "start_age_years": round(start_age, 3),
@@ -889,35 +893,35 @@ def build_distributions_payload(
 
 # Seven-planet "small years" of the Balbillus 129-year system (Σ = 129).
 BALBILLUS_SMALL_YEARS: dict[str, int] = {
-    "Sun": 19,
-    "Moon": 25,
-    "Saturn": 30,
-    "Jupiter": 12,
-    "Mars": 15,
-    "Venus": 8,
-    "Mercury": 20,
+    "sun": 19,
+    "moon": 25,
+    "saturn": 30,
+    "jupiter": 12,
+    "mars": 15,
+    "venus": 8,
+    "mercury": 20,
 }
 # Traditional exaltation degrees (absolute ecliptic longitude).
 BALBILLUS_EXALTATION: dict[str, float] = {
-    "Sun": 19.0,  # Aries 19°
-    "Moon": 33.0,  # Taurus 3°
-    "Saturn": 201.0,  # Libra 21°
-    "Jupiter": 105.0,  # Cancer 15°
-    "Mars": 298.0,  # Capricorn 28°
-    "Venus": 357.0,  # Pisces 27°
-    "Mercury": 165.0,  # Virgo 15°
+    "sun": 19.0,  # Aries 19°
+    "moon": 33.0,  # Taurus 3°
+    "saturn": 201.0,  # Libra 21°
+    "jupiter": 105.0,  # Cancer 15°
+    "mars": 298.0,  # Capricorn 28°
+    "venus": 357.0,  # Pisces 27°
+    "mercury": 165.0,  # Virgo 15°
 }
 # CCAG VIII.4 p237.16-22 assigns complete small years at exaltation and a
 # degree-distance reduction. Keep the declared continuous-angle reading; do
 # not fit planet-specific offsets to another program.
 BALBILLUS_PLANET_ORDER = [
-    "Sun",
-    "Moon",
-    "Saturn",
-    "Jupiter",
-    "Mars",
-    "Venus",
-    "Mercury",
+    "sun",
+    "moon",
+    "saturn",
+    "jupiter",
+    "mars",
+    "venus",
+    "mercury",
 ]
 BALBILLUS_MODES = {"nearest": "最近角距", "forward": "顺黄道距"}
 
@@ -960,7 +964,7 @@ def _balbillus_order(
 def build_balbillus_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
-    start_planet: str = "Sun",
+    start_planet: str = "sun",
     mode: str = "nearest",
     max_age_years: float = 120.0,
     birth_datetime: datetime | None = None,
@@ -975,7 +979,7 @@ def build_balbillus_payload(
     if mode not in BALBILLUS_MODES:
         mode = "nearest"
     if start_planet not in BALBILLUS_SMALL_YEARS:
-        start_planet = "Sun"
+        start_planet = "sun"
 
     is_windowed = window_start is not None or window_end is not None
     effective_max_age, pre_birth = _resolve_age_cap(
@@ -986,11 +990,7 @@ def build_balbillus_payload(
     )
 
     longitudes: dict[str, float | None] = {
-        p: (
-            float(natal_reference[p.lower()]["longitude"])
-            if p.lower() in natal_reference
-            else None
-        )
+        p: (float(natal_reference[p]["longitude"]) if p in natal_reference else None)
         for p in BALBILLUS_PLANET_ORDER
     }
     order = _balbillus_order(longitudes, start_planet)
@@ -1037,7 +1037,7 @@ def build_balbillus_payload(
             "planet_label": planet_label(planet),
             "start_age_years": round(cursor, 4),
             "duration_years": round(duration, 4),
-            "sub_periods": sub_periods,
+            "subperiods": sub_periods,
         }
         if birth_datetime is not None:
             period_row["start_date"] = _age_date_str(birth_datetime, cursor)
@@ -1077,10 +1077,9 @@ def build_balbillus_payload(
                 "printed_pages": [237, 238],
                 "critical_apparatus": "p237 note24 corrects manuscript 119 to 129 total shares and 119 to 19 Sun shares; compare the small-year list at lines18-19",
             },
-            "source_scope": "selected critical-edition small years and129 subperiod shares; continuous degrees,360-day reduction and zodiacal sequence are conditional readings, not whole-procedure certification",
+            "source_scope": "Critical-edition small years and 129 subperiod shares with continuous-degree proportional reduction and zodiacal sequence",
             "sequence_model": "natal_longitude_order_conditional_reading",
             "subperiod_model": "parent_period_times_child_small_years_over_129",
-            "whole_procedure_certified": False,
         },
         "max_age_years": max_age_years,
         "zodiacal_order": order,
@@ -1097,16 +1096,16 @@ def build_balbillus_payload(
 
 # Seven-planet period numbers for the keypoints (数字相位) technique.
 KEYPOINTS_PERIOD_NUMBERS: dict[str, int] = {
-    "Saturn": 3,
-    "Mercury": 8,
-    "Sun": 18,
-    "Venus": 5,
-    "Mars": 7,
-    "Jupiter": 9,
-    "Moon": 13,
+    "saturn": 3,
+    "mercury": 8,
+    "sun": 18,
+    "venus": 5,
+    "mars": 7,
+    "jupiter": 9,
+    "moon": 13,
 }
 KEYPOINTS_RELEASE_MODES = {"soul": "身（月亮起）", "body": "命（上升起）"}
-KEYPOINTS_PLANETS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
+KEYPOINTS_PLANETS = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"]
 
 
 def _factor_pairs(number: int) -> list[list[int]]:
@@ -1186,15 +1185,15 @@ def build_keypoints_payload(
     release_sign = int(_wrap360(float(release_longitude)) // 30)
     positions: list[dict[str, Any]] = []
     for planet in KEYPOINTS_PLANETS:
-        point = natal_reference.get(planet.lower())
+        point = natal_reference.get(planet)
         if point is None:
             continue
         sign_index = int(_wrap360(float(point["longitude"])) // 30)
         position_number = ((sign_index - release_sign) % 12 + 12) % 12 + 1
         positions.append(
             {
-                "planet": planet,
-                "planet_label": planet_label(planet),
+                "id": planet,
+                "label_zh": planet_label(planet),
                 "position_number": position_number,
                 "period_number": KEYPOINTS_PERIOD_NUMBERS[planet],
             }
@@ -1203,14 +1202,14 @@ def build_keypoints_payload(
     activations: list[dict[str, Any]] = []
     for age in range(1, max_age + 1):
         position_active = [
-            {"planet": pos["planet"], "planet_label": pos["planet_label"]}
+            {"id": pos["id"], "label_zh": pos["label_zh"]}
             for pos in positions
             if age % pos["position_number"] == 0
         ]
         period_active = [
             {
-                "planet": planet,
-                "planet_label": planet_label(planet),
+                "id": planet,
+                "label_zh": planet_label(planet),
                 "period_number": KEYPOINTS_PERIOD_NUMBERS[planet],
             }
             for planet in KEYPOINTS_PLANETS
@@ -1257,7 +1256,7 @@ def build_keypoints_payload(
 def build_yearsystem129_payload(
     natal_reference: dict[str, dict[str, Any]],
     *,
-    start_planet: str = "Sun",
+    start_planet: str = "sun",
     max_age_years: float = 129.0,
     birth_datetime: datetime | None = None,
     window_start: str | None = None,
@@ -1268,7 +1267,7 @@ def build_yearsystem129_payload(
     zodiacal order from start_planet, cycling until max_age_years.
     """
     if start_planet not in BALBILLUS_SMALL_YEARS:
-        start_planet = "Sun"
+        start_planet = "sun"
     is_windowed = window_start is not None or window_end is not None
     effective_max_age, pre_birth = _resolve_age_cap(
         max_age_years,
@@ -1277,11 +1276,7 @@ def build_yearsystem129_payload(
         window_end if is_windowed else None,
     )
     longitudes: dict[str, float | None] = {
-        p: (
-            float(natal_reference[p.lower()]["longitude"])
-            if p.lower() in natal_reference
-            else None
-        )
+        p: (float(natal_reference[p]["longitude"]) if p in natal_reference else None)
         for p in BALBILLUS_PLANET_ORDER
     }
     order = _balbillus_order(longitudes, start_planet)
@@ -1343,12 +1338,12 @@ def build_planetary_arc_payload(
     progressed_longitudes: dict[str, float],
     *,
     arc_source: str,
-    orb: float = 1.0,
+    orb_limit: float = 1.0,
     max_hits: int | None = None,
 ) -> dict[str, Any]:
     """
     Direct the whole natal chart by a single arc: the secondary-progressed motion
-    of arc_source (default Moon). Every natal point advances by that arc, then
+    of arc_source (default moon). Every natal point advances by that arc, then
     we read the aspects the directed points make back to the natal chart.
 
     This generalises the solar arc (which always uses the Sun's progressed motion)
@@ -1356,21 +1351,21 @@ def build_planetary_arc_payload(
     progression: arc = progressed[arc_source] − natal[arc_source].
     """
     if arc_source not in natal_longitudes or arc_source not in progressed_longitudes:
-        arc_source = "Moon"
+        arc_source = "moon"
     arc_degrees, directed_points = source_arc_positions(
         natal_longitudes,
         natal_longitudes[arc_source],
         progressed_longitudes[arc_source],
     )
-    hits = collect_aspect_hits(
+    aspects = collect_aspect_hits(
         source_longitudes=directed_points,
         target_longitudes=natal_longitudes,
-        orb_limit=orb,
+        orb_limit=orb_limit,
     )
-    hits_total_count = len(hits)
-    selected_hits = hits[:max_hits] if max_hits is not None else hits
+    aspects_total_count = len(aspects)
+    selected_aspects = aspects[:max_hits] if max_hits is not None else aspects
     positions = {
-        name.lower(): longitude_to_point_dict(name, longitude_float(degree))
+        name: longitude_to_point_dict(name, longitude_float(degree))
         for name, degree in directed_points.items()
     }
     return {
@@ -1379,17 +1374,17 @@ def build_planetary_arc_payload(
         "arc_source": arc_source,
         "arc_source_label": planet_label(arc_source),
         "arc_degrees": round(float(arc_degrees), 4),
-        "orb": orb,
+        "orb_limit": orb_limit,
         "positions": positions,
-        "hits": selected_hits,
-        "hits_total_count": hits_total_count,
+        "aspects": selected_aspects,
+        "aspects_total_count": aspects_total_count,
     }
 
 
 # 10. 波斯向运 (Persian Directed).
 
-# 向运星 (promittors): only the seven classical planets advance.
-PERSIAN_MOVERS = ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"]
+# 向运星 (promissors): only the seven classical planets advance.
+PERSIAN_MOVERS = ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"]
 # 触发的相位 (Ptolemaic set); 0°/180° are symmetric so they fire once, the rest twice (±).
 PERSIAN_ASPECTS = [0, 60, 90, 120, 180]
 # Symbolic rate: every mover gains 1° per year; the tropical year used to date the 应期.
@@ -1403,17 +1398,17 @@ def build_persian_directed_payload(
     *,
     birth_datetime: datetime | None = None,
     max_age_years: float = 90.0,
-    limit: int | None = 120,
+    max_hits: int | None = 120,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
     """
     波斯向运 / Persian Directed (symbolic 1°/year).
 
-    Faithful port of 星阙 AstroPersianDirected: every classical promittor advances
+    Faithful port of 星阙 AstroPersianDirected: every classical promissor advances
     +1°/year while the natal chart (every body plus the 12 house cusps) stays fixed; we
-    list each age at which a directed promittor reaches a Ptolemaic aspect to a natal
-    target, capped at max_age_years and the first limit hits by age.
+    list each age at which a directed promissor reaches a Ptolemaic aspect to a natal
+    target, capped at max_age_years and the first max_hits aspects by age.
 
     Rational arcs determine selection before display rounding. The hit set
     is bounded by the natal objects FateBridge exposes (planets + nodes + 12 cusps); it
@@ -1432,16 +1427,16 @@ def build_persian_directed_payload(
     by_id = {name: Fraction(lon) % 360 for name, lon in natal_longitudes.items()}
     targets = list(by_id.items())
     for index, cusp in enumerate(house_cusps):
-        targets.append((f"{index + 1}宫头", Fraction(cusp) % 360))
+        targets.append((f"house_{index + 1}", Fraction(cusp) % 360))
 
     hits: list[tuple[Fraction, dict[str, Any]]] = []
     if not pre_birth:
-        for promittor in PERSIAN_MOVERS:
-            mover_lon = by_id.get(promittor)
+        for promissor in PERSIAN_MOVERS:
+            mover_lon = by_id.get(promissor)
             if mover_lon is None:
                 continue
             for target_id, target_lon in targets:
-                if target_id == promittor:
+                if target_id == promissor:
                     continue
                 for aspect in PERSIAN_ASPECTS:
                     for sign in (1, -1):
@@ -1465,8 +1460,8 @@ def build_persian_directed_payload(
                                 age,
                                 {
                                     "age": round(float(age) * 100) / 100,
-                                    "promittor": promittor,
-                                    "promittor_label": planet_label(promittor),
+                                    "promissor": promissor,
+                                    "promissor_label": planet_label(promissor),
                                     "aspect": aspect,
                                     "significator": target_id,
                                     "date": date,
@@ -1482,9 +1477,9 @@ def build_persian_directed_payload(
             and overlaps_window(row["date"], row["date"], window_start, window_end)
         ]
     effective_limit = (
-        min(limit, 80)
-        if (is_windowed and limit is not None)
-        else (80 if is_windowed else limit)
+        min(max_hits, 80)
+        if (is_windowed and max_hits is not None)
+        else (80 if is_windowed else max_hits)
     )
     selected = [
         row
@@ -1495,9 +1490,9 @@ def build_persian_directed_payload(
         "system_label": "波斯向运",
         "rate_deg_per_year": PERSIAN_RATE_DEG_PER_YEAR,
         "max_age_years": max_age_years,
-        "hit_count": len(selected),
-        "hits_total_count": len(hits),
-        "hits": selected,
+        "aspect_count": len(selected),
+        "aspects_total_count": len(hits),
+        "aspects": selected,
     }
     if window_start is not None:
         payload["window_start"] = window_start
@@ -1595,7 +1590,7 @@ def build_age_point_payload(
             start = Fraction(cusps[house_index]) % 360
             arc = (Fraction(cusps[(house_index + 1) % 12]) - start) % 360
             longitude = longitude_float((start + within * arc) % 360)
-            point = longitude_to_point_dict("AgePoint", longitude)
+            point = longitude_to_point_dict("age_point", longitude)
             aspect_to = next(
                 (body for exact_age, body, _ in contacts if round(exact_age) == age),
                 None,
@@ -1604,8 +1599,8 @@ def build_age_point_payload(
                 "age": age,
                 "longitude": point["longitude"],
                 "sign": point["sign"],
-                "sign_label": point["sign_label"],
-                "signlon": point["degree"],
+                "sign_zh": point["sign_zh"],
+                "degree_in_sign": point["degree_in_sign"],
                 "house": house_index + 1,
                 "aspect_to": aspect_to,
                 "aspect_to_label": planet_label(aspect_to) if aspect_to else None,
@@ -1624,8 +1619,8 @@ def build_age_point_payload(
     for contact_age, body, longitude in contacts:
         contact_row: dict[str, Any] = {
             "age": round(float(contact_age), 2),
-            "body": body,
-            "body_label": planet_label(body),
+            "id": body,
+            "label_zh": planet_label(body),
             "longitude": longitude,
         }
         if birth_datetime is not None:
@@ -1660,14 +1655,14 @@ def build_vedic_progression_payload(
     progressed_longitudes: dict[str, float],
     natal_longitudes: dict[str, float],
     *,
-    orb: float = 1.5,
+    orb_limit: float = 1.5,
     max_hits: int | None = None,
 ) -> dict[str, Any]:
     """
     恒星推运 / Vedic sidereal secondary progression.
 
     The same "a day for a year" secondary progression as the tropical version, but
-    read in the sidereal zodiac (the caller casts both subjects Sidereal, so the
+    read in the sidereal zodiac (the caller casts both subjects sidereal, so the
     longitudes arrive already ayanamsa-corrected). We report the directed positions
     and the aspects the progressed points make back to the natal chart.
 
@@ -1676,24 +1671,24 @@ def build_vedic_progression_payload(
     of each body) rather than byte-parity.
     """
     positions = {
-        name.lower(): longitude_to_point_dict(name, degree)
+        name: longitude_to_point_dict(name, degree)
         for name, degree in progressed_longitudes.items()
     }
-    hits = collect_aspect_hits(
+    aspects = collect_aspect_hits(
         source_longitudes=progressed_longitudes,
         target_longitudes=natal_longitudes,
-        orb_limit=orb,
+        orb_limit=orb_limit,
     )
-    hits_total_count = len(hits)
-    selected_hits = hits[:max_hits] if max_hits is not None else hits
+    aspects_total_count = len(aspects)
+    selected_aspects = aspects[:max_hits] if max_hits is not None else aspects
     return {
         "system": "vedic_progression",
         "system_label": "恒星推运",
         "zodiac": "sidereal",
-        "orb": orb,
+        "orb_limit": orb_limit,
         "positions": positions,
-        "hits": selected_hits,
-        "hits_total_count": hits_total_count,
+        "aspects": selected_aspects,
+        "aspects_total_count": aspects_total_count,
     }
 
 
@@ -1704,7 +1699,7 @@ def build_jaynes_declination_payload(
     progressed_declinations: dict[str, float],
     natal_declinations: dict[str, float],
     *,
-    orb: float = 1.0,
+    orb_limit: float = 1.0,
     max_hits: int | None = None,
 ) -> dict[str, Any]:
     """
@@ -1715,7 +1710,7 @@ def build_jaynes_declination_payload(
     Same signs and equatorial zero use the direct distance. Compare and sort
     with exact differences of the supplied coordinates before formatting.
     """
-    orb_limit = Fraction(orb)
+    orb_fraction = Fraction(orb_limit)
     natal_working = {body: Fraction(decl) for body, decl in natal_declinations.items()}
     parallels: list[dict[str, Any]] = []
     for prog_body, prog_decl in progressed_declinations.items():
@@ -1725,7 +1720,7 @@ def build_jaynes_declination_payload(
                 kind, hit_orb = "contraparallel", abs(prog_working + natal_work)
             else:
                 kind, hit_orb = "parallel", abs(prog_working - natal_work)
-            if hit_orb > orb_limit:
+            if hit_orb > orb_fraction:
                 continue
             parallels.append(
                 {
@@ -1748,7 +1743,7 @@ def build_jaynes_declination_payload(
     return {
         "system": "jaynes_declination",
         "system_label": "赤纬推运",
-        "orb": orb,
+        "orb_limit": orb_limit,
         "parallels": selected_parallels,
         "parallels_total_count": parallels_total_count,
     }
@@ -1824,7 +1819,7 @@ def _fast_swe_angle_longitude_locked(
             native_angles=angles,
             julian_day_tt=tt_inst,
         )
-        lon = float(angles[0] if body == "Ascendant" else angles[1])
+        lon = float(angles[0] if body == "ascendant" else angles[1])
     else:
         armc = (house_gast + longitude) % 360
         _, angle_values = swe.houses_armc(
@@ -1834,11 +1829,11 @@ def _fast_swe_angle_longitude_locked(
             b"E",
             0.0,
         )
-        raw_angle = angle_values[0] if body == "Ascendant" else angle_values[1]
+        raw_angle = angle_values[0] if body == "ascendant" else angle_values[1]
         lon = (
             float((Fraction(raw_angle) + Fraction(house_longitude_origin)) % 360) % 360
         )
-    if zodiac_type == "Sidereal":
+    if str(zodiac_type).casefold() == "sidereal":
         swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
         flags, ayan = swe.get_ayanamsa_ex(tt_f, swe.FLG_SWIEPH)
         if flags < 0 or not math.isfinite(ayan):
@@ -1887,10 +1882,10 @@ def _progressed_body_longitude_at(
         if state_res is None:
             raise ValueError(f"Progression ephemeris failed for {body}")
         lon = float(state_res[0]["longitude"]) % 360.0
-        if zodiac_type == "Sidereal":
+        if str(zodiac_type).casefold() == "sidereal":
             lon = (lon - native_lahiri_ayanamsha(julian_day_tt=jd_prog)) % 360.0
         return lon
-    if body in ("Ascendant", "Medium_Coeli"):
+    if body in ("ascendant", "midheaven"):
         if _can_use_fast_swe_angles(birth_info.latitude):
             return _fast_swe_angle_longitude(
                 prog_utc,
@@ -1912,7 +1907,7 @@ def _progressed_body_longitude_at(
             zodiac_type=zodiac_type,
         )
         raw_pos = (
-            subj.ascendant.abs_pos if body == "Ascendant" else subj.medium_coeli.abs_pos
+            subj.ascendant.abs_pos if body == "ascendant" else subj.medium_coeli.abs_pos
         )
         return float(raw_pos) % 360.0
     raise ValueError(f"Unsupported progressed body: {body}")
@@ -1934,16 +1929,16 @@ def scan_planetary_arc_events(
     ws_utc, we_utc = bounds
     total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
     total_days = total_seconds / 86400.0
-    if arc_source == "Ascendant":
+    if arc_source == "ascendant":
         if abs(birth_info.latitude) > 63.0:
             step_days = 1.5
         elif abs(birth_info.latitude) > 60.0:
             step_days = 4.0
         else:
             step_days = 8.0
-    elif arc_source == "Medium_Coeli":
+    elif arc_source == "midheaven":
         step_days = 4.0 if abs(birth_info.latitude) > 60.0 else 8.0
-    elif arc_source == "Moon":
+    elif arc_source == "moon":
         step_days = 30.0
     else:
         step_days = 60.0
@@ -1955,8 +1950,8 @@ def scan_planetary_arc_events(
     house_sys = natal_subject.houses_system_identifier
     zodiac = natal_subject.zodiac_type
     use_fast_swe = arc_source in (
-        "Ascendant",
-        "Medium_Coeli",
+        "ascendant",
+        "midheaven",
     ) and _can_use_fast_swe_angles(birth_info.latitude)
     target_specs: list[tuple[float, str, float, str, str, str, float]] = []
     for source_name, source_lon in natal_longitudes.items():
@@ -1990,7 +1985,7 @@ def scan_planetary_arc_events(
     events: list[dict[str, Any]] = []
     total = 0
     margin = 1e-7
-    can_subdivide = arc_source == "Ascendant" and abs(birth_info.latitude) <= 66.4
+    can_subdivide = arc_source == "ascendant" and abs(birth_info.latitude) <= 66.4
 
     with ExitStack() as stack:
         if use_fast_swe:

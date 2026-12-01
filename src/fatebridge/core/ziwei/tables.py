@@ -481,7 +481,7 @@ def _brightness_table(table_id: str) -> ZiweiBrightnessTable:
         source_kind = "software_implementation"
         source_url = f"{IZTRO_SOURCE} stars.ts"
         version = "2.5.8"
-        aliases = {"qingyangMin": "擎羊"}
+        aliases: dict[str, str] = {}
     elif table_id == "quanshu_v2_selected_table":
         classical: _QuanshuBrightness = json.loads(
             files("fatebridge")

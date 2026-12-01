@@ -45,7 +45,7 @@ def test_boundary_years_retain_bazi_and_explicit_lunar_sources(
         "birth_month": month,
         "birth_day": day,
         "birth_hour": 12,
-        "gender": "男",
+        "gender": "male",
         "use_true_solar_time": False,
         "analysis_year": year,
         "analysis_month": month,
@@ -99,7 +99,7 @@ def test_invalid_year_is_rejected_before_computation_on_three_surfaces(
         "birth_month": 6,
         "birth_day": 1,
         "birth_hour": 12,
-        "gender": "男",
+        "gender": "male",
         "use_true_solar_time": False,
     }
     with pytest.raises(ValidationError) as error:

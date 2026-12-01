@@ -100,7 +100,7 @@ def build_relative_payload(
     inner_birth: AstroBirthInfo,
     outer_birth: AstroBirthInfo,
     relative_mode: str | None = None,
-    hsys: int = 3,
+    hsys: str = "placidus",
     zodiacal: int = 0,
     relationship_focus: str | None = None,
     davison_variant: str = "uncorrected",
@@ -177,7 +177,7 @@ def build_relative_payload(
             )
             for role, person in (("inner", inner_birth), ("outer", outer_birth))
         }
-        primary_chart = marks_charts["inner"]
+        primary_chart = {}
     else:
         primary_chart = {}
     inner_influence, outer_influence = _build_relative_influence_pair(
@@ -208,7 +208,10 @@ def build_relative_payload(
     outer_chart_profile = outer_chart["chart_profile"]
     primary_chart_profile = primary_chart.get("chart_profile", {})
     engine_profile = _derive_engine_profile(
-        inner_chart_profile, outer_chart_profile, primary_chart_profile
+        inner_chart_profile,
+        outer_chart_profile,
+        primary_chart_profile,
+        *(mc.get("chart_profile", {}) for mc in marks_charts.values()),
     )
     precision_label = _precision_label_zh(engine_profile["engine_precision"])
 
@@ -256,44 +259,41 @@ def build_relative_payload(
         assert normalized_mode == "marks"
         primary_layer = "marks_chart_pair"
         summary = [
-            f"已生成{inner_birth.name}、{outer_birth.name}各自的马克斯盘；摘要主盘对应{inner_birth.name}。",
+            f"已生成{inner_birth.name}、{outer_birth.name}各自的马克斯盘。",
             f"内方／外方星体数：{len(marks_charts['inner']['planets'])}／{len(marks_charts['outer']['planets'])}。",
             f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            (
-                "各个人盘由本人与双方Davison时空数据再次计算Davison得到。"
-                "这是现代关系占星的派生方法，其数值可复现性不代表现实关系结论。"
-            ),
+            "各个人盘由本人与双方Davison时空数据再次计算Davison得到。",
         ]
 
     relationship_profile: dict[str, Any] = {
         "chart_type": "relative",
         "relative_mode_normalized": normalized_mode,
         "relative_mode_label_zh": RELATIVE_MODE_LABELS_ZH[normalized_mode],
-        "hsys": hsys,
         "house_system": relative_house_system["key"],
         "house_system_label_zh": relative_house_system["label_zh"],
-        "zodiacal": zodiacal,
         "zodiac_mode": zodiacal_info["zodiac"],
         "zodiac_label_zh": zodiacal_info["label_zh"],
         **engine_profile,
         "primary_layer": primary_layer,
         "mode_status": "implemented",
     }
-    if normalized_mode == "marks":
-        relationship_profile["primary_chart_role"] = "inner"
     if normalized_mode in {"timespace", "marks"}:
         relationship_profile["davison_variant"] = davison_variant
     if primary_chart:
         relationship_profile["derivation_policy"] = primary_chart_profile[
             "derivation_policy"
         ]
+    elif marks_charts:
+        relationship_profile["derivation_policy"] = marks_charts["inner"][
+            "chart_profile"
+        ]["derivation_policy"]
     relationship_profile["relative_midpoint_policy"] = (
         "unrounded shorter-arc points; exact diametric pairs retain both undecided candidates"
     )
     relationship_profile["focus"] = relationship_focus_block(
         relationship_focus, synastry_aspects
     )
-    payload = {
+    payload: dict[str, Any] = {
         "relationship_profile": relationship_profile,
         "inner_chart": inner_chart,
         "outer_chart": outer_chart,
@@ -306,13 +306,14 @@ def build_relative_payload(
         "out_to_in_antiscia": outer_to_inner_antiscia,
         "in_to_out_contra_antiscia": inner_to_outer_contra_antiscia,
         "out_to_in_contra_antiscia": outer_to_inner_contra_antiscia,
-        "chart": primary_chart,
-        # note (projection): The shared response schema includes an empty Marks pair for other modes.
-        "marks_charts": marks_charts,
         "inner": inner_influence,
         "outer": outer_influence,
         "summary": " ".join(summary),
     }
+    if normalized_mode == "marks":
+        payload["marks_charts"] = marks_charts
+    else:
+        payload["chart"] = primary_chart
     if normalized_mode == "composite" and primary_chart.get("planets"):
         payload["composite_to_inner_aspects"] = _build_directional_relative_aspects(
             primary_chart["planets"], inner_chart["planets"]

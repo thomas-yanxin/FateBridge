@@ -25,41 +25,46 @@ from fatebridge.core.astro.native_chart import (
 )
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.astro.western_points import ASPECT_DEGREES
-from fatebridge.core.predictive._common import (
+from fatebridge.core.astro.western_points import (
+    ASPECT_DEGREES,
     TRANSIT_POINT_NAMES,
-    build_subject,
     collect_aspect_hits,
+    swe_body_key,
+)
+from fatebridge.core.predictive._common import (
+    build_subject,
     extract_named_longitudes,
     extract_named_points,
 )
 from fatebridge.core.time_window import parse_window_bound
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
+from fatebridge.utils.house_systems import normalize_zodiac_type
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
 
 _SCAN_PLANET_SEQUENCE = (
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Uranus",
-    "Neptune",
-    "Pluto",
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    "pluto",
 )
 _SCAN_STEP_DAYS = {
-    "Moon": 0.25,
-    "Sun": 0.5,
-    "Mercury": 0.5,
-    "Venus": 0.5,
-    "Mars": 0.5,
-    "Jupiter": 1.0,
-    "Saturn": 1.0,
-    "Uranus": 1.0,
-    "Neptune": 1.0,
-    "Pluto": 1.0,
+    "moon": 0.25,
+    "sun": 0.5,
+    "mercury": 0.5,
+    "venus": 0.5,
+    "mars": 0.5,
+    "jupiter": 1.0,
+    "saturn": 1.0,
+    "uranus": 1.0,
+    "neptune": 1.0,
+    "pluto": 1.0,
 }
 
 
@@ -67,7 +72,7 @@ def _body_lon_speed_tt(
     body: str, jd_tt: float, *, sidereal: bool
 ) -> tuple[float, float]:
     result = _swisseph_planet_state(
-        body, julian_day_tt=jd_tt, include_declination=False
+        swe_body_key(body), julian_day_tt=jd_tt, include_declination=False
     )
     if result is None:
         raise ValueError(f"Native ephemeris failed for transit scan body {body}")
@@ -253,9 +258,13 @@ def _build_transit_range_scan(
     if jd_start is None or jd_end is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for transit range scan")
 
-    sidereal = zodiac_type == "Sidereal"
-    if transit_bodies is not None:
-        body_set = set(transit_bodies)
+    sidereal = str(zodiac_type).casefold() == "sidereal"
+    body_set = (
+        {canonical_body_id(b) for b in transit_bodies}
+        if transit_bodies is not None
+        else None
+    )
+    if body_set is not None:
         scan_bodies = [b for b in _SCAN_PLANET_SEQUENCE if b in body_set]
     else:
         scan_bodies = list(_SCAN_PLANET_SEQUENCE)
@@ -263,9 +272,9 @@ def _build_transit_range_scan(
     aspect_bodies = {
         b
         for b in scan_bodies
-        if b != "Moon"
+        if b != "moon"
         or include_lunar_aspects
-        or (transit_bodies is not None and "Moon" in transit_bodies)
+        or (body_set is not None and "moon" in body_set)
     }
 
     target_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
@@ -337,7 +346,7 @@ def _build_transit_range_scan(
                 ingresses.append(
                     {
                         "kind": "sign",
-                        "body": body,
+                        "id": body,
                         "from_sign": SIGNS[s0],
                         "to_sign": SIGNS[s1],
                         "at": _format_tt_utc(t_cross),
@@ -377,7 +386,7 @@ def _build_transit_range_scan(
                     ingresses.append(
                         {
                             "kind": "house",
-                            "body": body,
+                            "id": body,
                             "from_house": h0,
                             "to_house": h1,
                             "at": _format_tt_utc(t_cross),
@@ -510,7 +519,7 @@ def _build_transit_range_scan(
             "engine_backend": basis_src.get("engine_backend", "fatebridge-offline"),
             "ephemeris_model": basis_src.get("ephemeris_model", "swisseph"),
             "time_scale": "TT",
-            "zodiac_type": zodiac_type,
+            "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
         },
         "window_start": ws_label,
         "window_end": we_label,
@@ -537,11 +546,11 @@ def build_transit_analysis(
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    transit_longitude: float,
-    transit_latitude: float,
-    transit_timezone: str,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
     transit_subject: NativeSubject | None = None,
@@ -558,9 +567,9 @@ def build_transit_analysis(
             _build_transit_range_scan(
                 birth_info,
                 natal_subject,
-                transit_longitude=transit_longitude,
-                transit_latitude=transit_latitude,
-                transit_timezone=transit_timezone,
+                transit_longitude=analysis_longitude,
+                transit_latitude=analysis_latitude,
+                transit_timezone=analysis_timezone,
                 house_system=house_system,
                 zodiac_type=zodiac_type,
                 orb_limit=orb_limit,
@@ -574,22 +583,26 @@ def build_transit_analysis(
             ),
             [],
         )
-    transit_zone = parse_timezone_name(transit_timezone)
+    transit_zone = parse_timezone_name(analysis_timezone)
     analysis_utc = utc_calendar(analysis_datetime)
     analysis_local = ZonedCalendar(analysis_utc, transit_zone).require_datetime()
     subject = transit_subject or build_subject(
         name=f"{birth_info.name}-transit",
         local_datetime=analysis_local,
-        longitude=transit_longitude,
-        latitude=transit_latitude,
-        timezone_name=transit_timezone,
+        longitude=analysis_longitude,
+        latitude=analysis_latitude,
+        timezone_name=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
         high_latitude_fallback=high_latitude_fallback,
     )
     transit_reference = extract_named_points(subject, TRANSIT_POINT_NAMES)
     source_names: list[str] = (
-        [name for name in transit_bodies if name in TRANSIT_POINT_NAMES]
+        [
+            canonical_body_id(name)
+            for name in transit_bodies
+            if canonical_body_id(name) in TRANSIT_POINT_NAMES
+        ]
         if transit_bodies is not None
         else TRANSIT_POINT_NAMES
     )
@@ -603,7 +616,7 @@ def build_transit_analysis(
     house_counter = Counter(
         point["house"]
         for key, point in transit_reference.items()
-        if key not in {"ascendant", "medium_coeli"} and point.get("house") is not None
+        if key not in {"ascendant", "midheaven"} and point.get("house") is not None
     )
     house_emphasis = [
         {
@@ -625,22 +638,22 @@ def build_transit_analysis(
         "calculation_basis": subject.calculation_basis,
         "analysis_datetime": format_local_time_or_utc(analysis_local),
         "location": {
-            "longitude": transit_longitude,
-            "latitude": transit_latitude,
-            "timezone": transit_timezone,
+            "longitude": analysis_longitude,
+            "latitude": analysis_latitude,
+            "timezone": analysis_timezone,
         },
         "orb_limit": orb_limit,
         "exact_orb_limit": exact_orb_limit,
         "sun": transit_reference["sun"],
         "moon": transit_reference["moon"],
         "ascendant": transit_reference["ascendant"],
-        "medium_coeli": transit_reference["medium_coeli"],
+        "midheaven": transit_reference["midheaven"],
         "transit_reference": transit_reference,
         "house_emphasis": house_emphasis,
-        "hits": selected_hits,
-        "hits_total_count": len(hits),
-        "exact_hits": selected_exact_hits,
-        "exact_hits_total_count": len(all_exact_hits),
+        "aspects": selected_hits,
+        "aspects_total_count": len(hits),
+        "exact_aspects": selected_exact_hits,
+        "exact_aspects_total_count": len(all_exact_hits),
     }
     if include_natal_reference:
         payload["natal_reference"] = extract_named_points(
@@ -654,11 +667,11 @@ def build_transit_payload(
     natal_subject: NativeSubject,
     *,
     analysis_datetime: datetime,
-    transit_longitude: float,
-    transit_latitude: float,
-    transit_timezone: str,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
     transit_subject: NativeSubject | None = None,
@@ -674,9 +687,9 @@ def build_transit_payload(
         birth_info,
         natal_subject,
         analysis_datetime=analysis_datetime,
-        transit_longitude=transit_longitude,
-        transit_latitude=transit_latitude,
-        transit_timezone=transit_timezone,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
         orb_limit=orb_limit,

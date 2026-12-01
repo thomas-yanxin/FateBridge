@@ -13,8 +13,9 @@ from fatebridge.core.astro.orbits import (
 )
 from fatebridge.core.astro.otherbu import build_otherbu_result
 from fatebridge.core.astro.reference import PLANET_SEQUENCE
+from fatebridge.utils.astro_vocab import canonical_body_id
 
-FACES = {"planet": "Jupiter", "sign": "Aries", "house": 0}
+FACES = {"planet": "jupiter", "sign": "aries", "house": 0}
 SKY = {
     "date": "2024-03-20",
     "time": "06:30",
@@ -44,20 +45,21 @@ def test_pluto_fallback_is_geocentric_against_independent_moshier(year, month) -
             runtime.swe.FLG_MOSEPH,
         )
     assert flags & runtime.swe.FLG_MOSEPH
-    actual = ApproximateEphemeris(jd, tt).state("Pluto")
+    actual = ApproximateEphemeris(jd, tt).state("pluto")
     longitude_error = (actual["longitude"] - reference[0] + 180) % 360 - 180
     assert abs(longitude_error) <= 60 / 3600
     assert abs(actual["latitude"] - reference[1]) <= 60 / 3600
 
 
 @pytest.mark.parametrize(
-    "failed_planet,zodiac_type", list(product(PLANET_SEQUENCE, ["Tropic", "Sidereal"]))
+    "failed_planet,zodiac_type",
+    list(product(PLANET_SEQUENCE, ["tropical", "sidereal"])),
 )
 def test_single_failure_preserves_every_other_native_longitude(
     monkeypatch: pytest.MonkeyPatch, failed_planet, zodiac_type
 ) -> None:
     complete = build_otherbu_result(
-        **FACES, **SKY, zodiac_type=zodiac_type, house_system=0
+        **FACES, **SKY, zodiac_type=zodiac_type, house_system="whole_sign"
     )
     original = ephemeris._swisseph_planet_state
     called = []
@@ -68,22 +70,24 @@ def test_single_failure_preserves_every_other_native_longitude(
 
     monkeypatch.setattr(ephemeris, "_swisseph_planet_state", selective)
     partial = build_otherbu_result(
-        **FACES, **SKY, zodiac_type=zodiac_type, house_system=0
+        **FACES, **SKY, zodiac_type=zodiac_type, house_system="whole_sign"
     )
     assert called == list(PLANET_SEQUENCE)
     expected = {p["id"]: p for p in complete["chart"]["chart"]["objects"]}
     actual = {p["id"]: p for p in partial["chart"]["chart"]["objects"]}
+    failed_id = canonical_body_id(failed_planet)
     for name in PLANET_SEQUENCE:
+        body_id = canonical_body_id(name)
         if name != failed_planet:
-            assert actual[name] == expected[name]
+            assert actual[body_id] == expected[body_id]
         else:
             pass
-    if failed_planet not in {"Sun", "Moon"}:
-        assert actual["Pars Fortuna"] == expected["Pars Fortuna"]
+    if failed_id not in {"sun", "moon"}:
+        assert actual["fortune"] == expected["fortune"]
     else:
         pass
-    if failed_planet != "North Node":
-        assert actual["South Node"] == expected["South Node"]
+    if failed_id != "north_node":
+        assert actual["south_node"] == expected["south_node"]
     else:
         pass
     profile = partial["chart"]["params"]["chart_profile"]
@@ -93,24 +97,24 @@ def test_single_failure_preserves_every_other_native_longitude(
     # the physical planets' vector ephemerides. Keep both claims testable.
     expected_model = (
         complete["chart"]["params"]["chart_profile"]["ephemeris_model"]
-        if failed_planet == "North Node"
+        if failed_id == "north_node"
         else "mixed"
     )
     assert profile["ephemeris_model"] == expected_model
-    assert profile["orbital_fallback"]["approximate_planets"] == [failed_planet]
+    assert profile["orbital_fallback"]["approximate_planets"] == [failed_id]
     models = profile["planetary_models"]
-    assert models[failed_planet] == (
-        MEAN_NODE_MODEL if failed_planet == "North Node" else APPROXIMATE
+    assert models[failed_id] == (
+        MEAN_NODE_MODEL if failed_id == "north_node" else APPROXIMATE
     )
-    assert all(models[name] != APPROXIMATE for name in models if name != failed_planet)
+    assert all(models[name] != APPROXIMATE for name in models if name != failed_id)
     assert profile["orbital_fallback"]["note_zh"]
-    if zodiac_type == "Sidereal":
+    if zodiac_type == "sidereal":
         methods = profile["sidereal_planetary_methods"]
-        assert methods[failed_planet] == "ayanamsha_offset_approximation"
+        assert methods[failed_id] == "ayanamsha_offset_approximation"
         assert all(
             methods[name] == "swisseph_calc_sidereal_lahiri"
             for name in methods
-            if name != failed_planet
+            if name != failed_id
         )
         assert profile["sidereal_position_method"] == (
             "mixed_native_lahiri_and_ayanamsha_offset_approximation"
@@ -125,7 +129,7 @@ def test_single_failure_preserves_every_other_native_longitude(
     assert "rulesets" not in partial
 
 
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_fallback_sidereal_coordinates_have_the_declared_offset_method(
     monkeypatch: pytest.MonkeyPatch, zodiac_type: str
 ) -> None:
@@ -136,32 +140,36 @@ def test_fallback_sidereal_coordinates_have_the_declared_offset_method(
         lambda name, *a, **kw: None if name == "Pluto" else original(name, *a, **kw),
     )
     tropical = build_otherbu_result(
-        **FACES, **SKY, zodiac_type="Tropic", house_system=0
+        **FACES, **SKY, zodiac_type="tropical", house_system="whole_sign"
     )
     current = build_otherbu_result(
-        **FACES, **SKY, zodiac_type=zodiac_type, house_system=0
+        **FACES, **SKY, zodiac_type=zodiac_type, house_system="whole_sign"
     )
-    a = next(p for p in tropical["chart"]["chart"]["objects"] if p["id"] == "Pluto")
-    b = next(p for p in current["chart"]["chart"]["objects"] if p["id"] == "Pluto")
+    a = next(p for p in tropical["chart"]["chart"]["objects"] if p["id"] == "pluto")
+    b = next(p for p in current["chart"]["chart"]["objects"] if p["id"] == "pluto")
     offset = (
-        current["chart"]["params"]["chart_profile"]["ayanamsha"]
-        if zodiac_type == "Sidereal"
+        current["chart"]["params"]["chart_profile"].get(
+            "ayanamsa", current["chart"]["params"]["chart_profile"].get("ayanamsha", 0)
+        )
+        if zodiac_type == "sidereal"
         else 0
     )
-    assert b["lon"] == combine_longitudes(a["lon"], -offset)
+    assert b["longitude"] == combine_longitudes(a["longitude"], -offset)
 
 
 def test_all_failures_return_explicit_per_body_approximation_without_claiming_native(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(ephemeris, "_swisseph_planet_state", lambda *a, **kw: None)
-    result = build_otherbu_result(**FACES, **SKY, house_system=0)
+    result = build_otherbu_result(**FACES, **SKY, house_system="whole_sign")
     profile = result["chart"]["params"]["chart_profile"]
     assert profile["engine_precision"] == "approximate_orbital_model"
     assert profile["engine_backend"] == "fatebridge_analytic_ephemerides"
     assert profile["ephemeris_model"] == APPROXIMATE
     assert set(profile["planetary_models"].values()) == {APPROXIMATE, MEAN_NODE_MODEL}
-    assert profile["orbital_fallback"]["approximate_planets"] == list(PLANET_SEQUENCE)
+    assert profile["orbital_fallback"]["approximate_planets"] == [
+        canonical_body_id(p) for p in PLANET_SEQUENCE
+    ]
     assert len(result["chart"]["chart"]["objects"]) == 13
 
 
@@ -169,7 +177,7 @@ def test_no_runtime_uses_the_same_declared_approximation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(runtime, "swe", None)
-    result = build_otherbu_result(**FACES, **SKY, house_system=0)
+    result = build_otherbu_result(**FACES, **SKY, house_system="whole_sign")
     profile = result["chart"]["params"]["chart_profile"]
     assert set(profile["planetary_models"].values()) == {APPROXIMATE, MEAN_NODE_MODEL}
     assert profile["orbital_fallback"]["time_argument"] == "TT"
@@ -177,5 +185,5 @@ def test_no_runtime_uses_the_same_declared_approximation(
 
 
 def test_fully_native_sky_has_no_orbital_fallback_claim() -> None:
-    result = build_otherbu_result(**FACES, **SKY, house_system=0)
+    result = build_otherbu_result(**FACES, **SKY, house_system="whole_sign")
     assert "orbital_fallback" not in result["chart"]["params"]["chart_profile"]

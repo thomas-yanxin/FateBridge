@@ -159,14 +159,14 @@ def test_known_seconds_survive_solar_clock_and_minute_uncertainty_grid(
 
 
 def test_seconds_reach_dayun_elapsed_time_and_declared_conversion() -> None:
-    a = PersonInfo(**BASE, birth_minute=20, birth_second=0, gender="男")
+    a = PersonInfo(**BASE, birth_minute=20, birth_second=0, gender="male")
     b = a.model_copy(update={"birth_second": 59})
     aa, bb = normalize_birth_time(a), normalize_birth_time(b)
     first = TimingAnalysis.calculate_dayun_timeline(
-        aa.input_datetime, "男", ("辛", "巳"), timezone_name="UTC"
+        aa.input_datetime, "male", ("辛", "巳"), timezone_name="UTC"
     )
     second = TimingAnalysis.calculate_dayun_timeline(
-        bb.input_datetime, "男", ("辛", "巳"), timezone_name="UTC"
+        bb.input_datetime, "male", ("辛", "巳"), timezone_name="UTC"
     )
     assert first["start_details"]["elapsed_seconds"] - second["start_details"][
         "elapsed_seconds"

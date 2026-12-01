@@ -4,8 +4,8 @@ Claudius Ptolemy, Tetrabiblos, F. E. Robbins (Loeb, 1940), I.7, I.13-21.
 In I.18 Mars governs the water triangle WITH Venus by day / Moon by night.
 Neither a single water lord nor Dorotheus' three rotating rulers reproduces
 that passage. The Fortune formula in III.10 is exposed separately from reversing lots;
-The three reported term systems stay separate; no dignity score,
-degree-exaltations or lifespan judgements are inferred here.
+the three reported term systems stay separate; no composite dignity score or
+degree-exaltations are computed here.
 """
 
 from __future__ import annotations
@@ -37,15 +37,15 @@ from fatebridge.core.classical_western import (
 
 RULESET_ID = "ptolemy_tetrabiblos_robbins_1940_bounded_v4"
 TRIANGLES = {
-    "Fire": {"day": "Sun", "night": "Jupiter"},
-    "Earth": {"day": "Venus", "night": "Moon"},
-    "Air": {"day": "Saturn", "night": "Mercury"},
+    "fire": {"day": "sun", "night": "jupiter"},
+    "earth": {"day": "venus", "night": "moon"},
+    "air": {"day": "saturn", "night": "mercury"},
 }
 TRIANGLE_ASSIGNMENTS = {
-    "Fire": ("Sun", "Jupiter"),
-    "Earth": ("Moon", "Venus"),
-    "Air": ("Saturn", "Mercury"),
-    "Water": ("Mars", "Moon", "Venus"),
+    "fire": ("sun", "jupiter"),
+    "earth": ("moon", "venus"),
+    "air": ("saturn", "mercury"),
+    "water": ("mars", "moon", "venus"),
 }
 
 SIGN_ASPECTS = {
@@ -105,9 +105,9 @@ def triplicity_rulers(sign: str, chart_sect: str) -> dict[str, str | None]:
         raise ValueError("Triplicity requires an explicit day or night condition")
     element = ELEMENT_BY_SIGN[sign]
     return {
-        "primary": "Mars" if element == "Water" else TRIANGLES[element][chart_sect],
+        "primary": "mars" if element == "water" else TRIANGLES[element][chart_sect],
         "co_ruler": (
-            ("Venus" if chart_sect == "day" else "Moon") if element == "Water" else None
+            ("venus" if chart_sect == "day" else "moon") if element == "water" else None
         ),
     }
 
@@ -154,8 +154,8 @@ def build_ptolemy_layer(
     if not tropical:
         return result
     result["orientality_policy"] = orientality_policy()
-    if ascendant is not None and "Sun" in longitudes and "Moon" in longitudes:
-        fortune = fortune_longitude(ascendant, longitudes["Sun"], longitudes["Moon"])
+    if ascendant is not None and "sun" in longitudes and "moon" in longitudes:
+        fortune = fortune_longitude(ascendant, longitudes["sun"], longitudes["moon"])
         result["lot_of_fortune"] = {
             "formula": "ascendant + Moon - Sun (day and night)",
             "longitude": fortune,
@@ -170,8 +170,8 @@ def build_ptolemy_layer(
         triangle = triplicity_rulers(sign, chart_sect)
         own_exaltation = EXALTATION_SIGNS[planet]
         depression = SIGNS[(SIGNS.index(own_exaltation) + 6) % 12]
-        solar_lon = longitudes.get("Sun")
-        orient = None if planet == "Sun" else orientality(longitude, solar_lon)
+        solar_lon = longitudes.get("sun")
+        orient = None if planet == "sun" else orientality(longitude, solar_lon)
         result["planets"][planet] = {
             "longitude": longitude,
             "sign": sign,

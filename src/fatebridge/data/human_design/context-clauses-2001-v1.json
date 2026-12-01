@@ -20,7 +20,7 @@
         2,
         14
       ],
-      "editorial_summary_zh": "原文上升段中有永久2–14通道的限定句；仅限定该句，不把回报视为保证。",
+      "editorial_summary_zh": "原文上升段含永久2–14通道的限定句，仅限定该句。",
       "unassessed_qualifiers": [],
       "observation_models": [
         "direct_named_channel"
@@ -45,7 +45,7 @@
         6,
         59
       ],
-      "editorial_summary_zh": "引导语含6–59连接限定及生物结果叙述；只记录盘图结构，不自动评估生育或临床结果。",
+      "editorial_summary_zh": "引导语含6–59连接限定；仅记录盘图结构。",
       "unassessed_qualifiers": [
         "biological_outcome_not_assessed"
       ],
@@ -72,7 +72,7 @@
         7,
         31
       ],
-      "editorial_summary_zh": "上升段含7–31连接的限定；领导潜能还涉及被选择，不能由通道推出社会影响已经发生。",
+      "editorial_summary_zh": "上升段含7–31连接限定，另涉及被选择条件。",
       "unassessed_qualifiers": [
         "being_chosen_not_assessed",
         "social_effect_not_assessed"
@@ -100,7 +100,7 @@
         12,
         22
       ],
-      "editorial_summary_zh": "上升段把创造性转变与12–22连接相联；结构观察不保证社会形式改变，也不推断行动时机或情绪清晰度。",
+      "editorial_summary_zh": "上升段将创造性转变与12–22连接相联。",
       "unassessed_qualifiers": [
         "social_effect_not_assessed",
         "emotional_clarity_and_timing_not_assessed"

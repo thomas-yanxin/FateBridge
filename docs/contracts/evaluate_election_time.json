@@ -1,47 +1,49 @@
 {
   "call_guidance": {
-    "calendar_input": "Date labels use the explicit question_calendar/candidate_calendar, default proleptic Gregorian. Read calendar_conversion and analysis_context.input_calendar/input_date before explaining normalized datetimes.",
+    "calendar_input": "Date labels use the explicit analysis_calendar, default proleptic Gregorian. Read calendar_conversion and analysis_context.input_calendar/input_date before explaining normalized datetimes.",
     "candidate_inputs": "Use the recorded candidate instant, timezone and coordinates; this is not an interval-wide optimum search.",
-    "clock_input": "Use explicit candidate_clock_basis only from confirmed clock evidence: civil / local_mean_solar / local_apparent_solar.",
-    "clock_seconds": "Use candidate_second only for confirmed whole-second labels0..59; omitted defaults to0. Do not invent unknown seconds.",
+    "clock_input": "Use explicit analysis_clock_basis only from confirmed clock evidence: civil / local_mean_solar / local_apparent_solar.",
+    "clock_seconds": "Use analysis_second only for confirmed whole-second labels0..59; omitted defaults to0. Do not invent unknown seconds.",
     "evidence_boundary": "读取 moon、axes、factors 与 unresolved_factors；婚嫁指定 Ramesey 时读取 marriage_significators 的原典条件。",
-    "hour_origin": "Use candidate_hour_origin=noon only for confirmed noon-based clock-hour labels such as Lilly1647 pp30-31 ephemeris tables. Default midnight preserves modern labels. Noon0=same-date12:00; noon12..23=next-date00:00..11:00.",
+    "hour_origin": "Use analysis_hour_origin=noon only for confirmed noon-based clock-hour labels such as Lilly1647 pp30-31 ephemeris tables. Default midnight preserves modern labels. Noon0=same-date12:00; noon12..23=next-date00:00..11:00.",
     "interpretation_boundary": "以用户明确的活动需求、备选窗口和传统方法逐条件解读。",
     "physical_epoch": "太阳时反解的有效时刻可能落在UTC闰秒。converted_utc可含23:59:60；按clock_conversion.utc_representation区分标签与datetime可表示性，计算使用原生TT/UT1。不能把不能解析datetime说成计算失败，也不能将秒60截断、平滑或移到次日；数值标签精度不代表实测钟时精度。",
     "ut1_source": "ut1_source默认swiss_delta_t；显式iers_c04使用固定IERS20 C04最终每日合成值，仅覆盖1962-01-01 00:00至2026-09-19 00:00 UTC，需要UT1的时刻超范围拒绝；地心TT黄经事件试算不需要UT1。连续TT上先去除62项zonal模型，对UT1-TAI作四点Lagrange插值，再恢复zonal并加入声明的日内模型；不要重复叠加回执中的zonal项。"
   },
   "default_omit": [
-    "election.planets",
-    "election.moon.motion_basis",
-    "election.marriage_significators",
+    "planets",
+    "moon.motion_basis",
+    "marriage_significators",
     "calendar_conversion",
-    "clock_conversion",
-    "election.calculation_basis.physical_ephemeris_source"
+    "clock_conversion"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "clock_and_basis": {
       "fields": [
         "calendar_conversion",
-        "clock_conversion",
-        "election.calculation_basis.physical_ephemeris_source"
+        "clock_conversion"
       ],
-      "purpose": "复核候选时刻钟时换算与物理星历源依据。"
+      "purpose": "复核候选时刻历法与钟时换算明细。"
     },
     "lunar_motion": {
       "fields": [
-        "election.moon.motion_basis"
+        "moon.motion_basis"
       ],
       "purpose": "查看择日盘月亮出宫前实测接触轨迹。"
     },
     "marriage_significators": {
       "fields": [
-        "election.marriage_significators"
+        "marriage_significators"
       ],
       "purpose": "展开婚嫁择日专项主星评估明细。"
     },
     "planets": {
       "fields": [
-        "election.planets"
+        "planets"
       ],
       "purpose": "展开择日候选盘全部星体坐标明细。"
     }
@@ -51,31 +53,31 @@
       "analysis_context",
       "calendar_conversion",
       "clock_conversion",
-      "election.calculation_basis",
-      "election.planets",
-      "election.axes",
-      "election.moon",
-      "election.ascendant",
-      "election.factors",
-      "election.unresolved_factors"
+      "calculation_basis",
+      "planets",
+      "axes",
+      "moon",
+      "ascendant",
+      "factors",
+      "unresolved_factors"
     ]
   },
   "input": {
     "additionalProperties": false,
     "description": "Request model for the 择日 (electional) tool — chart cast at the candidate moment.",
     "properties": {
-      "candidate_calendar": {
+      "analysis_calendar": {
         "default": "proleptic_gregorian",
-        "description": "Explicit calendar for candidate date labels; CE Jan1 years, no automatic regional reform or old-style year/clock reconstruction. Normalize date labels before applying timezone.",
+        "description": "Explicit calendar for event date labels; CE year starts Jan1. No country reform, March25 year rollover or historical clock inferred. Converted before the supplied timezone is applied.",
         "enum": [
           "proleptic_gregorian",
           "julian"
         ],
         "type": "string"
       },
-      "candidate_clock_basis": {
+      "analysis_clock_basis": {
         "default": "civil",
-        "description": "Explicit candidate clock: civil, local mean solar (UT1 + east longitude/360), or geocentric local apparent solar (adds EOT). Solar labels require timezone_name omitted/null; unknown original clocks stay unknown.",
+        "description": "Explicit event clock: civil zone clock, local mean solar (UT1 + east longitude/360), or geocentric local apparent solar (adds EOT). Do not infer an original author's clock by fitting the chart. Solar labels require analysis_timezone omitted/null.",
         "enum": [
           "civil",
           "local_mean_solar",
@@ -83,61 +85,29 @@
         ],
         "type": "string"
       },
-      "candidate_day": {
-        "description": "Day of the candidate moment (1-31)",
+      "analysis_day": {
+        "description": "Day of the event moment (1-31)",
         "maximum": 31,
         "minimum": 1,
         "type": "integer"
       },
-      "candidate_hour": {
-        "description": "Hour of the candidate moment (0-23)",
+      "analysis_hour": {
+        "description": "Hour of the event moment (0-23)",
         "maximum": 23,
         "minimum": 0,
         "type": "integer"
       },
-      "candidate_hour_origin": {
+      "analysis_hour_origin": {
         "default": "midnight",
-        "description": "Explicit hour-label origin: midnight(default) hour0=00:00; noon hour0=same-date12:00 and hour12..23=next-date00:00..11:00. Confirm the source convention first; independent of civil/LMT/LAT, never an elapsed duration, timezone offset or automatic historical inference. Normalize calendar/day carry before applying timezone.",
+        "description": "Hour-label origin, independent of civil/LMT/LAT: midnight(default) hour0=00:00; noon hour0=same-date12:00 and hour12..23=next-date00:00..11:00. Select noon only for confirmed noon-based labels, e.g. Lilly1647 pp30-31 ephemeris tables, not all charts. Nominal labels, not elapsed duration, timezone or JD epoch correction. Calendar and day carry normalize before timezone validation.",
         "enum": [
           "midnight",
           "noon"
         ],
         "type": "string"
       },
-      "candidate_minute": {
-        "default": 0,
-        "description": "Minute of the candidate moment",
-        "maximum": 59,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "candidate_month": {
-        "description": "Month of the candidate moment (1-12)",
-        "maximum": 12,
-        "minimum": 1,
-        "type": "integer"
-      },
-      "candidate_second": {
-        "default": 0,
-        "description": "Confirmed whole second of the candidate clock label (0-59); omitted defaults to0. Fractional seconds and second60 are unsupported. Input resolution does not certify the original record's accuracy.",
-        "maximum": 59,
-        "minimum": 0,
-        "type": "integer"
-      },
-      "candidate_year": {
-        "description": "Year of the candidate moment being evaluated",
-        "type": "integer"
-      },
-      "house_system": {
-        "default": "R",
-        "description": "House system, any convention (SE letter / key / integer code 0..8); Regiomontanus (R, code 2) is traditional for horary and elections. Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here.",
-        "type": [
-          "integer",
-          "string"
-        ]
-      },
-      "latitude": {
-        "description": "Latitude where the chart is cast (optional when place is given)",
+      "analysis_latitude": {
+        "description": "Latitude where the chart is cast (optional when analysis_place is given)",
         "maximum": 90,
         "minimum": -90,
         "type": [
@@ -145,14 +115,82 @@
           "null"
         ]
       },
-      "longitude": {
-        "description": "Longitude where the chart is cast (optional when place is given)",
+      "analysis_longitude": {
+        "description": "Longitude where the chart is cast (optional when analysis_place is given)",
         "maximum": 180,
         "minimum": -180,
         "type": [
           "number",
           "null"
         ]
+      },
+      "analysis_minute": {
+        "default": 0,
+        "description": "Minute of the event moment",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_month": {
+        "description": "Month of the event moment (1-12)",
+        "maximum": 12,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_place": {
+        "description": "起盘地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude 及民用时钟下的 analysis_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_second": {
+        "default": 0,
+        "description": "Confirmed whole second of the event clock label (0-59); omitted defaults to 0. Fractional seconds and second 60 are unsupported.",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_timezone": {
+        "description": "Civil timezone (IANA or UTC offset). Required under civil analysis_clock_basis unless resolved from analysis_place. Solar clock bases must omit/null this field to prevent double correction.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_year": {
+        "description": "Year of the event moment",
+        "type": "integer"
+      },
+      "house_system": {
+        "default": "regiomontanus",
+        "description": "Canonical snake_case house system name; 'regiomontanus' is traditional for horary and elections. Explicit values must be a supported canonical snake_case house system name; numeric codes, single-letter Swiss codes, aliases, booleans and floats are rejected. Gauquelin ('gauquelin') uses 36 clockwise sectors and is unavailable here.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal",
+          "campanus",
+          "porphyry",
+          "morinus",
+          "horizontal",
+          "meridian",
+          "apc",
+          "krusinski",
+          "carter_poli_equatorial",
+          "sunshine",
+          "sunshine_alternative",
+          "pullen_sd",
+          "equal_aries",
+          "pullen_sr"
+        ],
+        "type": "string"
       },
       "max_candidate_windows": {
         "default": 5,
@@ -171,26 +209,12 @@
           "null"
         ]
       },
-      "place": {
-        "description": "起盘地点名称（支持离线地名库自动补全 longitude / latitude 及民用时钟下的 timezone_name）",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "search_window_hours": {
         "default": 0,
-        "description": "Optional candidate window scanner duration (hours, 0..168). When > 0, scans forward in steps of max(1, search_window_hours // 24) hours from candidate datetime (0..search_window_hours inclusive) for top non-VOC, benefic-supported windows.",
+        "description": "Optional candidate window scanner duration (hours, 0..168). When > 0, scans forward in steps of max(1, search_window_hours // 24) hours from analysis datetime (0..search_window_hours inclusive) for top non-VOC, benefic-supported windows.",
         "maximum": 168,
         "minimum": 0,
         "type": "integer"
-      },
-      "timezone_name": {
-        "description": "Civil timezone (IANA or UTC offset). Required under civil clock_basis unless resolved from place. Solar clock bases must omit/null this field to prevent double correction.",
-        "type": [
-          "string",
-          "null"
-        ]
       },
       "topic_id": {
         "default": "marriage",
@@ -211,7 +235,7 @@
       },
       "ut1_source": {
         "default": "swiss_delta_t",
-        "description": "Earth-rotation source: modeled Swiss Delta T(default), or pinned IERS20 C04 final daily data,1962-01-01T00:00UTC..2026-09-19T00:00UTC. C04 uses declared TT interpolation and tidal corrections; managed houses/horizons also apply polar motion and source-qualified celestial-pole offsets. No out-of-range prediction,extrapolation or model fallback; no clock-record or absolute-accuracy certification. Geocentric TT longitude-event searches need no trial UT1; houses and horizons require covered epochs.",
+        "description": "Earth-rotation source: modeled Swiss Delta T(default), or pinned IERS20 C04 final daily data,1962-01-01T00:00UTC..2026-09-19T00:00UTC. C04 uses declared TT interpolation and tidal corrections; managed houses/horizons also apply polar motion and source-qualified celestial-pole offsets. No out-of-range prediction, extrapolation or model fallback. Geocentric TT longitude-event searches need no trial UT1; houses and horizons require covered epochs.",
         "enum": [
           "swiss_delta_t",
           "iers_c04"
@@ -219,20 +243,20 @@
         "type": "string"
       },
       "zodiac_type": {
-        "default": "Tropic",
-        "description": "Zodiac type: Tropic or Sidereal",
+        "default": "tropical",
+        "description": "Zodiac type: tropical or sidereal",
         "enum": [
-          "Tropic",
-          "Sidereal"
+          "tropical",
+          "sidereal"
         ],
         "type": "string"
       }
     },
     "required": [
-      "candidate_year",
-      "candidate_month",
-      "candidate_day",
-      "candidate_hour"
+      "analysis_year",
+      "analysis_month",
+      "analysis_day",
+      "analysis_hour"
     ],
     "type": "object"
   },

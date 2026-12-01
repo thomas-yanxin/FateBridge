@@ -5,16 +5,17 @@ from __future__ import annotations
 from typing import Any, Literal, Mapping, Sequence
 
 from fatebridge.core.astro.astrology_tables import SIGNS
+from fatebridge.utils.astro_vocab import canonical_sign_id, canonical_varga_key
 
 REFERENCES = (
-    "Sun",
-    "Moon",
-    "Mars",
-    "Mercury",
-    "Jupiter",
-    "Venus",
-    "Saturn",
-    "Ascendant",
+    "sun",
+    "moon",
+    "mars",
+    "mercury",
+    "jupiter",
+    "venus",
+    "saturn",
+    "ascendant",
 )
 PLANETS = REFERENCES[:7]
 TRINES = ((0, 4, 8), (1, 5, 9), (2, 6, 10), (3, 7, 11))
@@ -141,75 +142,75 @@ RAO_HOUSE_ROWS = (
 
 # Aiyar 1905 Brihat Jataka IX.1-7 positive relative houses (1-based)
 AIYAR_POSITIVE_HOUSES: dict[str, dict[str, tuple[int, ...]]] = {
-    "Sun": {
-        "Sun": (1, 2, 4, 7, 8, 9, 10, 11),
-        "Mars": (1, 2, 4, 7, 8, 9, 10, 11),
-        "Saturn": (1, 2, 4, 7, 8, 9, 10, 11),
-        "Venus": (6, 7, 12),
-        "Jupiter": (5, 6, 9, 11),
-        "Moon": (3, 6, 10, 11),
-        "Mercury": (3, 5, 6, 9, 10, 11, 12),
-        "Ascendant": (3, 4, 6, 10, 11, 12),
+    "sun": {
+        "sun": (1, 2, 4, 7, 8, 9, 10, 11),
+        "mars": (1, 2, 4, 7, 8, 9, 10, 11),
+        "saturn": (1, 2, 4, 7, 8, 9, 10, 11),
+        "venus": (6, 7, 12),
+        "jupiter": (5, 6, 9, 11),
+        "moon": (3, 6, 10, 11),
+        "mercury": (3, 5, 6, 9, 10, 11, 12),
+        "ascendant": (3, 4, 6, 10, 11, 12),
     },
-    "Moon": {
-        "Ascendant": (3, 6, 10, 11),
-        "Mars": (2, 3, 5, 6, 9, 10, 11),
-        "Moon": (1, 3, 6, 7, 10, 11),
-        "Sun": (3, 6, 7, 8, 10, 11),
-        "Saturn": (3, 5, 6, 11),
-        "Mercury": (1, 3, 4, 5, 7, 8, 10, 11),
-        "Jupiter": (1, 4, 7, 8, 10, 11, 12),
-        "Venus": (3, 4, 5, 7, 9, 10, 11),
+    "moon": {
+        "ascendant": (3, 6, 10, 11),
+        "mars": (2, 3, 5, 6, 9, 10, 11),
+        "moon": (1, 3, 6, 7, 10, 11),
+        "sun": (3, 6, 7, 8, 10, 11),
+        "saturn": (3, 5, 6, 11),
+        "mercury": (1, 3, 4, 5, 7, 8, 10, 11),
+        "jupiter": (1, 4, 7, 8, 10, 11, 12),
+        "venus": (3, 4, 5, 7, 9, 10, 11),
     },
-    "Mars": {
-        "Sun": (3, 5, 6, 10, 11),
-        "Ascendant": (1, 3, 6, 10, 11),
-        "Moon": (3, 6, 11),
-        "Mars": (1, 2, 4, 7, 8, 10, 11),
-        "Saturn": (1, 4, 7, 8, 9, 10, 11),
-        "Mercury": (3, 5, 6, 11),
-        "Venus": (6, 8, 11, 12),
-        "Jupiter": (6, 10, 11, 12),
+    "mars": {
+        "sun": (3, 5, 6, 10, 11),
+        "ascendant": (1, 3, 6, 10, 11),
+        "moon": (3, 6, 11),
+        "mars": (1, 2, 4, 7, 8, 10, 11),
+        "saturn": (1, 4, 7, 8, 9, 10, 11),
+        "mercury": (3, 5, 6, 11),
+        "venus": (6, 8, 11, 12),
+        "jupiter": (6, 10, 11, 12),
     },
-    "Mercury": {
-        "Venus": (1, 2, 3, 4, 5, 8, 9, 11),
-        "Saturn": (1, 2, 4, 7, 8, 9, 10, 11),
-        "Mars": (1, 2, 4, 7, 8, 9, 10, 11),
-        "Jupiter": (6, 8, 11, 12),
-        "Sun": (5, 6, 9, 11, 12),
-        "Mercury": (1, 3, 5, 6, 9, 10, 11, 12),
-        "Moon": (2, 4, 6, 8, 10, 11),
-        "Ascendant": (1, 2, 4, 6, 8, 10, 11),
+    "mercury": {
+        "venus": (1, 2, 3, 4, 5, 8, 9, 11),
+        "saturn": (1, 2, 4, 7, 8, 9, 10, 11),
+        "mars": (1, 2, 4, 7, 8, 9, 10, 11),
+        "jupiter": (6, 8, 11, 12),
+        "sun": (5, 6, 9, 11, 12),
+        "mercury": (1, 3, 5, 6, 9, 10, 11, 12),
+        "moon": (2, 4, 6, 8, 10, 11),
+        "ascendant": (1, 2, 4, 6, 8, 10, 11),
     },
-    "Jupiter": {
-        "Mars": (1, 2, 4, 7, 8, 10, 11),
-        "Jupiter": (1, 2, 3, 4, 7, 8, 10, 11),
-        "Sun": (1, 2, 3, 4, 7, 8, 9, 10, 11),
-        "Venus": (2, 5, 6, 9, 10, 11),
-        "Moon": (2, 5, 7, 9, 11),
-        "Saturn": (3, 5, 6, 12),
-        "Mercury": (1, 2, 4, 5, 6, 9, 10, 11),
-        "Ascendant": (1, 2, 4, 5, 6, 7, 9, 10, 11),
+    "jupiter": {
+        "mars": (1, 2, 4, 7, 8, 10, 11),
+        "jupiter": (1, 2, 3, 4, 7, 8, 10, 11),
+        "sun": (1, 2, 3, 4, 7, 8, 9, 10, 11),
+        "venus": (2, 5, 6, 9, 10, 11),
+        "moon": (2, 5, 7, 9, 11),
+        "saturn": (3, 5, 6, 12),
+        "mercury": (1, 2, 4, 5, 6, 9, 10, 11),
+        "ascendant": (1, 2, 4, 5, 6, 7, 9, 10, 11),
     },
-    "Venus": {
-        "Ascendant": (1, 2, 3, 4, 5, 8, 9, 11),
-        "Moon": (1, 2, 3, 4, 5, 8, 9, 11, 12),
-        "Venus": (1, 2, 3, 4, 5, 8, 9, 10, 11),
-        "Saturn": (3, 4, 5, 8, 9, 10, 11),
-        "Sun": (8, 11, 12),
-        "Jupiter": (5, 8, 9, 10, 11),
-        "Mercury": (3, 5, 6, 9, 11),
-        "Mars": (3, 5, 6, 9, 11, 12),
+    "venus": {
+        "ascendant": (1, 2, 3, 4, 5, 8, 9, 11),
+        "moon": (1, 2, 3, 4, 5, 8, 9, 11, 12),
+        "venus": (1, 2, 3, 4, 5, 8, 9, 10, 11),
+        "saturn": (3, 4, 5, 8, 9, 10, 11),
+        "sun": (8, 11, 12),
+        "jupiter": (5, 8, 9, 10, 11),
+        "mercury": (3, 5, 6, 9, 11),
+        "mars": (3, 5, 6, 9, 11, 12),
     },
-    "Saturn": {
-        "Saturn": (3, 5, 6, 11),
-        "Mars": (3, 5, 6, 10, 11, 12),
-        "Sun": (1, 2, 4, 7, 8, 10, 11),
-        "Ascendant": (1, 3, 4, 6, 10, 11),
-        "Mercury": (6, 8, 9, 10, 11, 12),
-        "Moon": (3, 6, 11),
-        "Venus": (6, 11, 12),
-        "Jupiter": (5, 6, 11, 12),
+    "saturn": {
+        "saturn": (3, 5, 6, 11),
+        "mars": (3, 5, 6, 10, 11, 12),
+        "sun": (1, 2, 4, 7, 8, 10, 11),
+        "ascendant": (1, 3, 4, 6, 10, 11),
+        "mercury": (6, 8, 9, 10, 11, 12),
+        "moon": (3, 6, 11),
+        "venus": (6, 11, 12),
+        "jupiter": (5, 6, 11, 12),
     },
 }
 
@@ -313,11 +314,14 @@ def reduce_pinda(values: Sequence[int], signs: Mapping[str, int]) -> dict[str, A
 
 
 def chart_inputs(chart: dict[str, Any]) -> dict[str, int]:
-    points = {"Ascendant": chart["ascendant"]}
+    points = {"ascendant": chart["ascendant"]}
     for pt in chart["planets"]:
         if pt["id"] in REFERENCES:
             points[pt["id"]] = pt
-    return {name: SIGNS.index(points[name]["sign"]) for name in REFERENCES}
+    return {
+        name: SIGNS.index(canonical_sign_id(points[name]["sign"]))
+        for name in REFERENCES
+    }
 
 
 def for_charts(
@@ -333,7 +337,7 @@ def for_charts(
         table = calc_fn(signs)
         occ = {p: signs[p] for p in PLANETS}
         pinda = {p: reduce_pinda(table["bhinna"][p], occ) for p in PLANETS}
-        results[name] = {
+        results[canonical_varga_key(name)] = {
             **table,
             "pinda": pinda,
         }

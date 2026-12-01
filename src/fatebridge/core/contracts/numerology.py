@@ -14,7 +14,11 @@ from pydantic import (
     model_validator,
 )
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
     AnalysisContext,
     CalendarContext,
@@ -273,7 +277,6 @@ class CanpingSolarContext(PartialOutput):
     registered_public_input_years: list[int] | None = None
     qualified_origin_civil_year_ranges: list[list[int]] | None = None
     public_model_years_extended: Literal[False] | None = None
-    not_a_lifespan_estimate: Literal[True] | None = None
     leap_table_expires_at: str | None = None
     scope: str | None = None
 
@@ -1385,7 +1388,7 @@ class HeluoHalfYearResolution(PartialOutput):
     ) = None
 
 
-class HeluoYuantangDerivation(PartialOutput):
+class HeluoYuantangDerivation(AuditOutput):
     ruleset_id: str | None = None
     version: str | None = None
     source_url: str | None = None
@@ -2138,7 +2141,7 @@ class HeluoDayun(PartialOutput):
     xian_end_age: int | None = None
 
 
-class NumerologyRuleset(PartialOutput):
+class NumerologyRuleset(AuditOutput):
     ruleset_id: str | None = None
     version: str | None = None
     source_title: str | None = None
@@ -2154,7 +2157,7 @@ class NumerologyValidation(PartialOutput):
     prediction: str | None = None
 
 
-class NumerologyCalendarPolicy(PartialOutput):
+class NumerologyCalendarPolicy(AuditOutput):
     input_calendar: Literal["proleptic_gregorian"] | None = None
     automatic_reform_cutover: Literal[False] | None = None
     historical_lunar_date_conversion: Literal[False] | None = None

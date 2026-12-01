@@ -7,9 +7,6 @@ from typing import Any, TypedDict
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.ziwei.calendar import calendar_basis, resolve_ziwei_clock_state
 from fatebridge.core.ziwei.flying import build_flying_sihua
-from fatebridge.core.ziwei.horoscope import (
-    build_ziwei_horoscope as build_ziwei_horoscope,
-)
 from fatebridge.core.ziwei.patterns import (
     ZIWEI_MAJOR_STARS,
     evaluate_named_patterns,
@@ -48,7 +45,7 @@ from fatebridge.core.ziwei.tables import (
     validate_year_divide,
     ziwei_ruleset_metadata,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
@@ -59,7 +56,6 @@ from fatebridge.utils.data import (
 __all__ = [
     "ZIWEI_SIHUA_RULES",
     "build_ziwei_chart",
-    "build_ziwei_horoscope",
     "build_ziwei_rules",
 ]
 
@@ -101,17 +97,19 @@ def _resolve_wuxing_ju(ming_stem: str, ming_branch: str) -> ZiweiBureau:
     }
 
 
-def _apply_sihua_to_palaces(
-    palaces: list[dict[str, Any]],
+def _apply_sihua_to_star_labels(
+    palace_branches: list[str],
+    stars_by_branch: dict[str, list[str]],
     sihua: dict[str, str],
 ) -> dict[str, str]:
     for transformation_key, star_name in sihua.items():
         transformation_label = MUTAGEN_KEY_TO_ZH[transformation_key]
-        for palace in palaces:
-            if star_name in palace["stars"]:
-                palace["stars"] = [
+        for branch in palace_branches:
+            labels = stars_by_branch[branch]
+            if star_name in labels:
+                stars_by_branch[branch] = [
                     f"{label}{transformation_label}" if label == star_name else label
-                    for label in palace["stars"]
+                    for label in labels
                 ]
                 break
     return dict(sihua)
@@ -148,7 +146,6 @@ def natal_reading_view(palaces: list[dict[str, Any]]) -> dict[str, Any]:
                 "palace_name": p["palace_name"],
                 "palace_branch": p["palace_branch"],
                 "palace_ganzhi": p["palace_ganzhi"],
-                "stars": list(p["stars"]),
                 "stars_detail": [
                     {
                         key: star[key]
@@ -246,10 +243,10 @@ def build_ziwei_chart(
     start_age = wuxing_ju["number"]
 
     is_yang_year = year_stem_index % 2 == 0
-    canonical_gender = normalize_gender(gender)
-    is_gender_known = canonical_gender in {"男", "女"}
-    is_daxian_forward = (canonical_gender == "男" and is_yang_year) or (
-        canonical_gender == "女" and not is_yang_year
+    resolved_gender = canonical_gender(gender)
+    is_gender_known = resolved_gender in {"male", "female"}
+    is_daxian_forward = (resolved_gender == "male" and is_yang_year) or (
+        resolved_gender == "female" and not is_yang_year
     )
     daxian_direction_label = (
         ("forward" if is_daxian_forward else "backward")
@@ -268,7 +265,7 @@ def build_ziwei_chart(
         shen_branch=shen_branch,
         rule_profile=resolved_profile,
         school=resolved_school,
-        gender=canonical_gender,
+        gender=resolved_gender,
     )
     palaces: list[dict[str, Any]] = []
     for index, palace_name in enumerate(ZIWEI_PALACE_SEQUENCE):
@@ -289,7 +286,6 @@ def build_ziwei_chart(
                     f"{period_start}~{period_start + 9}" if is_gender_known else None
                 ),
                 "daxian_period": period_index + 1 if is_gender_known else None,
-                "stars": star_placement.stars_by_branch[palace_branch],
             }
         )
 
@@ -299,7 +295,13 @@ def build_ziwei_chart(
         sihua_source=resolved_sihua_source,
         school=resolved_school,
     )
-    sihua = _apply_sihua_to_palaces(palaces, sihua_rules[year_stem])
+    star_labels_by_branch: dict[str, list[str]] = {
+        branch: list(labels)
+        for branch, labels in star_placement.stars_by_branch.items()
+    }
+    sihua = _apply_sihua_to_star_labels(
+        palace_branches, star_labels_by_branch, sihua_rules[year_stem]
+    )
     brightness_table = brightness_table_for(resolved_profile, brightness_source)
     explicit_brightness = brightness_source != "rule_profile"
     if explicit_brightness:
@@ -307,9 +309,9 @@ def build_ziwei_chart(
 
     for palace in palaces:
         palace_branch = palace["palace_branch"]
-        palace["stars"] = sorted(set(palace["stars"]))
+        sorted_labels = sorted(set(star_labels_by_branch[palace_branch]))
         detail: list[dict[str, Any]] = []
-        for label in palace["stars"]:
+        for label in sorted_labels:
             base_name, mutagen = split_star_mutagen(label)
             brightness = brightness_table.lookup(base_name, palace_branch)
             star_detail: dict[str, Any] = {
@@ -327,7 +329,7 @@ def build_ziwei_chart(
         palaces,
         element=wuxing_ju["element"],
         year_stem=year_stem,
-        gender=gender,
+        gender=resolved_gender,
         rule_profile=resolved_profile,
     )
     for palace in palaces:

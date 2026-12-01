@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
-from fatebridge.core.requests.base import OptionalAnalysisClockFields, TimeWindowMixin
+from fatebridge.core.requests.base import OptionalAnalysisClockFields
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 
 _YEAR_BOUNDARY_DESCRIPTION = (
     "年柱换年口径：lichun（默认，立春换年；提供月份/日期时按立春精确时刻判断，"
@@ -79,10 +79,10 @@ class DayunAnalysisRequest(
         reject_mixed_timezone=True,
     )
 
-    gender: str = Field(
+    gender: Literal["male", "female"] = Field(
         description=(
             "性别（必填：决定大运顺逆/起运方向，无法以默认值替代）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法。"
+            "规范值：male / female。"
         )
     )
     analysis_age: int | None = Field(

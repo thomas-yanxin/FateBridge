@@ -112,11 +112,11 @@ def _resolve_offline_house_system(hsys: Any, *, context_label: str) -> dict[str,
     resolved = _coerce_house_system_code(hsys)
     if resolved is None or resolved not in RELATIVE_HOUSE_SYSTEM_SPECS:
         raise ValueError(
-            f"{context_label}离线模式支持 hsys=0..8 或 'E'/'equal'（整宫制、Alcabitus、Regiomontanus、Placidus、Koch、Vehlow Equal、Polich Page、Sripati、Equal MC、Equal）。"
+            f"{context_label}离线模式仅支持规范 snake_case 离线宫制名（whole_sign、alcabitus、regiomontanus、placidus、koch、vehlow_equal、polich_page、sripati、equal_mc、equal）。"
         )
     if runtime.swe is None and resolved not in {0, 9}:
         raise ValueError(
-            f"当前环境缺少 swisseph，{context_label}离线模式仅能在 hsys=0(整宫制) 或 'E'(等宫制) 下运行。"
+            f"当前环境缺少 swisseph，{context_label}离线模式仅能在 whole_sign(整宫制) 或 equal(等宫制) 下运行。"
         )
     spec = RELATIVE_HOUSE_SYSTEM_SPECS[resolved]
     return {"value": spec.get("public_code", resolved), **spec}
@@ -225,7 +225,6 @@ def _relative_zodiac_profile_overrides(
 ) -> dict[str, Any]:
     overrides: dict[str, Any] = {
         "zodiac": zodiacal_info["zodiac"],
-        "zodiacal": zodiacal_info["value"],
         "zodiac_label_zh": zodiacal_info["label_zh"],
     }
     if ayanamsha is not None:

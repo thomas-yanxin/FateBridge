@@ -6,7 +6,6 @@ from typing import Literal
 
 from pydantic import JsonValue
 
-from fatebridge.core.bazi.calendar import ZiHourPolicy
 from fatebridge.core.bazi.compatibility import (
     analyze_cross_shensha,
     analyze_day_pillar_synergy,
@@ -15,6 +14,7 @@ from fatebridge.core.bazi.compatibility import (
     compute_directional_ten_gods,
     cross_chart_relations,
 )
+from fatebridge.core.bazi.policies import ZiHourPolicy
 from fatebridge.core.bazi.relations import element_relation
 from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.birth_payload import build_destiny_payload

@@ -50,7 +50,7 @@ def test_all384_keys_retain_source_poles_and_curated_gates_1_to_6() -> None:
 
 
 @pytest.mark.parametrize(
-    "key,expected", [("11.4", ["Moon", "Venus"]), ("25.4", ["Venus", "Jupiter"])]
+    "key,expected", [("11.4", ["moon", "venus"]), ("25.4", ["venus", "jupiter"])]
 )
 def test_untriggered_additional_source_planets_are_visible_but_not_applied(
     key: str, expected: list[str]

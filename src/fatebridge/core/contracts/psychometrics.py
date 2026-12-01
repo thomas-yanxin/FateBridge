@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
 from fatebridge.core.psychometrics.ipip_big_five import (
     BigFiveDomain,
     DomainStatus,
@@ -15,7 +15,7 @@ from fatebridge.core.psychometrics.ipip_big_five import (
 from fatebridge.core.receipt_models import RunMetadata
 
 
-class IpipScaleProvenance(PartialOutput):
+class IpipScaleProvenance(AuditOutput):
     method_id: str | None = None
     scale_id: str | None = None
     scale_name: str | None = None

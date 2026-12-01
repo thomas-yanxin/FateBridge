@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import Field, JsonValue
 
-from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput
+from fatebridge.core.contracts.base import AuditOutput, OpenJsonValue, PartialOutput
 from fatebridge.core.contracts.common import C04UT1Evidence
 
 
@@ -195,7 +195,7 @@ class EphemerisTimeScalePolicy(PartialOutput):
     scope: str | None = None
 
 
-class PhysicalEphemerisSource(PartialOutput):
+class PhysicalEphemerisSource(AuditOutput):
     ruleset_id: str | None = None
     by_factor: dict[str, PhysicalFactorSource] | None = None
     files: list[PhysicalEphemerisFile] | None = None
@@ -475,7 +475,7 @@ class SunObservation(PartialOutput):
     file_ids: list[str] | None = None
 
 
-class SunEphemerisBatch(PartialOutput):
+class SunEphemerisBatch(AuditOutput):
     ruleset_id: str | None = None
     observations: list[SunObservation] | None = None
     files: list[PhysicalEphemerisFile] | None = None
@@ -512,8 +512,6 @@ class ProgressionKeySourceComparison(PartialOutput):
     inconsistent_operation_ids: list[str] | None = None
     clock_label_status: str | None = None
     residuals_applied_as_corrections: bool | None = None
-    original_progression_time_key_accepted: bool | None = None
-    full_original_rulebook_accepted: bool | None = None
     scope: str | None = None
 
 
@@ -710,7 +708,6 @@ class SourceTableProbe(PartialOutput):
     corners: list[SourceTableCorner] | None = None
     arcminutes: float | None = None
     arcminutes_fraction: list[int] | None = None
-    full_original_method_accepted: bool | None = None
     scope: str | None = None
 
 
@@ -766,7 +763,6 @@ class Witte1925SourceTable(PartialOutput):
     rows: list[SourceTableRow] | None = None
     worked_example: SourceTableWorkedExample | None = None
     limitations: list[str] | None = None
-    full_original_method_accepted: bool | None = None
 
 
 class MixedPairContact(ReferenceAngleGeometry):
@@ -894,7 +890,6 @@ class MixedPairGeometry(PartialOutput):
     birth_time_sensitivity: MixedPairSensitivity | None = None
     sources: list[GeometrySource] | None = None
     limitations: list[str] | None = None
-    full_original_method_accepted: bool | None = None
 
 
 class DayMeridianBackendCoordinates(PartialOutput):
@@ -986,7 +981,6 @@ class DayMeridianSourceComparison(PartialOutput):
     separate_printed_sensitive_point_residual_arcminutes: int | None = None
     difference_is_universal_correction: bool | None = None
     original_variants_fully_reconciled: bool | None = None
-    original_progression_time_key_accepted: bool | None = None
 
 
 class DayMeridianInputCoherence(PartialOutput):
@@ -1114,7 +1108,6 @@ class MeridianFactorPlacement(PartialOutput):
     source_example_reconciliation: str | None = None
     scope: str | None = None
     sources: list[GeometrySource] | None = None
-    full_original_method_accepted: bool | None = None
 
 
 class MeridianHouseAnalysis(PartialOutput):

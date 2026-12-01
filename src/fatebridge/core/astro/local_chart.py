@@ -18,21 +18,21 @@ from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_coordinates
 
 ZODIAC_SIGN_CN = {
-    "Aries": "白羊座",
-    "Taurus": "金牛座",
-    "Gemini": "双子座",
-    "Cancer": "巨蟹座",
-    "Leo": "狮子座",
-    "Virgo": "处女座",
-    "Libra": "天秤座",
-    "Scorpio": "天蝎座",
-    "Sagittarius": "射手座",
-    "Capricorn": "摩羯座",
-    "Aquarius": "水瓶座",
-    "Pisces": "双鱼座",
+    "aries": "白羊座",
+    "taurus": "金牛座",
+    "gemini": "双子座",
+    "cancer": "巨蟹座",
+    "leo": "狮子座",
+    "virgo": "处女座",
+    "libra": "天秤座",
+    "scorpio": "天蝎座",
+    "sagittarius": "射手座",
+    "capricorn": "摩羯座",
+    "aquarius": "水瓶座",
+    "pisces": "双鱼座",
 }
 
-OUTER_PLANETS = {"Uranus", "Neptune", "Pluto"}
+OUTER_PLANETS = {"uranus", "neptune", "pluto"}
 
 
 def build_local_astro_birth_info(
@@ -73,8 +73,8 @@ def build_local_house_ring(
 def _adapt_chart_houses(core_payload: dict[str, Any]) -> list[HouseRecord]:
     return [
         {
-            "id": f"House{item['house']}",
-            "lon": item["cusp_longitude"],
+            "house": int(item["house"]),
+            "cusp_longitude": item["cusp_longitude"],
             "sign": item["sign"],
             "sign_zh": item["sign_zh"],
         }
@@ -103,7 +103,7 @@ def _build_houses(
         if reverse:
             base_houses = [base_houses[0], *reversed(base_houses[1:])]
         geometry = HouseGeometry(
-            tuple(angle_fraction(house["lon"]) for house in base_houses),
+            tuple(angle_fraction(house["cusp_longitude"]) for house in base_houses),
             reverse=reverse,
             projected=(core_payload.get("chart_profile") or {}).get(
                 "house_position_projection"
@@ -115,7 +115,7 @@ def _build_houses(
             house["sign_zh"] = source["sign_zh"]
         return houses, geometry
     else:
-        anchor = angle_fraction(base_houses[0]["lon"])
+        anchor = angle_fraction(base_houses[0]["cusp_longitude"])
     geometry = HouseGeometry.equal(anchor, reverse=reverse)
     return geometry.records(ZODIAC_SIGN_CN), geometry
 
@@ -135,13 +135,13 @@ def _build_point_object(
     payload = {
         "id": point_id,
         "house": (
-            f"House{geometry.house(house_phase, projected_phase=projected_phase)}"
+            f"house_{geometry.house(house_phase, projected_phase=projected_phase)}"
             if geometry is not None
             else None
         ),
         "sign": sign,
-        "signlon": longitude_float(phase % 30),
-        "lon": delivered,
+        "degree_in_sign": longitude_float(phase % 30),
+        "longitude": delivered,
     }
     if projected_phase is not None:
         payload["ecliptic_house_phase_degrees_ratio"] = str(projected_phase)
@@ -179,36 +179,36 @@ def _adapt_chart_objects(
         if geometry is None:
             house_id = None
         elif preserve_core_houses:
-            house_id = f"House{item['house']}"
+            house_id = f"house_{item['house']}"
         else:
-            house_id = f"House{geometry.house(source_longitude, projected_phase=projected_phase)}"
+            house_id = f"house_{geometry.house(source_longitude, projected_phase=projected_phase)}"
         payload: dict[str, Any] = {
             "id": point_id,
             "house": house_id,
             "sign": item.get("sign"),
-            "signlon": float(item["degree_in_sign"]),
-            "lon": source_longitude,
+            "degree_in_sign": float(item["degree_in_sign"]),
+            "longitude": source_longitude,
         }
         if projected_phase is not None:
             payload["ecliptic_house_phase_degrees_ratio"] = str(projected_phase)
         objects.append(payload)
 
-    north_node = next((item for item in objects if item["id"] == "North Node"), None)
+    north_node = next((item for item in objects if item["id"] == "north_node"), None)
     if north_node is not None:
         source_node = next(
             item["longitude"]
             for item in core_payload["planets"]
-            if item["id"] == "North Node"
+            if item["id"] == "north_node"
         )
         south_node_longitude = (angle_fraction(source_node) + 180) % 360
         phase_text = (
-            context_points["South Node"]["ecliptic_house_phase_degrees_ratio"]
+            context_points["south_node"]["ecliptic_house_phase_degrees_ratio"]
             if projected
             else None
         )
         objects.append(
             _build_point_object(
-                point_id="South Node",
+                point_id="south_node",
                 longitude=south_node_longitude,
                 geometry=geometry,
                 projected_phase=(
@@ -222,13 +222,13 @@ def _adapt_chart_objects(
     fortune = ((core_payload.get("classical") or {}).get("lots") or {}).get("fortune")
     if fortune is not None:
         phase_text = (
-            context_points["Pars Fortuna"]["ecliptic_house_phase_degrees_ratio"]
+            context_points["fortune"]["ecliptic_house_phase_degrees_ratio"]
             if projected
             else None
         )
         objects.append(
             _build_point_object(
-                point_id="Pars Fortuna",
+                point_id="fortune",
                 longitude=float(fortune["longitude"]),
                 house_longitude=None if projected else fortune_house_longitude,
                 geometry=geometry,
@@ -252,7 +252,7 @@ def build_local_chart_response(
     chart_variant: str = "chart",
     house_start_mode: int = 1,
     shape_mode: int = 0,
-    hsys: int | None = None,
+    hsys: str | None = None,
     zodiacal: int | None = None,
     extra_params: dict[str, Any] | None = None,
     allow_extended_hsys: bool = False,
@@ -268,12 +268,14 @@ def build_local_chart_response(
         lon=lon,
     )
     lot_longitudes: dict[str, Fraction] = {}
-    resolved_hsys = None
+    resolved_hsys: str | None = None
     if chart_variant == "chart" and (hsys is not None or zodiacal is not None):
-        resolved_hsys = 8 if hsys is None else int(hsys)
+        resolved_hsys = "equal_mc" if hsys is None else hsys
         resolved_zodiacal = 0 if zodiacal is None else int(zodiacal)
-        if not allow_extended_hsys and resolved_hsys not in {0, 8}:
-            raise ValueError("本地盘当前仅支持 hsys=0(整宫制) 或 hsys=8(等宫制)。")
+        if not allow_extended_hsys and resolved_hsys not in {"whole_sign", "equal_mc"}:
+            raise ValueError(
+                "本地盘当前仅支持 whole_sign(整宫制) 或 equal_mc(等宫制)。"
+            )
         core_payload = build_core_chart_payload(
             birth_info,
             chart_variant,
@@ -392,8 +394,6 @@ def build_local_chart_response(
             }
         )
     if resolved_hsys is not None:
-        params["hsys"] = resolved_hsys
-        params["zodiacal"] = (core_payload.get("chart_profile") or {}).get("zodiacal")
         params["zodiac_label_zh"] = (core_payload.get("chart_profile") or {}).get(
             "zodiac_label_zh"
         )

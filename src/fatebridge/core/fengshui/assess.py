@@ -90,11 +90,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
             "object_id": placement.object_id,
             "purpose": placement.purpose,
         }
-        location = (
-            placement.location_direction.lower()
-            if placement.location_direction is not None
-            else None
-        )
+        location = placement.location_direction
         if location is None and any(
             m in layers
             for m in ("bazhai", "annual_stars", "monthly_stars", "xuankong_natal")
@@ -103,14 +99,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
 
         for aspect, raw_direction in (
             ("location", location),
-            (
-                "facing",
-                (
-                    placement.facing_direction.lower()
-                    if placement.facing_direction is not None
-                    else None
-                ),
-            ),
+            ("facing", placement.facing_direction),
         ):
             if raw_direction is None or "bazhai" not in layers:
                 continue
@@ -203,11 +192,7 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
             else:
                 missing.extend(monthly_layer["missing_inputs"])
         if "xuankong_natal" in layers:
-            natal_charts = (
-                [natal_layer["chart"]]
-                if natal_layer.get("chart")
-                else natal_layer.get("candidates", [])
-            )
+            natal_charts = natal_layer.get("candidates", [])
             if not natal_charts:
                 missing.extend(natal_layer["missing_inputs"])
             for cand in natal_charts:

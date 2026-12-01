@@ -1,4 +1,10 @@
 {
+  "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    }
+  },
   "first_view": {
     "fields": null
   },

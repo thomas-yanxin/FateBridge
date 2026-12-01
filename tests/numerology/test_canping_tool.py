@@ -69,7 +69,7 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
         month_branch="寅",
         day_branch="巳",
         hour_branch="午",
-        gender="男",
+        gender="male",
         method="ming",
     )
     assert (result["element"], result["day_palace_branch"]) == (
@@ -137,12 +137,15 @@ def test_canping_fixed_pillars_keep_numbers_columns_and_readings() -> None:
 
 def test_canping_service_full_shape() -> None:
     result = calculate_canping_analysis(
-        date="1990-06-15",
-        time="09:33:00",
-        timezone="+08:00",
-        gender="男",
+        birth_year=1990,
+        birth_month=6,
+        birth_day=15,
+        birth_hour=9,
+        birth_minute=33,
+        birth_timezone="+08:00",
+        gender="male",
         method="ming",
-        longitude="121e28",  # Fictional test coordinate, now supplied explicitly.
+        birth_longitude=121.47,  # Fictional test coordinate, now supplied explicitly.
     )
     assert result["analysis_type"] == "邵子参评数 / 金锁银匙"
     assert result["element"] in {"金", "木", "水", "火", "土"}
@@ -196,12 +199,15 @@ def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
 
     spec = next(s for s in all_catalog() if s.name == "canping")
     base_args = {
-        "date": "1990-06-15",
-        "time": "09:33:00",
-        "timezone": "+08:00",
+        "birth_year": 1990,
+        "birth_month": 6,
+        "birth_day": 15,
+        "birth_hour": 9,
+        "birth_minute": 33,
+        "birth_timezone": "+08:00",
         "gender": "male",
         "method": "gu",
-        "longitude": "121e28",
+        "birth_longitude": 121.47,
     }
     with pytest.raises(ValidationError):
         CanpingRequest.model_validate(

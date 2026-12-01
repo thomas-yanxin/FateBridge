@@ -6,7 +6,12 @@ from typing import Annotated
 
 from pydantic import Field, JsonValue
 
-from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
     AnalysisContext,
     CalendarContext,
@@ -15,7 +20,7 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
-class QimenRuleset(PartialOutput):
+class QimenRuleset(AuditOutput):
     id: str | None = None
     version: str | None = None
     title: str | None = None
@@ -25,7 +30,7 @@ class QimenRuleset(PartialOutput):
     ju_method: str | None = None
 
 
-class QimenCalendarPolicy(PartialOutput):
+class QimenCalendarPolicy(AuditOutput):
     timezone: str | None = None
     timezone_rules: Object | None = None
     civil_clock_resolution: Object | None = None
@@ -164,10 +169,9 @@ class Qimen(PartialOutput):
     zhishi: QimenLeader | None = None
 
 
-class QimenOutput(ProjectedOutput):
+class QimenOutput(ProjectedOutput, Qimen):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
-    qimen: Qimen | None = None

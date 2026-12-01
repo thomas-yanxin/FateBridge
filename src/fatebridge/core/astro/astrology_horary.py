@@ -58,6 +58,18 @@ from fatebridge.core.astro.western_points import (
     sign_label,
 )
 from fatebridge.core.classical_western import _aspect_phase, build_almuten_figuris
+from fatebridge.utils.house_systems import (
+    house_system_name_for_letter,
+    normalize_zodiac_type,
+)
+
+
+def _subject_house_system(subject: Any) -> str | None:
+    raw = getattr(subject, "houses_system_identifier", None)
+    if isinstance(raw, str) and raw:
+        return house_system_name_for_letter(raw)
+    return None
+
 
 # The seven traditional planets in Chaldean order.
 TRADITIONAL_PLANETS = list(CHALDEAN_ORDER)
@@ -116,13 +128,13 @@ HOUSE_ATTRIBUTES = [
 ]
 
 PLANET_ATTRIBUTES: dict[str, str] = {
-    "Sun": "sun",
-    "Moon": "moon",
-    "Mercury": "mercury",
-    "Venus": "venus",
-    "Mars": "mars",
-    "Jupiter": "jupiter",
-    "Saturn": "saturn",
+    "sun": "sun",
+    "moon": "moon",
+    "mercury": "mercury",
+    "venus": "venus",
+    "mars": "mars",
+    "jupiter": "jupiter",
+    "saturn": "saturn",
 }
 
 
@@ -142,27 +154,30 @@ def _planet_state(subject: Any, planet: str) -> dict[str, Any]:
     if speed is not None and not math.isfinite(speed):
         raise ValueError("Horary longitude speed must be finite or unknown")
     occupied = house_number(getattr(point, "house", None))
+    assignment = assign_from_cusps(
+        longitude,
+        subject_cusps(subject),
+        native_occupied_house=occupied,
+        house_system=_subject_house_system(subject),
+        zodiac_type=getattr(subject, "zodiac_type", None),
+    )
+    assigned = assignment.get("assigned_house")
     return {
-        "occupied_house": occupied,
-        "house_assignment": assign_from_cusps(
-            longitude,
-            subject_cusps(subject),
-            native_occupied_house=occupied,
-            house_system=getattr(subject, "houses_system_identifier", None),
-            zodiac_type=getattr(subject, "zodiac_type", None),
-        ),
+        "house": assigned if assigned is not None else occupied,
+        "geometric_house": occupied,
+        "house_assignment": assignment,
         "house_condition": house_condition(
             occupied,
-            getattr(subject, "houses_system_identifier", None),
+            _subject_house_system(subject),
             getattr(subject, "zodiac_type", None),
         ),
-        "planet": planet,
-        "planet_label": planet_label(planet),
+        "id": planet,
+        "label_zh": planet_label(planet),
         "sign": sign,
-        "sign_label": sign_label(sign),
-        "degree": longitude % 30.0,
+        "sign_zh": sign_label(sign),
+        "degree_in_sign": longitude % 30.0,
         "longitude": longitude,
-        "speed": speed,
+        "longitude_speed": speed,
         "retrograde": None if speed is None else speed < 0.0,
         "dignities": essential["dignities"],
         "essential_condition": essential,
@@ -182,7 +197,7 @@ def _degree_aspect_candidate(
 ) -> dict[str, Any] | None:
     """Select the existing unsigned degree/orb candidate, without phase calls."""
     lon_a, lon_b = state_a["longitude"], state_b["longitude"]
-    orb_limit = _aspect_orb(state_a["planet"], state_b["planet"], orb_profile)
+    orb_limit = _aspect_orb(state_a["id"], state_b["id"], orb_profile)
     separation = angular_separation_fraction(lon_a, lon_b)
 
     for key, label, angle in PTOLEMAIC_ASPECTS:
@@ -213,9 +228,9 @@ def _applying_aspect(
         return None
     phase = _aspect_phase(
         state_a["longitude"],
-        state_a["speed"],
+        state_a["longitude_speed"],
         state_b["longitude"],
-        state_b["speed"],
+        state_b["longitude_speed"],
         candidate["angle"],
     )
     return {
@@ -243,7 +258,7 @@ def _moon_void_of_course(
     Keep its physical events and current orb context separate from the source's
     unresolved application/orb variants. Missing motion remains unknown.
     """
-    others = {state["planet"]: state for state in other_states}
+    others = {state["id"]: state for state in other_states}
     if physical_motion is None:
         physical_motion = {
             "status": "unavailable",
@@ -254,7 +269,7 @@ def _moon_void_of_course(
             "unavailable_reason": "Native lunar-event evidence was not supplied",
         }
     for contact in physical_motion["contacts"]:
-        contact["other_label"] = others[contact["other"]]["planet_label"]
+        contact["other_label"] = others[contact["other"]]["label_zh"]
         exact_orb = abs(
             angular_separation_fraction(
                 moon_state["longitude"], others[contact["other"]]["longitude"]
@@ -262,7 +277,7 @@ def _moon_void_of_course(
             - Fraction(contact["angle"])
         )
         contact["orb"] = float(exact_orb)
-        contact["orb_limit"] = _aspect_orb("Moon", contact["other"], orb_profile)
+        contact["orb_limit"] = _aspect_orb("moon", contact["other"], orb_profile)
         contact["orb_profile"] = orb_profile
         contact["inside_current_orb"] = exact_orb <= Fraction(contact["orb_limit"])
     first, ordered, _ = first_lunar_contact(physical_motion)
@@ -332,8 +347,13 @@ def _horary_ephemeris_source_identity(
         earth_rotation_model = str(basis["time_scale"])
 
     zodiac = getattr(subject, "zodiac_type", None)
+    normalized_zodiac = (
+        normalize_zodiac_type(zodiac) if isinstance(zodiac, str) else None
+    )
     frame = (
-        "sidereal_lahiri" if zodiac == "Sidereal" else "tropical_true_ecliptic_of_date"
+        "sidereal_lahiri"
+        if normalized_zodiac == "sidereal"
+        else "tropical_true_ecliptic_of_date"
     )
     engine_backend = (
         str(basis["engine_backend"])
@@ -373,7 +393,7 @@ def _horary_ephemeris_source_identity(
         apparent_position_mode="geocentric_apparent",
         frame=frame,
         engine_backend=engine_backend,
-        derived_points=["Ascendant", "Medium_Coeli", "Descendant", "Imum_Coeli"],
+        derived_points=["ascendant", "midheaven", "descendant", "imum_coeli"],
         file_contexts=file_contexts,
         event_search_backend=event_summary,
         consistent_with_chart_ephemeris=consistent,
@@ -389,7 +409,7 @@ def _antiscia_contacts(
         name: float(state["longitude"]) for name, state in states.items()
     }
     if asc_longitude is not None:
-        points["Ascendant"] = float(asc_longitude)
+        points["ascendant"] = float(asc_longitude)
     names = list(points)
     hits: list[dict[str, Any]] = []
     for idx, body_a in enumerate(names):
@@ -618,19 +638,19 @@ def build_horary_payload(
         states,
         _chart_sect(subject),
         collect_fortitude_inputs(subject),
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
         include_inactive_rows=include_inactive_fortitude_rows,
     )
-    moon_state = states["Moon"]
+    moon_state = states["moon"]
 
-    asc_longitude = normalize_angle(point_absolute_position(subject, "Ascendant"))
+    asc_longitude = normalize_angle(point_absolute_position(subject, "ascendant"))
     fortune = evaluate_fortune(
         asc_longitude,
         states,
         fortitudes["physical_inputs"],
         cusps=subject_cusps(subject),
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
     asc_sign = SIGNS[int(Fraction(asc_longitude) // 30)]
@@ -644,7 +664,7 @@ def build_horary_payload(
     querent_state = states[querent_planet]
     quesited_state = states[quesited_planet]
 
-    others_for_moon = [states[p] for p in TRADITIONAL_PLANETS if p != "Moon"]
+    others_for_moon = [states[p] for p in TRADITIONAL_PLANETS if p != "moon"]
     motion = (
         native_lunar_contacts(subject)
         if getattr(subject, "julian_day_tt", None) is not None
@@ -662,7 +682,7 @@ def build_horary_payload(
         quesited_house=quesited_house,
         sect=_chart_sect(subject),
         context=radicality_context,
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
     event_history = native_planetary_events(subject)
@@ -708,12 +728,15 @@ def build_horary_payload(
 
     is_day = _chart_sect(subject) == "day"
     almuten_points: dict[str, Any] = {
-        "Sun": {
-            "sign": states["Sun"]["sign"],
-            "degree_in_sign": states["Sun"]["degree"],
+        "sun": {
+            "sign": states["sun"]["sign"],
+            "degree_in_sign": states["sun"]["degree_in_sign"],
         },
-        "Moon": {"sign": moon_state["sign"], "degree_in_sign": moon_state["degree"]},
-        "Ascendant": {"sign": asc_sign, "degree_in_sign": asc_degree},
+        "moon": {
+            "sign": moon_state["sign"],
+            "degree_in_sign": moon_state["degree_in_sign"],
+        },
+        "ascendant": {"sign": asc_sign, "degree_in_sign": asc_degree},
     }
     if (
         isinstance(fortune, Mapping)
@@ -744,14 +767,16 @@ def build_horary_payload(
         "turned_from_house": turned_from_house,
         "turned_house": turned_house,
         "ascendant": {
+            "id": "ascendant",
+            "label_zh": "上升点",
             "sign": asc_sign,
-            "sign_label": sign_label(asc_sign),
-            "degree": asc_degree,
+            "sign_zh": sign_label(asc_sign),
+            "degree_in_sign": asc_degree,
             "longitude": asc_longitude,
         },
         "significators": {
-            "querent": {"house": 1, **querent_state},
-            "quesited": {"house": quesited_house, **quesited_state},
+            "querent": {"ruled_house": 1, **querent_state},
+            "quesited": {"ruled_house": quesited_house, **quesited_state},
             "moon_co_significator": moon_state,
             "directed_sign_relationship": sign_relationship,
         },
@@ -763,8 +788,8 @@ def build_horary_payload(
         "radicality": radicality,
         "moon": {
             "sign": moon_state["sign"],
-            "sign_label": moon_state["sign_label"],
-            "speed": moon_state["speed"],
+            "sign_zh": moon_state["sign_zh"],
+            "longitude_speed": moon_state["longitude_speed"],
             **moon_voc,
         },
         "perfection": perfection,
@@ -811,16 +836,17 @@ def _qualify_unresolved_reference(
         state = dict(original)
         if dependent_houses:
             state.update(
-                occupied_house=None,
+                house=None,
+                geometric_house=None,
                 house_assignment=assign_from_cusps(
                     state["longitude"],
                     None,
-                    house_system=getattr(subject, "houses_system_identifier", None),
+                    house_system=_subject_house_system(subject),
                     zodiac_type=getattr(subject, "zodiac_type", None),
                 ),
                 house_condition=house_condition(
                     None,
-                    getattr(subject, "houses_system_identifier", None),
+                    _subject_house_system(subject),
                     getattr(subject, "zodiac_type", None),
                 ),
             )
@@ -831,7 +857,7 @@ def _qualify_unresolved_reference(
         states,
         _chart_sect(subject),
         physical,
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
     payload["fortune"] = evaluate_fortune(
@@ -839,7 +865,7 @@ def _qualify_unresolved_reference(
         states,
         physical,
         cusps=None if dependent_houses else subject_cusps(subject),
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
     payload["radicality"] = evaluate_radicality(
@@ -851,24 +877,29 @@ def _qualify_unresolved_reference(
         quesited_house=payload["quesited_house"],
         sect=_chart_sect(subject),
         context=radicality_context,
-        house_system=getattr(subject, "houses_system_identifier", None),
+        house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
     payload["ascendant"] = {
+        "id": "ascendant",
+        "label_zh": "上升点",
         "longitude": None,
         "sign": None,
-        "sign_label": None,
-        "degree": None,
+        "sign_zh": None,
+        "degree_in_sign": None,
         "status": "underdetermined_reference_geometry",
     }
     independent_quesited: dict[str, Any] = {}
     if not dependent_houses and payload["quesited_house"] != 1:
         ruler = RULER_BY_SIGN[_house_sign(subject, payload["quesited_house"])]
-        independent_quesited = {"house": payload["quesited_house"], **states[ruler]}
+        independent_quesited = {
+            "ruled_house": payload["quesited_house"],
+            **states[ruler],
+        }
     payload["significators"] = {
         "querent": {},
         "quesited": independent_quesited,
-        "moon_co_significator": states["Moon"],
+        "moon_co_significator": states["moon"],
         "directed_sign_relationship": {},
     }
     payload["perfection"] = {

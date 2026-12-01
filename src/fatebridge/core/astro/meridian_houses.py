@@ -1,8 +1,7 @@
 """The RA-divided natal meridian-house construction in Witte 1923 p.34.
 
-Swiss X supplies the cusps. Its first cusp is an equatorial ascendant, not a
-replacement for the separately calculated physical Ascendant. No progression
-time key, original interpretive keyword or event forecast is inferred here.
+Swiss X supplies the cusps. Its first cusp is an equatorial ascendant, distinct
+from the separately calculated physical Ascendant.
 """
 
 from __future__ import annotations
@@ -23,14 +22,14 @@ SOURCE = {
     "author": "Alfred Witte",
     "title": "Der progressive Meridian waehrend eines Jahres, Astrologische Rundschau XV/2, 1923, pp.34-37",
     "sections": ["p.34: 30-degree equatorial divisions; pp.35-36: natal cusp table"],
-    "scope": "Natal RA-divided cusp geometry only; no complete original progression system, interpretive keywords or event claims",
+    "scope": "Natal RA-divided meridian house cusp geometry",
 }
 SWISS_SOURCE = {
     "id": "swiss_meridian_houses",
     "author": "Astrodienst AG",
     "title": "Swiss Ephemeris documentation 6.2.7 and programmer manual 15",
     "sections": ["6.2.7 Meridian system; swehouse.c X and sidereal_houses_trad"],
-    "scope": "Backend geometry definition; numerical agreement is not empirical prediction evidence",
+    "scope": "Swiss Ephemeris Meridian (X) house cusp geometry definition",
 }
 
 

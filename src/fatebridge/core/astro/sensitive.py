@@ -14,7 +14,7 @@ SOURCE: dict[str, Any] = {
     "author": "Udo Rudolph",
     "title": "ABC fuer Planetenbilder, first German edition 1996, ISBN 3-00-000881-0",
     "sections": ["printed p.14"],
-    "scope": "Published symbolic sensitive-point example; excerpt, not the complete book or an empirical outcome study",
+    "scope": "Published sensitive-point equivalence excerpt (p.14)",
 }
 
 
@@ -73,23 +73,19 @@ def original_example_reading(
     *,
     axis_orb: Fraction,
 ) -> dict[str, Any] | None:
-    """Interpret only the actual source-authored symbolic pattern when occupied.
-
-    The source excerpt does not license an invented keyword dictionary for
-    other patterns. No claim is made that this symbolic reading predicts events.
-    """
+    """Return the source-authored sensitive-point pattern when occupied."""
     pairs = {frozenset((a, b)), frozenset((c, d))}
-    if pairs != {frozenset(("Mars", "Jupiter")), frozenset(("Zeus", "Midheaven"))}:
+    if pairs != {frozenset(("mars", "jupiter")), frozenset(("zeus", "midheaven"))}:
         return None
-    point = (values["Mars"] + values["Jupiter"] - values["Zeus"]) % 360
-    direct = _delta(point, values["Midheaven"], 360)
+    point = (values["mars"] + values["jupiter"] - values["zeus"]) % 360
+    direct = _delta(point, values["midheaven"], 360)
     if abs(direct) > axis_orb * 2:
         return None
     claim_id = (
-        "hamburg.udo1996.Mars+Jupiter-Zeus=Midheaven:"
+        "hamburg.udo1996.mars+jupiter-zeus=midheaven:"
         + ":".join(
             f"{values[name].numerator}/{values[name].denominator}"
-            for name in ("Mars", "Jupiter", "Zeus", "Midheaven")
+            for name in ("mars", "jupiter", "zeus", "midheaven")
         )
         + f":{axis_orb}"
     )
@@ -97,15 +93,15 @@ def original_example_reading(
         "claim_id": claim_id,
         "factor_longitudes": {
             name: _display_angle(values[name])
-            for name in ("Mars", "Jupiter", "Zeus", "Midheaven")
+            for name in ("mars", "jupiter", "zeus", "midheaven")
         },
         "contains_hypothetical": True,
         "source_id": SOURCE["id"],
         "source_section": "printed p.14",
         "source_expression": "MA+JU-ZE=MC; MC/ZE=MA/JU",
-        "basis_expression": "Mars+Jupiter-Zeus=Midheaven",
+        "basis_expression": "mars+jupiter-zeus=midheaven",
         "sensitive_point_longitude": _display_angle(point),
-        "occupant_longitude": _display_angle(values["Midheaven"]),
+        "occupant_longitude": _display_angle(values["midheaven"]),
         "direct_orb_degrees": float(abs(direct)),
         "maximum_orb_degrees": float(axis_orb * 2),
         "symbolic_theme_zh": "以行动取得成效的个人目标",

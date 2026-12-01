@@ -96,14 +96,23 @@ def test_historical_half_candidates_and_directed_relations_across_three_surfaces
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     if tool_name == "suzhan":
-        payload = {"date": "0806-09-20", "timezone": "+09:00"}
+        payload: dict[str, object] = {
+            "analysis_year": 806,
+            "analysis_month": 9,
+            "analysis_day": 20,
+            "analysis_timezone": "+09:00",
+        }
         fields = ["sukuyo.calendar", "validation"]
     else:
         payload = {
-            "person1_date": "0806-09-21" if reverse else "0806-09-20",
-            "person1_zone": "+09:00",
-            "person2_date": "0806-09-20" if reverse else "0806-09-21",
-            "person2_zone": "+09:00",
+            "person1_birth_year": 806,
+            "person1_birth_month": 9,
+            "person1_birth_day": 21 if reverse else 20,
+            "person1_birth_timezone": "+09:00",
+            "person2_birth_year": 806,
+            "person2_birth_month": 9,
+            "person2_birth_day": 20 if reverse else 21,
+            "person2_birth_timezone": "+09:00",
         }
         fields = [
             "person1",
@@ -188,14 +197,25 @@ def test_unknown_leap_boundary_date_candidates_across_three_surfaces(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     if tool_name == "suzhan":
-        payload = {"date": "2023-03-21", "timezone": "UTC"}
+        payload: dict[str, object] = {
+            "analysis_year": 2023,
+            "analysis_month": 3,
+            "analysis_day": 21,
+            "analysis_timezone": "UTC",
+        }
         fields = ["sukuyo.calendar"]
     else:
         payload = {
-            "person1_date": "2023-03-21",
-            "person1_zone": "UTC",
-            "person2_date": "2023-03-23",
-            "person2_zone": "+09:00" if host_midnight_utc_hour == 15 else "+08:00",
+            "person1_birth_year": 2023,
+            "person1_birth_month": 3,
+            "person1_birth_day": 21,
+            "person1_birth_timezone": "UTC",
+            "person2_birth_year": 2023,
+            "person2_birth_month": 3,
+            "person2_birth_day": 23,
+            "person2_birth_timezone": (
+                "+09:00" if host_midnight_utc_hour == 15 else "+08:00"
+            ),
         }
         fields = ["person1", "candidate_relation_analysis", "pair"]
     payload["calendar_basis"] = calendar_basis
@@ -226,22 +246,27 @@ def test_unknown_leap_boundary_date_candidates_across_three_surfaces(
         pass
 
 
-@pytest.mark.parametrize(
-    "local_date,clock", [("2026-03-08", "02:30:00"), ("2026-11-01", "01:30:00")]
-)
+@pytest.mark.parametrize("month,day,hour,minute", [(3, 8, 2, 30), (11, 1, 1, 30)])
 def test_dst_invalid_clock_fails_on_all_public_surfaces(
-    local_date: str,
-    clock: str,
+    month: int,
+    day: int,
+    hour: int,
+    minute: int,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     spec = SPECS["sukuyo_compatibility"]
     payload = {
-        "person1_date": local_date,
-        "person1_time": clock,
-        "person1_zone": "America/New_York",
-        "person2_date": "2026-03-09",
+        "person1_birth_year": 2026,
+        "person1_birth_month": month,
+        "person1_birth_day": day,
+        "person1_birth_hour": hour,
+        "person1_birth_minute": minute,
+        "person1_birth_timezone": "America/New_York",
+        "person2_birth_year": 2026,
+        "person2_birth_month": 3,
+        "person2_birth_day": 9,
         "calendar_basis": "japanese_hutime_1002_1_utc09",
     }
     response = rest_client(monkeypatch).post(
@@ -251,7 +276,7 @@ def test_dst_invalid_clock_fails_on_all_public_surfaces(
     exit_code, cli = call_cli(spec, payload, tmp_path, capsys)
     assert response.status_code == 400 and protocol.is_error and exit_code != 0
     assert cli["error_code"] == "validation_error"
-    reason = "nonexistent local time" if clock == "02:30:00" else "ambiguous local time"
+    reason = "nonexistent local time" if hour == 2 else "ambiguous local time"
     assert (
         reason in response.text
         and reason in str(protocol.content)
@@ -263,7 +288,14 @@ def test_known_clock_without_coordinates_stays_calendar_only() -> None:
     from fatebridge.core.sukuyo.suzhan import build_suzhan_result
     from fatebridge.core.sukuyo.suzhan_clock_input import require_clock_input_binding
 
-    result = build_suzhan_result(date="2025-01-28", time="16:00:00", timezone="UTC")
+    result = build_suzhan_result(
+        analysis_year=2025,
+        analysis_month=1,
+        analysis_day=28,
+        analysis_hour=16,
+        analysis_minute=0,
+        analysis_timezone="UTC",
+    )
     require_clock_input_binding(result)
     assert result["sukuyo"]["calendar"]["calendar_date"] == "2025-01-29"
     assert result["params"]["calculation_mode"] == "calendar_with_clock"
@@ -272,8 +304,14 @@ def test_known_clock_without_coordinates_stays_calendar_only() -> None:
         result["validation"]["calculation_layers"]["chart"]
         == "not_computed_missing_coordinates"
     )
-    for chart_options in ({"chart_requested": True}, {"latitude": 0}):
+    for chart_options in ({"chart_requested": True}, {"analysis_latitude": 0}):
         with pytest.raises(ValueError, match="完整经纬度"):
             build_suzhan_result(
-                date="2025-01-28", time="16:00:00", timezone="UTC", **chart_options
+                analysis_year=2025,
+                analysis_month=1,
+                analysis_day=28,
+                analysis_hour=16,
+                analysis_minute=0,
+                analysis_timezone="UTC",
+                **chart_options,
             )

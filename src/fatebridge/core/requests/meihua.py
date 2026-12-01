@@ -71,7 +71,7 @@ class ObservedCategories(FateBridgeBaseRequest):
     )
     single_subject_confirmed: StrictBool = Field(
         json_schema_extra={"const": True},
-        description="Caller explicitly confirms one selected subject. False, unknown and group sightings cannot enter this finite single-subject route; not an independent scene verification",
+        description="Caller explicitly confirms one selected subject. False, unknown, or group sightings cannot enter this single-subject route.",
     )
     direction: Literal[
         "north",
@@ -156,7 +156,7 @@ class MeihuaToneReference(FateBridgeBaseRequest):
     system_name: str = Field(
         min_length=1,
         max_length=240,
-        description="Caller-declared phonological system or specific worked-example reading; not automatically authenticated",
+        description="Caller-declared phonological system or specific worked-example reading.",
     )
     source: str = Field(min_length=1, max_length=1000)
     reading_scope: Literal[
@@ -195,7 +195,7 @@ class TextTones(FateBridgeBaseRequest):
     )
     tone_reference: MeihuaToneReference | None = Field(
         default=None,
-        description="Optional declared sound system, source and reading scope; absent means unknown, supplied means caller-declared rather than independently verified. No online dictionary lookup or automatic tone assignment",
+        description="Optional declared sound system, source, and reading scope. Absent means unknown; no automatic tone assignment or online dictionary lookup.",
     )
 
     @model_validator(mode="after")
@@ -258,7 +258,7 @@ class TextCount(FateBridgeBaseRequest):
     character_count: StrictInt = Field(
         ge=11,
         le=1_000_000,
-        description="Confirmed character count, no silent exclusions. The default fixed transcription is limited to100. Explicitnlc1925_selected_span preserves百餘字; counts above100 are labelled software extensions because its exact upper extent is unadjudicated.1million is a software guard, not a classical limit",
+        description="Confirmed character count without silent exclusions. The default fixed transcription supports up to 100 characters; explicit nlc1925_selected_span preserves 百餘字 with counts above 100 marked as software extensions (upper bound 1,000,000).",
     )
     text_basis: Literal["fixed_transcription_2690596", "nlc1925_selected_span"] = Field(
         default="fixed_transcription_2690596",
@@ -343,7 +343,7 @@ class MeihuaDayQiContext(FateBridgeBaseRequest):
     )
     declared_day_boundary: Literal["local_midnight", "zi_start"] | None = Field(
         default=None,
-        description="Optional caller-declared convention; without a civil date it is not verified or used to infer another date/branch",
+        description="Optional caller-declared day boundary convention; recorded as provided without inferring another date or branch.",
     )
 
     @model_validator(mode="after")
@@ -360,7 +360,7 @@ class MeihuaQuerentPosition(FateBridgeBaseRequest):
     reference_label: str = Field(
         min_length=1,
         max_length=240,
-        description="Caller-reported reference/origin for this occupied side; not parsed or independently located",
+        description="Caller-reported reference/origin for this occupied compass side; recorded verbatim without geocoding.",
     )
 
     @model_validator(mode="after")
@@ -374,7 +374,7 @@ class MeihuaResponseContext(FateBridgeBaseRequest):
     label: str = Field(min_length=1, max_length=240)
     same_casting_episode_confirmed: StrictBool = Field(
         json_schema_extra={"const": True},
-        description="Caller explicitly confirms these are reported actual conditions at this casting episode, not desired/future outcomes. Presence/classification is not independently verified",
+        description="Caller explicitly confirms these conditions were observed during this casting episode.",
     )
     querent_position: MeihuaQuerentPosition | None = None
     weather: (
@@ -383,7 +383,7 @@ class MeihuaResponseContext(FateBridgeBaseRequest):
         default=None,
         min_length=1,
         max_length=6,
-        description="Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷. 雨雪皆配坎, but坎體宜雨does not uniquely establish a preference for snow; rain_or_snow keeps that condition pending. Human-matter 天時應 only; not a future weather prediction or daily rain label. Unknown omit/null; multiple observations retained without voting",
+        description="Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷 for human-matter 天時應. Both rain and snow map to 坎, while 坎體宜雨 specifies rain only (rain_or_snow keeps that preference pending). Omit or pass null if unknown; multiple observations are retained.",
     )
     setting: (
         list[
@@ -418,7 +418,7 @@ class MeihuaResponseContext(FateBridgeBaseRequest):
         default=None,
         min_length=1,
         max_length=6,
-        description="Caller-reported source classes 老人/老婦/少男/少女 or actually heard笑語/encountered哭泣. No numerical age cutoffs, automatic person classification or outcomes. Laughter/weeping do not manufacture a trigram",
+        description="Caller-reported source classes 老人/老婦/少男/少女 or observed 笑語/哭泣. No numerical age cutoffs or automatic person classification; laughter and weeping do not map to a trigram.",
     )
 
     @model_validator(mode="after")
@@ -491,16 +491,16 @@ class MeihuaExternalObservation(FateBridgeBaseRequest):
         "gold_silver_treasure",
         "weapon",
     ] = Field(
-        description="Caller-reported selected source category; gold_silver_treasure and weapon are explicit NLC1925內外論 classifications, never inferred from every metallic ornament or sharp tool, free text, favorable/unfavorable wishes or an unseen scene. Symbolic body qualification is separate from material effect, real-world safety and outcomes. Unknown manifestations cannot be guessed"
+        description="Caller-reported source category; gold_silver_treasure and weapon are explicit NLC1925 內外論 classifications and are not inferred from generic metal ornaments, sharp tools, or free text. Omit if unknown."
     )
     label: str = Field(
         min_length=1,
         max_length=240,
-        description="Caller description/reference for this reported observation; presence and classification are not independently verified",
+        description="Caller description or reference for this reported observation.",
     )
     motion: Literal["moving", "stationary"] | None = Field(
         default=None,
-        description="Optional caller-reported actual motion of this external observation. Omit if unknown; never inferred from material, description, observer activity or inner symbolic roles. Moving water/carried soil and still wells/ground remain distinct. Does not determine omen valence or an event date",
+        description="Optional caller-reported motion of this external observation (moving water or carried soil versus still wells or ground). Omit if unknown; not inferred from material or inner symbolic roles.",
     )
 
     orientation: Literal["approaching", "departing"] | None = Field(
@@ -529,7 +529,7 @@ class MeihuaObservationContext(FateBridgeBaseRequest):
     label: str = Field(
         min_length=1,
         max_length=240,
-        description="Caller reference for the same casting episode and observer. Not parsed to infer any condition; presence or perception is not independently verified",
+        description="Caller reference for the same casting episode and observer; recorded verbatim without parsing.",
     )
     quiet_room: StrictBool | None = Field(
         default=None,
@@ -563,11 +563,11 @@ class MeihuaReputationContext(FateBridgeBaseRequest):
     )
     currently_in_office: StrictBool | None = Field(
         default=None,
-        description="Caller-confirmed 在任 in the selected historical official-office clause, not generic modern employment, seniority or a desired promotion. Omit/null if unknown; no real personnel or hazard verdict follows",
+        description="Caller-confirmed 在任 status for the official-office clause (not generic employment or promotion). Omit or pass null if unknown.",
     )
     seeking_official_appointment: StrictBool | None = Field(
         default=None,
-        description="Caller confirms the question concerns the source's 職任之處. Not inferred from reputation, an exam, already being employed, question keywords or wishes. Omit/null if unknown; selected 方道 witnesses are not an actual location",
+        description="Caller confirms the question concerns 職任之處 (not inferred from reputation, exams, employment, or question keywords). Omit or pass null if unknown.",
     )
 
     @model_validator(mode="after")
@@ -611,7 +611,7 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
     )
     observation_context: MeihuaObservationContext | None = Field(
         default=None,
-        description="Optional same-cast/observer quiet-room and hearing/vision declarations for human branches. Missing is uncollected, not confirmed absent. Selected NLC1925静占 conditions only; no full year-month-day strength synthesis. Never changes old study denominators",
+        description="Optional same-cast quiet-room and hearing/vision declarations for human-matter branches (selected NLC1925 静占 conditions). Omit if uncollected.",
     )
     response_context: MeihuaResponseContext | None = Field(
         default=None,
@@ -707,7 +707,7 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
 class MeihuaCastRequest(MeihuaInterpretationOptions):
     day_qi_context: MeihuaDayQiContext | None = Field(
         default=None,
-        description="Optional caller-confirmed day branch for selected NLC1925日應/month-day strength clauses. No datetime is inferred from hour/year/lunar day/question; missing stays uncollected. A declared day boundary without a civil date is not independently verified. Human branches only; no full year-month-day synthesis or validated forecast",
+        description="Optional caller-confirmed day branch for selected NLC1925 日應 clauses (human-matter branches only). Omit if unknown; no datetime is inferred from hour, year, lunar day, or question.",
     )
     casting: MeihuaCasting = Field(
         description="Confirmed casting input. Select method explicitly and supply its observed counts, trigrams or existing hexagram; the method determines the required fields.",

@@ -134,7 +134,7 @@ def test_calculate_birth_route_executes_service_via_threadpool(
     monkeypatch.setattr(api_module, "execute_with_receipt", observe_calculation_thread)
     request = BaziBirthRequest(
         name="张三",
-        gender="男",
+        gender="male",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -148,13 +148,19 @@ def test_calculate_birth_route_executes_service_via_threadpool(
     birth_route = rest_handler("bazi_birth_chart")
     result = asyncio.run(birth_route(request))
 
-    assert result["analysis_type"] == "bazi_birth_chart"
-    assert result["run_metadata"]["tool_name"] == "bazi_birth_chart"
-    assert result["run_metadata"]["engine"] == "fatebridge-offline"
-    assert result["run_metadata"]["run_id"]
-    assert result["run_metadata"]["generated_at"]
-    (calculation_thread_id,) = calculation_thread_ids
-    assert calculation_thread_id != route_thread_id
+    assert "four_pillars" in result
+    assert "analysis_type" not in result
+    assert "audit" in result["run_metadata"]["omitted_views"]
+    assert "run_id" not in result["run_metadata"]
+    assert "generated_at" not in result["run_metadata"]
+    audited = asyncio.run(birth_route(request, include=["audit"]))
+    assert audited["analysis_type"] == "bazi_birth_chart"
+    assert audited["run_metadata"]["tool_name"] == "bazi_birth_chart"
+    assert audited["run_metadata"]["engine"] == "fatebridge-offline"
+    assert audited["run_metadata"]["run_id"]
+    assert audited["run_metadata"]["generated_at"]
+    assert len(calculation_thread_ids) == 2
+    assert all(tid != route_thread_id for tid in calculation_thread_ids)
 
 
 def test_western_timing_route_uses_structured_service_error_status(
@@ -398,6 +404,7 @@ def test_metadata_failures_are_internal_and_consistent_in_all_transports(
         *,
         tool_name: str | None = None,
         approximate_record: RuntimeApproximationCheck | None = None,
+        context: object = None,
     ) -> NoReturn:
         # note (metadata): Both receipt boundaries accept the full record and neither may expose it on failure.
         raise ValueError("private-server-error")

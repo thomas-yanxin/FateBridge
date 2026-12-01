@@ -7,15 +7,10 @@
       "provenance"
     ]
   },
-  "default_omit": [
-    "provenance"
-  ],
   "evidence_views": {
-    "provenance": {
-      "fields": [
-        "provenance"
-      ],
-      "purpose": "查看内置知识域来源与版本清单。"
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     }
   },
   "first_view": {

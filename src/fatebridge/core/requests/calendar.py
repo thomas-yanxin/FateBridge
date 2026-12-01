@@ -4,85 +4,105 @@ from __future__ import annotations
 
 from pydantic import Field, field_validator, model_validator
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.core.requests.base import (
+    FateBridgeBaseRequest,
+    RequiredAnalysisClockFields,
+    apply_place_location,
+)
+from fatebridge.utils.birth_input import Gender
 from fatebridge.utils.coordinates import parse_geo_coordinate
 
 
-class LocalLocationFields(FateBridgeBaseRequest):
-    """Shared timezone and coordinate fields for local calendar and divination requests."""
-
-    timezone: str | None = Field(
-        default=None,
-        description="Timezone spec (IANA name or UTC offset, e.g. Asia/Shanghai or +08:00)",
-    )
-    latitude: float | str | None = Field(
-        default=None,
-        validate_default=True,
-        description="Latitude in decimal degrees or text (e.g. 31.23 or '31n13')",
-    )
-    longitude: float | str | None = Field(
-        default=None,
-        validate_default=True,
-        description="Longitude in decimal degrees or text (e.g. 121.47 or '121e28')",
-    )
-    place: str | None = Field(
-        default=None,
-        description="地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-    )
-
-    @field_validator("latitude", mode="before")
-    @classmethod
-    def _parse_local_latitude(cls, value: object) -> float | None:
-        return parse_geo_coordinate(value, axis="latitude")
-
-    @field_validator("longitude", mode="before")
-    @classmethod
-    def _parse_local_longitude(cls, value: object) -> float | None:
-        return parse_geo_coordinate(value, axis="longitude")
-
-    @model_validator(mode="after")
-    def _resolve_local_place(self) -> "LocalLocationFields":
-        apply_place_location(self)
-        return self
-
-    def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"place"})
-
-
-class JieqiYearRequest(LocalLocationFields):
+class JieqiYearRequest(FateBridgeBaseRequest):
     """Request model for annual jieqi helper output."""
 
-    year: int = Field(description="Target year, e.g. 2028")
-    timezone: str | None = Field(default="Asia/Shanghai", description="Timezone spec")
+    analysis_year: int = Field(description="Target year, e.g. 2028")
+    analysis_timezone: str | None = Field(
+        default="Asia/Shanghai",
+        description="Timezone spec (IANA name or UTC offset, e.g. Asia/Shanghai or +08:00)",
+    )
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Latitude in decimal degrees (e.g. 31.23)",
+    )
+    analysis_longitude: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="Longitude in decimal degrees (e.g. 121.47)",
+    )
+    analysis_place: str | None = Field(
+        default=None,
+        description="地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+    )
     jieqis: list[str] = Field(
         default_factory=list, description="Optional focused jieqi names"
     )
 
+    @field_validator("analysis_latitude", mode="before")
+    @classmethod
+    def _parse_analysis_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
 
-class NongliTimeRequest(LocalLocationFields):
+    @field_validator("analysis_longitude", mode="before")
+    @classmethod
+    def _parse_analysis_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")
+
+    @model_validator(mode="after")
+    def _resolve_analysis_place(self) -> "JieqiYearRequest":
+        apply_place_location(
+            self,
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
+        )
+        return self
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"analysis_place"})
+
+
+class NongliTimeRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for nongli-time helper output."""
 
-    date: str = Field(description="Date string, e.g. 2028-04-01")
-    time: str = Field(description="Time string, e.g. 09:00:00")
-    timezone: str | None = Field(default="Asia/Shanghai", description="Timezone spec")
-    analysis_utc_offset: str | None = Field(
-        default=None,
-        description="已确认的民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时",
+    analysis_timezone: str | None = Field(
+        default="Asia/Shanghai",
+        description="Timezone spec (IANA name or UTC offset, e.g. Asia/Shanghai or +08:00)",
     )
-    gender: str | None = Field(
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Analysis latitude in decimal degrees (e.g. 31.23)",
+    )
+    gender: Gender | None = Field(
         default=None,
         description=(
             "性别（可选，仅作元数据透传回显，不参与农历/节气/干支计算）。"
-            "接受 男/女、male/female/m/f 等写法；省略则不回显。"
+            "规范值：male / female / unknown；省略则不回显。"
         ),
     )
     time_alg: int = Field(
         default=0,
         ge=0,
         le=1,
-        description="Time algorithm: 0=true solar time (requires longitude), 1=direct clock time",
+        description="Time algorithm: 0=true solar time (requires analysis_longitude), 1=direct clock time",
     )
     ad: int = Field(
         default=1,
         description="Common era flag; offline nongli conversion supports ad=1 only within 1900-01-01 to 2100-12-31",
     )
+
+    @field_validator("analysis_latitude", mode="before")
+    @classmethod
+    def _parse_analysis_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
+
+    @field_validator("analysis_longitude", mode="before")
+    @classmethod
+    def _parse_analysis_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")

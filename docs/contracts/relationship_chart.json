@@ -1,7 +1,7 @@
 {
   "call_guidance": {
     "delivery": "按需通过 include（传视图名或路径）或 fields（传点号路径）展开或投影所需分支（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）；完整JSON使用 include=[\"*\"]。",
-    "marks": "Marks主层为marks_chart_pair，分别读marks_charts.inner/outer；chart仅为内方别名。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。",
+    "marks": "Marks主层为marks_chart_pair，仅返回marks_charts.inner/outer（不返回顶层chart）。每盘是本人与双方Davison资料再次计算Davison，沿实际davison_variant；不使用已撤除的组合／时空盘混合算法，不把个人象征盘当双方共同盘。",
     "views": "默认返回当前 relative_mode 主层核心结果，核对实际 relationship_profile.relative_mode_normalized/primary_layer；按需将 evidence_views 视图名（party_charts、influence_charts、midpoints、antiscia、composite_aspects、chart_details、marks_details）传入 include，或用 suggested_fields 做轻量投影。"
   },
   "default_omit": [
@@ -22,17 +22,13 @@
     "chart.aspects",
     "chart.planets.*.dignity",
     "chart.balance_basis",
-    "chart.chart_profile.derivation_policy",
     "chart.chart_profile.aspect_policy",
-    "chart.chart_profile.physical_ephemeris_source",
     "marks_charts.*.aspect_evidence",
     "marks_charts.*.houses",
     "marks_charts.*.aspects",
     "marks_charts.*.planets.*.dignity",
     "marks_charts.*.balance_basis",
-    "marks_charts.*.chart_profile.derivation_policy",
-    "marks_charts.*.chart_profile.aspect_policy",
-    "marks_charts.*.chart_profile.physical_ephemeris_source"
+    "marks_charts.*.chart_profile.aspect_policy"
   ],
   "evidence_views": {
     "antiscia": {
@@ -44,6 +40,10 @@
       ],
       "purpose": "展开比较盘双向映点与反映点命中。"
     },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "chart_details": {
       "fields": [
         "chart.aspect_evidence",
@@ -51,11 +51,9 @@
         "chart.aspects",
         "chart.planets.*.dignity",
         "chart.balance_basis",
-        "chart.chart_profile.derivation_policy",
-        "chart.chart_profile.aspect_policy",
-        "chart.chart_profile.physical_ephemeris_source"
+        "chart.chart_profile.aspect_policy"
       ],
-      "purpose": "展开合盘主盘宫位、相位详表、尊贵与推导口径。"
+      "purpose": "展开合盘主盘宫位、相位详表、尊贵与相位策略。"
     },
     "composite_aspects": {
       "fields": [
@@ -78,11 +76,9 @@
         "marks_charts.*.aspects",
         "marks_charts.*.planets.*.dignity",
         "marks_charts.*.balance_basis",
-        "marks_charts.*.chart_profile.derivation_policy",
-        "marks_charts.*.chart_profile.aspect_policy",
-        "marks_charts.*.chart_profile.physical_ephemeris_source"
+        "marks_charts.*.chart_profile.aspect_policy"
       ],
-      "purpose": "展开 Marks 个人盘宫位、相位详表、尊贵与推导口径。"
+      "purpose": "展开 Marks 个人盘宫位、相位详表、尊贵与相位策略。"
     },
     "midpoints": {
       "fields": [
@@ -107,7 +103,6 @@
       "in_to_out_aspects",
       "out_to_in_aspects",
       "chart",
-      "marks_charts",
       "inner.chart_profile",
       "inner.chart.angles",
       "inner.chart.houses",
@@ -152,12 +147,21 @@
         "type": "string"
       },
       "house_system": {
-        "default": "P",
-        "description": "House system identifier (0..8, SE letter, or key). Defaults to Placidus ('P') to match the natal chart. Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "type": [
-          "integer",
-          "string"
-        ]
+        "default": "placidus",
+        "description": "Canonical offline snake_case house system name. Defaults to 'placidus' to match the natal chart. Explicit values must be a supported canonical offline snake_case house system name (whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal"
+        ],
+        "type": "string"
       },
       "inner_birth_day": {
         "description": "Inner chart birth day",
@@ -172,16 +176,22 @@
         "type": "integer"
       },
       "inner_birth_latitude": {
-        "description": "Inner latitude",
+        "description": "Inner latitude (optional when inner_birth_place is given)",
         "maximum": 90,
         "minimum": -90,
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "inner_birth_longitude": {
-        "description": "Inner longitude",
+        "description": "Inner longitude (optional when inner_birth_place is given)",
         "maximum": 180,
         "minimum": -180,
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "inner_birth_minute": {
         "default": 0,
@@ -241,16 +251,22 @@
         "type": "integer"
       },
       "outer_birth_latitude": {
-        "description": "Outer latitude",
+        "description": "Outer latitude (optional when outer_birth_place is given)",
         "maximum": 90,
         "minimum": -90,
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "outer_birth_longitude": {
-        "description": "Outer longitude",
+        "description": "Outer longitude (optional when outer_birth_place is given)",
         "maximum": 180,
         "minimum": -180,
-        "type": "number"
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "outer_birth_minute": {
         "default": 0,
@@ -323,11 +339,11 @@
         "type": "string"
       },
       "zodiac_type": {
-        "default": "Tropic",
-        "description": "Zodiac type: Tropic or Sidereal",
+        "default": "tropical",
+        "description": "Zodiac type: tropical or sidereal",
         "enum": [
-          "Tropic",
-          "Sidereal"
+          "tropical",
+          "sidereal"
         ],
         "type": "string"
       }
@@ -337,14 +353,10 @@
       "inner_birth_month",
       "inner_birth_day",
       "inner_birth_hour",
-      "inner_birth_longitude",
-      "inner_birth_latitude",
       "outer_birth_year",
       "outer_birth_month",
       "outer_birth_day",
-      "outer_birth_hour",
-      "outer_birth_longitude",
-      "outer_birth_latitude"
+      "outer_birth_hour"
     ],
     "type": "object"
   },

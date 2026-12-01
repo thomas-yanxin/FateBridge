@@ -80,6 +80,10 @@ BODY_EN_BY_ZH: dict[str, str] = {
     "孛": "yue_bei",
     "炁": "zi_qi",
 }
+BODY_ZH_BY_EN: dict[str, str] = {en: zh for zh, en in BODY_EN_BY_ZH.items()}
+SEVEN_LUMINARY_IDS: frozenset[str] = frozenset(
+    {"sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"}
+)
 RELATION_TO_ROLE = {
     "生我": "en",
     "我生": "yong",

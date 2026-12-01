@@ -45,7 +45,7 @@ from fatebridge.core.ziwei.tables import (
     validate_sihua_source,
     ziwei_ruleset_metadata,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
@@ -98,13 +98,13 @@ def palace_for_nominal_age(
 
 
 def xiaoxian_branch(year_branch: str, nominal_age: int, gender: str) -> str:
-    canonical_gender = normalize_gender(gender)
-    if canonical_gender not in {"男", "女"}:
+    resolved_gender = canonical_gender(gender)
+    if resolved_gender not in {"male", "female"}:
         raise ValueError("紫微小限顺逆需要明确性别，不能用未知性别代替女命")
     start = XIAOXIAN_START_BY_YEAR_BRANCH[year_branch]
     start_branch_index = ZIWEI_BRANCH_SEQUENCE.index(start)
     age_offset = (nominal_age - 1) % 12
-    direction = 1 if canonical_gender == "男" else -1
+    direction = 1 if resolved_gender == "male" else -1
     return ZIWEI_BRANCH_SEQUENCE[(start_branch_index + direction * age_offset) % 12]
 
 
@@ -332,8 +332,8 @@ def build_yearly_list(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> list[dict[str, Any]]:
-    canonical_gender = normalize_gender(gender)
-    known = canonical_gender in {"男", "女"}
+    resolved_gender = canonical_gender(gender)
+    known = resolved_gender in {"male", "female"}
     has_window = window_start is not None or window_end is not None
     rows: list[dict[str, Any]] = []
     for offset in range(count):
@@ -356,7 +356,7 @@ def build_yearly_list(
         }
         if known and age >= 1:
             entry["xiaoxian_branch"] = xiaoxian_branch(
-                natal_year_branch, age, canonical_gender
+                natal_year_branch, age, resolved_gender
             )
         rows.append(entry)
     return rows
@@ -494,8 +494,8 @@ def build_ziwei_horoscope(
         target_state.year_branch,
     )
 
-    canonical_gender = normalize_gender(gender)
-    is_gender_known = canonical_gender in {"男", "女"}
+    resolved_gender = canonical_gender(gender)
+    is_gender_known = resolved_gender in {"male", "female"}
     first_daxian_age = int(chart["wuxing_ju"]["number"])
     if nominal_age < first_daxian_age:
         daxian: dict[str, Any] = {
@@ -528,7 +528,7 @@ def build_ziwei_horoscope(
         xiaoxian = _unavailable_gender_scope("minor_limit")
     else:
         xiao_palace = _palace_by_branch(
-            palaces, xiaoxian_branch(natal_year_branch, nominal_age, canonical_gender)
+            palaces, xiaoxian_branch(natal_year_branch, nominal_age, resolved_gender)
         )
         xiaoxian = _horoscope_scope(
             "minor_limit", xiao_palace, xiao_palace["palace_ganzhi"][0], sihua_rules
@@ -756,7 +756,7 @@ def build_ziwei_horoscope(
                 birth_lunar_year=int(natal_lunar["year"]),
                 natal_year_branch=natal_year_branch,
                 start_lunar_year=start_yr,
-                gender=canonical_gender,
+                gender=resolved_gender,
                 sihua_rules=sihua_rules,
                 count=year_count,
                 window_start=window_start,
@@ -775,7 +775,7 @@ def build_ziwei_horoscope(
                 birth_lunar_year=int(natal_lunar["year"]),
                 natal_year_branch=natal_year_branch,
                 start_lunar_year=decade_start_year,
-                gender=canonical_gender,
+                gender=resolved_gender,
                 sihua_rules=sihua_rules,
                 count=10,
                 window_start=window_start,

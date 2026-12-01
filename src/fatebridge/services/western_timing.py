@@ -18,7 +18,7 @@ from fatebridge.core.predictive.western_timing import (
     build_western_timing_tool_payload,
 )
 from fatebridge.utils.errors import calculation_guard
-from fatebridge.utils.house_systems import normalize_house_system
+from fatebridge.utils.house_systems import canonical_house_system_name
 
 
 @calculation_guard("西占推运与返照分析")
@@ -41,13 +41,13 @@ def calculate_western_timing_analysis(
     analysis_minute: int | None = None,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    return_longitude: float | None = None,
-    return_latitude: float | None = None,
-    return_timezone: str | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    analysis_timezone: str | None = None,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     show_pd_bounds: bool = True,
@@ -68,7 +68,7 @@ def calculate_western_timing_analysis(
     Build a western astrology predictive package with returns, progressions,
     and time-lord systems around a target analysis date.
     """
-    house_system = normalize_house_system(house_system)
+    house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -98,9 +98,9 @@ def calculate_western_timing_analysis(
         analysis_datetime=analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
-        return_longitude=return_longitude,
-        return_latitude=return_latitude,
-        return_timezone=return_timezone,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
         pd_method=pd_method,
@@ -143,13 +143,13 @@ def _run_timing_tool(
     analysis_minute: int | None = None,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    return_longitude: float | None = None,
-    return_latitude: float | None = None,
-    return_timezone: str | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    analysis_timezone: str | None = None,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     show_pd_bounds: bool = True,
@@ -170,7 +170,7 @@ def _run_timing_tool(
     include_lunar_aspects: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    house_system = normalize_house_system(house_system)
+    house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -199,9 +199,9 @@ def _run_timing_tool(
         analysis_datetime=analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
-        return_longitude=return_longitude,
-        return_latitude=return_latitude,
-        return_timezone=return_timezone,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
         pd_method=pd_method,

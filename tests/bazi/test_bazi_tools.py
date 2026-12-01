@@ -1,5 +1,5 @@
-from datetime import datetime
 import json
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -52,7 +52,7 @@ def _build_person():
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
@@ -90,7 +90,7 @@ def test_fastmcp_bazi_birth_omits_deleted_snapshot_fields() -> None:
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
@@ -108,18 +108,18 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     specs = {spec.name: spec for spec in all_catalog()}
     spec = specs["solar_terms_for_year"]
 
-    unfiltered = execute_with_receipt(spec, spec.request_model(year=2026))
+    unfiltered = execute_with_receipt(spec, spec.request_model(analysis_year=2026))
     unfiltered_default = deliver_response(unfiltered, spec=spec)
     assert "jieqi_year" in unfiltered_default
     assert len(unfiltered_default["jieqi_year"]) == 24
     assert "selected_jieqi" not in unfiltered_default
     assert unfiltered_default["run_metadata"]["omitted_views"] == [
-        "solar_term_precision",
+        "audit",
     ]
     assert "omitted_fields" not in unfiltered_default["run_metadata"]
 
     filtered = execute_with_receipt(
-        spec, spec.request_model(year=2026, jieqis=["立春", "冬至"])
+        spec, spec.request_model(analysis_year=2026, jieqis=["立春", "冬至"])
     )
     filtered_default = deliver_response(filtered, spec=spec)
     filtered_full = deliver_response(filtered, spec=spec, include=["*"])
@@ -127,13 +127,13 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     assert [term["name"] for term in filtered_default["jieqi_year"]] == ["立春", "冬至"]
     assert "selected_jieqi" not in filtered_default
     assert filtered_default["run_metadata"]["omitted_views"] == [
-        "solar_term_precision",
+        "audit",
     ]
     assert "omitted_fields" not in filtered_default["run_metadata"]
     _assert_isomorphic_subset(_business(filtered_default), _business(filtered_full))
 
     unknown_only = execute_with_receipt(
-        spec, spec.request_model(year=2026, jieqis=["不存在节气"])
+        spec, spec.request_model(analysis_year=2026, jieqis=["不存在节气"])
     )
     unknown_default = deliver_response(unknown_only, spec=spec)
     assert unknown_default["jieqi_year"] == []
@@ -183,7 +183,7 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
         birth_hour=17,
         birth_minute=0,
         birth_longitude=116.4,
-        gender="男",
+        gender="male",
         analysis_year=2025,
         analysis_month=5,
         analysis_day=1,
@@ -260,7 +260,7 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
         birth_second=30,
         birth_place="北京市朝阳区",
         birth_longitude=116.4,
-        gender="男",
+        gender="male",
     )
     birth_canonical = execute_with_receipt(birth_spec, birth_req)
     birth_default = deliver_response(birth_canonical, spec=birth_spec)
@@ -294,7 +294,7 @@ def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism(
         birth_second=15,
         birth_place="北京市朝阳区",
         birth_longitude=116.4,
-        gender="男",
+        gender="male",
         analysis_year=2025,
         analysis_month=5,
         analysis_day=1,
@@ -346,7 +346,7 @@ def test_solar_term_timeline_historical_and_future_years_isomorphic_budget(
     _assert_isomorphic_subset(_business(default_payload), _business(full_payload))
     omitted_views = default_payload["run_metadata"]["omitted_views"]
     assert isinstance(omitted_views, list) and len(omitted_views) > 0
-    assert all(name in spec.omit_views for name in omitted_views)
+    assert all(name in spec.omit_views or name == "audit" for name in omitted_views)
 
 
 def test_dayun_analysis_exposes_precise_start_age_and_direction() -> None:
@@ -355,7 +355,7 @@ def test_dayun_analysis_exposes_precise_start_age_and_direction() -> None:
     fractional ``dayun_age`` and show the correct 顺/逆行 direction."""
     person = PersonInfo(
         name="zhang",
-        gender="男",
+        gender="male",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -402,14 +402,11 @@ def test_unknown_gender_limits_dayun_without_losing_natal_or_liunian() -> None:
 @pytest.mark.parametrize(
     "gender, expected_dayun",
     [
-        ("男", "乙酉"),
         ("male", "乙酉"),
-        ("乾", "乙酉"),
         ("female", "丁丑"),
-        ("坤", "丁丑"),
     ],
 )
-def test_gender_aliases_select_dayun_direction(
+def test_canonical_gender_selects_dayun_direction(
     gender: str, expected_dayun: str
 ) -> None:
     person = create_person_info(1990, 5, 20, 10, "t", gender, "北京")
@@ -427,8 +424,50 @@ def test_gender_aliases_select_dayun_direction(
     assert timing_dayun["current_dayun"] == expected_dayun
 
 
+def test_canonical_gender_and_gender_zh_reject_legacy_aliases() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.utils.birth_input import canonical_gender, gender_zh
+
+    assert canonical_gender(None) == "unknown"
+    assert canonical_gender(None, default="male") == "male"
+    assert canonical_gender("male") == "male"
+    assert canonical_gender("female") == "female"
+    assert canonical_gender("unknown") == "unknown"
+    assert gender_zh("male") == "男"
+    assert gender_zh("female") == "女"
+    assert gender_zh("unknown") == "未知"
+    assert gender_zh(None) == "未知"
+
+    for legacy in (
+        "男",
+        "女",
+        "未知",
+        "m",
+        "f",
+        "M",
+        "F",
+        "1",
+        "0",
+        "乾",
+        "坤",
+        "阳",
+        "阴",
+        "MALE",
+        "",
+        True,
+        False,
+    ):
+        with pytest.raises(ValueError):
+            canonical_gender(legacy)
+        with pytest.raises(ValueError):
+            gender_zh(legacy)
+        with pytest.raises(ValidationError):
+            create_person_info(1990, 5, 20, 10, "t", legacy, "北京")  # type: ignore[arg-type]
+
+
 def test_timing_auto_derives_correct_dayun_and_liunian() -> None:
-    person = create_person_info(1990, 6, 15, 10, "t", "男", "北京")
+    person = create_person_info(1990, 6, 15, 10, "t", "male", "北京")
     result = calculate_comprehensive_timing(
         person,
         analysis_year=2026,
@@ -476,7 +515,7 @@ def test_resolve_analysis_date_rejects_complete_invalid_date(
                 birth_timezone="Asia/Shanghai",
                 birth_longitude=116.4074,
                 birth_place="北京",
-                gender="男",
+                gender="male",
                 name="虚构D1",
                 use_true_solar_time=True,
             ),
@@ -491,7 +530,7 @@ def test_resolve_analysis_date_rejects_complete_invalid_date(
                 birth_day=17,
                 birth_hour=16,
                 name="reviewer16",
-                gender="女",
+                gender="female",
                 birth_timezone="Asia/Shanghai",
                 use_true_solar_time=False,
             ),

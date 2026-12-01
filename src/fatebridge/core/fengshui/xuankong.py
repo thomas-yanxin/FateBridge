@@ -558,7 +558,6 @@ class XuankongNatalResult(TypedDict):
     subject_id: str
     period_context: PeriodContext | dict[str, object]
     orientation_context: dict[str, object]
-    chart: XuankongChart | dict[str, object]
     candidates: list[XuankongChart]
     missing_inputs: list[str]
     city_gate_analysis: NotRequired[CityGateAnalysis]
@@ -756,7 +755,7 @@ def period_context(period: HousePeriod) -> PeriodContext:
             "valid_from": None,
             "valid_until": None,
         }
-    time = year_context(period.event_year, period.event_at, period.timezone_name)
+    time = year_context(period.event_year, period.event_at, period.analysis_timezone)
     year_uncertain = time.get("effective_year_status") == "requires_confirmation"
     years: list[int] = (
         time["candidate_effective_years"]
@@ -767,9 +766,9 @@ def period_context(period: HousePeriod) -> PeriodContext:
     event_boundary = None
     if period.event_at is not None:
         local_year = period.event_at.astimezone(
-            parse_timezone_name(period.timezone_name)
+            parse_timezone_name(period.analysis_timezone)
         ).year
-        event_boundary = lichun_resolution(local_year, period.timezone_name)
+        event_boundary = lichun_resolution(local_year, period.analysis_timezone)
     if len(indices) > 1:
         reason = str(time.get("boundary_resolution", {}).get("uncertainty_reason", ""))
         prefixes = (
@@ -803,7 +802,7 @@ def period_context(period: HousePeriod) -> PeriodContext:
             "timing": {
                 "event_year_boundary": event_boundary,
                 "candidate_period_intervals": [
-                    _period_interval(i, period.timezone_name) for i in indices
+                    _period_interval(i, period.analysis_timezone) for i in indices
                 ],
             },
             "confirmation_reason": confirmation_reason,
@@ -820,7 +819,7 @@ def period_context(period: HousePeriod) -> PeriodContext:
                 index % 9 + 1 for index in indices
             ]
         return uncertain_res
-    window = _period_interval(indices[0], period.timezone_name)
+    window = _period_interval(indices[0], period.analysis_timezone)
     timing: dict[str, object] = dict(window["timing"])
     if event_boundary is not None:
         timing["event_year_boundary"] = event_boundary
@@ -1489,9 +1488,6 @@ def _classify_timeliness(number: int, current: int | None) -> TimelinessClassifi
 
 
 def _natal_charts(natal: XuankongNatalResult) -> list[XuankongChart]:
-    natal_chart = natal["chart"]
-    if isinstance(natal_chart, Mapping) and "palaces" in natal_chart:
-        return [natal_chart]  # type: ignore[list-item]
     return natal["candidates"]
 
 
@@ -1501,7 +1497,7 @@ def _analyze_fixed_lingzheng(
     directions = raw_rule_data("directions")
     by_number = {p["palace_number"]: d for d, p in directions.items()}
     observations: dict[str, LingzhengObservation] = {
-        o.direction.lower(): o for o in config.observations
+        o.direction: o for o in config.observations
     }
     charts = _natal_charts(natal)
     variants: list[LingzhengVariant] = []
@@ -1728,7 +1724,7 @@ def analyze_natal_interpretation(
     current = config.current_period_number
     author_profile = config.timeliness_ruleset_id is not None
     observations: dict[str, ExternalFormObservation] = {
-        o.direction.lower(): o for o in config.external_forms
+        o.direction: o for o in config.external_forms
     }
     charts = _natal_charts(natal)
     ambiguous = len(charts) > 1
@@ -1837,7 +1833,7 @@ def analyze_natal_interpretation(
                 missing.append(f"placements.{placement.object_id}.location_direction")
                 continue
             role = "mountain" if placement.purpose == "bed" else "facing"
-            loc_dir = placement.location_direction.lower()
+            loc_dir = placement.location_direction
             pal = palaces[loc_dir]
             ext_cond = pal["external_form_analysis"][
                 "mountain" if role == "mountain" else "water"
@@ -1964,7 +1960,6 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         "subject_id": house.object_id if house is not None else "house",
         "period_context": period if period is not None else {},
         "orientation_context": orientation_ctx,
-        "chart": {},
         "candidates": [],
         "missing_inputs": missing,
     }
@@ -2058,11 +2053,9 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
             if directions_map[c["sitting"]["direction"]]["trigram"]
             == confirmed_sitting_zh
         ]
+    result["candidates"] = candidates
     if len(candidates) == 1:
         result["status"] = "complete"
-        result["chart"] = candidates[0]
-        result["candidates"] = []
     else:
-        result["candidates"] = candidates
         result["missing_inputs"] = ["xuankong_natal.unambiguous_bearing"]
     return result

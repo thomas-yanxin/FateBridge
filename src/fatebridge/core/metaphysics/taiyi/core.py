@@ -11,6 +11,7 @@ from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.metaphysics.common import chinese_numeral
+from fatebridge.utils.birth_input import canonical_gender
 
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
 RING = "子丑艮寅卯辰巽巳午未坤申酉戌乾亥"
@@ -2161,7 +2162,7 @@ def compute_taiyi_fate_palaces(
         {"palace": name, "branch": BRANCHES[(life_idx - i) % 12]}
         for i, name in enumerate(TWELVE_FATE_PALACE_NAMES)
     ]
-    yang_male = gender == "男"
+    yang_male = canonical_gender(gender) == "male"
     # 行年起法：男从丙寅顺行、女从壬申逆行（含命宫起岁参照）
     run_start_branch = "寅" if yang_male else "申"
     return {

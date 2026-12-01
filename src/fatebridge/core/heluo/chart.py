@@ -14,7 +14,7 @@ from fatebridge.core.heluo.texts import (
     lines_to_gua,
 )
 from fatebridge.core.numerology.numerology_inputs import require_pillar_links
-from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import get_nayin
 
 YUANTANG_RULESET_ID = "heluo_yuantang_nlc_v1"
@@ -464,7 +464,7 @@ def four_pillar_number_totals(four_pillars: dict[str, str]) -> dict[str, Any]:
         "di": di,
         "tian_num": _reduce_tian(tian),
         "di_num": _reduce_di(di),
-        "scope": "formal_four_pillar_number_arithmetic_only; not_birth_chart_validation",
+        "scope": "formal_four_pillar_number_arithmetic_only",
     }
 
 
@@ -478,11 +478,23 @@ def calculate(
     month_yang_ling: bool | None = None,
 ) -> dict[str, Any]:
     """Calculate Heluo natal chart: Tian/Di -> Xian/Hou hexagrams and Yuantang."""
-    if not isinstance(gender, str) or normalize_gender(gender) not in {"男", "女"}:
-        raise ValueError("河洛相荡、寄宫和元堂需要明确gender为男或女，不能默认性别。")
+    if not isinstance(gender, str):
+        raise ValueError(
+            "河洛相荡、寄宫和元堂需要明确gender为male或female，不能默认性别。"
+        )
+    try:
+        resolved_gender = canonical_gender(gender)
+    except ValueError:
+        raise ValueError(
+            "河洛相荡、寄宫和元堂需要明确gender为male或female，不能默认性别。"
+        ) from None
+    if resolved_gender not in {"male", "female"}:
+        raise ValueError(
+            "河洛相荡、寄宫和元堂需要明确gender为male或female，不能默认性别。"
+        )
     if month_yang_ling is not None and type(month_yang_ling) is not bool:
         raise ValueError("阴阳令须为布尔值或None，不能以字符串或数字代替。")
-    gender = normalize_gender(gender)
+    gender = resolved_gender
     cycle = [GAN[i % 10] + ZHI[i % 12] for i in range(60)]
     if type(birth_year) is not int or not 1 <= birth_year <= 9999:
         raise ValueError("出生公历年须为1至9999的整数。")
@@ -500,7 +512,7 @@ def calculate(
     year_g, year_z = four_pillars["year"][0], four_pillars["year"][1]
     totals = four_pillar_number_totals(four_pillars)
     tian, di = totals["tian"], totals["di"]
-    is_male = gender == "男"
+    is_male = gender == "male"
 
     cycle_year = birth_year
     if cycle[(birth_year - 5) % 60] == four_pillars["year"]:
@@ -558,7 +570,7 @@ def calculate(
     }
     derivation = {
         **yuantang_source_profile(),
-        "gender": normalize_gender_en(gender),
+        "gender": gender,
         "half_year": {
             "value": yang_ling,
             "basis": half_basis,

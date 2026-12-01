@@ -9,6 +9,7 @@ from typing import Any
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.jyotish.vargas import longitude_ratio
+from fatebridge.utils.astro_vocab import canonical_body_id
 
 TITHI_BASE = (
     ("Pratipada", "一"),
@@ -26,7 +27,7 @@ TITHI_BASE = (
     ("Trayodashi", "十三"),
     ("Chaturdashi", "十四"),
 )
-TITHI_LORDS = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn", "Rahu")
+TITHI_LORDS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn", "rahu")
 YOGAS = (
     ("Vishkambha", "障碍"),
     ("Priti", "喜悦"),
@@ -66,16 +67,16 @@ MOVABLE_KARANAS = (
     ("Vishti", "维什提/跋陀罗"),
 )
 VARA_NAMES = (
-    ("Ravivara", "Sunday", "日曜日", "Sun"),
-    ("Somavara", "Monday", "月曜日", "Moon"),
-    ("Mangalavara", "Tuesday", "火曜日", "Mars"),
-    ("Budhavara", "Wednesday", "水曜日", "Mercury"),
-    ("Guruvara", "Thursday", "木曜日", "Jupiter"),
-    ("Shukravara", "Friday", "金曜日", "Venus"),
-    ("Shanivara", "Saturday", "土曜日", "Saturn"),
+    ("Ravivara", "sunday", "日曜日", "sun"),
+    ("Somavara", "monday", "月曜日", "moon"),
+    ("Mangalavara", "tuesday", "火曜日", "mars"),
+    ("Budhavara", "wednesday", "水曜日", "mercury"),
+    ("Guruvara", "thursday", "木曜日", "jupiter"),
+    ("Shukravara", "friday", "金曜日", "venus"),
+    ("Shanivara", "saturday", "土曜日", "saturn"),
 )
-WEEK = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
-HORA_ORDER = ("Sun", "Venus", "Mercury", "Moon", "Saturn", "Jupiter", "Mars")
+WEEK = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
+HORA_ORDER = ("sun", "venus", "mercury", "moon", "saturn", "jupiter", "mars")
 
 
 def _jd_ut1_to_utc_iso(jd_ut1: float) -> str | None:
@@ -201,7 +202,7 @@ def fast_solar_context(
             result["is_day"] = is_day
             result["before_local_sunrise"] = not is_day
             result["tribhaga_lord"] = (
-                ("Mercury", "Sun", "Saturn") if is_day else ("Moon", "Venus", "Mars")
+                ("mercury", "sun", "saturn") if is_day else ("moon", "venus", "mars")
             )[third]
 
     return result
@@ -229,16 +230,16 @@ def compute_panchanga(
     tithi_zero = int(elongation // 12)
     tithi_number = tithi_zero + 1
     tithi_elapsed = (elongation - tithi_zero * 12) / 12
-    paksha = "Shukla" if tithi_number <= 15 else "Krishna"
-    paksha_zh = "白分（盈月）" if paksha == "Shukla" else "黑分（亏月）"
+    paksha = "shukla" if tithi_number <= 15 else "krishna"
+    paksha_zh = "白分（盈月）" if paksha == "shukla" else "黑分（亏月）"
     if tithi_number == 15:
-        tithi_name, tithi_zh, tithi_lord = "Purnima", "满月（十五）", "Moon"
+        tithi_name, tithi_zh, tithi_lord = "Purnima", "满月（十五）", "moon"
     elif tithi_number == 30:
-        tithi_name, tithi_zh, tithi_lord = "Amavasya", "新月（三十）", "Rahu"
+        tithi_name, tithi_zh, tithi_lord = "Amavasya", "新月（三十）", "rahu"
     else:
         pos = (tithi_number - 1) % 15
         tithi_name, num_zh = TITHI_BASE[pos]
-        tithi_zh = f"{'白分' if paksha == 'Shukla' else '黑分'}{num_zh}"
+        tithi_zh = f"{'白分' if paksha == 'shukla' else '黑分'}{num_zh}"
         tithi_lord = TITHI_LORDS[pos % 8]
 
     # 2. Yoga
@@ -275,9 +276,11 @@ def compute_panchanga(
         day_lord = solar_context.get("day_lord")
         opening_date = solar_context.get("opening_local_mean_date")
         opening_sunrise = solar_context.get("opening_sunrise_jd_ut1")
-        if isinstance(day_lord, str) and day_lord in lord_to_sun0:
-            weekday_sun0 = lord_to_sun0[day_lord]
-            before_sunrise = solar_context.get("before_local_sunrise")
+        if isinstance(day_lord, str):
+            norm_day_lord = canonical_body_id(day_lord)
+            if norm_day_lord in lord_to_sun0:
+                weekday_sun0 = lord_to_sun0[norm_day_lord]
+                before_sunrise = solar_context.get("before_local_sunrise")
     if weekday_sun0 is None and local_datetime is not None:
         weekday_sun0 = (local_datetime.weekday() + 1) % 7
 

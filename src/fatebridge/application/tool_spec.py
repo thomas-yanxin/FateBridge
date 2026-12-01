@@ -254,18 +254,16 @@ class ToolSpec:
     uses_astronomy_runtime: bool = True
     execution_wrapper: ExecutionWrapper | None = None
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
-    internal_omit: tuple[str, ...] = ()
     summary_builder: SummaryBuilder | None = None
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
 
     @property
     def default_omit(self) -> tuple[str, ...]:
-        """Derive static default-omitted paths from omit_views and internal_omit (SSoT)."""
+        """Derive static default-omitted paths from omit_views (SSoT)."""
         paths: list[str] = []
         for view in self.omit_views.values():
             if view.omit_when is None:
                 paths.extend(view.paths)
-        paths.extend(self.internal_omit)
         return tuple(dict.fromkeys(paths))
 
     def effective_omit_paths(self, request: BaseModel | None = None) -> tuple[str, ...]:
@@ -283,9 +281,6 @@ class ToolSpec:
             for path in view.paths:
                 if path not in unomitted:
                     active.append(path)
-        for path in self.internal_omit:
-            if path not in unomitted:
-                active.append(path)
         return tuple(dict.fromkeys(active))
 
     def __getattribute__(self, name: str) -> Any:

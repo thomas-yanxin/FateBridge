@@ -45,8 +45,6 @@ from fatebridge.core.meihua.topics import (
     apply_situational_responses,
     apply_stage_emphasis,
 )
-from fatebridge.core.metaphysics.ren_gods import DEFAULT_GUIREN_PROFILE, GuirenProfile
-from fatebridge.core.metaphysics.sanshi import build_sanshiunited_result
 from fatebridge.core.numerology.canping_result import build_canping_result
 from fatebridge.core.requests.base import LIUQIN_TO_ZH, TRIGRAM_TO_ZH
 from fatebridge.core.requests.meihua import MeihuaInterpretationOptions
@@ -62,6 +60,7 @@ from fatebridge.core.sukuyo.texts import palace_reference
 from fatebridge.core.zhouyi import classical_hexagram
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
+from fatebridge.utils.house_systems import OfflineHouseSystem
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 _TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
@@ -354,6 +353,7 @@ def calculate_meihua_analysis(
 
     apply_clock_input_notice(interpretation, clock_resolution)
     return {
+        **meihua,
         "analysis_type": "梅花时卦分析",
         "analysis_context": {
             **(
@@ -398,7 +398,6 @@ def calculate_meihua_analysis(
         },
         "four_pillars": create_pillar_dict(pillars),
         "calendar_context": calendar_context,
-        "meihua": meihua,
         "interpretation": interpretation,
         "summary": interpretation["comprehensive_judgement"],
     }
@@ -469,12 +468,16 @@ def calculate_tongshefa_analysis(
 @calculation_guard("邵子参评数分析")
 def calculate_canping_analysis(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int | None = None,
+    birth_timezone: str | None = None,
     birth_utc_offset: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    birth_latitude: float | str | None = None,
+    birth_longitude: float | str | None = None,
     gender: str | None = None,
     method: str = "gu",
     dayun_method: str = "bazi_appendix_v1",
@@ -485,12 +488,16 @@ def calculate_canping_analysis(
 ) -> dict[str, Any]:
     """邵子参评数 / 金锁银匙分析工具。"""
     return build_canping_result(
-        date=date,
-        time=time,
-        timezone=timezone,
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
-        latitude=latitude,
-        longitude=longitude,
+        birth_latitude=birth_latitude,
+        birth_longitude=birth_longitude,
         gender=gender,
         method=method,
         dayun_method=dayun_method,
@@ -504,12 +511,16 @@ def calculate_canping_analysis(
 @calculation_guard("河洛理数分析")
 def calculate_heluo_analysis(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int | None = None,
+    birth_timezone: str | None = None,
     birth_utc_offset: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    birth_latitude: float | str | None = None,
+    birth_longitude: float | str | None = None,
     gender: str | None = None,
     use_true_solar_time: bool = True,
     analysis_year: int | None = None,
@@ -521,12 +532,16 @@ def calculate_heluo_analysis(
 ) -> dict[str, Any]:
     """河洛理数分析工具。"""
     return build_heluo_result(
-        date=date,
-        time=time,
-        timezone=timezone,
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=birth_hour,
+        birth_minute=birth_minute,
+        birth_second=birth_second,
+        birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
-        latitude=latitude,
-        longitude=longitude,
+        birth_latitude=birth_latitude,
+        birth_longitude=birth_longitude,
         gender=gender,
         use_true_solar_time=use_true_solar_time,
         analysis_year=analysis_year,
@@ -541,11 +556,16 @@ def calculate_heluo_analysis(
 @calculation_guard("六爻分析")
 def calculate_sixyao_analysis(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     question: str | None = None,
     gua_code: str | None = None,
     changed_code: str | None = None,
@@ -575,11 +595,16 @@ def calculate_sixyao_analysis(
         focus_kinship_zh = _LIUQIN_ZH_BY_SLUG[focus_kinship]
     try:
         result = build_sixyao_result(
-            date=date,
-            time=time,
-            timezone=timezone,
-            latitude=latitude,
-            longitude=longitude,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            analysis_hour=analysis_hour,
+            analysis_minute=analysis_minute,
+            analysis_second=analysis_second,
+            analysis_timezone=analysis_timezone,
+            analysis_utc_offset=analysis_utc_offset,
+            analysis_latitude=analysis_latitude,
+            analysis_longitude=analysis_longitude,
             question=question,
             gua_code=gua_code,
             changed_code=changed_code,
@@ -627,15 +652,20 @@ def calculate_sixyao_analysis(
 @calculation_guard("宿占分析")
 def calculate_suzhan_analysis(
     *,
-    date: str,
-    time: str | None = None,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int | None = None,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     szchart: int = 0,
     szshape: int = 0,
-    house_system: int | str = "D",
-    zodiac_type: str = "Tropic",
+    house_system: OfflineHouseSystem = "equal_mc",
+    zodiac_type: str = "tropical",
     house_start_mode: int = 1,
     doubing_su28: bool = True,
     leap_month_policy: str = "unresolved",
@@ -654,11 +684,16 @@ def calculate_suzhan_analysis(
 ) -> dict[str, Any]:
     """宿占 / 宿盘分析工具。"""
     return build_suzhan_result(
-        date=date,
-        time=time,
-        timezone=timezone,
-        latitude=latitude,
-        longitude=longitude,
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_latitude=analysis_latitude,
+        analysis_longitude=analysis_longitude,
         szchart=szchart,
         szshape=szshape,
         house_start_mode=house_start_mode,
@@ -685,13 +720,19 @@ def calculate_suzhan_analysis(
 def calculate_sukuyo_compatibility(
     *,
     person1_name: str | None = None,
-    person1_date: str,
-    person1_time: str | None = None,
-    person1_zone: str | None = None,
+    person1_birth_year: int,
+    person1_birth_month: int,
+    person1_birth_day: int,
+    person1_birth_hour: int | None = None,
+    person1_birth_minute: int = 0,
+    person1_birth_timezone: str | None = None,
     person2_name: str | None = None,
-    person2_date: str,
-    person2_time: str | None = None,
-    person2_zone: str | None = None,
+    person2_birth_year: int,
+    person2_birth_month: int,
+    person2_birth_day: int,
+    person2_birth_hour: int | None = None,
+    person2_birth_minute: int = 0,
+    person2_birth_timezone: str | None = None,
     leap_month_policy: str = "unresolved",
     calendar_profile: str = "t1299_fullmoon27",
     person1_calendar_day_part: str | None = None,
@@ -704,20 +745,36 @@ def calculate_sukuyo_compatibility(
     """按显式宿主历法月日定本命宿，依T1299三九法返回双向关系。"""
     p1_name = person1_name or "甲方"
     p2_name = person2_name or "乙方"
+    p1_date = (
+        f"{person1_birth_year:04d}-{person1_birth_month:02d}-{person1_birth_day:02d}"
+    )
+    p1_time = (
+        f"{person1_birth_hour:02d}:{person1_birth_minute:02d}:00"
+        if person1_birth_hour is not None
+        else None
+    )
+    p2_date = (
+        f"{person2_birth_year:04d}-{person2_birth_month:02d}-{person2_birth_day:02d}"
+    )
+    p2_time = (
+        f"{person2_birth_hour:02d}:{person2_birth_minute:02d}:00"
+        if person2_birth_hour is not None
+        else None
+    )
     contexts = [
         calendar_mansion(
-            person1_date,
-            person1_time,
-            person1_zone,
+            p1_date,
+            p1_time,
+            person1_birth_timezone,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=person1_calendar_day_part,
             calendar_basis=calendar_basis,
         ),
         calendar_mansion(
-            person2_date,
-            person2_time,
-            person2_zone,
+            p2_date,
+            p2_time,
+            person2_birth_timezone,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=person2_calendar_day_part,
@@ -788,28 +845,85 @@ def calculate_sukuyo_compatibility(
 @calculation_guard("占星骰子分析")
 def calculate_otherbu_analysis(
     *,
-    date: str | None = None,
-    time: str | None = None,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int | None = None,
+    analysis_month: int | None = None,
+    analysis_day: int | None = None,
+    analysis_hour: int | None = None,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     tradition: bool = False,
     sign: str | None = None,
     house: int | None = None,
     planet: str | None = None,
     question: str | None = None,
-    house_system: int | str = "D",
-    zodiac_type: str = "Tropic",
+    house_system: OfflineHouseSystem = "equal_mc",
+    zodiac_type: str = "tropical",
     fortune_method: str = "sect_reversing",
 ) -> dict[str, Any]:
     """西洋游戏 / 占星骰子分析工具。"""
+    has_full_date = (
+        analysis_year is not None
+        and analysis_month is not None
+        and analysis_day is not None
+    )
+    has_any_date = any(
+        v is not None for v in (analysis_year, analysis_month, analysis_day)
+    )
+    if has_any_date and not has_full_date:
+        raise ValueError(
+            "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度"
+        )
+    date_text = (
+        f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+        if (
+            analysis_year is not None
+            and analysis_month is not None
+            and analysis_day is not None
+        )
+        else None
+    )
+    time_text = (
+        f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
+        if analysis_hour is not None
+        else None
+    )
+    if analysis_utc_offset is not None:
+        if (
+            analysis_year is None
+            or analysis_month is None
+            or analysis_day is None
+            or analysis_hour is None
+            or not analysis_timezone
+        ):
+            raise ValueError(
+                "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度"
+            )
+        from fatebridge.utils.civil_clock import resolve_civil_clock
+
+        resolve_civil_clock(
+            datetime(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                analysis_second,
+            ),
+            analysis_timezone,
+            analysis_utc_offset,
+            offset_field="analysis_utc_offset",
+        )
     return _normalize_astrodice_result(
         build_otherbu_result(
-            date=date,
-            time=time,
-            timezone=timezone,
-            latitude=latitude,
-            longitude=longitude,
+            date=date_text,
+            time=time_text,
+            timezone=analysis_timezone,
+            latitude=analysis_latitude,
+            longitude=analysis_longitude,
             tradition=tradition,
             sign=sign,
             house=house,
@@ -819,39 +933,4 @@ def calculate_otherbu_analysis(
             zodiac_type=zodiac_type,
             fortune_method=fortune_method,
         )
-    )
-
-
-@calculation_guard("三式合一分析")
-def calculate_sanshiunited_analysis(
-    *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
-    qimen_options: dict[str, Any] | None = None,
-    taiyi_options: dict[str, Any] | None = None,
-    liuren_yue: str | None = None,
-    liuren_is_diurnal: bool | None = None,
-    liuren_guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
-    use_true_solar_time: bool = True,
-    corner_lodging: Literal[
-        "unassessed", "first_branch", "second_branch", "both"
-    ] = "both",
-) -> dict[str, Any]:
-    """三式合一本地聚合工具。"""
-    return build_sanshiunited_result(
-        date=date,
-        time=time,
-        timezone=timezone,
-        latitude=latitude,
-        longitude=longitude,
-        qimen_options=qimen_options,
-        taiyi_options=taiyi_options,
-        liuren_yue=liuren_yue,
-        liuren_is_diurnal=liuren_is_diurnal,
-        liuren_guiren_profile=liuren_guiren_profile,
-        use_true_solar_time=use_true_solar_time,
-        corner_lodging=corner_lodging,
     )

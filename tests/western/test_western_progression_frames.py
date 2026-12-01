@@ -74,7 +74,7 @@ def test_declinations_use_the_civil_instants_tt_instead_of_treating_utc_as_ut1(
     moment,
 ) -> None:
     actual = _body_declinations(moment)
-    for body, planet in (("Sun", swe.SUN), ("Moon", swe.MOON), ("Mars", swe.MARS)):
+    for body, planet in (("sun", swe.SUN), ("moon", swe.MOON), ("mars", swe.MARS)):
         expected = native_coordinates(planet, moment, equatorial=True)[1]
         assert actual[body] == pytest.approx(expected, abs=1e-10)
 
@@ -82,14 +82,8 @@ def test_declinations_use_the_civil_instants_tt_instead_of_treating_utc_as_ut1(
 def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() -> None:
     result = calculate_vedicprog(**BIRTH_INPUTS)
     assert "error" not in result, result
-    assert (
-        datetime.fromisoformat(result["sidereal_progressions"]["progressed_datetime"])
-        == PROGRESSED
-    )
-    assert (
-        result["sidereal_progressions"]["calculation_options"]["year_basis"]
-        == "fixed_365_24219_nominal_days"
-    )
+    assert datetime.fromisoformat(result["progressed_datetime"]) == PROGRESSED
+    assert result["calculation_options"]["year_basis"] == "fixed_365_24219_nominal_days"
     for body, planet in (
         ("sun", swe.SUN),
         ("moon", swe.MOON),
@@ -100,10 +94,10 @@ def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() ->
         assert result["natal_reference"][body]["longitude"] == pytest.approx(
             expected_natal, abs=1e-8
         )
-        assert result["sidereal_progressions"]["positions"][body][
-            "longitude"
-        ] == pytest.approx(expected_progressed, abs=1e-8)
-    assert result["analysis_context"]["zodiac_type"] == "Sidereal"
+        assert result["positions"][body]["longitude"] == pytest.approx(
+            expected_progressed, abs=1e-8
+        )
+    assert result["analysis_context"]["zodiac_type"] == "sidereal"
 
 
 @pytest.mark.parametrize(
@@ -114,17 +108,17 @@ def test_vedic_natal_reference_and_progressed_positions_share_native_lahiri() ->
             9,
             18,
             (1, 1, 1),
-            "1894-11-03T08:22:25.900465+09:00",
+            "1894-11-03T08:20:54.235260+09:00",
         ),
         (
             "Etc/GMT+5",
             19,
             0,
             (9999, 12, 31),
-            "1922-03-21T18:09:46.521190-05:00",
+            "1922-03-21T18:06:39.248192-05:00",
         ),
     ],
-    ids=["analysis-utc-year-zero", "analysis-utc-year-10000"],
+    ids=["analysis-utc-year-zero", "analysis-year-9999"],
 )
 def test_vedic_progression_from_extended_utc_analysis_clock(
     zone: str, hour: int, minute: int, target, expected: str
@@ -140,13 +134,13 @@ def test_vedic_progression_from_extended_utc_analysis_clock(
         birth_timezone=zone,
         birth_longitude=139.6917,
         birth_latitude=35.6895,
-        house_system="W",
+        house_system="whole_sign",
         analysis_year=year,
         analysis_month=month,
         analysis_day=day,
     )
     assert "error" not in result, result
-    assert result["sidereal_progressions"]["progressed_datetime"] == expected
+    assert result["progressed_datetime"] == expected
 
 
 @pytest.mark.parametrize(
@@ -171,36 +165,32 @@ def test_progressions_from_birth_at_utc_year_zero(
         birth_timezone="Etc/GMT-14",
         birth_longitude=139.6917,
         birth_latitude=35.6895,
-        house_system="W",
+        house_system="whole_sign",
         analysis_year=36,
         analysis_month=1,
         analysis_day=1,
     )
     # Fixed integer Gregorian clock, with coordinates verified per source.
-    progressed = datetime(1, 2, 4, 23, 57, 7, 245885, tzinfo=timezone.utc)
+    progressed = datetime(1, 2, 4, 23, 54, 49, 419529, tzinfo=timezone.utc)
     with nullcontext() if use_files else empty_ephemeris_path():
         vedic = calculate_vedicprog(**inputs)
         jayne = calculate_jaynesprog(**inputs)
         expected_moon = (
-            263.83427532265  # Frozen independent Swiss C reference.
+            263.81542724496  # Frozen independent Swiss C reference.
             if use_files
             else native_coordinates(swe.MOON, progressed, sidereal=True)[0]
         )
     assert "error" not in vedic, vedic
     assert "error" not in jayne, jayne
-    assert (
-        vedic["sidereal_progressions"]["progressed_datetime"]
-        == "0001-02-05T13:57:07.245885+14:00"
+    assert vedic["progressed_datetime"] == "0001-02-05T13:54:49.419529+14:00"
+    assert vedic["positions"]["moon"]["longitude"] == pytest.approx(
+        expected_moon, rel=0, abs=1e-9
     )
-    assert vedic["sidereal_progressions"]["positions"]["moon"][
-        "longitude"
-    ] == pytest.approx(expected_moon, rel=0, abs=1e-9)
-    declination = jayne["declination_progressions"]
-    assert declination["progressed_datetime"] == "0001-02-04T23:57:07.245885+00:00"
-    closest = declination["parallels"][0]
+    assert jayne["progressed_datetime"] == "0001-02-04T23:54:49.419529+00:00"
+    closest = jayne["parallels"][0]
     assert (closest["progressed"], closest["natal"], closest["kind"]) == (
-        "Mars",
-        "Venus",
+        "mars",
+        "venus",
         "contraparallel",
     )
     if use_files:
@@ -208,7 +198,7 @@ def test_progressions_from_birth_at_utc_year_zero(
             closest["progressed_declination"],
             closest["natal_declination"],
             closest["orb"],
-        ) == (13.0555, -13.0874, 0.0319)
+        ) == (13.0552, -13.0874, 0.0322)
     else:
         pass
 
@@ -233,7 +223,7 @@ def test_vedic_native_offset_failure_never_succeeds_with_linear_approximation(
     monkeypatch.setattr(geometry.runtime, "ephemeris_call", unavailable)
     result = calculate_vedicprog(**BIRTH_INPUTS)
     assert result.get("error"), result
-    assert "sidereal_progressions" not in result
+    assert "positions" not in result
 
 
 @pytest.mark.parametrize("tool", ["sidereal_progressions", "declination_progressions"])
@@ -241,8 +231,13 @@ def test_correct_progression_frames_reach_rest_mcp_cli(
     tool: str, surface_calls
 ) -> None:
     spec = SPECS[tool]
-    key = tool
-    fields = ["natal_reference", key, "analysis_context.zodiac_type"]
+    fields = [
+        "natal_reference",
+        "progressed_datetime",
+        "calculation_options",
+        "positions" if tool == "sidereal_progressions" else "parallels",
+        "analysis_context.zodiac_type",
+    ]
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
@@ -258,18 +253,18 @@ def test_correct_progression_frames_reach_rest_mcp_cli(
     outputs = [http.json(), cli, protocol.structured_content]
     assert business(outputs[0]) == business(outputs[1]) == business(outputs[2])
     for result in outputs:
-        assert datetime.fromisoformat(result[key]["progressed_datetime"]) == PROGRESSED
-        assert result[key]["calculation_options"]["year_key_numerator"] == 36524219
-        assert result[key]["calculation_options"]["year_key_denominator"] == 100000
-        if key == "sidereal_progressions":
+        assert datetime.fromisoformat(result["progressed_datetime"]) == PROGRESSED
+        assert result["calculation_options"]["year_key_numerator"] == 36524219
+        assert result["calculation_options"]["year_key_denominator"] == 100000
+        if tool == "sidereal_progressions":
             expected = native_coordinates(swe.MOON, BIRTH, sidereal=True)[0]
             assert result["natal_reference"]["moon"]["longitude"] == pytest.approx(
                 expected, abs=1e-8
             )
-            assert result["analysis_context"]["zodiac_type"] == "Sidereal"
+            assert result["analysis_context"]["zodiac_type"] == "sidereal"
         else:
-            assert result[key]["parallels"]
-            for row in result[key]["parallels"]:
+            assert result["parallels"]
+            for row in result["parallels"]:
                 natal_body = getattr(swe, row["natal"].upper())
                 progressed_body = getattr(swe, row["progressed"].upper())
                 natal_declination = native_coordinates(
@@ -282,7 +277,7 @@ def test_correct_progression_frames_reach_rest_mcp_cli(
                 assert row["progressed_declination"] == round(progressed_declination, 4)
 
 
-@pytest.mark.parametrize("arc_source,planet", [("Sun", 0), ("Moon", 1)])
+@pytest.mark.parametrize("arc_source,planet", [("sun", 0), ("moon", 1)])
 def test_planetary_arc_uses_independent_secondary_clock_on_all_surfaces(
     arc_source: str, planet: int, surface_calls
 ) -> None:
@@ -290,20 +285,24 @@ def test_planetary_arc_uses_independent_secondary_clock_on_all_surfaces(
         SPECS["planetary_arc_directions"],
         {**BIRTH_INPUTS, "arc_source": arc_source},
         projection={
-            "fields": ["natal_reference.sun", "planetary_arc"],
+            "fields": [
+                "natal_reference.sun",
+                "progressed_datetime",
+                "arc_degrees",
+                "positions",
+            ],
         },
     )
     assert response.status_code == 200, response.text
     assert not protocol.is_error and code == 0
     result = response.json()
     assert business(result) == business(protocol.structured_content) == business(cli)
-    progression = result["planetary_arc"]
-    assert datetime.fromisoformat(progression["progressed_datetime"]) == PROGRESSED
+    assert datetime.fromisoformat(result["progressed_datetime"]) == PROGRESSED
     arc = (
         native_coordinates(planet, PROGRESSED)[0] - native_coordinates(planet, BIRTH)[0]
     ) % 360
-    assert progression["arc_degrees"] == pytest.approx(arc, abs=0.00005)
+    assert result["arc_degrees"] == pytest.approx(arc, abs=0.00005)
     natal_sun = result["natal_reference"]["sun"]["longitude"]
-    assert progression["positions"]["sun"]["longitude"] == pytest.approx(
+    assert result["positions"]["sun"]["longitude"] == pytest.approx(
         (natal_sun + arc) % 360, abs=1e-8
     )

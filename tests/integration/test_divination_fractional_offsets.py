@@ -146,9 +146,13 @@ def test_explicit_instant_requires_defined_target_local_time(
     tool: str, extra, surface_calls
 ) -> None:
     payload = {
-        "date": "1994-06-01",
-        "time": "12:34:56.123456+00:00",
-        "timezone": "Antarctica/Vostok",
+        "analysis_year": 1994,
+        "analysis_month": 6,
+        "analysis_day": 1,
+        "analysis_hour": 12,
+        "analysis_minute": 34,
+        "analysis_second": 56,
+        "analysis_timezone": "Antarctica/Vostok",
         **extra,
     }
     response, protocol, code, local = surface_calls(SPECS[tool], payload)
@@ -162,12 +166,26 @@ def test_explicit_instant_requires_defined_target_local_time(
 
 
 @pytest.mark.parametrize("key", ["liuyao", "sanshi_combined_chart"])
-@pytest.mark.parametrize("clock,expected_clock,day,hour", CASES)
+@pytest.mark.parametrize(
+    "hour,minute,second,expected_clock,day,hour_gz",
+    [
+        (22, 59, 59, "2026-11-03T22:59:59+00:00", "辛巳", "己亥"),
+        (23, 0, 0, "2026-11-03T23:00:00+00:00", "壬午", "庚子"),
+    ],
+)
 def test_fractional_offset_and_day_pillars_agree_across_transports(
-    key: str, clock, expected_clock, day, hour, surface_calls
+    key: str, hour, minute, second, expected_clock, day, hour_gz, surface_calls
 ) -> None:
     spec = SPECS[key]
-    payload = {"date": "2026-11-03", "time": clock, "timezone": "UTC"}
+    payload: dict[str, object] = {
+        "analysis_year": 2026,
+        "analysis_month": 11,
+        "analysis_day": 3,
+        "analysis_hour": hour,
+        "analysis_minute": minute,
+        "analysis_second": second,
+        "analysis_timezone": "UTC",
+    }
     if key == "liuyao":
         payload["gua_code"] = "111111"
         fields = ["nongli.solar_datetime", "nongli.day_ganzhi", "nongli.time"]
@@ -175,11 +193,8 @@ def test_fractional_offset_and_day_pillars_agree_across_transports(
         payload["use_true_solar_time"] = False
         fields = [
             "liuren.calendar_policy.corrected_clock",
-            *[
-                f"subresults.{tool}.four_pillars.{pillar}"
-                for tool in ("qimen", "taiyi", "liuren")
-                for pillar in ("day", "hour")
-            ],
+            "four_pillars.day",
+            "four_pillars.hour",
         ]
     response, protocol, code, cli = surface_calls(
         spec,
@@ -200,13 +215,12 @@ def test_fractional_offset_and_day_pillars_agree_across_transports(
         assert expected["nongli"] == {
             "solar_datetime": wall,
             "day_ganzhi": day,
-            "time": hour,
+            "time": hour_gz,
         }
     else:
-        assert (
-            expected["liuren"]["calendar_policy"]["corrected_clock"] == expected_clock
+        assert expected["liuren"]["calendar_policy"]["corrected_clock"] == (
+            datetime.fromisoformat(expected_clock).replace(tzinfo=None).isoformat()
         )
-        for tool in ("qimen", "taiyi", "liuren"):
-            pillars = expected["subresults"][tool]["four_pillars"]
-            assert pillars["day"] == {"stem": day[0], "branch": day[1]}
-            assert pillars["hour"] == {"stem": hour[0], "branch": hour[1]}
+        pillars = expected["four_pillars"]
+        assert pillars["day"] == {"stem": day[0], "branch": day[1]}
+        assert pillars["hour"] == {"stem": hour_gz[0], "branch": hour_gz[1]}

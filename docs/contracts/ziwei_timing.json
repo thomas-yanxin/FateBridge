@@ -1,106 +1,106 @@
 {
   "call_guidance": {
-    "calendar_sources": "calendar_basis 视图读取 ziwei_horoscope.calendar_basis（含method_id、placement_lunar_date、civil_date_lunar_date、reference_lunar_date、day_boundary、time_input与civil_clock）及calendar_rules；实施数据不是独立验证，不改写既有历法数值或岁序。",
-    "childhood": "ziwei_horoscope.childhood_limit 单列明文一至六岁童限及实际本命星曜（童限宫位映射见 palace_map 视图）。岁序仍按已披露软件规则；后续岁序未唯一解释时留空，不把本命mutagen当童限四化，也不拿童限证明起大限前替代关系。",
+    "calendar_sources": "calendar_basis 视图读取 calendar_basis（含method_id、placement_lunar_date、civil_date_lunar_date、reference_lunar_date、day_boundary、time_input与civil_clock），历法规则 calendar_rules 见 audit 视图；实施数据不是独立验证，不改写既有历法数值或岁序。",
+    "childhood": "childhood_limit 单列明文一至六岁童限及实际本命星曜（童限宫位映射见 palace_map 视图）。岁序仍按已披露软件规则；后续岁序未唯一解释时留空，不把本命mutagen当童限四化，也不拿童限证明起大限前替代关系。",
     "civil_offset": "birth_utc_offset与analysis_utc_offset分别核对出生和目标命名时区，并选择重复钟时；先后按UTC瞬间比较。偏移选择与nominal_age_calendar分别记录，不能把太阳标签当成另一实际瞬间。",
     "flowing_stars": "用 flowing_stars 视图读取已起大限、流年、流月、流日、流时的魁钺昌曲禄羊陀马鸾喜；流年另有年解，摘录配置另列天德、月德、丧门、吊客、白虎、官府。小限和未起或不可定大限省略流曜字段。flowing_star_basis给本层定位所用干支，流月用有效农历月柱，斗君落宫另见doujun_branch。位置公式按iztro 2.5.8同干支核对，历法或起限口径不同时需分别比较。用scope、system_id、rule_id和两种宫名区分同名星。",
     "identity": "analysis_context是目标时刻，birth_context是出生回执；scopes.<scope>.natal_palace_name表示运限命宫所临本命宫。其他本层功能宫读取scopes.<scope>.palace_map（dict[str, str]，键为英文宫位名如 life/career/wealth，映射为 \"<branch>:<natal_palace_name>\"）；mutagen_natal_links分别标记natal_palace_name与scope_palace_name，不混淆为同一功能宫。仅功能名旋宫，未包含全部流曜、飞宫体系或事件结论。",
-    "limit_subperiods": "按需通过 scope_details 与 calendar_basis 视图展开 ziwei_horoscope.scopes 细节、childhood_limit 与 nominal_age_calendar；视图名可传入 include（不是工具业务参数）。大限区间与起岁依既有虚岁与实际所临十岁区间，未到起岁保持status=not_started，不变更四化、星位或给出事件断言。",
-    "natal_prerequisites": "问起岁、五行局或本命前置推导时，通过 include=[\"calendar_basis\"] 或 fields=[\"ziwei_horoscope.natal_prerequisites\"] 读取；完整JSON使用 include=[\"*\"]。ziwei_horoscope.natal_prerequisites直接携带本次运限内部已算本命的origin=same_calculation_internal_natal_chart、lunar_date/year_stem/hour_branch/ming_gong/shen_gong/wuxing_ju，不是另一次本命回执。",
+    "limit_subperiods": "按需通过 scope_details 与 calendar_basis 视图展开 scopes 细节、childhood_limit 与 nominal_age_calendar；视图名可传入 include（不是工具业务参数）。大限区间与起岁依既有虚岁与实际所临十岁区间，未到起岁保持status=not_started，不计算该层四化与星位。",
+    "natal_prerequisites": "问起岁、五行局或本命前置推导时，通过 include=[\"calendar_basis\"] 或 fields=[\"natal_prerequisites\"] 读取；完整JSON使用 include=[\"*\"]。natal_prerequisites直接携带本次运限内部已算本命的origin=same_calculation_internal_natal_chart、lunar_date/year_stem/hour_branch/ming_gong/shen_gong/wuxing_ju，不是另一次本命回执。",
     "nominal_age_basis": "岁序采用birth_civil_timezone：两端实际瞬间均换算到出生民用时区，再以该区民用日期查农历年，正月初一00:00换岁。nominal_age_calendar给出两端计岁钟。target_civil_lunar_year另指目标原民用时区日期的农历年。day_divide统一作用于出生安星和目标流年/月/日/时：current晚子留当日，forward晚子算次日早子。两种分日均沿出生民用时区计岁。原典岁首未认证。",
     "pre_decade": "大限status=not_started表示按所选五行局起岁尚未开始；宫位、宫干为null，四化（mutagen）与palace_map为空字典{}，mutagen_natal_links为空列表[]。六层索引保留但该层未计算，不把童限或其本命星曜当大限／童限四化。其他五层照实际结果解释；岁首仍未获原典认证。",
     "projection": "默认不传 include/fields 即返回六层摘要，省略各层 palace_map、flowing_stars、mutagen_natal_links 等次级块（见 run_metadata.omitted_views，局部省略路径另见 omitted_fields）；需要完整输出时传入 include=[\"*\"]，或通过 include 传入视图名（palace_map、flowing_stars、mutagen_links、scope_details、calendar_basis、yearly_list、monthly_list、decadal_list）或路径按需展开。",
-    "rules": "本命和运限使用同一rule_profile；iztro_2_5_8保留命宫起限软件规则，quanshu_v2_excerpt选择闰月、四化、亮度、长生、旬空双支、部分流年星，并采用邻宫起大限和火铃年支定点读法。通过 scope_details / calendar_basis 视图读取 ziwei_horoscope.ruleset 与 calendar_rules；动态四化复用选表仍是软件约定。",
-    "scopes": "专题需要完整宫位映射和四化连接时，ziwei_horoscope.scopes 为按英文层名（decadal/minor_limit/yearly/monthly/daily/hourly）组织的字典，可用 fields=[\"ziwei_horoscope.scopes\"] 整体投影，或直接按层名投影如 fields=[\"ziwei_horoscope.scopes.yearly\"]。摘要调用省略每层 palace_map 及 mutagen_natal_links；同次分页仅能补读已选结果，投影路径不使用中文层名或数字索引。",
+    "rules": "本命和运限使用同一rule_profile；iztro_2_5_8保留命宫起限软件规则，quanshu_v2_excerpt选择闰月、四化、亮度、长生、旬空双支、部分流年星，并采用邻宫起大限和火铃年支定点读法。通过 audit 视图读取 ruleset 与 calendar_rules；动态四化复用选表仍是软件约定。",
+    "scopes": "专题需要完整宫位映射和四化连接时，scopes 为按英文层名（decadal/minor_limit/yearly/monthly/daily/hourly）组织的字典，可用 fields=[\"scopes\"] 整体投影，或直接按层名投影如 fields=[\"scopes.yearly\"]。摘要调用省略每层 palace_map 及 mutagen_natal_links；同次分页仅能补读已选结果，投影路径不使用中文层名或数字索引。",
     "sihua_source": "sihua_source=rule_profile沿用基础配置；仅在明确指定明刊四化时选naj_ming_v1。三工具同选项，ruleset.sihua_source与ruleset.sihua_rule标记实际选用口径。庚日武同相会实际改本命标记及各层按干查表；不因此更改安星、亮度、岁序，也不认证古典运限复用或整书。",
-    "target_clock": "analysis_minute默认0，analysis_timezone默认Asia/Shanghai，与出生时区独立；目标时刻采用钟表时间。分钟输入不证明分钟级预测。",
-    "time_input": "calendar_basis 视图读取 ziwei_horoscope.calendar_basis.{birth,target}.time_input、civil_datetime与civil_clock，给出原校时过程、时区来源和地点精度。默认缺经度降级、省级代表点或仅按经度假设时区均按实际条件说明；不能把没有计算的均时差当0，也不把派生秒数当出生资料秒精度。"
+    "target_clock": "analysis_minute默认0，analysis_timezone默认Asia/Shanghai，与出生时区独立；目标时刻采用钟表时间。",
+    "time_input": "calendar_basis 视图读取 calendar_basis.{birth,target}.time_input、civil_datetime与civil_clock，给出原校时过程、时区来源和地点精度。默认缺经度降级、省级代表点或仅按经度假设时区均按实际条件说明；不能把没有计算的均时差当0，也不把派生秒数当出生资料秒精度。"
   },
   "default_omit": [
-    "ziwei_horoscope.scopes.*.palace_map",
-    "ziwei_horoscope.childhood_limit.palace_map",
-    "ziwei_horoscope.scopes.*.flowing_stars",
-    "ziwei_horoscope.scopes.*.flowing_star_basis",
-    "ziwei_horoscope.scopes.*.mutagen_natal_links",
+    "scopes.*.palace_map",
+    "childhood_limit.palace_map",
+    "scopes.*.flowing_stars",
+    "scopes.*.flowing_star_basis",
+    "scopes.*.mutagen_natal_links",
     "birth_context",
-    "ziwei_horoscope.ruleset",
-    "ziwei_horoscope.interpretation_scope",
-    "ziwei_horoscope.scopes.*.scope_palace_role",
-    "ziwei_horoscope.scopes.*.branch_index",
-    "ziwei_horoscope.scopes.*.stem_origin",
+    "interpretation_scope",
+    "scopes.*.scope_palace_role",
+    "scopes.*.branch_index",
+    "scopes.*.stem_origin",
     "person_info",
-    "ziwei_horoscope.annual_cycles",
-    "ziwei_horoscope.natal_prerequisites",
-    "ziwei_horoscope.nominal_age_calendar",
-    "ziwei_horoscope.calendar_basis",
-    "ziwei_horoscope.calendar_rules",
-    "ziwei_horoscope.yearly_list",
-    "ziwei_horoscope.monthly_list",
-    "ziwei_horoscope.decadal_list"
+    "annual_cycles",
+    "natal_prerequisites",
+    "nominal_age_calendar",
+    "calendar_basis",
+    "yearly_list",
+    "monthly_list",
+    "decadal_list"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "calendar_basis": {
       "fields": [
         "person_info",
-        "ziwei_horoscope.annual_cycles",
-        "ziwei_horoscope.natal_prerequisites",
-        "ziwei_horoscope.nominal_age_calendar",
-        "ziwei_horoscope.calendar_basis",
-        "ziwei_horoscope.calendar_rules"
+        "annual_cycles",
+        "natal_prerequisites",
+        "nominal_age_calendar",
+        "calendar_basis"
       ],
-      "purpose": "展开运限虚岁历法、闰月规则与本命前置依据。"
+      "purpose": "展开运限虚岁历法与本命前置依据。"
     },
     "decadal_list": {
       "fields": [
-        "ziwei_horoscope.decadal_list"
+        "decadal_list"
       ],
       "purpose": "展开窗口或批量大限列表。"
     },
     "flowing_stars": {
       "fields": [
-        "ziwei_horoscope.scopes.*.flowing_stars",
-        "ziwei_horoscope.scopes.*.flowing_star_basis"
+        "scopes.*.flowing_stars",
+        "scopes.*.flowing_star_basis"
       ],
       "purpose": "展开各层流禄、流羊、流陀、流魁、流钺、流昌、流曲、流马等流曜详情。"
     },
     "monthly_list": {
       "fields": [
-        "ziwei_horoscope.monthly_list"
+        "monthly_list"
       ],
       "purpose": "展开窗口或批量流月运限列表。"
     },
     "mutagen_links": {
       "fields": [
-        "ziwei_horoscope.scopes.*.mutagen_natal_links"
+        "scopes.*.mutagen_natal_links"
       ],
       "purpose": "展开各层四化落回本命盘的宫位与星曜连线。"
     },
     "palace_map": {
       "fields": [
-        "ziwei_horoscope.scopes.*.palace_map",
-        "ziwei_horoscope.childhood_limit.palace_map"
+        "scopes.*.palace_map",
+        "childhood_limit.palace_map"
       ],
       "purpose": "展开各层运限（大限/小限/流年/流月/流日/流时）与童限的十二宫飞星宫位映射。"
     },
     "scope_details": {
       "fields": [
         "birth_context",
-        "ziwei_horoscope.ruleset",
-        "ziwei_horoscope.interpretation_scope",
-        "ziwei_horoscope.scopes.*.scope_palace_role",
-        "ziwei_horoscope.scopes.*.branch_index",
-        "ziwei_horoscope.scopes.*.stem_origin",
-        "ziwei_horoscope.scopes.*.palace_map",
-        "ziwei_horoscope.scopes.*.flowing_stars",
-        "ziwei_horoscope.scopes.*.flowing_star_basis",
-        "ziwei_horoscope.scopes.*.mutagen_natal_links",
-        "ziwei_horoscope.childhood_limit.palace_map"
+        "interpretation_scope",
+        "scopes.*.scope_palace_role",
+        "scopes.*.branch_index",
+        "scopes.*.stem_origin",
+        "scopes.*.palace_map",
+        "scopes.*.flowing_stars",
+        "scopes.*.flowing_star_basis",
+        "scopes.*.mutagen_natal_links",
+        "childhood_limit.palace_map"
       ],
-      "purpose": "展开出生上下文、规则配置、作用域说明及六层完整四化连线、流曜与宫位映射。"
+      "purpose": "展开出生上下文、作用域说明及六层完整四化连线、流曜与宫位映射。"
     },
     "yearly_list": {
       "fields": [
-        "ziwei_horoscope.yearly_list"
+        "yearly_list"
       ],
       "purpose": "展开窗口或批量流年运限列表。"
     }
@@ -109,16 +109,16 @@
     "fields": [
       "analysis_context",
       "birth_context",
-      "ziwei_horoscope.ruleset",
-      "ziwei_horoscope.interpretation_scope",
-      "ziwei_horoscope.nominal_age",
-      "ziwei_horoscope.calendar_rules",
-      "ziwei_horoscope.scopes",
-      "ziwei_horoscope.nominal_age_calendar.method_id",
-      "ziwei_horoscope.nominal_age_calendar.basis",
-      "ziwei_horoscope.nominal_age_calendar.timezone",
-      "ziwei_horoscope.nominal_age_calendar.birth_lunar_year",
-      "ziwei_horoscope.nominal_age_calendar.target_lunar_year"
+      "ruleset",
+      "interpretation_scope",
+      "nominal_age",
+      "calendar_rules",
+      "scopes",
+      "nominal_age_calendar.method_id",
+      "nominal_age_calendar.basis",
+      "nominal_age_calendar.timezone",
+      "nominal_age_calendar.birth_lunar_year",
+      "nominal_age_calendar.target_lunar_year"
     ]
   },
   "input": {
@@ -285,7 +285,13 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
+        "description": "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。规范值：male / female / unknown；省略默认 unknown。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"
@@ -321,14 +327,7 @@
           "null"
         ]
       },
-      "name": {
-        "description": "姓名（可选，仅用于结果标识，不参与计算）",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "natal_leap_month_policy": {
+      "leap_month_policy": {
         "description": "闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
         "enum": [
           "split_at_day_15",
@@ -336,6 +335,13 @@
           "all_next_month",
           null
         ],
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "name": {
+        "description": "姓名（可选，仅用于结果标识，不参与计算）",
         "type": [
           "string",
           "null"

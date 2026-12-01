@@ -1,6 +1,6 @@
 # 测试目录
 
-测试按计算领域与公共接口边界组织，通用辅助夹具位于 [support/](support/) 与 [fixtures/](fixtures/)。[conftest.py](conftest.py) 配置 `importlib` 模式并排除原始资料目录，[native_engine_test_worker.py](native_engine_test_worker.py) 为原生故障注入提供隔离进程入口。测试直接从已安装的 `src/fatebridge` 包导入。
+测试按计算领域与公共接口边界组织，通用辅助夹具位于 [support/](support/) 与 [fixtures/](fixtures/)。[pyproject.toml](../pyproject.toml) 配置 `--import-mode=importlib`，仓库根 [conftest.py](../conftest.py) 排除原始资料目录，[conftest.py](conftest.py) 注册共享夹具插件并配合 [native_engine_test_worker.py](native_engine_test_worker.py) 为原生故障注入提供隔离进程入口。测试直接从已安装的 `src/fatebridge` 包导入。
 
 ## 运行测试
 

@@ -172,7 +172,7 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="pair",
             pair_prefixes=("person1_", "person2_"),
-            pair_style="date_zone",
+            pair_style="birth_fields",
         ),
     ),
 ]

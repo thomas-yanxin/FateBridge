@@ -151,7 +151,7 @@ def test_actual_provider_lidong_replays_new_month_on_rest_native_mcp_and_cli(
         "birth_day": 15,
         "birth_hour": 10,
         "birth_minute": 30,
-        "gender": "男",
+        "gender": "male",
         "birth_timezone": "America/Halifax",
         "use_true_solar_time": False,
         "analysis_year": 2083,

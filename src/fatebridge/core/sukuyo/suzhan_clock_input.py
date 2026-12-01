@@ -5,9 +5,9 @@ from typing import Any, Protocol, runtime_checkable
 
 @runtime_checkable
 class SuZhanClockExpectation(Protocol):
-    time: str | None
-    latitude: float | str | None
-    longitude: float | str | None
+    analysis_hour: int | None
+    analysis_latitude: float | str | None
+    analysis_longitude: float | str | None
 
 
 def require_clock_input_binding(
@@ -21,9 +21,12 @@ def require_clock_input_binding(
         inputs.get(key) is not None for key in ("latitude", "longitude")
     )
     if isinstance(request, SuZhanClockExpectation) and (
-        clock_known != (request.time is not None)
+        clock_known != (request.analysis_hour is not None)
         or has_coordinates
-        != any(value is not None for value in (request.latitude, request.longitude))
+        != any(
+            value is not None
+            for value in (request.analysis_latitude, request.analysis_longitude)
+        )
     ):
         raise ValueError("钟时或坐标状态与请求不符")
     if "chart" not in result or "astronomy" not in result:

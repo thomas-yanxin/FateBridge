@@ -109,5 +109,6 @@ def test_bazi_compatibility_dense_cross_chart_adversarial_budget_and_isomorphism
         "natal_details",
         "directional_punishments",
         "directional_ten_gods",
+        "audit",
     ]
     assert "omitted_fields" not in default_payload["run_metadata"]

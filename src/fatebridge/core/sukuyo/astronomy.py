@@ -13,6 +13,7 @@ from fatebridge.core.astro.lunar_mansions import (
     seven_luminary_mansion_positions,
 )
 from fatebridge.core.astro.native_coordinates import COORDINATE_FLAGS
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.errors import EphemerisSourceError
 
 METHOD = "modern_equatorial_research_anchors_v1"
@@ -46,10 +47,12 @@ def lunar_phase_reference(raw: dict[str, Any]) -> dict[str, Any]:
         tt = _finite(raw["julian_day_tt"])
         ut1 = _finite(raw["julian_day_ut1"])
         for body in ("Sun", "Moon"):
-            value = _finite(raw["states"][body]["longitude"])
+            state_key = body.lower() if body.lower() in raw["states"] else body
+            value = _finite(raw["states"][state_key]["longitude"])
             if not 0 <= value < 360:
                 raise EphemerisSourceError("coordinate_values_unavailable")
-            receipt = raw["ephemeris_provenance"]["by_body"][body]
+            by_body = raw["ephemeris_provenance"]["by_body"]
+            receipt = by_body[body.lower() if body.lower() in by_body else body]
             flags = receipt["ecliptic_return_flags"]
             if (
                 isinstance(flags, bool)
@@ -107,13 +110,13 @@ def build_equatorial_mansions(birth: AstroBirthInfo) -> dict[str, Any]:
         )
     raw = seven_luminary_mansion_positions(
         birth,
-        hsys=0,
+        hsys="whole_sign",
         zodiacal=0,
         observer_geometry=False,
     )
     bodies = [
         {
-            "id": name,
+            "id": canonical_body_id(name),
             "longitude": state["longitude"],
             "latitude": state["latitude"],
             "right_ascension": state["right_ascension"],
@@ -138,14 +141,15 @@ def build_equatorial_mansions(birth: AstroBirthInfo) -> dict[str, Any]:
 
 
 def apply_equatorial_mansions(chart: dict[str, Any], astronomy: dict[str, Any]) -> None:
-    by_name = {body["id"]: body for body in astronomy["bodies"]}
+    by_name = {canonical_body_id(body["id"]): body for body in astronomy["bodies"]}
     for point in chart["objects"]:
         point.pop("su28", None)
         point.pop("su28_degree", None)
-        if point["id"] not in by_name:
+        point_id = canonical_body_id(point["id"])
+        if point_id not in by_name:
             point["su28_unavailable_reason"] = "outside_seven_physical_luminaries_scope"
             continue
-        body = by_name[point["id"]]
+        body = by_name[point_id]
         mansion = body["mansion"]
         point.update(
             su28=mansion["su28"].removesuffix("宿"),

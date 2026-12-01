@@ -22,11 +22,11 @@ from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.divination import (
     CanpingRequest,
     HeluoRequest,
-    SanShiUnitedRequest,
 )
 from fatebridge.core.requests.sanshi import (
     LiuRengGodsRequest,
     QimenAnalysisRequest,
+    SanShiUnitedRequest,
 )
 from fatebridge.core.requests.ziwei import ZiweiBirthRequest
 
@@ -66,13 +66,13 @@ def test_compatibility_both_persons_default_true_solar_on() -> None:
         person1_birth_month=5,
         person1_birth_day=15,
         person1_birth_hour=10,
-        person1_gender="男",
+        person1_gender="male",
         person2_name="乙",
         person2_birth_year=1992,
         person2_birth_month=8,
         person2_birth_day=3,
         person2_birth_hour=14,
-        person2_gender="女",
+        person2_gender="female",
         relationship_type="marriage",
     )
     assert req.person1_use_true_solar_time is True

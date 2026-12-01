@@ -135,10 +135,10 @@ def _composite_chart(
         )
     planet_asc_anchor = ascendant if ascendant is not None else 0.0
     sun_comp_lon: float | None = None
-    if "Sun" in inner_planets and "Sun" in outer_planets:
+    if "sun" in inner_planets and "sun" in outer_planets:
         sun_comp_lon = unique_midpoint(
-            inner_planets["Sun"]["longitude"],
-            outer_planets["Sun"]["longitude"],
+            inner_planets["sun"]["longitude"],
+            outer_planets["sun"]["longitude"],
         )
     composite_planets: list[dict[str, Any]] = []
     for planet in PLANET_SEQUENCE:
@@ -149,7 +149,7 @@ def _composite_chart(
         antipodal = abs((lon_b - lon_a) % 360.0 - 180.0) < 1e-9
         longitude = unique_midpoint(lon_a, lon_b)
         flipped_elongation = False
-        if planet in ("Mercury", "Venus") and sun_comp_lon is not None:
+        if planet in ("mercury", "venus") and sun_comp_lon is not None:
             sep = abs(math.remainder(longitude - sun_comp_lon, 360.0))
             if sep > 90.0:
                 longitude = normalize_angle(longitude + 180.0)
@@ -283,7 +283,7 @@ def _build_relative_base_chart(
     base_chart = build_core_chart_payload(
         birth_info,
         "chart",
-        hsys=house_system_info["value"],
+        hsys=house_system_info["key"],
         zodiacal=zodiacal_info["value"],
         include_planetary_hours=False,
         high_latitude_fallback=high_latitude_fallback,

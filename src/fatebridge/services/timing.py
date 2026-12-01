@@ -10,8 +10,12 @@ from fatebridge.core.almanac import (
     build_calendar_context,
     get_jieqi_year_grid,
 )
-from fatebridge.core.bazi.calendar import ChangshengSchool, DutyProfile, ZiHourPolicy
-from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.policies import (
+    ChangshengSchool,
+    DutyProfile,
+    YearBoundaryPolicy,
+    ZiHourPolicy,
+)
 from fatebridge.core.requests.timing import DayunAnalysisRequest
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services.birth_context import (
@@ -306,8 +310,8 @@ def calculate_dayun_analysis(
                 "stem_ten_god": get_shishen(day_stem, period["stem"]),
                 "nayin": period["nayin"],
                 "age_range": period["age_range"],
-                "start_at": period.get("start_at"),
-                "end_at": period.get("end_at"),
+                "start": period.get("start_at"),
+                "end": period.get("end_at"),
             }
             for period in timeline["periods"]
         ]
@@ -318,9 +322,7 @@ def calculate_dayun_analysis(
                 policy=DayunAnalysisRequest.window_policy,
                 tz_name=normalized_birth_time.timezone,
             )
-            periods = filter_intervals(
-                periods, win, start_key="start_at", end_key="end_at"
-            )
+            periods = filter_intervals(periods, win, start_key="start", end_key="end")
         result["dayun_timeline"] = periods
     if birth_time_uncertainty_minutes is not None:
         result["birth_time_sensitivity"] = analyze_birth_time_range(

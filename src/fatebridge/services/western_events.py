@@ -23,51 +23,58 @@ from fatebridge.core.astro.physical_epoch import (
     local_leap_second_label,
     utc_representation,
 )
+from fatebridge.core.astro.western_points import (
+    longitude_to_point_dict,
+    planet_label,
+)
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_predictive_birth_info,
     build_subject,
     extract_reference_points,
-    longitude_to_point_dict,
-    planet_label,
 )
 from fatebridge.core.requests.base import CARDINAL_INGRESS_TO_ZH, CardinalIngress
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError, calculation_guard
-from fatebridge.utils.house_systems import house_system_fields, normalize_house_system
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    house_system_fields,
+    normalize_zodiac_type,
+)
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 
 
 @calculation_guard("世俗入宫盘")
 def calculate_mundane(
     *,
-    year: int,
+    analysis_year: int,
     ingress_term: CardinalIngress = "vernal_equinox",
-    longitude: float,
-    latitude: float,
-    timezone_name: str = "+08:00",
+    analysis_longitude: float,
+    analysis_latitude: float,
+    analysis_timezone: str = "+08:00",
     name: str | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
 ) -> dict[str, Any]:
     """在某年某节气（vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice）的精确入宫时刻排世俗盘。"""
     label = "世俗入宫盘"
-    house_system = normalize_house_system(house_system)
+    house_system = canonical_house_system_name(house_system)
+    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
     ingress_term_zh = CARDINAL_INGRESS_TO_ZH[ingress_term]
-    ingress = resolve_cardinal_ingress(year, ingress_term_zh)
+    ingress = resolve_cardinal_ingress(analysis_year, ingress_term_zh)
     epoch = PhysicalEpoch.from_tt(ingress.tt)
     ingress_utc = epoch.require_datetime()
     utc_label = ingress_utc.isoformat()
 
     subject = build_subject(
-        name=name or f"{year}{ingress_term_zh}世俗盘",
+        name=name or f"{analysis_year}{ingress_term_zh}世俗盘",
         physical_epoch=epoch,
-        longitude=longitude,
-        latitude=latitude,
-        timezone_name=timezone_name,
+        longitude=analysis_longitude,
+        latitude=analysis_latitude,
+        timezone_name=analysis_timezone,
         house_system=house_system,
-        zodiac_type=zodiac_type,
+        zodiac_type=normalized_zodiac,
     )
     local_label = subject.iso_formatted_local_datetime
     points = extract_reference_points(subject)
@@ -76,21 +83,21 @@ def calculate_mundane(
 
     context: dict[str, JsonValue] = {
         "tool": label,
-        "year": year,
+        "analysis_year": analysis_year,
         "ingress_term": ingress_term,
         "ingress_term_label": CARDINAL_INGRESS_LABELS[ingress_term_zh],
         "ingress_longitude": CARDINAL_INGRESSES[ingress_term_zh]["longitude"],
         "ingress_datetime_utc": utc_label,
         "ingress_datetime_local": local_label,
         "location": {
-            "longitude": longitude,
-            "latitude": latitude,
-            "timezone": timezone_name,
+            "longitude": analysis_longitude,
+            "latitude": analysis_latitude,
+            "timezone": analysis_timezone,
         },
         "house_system": house_fields["house_system"],
         "house_system_code": house_fields["house_system_code"],
         "house_system_label_zh": house_fields["house_system_label_zh"],
-        "zodiac_type": zodiac_type,
+        "zodiac_type": normalized_zodiac,
         "engine": calculation_basis["engine_backend"],
     }
     payload: dict[str, JsonValue] = {
@@ -101,7 +108,7 @@ def calculate_mundane(
         "ingress_datetime_utc": utc_label,
         "ingress_datetime_local": local_label,
         "ascendant": points["ascendant"],
-        "medium_coeli": points["medium_coeli"],
+        "midheaven": points["midheaven"],
         "points": {**points},
     }
     if local_label is None:
@@ -109,14 +116,14 @@ def calculate_mundane(
     else:
         clock_summary = f"{local_label[:16].replace('T', ' ')}（当地）"
     summary = (
-        f"{year} 年{ingress_term_zh}入宫盘：入宫时刻 {clock_summary}，"
-        f"上升 {points['ascendant']['sign_label']}。"
+        f"{analysis_year} 年{ingress_term_zh}入宫盘：入宫时刻 {clock_summary}，"
+        f"上升 {points['ascendant']['sign_zh']}。"
     )
     return {
         "analysis_type": "西占世俗入宫盘",
         "engine": calculation_basis["engine_backend"],
         "analysis_context": context,
-        "mundane_ingress_chart": payload,
+        **payload,
         "summary": summary,
     }
 
@@ -165,19 +172,19 @@ def calculate_extrareturns(
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """求土星 / 木星 / 月交点回到本命黄经的最近一次与下一次返照时刻。"""
     label = "多重回归"
-    zodiac = zodiac_type.strip().casefold()
-    if zodiac not in {"tropic", "tropical", "sidereal"}:
-        raise ValueError("Unsupported zodiac_type; use Tropic, Tropical or Sidereal")
-    sidereal = zodiac == "sidereal"
-    house_system = normalize_house_system(house_system)
+    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+    if normalized_zodiac not in {"tropical", "sidereal"}:
+        raise ValueError("Unsupported zodiac_type; use tropical or sidereal")
+    sidereal = normalized_zodiac == "sidereal"
+    house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
         birth_year=birth_kwargs["birth_year"],
         birth_month=birth_kwargs["birth_month"],
@@ -301,13 +308,13 @@ def calculate_extrareturns(
                         max_returns=10,
                     )
             except chiron_errors as body_err:
-                if body_name == "Chiron":
+                if body_name == "chiron":
                     chiron_entry: dict[str, JsonValue] = {
-                        "body": body_name,
-                        "body_label": "凯龙星",
+                        "id": body_name,
+                        "label_zh": "凯龙星",
                         "status": "unavailable",
                         "unavailable_reason": str(body_err),
-                        "natal_longitude": None,
+                        "natal_position": None,
                         "most_recent_return": None,
                         "next_return": None,
                     }
@@ -341,12 +348,12 @@ def calculate_extrareturns(
                             continue
                     window_records.append(w_record)
                 return_moments["returns_in_window"] = window_records
-            body_label = "凯龙星" if body_name == "Chiron" else planet_label(body_name)
+            body_label = "凯龙星" if body_name == "chiron" else planet_label(body_name)
             returns.append(
                 {
-                    "body": body_name,
-                    "body_label": body_label,
-                    "natal_longitude": longitude_to_point_dict(
+                    "id": body_name,
+                    "label_zh": body_label,
+                    "natal_position": longitude_to_point_dict(
                         body_name, natal_longitude
                     ),
                     **return_moments,
@@ -363,7 +370,7 @@ def calculate_extrareturns(
         "house_system": house_fields["house_system"],
         "house_system_code": house_fields["house_system_code"],
         "house_system_label_zh": house_fields["house_system_label_zh"],
-        "zodiac_type": zodiac_type,
+        "zodiac_type": normalized_zodiac,
         "engine": "fatebridge-offline",
     }
     payload: dict[str, JsonValue] = {
@@ -381,6 +388,6 @@ def calculate_extrareturns(
         "analysis_type": "西占多重回归",
         "engine": "fatebridge-offline",
         "analysis_context": context,
-        "planetary_returns": payload,
+        **payload,
         "summary": summary,
     }

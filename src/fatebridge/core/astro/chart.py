@@ -11,8 +11,7 @@ from fatebridge.core.astro.angle_definitions import (
     is_ascendant_resolved,
 )
 from fatebridge.core.astro.aspects import _build_aspects
-from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN as RULER_BY_SIGN
-from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH as SIGN_LABELS_ZH
+from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.astro.classical import (
     _build_classical_layer,
@@ -211,7 +210,7 @@ def _build_core_chart_payload(
     ):
         engine_precision = "mixed_precision_runtime_model"
         engine_backend = "swisseph_api_with_approximate_geometry"
-    chart_sect = _sect(planet_states["Sun"]["altitude"])
+    chart_sect = _sect(planet_states["sun"]["altitude"])
     native_planets = [
         name for name, model in planetary_models.items() if model not in FALLBACK_MODELS
     ]
@@ -439,7 +438,6 @@ def _build_core_chart_payload(
         "chart_profile": {
             "chart_type": chart_variant,
             "zodiac": zodiacal_info["zodiac"],
-            "zodiacal": zodiacal_info["value"],
             "zodiac_label_zh": zodiacal_info["label_zh"],
             "ayanamsha": ayanamsha,
             "coordinate_precision": "unrounded_computation_and_numeric_output",
@@ -712,7 +710,7 @@ def _build_core_chart_payload(
                 else None
             ),
             "moon_nakshatra": next(
-                (item["nakshatra"] for item in planets if item["id"] == "Moon"),
+                (item["nakshatra"] for item in planets if item["id"] == "moon"),
                 None,
             ),
         }
@@ -805,7 +803,6 @@ def build_midpoint_payload(
                 "house_system_label_zh"
             ),
             "zodiac": base_chart["chart_profile"]["zodiac"],
-            "zodiacal": base_chart["chart_profile"].get("zodiacal"),
             "zodiac_label_zh": base_chart["chart_profile"].get("zodiac_label_zh"),
             "ayanamsha": base_chart["chart_profile"].get("ayanamsha"),
             **engine_profile,

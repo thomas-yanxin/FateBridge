@@ -7997,9 +7997,9 @@
       ],
       "retained_strength_annotation": "弱",
       "annotation_status": "annotated_body_strength",
-      "annotation_basis": "明指命主元神泄尽、精气枯索；丙日气已泄尽作弱档语义映射，后文运年与寿命叙事不作标签或预测。",
+      "annotation_basis": "明指命主元神泄尽、精气枯索；丙日气已泄尽作弱档语义映射，后文运年与寿命叙事不作强弱标签。",
       "retained_anchor": null,
-      "retained_context": "明指命主元神泄尽、精气枯索；丙日气已泄尽作弱档语义映射，后文运年与寿命叙事不作标签或预测。",
+      "retained_context": "明指命主元神泄尽、精气枯索；丙日气已泄尽作弱档语义映射，后文运年与寿命叙事不作强弱标签。",
       "source_reference": {
         "title": "任注滴天髓闡微·体用·精神·月令·生时及八格已录尾例",
         "edition": "李雨田校訂，上海大東書局，1947年4月初版",
@@ -10363,7 +10363,7 @@
       "annotation_status": "explicitly_unknown_body_strength",
       "annotation_basis": null,
       "retained_anchor": "只可順其勢不可逆其流",
-      "retained_context": "壬子生亥月申时、年月两癸。未戊激水，不能从性情强拗推日主强；后运生水虽顺仍有其他灾祸叙事，不作可预测现实的样本。",
+      "retained_context": "壬子生亥月申时、年月两癸。未戊激水，不能从性情强拗推日主强；后运生水虽顺仍有其他灾祸叙事，保留为原文上下文。",
       "source_reference": {
         "title": "任注滴天髓闡微·性情",
         "edition": "任鐵樵增注，李雨田校訂兼發行，上海大東書局經售1947年4月初版",
@@ -10930,7 +10930,7 @@
       "annotation_status": "annotated_body_strength",
       "annotation_basis": null,
       "retained_anchor": "辰洩之弱可知矣",
-      "retained_context": "丙日午提，原文明说刃强当令，但子冲、辰泄，三戊窃日主精华，继说弱可知；弱指日主，不把刃强截成日主强。保留西北、甲寅运等上下文而不作现实样本。",
+      "retained_context": "丙日午提，原文明说刃强当令，但子冲、辰泄，三戊窃日主精华，继说弱可知；弱指日主，不把刃强截成日主强。保留西北、甲寅运等上下文。",
       "source_reference": {
         "title": "任注滴天髓闡微·性情",
         "edition": "任鐵樵增注，李雨田校訂兼發行，上海大東書局經售1947年4月初版",
@@ -10984,7 +10984,7 @@
       "annotation_status": "explicitly_unknown_body_strength",
       "annotation_basis": null,
       "retained_anchor": "謂殺刃兩旺",
-      "retained_context": "印提起造；壬子月官杀透根，支会水局助起羊刃，原注杀刃两旺，丙敌寒解冻；未把刃旺自动给为全局日主强标签。作者对将运或流年喜忌的叙事不作验证结果。",
+      "retained_context": "印提起造；壬子月官杀透根，支会水局助起羊刃，原注杀刃两旺，丙敌寒解冻；未把刃旺自动给为全局日主强标签，保留作者对行运与流年喜忌的叙事。",
       "source_reference": {
         "title": "任注滴天髓闡微·性情",
         "edition": "任鐵樵增注，李雨田校訂兼發行，上海大東書局經售1947年4月初版",
@@ -11092,7 +11092,7 @@
       "annotation_status": "explicitly_unknown_body_strength",
       "annotation_basis": null,
       "retained_anchor": "非用丁火也用神必在酉金",
-      "retained_context": "熊忠丞学鹏造；辛仲冬金寒水冷，酉时扶身、巳酉拱，丁仅敌寒解冻；明确用酉金。暖局需要不等于取丁为用，扶身与取用未直接给日主三档。疾病标题及后文不属本章，不作医学结论。",
+      "retained_context": "熊忠丞学鹏造；辛仲冬金寒水冷，酉时扶身、巳酉拱，丁仅敌寒解冻；明确用酉金。暖局需要不等于取丁为用，扶身与取用未直接给日主三档；疾病标题及后文不属本章。",
       "source_reference": {
         "title": "任注滴天髓闡微·性情",
         "edition": "任鐵樵增注，李雨田校訂兼發行，上海大東書局經售1947年4月初版",

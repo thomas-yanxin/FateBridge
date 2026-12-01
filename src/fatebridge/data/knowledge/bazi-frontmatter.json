@@ -20,7 +20,7 @@
           "method_id": "dtcw1947_li_frontmatter_source_scope_v1",
           "entry_revision": 1,
           "classification": "source_local_editorial_vocabulary_and_table_conditions_not_classifier",
-          "review_status": "single_reader_source_scoped_not_full_classical_acceptance",
+          "review_status": "single_reader_source_scoped",
           "source_tip_indices": [
             1,
             2,
@@ -93,7 +93,7 @@
           "method_id": "dtcw1947_li_frontmatter_source_scope_v1",
           "entry_revision": 1,
           "classification": "source_local_editorial_vocabulary_and_table_conditions_not_classifier",
-          "review_status": "single_reader_source_scoped_not_full_classical_acceptance",
+          "review_status": "single_reader_source_scoped",
           "source_tip_indices": [
             1,
             2
@@ -146,13 +146,13 @@
           "水：水旺者取土为上木次之土少者取火；水衰者取金为上水次之；水衰土多者取木木少者取水；水衰木多者取金金少者取土；水衰金多者取火火少者取木；水衰火多者取水水少者取金。",
           "同页注释把生对应印绶、财对应我克、克对应官杀、泄对应食伤、助对应比劫。这是本节用语说明，解释时仍须保留所论对象及原有组合条件。",
           "本表没有把旺、衰、多、少量化，不能用表中取用结果倒推这些前提已经成立，也不能只按元素缺少就自动选取用神。",
-          "这是李雨田初学编者层的限域资料。任氏四态关系另见已收录的日元强弱与性情措辞词条；两段不混作同一张表，本条也不把历史运事表转为个人预测保证。"
+          "这是李雨田初学编者层的限域资料。任氏四态关系另见已收录的日元强弱与性情措辞词条，两段不混作同一张表。"
         ],
         "curation": {
           "method_id": "dtcw1947_li_frontmatter_source_scope_v1",
           "entry_revision": 1,
           "classification": "source_local_editorial_vocabulary_and_table_conditions_not_classifier",
-          "review_status": "single_reader_source_scoped_not_full_classical_acceptance",
+          "review_status": "single_reader_source_scoped",
           "source_tip_indices": [
             1,
             2,
@@ -625,8 +625,7 @@
               "化",
               "变格"
             ],
-            "numeric_thresholds_defined": false,
-            "individual_outcome_rules_adopted": false
+            "numeric_thresholds_defined": false
           }
         }
       }

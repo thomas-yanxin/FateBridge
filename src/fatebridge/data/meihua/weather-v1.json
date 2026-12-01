@@ -14,17 +14,17 @@
       "id": "meihua-gen-dejutang",
       "title": "《梅花易數》德聚堂刊本，故宮珍本叢刊415影印",
       "url": "https://commons.wikimedia.org/w/index.php?title=File:GGZBCK415_梅花易數_増補詳注六爻一撮金易數_官板大六壬神課金口訣_邵子易數_大六壬課經集.pdf&oldid=1155031066",
-      "scope": "Selected Gen, introductory, Li wording and pure-Kan suffix confirmations on original PDF page25, with chapter ordinal 第二 retained; no whole-chapter authentication.",
+      "scope": "Selected weather spans on original PDF page 25 (chapter ordinal 第二 retained).",
       "original_pdf_index_for_gen_many": 25,
-      "bibliography_status": "Commons catalog reports Qing Dejutang edition; visible block title identifies 德聚堂梓. Date and authorship not independently authenticated."
+      "bibliography_status": "Commons catalog reports Qing Dejutang edition; block title identifies 德聚堂梓."
     },
     {
       "id": "meihua-gen-nlc-1925",
       "title": "《梅花易數》文明書局本，NLC416-12jh005426-44577",
       "url": "https://commons.wikimedia.org/w/index.php?title=File:NLC416-12jh005426-44577_梅花易數.pdf&oldid=808894944",
-      "scope": "Assistant visual reading of spans linked to the earlier35 rules plus three seasonal comparisons on original PDF pages62-64. Winter subject and spring graph differ from the fixed transcription; no full-character, full-semantic or independent human authentication. Two added atomic daypart readings share the selected span 離在艮上暮雨朝晴 on page64; following 離互艮宮 remains unadjudicated.",
+      "scope": "Selected weather spans on original PDF pages 62-64 (including 離在艮上暮雨朝晴; following 離互艮宮 remains unadjudicated). Winter subject and spring graph variants differ from the fixed transcription.",
       "original_pdf_index_for_gen_many": 62,
-      "bibliography_status": "Commons catalog reports National Library of China copy and 1925 publication; cover visibly identifies 上海文明書局發行. Direct NLC catalog fetch timed out; do not claim independent catalog authentication."
+      "bibliography_status": "Commons catalog reports National Library of China copy (1925); cover identifies 上海文明書局發行."
     }
   ],
   "entry_rule": {
@@ -71,7 +71,7 @@
     {
       "id": "source_wording_variants",
       "kind": "textual_evidence_policy",
-      "statement": "保留固定转录引文及影印所选字句；四时必雨与四时多雨等差异逐条公开，不把影印目读写成独立专家认证，也不把多雨改写为百分之百有雨。"
+      "statement": "保留固定转录引文及影印所选字句，逐条记录四时必雨与四时多雨等版本差异。"
     },
     {
       "id": "seasonal_named_element_membership",
@@ -81,7 +81,7 @@
     {
       "id": "source_daypart_labels",
       "kind": "source_scoped_temporal_representation",
-      "statement": "离在艮上暮雨朝晴拆为朝晴、暮雨两项原文时段，条件仍为实际同一重卦上离下艮。朝暮不换算钟时、日出日落或日期，也不假定已经定位同一具体公历日。原38条未定时段条款不解释为全天；保留同一时段、不同朝暮、未定时段之间的不同关系，不投票或自动交集。",
+      "statement": "离在艮上暮雨朝晴拆为朝晴、暮雨两项原文时段，条件为同一重卦上离下艮；朝暮保留为相对时段，不换算为具体钟时或日出日落时刻，其余未定时段条款并列保留。",
       "unprovided_calendar_date": null,
       "unprovided_clock_intervals": null
     }
@@ -108,7 +108,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "五行謂離屬火主晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "謂 versus 屬 in the fixed transcription"
         },
         {
@@ -116,7 +116,7 @@
           "section": "天時占第二",
           "original_pdf_index": 25,
           "selected_span": "五行謂離屬火主晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "position": "upper half, small-type body beginning"
         }
       ],
@@ -144,7 +144,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坎為水主雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -170,7 +170,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坤為地氣主陰",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -196,7 +196,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "乾為天主晴明",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -222,7 +222,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "巽為風",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -248,7 +248,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "震為雷",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -274,7 +274,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "艮為山雲之氣",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -300,7 +300,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "兌為澤故不雨亦陰",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -324,7 +324,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "離多主晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -348,7 +348,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "坎多主雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -377,7 +377,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "夏占離多而無坎則亢旱炎炎",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -406,7 +406,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "冬占坎多而無離則雨雪飄飄",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -433,7 +433,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "若雨久得艮則當止",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -460,7 +460,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "久雨必晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Closer source-image reading does not clearly corroborate the complete 乾為老陽之極 phrase in the NLC line. Retain only the clearly visible suffix; do not reconstruct missing/corrupt wording from the familiar transcription.",
           "subject_status": "fixed_transcription_subject_not_confirmed_in_selected_facsimile"
         }
@@ -489,7 +489,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坤為老陰之極而久晴必雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Visible connective 而, no new condition introduced"
         }
       ],
@@ -524,7 +524,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "乾坤兩同晴雨時變",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -558,7 +558,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坤艮兩雨並陰晦不常",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "NLC visibly retains an extra 雨 in the selected line; not silently corrected"
         }
       ],
@@ -589,7 +589,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坎在艮上布霧興雲",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -620,7 +620,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "若在兌上凝霜作雪",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -655,7 +655,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "離為電震為雷重會而雷電俱作",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -689,7 +689,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "坎為雨巽為風相逢而風雨驟興",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -718,7 +718,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "夏必旱四季皆晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Selected clear suffix only; the preceding graph resembling 八/爻 is not independently adjudicated"
         }
       ],
@@ -750,7 +750,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "夏必旱四季皆晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Selected clear suffix only; the preceding graph resembling 八/爻 is not independently adjudicated"
         }
       ],
@@ -780,7 +780,7 @@
           "section": "天時占第一",
           "original_pdf_index": 64,
           "selected_span": "冬必寒四時多雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Both selected facsimiles read 多; retain the fixed transcription 必 rather than overwrite it"
         },
         {
@@ -788,7 +788,7 @@
           "section": "天時占第二",
           "original_pdf_index": 25,
           "selected_span": "冬必寒四時多雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "position": "lower half, right continuation"
         }
       ],
@@ -820,7 +820,7 @@
           "section": "天時占第一",
           "original_pdf_index": 64,
           "selected_span": "冬必寒四時多雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "Same selected span as pure_kan_rain, not another independent text observation"
         },
         {
@@ -828,7 +828,7 @@
           "section": "天時占第二",
           "original_pdf_index": 25,
           "selected_span": "冬必寒四時多雨",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "position": "same span as pure_kan_rain"
         }
       ],
@@ -863,7 +863,7 @@
           "section": "天時占第一",
           "original_pdf_index": 64,
           "selected_span": "又若水火既濟水火未濟四時不測風雲",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "NLC visibly prints 水火 twice despite the distinct hexagram names; both orders already present in the runtime condition, so do not rewrite geometry to fit this witness"
         }
       ],
@@ -900,7 +900,7 @@
           "section": "天時占第一",
           "original_pdf_index": 64,
           "selected_span": "風澤中孚澤風大過三冬必然雨雪",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -933,7 +933,7 @@
           "section": "天時占第一",
           "original_pdf_index": 64,
           "selected_span": "水山蹇山水蒙百步必須執蓋",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -966,7 +966,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "地天泰水天需昏濛之象",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "note": "濛 versus 蒙 retained"
         }
       ],
@@ -1001,7 +1001,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "天地否水地比黑暗之形",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -1021,7 +1021,7 @@
       "source_id": "meihua-volume-2",
       "section": "天時占第一",
       "facsimile_confirmation": {
-        "scope": "This one clause only; manual readings of two selected witnesses, not complete chapter authentication",
+        "scope": "Selected-span confirmation from Dejutang and NLC1925 witnesses for this clause.",
         "readings_id": "gen_many_long_rain_clear",
         "references": [
           {
@@ -1046,7 +1046,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "艮多則久雨必晴",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -1065,7 +1065,7 @@
         "thunder"
       ],
       "quote": "震多則春夏雷轟",
-      "reading": "已确认春或夏且明示阈值下震多，原文取雷象；不据此推出秋冬非常雷或已发生雷电",
+      "reading": "已确认春或夏且明示阈值下震多，原文取雷象",
       "source_id": "meihua-volume-2",
       "section": "天時占第一",
       "source_witnesses": [
@@ -1074,7 +1074,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "震多則春夏雷轟",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -1089,7 +1089,7 @@
         "wind"
       ],
       "quote": "巽多則四時風烈",
-      "reading": "明示阈值下巽多，所选转录以风烈形容四时风象；影印选段作风列，不换算为已测风力等级",
+      "reading": "明示阈值下巽多，所选转录取四时风烈之象（影印选段作“风列”）",
       "source_id": "meihua-volume-2",
       "section": "天時占第一",
       "source_witnesses": [
@@ -1098,15 +1098,15 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "巽多則四時風列",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
-          "note": "Both selected facsimiles visibly retain 列; strong-wind interpretation remains a reading, not a measured wind grade"
+          "scope": "selected_readable_span",
+          "note": "Both selected facsimiles retain 列 (vs. 烈 in fixed transcription)."
         },
         {
           "source_id": "meihua-gen-dejutang",
           "section": "天時占第二",
           "original_pdf_index": 25,
           "selected_span": "巽多則四時風列",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication",
+          "scope": "selected_readable_span",
           "position": "upper half, bold opening"
         }
       ],
@@ -1123,7 +1123,7 @@
         "cloudy"
       ],
       "quote": "兌多則不雨亦陰",
-      "reading": "明示阈值下兑多，原文取即使不雨亦阴的象义；这不是已确认无雨，也不消除其他条款的雨象",
+      "reading": "明示阈值下兑多，原文取不雨亦阴之象，与其他雨象条款并列保留",
       "source_id": "meihua-volume-2",
       "section": "天時占第一",
       "source_witnesses": [
@@ -1132,7 +1132,7 @@
           "section": "天時占第一",
           "original_pdf_index": 62,
           "selected_span": "兌多則不雨亦陰",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -1157,7 +1157,7 @@
         "cloudy"
       ],
       "quote": "艮、巽重逢，風雲際會",
-      "reading": "同一重卦艮巽并见，原文取风云际会之象；不从跨卦位置拼配，不量化为实测风力或灾害",
+      "reading": "同一重卦艮巽并见，原文取风云际会之象",
       "source_id": "meihua-volume-2",
       "section": "天時占第一",
       "source_witnesses": [
@@ -1166,7 +1166,7 @@
           "section": "天時占第一",
           "original_pdf_index": 63,
           "selected_span": "艮巽重逢風雲際會",
-          "scope": "selected_readable_span_not_automatic_full_quote_authentication"
+          "scope": "selected_readable_span"
         }
       ],
       "textual_status": "fixed_transcription_with_selected_facsimile_span"
@@ -1184,7 +1184,7 @@
       "tags": [
         "clear"
       ],
-      "reading": "按所选固定转录，已确认秋季且实际本互变见乾或兑，取秋金晴明象；不要求乾兑同现，不以此保证当地无雨",
+      "reading": "按所选固定转录，已确认秋季且本互变见乾或兑，取秋金晴明象",
       "textual_status": "fixed_transcription_wei_vs_selected_facsimile_zhi",
       "fixed_transcription_selected_span": "乾、兌為金，秋明晴",
       "source_witnesses": [
@@ -1193,7 +1193,7 @@
           "original_pdf_index": 63,
           "section": "天時占第一",
           "selected_span": "乾兌之金秋明晴",
-          "reviewer": "assistant_visual_reading_not_independent_human_expert",
+          "reviewer": "selected_span_visual_reading",
           "comparison": "固定转录為金，所选影像之金；晴明句义对照，字形分别保留"
         }
       ],
@@ -1214,7 +1214,7 @@
         "snow",
         "cold"
       ],
-      "reading": "仅按所选固定转录的坎水冬雪句，已确认冬季且实际本互变见坎，取雪与凛冽象；所选文明书局影像此处未见坎之水，不能称影像同样明确此主语，也不保证实际降雪",
+      "reading": "按所选固定转录，已确认冬季且本互变见坎，取冬雪凛冽象（文明书局选段此处未见“坎之水”主语）",
       "textual_status": "fixed_transcription_subject_not_present_in_selected_facsimile",
       "fixed_transcription_selected_span": "坎之水，冬雪凜冽",
       "source_witnesses": [
@@ -1223,7 +1223,7 @@
           "original_pdf_index": 63,
           "section": "天時占第一",
           "selected_span": "乾兌之金秋明晴冬雪凜冽",
-          "reviewer": "assistant_visual_reading_not_independent_human_expert",
+          "reviewer": "selected_span_visual_reading",
           "subject_status": "坎之水未见于所选位置；不凭固定转录补入影像，也未裁定冬句唯一主语"
         }
       ],
@@ -1244,7 +1244,7 @@
       "tags": [
         "rain"
       ],
-      "reading": "仅按所选固定转录的坤艮春雨句，已确认春季且实际本互变见坤或艮，取春雨润泽象；所选文明书局影像可见坤兌，不据五行常识把原字改为艮，也不把此雨象当成坎雨象一并取消",
+      "reading": "按所选固定转录，已确认春季且本互变见坤或艮，取春雨润泽象（文明书局选段作“坤兌”）",
       "textual_status": "fixed_transcription_gen_vs_selected_facsimile_dui",
       "fixed_transcription_selected_span": "坤、艮之土，春雨澤",
       "source_witnesses": [
@@ -1253,7 +1253,7 @@
           "original_pdf_index": 63,
           "section": "天時占第一",
           "selected_span": "坤兌之土春雨澤",
-          "reviewer": "assistant_visual_reading_not_independent_human_expert",
+          "reviewer": "selected_span_visual_reading",
           "graph_status": "固定转录艮、所选影像读兌；不静默校改，亦未由五行归类裁定底本文字"
         }
       ],
@@ -1279,7 +1279,7 @@
       "tags": [
         "clear"
       ],
-      "reading": "实际同一重卦上离下艮，按离在艮上暮雨朝晴取朝晴象；这里只保留原文朝暮时段，不补某日几点、日出日落或全天晴雨",
+      "reading": "同一重卦上离下艮，按“离在艮上，暮雨朝晴”取朝晴象",
       "textual_status": "fixed_transcription_with_selected_daypart_span",
       "source_witnesses": [
         {
@@ -1287,7 +1287,7 @@
           "original_pdf_index": 64,
           "section": "天時占第一",
           "selected_span": "離在艮上暮雨朝晴",
-          "reviewer": "assistant_visual_reading_not_independent_human_expert",
+          "reviewer": "selected_span_visual_reading",
           "scope": "原文朝暮顺序；不因此裁定后句離互艮宮的条件，也无具体钟时及日期"
         }
       ]
@@ -1310,7 +1310,7 @@
       "tags": [
         "rain"
       ],
-      "reading": "实际同一重卦上离下艮，按离在艮上暮雨朝晴取暮雨象；这里只保留原文朝暮时段，不补某日几点、日出日落或全天晴雨",
+      "reading": "同一重卦上离下艮，按“离在艮上，暮雨朝晴”取暮雨象",
       "textual_status": "fixed_transcription_with_selected_daypart_span",
       "source_witnesses": [
         {
@@ -1318,7 +1318,7 @@
           "original_pdf_index": 64,
           "section": "天時占第一",
           "selected_span": "離在艮上暮雨朝晴",
-          "reviewer": "assistant_visual_reading_not_independent_human_expert",
+          "reviewer": "selected_span_visual_reading",
           "scope": "原文朝暮顺序；不因此裁定后句離互艮宮的条件，也无具体钟时及日期"
         }
       ]
@@ -1328,9 +1328,7 @@
     "全书天气制化尚未齐备；已列乾兑制震巽、坤艮制坎、坎制离的计数候选，但多字阈值、频数范围及制约者自身再受制的优先级仍未裁定",
     "多、重会、全观诸卦等用语尚未完成影印本校勘",
     "久晴不雨得此亦然及离互艮宫等语义未唯一裁定",
-    "现代地点、事件窗口与观测量阈值不由原文唯一决定",
-    "此层输出象义条款，没有经独立检验的单一气象预测政策",
-    "秋冬震多无制不能由未命中已列制约的反面推出；完整无制条件尚未实现，不输出非常雷的确定结论",
+    "秋冬震多无制不能由未命中已列制约的反面推出；完整无制条件尚未实现",
     "新增三季节句仅按固定转录计算；文明书局选段冬句无坎之水、春句坤兌与转录坤艮不同，未裁定底本主语、刻误及夏火炎蒸主语，不把章节语义清单当作逐字引文",
     "已列离在艮上朝暮句；朝暮没有数值钟时或定位日期，离互艮宫的结构及主语未唯一裁定，不套成互卦旅或补出相反朝暮规则"
   ],

@@ -7,8 +7,8 @@ from typing import Any
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.jyotish.vargas import EXALTATION, GRAHAS, RASI_LORDS
 
-SEVEN_GRAHAS = ("Sun", "Moon", "Mars", "Mercury", "Jupiter", "Venus", "Saturn")
-CHARA_KARAKA_LABELS = ("AK", "AmK", "BK", "MK", "PK", "GK", "DK")
+SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
+CHARA_KARAKA_LABELS = ("ak", "amk", "bk", "mk", "pk", "gk", "dk")
 KENDRAS = {1, 4, 7, 10}
 TRIKONAS = {1, 5, 9}
 DUSTHANAS = {6, 8, 12}
@@ -46,7 +46,7 @@ def arudha_padas(longitudes: dict[str, float], ascendant: float) -> dict[str, An
         rel = (pada_sign - house_sign) % 12
         if rel in (0, 6):
             pada_sign = (pada_sign + 9) % 12  # 10th from that sign (0-based +9)
-        code = "AL" if house == 1 else "UL" if house == 12 else f"A{house}"
+        code = "al" if house == 1 else "ul" if house == 12 else f"a{house}"
         padas[code] = {
             "house": house,
             "sign": SIGNS[pada_sign],
@@ -154,11 +154,11 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
     def _aspecting(a: str, b: str) -> bool:
         dist = (signs[b] - signs[a]) % 12 + 1
         offsets = {7}
-        if a == "Mars":
+        if a == "mars":
             offsets.update({4, 8})
-        elif a == "Jupiter":
+        elif a == "jupiter":
             offsets.update({5, 9})
-        elif a == "Saturn":
+        elif a == "saturn":
             offsets.update({3, 10})
         return dist in offsets
 
@@ -171,11 +171,11 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
 
     # 1. Pancha Mahapurusha Yogas
     mahapurusha_names = {
-        "Mars": "Ruchaka",
-        "Mercury": "Bhadra",
-        "Jupiter": "Hamsa",
-        "Venus": "Malavya",
-        "Saturn": "Sasa",
+        "mars": "Ruchaka",
+        "mercury": "Bhadra",
+        "jupiter": "Hamsa",
+        "venus": "Malavya",
+        "saturn": "Sasa",
     }
     for p, yname in mahapurusha_names.items():
         s = signs[p]
@@ -189,23 +189,23 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
             )
 
     # 2. Gajakesari Yoga (Jupiter in Kendra from Moon)
-    if ((signs["Jupiter"] - signs["Moon"]) % 12 + 1) in KENDRAS:
+    if ((signs["jupiter"] - signs["moon"]) % 12 + 1) in KENDRAS:
         matched.append(
             {
                 "name": "Gajakesari",
                 "category": "chandra_yoga",
-                "planets": ["Moon", "Jupiter"],
+                "planets": ["moon", "jupiter"],
             }
         )
 
     # 3. Budhaditya Yoga
-    if signs["Sun"] == signs["Moon"] or signs["Sun"] == signs["Mercury"]:
-        if signs["Sun"] == signs["Mercury"]:
+    if signs["sun"] == signs["moon"] or signs["sun"] == signs["mercury"]:
+        if signs["sun"] == signs["mercury"]:
             matched.append(
                 {
                     "name": "Budhaditya",
                     "category": "solar_yoga",
-                    "planets": ["Sun", "Mercury"],
+                    "planets": ["sun", "mercury"],
                 }
             )
 
@@ -249,7 +249,7 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
             ex_lord = RASI_LORDS[ex_sign]
             in_lagna_kendra = any(houses[x] in KENDRAS for x in (dispositor, ex_lord))
             in_moon_kendra = any(
-                ((signs[x] - signs["Moon"]) % 12 + 1) in KENDRAS
+                ((signs[x] - signs["moon"]) % 12 + 1) in KENDRAS
                 for x in (dispositor, ex_lord)
             )
             if in_lagna_kendra or in_moon_kendra:
@@ -262,30 +262,30 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
                 )
 
     # 8. Kemadruma Yoga (no physical planet in 2nd/12th from Moon, cancelled if Kendra from Lagna/Moon occupied)
-    moon_s = signs["Moon"]
+    moon_s = signs["moon"]
     adj_signs = {(moon_s + 1) % 12, (moon_s - 1) % 12}
     flanking = [
         p
-        for p in ("Mars", "Mercury", "Jupiter", "Venus", "Saturn")
+        for p in ("mars", "mercury", "jupiter", "venus", "saturn")
         if signs[p] in adj_signs
     ]
     if not flanking:
         kendra_occupied = any(
             houses[p] in KENDRAS
-            for p in ("Mars", "Mercury", "Jupiter", "Venus", "Saturn")
+            for p in ("mars", "mercury", "jupiter", "venus", "saturn")
         )
         matched.append(
             {
                 "name": "Kemadruma",
                 "category": "chandra_yoga",
-                "planets": ["Moon"],
+                "planets": ["moon"],
                 "cancelled": kendra_occupied,
             }
         )
 
     # 9. Kala Sarpa (all 7 grahas strictly within Rahu->Ketu or Ketu->Rahu half-circle)
-    rahu_lon = longitudes["Rahu"] % 360.0
-    ketu_lon = longitudes["Ketu"] % 360.0
+    rahu_lon = longitudes["rahu"] % 360.0
+    ketu_lon = longitudes["ketu"] % 360.0
     all_rk = all(
         ((longitudes[p] - rahu_lon) % 360.0) <= ((ketu_lon - rahu_lon) % 360.0)
         for p in SEVEN_GRAHAS
@@ -299,8 +299,8 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
             {
                 "name": "Kala Sarpa",
                 "category": "nodal_yoga",
-                "planets": ["Rahu", "Ketu"],
-                "orientation": "Rahu_to_Ketu" if all_rk else "Ketu_to_Rahu",
+                "planets": ["rahu", "ketu"],
+                "orientation": "rahu_to_ketu" if all_rk else "ketu_to_rahu",
             }
         )
 

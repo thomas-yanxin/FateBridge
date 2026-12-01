@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any, SupportsAbs
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
+from fatebridge.core.astro.astrology_tables import CHALDEAN_ORDER
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.cartesian import Matrix
 from fatebridge.core.astro.earth_attitude import earth_attitude
@@ -17,30 +18,32 @@ from fatebridge.core.astro.geometry import (
     Angle,
     normalize_angle,
 )
-from fatebridge.core.astro.reference import TRADITIONAL_PLANETS
 from fatebridge.core.astro.reference_frames import rotate_spherical
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
-from fatebridge.core.ephemeris_runtime import swe
-from fatebridge.core.predictive._common import (
+from fatebridge.core.astro.western_points import (
     ASPECT_DEGREE_TO_META,
     HOUSE_NAME_TO_NUMBER,
+    SWISSEPH_PLANET_IDS,
+    TIMING_POINT_NAMES,
+    longitude_to_point_dict,
+    normalize_sign_name,
+    planet_label,
+    point_absolute_position,
+    point_attribute_name,
+    resolve_egyptian_bound,
+)
+from fatebridge.core.ephemeris_runtime import swe
+from fatebridge.core.predictive._common import (
     LOT_KEY_BY_POINT_NAME,
     LOT_LABELS,
     LOT_POINT_NAMES,
-    SWISSEPH_PLANET_IDS,
-    TIMING_POINT_NAMES,
     TROPICAL_YEAR_DAYS,
     build_lot_payloads,
     calculate_age_years,
     extract_reference_longitudes,
     extract_reference_points,
-    longitude_to_point_dict,
-    normalize_sign_name,
     normalize_signed_angle,
-    planet_label,
-    point_absolute_position,
-    resolve_egyptian_bound,
 )
 from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.civil_time import ZonedCalendar
@@ -77,33 +80,33 @@ PRIMARY_DIRECTION_METHOD_COORDINATES = {
 }
 
 PRIMARY_DIRECTION_TIME_KEY_RATES: dict[str, float] = {
-    "Ptolemy": 1.0,
-    "Naibod": 0.98564733,
-    "Cardan": 0.98666667,
-    "Solar_Arc": 0.98564733,
-    "Van_Dam": 0.98564733,
+    "ptolemy": 1.0,
+    "naibod": 0.98564733,
+    "cardan": 0.98666667,
+    "solar_arc": 0.98564733,
+    "van_dam": 0.98564733,
 }
 
 PRIMARY_DIRECTION_BOUNDS_SYSTEM = "egyptian_bounds"
 PRIMARY_DIRECTION_BOUNDS_LABEL = "埃及界限"
 PRIMARY_DIRECTION_DEFAULT_ASPECTS = [0, 60, 90, 120, 180]
 PRIMARY_DIRECTION_PROMISSORS = [
-    *TRADITIONAL_PLANETS,
-    "Ascendant",
-    "Medium_Coeli",
-    "Fortune",
+    *CHALDEAN_ORDER,
+    "ascendant",
+    "midheaven",
+    "fortune",
 ]
 PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS = [
-    "Second_House",
-    "Third_House",
-    "Fourth_House",
-    "Fifth_House",
-    "Sixth_House",
-    "Seventh_House",
-    "Eighth_House",
-    "Ninth_House",
-    "Eleventh_House",
-    "Twelfth_House",
+    "house_2",
+    "house_3",
+    "house_4",
+    "house_5",
+    "house_6",
+    "house_7",
+    "house_8",
+    "house_9",
+    "house_11",
+    "house_12",
 ]
 PRIMARY_DIRECTION_MAX_AGE_YEARS = 100.0
 PRIMARY_DIRECTION_EXACT_WINDOW_YEARS = 0.01
@@ -231,7 +234,8 @@ def point_equatorial_position(
             float(equatorial[1]),
         )
     offset = getattr(natal_subject, "calculation_basis", {}).get(
-        "ayanamsha_degrees", 0.0
+        "ayanamsa_degrees",
+        getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
     return project_absolute_degree_to_equatorial(
         point_absolute_position(natal_subject, point_name) + offset,
@@ -324,9 +328,9 @@ def _dynamic_time_key_rate(
 ) -> float:
     if pd_time_key not in PRIMARY_DIRECTION_TIME_KEY_RATES:
         raise ValueError(
-            "未知时间键，请使用 Ptolemy、Naibod、Cardan、Solar_Arc 或 Van_Dam"
+            "未知时间键，请使用 ptolemy、naibod、cardan、solar_arc 或 van_dam"
         )
-    if pd_time_key == "Solar_Arc":
+    if pd_time_key == "solar_arc":
         sun_point = getattr(natal_subject, "sun", None)
         speed = getattr(sun_point, "speed", None)
         if speed is not None and math.isfinite(speed) and speed > 0:
@@ -337,7 +341,7 @@ def _dynamic_time_key_rate(
             )
             if flag >= 0:
                 return float(coords[3])
-    elif pd_time_key == "Van_Dam" and swe is not None:
+    elif pd_time_key == "van_dam" and swe is not None:
         tt0 = context.tt.as_float()
         c0, f0 = fast_swe_call(
             "calc", tt0, swe.SUN, swe.FLG_SWIEPH | swe.FLG_EQUATORIAL
@@ -368,9 +372,9 @@ def _spherical_direct_arc(
     Returns (None, "circumpolar") when a point does not rise/set or reach the target circle.
     """
     canon = _canonical_pd_method(method)
-    if sig_name == "Medium_Coeli":
+    if sig_name == "midheaven":
         return (prom_ra - armc) % 360.0, None
-    if sig_name == "Imum_Coeli":
+    if sig_name == "imum_coeli":
         return (prom_ra - (armc + 180.0)) % 360.0, None
 
     phi = math.radians(latitude)
@@ -380,14 +384,14 @@ def _spherical_direct_arc(
     raic = (armc + 180.0) % 360.0
 
     if canon == "equatorial":
-        if sig_name in {"Ascendant", "First_House"}:
+        if sig_name in {"ascendant", "house_1"}:
             term = tan_phi * math.tan(dec_p)
             if abs(term) >= 1.0:
                 return None, "circumpolar"
             oa_p = (prom_ra - math.degrees(math.asin(term))) % 360.0
             oa_asc = (armc + 90.0) % 360.0
             return (oa_p - oa_asc) % 360.0, None
-        if sig_name in {"Descendant", "Seventh_House"}:
+        if sig_name in {"descendant", "house_7"}:
             term = tan_phi * math.tan(dec_p)
             if abs(term) >= 1.0:
                 return None, "circumpolar"
@@ -399,11 +403,11 @@ def _spherical_direct_arc(
     if canon == "placidus":
         dsa_s = semiarc_degrees_for_declination(latitude, sig_dec)
         dsa_p = semiarc_degrees_for_declination(latitude, prom_dec)
-        if sig_name in {"Ascendant", "First_House"}:
+        if sig_name in {"ascendant", "house_1"}:
             if dsa_p <= 0.0 or dsa_p >= 180.0:
                 return None, "circumpolar"
             return (prom_ra - dsa_p - armc) % 360.0, None
-        if sig_name in {"Descendant", "Seventh_House"}:
+        if sig_name in {"descendant", "house_7"}:
             if dsa_p <= 0.0 or dsa_p >= 180.0:
                 return None, "circumpolar"
             return (prom_ra + dsa_p - armc) % 360.0, None
@@ -429,9 +433,9 @@ def _spherical_direct_arc(
         return (prom_ra - e_target - raic) % 360.0, None
 
     if canon == "regiomontanus":
-        if sig_name in {"Ascendant", "First_House"}:
+        if sig_name in {"ascendant", "house_1"}:
             m_rad = math.pi / 2.0
-        elif sig_name in {"Descendant", "Seventh_House"}:
+        elif sig_name in {"descendant", "house_7"}:
             m_rad = -math.pi / 2.0
         else:
             e_s_rad = math.radians(normalize_signed_angle(sig_ra - armc))
@@ -446,9 +450,9 @@ def _spherical_direct_arc(
         return (prom_ra - armc - e_p_deg) % 360.0, None
 
     if canon == "campanus":
-        if sig_name in {"Ascendant", "First_House"}:
+        if sig_name in {"ascendant", "house_1"}:
             c_rad = math.pi / 2.0
-        elif sig_name in {"Descendant", "Seventh_House"}:
+        elif sig_name in {"descendant", "house_7"}:
             c_rad = -math.pi / 2.0
         else:
             e_s_rad = math.radians(normalize_signed_angle(sig_ra - armc))
@@ -470,14 +474,14 @@ def _spherical_direct_arc(
         return (prom_ra - armc - e_p_deg) % 360.0, None
 
     # Alcabitius (Gansten Ch. 3): proportional pole on semi-arc + Asc/MC oblique ascension
-    if sig_name in {"Ascendant", "First_House"}:
+    if sig_name in {"ascendant", "house_1"}:
         term = tan_phi * math.tan(dec_p)
         if abs(term) >= 1.0:
             return None, "circumpolar"
         oa_p = (prom_ra - math.degrees(math.asin(term))) % 360.0
         oa_asc = (armc + 90.0) % 360.0
         return (oa_p - oa_asc) % 360.0, None
-    if sig_name in {"Descendant", "Seventh_House"}:
+    if sig_name in {"descendant", "house_7"}:
         term = tan_phi * math.tan(dec_p)
         if abs(term) >= 1.0:
             return None, "circumpolar"
@@ -617,8 +621,7 @@ def _extract_all_natal_points(
     longitudes = extract_reference_longitudes(natal_subject)
     latitudes: dict[str, float] = {}
     for name in TIMING_POINT_NAMES:
-        attr = name.lower() if name in {"Ascendant", "Medium_Coeli"} else name.lower()
-        pt = getattr(natal_subject, attr, None)
+        pt = getattr(natal_subject, point_attribute_name(name), None)
         latitudes[name] = float(getattr(pt, "latitude", 0.0) or 0.0)
     if is_ascendant_resolved(natal_subject):
         lots = (
@@ -631,14 +634,15 @@ def _extract_all_natal_points(
             longitudes[p_name] = float(payload["longitude"])
             latitudes[p_name] = 0.0
     for cusp_name in PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS:
-        pt = getattr(natal_subject, cusp_name.lower(), None)
+        pt = getattr(natal_subject, point_attribute_name(cusp_name), None)
         if pt is not None:
             longitudes[cusp_name] = normalize_angle(float(pt.abs_pos))
             latitudes[cusp_name] = 0.0
 
     equatorial: dict[str, tuple[float, float]] = {}
     offset = getattr(natal_subject, "calculation_basis", {}).get(
-        "ayanamsha_degrees", 0.0
+        "ayanamsa_degrees",
+        getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
     if context is not None and swe is not None:
         for name, lon in longitudes.items():
@@ -646,7 +650,7 @@ def _extract_all_natal_points(
                 equatorial[name] = point_equatorial_position(
                     name, natal_subject, context=context
                 )
-            elif name == "Medium_Coeli":
+            elif name == "midheaven":
                 equatorial[name] = project_absolute_degree_to_equatorial(
                     lon + offset,
                     obliquity=context.obliquity,
@@ -688,7 +692,7 @@ def build_primary_directions_payload(
     *,
     analysis_datetime: datetime,
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
@@ -727,7 +731,7 @@ def build_primary_direction_analysis(
     *,
     analysis_datetime: datetime,
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
@@ -776,7 +780,8 @@ def build_primary_direction_analysis(
         birth_info, natal_subject, context, natal_lots=resolved_natal_lots
     )
     offset = getattr(natal_subject, "calculation_basis", {}).get(
-        "ayanamsha_degrees", 0.0
+        "ayanamsa_degrees",
+        getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
 
     coord_points: dict[str, dict[str, Any]] = {}
@@ -827,7 +832,7 @@ def build_primary_direction_analysis(
     promissors = [p for p in PRIMARY_DIRECTION_PROMISSORS if p in longitudes]
     significators = [
         s
-        for s in [*TIMING_POINT_NAMES, "Fortune", *PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS]
+        for s in [*TIMING_POINT_NAMES, "fortune", *PRIMARY_DIRECTION_SIGNIFICATOR_CUSPS]
         if s in longitudes
     ]
 
@@ -1072,7 +1077,7 @@ def build_primary_direction_analysis(
         "current_coordinate_lots": curr_coord_lots,
         "promissors": promissors,
         "significators": significators,
-        "aspects": aspects,
+        "aspect_angles": aspects,
         "current_age_years": float(current_age),
         "current_arc_degrees": float(current_arc),
         "current_arc_absolute_degrees": abs(float(current_arc)),
@@ -1162,7 +1167,8 @@ def build_primary_direction_chart_payload(
         )
     )
     offset = getattr(natal_subject, "calculation_basis", {}).get(
-        "ayanamsha_degrees", 0.0
+        "ayanamsa_degrees",
+        getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
 
     directed_points: dict[str, dict[str, Any]] = {}
@@ -1217,17 +1223,17 @@ def build_primary_direction_chart_payload(
 
     sign_changes: list[dict[str, Any]] = []
     for pt_name in TIMING_POINT_NAMES:
-        np = natal_points.get(pt_name.lower())
-        dp = directed_points.get(pt_name.lower())
+        np = natal_points.get(pt_name)
+        dp = directed_points.get(pt_name)
         if np and dp and np["sign"] != dp["sign"]:
             sign_changes.append(
                 {
-                    "point": pt_name,
-                    "point_label": planet_label(pt_name),
+                    "id": pt_name,
+                    "label_zh": planet_label(pt_name),
                     "from_sign": np["sign"],
-                    "from_sign_label": np["sign_label"],
+                    "from_sign_label": np["sign_zh"],
                     "to_sign": dp["sign"],
-                    "to_sign_label": dp["sign_label"],
+                    "to_sign_label": dp["sign_zh"],
                 }
             )
 
@@ -1241,21 +1247,23 @@ def build_primary_direction_chart_payload(
     if show_pd_bounds:
         bounds_overlay["points"] = {
             name_key: {
-                "key": p.get("point", name_key),
-                "label": p.get("point_label"),
+                "id": p.get("id", name_key),
+                "label_zh": p.get("label_zh"),
                 "sign": p["sign"],
-                "degree": p["degree"],
-                **resolve_egyptian_bound(p["sign"], p["degree"]),
+                "degree_in_sign": p["degree_in_sign"],
+                **resolve_egyptian_bound(p["sign"], p["degree_in_sign"]),
             }
             for name_key, p in directed_points.items()
         }
         bounds_overlay["lots"] = {
             lk: {
-                "key": lk,
-                "label": lot_entry.get("lot_label"),
+                "id": lk,
+                "label_zh": lot_entry.get("lot_label"),
                 "sign": lot_entry["sign"],
-                "degree": lot_entry["degree"],
-                **resolve_egyptian_bound(lot_entry["sign"], lot_entry["degree"]),
+                "degree_in_sign": lot_entry["degree_in_sign"],
+                **resolve_egyptian_bound(
+                    lot_entry["sign"], lot_entry["degree_in_sign"]
+                ),
             }
             for lk, lot_entry in directed_lots.items()
         }
@@ -1299,8 +1307,8 @@ def build_primary_direction_chart_payload(
         "approximation_label": approximation_label,
         "coordinate_precision": coordinate_precision,
         "coordinate_backend": coordinate_backend,
-        "exact_hits": resolved_exact_hits,
-        "exact_hits_total_count": (
+        "exact_aspects": resolved_exact_hits,
+        "exact_aspects_total_count": (
             exact_hits_total_count
             if exact_hits_total_count is not None
             else len(resolved_exact_hits)
@@ -1310,9 +1318,9 @@ def build_primary_direction_chart_payload(
         "directed_lots": directed_lots,
         "sign_changes": sign_changes,
         "directed_ascendant": directed_points.get("ascendant"),
-        "directed_medium_coeli": directed_points.get("medium_coeli"),
-        "hits": resolved_hits,
-        "hits_total_count": (
+        "directed_midheaven": directed_points.get("midheaven"),
+        "aspects": resolved_hits,
+        "aspects_total_count": (
             hits_total_count if hits_total_count is not None else len(resolved_hits)
         ),
         "asc_sign": asc_sign,

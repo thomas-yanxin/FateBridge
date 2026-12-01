@@ -84,17 +84,17 @@ curl http://localhost:8011/health
 
 - **地点未命中或真太阳时报错**：内置地名解析使用离线静态索引（见[离线城市目录](../reference/place-catalog.md)），不做联网地理编码。中式模型默认真太阳时 `true`：缺省且无经度时回退钟表时间并附提示；显式传 `true` 且无经度返回 `400`。补传可解析城市或 `birth_longitude` 与 IANA 时区，并在 `person_info.time_adjustment` 核对校正详情。
 - **太阳时与民用时间差异**：经度、均时差与夏令时调整记录在 `person_info.normalized_birth_datetime`；年/月柱、节气交接与起运仍按实际民用时刻判断，不因真太阳时跨节气而提前换柱。
-- **关系盘与推运时分默认值**：`relationship_chart` 三端统一使用 `inner_birth_*` 与 `outer_birth_*`（`relative_mode` 仅接受 `compare`、`composite`、`influence`、`timespace`、`marks`，影响盘传 `influence`、比较盘传 `compare`，不接受 `synastry` 等别名）。西占推运省略 `analysis_hour` / `analysis_minute` 时沿用出生时分，需精确到某时请显式传参（零点传 `0`）。
+- **关系盘与推运时分默认值**：`relationship_chart` 三端统一使用 `inner_birth_*` 与 `outer_birth_*`（`relative_mode` 仅接受 `compare`、`composite`、`influence`、`timespace`、`marks`，影响盘传 `influence`、比较盘传 `compare`，不接受 `synastry` 等别名）。西占推运在显式给出日期且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理（日期全缺省时按调用时钟补全），需精确到某时请显式传参。
 
 ## 占星与星历排查
 
-同时核对 `chart_profile.engine_backend`、`engine_precision`、`ephemeris_model` 与 `run_metadata.engine_is_approximate`。若 `swisseph` 可用但仍回退 Moshier，通常是未将星历下载到默认 `~/.fatebridge/ephe/`（或 `FATEBRIDGE_HOME` 指定目录）、未设置 `SE_EPHE_PATH`（或独立安装工具未在启动环境注入）、或 `SE_EPHE_PATH` 超过 242 编码字节被底层静默忽略；按[星历安装指南](ephemeris.md)修正路径并重启进程即可。
+先核对默认响应中的 `run_metadata.engine_is_approximate`，并传入 `include=["audit"]` 查看 `chart_profile.engine_backend`、`engine_precision` 与 `ephemeris_model`。若 `swisseph` 可用但仍回退 Moshier，通常是未将星历下载到默认 `~/.fatebridge/ephe/`（或 `FATEBRIDGE_HOME` 指定目录）、未设置 `SE_EPHE_PATH`（或独立安装工具未在启动环境注入）、或 `SE_EPHE_PATH` 超过 242 编码字节被底层静默忽略；按[星历安装指南](ephemeris.md)修正路径并重启进程即可。
 
 ## 输出分级与字段投影
 
 ### 默认省略次级重型块而非完整结果
 
-四端默认返回核心业务字段，并通过 `run_metadata.omitted_views` 列出被省略的视图名（未归组或局部省略路径记入 `omitted_fields`）。需要按需展开指定视图名或点号路径时传 `include`，需要无损完整业务载荷与全部时间线时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`；不可与 `fields` 同时传入）。
+四端默认返回确定性核心业务字段与可操作信号，并通过 `run_metadata.omitted_views` 列出被省略的领域视图名与通用 `"audit"` 视图（未归组或局部省略路径记入 `omitted_fields`）。需要查看学术/工程溯源与完整执行回执（`run_id`、`engine`、`generated_at`、`duration_ms` 等）时传 `include=["audit"]`；需要按需展开指定领域视图名或点号路径时传 `include`；需要无损完整业务载荷、全部溯源与回执时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`；不可与 `fields` 同时传入）。
 
 ### 投影报 `unknown_projection_path` 或 `non_object_projection_path`
 

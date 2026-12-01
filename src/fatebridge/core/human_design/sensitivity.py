@@ -76,7 +76,7 @@ def assess_birth_interval(
                     distinct.append({k: act[k] for k in LEVELS})
             if len(distinct) > 1:
                 activation_variants.append(
-                    {"side": side, "body": base_act["body"], "variants": distinct}
+                    {"side": side, "body": base_act["id"], "variants": distinct}
                 )
     return {
         "status": (

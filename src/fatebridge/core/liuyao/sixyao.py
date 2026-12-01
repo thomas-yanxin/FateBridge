@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from datetime import datetime
 from typing import Any
 
 from fatebridge.core.almanac import build_calendar_context
@@ -34,7 +35,7 @@ from fatebridge.core.liuyao.strength import (
     detect_sixyao_patterns,
 )
 from fatebridge.core.zhouyi import moving_text_evidence
-from fatebridge.utils.civil_clock import parse_local_datetime
+from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -42,14 +43,36 @@ from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 def _build_context(
     *,
-    date_text: str,
-    time_text: str,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int,
+    analysis_second: int,
     timezone_name: str | None,
+    utc_offset: str | None = None,
 ) -> dict[str, Any]:
     timezone_value = timezone_name or DEFAULT_BIRTH_TIMEZONE
-    moment = parse_local_datetime(
-        date_text, time_text, timezone_value, validate_wall=True
-    )
+    if utc_offset is not None:
+        moment = resolve_civil_clock(
+            datetime(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                analysis_second,
+            ),
+            timezone_value,
+            utc_offset,
+            offset_field="analysis_utc_offset",
+        )
+    else:
+        date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+        time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
+        moment = parse_local_datetime(
+            date_text, time_text, timezone_value, validate_wall=True
+        )
     pillars = BaZiCalendar.get_four_pillars(moment, timezone_name=timezone_value)
     calendar_context = build_calendar_context(
         moment, timezone_name=timezone_value, pillars=pillars
@@ -93,11 +116,16 @@ def _hexagram_desc_payload(code: str) -> dict[str, Any]:
 
 def build_sixyao_result(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     question: str | None = None,
     gua_code: str | None = None,
     changed_code: str | None = None,
@@ -122,9 +150,20 @@ def build_sixyao_result(
     ):
         raise ValueError("展开日级候选需要先明确focus_line或focus_kinship")
 
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
-    parsed_longitude = parse_geo_coordinate(longitude, axis="longitude")
-    context = _build_context(date_text=date, time_text=time, timezone_name=timezone)
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
+    parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
+    date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+    time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
+    context = _build_context(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        timezone_name=analysis_timezone,
+        utc_offset=analysis_utc_offset,
+    )
     normalized_lines = normalize_cast_lines(lines)
     explicit_lines_provided = bool(normalized_lines)
     explicit_code_provided = bool(
@@ -213,9 +252,9 @@ def build_sixyao_result(
         )
 
     input_normalized = {
-        "date": normalize_date_text(date),
-        "time": normalize_time_text(time),
-        "timezone": timezone or DEFAULT_BIRTH_TIMEZONE,
+        "date": normalize_date_text(date_text),
+        "time": normalize_time_text(time_text),
+        "timezone": analysis_timezone or DEFAULT_BIRTH_TIMEZONE,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
         "question": question,

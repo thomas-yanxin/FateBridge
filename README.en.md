@@ -73,11 +73,11 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
-    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
@@ -96,7 +96,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
 | Scripts and batch jobs | One-shot CLI or batch execution | [Agent protocol](docs/agent/protocol.md) · [Examples](docs/examples/README.md) |
 
 - **MCP verification**: Run `fatebridge doctor --mcp` and register the absolute `executable` path; reload the MCP connection after upgrading. Review [configuration](docs/developer/configuration.md) and [security](SECURITY.md) before exposing REST beyond localhost (REST API keys do not protect MCP).
-- **Result verification**: Never fill an unknown birth hour with defaults or examples; all three surfaces return the core layer by default and record omitted items in `run_metadata.omitted_views` / `omitted_fields` (see [output controls and result reading](docs/agent/protocol.md#输出控制与结果读取)). Check external ephemerides in [ephemeris setup](docs/developer/ephemeris.md) and layered status semantics in [core concepts](docs/agent/concepts.md).
+- **Result verification**: Never fill an unknown birth hour with defaults or examples; all four surfaces return the deterministic core layer by default and record omitted domain views and the universal `"audit"` view (scholarly/engineering provenance + full execution receipt via `include=["audit"]`) in `run_metadata.omitted_views` / `omitted_fields` (see [output controls and result reading](docs/agent/protocol.md#输出控制与结果读取)). Check external ephemerides in [ephemeris setup](docs/developer/ephemeris.md) and layered status semantics in [core concepts](docs/agent/concepts.md).
 
 ## Development and contributions
 

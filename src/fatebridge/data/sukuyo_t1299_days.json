@@ -800,7 +800,7 @@
       ]
     }
   ],
-  "selection_policy": "Preserve upper/lower names and literal verse abbreviations; interpret 一夜 as 十一夜 using the explicit lower inline note and parallel prose. Building is not relocation, a 得财 day is not all commerce; no harmful or medical actions are published.",
+  "selection_policy": "Preserve upper/lower names and literal verse abbreviations; interpret 一夜 as 十一夜 using the explicit lower inline note and parallel prose. Building is not relocation, and a 得财 day is scoped to its specific clause rather than all commerce.",
   "individual_time_witnesses": [
     {
       "lunar_day": 4,

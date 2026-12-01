@@ -8,7 +8,7 @@ from fatebridge.core.metaphysics.common import MetaphysicsSeed
 from fatebridge.core.metaphysics.jinkou.board import build_jinkou_board
 from fatebridge.core.metaphysics.ren_calendar import MonthGeneralMode
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode
-from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 
 CYCLE = tuple(
     "甲乙丙丁戊己庚辛壬癸"[i % 10] + "子丑寅卯辰巳午未申酉戌亥"[i % 12]
@@ -43,13 +43,13 @@ def ordinal_year_fate(
     *, birth_year_ganzhi: str | None, age: int | None, gender: str | None
 ) -> dict[str, Any]:
     confirmed_natal_branch(birth_year_ganzhi, None, age)
-    sex = normalize_gender(gender)
+    sex = canonical_gender(gender)
     missing = [
         name
         for name, absent in (
             ("birth_year_ganzhi", birth_year_ganzhi is None),
             ("year_fate_age", age is None),
-            ("gender", sex not in ("男", "女")),
+            ("gender", sex not in ("male", "female")),
         )
         if absent
     ]
@@ -59,13 +59,13 @@ def ordinal_year_fate(
         else None
     )
     start = (
-        STARTS[xun][0 if sex == "男" else 1]
-        if xun is not None and sex in ("男", "女")
+        STARTS[xun][0 if sex == "male" else 1]
+        if xun is not None and sex in ("male", "female")
         else None
     )
-    direction = "顺" if sex == "男" else "逆" if sex == "女" else None
+    direction = "顺" if sex == "male" else "逆" if sex == "female" else None
     result = (
-        CYCLE[(CYCLE.index(start) + (age - 1) * (1 if sex == "男" else -1)) % 60]
+        CYCLE[(CYCLE.index(start) + (age - 1) * (1 if sex == "male" else -1)) % 60]
         if not missing and start is not None and age is not None
         else None
     )
@@ -74,7 +74,7 @@ def ordinal_year_fate(
         status="missing_inputs" if missing else "calculated",
         birth_year_ganzhi=birth_year_ganzhi,
         birth_xun=xun,
-        gender=normalize_gender_en(sex),
+        gender=sex,
         age_ordinal=age,
         age_basis="explicit_one_based_ordinal",
         course_basis="annual_branch_as_ground_reading",
@@ -133,7 +133,7 @@ def build_natal_course(
     *,
     birth_year_ganzhi: str | None = None,
     natal_branch: str | None = None,
-    gender: str = "未知",
+    gender: str = "unknown",
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",
     month_general_mode: MonthGeneralMode = "solar_term",
@@ -169,7 +169,7 @@ def build_jinkou_year_fate(
     *,
     birth_year_ganzhi: str | None = None,
     age: int | None = None,
-    gender: str | None = "未知",
+    gender: str | None = "unknown",
     natal_branch: str | None = None,
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",

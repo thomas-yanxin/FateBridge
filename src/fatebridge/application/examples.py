@@ -10,6 +10,7 @@ from pydantic import JsonValue
 from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.application.tool_spec import EvidenceViews, ToolSpec
+from fatebridge.core.public_output import AUDIT_VIEW_NAME, AUDIT_VIEW_PURPOSE
 
 
 class AgentExamples(TypedDict):
@@ -64,17 +65,21 @@ def suggested_fields(spec: ToolSpec, *, view: str | None = None) -> list[str] | 
         return list(fields) if fields is not None else None
 
 
-def evidence_views(spec: ToolSpec) -> EvidenceViews | None:
-    """Derive published include views directly from ToolSpec.omit_views (SSoT)."""
-    if not spec.omit_views:
-        return None
-    return {
+def evidence_views(spec: ToolSpec) -> EvidenceViews:
+    """Derive published include views from ToolSpec.omit_views plus the universal audit view."""
+    views: EvidenceViews = {
         name: {
             "purpose": view.purpose,
             "fields": list(view.paths),
         }
         for name, view in spec.omit_views.items()
     }
+    if AUDIT_VIEW_NAME not in views:
+        views[AUDIT_VIEW_NAME] = {
+            "purpose": AUDIT_VIEW_PURPOSE,
+            "fields": [],
+        }
+    return views
 
 
 def call_guidance(spec: ToolSpec) -> dict[str, JsonValue] | None:
@@ -187,7 +192,7 @@ def batch_example_input() -> dict[str, JsonValue]:
     )
     context_payload: dict[str, JsonValue] = {"analysis_datetime": analysis_datetime}
     if isinstance(raw_subject.get("birth_place"), str):
-        context_payload["place"] = raw_subject["birth_place"]
+        context_payload["analysis_place"] = raw_subject["birth_place"]
 
     return {
         "subjects": {subject_id: subject_profile},

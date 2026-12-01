@@ -1,9 +1,8 @@
 """Mixed natal/directed midpoint pairs under one declared uniform solar arc.
 
-Witte1925 pp53-54 motivates mixed layers. This finite catalogue is our explicit
-algebraic reconstruction, not a transcription of every original direction or
-transit. Arc-invariant relations are retained separately from timing-dependent
-geometry. No source event assertions or interpretation keywords are imported.
+Witte 1925 pp53-54 motivates mixed layers. This catalogue computes the algebraic
+mixed-layer midpoint pairs; arc-invariant relations are retained separately from
+timing-dependent geometry.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ SOURCE = {
     "author": "Alfred Witte",
     "title": "Direktionen und Planetenbilder, Astrologische Rundschau XVII/2, May1925, pp52-55",
     "sections": ["p53: sum symmetry; p54: mixed radix and directed factors"],
-    "scope": "Motivation for named mixed-layer algebra only; no original clock key, complete method or event assertions accepted",
+    "scope": "Mixed natal/directed midpoint-pair algebra under a uniform solar arc",
 }
 
 
@@ -225,5 +224,4 @@ def mixed_pair_geometry(
             "continuous_interval_proven": False,
         },
         "sources": [SOURCE],
-        "full_original_method_accepted": False,
     }

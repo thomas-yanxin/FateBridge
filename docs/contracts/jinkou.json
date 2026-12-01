@@ -2,29 +2,33 @@
   "call_guidance": {
     "branch_stars_scope": "京本PDF118–120所选七项神煞只给历法目标与三位本支事实。驿马条用月建支，天赦比完整日干支；不借六壬日马、月将或贵神落宫替代。",
     "god_yin_scope": "类神阴神按实际天将所乘支再查上神，天乙依所选昼夜表互取；与四课第二、四课的阴神称谓分层。年命上神缺项保留未知，季节本空事实不替代有效空亡及日辰德合相生，综合类神可用性仍未裁。金口诀附带六壬盘的本层不替代金口诀四位取用。",
-    "month_general_scope": "jinkou.overview.month_general是依中气确定的月将本位；yuejiang是月将加时后落在地分的将神，对应四位将神行。两支可不同，解释分别说明，不将落地分的支称为中气月将本位。快照使用月将本位、将神落地分两个标签。",
-    "natal_course_scope": "jinkou.natal_course以已确认本命支另起完整四位课；未给本命支及明确出生年干支则course={}。它不是出生时刻命盘，不需要猜生时、性别或岁序；本命支作派生地分，主课原地分保留，日干、占时、月将、昼夜选择不改。不因重复提问自动换将或换日，也不宣称原典全书或预测有效。",
+    "month_general_scope": "overview.month_general是依中气确定的月将本位；yuejiang是月将加时后落在地分的将神，对应四位将神行。两支可不同，解释分别说明，不将落地分的支称为中气月将本位。快照使用月将本位、将神落地分两个标签。",
+    "natal_course_scope": "natal_course以已确认本命支另起完整四位课；未给本命支及明确出生年干支则course={}。它不是出生时刻命盘，不需要猜生时、性别或岁序；本命支作派生地分，主课原地分保留，日干、占时、月将、昼夜选择不改。不因重复提问自动换将或换日。",
     "published_term_dates_scope": "逐项读取实际solar_term_dependencies中的published_date_reference：按固定UTC+08对照香港天文台1901—2100逐日表，日期相符只表示同一天，不认证交气秒数或全部历法。date_mismatch保留两日期，不能称官方一致或移动交界凑表；outside_published_range是无资料，不能说相符或不符。与分析时区、真太阳钟、历史时间约定及未来闰秒假设分列，金口诀仍按同次四位解释。",
-    "seasonal_evidence_scope": "探原季节五态用本次月建支，不用月将支。当前季月整月配置分别计算支神、天将固有五行和地盘五态，日干五态不替代它们。真空／半空只列支神本空与季节状态的条件，天空天将及坐空不替换本空；季末十八日异法、扶助冲剋及角色例外后的有效真半未裁，不把原文效力折扣说成成功率。金口诀本课与附带六壬分开，不能借本层代替金口诀日下五态或综合取用。",
-    "transmission_progression_scope": "探原PDF110–111三传连茹／间断：sequence_direction只指支序；raw_branch_empty_conditional_*仅在支神本空适用假设下释读，不把坐空或天将天空替代本空。effective_direction和comprehensive_judgement仍未裁定，不从进退字样推成败、概率或应期。"
+    "seasonal_evidence_scope": "探原季节五态用本次月建支，不用月将支。当前季月整月配置分别计算支神、天将固有五行和地盘五态，日干五态不替代它们。真空／半空只列支神本空与季节状态的条件，天空天将及坐空不替换本空；季末十八日异法、扶助冲剋及角色例外后的有效真半未裁。金口诀本课与附带六壬分开，不能借本层代替金口诀日下五态或综合取用。",
+    "transmission_progression_scope": "探原PDF110–111三传连茹／间断：sequence_direction只指支序；raw_branch_empty_conditional_*仅在支神本空适用假设下释读，不把坐空或天将天空替代本空。effective_direction和comprehensive_judgement仍未裁定。"
   },
   "default_omit": [
-    "jinkou.qi_evidence",
-    "jinkou.position_interactions",
-    "jinkou.branch_breaks",
-    "jinkou.stem_relations",
-    "jinkou.combinations",
-    "jinkou.relations",
-    "jinkou.branch_stars",
-    "jinkou.internal_strength.relations",
-    "jinkou.overview.power_basis",
-    "jinkou.patterns.evaluations",
-    "jinkou.definition_evidence",
-    "jinkou.natal_course.course",
-    "jinkou.year_fate.course",
+    "qi_evidence",
+    "position_interactions",
+    "branch_breaks",
+    "stem_relations",
+    "combinations",
+    "relations",
+    "branch_stars",
+    "internal_strength.relations",
+    "overview.power_basis",
+    "patterns.evaluations",
+    "definition_evidence",
+    "natal_course.course",
+    "year_fate.course",
     "calendar_context"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "calendar_basis": {
       "fields": [
         "calendar_context"
@@ -33,29 +37,29 @@
     },
     "interactions": {
       "fields": [
-        "jinkou.qi_evidence",
-        "jinkou.position_interactions",
-        "jinkou.branch_breaks",
-        "jinkou.stem_relations",
-        "jinkou.combinations",
-        "jinkou.relations",
-        "jinkou.branch_stars",
-        "jinkou.internal_strength.relations",
-        "jinkou.overview.power_basis"
+        "qi_evidence",
+        "position_interactions",
+        "branch_breaks",
+        "stem_relations",
+        "combinations",
+        "relations",
+        "branch_stars",
+        "internal_strength.relations",
+        "overview.power_basis"
       ],
       "purpose": "展开四位旺相气势、干支合冲刑破、神煞与旺衰依据。"
     },
     "natal_courses": {
       "fields": [
-        "jinkou.natal_course.course",
-        "jinkou.year_fate.course"
+        "natal_course.course",
+        "year_fate.course"
       ],
       "purpose": "展开本命与行年另起四位课盘明细。"
     },
     "patterns": {
       "fields": [
-        "jinkou.patterns.evaluations",
-        "jinkou.definition_evidence"
+        "patterns.evaluations",
+        "definition_evidence"
       ],
       "purpose": "展开六十四课钤判定依据与条文出处。"
     }
@@ -64,21 +68,21 @@
     "fields": [
       "analysis_context",
       "four_pillars",
-      "jinkou.overview",
-      "jinkou.rows",
-      "jinkou.motions",
-      "jinkou.internal_strength",
-      "jinkou.qi_evidence",
-      "jinkou.position_interactions",
-      "jinkou.branch_breaks",
-      "jinkou.stem_relations",
-      "jinkou.patterns",
-      "jinkou.use_evidence",
-      "jinkou.relations",
-      "jinkou.calendar_policy",
-      "jinkou.ruleset",
-      "jinkou.natal_course.status",
-      "jinkou.natal_course.natal_branch"
+      "overview",
+      "rows",
+      "motions",
+      "internal_strength",
+      "qi_evidence",
+      "position_interactions",
+      "branch_breaks",
+      "stem_relations",
+      "patterns",
+      "use_evidence",
+      "relations",
+      "calendar_policy",
+      "ruleset",
+      "natal_course.status",
+      "natal_course.natal_branch"
     ]
   },
   "input": {
@@ -217,7 +221,13 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。",
+        "description": "性别（可选）。规范值：male / female / unknown；省略默认 unknown。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"

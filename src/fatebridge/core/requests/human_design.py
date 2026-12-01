@@ -3,8 +3,9 @@
 from typing import Literal
 
 from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
-from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
 
 
 class HumanDesignRequest(FateBridgeBaseRequest):
@@ -15,23 +16,30 @@ class HumanDesignRequest(FateBridgeBaseRequest):
     birth_hour: int = Field(
         ge=0, le=23, description="记录的当地民用出生时；未知时不能套默认"
     )
-    birth_minute: int = Field(ge=0, le=59, description="出生分钟，必须提供")
+    birth_minute: int = Field(
+        default=0, ge=0, le=59, description="出生分钟（0-59），省略默认 0"
+    )
     birth_second: int = Field(
         default=0,
         ge=0,
         le=60,
         description="省略按第0秒计算；60仅接受冻结IERS已公布的UTC正闰秒",
     )
-    birth_timezone: str = Field(
-        description="必须提供 IANA 时区、UTC 偏移或十进制小时数"
+    birth_place: str | None = Field(
+        default=None,
+        description="出生地名称（支持离线地名库自动补全 birth_timezone）",
+    )
+    birth_timezone: str | None = Field(
+        default=None,
+        description="IANA 时区、UTC 偏移或十进制小时数；省略时可由 birth_place 自动补全",
     )
     node_mode: Literal["true", "mean"] = Field(
         default="true",
         description="真交点或平交点",
     )
-    require_swiss_files: bool = Field(
-        default=False,
-        description="为真时要求实际使用 Swiss 数据文件；否则允许 Moshier 后端",
+    ephemeris_policy: Literal["auto", "require_data_files"] = Field(
+        default="auto",
+        description="星历数据策略：auto 或 require_data_files",
     )
     birth_time_uncertainty_minutes: int = Field(
         default=0,
@@ -49,13 +57,26 @@ class HumanDesignRequest(FateBridgeBaseRequest):
     )
     partner: dict[str, object] | None = Field(
         default=None,
-        description="可选合盘对象出生参数（含 birth_year..birth_timezone），计算关系合盘通道",
+        description="可选合盘对象出生参数（含 birth_year..birth_hour，可选 birth_minute 与 birth_timezone/birth_place），计算关系合盘通道",
     )
 
     @model_validator(mode="after")
     def _validate_clock(self) -> "HumanDesignRequest":
         from fatebridge.core.human_design.time import resolve_birth_clock
 
+        apply_place_location(
+            self,
+            place_field="birth_place",
+            lon_field=None,
+            lat_field=None,
+            tz_field="birth_timezone",
+        )
+        if self.birth_timezone is None or not self.birth_timezone.strip():
+            raise PydanticCustomError(
+                "missing_birth_timezone",
+                "必须提供 birth_timezone（IANA 时区或 UTC 偏移），或提供支持的 birth_place 自动解析时区",
+                {"path": "birth_timezone"},
+            )
         resolve_birth_clock(
             birth_year=self.birth_year,
             birth_month=self.birth_month,
@@ -69,17 +90,13 @@ class HumanDesignRequest(FateBridgeBaseRequest):
             from fatebridge.core.human_design.cycles import validate_cycle_reference
 
             validate_cycle_reference(
-                **self.model_dump(
-                    include={
-                        "birth_year",
-                        "birth_month",
-                        "birth_day",
-                        "birth_hour",
-                        "birth_minute",
-                        "birth_second",
-                        "birth_timezone",
-                        "cycle_reference_datetime",
-                    }
-                )
+                birth_year=self.birth_year,
+                birth_month=self.birth_month,
+                birth_day=self.birth_day,
+                birth_hour=self.birth_hour,
+                birth_minute=self.birth_minute,
+                birth_second=self.birth_second,
+                birth_timezone=self.birth_timezone,
+                cycle_reference_datetime=self.cycle_reference_datetime,
             )
         return self

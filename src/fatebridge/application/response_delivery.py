@@ -1,18 +1,22 @@
 """Prepare shared output before transport-specific JSON serialization."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from pydantic import BaseModel, JsonValue
 
-from fatebridge.application.delivery_flags import FIELDS_FLAG_DESC as FIELDS_FLAG_DESC
-from fatebridge.application.delivery_flags import INCLUDE_FLAG_DESC as INCLUDE_FLAG_DESC
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.projection import (
     include_issues,
     project_fields,
+    prune_audit_fields,
     prune_omitted_paths,
 )
 from fatebridge.application.tool_spec import ToolSpec
+from fatebridge.core.public_output import (
+    AUDIT_VIEW_NAME,
+    RECEIPT_TELEMETRY_KEYS,
+    schema_audit_paths,
+)
 from fatebridge.utils.errors import ParameterError
 
 
@@ -84,16 +88,22 @@ def _summarize_omitted(
     return omitted_views, remaining_fields
 
 
-def _slim_run_metadata(
-    payload: dict[str, JsonValue],
+def _build_slim_run_metadata(
+    metadata: Mapping[str, JsonValue],
     *,
-    omitted_views: list[str] = (),  # type: ignore[assignment]
-    omitted_fields: list[str] = (),  # type: ignore[assignment]
-) -> dict[str, JsonValue]:
-    metadata = payload.get("run_metadata")
-    if not isinstance(metadata, dict):
-        return payload
+    include_receipt: bool = False,
+    extra_receipt_keys: Iterable[str] = (),
+) -> tuple[dict[str, JsonValue], bool]:
+    """Build deterministic action-only or full-receipt run_metadata and report telemetry omission."""
+    warnings = metadata.get("warnings")
+    clock_timezones = metadata.get("clock_timezones")
+    clock_was_read = (isinstance(clock_timezones, list) and bool(clock_timezones)) or (
+        isinstance(warnings, list) and "current_time_frozen" in warnings
+    )
+    kept_extra = set(extra_receipt_keys)
     cleaned: dict[str, JsonValue] = {}
+    receipt_slimmed = False
+
     for key, value in metadata.items():
         if key in {"omitted_views", "omitted_fields"}:
             continue
@@ -101,11 +111,54 @@ def _slim_run_metadata(
             continue
         if key in {"warnings", "clock_timezones", "replay_overrides"} and not value:
             continue
+        if not include_receipt:
+            if key in RECEIPT_TELEMETRY_KEYS:
+                if key in kept_extra:
+                    cleaned[key] = value
+                else:
+                    receipt_slimmed = True
+                continue
+            if key == "as_of" and not clock_was_read:
+                if key in kept_extra:
+                    cleaned[key] = value
+                else:
+                    receipt_slimmed = True
+                continue
         cleaned[key] = value
-    if omitted_views:
-        cleaned["omitted_views"] = list(omitted_views)
+    return cleaned, receipt_slimmed
+
+
+def _slim_run_metadata(
+    payload: dict[str, JsonValue],
+    *,
+    omitted_views: Iterable[str] = (),
+    omitted_fields: Iterable[str] = (),
+    include_receipt: bool = False,
+    include_audit: bool = False,
+    extra_receipt_keys: Iterable[str] = (),
+    audit_fields_pruned: bool = False,
+) -> dict[str, JsonValue]:
+    metadata = payload.get("run_metadata")
+    if not isinstance(metadata, dict):
+        return payload
+    cleaned, receipt_slimmed = _build_slim_run_metadata(
+        metadata,
+        include_receipt=include_receipt,
+        extra_receipt_keys=extra_receipt_keys,
+    )
+    final_views: list[JsonValue] = list(omitted_views)
+    if (
+        not include_audit
+        and (audit_fields_pruned or receipt_slimmed)
+        and AUDIT_VIEW_NAME not in final_views
+    ):
+        final_views.append(AUDIT_VIEW_NAME)
+    if final_views:
+        cleaned["omitted_views"] = final_views
     if omitted_fields:
         cleaned["omitted_fields"] = list(omitted_fields)
+    if not cleaned:
+        return {k: v for k, v in payload.items() if k != "run_metadata"}
     return {**payload, "run_metadata": cleaned}
 
 
@@ -131,19 +184,36 @@ def deliver_response(
     fields: list[str] | None = None,
     failed: bool = False,
 ) -> dict[str, JsonValue]:
-    """Deliver isomorphic canonical output with default_omit pruning, include, or strict fields projection."""
+    """Deliver isomorphic canonical output with default_omit/audit pruning, include, or strict fields projection."""
     validate_delivery_controls(include, fields)
     if failed:
-        return _slim_run_metadata(payload)
+        return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
 
     if fields:
-        projected = _slim_run_metadata(project_fields(payload, fields))
+        projected = project_fields(payload, fields)
+        requested_meta = any(
+            field == "run_metadata" or field.startswith("run_metadata.")
+            for field in fields
+        )
+        if requested_meta:
+            projected = _slim_run_metadata(
+                projected, include_receipt=True, include_audit=True
+            )
+        else:
+            raw_meta = payload.get("run_metadata")
+            if isinstance(raw_meta, dict):
+                actionable, _ = _build_slim_run_metadata(
+                    raw_meta, include_receipt=False
+                )
+                if actionable:
+                    projected = {**projected, "run_metadata": actionable}
         if "summary" in projected:
             return _apply_summary_builder(projected, spec=spec, request=request)
         return projected
 
     include_items = list(dict.fromkeys(include)) if include else []
     omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
+    include_audit = ("*" in include_items) or (AUDIT_VIEW_NAME in include_items)
     unomit_patterns: list[str] = []
 
     if include_items:
@@ -158,9 +228,13 @@ def deliver_response(
             raise ParameterError("输出包含字段无效", issues)
         if "*" in include_items:
             return _apply_summary_builder(
-                _slim_run_metadata(payload), spec=spec, request=request
+                _slim_run_metadata(payload, include_receipt=True, include_audit=True),
+                spec=spec,
+                request=request,
             )
         for item in include_items:
+            if item == AUDIT_VIEW_NAME:
+                continue
             if views is not None and item in views:
                 unomit_patterns.extend(views[item]["fields"])
                 if item in payload:
@@ -168,14 +242,38 @@ def deliver_response(
             else:
                 unomit_patterns.append(item)
 
-    if not omit_patterns:
-        return _apply_summary_builder(
-            _slim_run_metadata(payload), spec=spec, request=request
+    if omit_patterns:
+        pruned, omitted_domain = prune_omitted_paths(
+            payload, omit_patterns, unomit_patterns
+        )
+    else:
+        pruned, omitted_domain = payload, []
+
+    audit_fields_pruned = False
+    if not include_audit:
+        audit_schema = schema_audit_paths(
+            spec.output_model if spec is not None else None
+        )
+        pruned, audit_fields_pruned = prune_audit_fields(
+            pruned, schema_paths=audit_schema, include_paths=unomit_patterns
         )
 
-    pruned, omitted = prune_omitted_paths(payload, omit_patterns, unomit_patterns)
-    omitted_views, omitted_fields = _summarize_omitted(spec, omitted, unomit_patterns)
+    omitted_views, omitted_fields = _summarize_omitted(
+        spec, omitted_domain, unomit_patterns
+    )
+    include_receipt = include_audit or ("run_metadata" in unomit_patterns)
+    extra_receipt_keys = tuple(
+        path.removeprefix("run_metadata.")
+        for path in unomit_patterns
+        if path.startswith("run_metadata.")
+    )
     delivered = _slim_run_metadata(
-        pruned, omitted_views=omitted_views, omitted_fields=omitted_fields
+        pruned,
+        omitted_views=omitted_views,
+        omitted_fields=omitted_fields,
+        include_receipt=include_receipt,
+        include_audit=include_audit,
+        extra_receipt_keys=extra_receipt_keys,
+        audit_fields_pruned=audit_fields_pruned,
     )
     return _apply_summary_builder(delivered, spec=spec, request=request)

@@ -20,7 +20,7 @@ BIRTH: dict[str, int | str] = {
     "birth_month": 6,
     "birth_day": 15,
     "birth_hour": 10,
-    "gender": "男",
+    "gender": "male",
 }
 ANALYSIS: dict[str, int] = {
     "analysis_year": 2024,

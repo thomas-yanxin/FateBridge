@@ -17,31 +17,35 @@ from fatebridge.core.astrodice import (
     normalize_sign,
     validate_context,
 )
+from fatebridge.utils.astro_vocab import canonical_body_id, canonical_sign_id
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
-from fatebridge.utils.house_systems import InvalidHouseSystemError, house_system_fields
+from fatebridge.utils.house_systems import (
+    InvalidHouseCodeError,
+    OfflineHouseSystem,
+    UnsupportedGauquelinError,
+    normalize_zodiac_type,
+    resolve_offline_house_code,
+)
 
 
 def _resolve_otherbu_chart_options(
-    house_system: int | str, zodiac_type: str
-) -> tuple[int, str, int, str]:
+    house_system: OfflineHouseSystem, zodiac_type: str
+) -> tuple[OfflineHouseSystem, OfflineHouseSystem, int, str]:
     if isinstance(house_system, bool):
         raise ValueError("house_system不能为布尔值，仅用于附加天象盘")
     try:
-        house_fields = house_system_fields(house_system, default="D")
-    except InvalidHouseSystemError as exc:
+        resolve_offline_house_code(house_system)
+    except (InvalidHouseCodeError, UnsupportedGauquelinError) as exc:
         raise ValueError(str(exc)) from exc
-    hsys = house_fields["house_system_code"]
-    if hsys is None:
-        raise ValueError("house_system仅支持0..8对应宫制，仅用于附加天象盘")
     if not isinstance(zodiac_type, str):
-        raise ValueError("zodiac_type必须为Tropic或Sidereal，仅用于附加天象盘")
-    token = zodiac_type.strip().casefold()
-    if token in {"tropic", "tropical"}:
-        return hsys, house_fields["house_system"], 0, "Tropic"
-    if token == "sidereal":
-        return hsys, house_fields["house_system"], 1, "Sidereal"
-    raise ValueError("zodiac_type必须为Tropic或Sidereal，仅用于附加天象盘")
+        raise ValueError("zodiac_type必须为tropical或sidereal，仅用于附加天象盘")
+    normalized = normalize_zodiac_type(zodiac_type)
+    if normalized == "tropical":
+        return house_system, house_system, 0, "tropical"
+    if normalized == "sidereal":
+        return house_system, house_system, 1, "sidereal"
+    raise ValueError("zodiac_type必须为tropical或sidereal，仅用于附加天象盘")
 
 
 def build_otherbu_result(
@@ -56,12 +60,12 @@ def build_otherbu_result(
     house: int | None = None,
     planet: str | None = None,
     question: str | None = None,
-    house_system: int | str = "D",
-    zodiac_type: str = "Tropic",
+    house_system: OfflineHouseSystem = "equal_mc",
+    zodiac_type: str = "tropical",
     fortune_method: str = "sect_reversing",
 ) -> dict[str, Any]:
-    normalized_sign = normalize_sign(sign)
-    normalized_planet = normalize_planet(planet)
+    normalized_sign = canonical_sign_id(normalize_sign(sign))
+    normalized_planet = canonical_body_id(normalize_planet(planet))
     normalized_house = normalize_house(house)
     hsys, resolved_house_system, zodiacal, normalized_zodiac_type = (
         _resolve_otherbu_chart_options(house_system, zodiac_type)
@@ -106,7 +110,7 @@ def build_otherbu_result(
             "engine_backend": "symbolic_rules",
             "engine_precision": "sign_and_house_only",
             "dice_house1_longitude": first_longitude,
-            "dice_target_house": f"House{normalized_house + 1}",
+            "dice_target_house": f"house_{normalized_house + 1}",
             "longitude_meaning": "宫首经度仅为假设整宫轮坐标；非观测宫头或真实上升点。",
         },
         "chart": {
@@ -116,7 +120,7 @@ def build_otherbu_result(
                 {
                     "id": normalized_planet,
                     "sign": normalized_sign,
-                    "house": f"House{normalized_house + 1}",
+                    "house": f"house_{normalized_house + 1}",
                 }
             ],
             "angles": {},

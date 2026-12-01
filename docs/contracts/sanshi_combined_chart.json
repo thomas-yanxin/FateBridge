@@ -1,16 +1,16 @@
 {
   "call_guidance": {
-    "conditions": "五将/门具问题通过 taiyi_gates 视图读取 taiyi.condition_assessment；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。即使两层满足也不推出实际成败。",
+    "conditions": "五将/门具问题通过 taiyi_gates 视图读取 taiyi.condition_assessment；全部阻断按同次patterns路径解释。年/月/日/时计依实际门盘合取；three_gates未评估（status=not_assessed或pending，如太乙入中五宫）时conditions_satisfied与menju_jiangfa保持null，不能改成满足。",
     "count_sources": "核对 taiyi.calendar_summary 中的计数来源时分开当前二目/算数、所选原表字面、书影校读和源位置重算。三者不互相覆盖；两算相符不认证目位或全盘相符，原表差异仍未裁定。适用于年/月/日/时计循环核心。",
-    "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计需先在 taiyi_options 设 day（历法规则与定计推演见 taiyi_gates 视图，摘要见 taiyi.calendar_summary），保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
+    "daily": "calculation_mode=day明确选金钥匙冬至前甲子积日；合参置taiyi_options。按所选钟面零时换日，不乘十二；同日甲子纳入是现代约定，不能套用时计720时相位不变。日计需先在 taiyi_options 设 day（历法规则见 audit、定计推演见 taiyi_gates 视图，摘要见 taiyi.calendar_summary），保留十精未知、正文与课式异数，全年十神不当作十精。 天时按十二支通则计算，有年度第10数亥及金镜/统宗补证；日44例坤与实际酉并列为差异，不能将源文坤写成实际计算值。太乙数只给局序，四宫语义仍未知。",
     "elemental_relations": "读取 taiyi.calendar_summary 中的五行片段以核二目纳音所选十六神五行关系。天目/地目按原文语境与文昌主、始击客对应，不套六十甲子日柱纳音；空间关和五将合取不由本项覆盖。",
-    "enclosures": "提挟格局通过 taiyi_gates 视图读取（摘要见 taiyi.pattern_summary）：李法太乙与一将夹正宫、同方大小二将短弧夹太乙或对方目将分层。间神按原位读取，不并八门扇区，几何命中不认证完整挟闭。实际格局记录在taiyi.patterns、pattern_summary与condition_assessment；完整挟闭、四郭固杜未评估，未命中不代替不存在，不套用现实胜负断语。",
+    "enclosures": "提挟格局通过 taiyi_gates 视图读取（摘要见 taiyi.pattern_summary）：李法太乙与一将夹正宫、同方大小二将短弧夹太乙或对方目将分层。间神按原位读取，不并八门扇区，几何命中不认证完整挟闭。实际格局记录在taiyi.patterns、pattern_summary与condition_assessment；完整挟闭、四郭固杜未评估，未命中不代替不存在。",
     "gates": "年/月按预先所选王法核三门；李法四盘及定计目门盘另列比较。默认至点时计（jinjing_hour_solstice_v1）按王法240门盘与定计计算；明确选key_hour_winter_jiazi_v1可算完整积时、时支合神、定计和阴阳四门（中五宫等未评估情形三门conditions_satisfied仍为null）。各配置不按结果择优，不借奇门门盘补齐。",
     "god_yin_scope": "类神阴神按实际天将所乘支再查上神，天乙依所选昼夜表互取；与四课第二、四课的阴神称谓分层。年命上神缺项保留未知，季节本空事实不替代有效空亡及日辰德合相生，综合类神可用性仍未裁。金口诀附带六壬盘的本层不替代金口诀四位取用。",
-    "historical_dates": "输入日期统一为推算公历；儒略历日期须先明确转换。核对实际calendar_rules及积数，固定现代时区及代表钟面须明示，不代表完整古历、全盘原典符合或应验，不能把未知古例时地补造成事实。",
+    "historical_dates": "输入日期统一为推算公历；儒略历日期须先明确转换。核对实际calendar_rules及积数，固定现代时区及代表钟面须明示，不能把未知古例时地补造成事实。",
     "historical_year": "year_profile仅用于year：jinjing_year_historical_table_v1选381—385晋历主表；jinjing_year_qiliang_table_v1选501—505齐梁史历表，保留502闰四月及未决闰五月／六月候选。两者各62个月1831日、范围外拒绝；默认现代农历保持，不自动按日期选配置。",
     "hour_profiles": "hour_profile仅用于hour；默认jinjing_hour_solstice_v1是现代至点置一。key_hour_winter_jiazi_v1按金钥匙冬至前甲子连续积时，calendar_rules.hour_origin保存同盘日期、完整积时和现代23时子初约定。合参放在taiyi_options。不可把只求太乙宫的甲己捷数代替完整积时，也不宣称古历复原。",
-    "interpretation": "三式共用输入与历法，不能当三份独立证据；未定义统一事件规则，不输出综合胜率。",
+    "interpretation": "三式共用输入与历法，按各自规则分别解读，不合并为统一事件评分。",
     "monthly": "仅month可选month_profile。省略保留金镜六纪节月；key_month_tianzheng_jie_v1按金钥匙完年乘十二、加天地二正与本月名义序，仍按现代节月边界。full积月及1504截数分别返回，不先约360求240门周。KEY直门加定计目，原门段684/184/死4与本盘原例相位695/215/惊5并列，三门主体未裁定。独立历表若显示农历月与节月不符须明示，不按吉凶改选方法。",
     "options": "taiyi_options只接受calculation_mode=year/month/day/hour及对应year_profile/month_profile/hour_profile；阴阳遁和布盘方向由实际计法与日期计算。",
     "qimen_profiles": "首读保留已选八神、九星旺相、三奇入墓配置的id、书名、来源及异文说明；具体顺序、旺相映射和未采用候选按同次qimen.rule_profiles续读。配置说明不能代替实际宫位事实，未读取不视为不存在。",
@@ -21,7 +21,6 @@
   },
   "default_omit": [
     "qimen.palaces",
-    "qimen.calendar_policy",
     "qimen.assessment",
     "qimen.structure",
     "qimen.fushi_hexagram",
@@ -40,8 +39,6 @@
     "liuren.day_placement_patterns",
     "liuren.cross_harmony",
     "liuren.transmission_progression",
-    "liuren.calendar_policy",
-    "liuren.meta",
     "liuren.classification",
     "liuren.overview",
     "taiyi.gates",
@@ -51,15 +48,17 @@
     "taiyi.counter_cycles",
     "taiyi.shiji_derivation",
     "taiyi.determinate_calculation",
-    "taiyi.calendar_rules",
     "taiyi.palace_marks",
     "taiyi.center_marks",
     "taiyi.extra_palace_marks",
     "synthesis.palace_correspondences",
-    "synthesis.noble_source_assessment",
-    "subresults"
+    "synthesis.noble_source_assessment"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "liuren_board": {
       "fields": [
         "liuren.twelve_board",
@@ -75,17 +74,14 @@
         "liuren.day_placement_patterns",
         "liuren.cross_harmony",
         "liuren.transmission_progression",
-        "liuren.calendar_policy",
-        "liuren.meta",
         "liuren.classification",
         "liuren.overview"
       ],
-      "purpose": "展开六壬十二神盘、四课、十二长生、神煞及历法与合冲证据。"
+      "purpose": "展开六壬十二神盘、四课、十二长生、神煞与合冲证据。"
     },
     "qimen_board": {
       "fields": [
         "qimen.palaces",
-        "qimen.calendar_policy",
         "qimen.assessment",
         "qimen.structure",
         "qimen.fushi_hexagram",
@@ -93,12 +89,6 @@
         "qimen.ju_decision"
       ],
       "purpose": "展开奇门九宫盘、局数依据、结构格局与暗干映射。"
-    },
-    "subresults": {
-      "fields": [
-        "subresults"
-      ],
-      "purpose": "展开奇门、大六壬与太乙原始子排盘结果载荷。"
     },
     "synthesis_details": {
       "fields": [
@@ -115,10 +105,9 @@
         "taiyi.long_cycles",
         "taiyi.counter_cycles",
         "taiyi.shiji_derivation",
-        "taiyi.determinate_calculation",
-        "taiyi.calendar_rules"
+        "taiyi.determinate_calculation"
       ],
-      "purpose": "展开太乙八门、格局周期、时计推演与历法规则。"
+      "purpose": "展开太乙八门、格局周期与时计推演。"
     },
     "taiyi_palace_marks": {
       "fields": [
@@ -317,8 +306,83 @@
       }
     },
     "additionalProperties": false,
-    "description": "Request model for sanshiunited.",
+    "description": "Request model for sanshi_combined_chart.",
     "properties": {
+      "analysis_day": {
+        "description": "Analysis day (1-31)",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_hour": {
+        "description": "Analysis hour (0-23)",
+        "maximum": 23,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_latitude": {
+        "description": "起局纬度（可选，供大六壬等扩展定位使用）",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_longitude": {
+        "description": "Analysis longitude",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_minute": {
+        "default": 0,
+        "description": "Analysis minute (0-59)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_month": {
+        "description": "Analysis month (1-12)",
+        "maximum": 12,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_place": {
+        "description": "起局/起课地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_second": {
+        "default": 0,
+        "description": "Analysis second (0-59)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_timezone": {
+        "description": "Analysis timezone (IANA name or UTC offset)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_utc_offset": {
+        "description": "已确认的民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_year": {
+        "description": "Analysis year, e.g., 2026",
+        "type": "integer"
+      },
       "corner_lodging": {
         "default": "both",
         "description": "四维及中宫对应六壬地支寄支方式：both（默认并列同宫两支）、first_branch、second_branch 或 unassessed。",
@@ -329,19 +393,6 @@
           "both"
         ],
         "type": "string"
-      },
-      "date": {
-        "description": "推算公历日期，例如2028-04-06；历史儒略历标签须先明确转换，不自动切换历制。",
-        "type": "string"
-      },
-      "latitude": {
-        "default": "31n13",
-        "description": "Latitude text or decimal",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
       },
       "liuren_guiren_profile": {
         "default": "liuren_common_v1",
@@ -366,22 +417,6 @@
           "null"
         ]
       },
-      "longitude": {
-        "default": "121e28",
-        "description": "Longitude text or decimal",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
-      },
-      "place": {
-        "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "qimen_options": {
         "$ref": "#/$defs/QimenOptions",
         "description": "奇门：ju_method=zhirun（置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；仅支持转盘layout=direct和零平移"
@@ -390,18 +425,6 @@
         "$ref": "#/$defs/TaiyiOptions",
         "description": "太乙calculation_mode=year/month/day/hour，默认year；仅year可设year_profile=jinjing_year_historical_table_v1选381—385晋历主表，或jinjing_year_qiliang_table_v1选501—505齐梁史历表并保留502年闰标分歧；范围外拒绝，其他两术古历不因而认证；默认年计仍为通用现代农历。仅month可设month_profile=jinjing_month_jie_360_v1（默认金镜）/key_month_tianzheng_jie_v1（金钥匙天地二正，现代节月适配，门数分歧及三门未知保留）；day为金钥匙冬至前甲子积日、所选钟面零时换日，附十精及异数；仅hour可设hour_profile=jinjing_hour_solstice_v1（默认现代至点置一）或key_hour_winter_jiazi_v1（金钥匙完整积时/时支合神/四门，三门主体未决）。shiji_profile 可选《金镜》卷二推演、卷三表列始击并重算客算、或卷三表列始击与客算。接受 calculation_mode、shiji_profile 及对应计法的 year_profile、month_profile、hour_profile。阴阳遁与布盘方向由实际计法和日期决定。日计古历日期仍未复原，不按吉凶择法。"
       },
-      "time": {
-        "description": "Time string, e.g. 09:33:00",
-        "type": "string"
-      },
-      "timezone": {
-        "default": "+08:00",
-        "description": "Timezone spec",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "use_true_solar_time": {
         "default": true,
         "description": "Enable local true solar time correction before sanshi aggregation (default on — 式占 keys off the apparent-solar 时辰)",
@@ -409,8 +432,10 @@
       }
     },
     "required": [
-      "date",
-      "time"
+      "analysis_year",
+      "analysis_month",
+      "analysis_day",
+      "analysis_hour"
     ],
     "type": "object"
   },

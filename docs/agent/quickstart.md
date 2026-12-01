@@ -2,7 +2,7 @@
 
 [文档中心](../README.md) · [完整消费协议](protocol.md) · [核心概念](concepts.md) · [MCP 部署](mcp-deployment.md)
 
-FateBridge 只返回结构化确定性事实（符号、坐标、得分、分层状态与运行回执），不替代 Agent 解读。按 **1. 发现 → 2. 调用 → 3. 解读 → 4. 恢复** 执行。
+FateBridge 只返回干净、紧凑、确定性的结构化计算事实（符号、坐标、得分、分层状态与可操作告警；完整溯源与执行回执按需获取），不替代 Agent 解读。按 **1. 发现 → 2. 调用 → 3. 解读 → 4. 恢复** 执行。
 
 ## 1. 发现
 
@@ -32,11 +32,11 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
 | 发现 | `discover_tools(...)` | `GET /api/tools?...` | `fatebridge discover ...` | `fatebridge.discover(...)` / `.tools(...)` |
 | 单次调用 | `run_calculation(tool, arguments)` | `POST /api/<route>` + JSON body | `fatebridge <tool> --...` | `fatebridge.run(tool, arguments)` |
 | 批量调用 | `run_batch(subjects, context, calls)` | `POST /api/batch` + JSON body | `fatebridge batch --request-file` | `fatebridge.batch(calls, subjects=...)` |
-| `include`（互斥） | `include=["view", "a.b"]` / `["*"]` | `?include=view` / `?include=*` | `--include view a.b` / `"*"` | `include=["view"]` / `["*"]` |
+| `include`（互斥） | `include=["view", "audit"]` / `["*"]` | `?include=view` / `?include=audit` / `?include=*` | `--include view audit` / `"*"` | `include=["view"]` / `["audit"]` / `["*"]` |
 | `fields`（互斥） | `fields=["a", "b.c"]` | `?fields=a&fields=b.c` | `--fields a b.c` | `fields=["a", "b.c"]` |
 | `as_of`（复现） | `as_of="2026-10-12T12:00:00+08:00"` | `?as_of=...` | `--as-of ...` | `as_of="..."` |
 
-**正交控制**：默认返回核心层；`include` 展开 `omit_views`/点号路径/`*`，`fields` 做严格路径替换投影，**二者互斥**；`as_of` 冻结隐式当前时钟以便复现。
+**正交控制（三层交付）**：默认返回确定性核心层与可操作信号（无告警且无省略时不输出 `run_metadata`）；`include` 展开领域 `omit_views`、通用 `"audit"` 视图（学术/工程溯源 + 完整执行回执）、点号路径或 `["*"]` 无损全量；`fields` 做严格路径替换投影（无告警且未显式投影 `run_metadata` 时省略之）；**`include` 与 `fields` 互斥**；`as_of` 冻结隐式当前时钟以便复现。
 
 ```json
 {
@@ -52,11 +52,11 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
-    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
@@ -71,9 +71,9 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
 | `status` | 顶层 / `batch` | 单工具（风水等）为 `complete`/`partial`；`batch` 为 `ok`/`partial_error`/`error` |
 | `coverage` | 分层结果 | 检查 `implemented_layers`、`missing_inputs`、`not_requested_layers`；缺项不等于否定 |
 | `conflicts` | 分层结果 | 多流派分歧并列保留，转述时分别说明，不平均或合并为总分 |
-| `omitted_views` / `omitted_fields` | `run_metadata` | 被默认省略的视图名或局部路径；需补充证据时用 `include` 按名展开 |
+| `omitted_views` / `omitted_fields` | `run_metadata` | 被默认省略的领域视图名、通用 `"audit"` 视图或局部路径；按需用 `include` 展开 |
 | `engine_is_approximate` | `run_metadata` | 仅 `true` 时出现；提示星历为降级/近似模型，不可当作高精度结果 |
-| `time_adjustment` | `person_info` 等 | 核对实际时区、真太阳时校正量及是否回退钟表时间 |
+| `time_adjustment` | `person_info` 等 | 仅真实校正或回退/警告时留在核心层，核对实际时区与真太阳时口径（未启用常态细节见 `include=["audit"]`） |
 | `shared` + `$ref` | `batch` 顶层 | 批内重复子树（>=128B）被提升至 `shared`，通过 `{"$ref": "#/shared/<key>"}` 解引用 |
 
 ## 4. 恢复
@@ -90,4 +90,4 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")` 或 `discover_to
 | `usage_error` | — | `false` | 仅 CLI：检查 `--request-file` 路径、JSON 语法与命令行参数 |
 | `timeout` / `internal_error`（500） | — | `true` | `timeout` 或未捕获异常可适度退避重试原请求；持续失败则报错停止 |
 
-**复现**：把 `run_metadata.replay_overrides` 合并回原始请求，并显式传入 `run_metadata.as_of`。完整错误码表与恢复矩阵见[消费协议与恢复矩阵](protocol.md#统一错误包络与恢复矩阵)。
+**复现**：当调用产生随机种子或读取了隐式当前时钟时，默认 `run_metadata` 会直接返回 `replay_overrides` 与 `as_of`——将其合并回请求并显式传入 `as_of` 即可复现；需完整执行回执（`run_id`、`generated_at`、`engine`、`duration_ms`）时传 `include=["audit"]`（或 `["run_metadata"]`）。完整错误码表与恢复矩阵见[消费协议与恢复矩阵](protocol.md#统一错误包络与恢复矩阵)。

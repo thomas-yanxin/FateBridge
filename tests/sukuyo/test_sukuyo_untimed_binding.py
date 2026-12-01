@@ -15,9 +15,13 @@ SPEC = next(s for s in all_catalog() if s.name == "suzhan")
 @pytest.fixture(scope="module")
 def untimed():
     request = SuZhanRequest(
-        date="2024-08-04", timezone="+08:00", calendar_profile="hinoo_t1299_host27"
+        analysis_year=2024,
+        analysis_month=8,
+        analysis_day=4,
+        analysis_timezone="+08:00",
+        calendar_profile="hinoo_t1299_host27",
     )
-    return request, build_suzhan_result(**request.model_dump(exclude={"place"}))
+    return request, build_suzhan_result(**request.service_inputs())
 
 
 @pytest.mark.parametrize(
@@ -51,7 +55,7 @@ def test_rejects_invalid_date_only_layer_before_projection(untimed, fault: str) 
     elif fault == "layer":
         result["validation"]["calculation_layers"]["astronomy"] = "computed"
     elif fault == "clock_request":
-        request = request.model_copy(update={"time": "09:00:00"})
+        request = request.model_copy(update={"analysis_hour": 9})
     else:
         pass
     with pytest.raises(OutputContractError):
@@ -64,9 +68,13 @@ def test_correct_unknown_layers_validate_and_known_clock_still_requires_chart(
     request, result = untimed
     validate_output(SPEC, result, request=request)
     request = request.model_copy(
-        update={"time": "09:00:00", "latitude": "31n13", "longitude": "121e28"}
+        update={
+            "analysis_hour": 9,
+            "analysis_latitude": 31.22,
+            "analysis_longitude": 121.47,
+        }
     )
-    known = build_suzhan_result(**request.model_dump(exclude={"place"}))
+    known = build_suzhan_result(**request.service_inputs())
     validate_output(SPEC, known, request=request)
     known["chart"] = None
     with pytest.raises(OutputContractError):
@@ -77,9 +85,13 @@ def test_correct_unknown_layers_validate_and_known_clock_still_requires_chart(
 def timed(untimed):
     request, _ = untimed
     request = request.model_copy(
-        update={"time": "09:00:00", "latitude": "31n13", "longitude": "121e28"}
+        update={
+            "analysis_hour": 9,
+            "analysis_latitude": 31.22,
+            "analysis_longitude": 121.47,
+        }
     )
-    return request, build_suzhan_result(**request.model_dump(exclude={"place"}))
+    return request, build_suzhan_result(**request.service_inputs())
 
 
 @pytest.mark.parametrize(
@@ -140,18 +152,25 @@ def test_suzhan_empty_dict_acceptance_and_post_prune_summary() -> None:
     from fatebridge.application.execution import run_tool
 
     timed_args = {
-        "date": "2025-03-04",
-        "time": "12:00:00",
-        "timezone": "+08:00",
-        "latitude": "31n13",
-        "longitude": "121e28",
+        "analysis_year": 2025,
+        "analysis_month": 3,
+        "analysis_day": 4,
+        "analysis_hour": 12,
+        "analysis_minute": 0,
+        "analysis_timezone": "+08:00",
+        "analysis_latitude": 31.22,
+        "analysis_longitude": 121.47,
         "natal_mansion": "奎",
         "activity": "marriage",
     }
     default_out = run_tool(SPEC, timed_args).payload
     assert "chart" not in default_out and "astronomy" not in default_out
     assert "已生成星图" not in default_out["summary"]
-    assert "默认省略" in default_out["summary"]
+    assert "默认省略" not in default_out["summary"]
+    assert default_out["summary"].startswith("历日宿")
+    assert {"diagram", "astronomy", "audit"} <= set(
+        default_out["run_metadata"]["omitted_views"]
+    )
 
     diagram_out = run_tool(SPEC, timed_args, include=["diagram"]).payload
     assert "已生成星图" in diagram_out["summary"]

@@ -30,7 +30,9 @@ class HexagramPayload(TypedDict):
     symbol: str
 
 
-class TongSheFaComparison(TypedDict):
+class TongSheFaResult(TypedDict):
+    analysis_type: str
+    analysis_context: dict[str, str]
     selected: dict[str, str]
     base_left: HexagramPayload
     base_right: HexagramPayload
@@ -46,12 +48,6 @@ class TongSheFaComparison(TypedDict):
     lower_relation: str
     mutual_relations: dict[str, str]
     opposite_relations: dict[str, str]
-
-
-class TongSheFaResult(TypedDict):
-    analysis_type: str
-    analysis_context: dict[str, str]
-    tongshefa: TongSheFaComparison
     summary: str
 
 
@@ -148,7 +144,9 @@ def build_tongshefa_result(
     mutual_relations = _hexagram_pair_relations(mutual_left, mutual_right)
     opposite_relations = _hexagram_pair_relations(opposite_left, opposite_right)
 
-    model: TongSheFaComparison = {
+    return {
+        "analysis_type": "统摄法分析",
+        "analysis_context": selected,
         "selected": selected,
         "base_left": base_left,
         "base_right": base_right,
@@ -164,11 +162,6 @@ def build_tongshefa_result(
         "lower_relation": lower_relation,
         "mutual_relations": mutual_relations,
         "opposite_relations": opposite_relations,
-    }
-    return {
-        "analysis_type": "统摄法分析",
-        "analysis_context": selected,
-        "tongshefa": model,
         "summary": (
             f"已运行本地统摄法算法。本卦：左{base_left['name']}，右{base_right['name']}。"
             f"主关系：{main_relation}。"

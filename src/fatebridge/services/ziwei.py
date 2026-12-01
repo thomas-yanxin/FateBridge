@@ -19,9 +19,9 @@ from fatebridge.core.ziwei.calendar import (
 )
 from fatebridge.core.ziwei.chart import (
     build_ziwei_chart,
-    build_ziwei_horoscope,
     build_ziwei_rules,
 )
+from fatebridge.core.ziwei.horoscope import build_ziwei_horoscope
 from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_AGE_DIVIDE,
     DEFAULT_ZIWEI_ASTRO_TYPE,
@@ -35,7 +35,7 @@ from fatebridge.core.ziwei.tables import (
     ZiweiNatalLeapMonthPolicy,
     ZiweiScopeName,
 )
-from fatebridge.utils.birth_input import PersonInfo, normalize_gender_en
+from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.civil_time import (
     ZonedCalendar,
     parse_strict_date_text,
@@ -224,12 +224,12 @@ def calculate_ziwei_birth(
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
     year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
     birth_utc_offset: str | None = None,
-    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
 ) -> dict[str, Any]:
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     ziwei_birth = build_ziwei_chart(
         seed,
-        person.gender or "未知",
+        person.gender or "unknown",
         school=school,
         astro_type=astro_type,
         rule_profile=rule_profile,
@@ -237,7 +237,7 @@ def calculate_ziwei_birth(
         brightness_source=brightness_source,
         day_divide=day_divide,
         year_divide=year_divide,
-        natal_leap_month_policy=natal_leap_month_policy,
+        natal_leap_month_policy=leap_month_policy,
         include_calendar_basis=True,
     )
     return {
@@ -250,7 +250,7 @@ def calculate_ziwei_birth(
             "normalized_birth_datetime": format_birth_datetime_display(
                 seed.clock, include_minutes=True
             ),
-            "gender": normalize_gender_en(person.gender),
+            "gender": canonical_gender(person.gender),
             "birth_place": person.birth_place or "未提供",
             "birth_timezone": seed.timezone,
             "birth_longitude": seed.longitude,
@@ -260,7 +260,7 @@ def calculate_ziwei_birth(
             **ziwei_analysis_context_payload(seed),
             **context_basis(ziwei_birth["calendar_basis"]),
         },
-        "ziwei_birth": ziwei_birth,
+        **ziwei_birth,
     }
 
 
@@ -278,7 +278,7 @@ def calculate_ziwei_horoscope(
     birth_utc_offset: str | None = None,
     school: str = DEFAULT_ZIWEI_SCHOOL,
     astro_type: str = DEFAULT_ZIWEI_ASTRO_TYPE,
-    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
     rule_profile: str = DEFAULT_ZIWEI_PROFILE,
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
@@ -350,7 +350,7 @@ def calculate_ziwei_horoscope(
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     chart = build_ziwei_chart(
         seed,
-        person.gender or "未知",
+        person.gender or "unknown",
         school=school,
         astro_type=astro_type,
         rule_profile=rule_profile,
@@ -358,7 +358,7 @@ def calculate_ziwei_horoscope(
         brightness_source=brightness_source,
         day_divide=day_divide,
         year_divide=year_divide,
-        natal_leap_month_policy=natal_leap_month_policy,
+        natal_leap_month_policy=leap_month_policy,
         include_calendar_basis=True,
     )
     target_seed = build_ziwei_analysis_seed(
@@ -372,7 +372,7 @@ def calculate_ziwei_horoscope(
     )
     horoscope = build_ziwei_horoscope(
         chart=chart,
-        gender=person.gender or "未知",
+        gender=person.gender or "unknown",
         target_seed=target_seed,
         birth_seed=seed,
         nominal_age_basis=nominal_age_basis,
@@ -396,7 +396,7 @@ def calculate_ziwei_horoscope(
             "normalized_birth_datetime": format_birth_datetime_display(
                 seed.clock, include_minutes=True
             ),
-            "gender": normalize_gender_en(person.gender),
+            "gender": canonical_gender(person.gender),
             "birth_place": person.birth_place or "未提供",
             "birth_timezone": seed.timezone,
             "birth_longitude": seed.longitude,
@@ -421,7 +421,7 @@ def calculate_ziwei_horoscope(
             "analysis_hour": target_seed.clock.time_parts[0],
             "analysis_minute": target_seed.clock.time_parts[1],
         },
-        "ziwei_horoscope": horoscope,
+        **horoscope,
     }
 
 

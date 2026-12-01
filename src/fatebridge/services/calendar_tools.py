@@ -1,12 +1,11 @@
 """Solar-term and lunar-calendar query service entry points."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
-from fatebridge.services.calendar_input import _parse_calendar_datetime
-from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.coordinates import parse_geo_coordinate
@@ -19,19 +18,19 @@ from fatebridge.utils.solar_time import calculate_solar_time_adjustment
 @calculation_guard("全年节气盘")
 def calculate_jieqi_year(
     *,
-    year: int,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_timezone: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     jieqis: list[str] | None = None,
 ) -> dict[str, Any]:
     """
     全年节气辅助工具 - 生成全年 24 节气列表，并可筛选重点节气。
     """
-    timezone_name = timezone or DEFAULT_BIRTH_TIMEZONE
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
-    parsed_longitude = parse_geo_coordinate(longitude, axis="longitude")
-    normalized_year = int(year)
+    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
+    parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
+    normalized_year = int(analysis_year)
     annual_grid = get_jieqi_year_grid(normalized_year, timezone_name)
     requested_terms = jieqis or []
     by_name = {item["name"]: item for item in annual_grid}
@@ -49,6 +48,7 @@ def calculate_jieqi_year(
     result: dict[str, Any] = {
         "analysis_type": "solar_terms_for_year",
         "analysis_context": {
+            "analysis_year": normalized_year,
             "year": normalized_year,
             "timezone": timezone_name,
             "latitude": parsed_latitude,
@@ -67,12 +67,16 @@ def calculate_jieqi_year(
 @calculation_guard("农历换算")
 def calculate_nongli_time(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     gender: Any | None = None,
     time_alg: int = 0,
     ad: int = 1,
@@ -86,15 +90,27 @@ def calculate_nongli_time(
     if time_alg not in (0, 1):
         raise ValueError("time_alg 仅支持 0（真太阳时）或 1（直接时间）。")
 
-    timezone_name = timezone or DEFAULT_BIRTH_TIMEZONE
-    input_datetime = _parse_calendar_datetime(date, time)
+    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    input_datetime = datetime(
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        analysis_hour,
+        analysis_minute,
+        analysis_second,
+    )
+    date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+    time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
     civil_datetime = resolve_civil_clock(
-        input_datetime, timezone_name, analysis_utc_offset, timezone_field="timezone"
+        input_datetime,
+        timezone_name,
+        analysis_utc_offset,
+        timezone_field="analysis_timezone",
     )
     clock = NominalClockLabel.from_local_datetime(input_datetime)
     total_correction_minutes = 0.0
-    effective_longitude = parse_geo_coordinate(longitude, axis="longitude")
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
+    effective_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
     time_algorithm_label = "direct_time"
     warnings: list[str] = []
 
@@ -110,7 +126,7 @@ def calculate_nongli_time(
             time_algorithm_label = "true_solar_time"
         else:
             warnings.append(
-                "time_alg=0 需要 longitude 才能计算真太阳时，已回退为直接时间。"
+                "time_alg=0 需要 analysis_longitude 才能计算真太阳时，已回退为直接时间。"
             )
 
     pillars = BaZiCalendar.get_four_pillars(
@@ -146,12 +162,15 @@ def calculate_nongli_time(
         f"{lunar_calendar.get('day_cn', '')}"
     ).strip() or lunar_calendar.get("display", "")
 
-    normalized_gender = (
-        GENDER_ZH_TO_EN[normalize_gender(gender)] if gender is not None else None
-    )
+    normalized_gender = canonical_gender(gender) if gender is not None else None
     analysis_ctx: dict[str, Any] = {
-        "date": date,
-        "time": time,
+        "analysis_year": analysis_year,
+        "analysis_month": analysis_month,
+        "analysis_day": analysis_day,
+        "analysis_hour": analysis_hour,
+        "analysis_minute": analysis_minute,
+        "date": date_text,
+        "time": time_text,
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": effective_longitude,

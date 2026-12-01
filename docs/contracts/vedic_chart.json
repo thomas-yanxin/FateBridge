@@ -1,129 +1,131 @@
 {
   "call_guidance": {
     "additional_balas": "dig_bala、naisargika_bala与drik_bala（含natures、status、summary）按恒星黄道及实际上升/天顶角点计算；kala_bala包含nathonnatha/paksha/tribhaga/abda/masa/dina/hora/ayana及yuddha_bala（dict[str, float]）与war_pairs；shadbala_assessment（status=complete）汇总六力total_virupa、total_rupa、required_rupa、is_strong及ishta_kashta，并附12宫bhava_bala。",
-    "cheshta_model": "cheshta_model默认simon1994_j2000（vedic_chart.strengths.cheshta_bala.method=simon1994_secular_mean），显式传unadjudicated时采用sidereal_angular_fallback。",
+    "cheshta_model": "cheshta_model默认simon1994_j2000（strengths.cheshta_bala.method=simon1994_secular_mean），显式传unadjudicated时采用sidereal_angular_fallback。",
     "divisions": "divisions支持(2,3,4,7,9,10,12,16,20,24,27,30,40,45,60)共15种十六分盘（默认[9,10]），D1始终计算。D30不等长区段仅给星座及整宫（longitude/degree_in_sign为null）；任何分盘不套physical_state。",
-    "ephemeris": "ephemeris_policy=auto|require_data_files；vedic_chart.profile.ephemeris_models、ephemeris_by_body与physical_ephemeris_source回显七个物理天体及Rahu/Ketu实际后端（平交点为swisseph_analytical_mean_node）；require_data_files拒绝七个物理天体的分析模型降级。",
-    "full_export": "完整结果使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（d9、d10、divisions、houses、strengths、ashtakavarga、nakshatras、bhava_chalit、profile_and_sensitivity）传入 include。",
-    "physical_clock": "出生资料按民用钟物理瞬间（use_true_solar_time=False，preserve_instant=True）计算，不切换真太阳钟；vedic_chart.birth_time_sensitivity保留not_assessed摘要。",
-    "physical_conditions": "vedic_chart.charts.D1.planets.*.physical_state含retrograde、speed_deg_per_day、baladi_avastha、degree_zone及combustion条件；不将combustion当作真实可见性或现实失能；D9/D10及其他分盘不套physical_state。dispositor_relationship为有方向的星体定位关系（from_planet/to_planet/natural/temporary/compound）。",
-    "scope": "读取vedic_chart内独立Parashari规则（vedic_chart.ruleset_id），支持ayanamsa（lahiri/true_citra/raman/kp/true_pushya）与node_mode（mean/true），固定whole_sign整宫制；不把西占入庙或容许度套入印占。",
-    "strength": "Sthana五分量用Virupa，60=1Rupa；saptavargaja_profile（santhanam_27/raman_30）与drekkana_profile（santhanam_27_6/raman_36）独立控制七分盘与三分盘力量表，见vedic_chart.profile与vedic_chart.strengths.sthana_bala；ashtakavarga_profile支持rao/aiyar。",
-    "time_scales": "vedic_chart.profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合vedic_chart.profile.julian_day_utc/julian_day_tt/julian_day_ut1解释。"
+    "ephemeris": "ephemeris_policy=auto|require_data_files；profile.ephemeris_models、ephemeris_by_body与physical_ephemeris_source回显七个物理天体及Rahu/Ketu实际后端（平交点为swisseph_analytical_mean_node）；require_data_files拒绝七个物理天体的分析模型降级。",
+    "full_export": "完整结果使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），或将 evidence_views 视图名（d9、d10、divisions、houses、strengths、ashtakavarga、nakshatras、bhava_chalit、profile、audit）传入 include。",
+    "physical_clock": "出生资料按民用钟物理瞬间（use_true_solar_time=False，preserve_instant=True）计算，不切换真太阳钟；birth_time_sensitivity保留not_assessed摘要。",
+    "physical_conditions": "charts.d1.planets.*.physical_state含retrograde、speed_deg_per_day、baladi_avastha、degree_zone及combustion条件；combustion为按角距判定的星象条件，非肉眼可见性测量；D9/D10及其他分盘不套physical_state。dispositor_relationship为有方向的星体定位关系（from_planet/to_planet/natural/temporary/compound）。",
+    "scope": "读取vedic_chart内独立Parashari规则（ruleset_id），支持ayanamsa（lahiri/true_citra/raman/kp/true_pushya）与node_mode（mean/true），固定whole_sign整宫制；不把西占入庙或容许度套入印占。",
+    "strength": "Sthana五分量用Virupa，60=1Rupa；saptavargaja_profile（santhanam_27/raman_30）与drekkana_profile（santhanam_27_6/raman_36）独立控制七分盘与三分盘力量表，见profile与strengths.sthana_bala；ashtakavarga_profile支持rao/aiyar。",
+    "time_scales": "profile.time_scale_context区分TT、模型UT1及future_leap_seconds_assumed_unchanged假设，并配合profile.julian_day_utc/julian_day_tt/julian_day_ut1解释。"
   },
   "default_omit": [
-    "vedic_chart.charts.D9",
-    "vedic_chart.charts.D10",
-    "vedic_chart.charts.D2",
-    "vedic_chart.charts.D3",
-    "vedic_chart.charts.D4",
-    "vedic_chart.charts.D7",
-    "vedic_chart.charts.D12",
-    "vedic_chart.charts.D16",
-    "vedic_chart.charts.D20",
-    "vedic_chart.charts.D24",
-    "vedic_chart.charts.D27",
-    "vedic_chart.charts.D30",
-    "vedic_chart.charts.D40",
-    "vedic_chart.charts.D45",
-    "vedic_chart.charts.D60",
-    "vedic_chart.charts.D1.houses",
-    "vedic_chart.charts.D1.graha_aspects",
-    "vedic_chart.charts.D1.planets.*.dispositor_relationship",
-    "vedic_chart.charts.D1.planets.*.physical_state",
-    "vedic_chart.strengths.sthana_bala",
-    "vedic_chart.strengths.dig_bala",
-    "vedic_chart.strengths.naisargika_bala",
-    "vedic_chart.strengths.drik_bala",
-    "vedic_chart.strengths.kala_bala",
-    "vedic_chart.strengths.cheshta_bala",
-    "vedic_chart.strengths.bhava_bala",
-    "vedic_chart.strengths.shadbala_assessment.ishta_kashta",
-    "vedic_chart.ashtakavarga",
-    "vedic_chart.nakshatras",
-    "vedic_chart.bhava_chalit.bhavas",
-    "vedic_chart.bhava_chalit.placements",
-    "vedic_chart.profile",
-    "vedic_chart.birth_time_sensitivity"
+    "charts.d9",
+    "charts.d10",
+    "charts.d2",
+    "charts.d3",
+    "charts.d4",
+    "charts.d7",
+    "charts.d12",
+    "charts.d16",
+    "charts.d20",
+    "charts.d24",
+    "charts.d27",
+    "charts.d30",
+    "charts.d40",
+    "charts.d45",
+    "charts.d60",
+    "charts.d1.houses",
+    "charts.d1.graha_aspects",
+    "charts.d1.planets.*.dispositor_relationship",
+    "charts.d1.planets.*.physical_state",
+    "strengths.sthana_bala",
+    "strengths.dig_bala",
+    "strengths.naisargika_bala",
+    "strengths.drik_bala",
+    "strengths.kala_bala",
+    "strengths.cheshta_bala",
+    "strengths.bhava_bala",
+    "strengths.shadbala_assessment.ishta_kashta",
+    "ashtakavarga",
+    "nakshatras",
+    "bhava_chalit.bhavas",
+    "bhava_chalit.placements",
+    "profile"
   ],
   "evidence_views": {
     "ashtakavarga": {
       "fields": [
-        "vedic_chart.ashtakavarga"
+        "ashtakavarga"
       ],
       "purpose": "展开八分表（Ashtakavarga 与 Pinda）。"
     },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "bhava_chalit": {
       "fields": [
-        "vedic_chart.bhava_chalit.bhavas",
-        "vedic_chart.bhava_chalit.placements"
+        "bhava_chalit.bhavas",
+        "bhava_chalit.placements"
       ],
       "purpose": "展开宫位偏移盘（Bhava Chalit）。"
     },
     "d10": {
       "fields": [
-        "vedic_chart.charts.D10"
+        "charts.d10"
       ],
       "purpose": "展开十分盘（D10 Dashamsha）。"
     },
     "d9": {
       "fields": [
-        "vedic_chart.charts.D9"
+        "charts.d9"
       ],
       "purpose": "展开九分盘（D9 Navamsha）。"
     },
     "divisions": {
       "fields": [
-        "vedic_chart.charts.D2",
-        "vedic_chart.charts.D3",
-        "vedic_chart.charts.D4",
-        "vedic_chart.charts.D7",
-        "vedic_chart.charts.D9",
-        "vedic_chart.charts.D10",
-        "vedic_chart.charts.D12",
-        "vedic_chart.charts.D16",
-        "vedic_chart.charts.D20",
-        "vedic_chart.charts.D24",
-        "vedic_chart.charts.D27",
-        "vedic_chart.charts.D30",
-        "vedic_chart.charts.D40",
-        "vedic_chart.charts.D45",
-        "vedic_chart.charts.D60"
+        "charts.d2",
+        "charts.d3",
+        "charts.d4",
+        "charts.d7",
+        "charts.d9",
+        "charts.d10",
+        "charts.d12",
+        "charts.d16",
+        "charts.d20",
+        "charts.d24",
+        "charts.d27",
+        "charts.d30",
+        "charts.d40",
+        "charts.d45",
+        "charts.d60"
       ],
       "purpose": "展开全部已计算分盘（D2–D60）。"
     },
     "houses": {
       "fields": [
-        "vedic_chart.charts.D1.houses",
-        "vedic_chart.charts.D1.graha_aspects",
-        "vedic_chart.charts.D1.planets.*.dispositor_relationship",
-        "vedic_chart.charts.D1.planets.*.physical_state"
+        "charts.d1.houses",
+        "charts.d1.graha_aspects",
+        "charts.d1.planets.*.dispositor_relationship",
+        "charts.d1.planets.*.physical_state"
       ],
       "purpose": "展开 D1 十二宫宫主、行星相位与落点物理/定位星状态。"
     },
     "nakshatras": {
       "fields": [
-        "vedic_chart.nakshatras"
+        "nakshatras"
       ],
       "purpose": "展开全盘星体二十七宿（Nakshatra / Pada）。"
     },
-    "profile_and_sensitivity": {
+    "profile": {
       "fields": [
-        "vedic_chart.profile",
-        "vedic_chart.birth_time_sensitivity"
+        "profile"
       ],
-      "purpose": "展开印占配置档案与出生时间敏感度。"
+      "purpose": "展开印占配置档案与时标细节。"
     },
     "strengths": {
       "fields": [
-        "vedic_chart.strengths.sthana_bala",
-        "vedic_chart.strengths.dig_bala",
-        "vedic_chart.strengths.naisargika_bala",
-        "vedic_chart.strengths.drik_bala",
-        "vedic_chart.strengths.kala_bala",
-        "vedic_chart.strengths.cheshta_bala",
-        "vedic_chart.strengths.bhava_bala",
-        "vedic_chart.strengths.shadbala_assessment.ishta_kashta"
+        "strengths.sthana_bala",
+        "strengths.dig_bala",
+        "strengths.naisargika_bala",
+        "strengths.drik_bala",
+        "strengths.kala_bala",
+        "strengths.cheshta_bala",
+        "strengths.bhava_bala",
+        "strengths.shadbala_assessment.ishta_kashta"
       ],
       "purpose": "展开六力与宫位力（Shadbala / Bhava Bala）明细。"
     }
@@ -131,18 +133,18 @@
   "first_view": {
     "fields": [
       "summary",
-      "vedic_chart.profile",
-      "vedic_chart.panchanga",
-      "vedic_chart.charts.D1",
-      "vedic_chart.nakshatras",
-      "vedic_chart.bhava_chalit",
-      "vedic_chart.strengths.shadbala_assessment",
-      "vedic_chart.strengths.bhava_bala",
-      "vedic_chart.ashtakavarga",
-      "vedic_chart.yogas",
-      "vedic_chart.chara_karakas",
-      "vedic_chart.arudha_padas",
-      "vedic_chart.upagrahas"
+      "profile",
+      "panchanga",
+      "charts.d1",
+      "nakshatras",
+      "bhava_chalit",
+      "strengths.shadbala_assessment",
+      "strengths.bhava_bala",
+      "ashtakavarga",
+      "yogas",
+      "chara_karakas",
+      "arudha_padas",
+      "upagrahas"
     ]
   },
   "input": {
@@ -182,8 +184,7 @@
         "type": "integer"
       },
       "birth_latitude": {
-        "default": 28.6139,
-        "description": "出生地纬度",
+        "description": "出生地纬度（未提供且无 birth_place 时默认新德里 28.6139）",
         "maximum": 90,
         "minimum": -90,
         "type": [
@@ -192,8 +193,7 @@
         ]
       },
       "birth_longitude": {
-        "default": 77.209,
-        "description": "出生地经度",
+        "description": "出生地经度（未提供且无 birth_place 时默认新德里 77.2090）",
         "maximum": 180,
         "minimum": -180,
         "type": [

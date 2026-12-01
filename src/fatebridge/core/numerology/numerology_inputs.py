@@ -107,7 +107,7 @@ def resolve_numerology_timezone(value: object) -> str:
         return NUMEROLOGY_DEFAULT_TIMEZONE
     if not isinstance(value, str) or not value.strip():
         raise ValueError(
-            "出生时区timezone须为非空IANA名称或UTC偏移；未知时区不能用空白代替。"
+            "出生时区birth_timezone须为非空IANA名称或UTC偏移；未知时区不能用空白代替。"
         )
     zone = value.strip()
     parse_timezone_name(zone)
@@ -156,7 +156,7 @@ def resolve_numerology_longitude(
     parsed_longitude = parse_geo_coordinate(longitude, axis="longitude")
     if parsed_longitude is None and use_true_solar_time:
         raise ValueError(
-            "河洛与参评的真太阳时需要明确出生地经度longitude，不能套用上海经度。"
+            "河洛与参评的真太阳时需要明确出生地经度birth_longitude，不能套用上海经度。"
             "不使用太阳时请明确设use_true_solar_time=false。"
         )
     return parsed_longitude, "longitude" if parsed_longitude is not None else None

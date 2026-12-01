@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fatebridge.core.knowledge_store import ToolValidationError
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.errors import EphemerisSourceError
 
 DOMAIN = "human_design"
@@ -105,7 +106,7 @@ def _scope(counts: dict[str, Any]) -> str:
         f"{counts['local_editorial_paraphrases']}条为本地简短转述，{counts['meanings_pending']}条爻义待整理，"
         f"独立完整语义验收{counts['independently_accepted_line_meanings']}条。"
         "须核对同run实际gate/line、fixing_state及触发依据，不以角色通用线主题代替具体爻义。"
-        "来源条件未穷尽核对，未记录不表示无条件。出版母本与完整384线未认证。"
+        "来源条件未穷尽核对，仅覆盖已整理条目。"
     )
 
 
@@ -351,8 +352,15 @@ def read_reference(*, category: str | None, key: str | None) -> dict[str, Any]:
     locator = deepcopy(data["rows"][(gate - 1) * 6 + line - 1])
     entry = _depth_data()["gates"][gate - 1]
     glyphs = dict(entry["line_polarities"][line - 1])
+    for role_key in ("exaltation_planet", "detriment_planet"):
+        if glyphs[role_key] is not None:
+            glyphs[role_key] = canonical_body_id(glyphs[role_key])
     extras = [
-        dict(r)
+        {
+            **r,
+            "primary_marker_planet": canonical_body_id(r["primary_marker_planet"]),
+            "additional_planet": canonical_body_id(r["additional_planet"]),
+        }
         for r in _additional_polarities()
         if (r["gate"], r["line"]) == (gate, line)
     ]
@@ -387,7 +395,7 @@ def read_reference(*, category: str | None, key: str | None) -> dict[str, Any]:
             "author": "Lynda Bunnell",
             "published_by": "IHDS blog / Ruth Brennan",
             "published_on": "2024-06-12",
-            "scope": "固定为极性侧重，不是另一极性永不发生；只支持此解释规则，不认证完整线义。",
+            "scope": "固定表示极性侧重，不排除另一极性。",
         },
     }
     meaning = record["editorial_paraphrase"]
@@ -403,7 +411,7 @@ def read_reference(*, category: str | None, key: str | None) -> dict[str, Any]:
         for role, label in (("exaltation", "上升"), ("detriment", "下降")):
             if meaning.get(role) is not None:
                 tips.append(f"{label}极性简述：{meaning[role]}")
-        tips.append("本地转述尚待独立复核；不能称作完整线义验收。")
+        tips.append("本地简短转述，尚待独立复核。")
     else:
         tips.append(
             "本条尚无已整理爻义；不以角色第几线的一般主题代替此门此线的具体原意。"

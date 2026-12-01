@@ -44,7 +44,7 @@ def test_canonical_birth_clock_equals_existing_decimal_fixed_clock_without_inven
         birth_hour=19,
         birth_minute=34,
         birth_second=second,
-        gender="男",
+        gender="male",
         use_true_solar_time=False,
     )
     person = PersonInfo(**common, birth_timezone=label)
@@ -68,7 +68,7 @@ def test_canonical_birth_clock_equals_existing_decimal_fixed_clock_without_inven
     assert pillars(canonical) == pillars(decimal)
     timelines = [
         TimingAnalysis.calculate_dayun_timeline(
-            clock.input_datetime, "男", pillars(clock)["month"], clock.timezone
+            clock.input_datetime, "male", pillars(clock)["month"], clock.timezone
         )
         for clock in [canonical, decimal]
     ]

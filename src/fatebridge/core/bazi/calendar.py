@@ -14,10 +14,11 @@ from fatebridge.core.almanac import (
     get_solar_term_environment_key,
     localize_datetime,
 )
-from fatebridge.core.bazi.policies import ChangshengSchool as ChangshengSchool
-from fatebridge.core.bazi.policies import DutyProfile as DutyProfile
-from fatebridge.core.bazi.policies import YearBoundaryPolicy as YearBoundaryPolicy
-from fatebridge.core.bazi.policies import ZiHourPolicy as ZiHourPolicy
+from fatebridge.core.bazi.policies import (
+    ChangshengSchool,
+    DutyProfile,
+    ZiHourPolicy,
+)
 from fatebridge.utils.civil_time import (
     NominalClockLabel,
     ZonedCalendar,

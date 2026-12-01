@@ -23,7 +23,7 @@ SPECS = {spec.name: spec for spec in all_catalog()}
 
 BIRTH_ARGS = {
     "name": "测试甲",
-    "gender": "男",
+    "gender": "male",
     "birth_year": 1990,
     "birth_month": 5,
     "birth_day": 15,
@@ -100,7 +100,13 @@ def test_bazi_yearly_timing_year_only_vs_clock_default_symmetry() -> None:
     assert year_only["liunian"]["pillar"] == "丁未"
     assert year_only["liunian"]["year"] == 2027
     assert year_only["liunian"]["year_boundary_basis"] == "lichun_solar_year"
-    assert year_only["analysis_context"]["provided_fields"] == ["analysis_year"]
+    assert "provided_fields" not in year_only["analysis_context"]
+    year_only_audit = _call_tool(
+        "bazi_yearly_timing",
+        {**BIRTH_ARGS, "analysis_year": 2027, "year_boundary_policy": "lichun"},
+        include=["audit"],
+    )
+    assert year_only_audit["analysis_context"]["provided_fields"] == ["analysis_year"]
 
     clock_defaulted = _call_tool(
         "bazi_yearly_timing",
@@ -110,10 +116,15 @@ def test_bazi_yearly_timing_year_only_vs_clock_default_symmetry() -> None:
     assert clock_defaulted["liunian"]["pillar"] == "丙午"
     assert clock_defaulted["liunian"]["year"] == 2026
     assert clock_defaulted["liunian"]["year_boundary_basis"] == "lichun_exact_moment"
-    assert (
-        "analysis_year" in clock_defaulted["analysis_context"]["defaulted_from_clock"]
-    )
+    assert "defaulted_from_clock" not in clock_defaulted["analysis_context"]
     assert "current_time_frozen" in clock_defaulted["run_metadata"]["warnings"]
+    clock_audit = _call_tool(
+        "bazi_yearly_timing",
+        {**BIRTH_ARGS, "year_boundary_policy": "lichun"},
+        as_of="2027-01-15T12:00:00+08:00",
+        include=["audit"],
+    )
+    assert "analysis_year" in clock_audit["analysis_context"]["defaulted_from_clock"]
 
 
 def test_solar_term_timeline_emits_analysis_context() -> None:
@@ -121,8 +132,14 @@ def test_solar_term_timeline_emits_analysis_context() -> None:
         "solar_term_timeline",
         {**BIRTH_ARGS, "analysis_year": 2026},
     )
-    assert result["analysis_context"]["provided_fields"] == ["analysis_year"]
+    assert "provided_fields" not in result["analysis_context"]
     assert result["analysis_context"]["timezone"] == "Asia/Shanghai"
+    audited = _call_tool(
+        "solar_term_timeline",
+        {**BIRTH_ARGS, "analysis_year": 2026},
+        include=["audit"],
+    )
+    assert audited["analysis_context"]["provided_fields"] == ["analysis_year"]
 
 
 def test_bazi_timing_summary_and_no_redundant_timelines_dump() -> None:
@@ -236,7 +253,7 @@ def test_ziwei_timing_optional_and_partial_dates_with_reproducibility() -> None:
     partial = _call_tool(
         "ziwei_timing",
         {
-            "gender": "男",
+            "gender": "male",
             "birth_year": 1994,
             "birth_month": 8,
             "birth_day": 23,
@@ -251,7 +268,7 @@ def test_ziwei_timing_optional_and_partial_dates_with_reproducibility() -> None:
     omitted = _call_tool(
         "ziwei_timing",
         {
-            "gender": "男",
+            "gender": "male",
             "birth_year": 1994,
             "birth_month": 8,
             "birth_day": 23,
@@ -294,7 +311,7 @@ def test_astro_birth_request_place_and_gender_symmetry_without_eager_catalog() -
         "western_timing",
         {
             "name": "测试甲",
-            "gender": "男",
+            "gender": "male",
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,
@@ -342,7 +359,7 @@ def test_cross_tool_output_hygiene_contracts() -> None:
         },
         include=["*"],
     )
-    first_period = balbillus["balbillus"]["periods"][0]
+    first_period = balbillus["periods"][0]
     assert "subperiods" in first_period
     assert "sub_periods" not in first_period
 

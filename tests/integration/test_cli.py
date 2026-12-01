@@ -370,7 +370,7 @@ def test_cli_astro_chart_accepts_gender_flag(
             "--birth-place",
             "南通",
             "--gender",
-            "男",
+            "male",
         ]
     )
     out = capsys.readouterr().out
@@ -423,7 +423,7 @@ def test_request_file_supplies_required_and_optional_fields(
         json.dumps(
             {
                 "name": "测试甲",
-                "gender": "女",
+                "gender": "female",
                 "birth_year": 1988,
                 "birth_month": 8,
                 "birth_day": 8,
@@ -452,7 +452,7 @@ def test_cli_flag_overrides_request_file(
         tmp_path / "s.json",
         json.dumps(
             {
-                "gender": "女",
+                "gender": "female",
                 "birth_year": 1988,
                 "birth_month": 8,
                 "birth_day": 8,
@@ -474,7 +474,7 @@ def test_request_file_reused_across_tools(
         tmp_path / "s.json",
         json.dumps(
             {
-                "gender": "女",
+                "gender": "female",
                 "birth_year": 1988,
                 "birth_month": 8,
                 "birth_day": 8,
@@ -492,7 +492,7 @@ def test_request_file_reused_across_tools(
     # This CLI-surface test only proves the request-file drives ziwei; the exact
     # 命宫 value belongs to the dedicated ziwei engine tests (pinned against
     # iztro), so assert structurally to stay robust across engine refinements.
-    ming_gong = payload["ziwei_birth"]["ming_gong"]["ganzhi"]
+    ming_gong = payload["ming_gong"]["ganzhi"]
     assert isinstance(ming_gong, str) and len(ming_gong) == 2
 
 
@@ -521,7 +521,7 @@ def _full_subject(tmp_path: Path) -> str:
         json.dumps(
             {
                 "name": "测试甲",
-                "gender": "女",
+                "gender": "female",
                 "birth_year": 1988,
                 "birth_month": 8,
                 "birth_day": 8,
@@ -594,7 +594,7 @@ def test_request_file_rejects_tool_options_not_in_selected_contract(
     subject_path = _full_subject(tmp_path)
     with open(subject_path, encoding="utf-8") as stream:
         subject = json.load(stream)
-    subject["house_system"] = 8
+    subject["house_system"] = "equal_mc"
     _write(tmp_path / "request.json", json.dumps(subject))
     code = run(["bazi_birth_chart", "--request-file", subject_path])
     payload = json.loads(capsys.readouterr().out)
@@ -644,9 +644,29 @@ def test_cli_default_supports_runtime_projection(
     standalone = json.loads(standalone_raw)
     assert "snapshot_text" not in standalone
     assert "runtime" not in standalone["run_metadata"]
-    assert "duration_ms" in standalone["run_metadata"]
+    assert "duration_ms" not in standalone["run_metadata"]
+    assert "run_id" not in standalone["run_metadata"]
+    assert "audit" in standalone["run_metadata"]["omitted_views"]
     assert standalone["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
     assert "replay" not in standalone["run_metadata"]
+
+    assert (
+        run(
+            [
+                "bazi_birth_chart",
+                "--request-file",
+                subject,
+                "--as-of",
+                as_of,
+                "--include",
+                "audit",
+            ]
+        )
+        == 0
+    )
+    audited = json.loads(capsys.readouterr().out)
+    assert "duration_ms" in audited["run_metadata"]
+    assert "audit" not in audited["run_metadata"].get("omitted_views", [])
 
     assert (
         run(

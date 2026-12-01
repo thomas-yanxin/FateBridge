@@ -13,7 +13,7 @@
 ## 核心规则与口径
 
 - **必填字段**：`planet`、`sign`、`house` 三项必填。`house` 采用 **0..11 索引**（第 1 宫传 `0`，第 12 宫传 `11`），输出 `symbolic_details.house_number` 为自然宫号 `1..12`。`planet` 支持日月、八行星及南北交点（中英文或符号均可）；`sign` 支持十二星座中英文或符号。
-- **可选天象背景**：如需附加独立天象背景（`chart`），须同时提供公历 `date`、当地民用 `time`、时区 `timezone` 及经纬度（`latitude` / `longitude`）。可选选择器 `tradition`、`house_system`、`zodiac_type` 与 `fortune_method`（默认 `sect_reversing`，可选 `ptolemy_iii10`）仅作用于附加天象，不改写骰面符号。
+- **可选天象背景**：如需附加独立天象背景（`chart`），须同时提供公历 `analysis_year`/`analysis_month`/`analysis_day`、当地民用 `analysis_hour`（可选 `analysis_minute`/`analysis_second`）、时区 `analysis_timezone` 及经纬度（`analysis_latitude` / `analysis_longitude`，或可离线解析的 `analysis_place`）。可选选择器 `tradition`、`house_system`、`zodiac_type`（`tropical` / `sidereal`）与 `fortune_method`（默认 `sect_reversing`，可选 `ptolemy_iii10`）仅作用于附加天象，不改写骰面符号。
 
 ### 符号规则与传统来源
 
@@ -29,7 +29,7 @@
 
 ## 输出与视图
 
-- 可用 `evidence_views` 中的 `astronomical_context` 或 `astronomical_motion` 字段清单展开附加天象详情。
+- 可用 `evidence_views` 中的 `astronomical_context` 或 `dice_diagram` 字段清单按需展开附加天象或骰盘图解详情。
 - 附加天象复用核心星盘几何、即时黄经日速（`chart.chart.objects[].motion`）与原生/近似星历标识；显式需要 JPL 原始 DE441 源时可在环境变量配置 `SE_EPHE_PATH` 与 `FATEBRIDGE_JPL_FILE`，相关配置见[星历数据安装](../../developer/ephemeris.md)。
 
 ## 调用示例
@@ -38,7 +38,7 @@
 
 ```bash
 uv run --extra dev fatebridge interpret_astrology_dice \
-  --planet Mercury --sign Virgo --house 6 \
+  --planet mercury --sign virgo --house 6 \
   --question '虚构示例：合作沟通中应核对什么？' \
   --fields method_id planet sign house symbolic_details validation
 ```
@@ -49,5 +49,5 @@ REST 请求示例（字段投影参数放在 URL query）：
 curl -sS -X POST \
   'http://localhost:8010/api/divination/astrology-dice/interpret?fields=method_id&fields=planet&fields=sign&fields=house&fields=symbolic_details&fields=validation' \
   -H 'Content-Type: application/json' \
-  -d '{"planet":"Mercury","sign":"Virgo","house":6}'
+  -d '{"planet":"mercury","sign":"virgo","house":6}'
 ```

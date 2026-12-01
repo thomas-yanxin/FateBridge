@@ -39,13 +39,13 @@ MANSION_LORDS: dict[str, str] = dict(
     zip((name + "宿" for name in MANSIONS), list("木金土日月火水") * 4)
 )
 SEVEN_LUMINARIES_ZH: dict[str, str] = {
-    "Sun": "日",
-    "Moon": "月",
-    "Mercury": "水",
-    "Venus": "金",
-    "Mars": "火",
-    "Jupiter": "木",
-    "Saturn": "土",
+    "sun": "日",
+    "moon": "月",
+    "mercury": "水",
+    "venus": "金",
+    "mars": "火",
+    "jupiter": "木",
+    "saturn": "土",
 }
 
 MansionFrame = Literal[
@@ -365,7 +365,7 @@ def reference_geometry(
 def seven_luminary_mansion_positions(
     birth: AstroBirthInfo,
     *,
-    hsys: int | str | None = None,
+    hsys: str | None = None,
     zodiacal: int | str | None = None,
     observer_geometry: bool = True,
     mansion_frame: MansionFrame = "modern_equatorial",
@@ -438,7 +438,7 @@ def seven_luminary_mansion_positions(
                 (birth.longitude, birth.latitude, 0),
                 0,
                 0,
-                (states["Sun"]["right_ascension"], states["Sun"]["declination"], 1),
+                (states["sun"]["right_ascension"], states["sun"]["declination"], 1),
                 _julian_day_tt=tt,
             )
             require_altitude(altitude)

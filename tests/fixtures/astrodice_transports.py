@@ -30,7 +30,14 @@ def rest(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         yield client
 
 
-SKY = {"date": "2024-06-21", "time": "12:00", "timezone": "UTC"}
+SKY: dict[str, int | str] = {
+    "analysis_year": 2024,
+    "analysis_month": 6,
+    "analysis_day": 21,
+    "analysis_hour": 12,
+    "analysis_minute": 0,
+    "analysis_timezone": "UTC",
+}
 
 
 def singular_sky_inputs(
@@ -38,11 +45,12 @@ def singular_sky_inputs(
     native: bool,
     hemisphere: int = 1,
     latitude_offset: float = 0,
-    date_text: str = SKY["date"],
-) -> dict[str, str | float]:
+    date_text: str = "2024-06-21",
+) -> dict[str, int | str | float]:
+    year, month, day = (int(part) for part in date_text.split("-"))
     birth, _, _ = _build_birth_info(
         date_text=date_text,
-        time_text=SKY["time"],
+        time_text="12:00",
         timezone_name="UTC",
         lat=0,
         lon=0,
@@ -61,7 +69,9 @@ def singular_sky_inputs(
     target = 270 if hemisphere == 1 else 90
     return {
         **SKY,
-        "date": date_text,
-        "latitude": hemisphere * (90 - obliquity_degrees) + latitude_offset,
-        "longitude": math.remainder(target - sidereal_degrees, 360),
+        "analysis_year": year,
+        "analysis_month": month,
+        "analysis_day": day,
+        "analysis_latitude": hemisphere * (90 - obliquity_degrees) + latitude_offset,
+        "analysis_longitude": math.remainder(target - sidereal_degrees, 360),
     }

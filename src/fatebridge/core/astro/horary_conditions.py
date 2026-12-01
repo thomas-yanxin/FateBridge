@@ -180,8 +180,8 @@ def evaluate_lilly_conditions(
                 continue
             weights = [LIGHT_WEIGHT_ORDER.index(p) for p in (querent, quesited)]
             third_weight = LIGHT_WEIGHT_ORDER.index(third)
-            velocities = [states[p]["speed"] for p in (querent, quesited)]
-            speed = current["speed"]
+            velocities = [states[p]["longitude_speed"] for p in (querent, quesited)]
+            speed = current["longitude_speed"]
             if speed is None or any(v is None for v in velocities):
                 continue
             separating = to_a["phase"] == "separating" and to_b["phase"] == "applying"
@@ -224,7 +224,7 @@ def evaluate_lilly_conditions(
                     ),
                 ]
                 event = None
-                if third == "Moon":
+                if third == "moon":
                     first, event, detail = _moon_next_target(target, lunar_motion)
                     conditions.append(
                         _condition(

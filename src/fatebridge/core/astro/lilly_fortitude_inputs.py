@@ -20,6 +20,13 @@ from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_
 from fatebridge.core.fixed_stars import apparent_positions
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.house_systems import normalize_zodiac_type
+
+STAR_CATALOGUE_NAMES = {
+    "regulus": "Regulus",
+    "spica": "Spica",
+    "algol": "Algol",
+}
 
 
 @runtime.preserve_ephemeris_path()
@@ -52,10 +59,14 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
     if not math.isfinite(at):
         raise ValueError("Fortitude epoch must be finite")
     zodiac = getattr(subject, "zodiac_type", None)
-    if zodiac not in {"Tropic", "Tropical", "Sidereal"}:
+    if not isinstance(zodiac, str):
         result["reason"] = "unknown_zodiac_frame"
         return result
-    sidereal = zodiac == "Sidereal"
+    normalized_zodiac = normalize_zodiac_type(zodiac)
+    if normalized_zodiac not in {"tropical", "sidereal"}:
+        result["reason"] = "unknown_zodiac_frame"
+        return result
+    sidereal = normalized_zodiac == "sidereal"
     selected = configured_ephemeris_path()
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
@@ -168,9 +179,9 @@ def collect_fortitude_inputs(subject: Any) -> dict[str, Any]:
     ):
         raise EphemerisSourceError("model_changed")
     result["star_longitudes"] = {
-        p: positions[p]["longitude"]
-        for p in ("Regulus", "Spica", "Algol")
-        if p in positions
+        star_key: positions[cat_name]["longitude"]
+        for star_key, cat_name in STAR_CATALOGUE_NAMES.items()
+        if cat_name in positions
     }
     result["stars_profile"] = profile
     result.update(

@@ -117,7 +117,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
             },
             "context": {
                 "analysis_datetime": "2026-04-06T09:30:00+08:00",
-                "place": "杭州西湖区",
+                "analysis_place": "杭州西湖区",
             },
             "calls": [{"id": "c1", "tool": tool_name, "subject": "client"}],
             "as_of": e2e_as_of,
@@ -138,10 +138,31 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
         assert batch_res["four_pillars"] == expected_biz["four_pillars"]
     else:
-        # Context analysis_datetime carries explicit +08:00 offset vs direct Asia/Shanghai
+        # Context analysis_datetime carries explicit +08:00 offset vs direct Asia/Shanghai;
+        # SubjectProfile also pre-resolves birth_place -> birth_timezone before forwarding.
         assert batch_res["analysis_context"]["timezone"] == "+08:00"
         assert expected_biz["analysis_context"]["timezone"] == "Asia/Shanghai"
-        assert batch_res["runyear"] == expected_biz["runyear"]
+        for key in (
+            "age",
+            "gender",
+            "age_basis",
+            "birth_lunar_year",
+            "age_calendar",
+            "ganzhi",
+            "status",
+            "year_fate",
+            "annual_timeline",
+        ):
+            assert batch_res["runyear"][key] == expected_biz["runyear"][key]
+        assert (
+            batch_res["runyear"]["birth_civil_clock"]["instant_utc"]
+            == expected_biz["runyear"]["birth_civil_clock"]["instant_utc"]
+        )
+        assert (
+            batch_res["runyear"]["birth_civil_clock"]["timezone"]
+            == expected_biz["runyear"]["birth_civil_clock"]["timezone"]
+            == "Asia/Shanghai"
+        )
         assert (
             batch_res["liuren"]["four_lessons"]
             == expected_biz["liuren"]["four_lessons"]

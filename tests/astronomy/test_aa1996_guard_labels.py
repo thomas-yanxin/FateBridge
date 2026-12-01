@@ -43,7 +43,7 @@ def test_calculated_period_guard_is_not_explained_as_approximate(
         HousePeriod(
             basis="first_occupancy",
             event_at=datetime(2024, 2, 4, tzinfo=timezone.utc),
-            timezone_name="UTC",
+            analysis_timezone="UTC",
             evidence="Controlled source-label regression",
         )
     )
@@ -60,7 +60,7 @@ def test_date_only_guard_names_source_without_inventing_a_birth_hour(
 ) -> None:
     monkeypatch.setattr(bazhai, "lichun_resolution", lambda *a: resolution())
     request = MingguaRequest(
-        birth_date=date(2024, 2, 3), timezone_name="UTC", gender="male"
+        birth_date=date(2024, 2, 3), birth_timezone="UTC", gender="male"
     )
     result = bazhai.minggua(request)
     time = result["time_context"]

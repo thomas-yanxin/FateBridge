@@ -13,26 +13,26 @@ from typing import Literal
 
 OrbProfile = Literal["lilly_1647_p107_first", "lilly_1647_p107_second"]
 DEFAULT_ORB_PROFILE: OrbProfile = "lilly_1647_p107_first"
-STELLAR_ORB_DEGREES = {"Regulus": 6, "Spica": 5, "Algol": 5}
-STELLAR_ORB_SOURCE_PAGES = {"Regulus": [115, 179], "Spica": [115, 179], "Algol": [115]}
+STELLAR_ORB_DEGREES = {"regulus": 6, "spica": 5, "algol": 5}
+STELLAR_ORB_SOURCE_PAGES = {"regulus": [115, 179], "spica": [115, 179], "algol": [115]}
 FULL_ORBS = {
     "lilly_1647_p107_first": {
-        "Saturn": 10.0,
-        "Jupiter": 12.0,
-        "Mars": 7.5,
-        "Sun": 17.0,
-        "Venus": 8.0,
-        "Mercury": 7.0,
-        "Moon": 12.5,
+        "saturn": 10.0,
+        "jupiter": 12.0,
+        "mars": 7.5,
+        "sun": 17.0,
+        "venus": 8.0,
+        "mercury": 7.0,
+        "moon": 12.5,
     },
     "lilly_1647_p107_second": {
-        "Saturn": 9.0,
-        "Jupiter": 9.0,
-        "Mars": 7.0,
-        "Sun": 15.0,
-        "Venus": 7.0,
-        "Mercury": 7.0,
-        "Moon": 12.0,
+        "saturn": 9.0,
+        "jupiter": 9.0,
+        "mars": 7.0,
+        "sun": 15.0,
+        "venus": 7.0,
+        "mercury": 7.0,
+        "moon": 12.0,
     },
 }
 
@@ -59,7 +59,6 @@ def orb_receipt(profile: str = DEFAULT_ORB_PROFILE) -> dict:
         "moieties_degrees": {planet: value / 2 for planet, value in table.items()},
         "available_profiles": list(FULL_ORBS),
         "pair_rule": "half_sum_of_full_orbs",
-        "boundary_convention": "closed_exact_binary_input_before_rounding; equality is an implementation convention, not a textual certainty",
+        "boundary_convention": "closed_exact_binary_input_before_rounding",
         "default_selection_basis": "First printed column; Saturn 5 and Venus 4 degree moieties reproduce the printed example. Both printed columns remain valid source variants.",
-        "full_original_text_acceptance": False,
     }

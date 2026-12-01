@@ -1,31 +1,66 @@
-"""Canonical house-system selection and aliases, without numerical geometry."""
+"""Canonical snake_case house-system selection, without numerical geometry."""
 
-import re
-from typing import TypedDict
-from unicodedata import normalize
+from typing import Literal, TypedDict
 
-TWELVE_HOUSE_SYSTEM_NOTE = " Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here."
+OfflineHouseSystem = Literal[
+    "whole_sign",
+    "alcabitus",
+    "regiomontanus",
+    "placidus",
+    "koch",
+    "vehlow_equal",
+    "polich_page",
+    "sripati",
+    "equal_mc",
+    "equal",
+]
+
+HouseSystem = Literal[
+    "whole_sign",
+    "alcabitus",
+    "regiomontanus",
+    "placidus",
+    "koch",
+    "vehlow_equal",
+    "polich_page",
+    "sripati",
+    "equal_mc",
+    "equal",
+    "campanus",
+    "porphyry",
+    "morinus",
+    "horizontal",
+    "meridian",
+    "apc",
+    "krusinski",
+    "carter_poli_equatorial",
+    "sunshine",
+    "sunshine_alternative",
+    "pullen_sd",
+    "equal_aries",
+    "pullen_sr",
+]
+
+TWELVE_HOUSE_SYSTEM_NOTE = (
+    " Explicit values must be a supported canonical snake_case house system name; "
+    "numeric codes, single-letter Swiss codes, aliases, booleans and floats are rejected. "
+    "Gauquelin ('gauquelin') uses 36 clockwise sectors and is unavailable here."
+)
 INVALID_HOUSE_SYSTEM_MESSAGE = (
-    "House system must be a supported letter, name, or integer code0..8."
+    "house_system must be a supported canonical snake_case house system name "
+    "(e.g. 'placidus', 'regiomontanus', 'whole_sign', 'koch', 'equal_mc', 'equal')."
 )
 INVALID_HOUSE_CODE_MESSAGE = (
-    "house_system must be an integer code 0..8 or a supported offline house system letter/name (W, B, R, P, K, V, T, S, D, E); "
-    "boolean and floating-point values are invalid."
+    "house_system must be a supported canonical offline snake_case house system name "
+    "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
+    "'polich_page', 'sripati', 'equal_mc', 'equal')."
 )
-OFFLINE_HOUSE_CODE_NOTE = " Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected."
-GAUQUELIN_UNSUPPORTED_MESSAGE = "Gauquelin (G) uses 36 clockwise sectors and is unavailable in the twelve-house interface."
-GAUQUELIN_IDENTIFIERS = frozenset(
-    {
-        "g",
-        "gauquelin",
-        "gauquelinsector",
-        "gauquelinsectors",
-        "gauquelin分区",
-        "高奎林",
-        "高奎林分区",
-        "高奎林宫制",
-    }
+OFFLINE_HOUSE_CODE_NOTE = (
+    " Explicit values must be a supported canonical offline snake_case house system name "
+    "(whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, "
+    "sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected."
 )
+GAUQUELIN_UNSUPPORTED_MESSAGE = "Gauquelin ('gauquelin') uses 36 clockwise sectors and is unavailable in the twelve-house interface."
 
 
 class InvalidHouseSystemError(ValueError):
@@ -33,111 +68,15 @@ class InvalidHouseSystemError(ValueError):
 
 
 class InvalidHouseCodeError(ValueError):
-    """Invalid numeric code, distinct from a missing optional override."""
+    """Invalid offline house-system selection, distinct from a missing optional override."""
 
 
 class UnsupportedGauquelinError(InvalidHouseSystemError):
     """A known 36-sector request must never become an unrelated 12-house chart."""
 
 
-def reject_gauquelin_house_system(value: object) -> None:
-    """Reject known Gauquelin names without altering supported identifiers."""
-    if not isinstance(value, str):
-        return
-    token = "".join(normalize("NFKC", value).casefold().split())
-    token = token.replace("_", "").replace("-", "")
-    if token in GAUQUELIN_IDENTIFIERS:
-        raise UnsupportedGauquelinError(GAUQUELIN_UNSUPPORTED_MESSAGE)
-
-
-# Swiss Ephemeris 宫位系统代码 ↔ 常见英文/中文别名
-# Keys normalized via casefold + strip for lookup. Values are the
-# single-letter codes accepted by Swiss Ephemeris.
-HOUSE_SYSTEM_ALIASES: dict[str, str] = {
-    # Placidus (default)
-    "placidus": "P",
-    "placidian": "P",
-    "普拉西德": "P",
-    "普拉西迪斯": "P",
-    "koch": "K",
-    "koh": "K",
-    "柯赫": "K",
-    "科赫": "K",
-    # Equal house (A and E both map to Equal from Ascendant in swisseph)
-    "equal": "A",
-    "equalhouse": "A",
-    "equal-house": "A",
-    "equalasc": "A",
-    "equal sign": "A",
-    "等宫": "A",
-    "等分制": "A",
-    "whole": "W",
-    "wholesign": "W",
-    "whole-sign": "W",
-    "whole_signs": "W",
-    "whole signs": "W",
-    "整宫": "W",
-    "整宫制": "W",
-    "regiomontanus": "R",
-    "regio": "R",
-    "雷乔蒙塔努斯": "R",
-    "campanus": "C",
-    "坎帕努斯": "C",
-    "porphyry": "O",
-    "porphyrius": "O",
-    "波菲利": "O",
-    "alcabitus": "B",
-    "alcabitius": "B",
-    "alchabitius": "B",
-    "alchabitus": "B",
-    "阿卡比特斯": "B",
-    "morinus": "M",
-    "莫里努斯": "M",
-    "topocentric": "T",
-    "polich": "T",
-    "polichpage": "T",
-    "polich-page": "T",
-    "polich page": "T",
-    "horizontal": "H",
-    "azimuthal": "H",
-    "axial": "X",
-    "meridian": "X",
-    "axial rotation": "X",
-    "vehlow": "V",
-    "vehlowequal": "V",
-    "vehlow equal": "V",
-    # Equal anchored on the MC (10th cusp = MC; the core chart's equal_mc / code 8)
-    "equalmc": "D",
-    "equalmidheaven": "D",
-    "天顶为第10宫宫头的等宫制": "D",
-    # Sripati (core chart code 7) — was missing, so "sripati" fell back to P
-    "sripati": "S",
-    "apc": "Y",
-    "krusinski": "U",
-}
-
-# Integer house-system codes (the ``hsys`` convention used by the core/relative
-# chart family) mapped to the Swiss Ephemeris letters the western family uses.
-# Mirrors RELATIVE_HOUSE_SYSTEM_SPECS in core/astrology.py so a single integer
-# code means the same system on every surface.
-HOUSE_SYSTEM_CODE_TO_LETTER: dict[int, str] = {
-    0: "W",  # whole_sign
-    1: "B",  # Alcabitus
-    2: "R",  # Regiomontanus
-    3: "P",  # Placidus
-    4: "K",  # Koch
-    5: "V",  # Vehlow Equal
-    6: "T",  # Polich Page / Topocentric
-    7: "S",  # Sripati
-    8: "D",  # equal_mc
-}
-
-# Swiss Ephemeris letter -> (integer code or None, key, Chinese label). The
-# label/key for the 0..8 codes mirror RELATIVE_HOUSE_SYSTEM_SPECS so the western
-# tools report a house system the same way the core/relative charts do. Letters
-# without a 0..8 code (Campanus, Porphyry, ...) still get a readable key+label
-# with code=None.
-HOUSE_SYSTEM_LETTER_INFO: dict[str, tuple[int | None, str, str]] = {
+# Internal Swiss Ephemeris letter -> (offline numeric code 0..8 or None, canonical key, Chinese label).
+HOUSE_SYSTEM_LETTER_INFO: dict[str, tuple[int | None, HouseSystem, str]] = {
     "W": (0, "whole_sign", "整宫制"),
     "B": (1, "alcabitus", "Alcabitus"),
     "R": (2, "regiomontanus", "Regiomontanus"),
@@ -163,136 +102,49 @@ HOUSE_SYSTEM_LETTER_INFO: dict[str, tuple[int | None, str, str]] = {
     "Q": (None, "pullen_sr", "Pullen SR"),
 }
 
+HOUSE_SYSTEM_NAME_TO_LETTER: dict[str, str] = {
+    key: letter for letter, (_, key, _) in HOUSE_SYSTEM_LETTER_INFO.items()
+}
+
+OFFLINE_HOUSE_SYSTEM_NAME_TO_CODE: dict[str, int] = {
+    "whole_sign": 0,
+    "alcabitus": 1,
+    "regiomontanus": 2,
+    "placidus": 3,
+    "koch": 4,
+    "vehlow_equal": 5,
+    "polich_page": 6,
+    "sripati": 7,
+    "equal_mc": 8,
+    "equal": 9,
+}
+
 
 class HouseSystemFields(TypedDict):
-    house_system: str
+    house_system: HouseSystem
     house_system_code: int | None
     house_system_label_zh: str
 
 
-def house_system_fields(house_system: object, default: str = "P") -> HouseSystemFields:
-    """Describe a house system the same way on every surface.
-
-    Returns a dict with the resolved Swiss Ephemeris house_system letter plus
-    a numeric house_system_code (0..8, or None for letters outside that
-    set) and a Chinese house_system_label_zh — mirroring the core/relative
-    chart chart_profile keys so an agent reading any western result knows
-    exactly which system produced it, regardless of how it was requested
-    (integer code, SE letter, or key).
-    """
-    letter = normalize_house_system(house_system, default=default)
-    code, _key, label_zh = HOUSE_SYSTEM_LETTER_INFO.get(letter, (None, letter, letter))
-    return {
-        "house_system": letter,
-        "house_system_code": code,
-        "house_system_label_zh": label_zh,
-    }
-
-
-# Swiss Ephemeris single-letter house identifiers.
-VALID_HOUSE_SYSTEM_CODES = frozenset(
-    {
-        "A",
-        "B",
-        "C",
-        "D",
-        "F",
-        "H",
-        "I",
-        "i",
-        "K",
-        "L",
-        "M",
-        "N",
-        "O",
-        "P",
-        "Q",
-        "R",
-        "S",
-        "T",
-        "U",
-        "V",
-        "W",
-        "X",
-        "Y",
-    }
-)
-
-
-def _alias_key(value: str) -> str:
-    return (
-        "".join(normalize("NFKC", value).casefold().split())
-        .replace("_", "")
-        .replace("-", "")
-    )
-
-
-def _build_alias_index() -> dict[str, str]:
-    entries = list(HOUSE_SYSTEM_ALIASES.items())
-    for code, (_, key, label) in HOUSE_SYSTEM_LETTER_INFO.items():
-        entries.extend([(key, code), (label, code)])
-    result: dict[str, str] = {}
-    for name, code in entries:
-        token = _alias_key(name)
-        if token in result and result[token] != code:
-            raise RuntimeError("Conflicting house-system alias definitions")
-        result[token] = code
-    return result
-
-
-NORMALIZED_HOUSE_ALIASES = _build_alias_index()
-
-
-def parse_house_code(value: object) -> int:
-    """Strict0..8 selector; digit strings retain existing transport compatibility."""
-    if type(value) is int:
-        code = value
-    elif isinstance(value, str) and re.fullmatch(r"[+-]?[0-9]+", value.strip()):
-        try:
-            code = int(value.strip())
-        except ValueError:
-            raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE) from None
-    else:
-        raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE)
-    if code not in HOUSE_SYSTEM_CODE_TO_LETTER:
-        raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE)
-    return code
-
-
 def _resolve_house_identifier(value: object) -> str:
-    if type(value) is int:
-        try:
-            return HOUSE_SYSTEM_CODE_TO_LETTER[parse_house_code(value)]
-        except InvalidHouseCodeError:
-            raise InvalidHouseSystemError(INVALID_HOUSE_SYSTEM_MESSAGE) from None
+    if value == "gauquelin":
+        raise UnsupportedGauquelinError(GAUQUELIN_UNSUPPORTED_MESSAGE)
     if not isinstance(value, str):
         raise InvalidHouseSystemError(INVALID_HOUSE_SYSTEM_MESSAGE)
-    token = normalize("NFKC", value).strip()
-    reject_gauquelin_house_system(token)
-    # Swiss E and A share Equal from Ascendant; the subject binding exposes A.
-    if token in {"E", "e"}:
-        return "A"
-    # Preserve the backend's distinct Sunshine I and alternative i definitions.
-    if token in VALID_HOUSE_SYSTEM_CODES:
-        return token
-    if len(token) == 1 and token.upper() in VALID_HOUSE_SYSTEM_CODES:
-        return token.upper()
-    if re.fullmatch(r"[+-]?[0-9]+", token):
-        try:
-            return HOUSE_SYSTEM_CODE_TO_LETTER[parse_house_code(token)]
-        except InvalidHouseCodeError:
-            raise InvalidHouseSystemError(INVALID_HOUSE_SYSTEM_MESSAGE) from None
-    resolved = NORMALIZED_HOUSE_ALIASES.get(_alias_key(token))
-    if resolved is None:
+    letter = HOUSE_SYSTEM_NAME_TO_LETTER.get(value)
+    if letter is None:
         raise InvalidHouseSystemError(INVALID_HOUSE_SYSTEM_MESSAGE)
-    return resolved
+    return letter
 
 
-def normalize_house_system(house_system: object, default: str = "P") -> str:
-    """Resolve a known identifier; only a missing override selects the default.
+def normalize_house_system(
+    house_system: object, default: HouseSystem = "placidus"
+) -> str:
+    """Resolve a canonical snake_case house system name to its internal Swiss Ephemeris letter.
 
-    An explicit unknown/blank value, bool or float never selects another chart.
-    Defaults are themselves validated; no lenient-fallback escape hatch exists.
+    Only a missing override (None) selects the default. Explicit non-canonical values
+    (integers, single-letter Swiss codes, Chinese aliases, typos, bools, floats) raise
+    InvalidHouseSystemError; 'gauquelin' raises UnsupportedGauquelinError.
     """
     resolved_default = _resolve_house_identifier(default)
     return (
@@ -302,43 +154,63 @@ def normalize_house_system(house_system: object, default: str = "P") -> str:
     )
 
 
-_OFFLINE_EXTRA_LETTER_CODES: dict[str, int] = {
-    "A": 9,
-}
+def canonical_house_system_name(
+    house_system: object, default: HouseSystem = "placidus"
+) -> HouseSystem:
+    """Validate and return the canonical snake_case house system key."""
+    letter = normalize_house_system(house_system, default=default)
+    return HOUSE_SYSTEM_LETTER_INFO[letter][1]
+
+
+def house_system_name_for_letter(letter: str) -> HouseSystem:
+    """Translate an internal Swiss Ephemeris single-letter house code to its canonical key."""
+    info = HOUSE_SYSTEM_LETTER_INFO.get(letter)
+    if info is None:
+        raise InvalidHouseSystemError(INVALID_HOUSE_SYSTEM_MESSAGE)
+    return info[1]
+
+
+def house_system_fields(
+    house_system: object, default: HouseSystem = "placidus"
+) -> HouseSystemFields:
+    """Describe a canonical house system uniformly across all surfaces."""
+    letter = normalize_house_system(house_system, default=default)
+    code, key, label_zh = HOUSE_SYSTEM_LETTER_INFO[letter]
+    return {
+        "house_system": key,
+        "house_system_code": code,
+        "house_system_label_zh": label_zh,
+    }
 
 
 def resolve_offline_house_code(value: object) -> int:
-    """Resolve an offline house selector (0..8 or supported letter/name, incl. E/A Equal) to code."""
-    try:
-        letter = _resolve_house_identifier(value)
-    except UnsupportedGauquelinError:
-        raise
-    except InvalidHouseSystemError:
-        raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE) from None
-    if letter in _OFFLINE_EXTRA_LETTER_CODES:
-        return _OFFLINE_EXTRA_LETTER_CODES[letter]
-    code = HOUSE_SYSTEM_LETTER_INFO.get(letter, (None, "", ""))[0]
+    """Resolve a canonical offline snake_case house system name to its internal 0..9 code."""
+    if value == "gauquelin":
+        raise UnsupportedGauquelinError(GAUQUELIN_UNSUPPORTED_MESSAGE)
+    if not isinstance(value, str):
+        raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE)
+    code = OFFLINE_HOUSE_SYSTEM_NAME_TO_CODE.get(value)
     if code is None:
         raise InvalidHouseCodeError(INVALID_HOUSE_CODE_MESSAGE)
     return code
 
 
 def normalize_zodiac_type(value: object) -> object:
-    """Normalize Tropic/Tropical/Sidereal strings to 'Tropic' or 'Sidereal'."""
+    """Normalize zodiac type strings strictly to canonical 'tropical' or 'sidereal'."""
     if isinstance(value, str):
         token = value.strip().casefold()
-        if token in {"tropic", "tropical"}:
-            return "Tropic"
+        if token == "tropical":
+            return "tropical"
         if token == "sidereal":
-            return "Sidereal"
+            return "sidereal"
     return value
 
 
 def normalize_offline_zodiac_code(value: object) -> int:
-    """Resolve a zodiac type string ('Tropic'/'tropical' -> 0, 'Sidereal'/'sidereal' -> 1)."""
+    """Resolve a canonical zodiac type string ('tropical' -> 0, 'sidereal' -> 1)."""
     normalized = normalize_zodiac_type(value)
-    if normalized == "Tropic":
+    if normalized == "tropical":
         return 0
-    if normalized == "Sidereal":
+    if normalized == "sidereal":
         return 1
-    raise ValueError("zodiac_type must be 'Tropic' or 'Sidereal'")
+    raise ValueError("zodiac_type must be 'tropical' or 'sidereal'")

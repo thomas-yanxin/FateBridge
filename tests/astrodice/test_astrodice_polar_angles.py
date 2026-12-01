@@ -28,7 +28,7 @@ TT = fallback_julian_day_tt(JD, None)
 ATTITUDE = analytic_earth_attitude(JD, TT)
 EPS = ATTITUDE.true_obliquity
 LATITUDES = [-89.9999, -80, -66.6, -40, 0, 40, 66.6, 80, 89.9999]
-FACES = {"planet": "Jupiter", "sign": "Aries", "house": 0}
+FACES = {"planet": "jupiter", "sign": "aries", "house": 0}
 SKY = {"date": "2024-06-21", "time": "12:00", "timezone": "UTC", "longitude": 0}
 
 
@@ -84,7 +84,7 @@ def test_branch_flip_does_not_round_a_pre_zero_intersection_into_aries() -> None
     armc = math.nextafter(270.0, math.inf)
     result = _angles(JD, geographic_longitude(armc), 80)
     assert result["ascendant"] == math.nextafter(360.0, 0.0)
-    assert _sign_name(result["ascendant"]) == "Pisces"
+    assert _sign_name(result["ascendant"]) == "pisces"
 
 
 def test_offline_high_latitude_context_recomputes_houses_and_fortune(
@@ -96,17 +96,19 @@ def test_offline_high_latitude_context_recomputes_houses_and_fortune(
         **FACES,
         **{**SKY, "longitude": geographic_longitude(270, julian_day_tt=tt)},
         latitude=80,
-        house_system=0,
+        house_system="whole_sign",
         fortune_method="ptolemy_iii10",
     )
     sky = result["chart"]["chart"]
     ascendant = sky["angles"]["ascendant"]
     assert ascendant == pytest.approx(0, abs=1e-10)
-    assert sky["houses"][0]["lon"] == 0
+    assert sky["houses"][0]["cusp_longitude"] == 0
     points = {p["id"]: p for p in sky["objects"]}
-    assert points["Sun"]["house"] == "House4"  # Old western branch: House10.
-    expected_fortune = (ascendant + points["Moon"]["lon"] - points["Sun"]["lon"]) % 360
-    assert points["Pars Fortuna"]["lon"] == pytest.approx(expected_fortune, abs=1e-12)
+    assert points["sun"]["house"] == "house_4"  # Old western branch: house_10.
+    expected_fortune = (
+        ascendant + points["moon"]["longitude"] - points["sun"]["longitude"]
+    ) % 360
+    assert points["fortune"]["longitude"] == pytest.approx(expected_fortune, abs=1e-12)
     assert "angle_definition" not in result["chart"]["params"]["chart_profile"]
 
 
@@ -119,7 +121,9 @@ def test_exact_pole_keeps_computable_sky_and_declares_meridian_convention(
         monkeypatch.setattr(runtime, "swe", None)
     else:
         pass
-    result = build_otherbu_result(**FACES, **SKY, latitude=latitude, house_system=0)
+    result = build_otherbu_result(
+        **FACES, **SKY, latitude=latitude, house_system="whole_sign"
+    )
     sky = result["chart"]
     profile = sky["params"]["chart_profile"]
     definition = profile["angle_definition"]
@@ -130,7 +134,7 @@ def test_exact_pole_keeps_computable_sky_and_declares_meridian_convention(
     assert definition["note_zh"]
     assert len(sky["chart"]["objects"]) == 13
     assert len(sky["chart"]["houses"]) == 12
-    assert all(math.isfinite(p["lon"]) for p in sky["chart"]["objects"])
+    assert all(math.isfinite(p["longitude"]) for p in sky["chart"]["objects"])
     assert profile["angle_method"] == ("swisseph" if native else "approximate_angles")
     plain = build_otherbu_result(**FACES)
     for key in [
@@ -150,7 +154,7 @@ def test_shared_core_summary_keeps_the_same_pole_qualification(latitude) -> None
         lat=latitude,
         lon=0,
     )
-    result = build_core_chart_payload(birth, "chart", hsys=0)
+    result = build_core_chart_payload(birth, "chart", hsys="whole_sign")
     assert result["chart_profile"]["angle_definition"]["note_zh"] in result["summary"]
 
 
@@ -183,11 +187,14 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
     req = spec.request_model.model_validate(
         {
             **dict(example_input(spec) or {}),
-            "date": "2024-05-20",
-            "time": "14:30",
-            "timezone": "Asia/Shanghai",
-            "latitude": 31.23,
-            "longitude": 121.47,
+            "analysis_year": 2024,
+            "analysis_month": 5,
+            "analysis_day": 20,
+            "analysis_hour": 14,
+            "analysis_minute": 30,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_latitude": 31.23,
+            "analysis_longitude": 121.47,
         }
     )
     raw = execute_with_receipt(

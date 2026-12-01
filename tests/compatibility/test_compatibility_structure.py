@@ -174,7 +174,7 @@ def test_calculate_destiny_analysis_exposes_structure_profile() -> None:
         birth_day=23,
         birth_hour=14,
         name="张三",
-        gender="男",
+        gender="male",
         birth_place="上海",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",

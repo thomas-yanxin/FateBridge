@@ -173,27 +173,14 @@ def _build_lunar_calendar_time_summary(
     return "农历时间换算结果已按所选字段返回。"
 
 
-_ANALYSIS_DATE_CONTEXT_OMIT: tuple[str, ...] = (
-    "analysis_calendar.analysis_date_context.current_solar_term.civil_point",
-    "analysis_calendar.analysis_date_context.current_solar_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.next_solar_term.civil_point",
-    "analysis_calendar.analysis_date_context.next_solar_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.civil_point",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.start_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.civil_point",
-    "analysis_calendar.analysis_date_context.bazi_month_boundary.next_term.comparison_policy",
-    "analysis_calendar.analysis_date_context.lunar_calendar.previous_jieqi",
-    "analysis_calendar.analysis_date_context.lunar_calendar.next_jieqi",
-)
-
 _CALENDAR_BASIS_VIEW = OmitView(
     paths=("calendar_context",),
-    purpose="复核同次出生历法、节气来源与实际星历模型。",
+    purpose="复核同次出生历法与节气上下文。",
 )
 
 _ANALYSIS_CALENDAR_VIEW = OmitView(
-    paths=_ANALYSIS_DATE_CONTEXT_OMIT,
-    purpose="展开分析日历法、节气主点与比较口径细节。",
+    paths=("analysis_calendar",),
+    purpose="展开分析日历法与节气上下文。",
 )
 
 SPECS: list[ToolSpec] = [
@@ -379,15 +366,9 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
-            "solar_term_precision": OmitView(
-                paths=(
-                    "liuyue.solar_term_window.start_term.civil_point",
-                    "liuyue.solar_term_window.start_term.comparison_policy",
-                    "liuyue.solar_term_window.next_term.civil_point",
-                    "liuyue.solar_term_window.next_term.comparison_policy",
-                    "monthly_timeline.*.solar_term_window",
-                ),
-                purpose="展开当月及流月时间轴节气窗口主点与比较口径细节。",
+            "solar_term_window": OmitView(
+                paths=("monthly_timeline.*.solar_term_window",),
+                purpose="展开流月时间轴各月份的节气换月窗口明细。",
             ),
             "element_effects": OmitView(
                 paths=("monthly_timeline.*.element_effects",),
@@ -501,23 +482,17 @@ SPECS: list[ToolSpec] = [
             ),
             "solar_terms": OmitView(
                 paths=(
-                    "jieqi_timeline.*.jieqi.civil_point",
-                    "jieqi_timeline.*.jieqi.comparison_policy",
-                    "jieqi_timeline.*.jieqi.resolution_provider",
                     "jieqi_timeline.*.jieqi.timezone",
-                    "jieqi_timeline.*.jieqi.datetime",
                     "jieqi_timeline.*.jieqi.date_key",
-                    "jieqi_timeline.*.jieqi.utc_offset_seconds",
-                    "jieqi_timeline.*.jieqi.fold",
                     "jieqi_timeline.*.liuyue.stem",
                     "jieqi_timeline.*.liuri.stem",
                     "jieqi_timeline.*.liuri.branch",
                 ),
-                purpose="展开节气时间轴中各节气主点与流月流日干支细节。",
+                purpose="展开节气时间轴各节点的时区日期键及流月流日干支细节。",
             ),
             "analysis_clock": OmitView(
-                paths=("person_info.time_adjustment", "analysis_context.scope"),
-                purpose="核对目标分析年份及执行时钟上下文。",
+                paths=("person_info.time_adjustment",),
+                purpose="核对真太阳时与出生钟时修正明细。",
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
@@ -548,15 +523,6 @@ SPECS: list[ToolSpec] = [
             "reference",
         ),
         rest_path="/api/calendar/solar-terms",
-        omit_views={
-            "solar_term_precision": OmitView(
-                paths=(
-                    "jieqi_year.*.civil_point",
-                    "jieqi_year.*.comparison_policy",
-                ),
-                purpose="展开全年节气数值主点与比较口径细节。",
-            ),
-        },
         summary_builder=_build_solar_terms_summary,
     ),
     ToolSpec(
@@ -591,17 +557,10 @@ SPECS: list[ToolSpec] = [
                 paths=("lunar_calendar.meihua",),
                 purpose="展开同次农历时间关联的梅花数理信息。",
             ),
-            "solar_term_precision": OmitView(
-                paths=(
-                    "lunar_calendar.previous_jieqi.civil_point",
-                    "lunar_calendar.previous_jieqi.comparison_policy",
-                    "lunar_calendar.next_jieqi.civil_point",
-                    "lunar_calendar.next_jieqi.comparison_policy",
-                ),
-                purpose="展开前后节气数值主点与比较口径细节。",
-            ),
         },
         summary_builder=_build_lunar_calendar_time_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock", context_prefixes=()),
+        batch_policy=BatchInputPolicy(
+            subject_mode="none", context_prefixes=("analysis_",)
+        ),
     ),
 ]

@@ -2,15 +2,15 @@
 
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput, ProjectedOutput
 from fatebridge.core.receipt_models import RunMetadata
 
 
 class Activation(PartialOutput):
-    body: str | None = None
+    id: str | None = None
     longitude: float | None = None
     longitude_speed: float | None = None
-    ephemeris_model: str | None = None
+    ephemeris_model: str | None = AUDIT_FACT
     return_flags: int | None = None
     native_return_flag_model: str | None = None
     derived_from: str | None = None
@@ -117,7 +117,7 @@ class IncarnationCross(PartialOutput):
     name: str | None = None
     short_name: str | None = None
     name_status: str | None = None
-    source_pdf_page_one_based: int | None = None
+    source_pdf_page_one_based: int | None = AUDIT_FACT
 
 
 class HDLineFixing(PartialOutput):
@@ -166,7 +166,7 @@ class HumanDesignOutput(ProjectedOutput):
     design_utc: str | None = None
     design_solver: DesignSolver | None = None
     time_scales: HDTimeScales | None = None
-    calculation_policy: dict[str, JsonValue] | None = None
+    calculation_policy: dict[str, JsonValue] | None = AUDIT_FACT
     activations: Activations | None = None
     variables: HDVariables | None = None
     bodygraph: BodyGraph | None = None

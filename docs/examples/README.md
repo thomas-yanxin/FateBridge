@@ -29,7 +29,7 @@ REST 可通过 `--data-binary @docs/examples/fengshui-home.json` 发送到对应
 
 ## 批处理（`batch`）可运行示例
 
-多工具或多主体共享出生与分析上下文时，将以下 JSON 保存后执行 `fatebridge batch --request-file <file>.json`（或发送至 `POST /api/batch` / MCP `run_batch`；CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。每条调用的业务参数放入 `arguments`，`context` 地点会自动透传至 `return_*`（除非在 `arguments` 中显式覆盖），重复结果子树自动提升至顶层 `shared`（`{"$ref": "#/shared/<key>"}`）：
+多工具或多主体共享出生与分析上下文时，将以下 JSON 保存后执行 `fatebridge batch --request-file <file>.json`（或发送至 `POST /api/batch` / MCP `run_batch`；CLI 默认输出紧凑单行 JSON，加 `--pretty` 缩进输出）。每条调用的业务参数放入 `arguments`，`context` 的 `analysis_*` 地点与时刻会自动透传至分析、事件与返照工具（除非在 `arguments` 中显式覆盖），重复结果子树自动提升至顶层 `shared`（`{"$ref": "#/shared/<key>"}`）：
 
 ```json
 {
@@ -45,7 +45,7 @@ REST 可通过 `--data-binary @docs/examples/fengshui-home.json` 发送到对应
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
     {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}

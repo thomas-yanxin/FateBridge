@@ -2,7 +2,7 @@
   "call_guidance": {
     "birth_clock": "numerology_evidence.birth_clock保存同次民用时刻、UTC瞬间、所选计算钟面、经度来源与是否使用。钟表时未给经度为null；太阳钟面不是新的物理瞬间。可用 timing_policy 视图读取。",
     "evidence": "按年纳音部、顺逆编号与实际男女或岁运条文解释，缺条和缺字只表示语料缺口。",
-    "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放timezone；显式零点有效。真太阳时默认开启，须明确经度longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
+    "known_inputs": "出生时间与性别须明确提供；空白时间不能补零点。时间字段是当地钟时，时区放birth_timezone；显式零点有效。真太阳时默认开启，须明确经度birth_longitude，0度有效。缺失不可套上海或0度，不为通过调用自动改为钟表时。",
     "method": "默认gu用真实日支，ming为显式月支变法；二者规则来源与结果分别说明。",
     "pillar_links": "timing_policy 视图核 numerology_evidence.pillar_links 的实际年柱起月干、所用日柱起时干、原句起头与顺行步数。立春前不用公历年干，晚子及太阳钟跨日不用未换日日干替代。干序衔接匹配不证明原典月界、日界、历史钟制或全历法准确；原书个别形式算例含衔接冲突，不能据数算可复现当真实出生盘。",
     "text_selection": "按benming或实际查询当段verses的selection_shun/selection_ni读五行、编号和上男／中女／下共用岁运栏，不能串栏。pair_resolution区分顺逆同号与两号、单向有文；原书允许顺有逆无或逆有顺无，本地缺行不等于原典圈空。",
@@ -23,6 +23,10 @@
         "liunian_series"
       ],
       "purpose": "查看逐岁流年参评数序列（支持 window_start / window_end 区间过滤）。"
+    },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     },
     "periods": {
       "fields": [
@@ -62,6 +66,73 @@
           "null"
         ]
       },
+      "birth_day": {
+        "description": "Birth day (1-31)",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "birth_hour": {
+        "description": "Known birth local hour (0-23); required, never defaulted.",
+        "maximum": 23,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "birth_latitude": {
+        "description": "Birth latitude in decimal degrees (optional)",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "birth_longitude": {
+        "description": "Birth longitude in decimal degrees; required when use_true_solar_time is True",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "birth_minute": {
+        "default": 0,
+        "description": "Birth local minute (0-59, default 0)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "birth_month": {
+        "description": "Birth month (1-12)",
+        "maximum": 12,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "birth_place": {
+        "description": "出生地点名称（支持离线地名库自动补全 birth_longitude / birth_latitude / birth_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "birth_second": {
+        "description": "Optional birth local second (0-59), only when known",
+        "maximum": 59,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "birth_timezone": {
+        "default": "+08:00",
+        "description": "IANA zone or UTC offset; omitted/null means fixed +08:00, not historical Asia/Shanghai. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "birth_utc_offset": {
         "description": "Optional confirmed birth UTC offset ±HH:MM[:SS]. With an IANA zone, verifies or selects the occurrence of a repeated birth clock while retaining regional rules for later boundaries. Never infer an unknown offset; cannot make a nonexistent local time valid or replace birth-record precision.",
         "type": [
@@ -69,9 +140,9 @@
           "null"
         ]
       },
-      "date": {
-        "description": "Birth date YYYY-MM-DD in the proleptic Gregorian calendar, including before 1582; no automatic Julian/Gregorian cutover or historical lunar/era conversion. Historical source dates require a separately evidenced conversion.",
-        "type": "string"
+      "birth_year": {
+        "description": "Birth year in the proleptic Gregorian calendar, e.g., 1990",
+        "type": "integer"
       },
       "dayun_method": {
         "default": "bazi_appendix_v1",
@@ -83,24 +154,12 @@
         "type": "string"
       },
       "gender": {
-        "description": "性别 男/女 — 影响起命排运与男女条文。接受 男/女、male/female 等写法；必须明确提供，不默认性别。",
+        "description": "Gender ('male' or 'female') — required for Heluo/Canping rules and luck direction; never defaulted.",
+        "enum": [
+          "male",
+          "female"
+        ],
         "type": "string"
-      },
-      "latitude": {
-        "description": "Latitude text or decimal (optional)",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
-      },
-      "longitude": {
-        "description": "Longitude text or decimal; required when true solar time is on",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
       },
       "method": {
         "default": "gu",
@@ -111,28 +170,9 @@
         ],
         "type": "string"
       },
-      "place": {
-        "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "time": {
-        "description": "Known birth local time HH:MM[:SS[.ffffff]], up to six fractional digits; required, blank is not midnight; timezone goes in timezone. Supplied components are retained separately from zero calculation defaults. Textual digits do not certify birth-record precision or imply an uncertainty interval.",
-        "type": "string"
-      },
-      "timezone": {
-        "default": "+08:00",
-        "description": "IANA zone or UTC offset; omitted/null means fixed +08:00, not historical Asia/Shanghai. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "use_true_solar_time": {
         "default": true,
-        "description": "Apply true solar time correction (needs longitude); default on — 数算 derives from the BaZi pillars",
+        "description": "Apply true solar time correction (needs birth_longitude); default on — 数算 derives from the BaZi pillars",
         "type": "boolean"
       },
       "window_end": {
@@ -151,8 +191,10 @@
       }
     },
     "required": [
-      "date",
-      "time",
+      "birth_year",
+      "birth_month",
+      "birth_day",
+      "birth_hour",
       "gender"
     ],
     "type": "object",

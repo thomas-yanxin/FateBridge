@@ -27,16 +27,16 @@ PAYLOADS = {
             {
                 "object_id": "stove",
                 "purpose": "stove",
-                "location_direction": "NE",
-                "facing_direction": "S",
+                "location_direction": "ne",
+                "facing_direction": "s",
                 "facing_role": "fire_mouth",
                 "subject_id": "a",
             },
             {
                 "object_id": "bed",
                 "purpose": "bed",
-                "location_direction": "N",
-                "facing_direction": "E",
+                "location_direction": "n",
+                "facing_direction": "e",
                 "facing_role": "headboard",
                 "subject_id": "a",
             },
@@ -46,14 +46,14 @@ PAYLOADS = {
         "features": [
             {
                 "object_id": "pond",
-                "direction": "S",
+                "direction": "s",
                 "classification": "water",
                 "classification_basis": "user_confirmed",
                 "evidence": "确认南方水体",
             },
             {
                 "object_id": "hill",
-                "direction": "N",
+                "direction": "n",
                 "classification": "sand",
                 "classification_basis": "measured",
                 "evidence": "北方高于宅基的实体，已测量确认",

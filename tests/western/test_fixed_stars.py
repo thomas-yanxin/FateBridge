@@ -52,7 +52,7 @@ def test_natal_chart_surfaces_antares_on_mercury(natal_stars) -> None:
     # Real sky: Antares sits ~0.1° from this chart's Mercury.
     antares = [h for h in natal_stars if h["star"] == "Antares"]
     assert antares, "expected Antares conjunct a chart point"
-    assert antares[0]["point"] == "Mercury"
+    assert antares[0]["point"] == "mercury"
     assert antares[0]["orb"] < 0.2
 
 

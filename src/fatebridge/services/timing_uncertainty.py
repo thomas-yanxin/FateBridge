@@ -16,7 +16,7 @@ from fatebridge.services.dayun_birth_events import (
     DayunBirthEventPayload,
     collect_dayun_birth_event_probes,
 )
-from fatebridge.utils.birth_input import PersonInfo, normalize_gender
+from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.solar_time import (
     NormalizedBirthTime,
     normalize_birth_time,
@@ -110,7 +110,7 @@ def analyze_birth_time_range(
         CurrentDayunCandidate,
     ] = {}
     directions: set[DayunDirection] = set()
-    can_calculate_dayun = normalize_gender(person.gender) in {"男", "女"}
+    can_calculate_dayun = canonical_gender(person.gender) in {"male", "female"}
     known_clocks: dict[datetime, NormalizedBirthTime] = {}
     event_bounds: dict[tuple[str, ...], tuple[datetime, datetime]] = {}
 

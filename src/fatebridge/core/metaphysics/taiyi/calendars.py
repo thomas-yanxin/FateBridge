@@ -42,6 +42,7 @@ from fatebridge.core.metaphysics.taiyi.core import (
     key_ten_jing,
 )
 from fatebridge.core.solar_model_policy import solar_context_input_years
+from fatebridge.utils.birth_input import gender_zh
 from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import (
     NominalClockLabel,
@@ -906,7 +907,7 @@ def build_fate_board(
         gender=gender,
     )
     board["style_label"] = "太乙命法·先天十二宫"
-    board["life_method"] = f"太乙命法（{gender}）"
+    board["life_method"] = f"太乙命法（{gender_zh(gender)}）"
     board["fate_palaces"] = fate_palaces
     calendar_rules["calculation_mode"] = "fate"
     board["calendar_summary"] = calendar_summary(board)

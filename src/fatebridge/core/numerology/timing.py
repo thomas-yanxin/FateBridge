@@ -199,8 +199,8 @@ def luck_timeline(
     if method not in {APPENDIX, CONTINUOUS}:
         raise ValueError("日期配运方法必须为bazi_appendix_v1或bazi_continuous_v1。")
     _utc(birth)
-    if gender not in {"男", "女"}:
-        raise ValueError("参评配运方向需要明确gender为男或女，不能默认性别。")
+    if gender not in {"male", "female"}:
+        raise ValueError("参评配运方向需要明确gender为male或female，不能默认性别。")
     birth = localize_datetime(birth, zone)
     if method == CONTINUOUS:
         timeline = TimingAnalysis.calculate_dayun_timeline(

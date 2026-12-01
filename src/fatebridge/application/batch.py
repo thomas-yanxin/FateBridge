@@ -34,6 +34,7 @@ from fatebridge.application.response_delivery import (
 from fatebridge.application.tool_spec import BatchInputPolicy, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.core.reproducibility import policy_for
 from fatebridge.utils.civil_time import (
     parse_strict_date_text,
@@ -50,6 +51,7 @@ from fatebridge.utils.errors import (
 MAX_BATCH_CALLS = 32
 MIN_HOIST_BYTES = 128
 _OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2})$")
+_DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
 _UNION_ORIGINS = (types.UnionType, get_origin(Annotated[int, "u"] | None))
 
 
@@ -61,19 +63,17 @@ class AnalysisContext(BaseModel):
     analysis_datetime: str | None = Field(
         default=None, description="YYYY-MM-DDTHH:MM[:SS][±HH:MM]"
     )
-    date: str | None = None
-    time: str | None = None
-    year: int | None = None
-    month: int | None = Field(default=None, ge=1, le=12)
-    day: int | None = Field(default=None, ge=1, le=31)
-    hour: int | None = Field(default=None, ge=0, le=23)
-    minute: int | None = Field(default=None, ge=0, le=59)
-    second: int | None = Field(default=None, ge=0, le=59)
-    place: str | None = Field(default=None, description="分析地点")
-    timezone: str | None = None
-    utc_offset: str | None = None
-    longitude: float | None = Field(default=None, ge=-180, le=180)
-    latitude: float | None = Field(default=None, ge=-90, le=90)
+    analysis_year: int | None = None
+    analysis_month: int | None = Field(default=None, ge=1, le=12)
+    analysis_day: int | None = Field(default=None, ge=1, le=31)
+    analysis_hour: int | None = Field(default=None, ge=0, le=23)
+    analysis_minute: int | None = Field(default=None, ge=0, le=59)
+    analysis_second: int | None = Field(default=None, ge=0, le=59)
+    analysis_place: str | None = Field(default=None, description="分析地点")
+    analysis_timezone: str | None = None
+    analysis_utc_offset: str | None = None
+    analysis_longitude: float | None = Field(default=None, ge=-180, le=180)
+    analysis_latitude: float | None = Field(default=None, ge=-90, le=90)
     use_true_solar_time: bool | None = None
 
     @model_validator(mode="after")
@@ -102,153 +102,102 @@ class AnalysisContext(BaseModel):
                     "analysis_datetime 不是有效的公历日期",
                     {"path": "analysis_datetime"},
                 ) from exc
-            date_str = parsed_dt_date.isoformat()
-            time_str = (
-                f"{hour_i:02d}:{min_i:02d}:{sec_i:02d}"
-                if sec_i is not None
-                else f"{hour_i:02d}:{min_i:02d}"
-            )
-            if self.date is None:
-                self.date = date_str
-            elif self.date != date_str:
+
+            if self.analysis_year is None:
+                self.analysis_year = parsed_dt_date.year
+            elif self.analysis_year != parsed_dt_date.year:
                 raise PydanticCustomError(
                     "conflicting_analysis_datetime",
-                    "analysis_datetime 与 date 不一致",
+                    "analysis_datetime 与 analysis_year 不一致",
                     {"path": "analysis_datetime"},
                 )
-            if self.time is None:
-                self.time = time_str
-            elif self.time != time_str:
+            if self.analysis_month is None:
+                self.analysis_month = parsed_dt_date.month
+            elif self.analysis_month != parsed_dt_date.month:
                 raise PydanticCustomError(
                     "conflicting_analysis_datetime",
-                    "analysis_datetime 与 time 不一致",
+                    "analysis_datetime 与 analysis_month 不一致",
                     {"path": "analysis_datetime"},
                 )
+            if self.analysis_day is None:
+                self.analysis_day = parsed_dt_date.day
+            elif self.analysis_day != parsed_dt_date.day:
+                raise PydanticCustomError(
+                    "conflicting_analysis_datetime",
+                    "analysis_datetime 与 analysis_day 不一致",
+                    {"path": "analysis_datetime"},
+                )
+            if self.analysis_hour is None:
+                self.analysis_hour = hour_i
+            elif self.analysis_hour != hour_i:
+                raise PydanticCustomError(
+                    "conflicting_analysis_datetime",
+                    "analysis_datetime 与 analysis_hour 不一致",
+                    {"path": "analysis_datetime"},
+                )
+            if self.analysis_minute is None:
+                self.analysis_minute = min_i
+            elif self.analysis_minute != min_i:
+                raise PydanticCustomError(
+                    "conflicting_analysis_datetime",
+                    "analysis_datetime 与 analysis_minute 不一致",
+                    {"path": "analysis_datetime"},
+                )
+            if sec_i is not None:
+                if self.analysis_second is None:
+                    self.analysis_second = sec_i
+                elif self.analysis_second != sec_i:
+                    raise PydanticCustomError(
+                        "conflicting_analysis_datetime",
+                        "analysis_datetime 与 analysis_second 不一致",
+                        {"path": "analysis_datetime"},
+                    )
             if offset_s is not None:
                 norm_offset = "+00:00" if offset_s == "Z" else offset_s
-                if self.utc_offset is None:
-                    self.utc_offset = norm_offset
-                elif self.utc_offset != norm_offset:
+                if self.analysis_utc_offset is None:
+                    self.analysis_utc_offset = norm_offset
+                elif self.analysis_utc_offset != norm_offset:
                     raise PydanticCustomError(
                         "conflicting_analysis_offset",
-                        "analysis_datetime 偏移与 utc_offset 不一致",
-                        {"path": "utc_offset"},
+                        "analysis_datetime 偏移与 analysis_utc_offset 不一致",
+                        {"path": "analysis_utc_offset"},
                     )
-                if self.timezone is None:
-                    self.timezone = norm_offset
-
-        if self.date is not None:
-            try:
-                parsed_date = parse_strict_date_text(self.date)
-            except ValueError as exc:
-                if "格式" in str(exc):
-                    raise PydanticCustomError(
-                        "invalid_analysis_date_format",
-                        "context.date 须为 YYYY-MM-DD 格式",
-                        {"path": "date"},
-                    ) from exc
-                raise PydanticCustomError(
-                    "invalid_calendar_date",
-                    "context.date 不是有效的公历日期",
-                    {"path": "date"},
-                ) from exc
-            if self.year is None:
-                self.year = parsed_date.year
-            elif self.year != parsed_date.year:
-                raise PydanticCustomError(
-                    "conflicting_analysis_date",
-                    "context.date 与 year 不一致",
-                    {"path": "date"},
-                )
-            if self.month is None:
-                self.month = parsed_date.month
-            elif self.month != parsed_date.month:
-                raise PydanticCustomError(
-                    "conflicting_analysis_date",
-                    "context.date 与 month 不一致",
-                    {"path": "date"},
-                )
-            if self.day is None:
-                self.day = parsed_date.day
-            elif self.day != parsed_date.day:
-                raise PydanticCustomError(
-                    "conflicting_analysis_date",
-                    "context.date 与 day 不一致",
-                    {"path": "date"},
-                )
+                if self.analysis_timezone is None:
+                    self.analysis_timezone = norm_offset
         elif (
-            self.year is not None
-            and self.month is not None
-            and self.day is not None
-            and 1 <= self.year <= 9999
+            self.analysis_year is not None
+            and self.analysis_month is not None
+            and self.analysis_day is not None
+            and 1 <= self.analysis_year <= 9999
         ):
             try:
-                date(self.year, self.month, self.day)
+                date(self.analysis_year, self.analysis_month, self.analysis_day)
             except ValueError as exc:
                 raise PydanticCustomError(
                     "invalid_calendar_date",
                     "context 年月日不是有效的公历日期",
-                    {"path": "date"},
+                    {"path": "analysis_day"},
                 ) from exc
 
-        if self.time is not None:
-            try:
-                hour_i, min_i, sec_i = parse_strict_time_text(self.time)
-            except ValueError as exc:
-                if "格式" in str(exc):
-                    raise PydanticCustomError(
-                        "invalid_analysis_time_format",
-                        "context.time 须为 HH:MM 或 HH:MM:SS 格式",
-                        {"path": "time"},
-                    ) from exc
-                raise PydanticCustomError(
-                    "invalid_analysis_time",
-                    "context.time 超出有效时分秒范围",
-                    {"path": "time"},
-                ) from exc
-            if self.hour is None:
-                self.hour = hour_i
-            elif self.hour != hour_i:
-                raise PydanticCustomError(
-                    "conflicting_analysis_time",
-                    "context.time 与 hour 不一致",
-                    {"path": "time"},
-                )
-            if self.minute is None:
-                self.minute = min_i
-            elif self.minute != min_i:
-                raise PydanticCustomError(
-                    "conflicting_analysis_time",
-                    "context.time 与 minute 不一致",
-                    {"path": "time"},
-                )
-            if sec_i is not None:
-                if self.second is None:
-                    self.second = sec_i
-                elif self.second != sec_i:
-                    raise PydanticCustomError(
-                        "conflicting_analysis_time",
-                        "context.time 与 second 不一致",
-                        {"path": "time"},
-                    )
-
-        place_text = (self.place or "").strip()
+        place_text = (self.analysis_place or "").strip()
         if (
             place_text
             and place_text != "未提供"
             and (
-                self.longitude is None or self.latitude is None or self.timezone is None
+                self.analysis_longitude is None
+                or self.analysis_latitude is None
+                or self.analysis_timezone is None
             )
         ):
             from fatebridge.utils.places import resolve_place_location
 
-            resolved = resolve_place_location(place_text, place_field="place")
-            if self.longitude is None:
-                self.longitude = resolved.longitude
-            if self.latitude is None:
-                self.latitude = resolved.latitude
-            if self.timezone is None and resolved.timezone is not None:
-                self.timezone = resolved.timezone
+            resolved = resolve_place_location(place_text, place_field="analysis_place")
+            if self.analysis_longitude is None:
+                self.analysis_longitude = resolved.longitude
+            if self.analysis_latitude is None:
+                self.analysis_latitude = resolved.latitude
+            if self.analysis_timezone is None and resolved.timezone is not None:
+                self.analysis_timezone = resolved.timezone
 
         return self
 
@@ -392,6 +341,26 @@ class SubjectProfile(BaseModel):
                         {"path": "birth_time"},
                     )
 
+        place_text = (self.birth_place or "").strip()
+        if (
+            place_text
+            and place_text != "未提供"
+            and (
+                self.birth_longitude is None
+                or self.birth_latitude is None
+                or self.birth_timezone is None
+            )
+        ):
+            from fatebridge.utils.places import resolve_place_location
+
+            resolved = resolve_place_location(place_text, place_field="birth_place")
+            if self.birth_longitude is None:
+                self.birth_longitude = resolved.longitude
+            if self.birth_latitude is None:
+                self.birth_latitude = resolved.latitude
+            if self.birth_timezone is None and resolved.timezone is not None:
+                self.birth_timezone = resolved.timezone
+
         return self
 
 
@@ -512,23 +481,17 @@ def _map_subject_to_minggua(
     mapped: dict[str, object] = {}
     if include_subject_id and "subject_id" in target_fields:
         mapped["subject_id"] = subject_key
-    if "timezone_name" in target_fields and profile.birth_timezone is not None:
-        mapped["timezone_name"] = profile.birth_timezone
-    if profile.gender is not None:
-        if "gender" in target_fields:
-            mapped["gender"] = profile.gender
-        elif "gender_convention" in target_fields:
-            mapped["gender_convention"] = profile.gender
+    if "birth_timezone" in target_fields and profile.birth_timezone is not None:
+        mapped["birth_timezone"] = profile.birth_timezone
+    if profile.gender is not None and "gender" in target_fields:
+        mapped["gender"] = profile.gender
 
     # note (minggua): MingguaRequest/Occupant reject providing both birth_date and birth_year.
     birth_date_text = _subject_date_string(profile)
     if birth_date_text is not None and "birth_date" in target_fields:
         mapped["birth_date"] = birth_date_text
-    elif profile.birth_year is not None:
-        if "birth_year" in target_fields:
-            mapped["birth_year"] = profile.birth_year
-        elif "effective_birth_year" in target_fields:
-            mapped["effective_birth_year"] = profile.birth_year
+    elif profile.birth_year is not None and "birth_year" in target_fields:
+        mapped["birth_year"] = profile.birth_year
     return mapped
 
 
@@ -578,6 +541,41 @@ def _map_subject_with_prefix(
     return mapped
 
 
+def _map_subject_to_analysis_clock(
+    profile: SubjectProfile,
+    target_fields: Mapping[str, FieldInfo],
+) -> dict[str, object]:
+    """Map SubjectProfile birth clock & location to canonical analysis_* fields (e.g. suzhan)."""
+    mapped: dict[str, object] = {}
+    gender_value: object | None = profile.gender
+    if (
+        "gender" in target_fields
+        and "gender" not in profile.model_fields_set
+        and target_fields["gender"].default is None
+    ):
+        gender_value = None
+    candidate_values: dict[str, object | None] = {
+        "name": profile.name,
+        "gender": gender_value,
+        "analysis_year": profile.birth_year,
+        "analysis_month": profile.birth_month,
+        "analysis_day": profile.birth_day,
+        "analysis_hour": profile.birth_hour,
+        "analysis_minute": profile.birth_minute,
+        "analysis_second": profile.birth_second,
+        "analysis_place": profile.birth_place,
+        "analysis_timezone": profile.birth_timezone,
+        "analysis_longitude": profile.birth_longitude,
+        "analysis_latitude": profile.birth_latitude,
+        "analysis_utc_offset": profile.birth_utc_offset,
+        "use_true_solar_time": profile.use_true_solar_time,
+    }
+    for key, value in candidate_values.items():
+        if key in target_fields and value is not None:
+            mapped[key] = value
+    return mapped
+
+
 def _map_single_subject(
     subject_key: str,
     profile: SubjectProfile,
@@ -590,38 +588,12 @@ def _map_single_subject(
             subject_key, profile, target_fields, include_subject_id=False
         )
 
-    if policy.subject_mode == "date_clock":
-        mapped: dict[str, object] = {}
-        date_text = _subject_date_string(profile)
-        time_text = _subject_time_string(profile)
-        gender_value: object | None = profile.gender
-        if (
-            "gender" in target_fields
-            and "gender" not in profile.model_fields_set
-            and target_fields["gender"].default is None
-        ):
-            gender_value = None
-        candidate_values: dict[str, object | None] = {
-            "name": profile.name,
-            "date": date_text,
-            "time": time_text,
-            "place": profile.birth_place,
-            "timezone": profile.birth_timezone,
-            "longitude": profile.birth_longitude,
-            "latitude": profile.birth_latitude,
-            "birth_utc_offset": profile.birth_utc_offset,
-            "gender": gender_value,
-            "use_true_solar_time": profile.use_true_solar_time,
-        }
-        if (
-            "analysis_utc_offset" in target_fields
-            and "birth_utc_offset" not in target_fields
-        ):
-            candidate_values["analysis_utc_offset"] = profile.birth_utc_offset
-        for key, value in candidate_values.items():
-            if key in target_fields and value is not None:
-                mapped[key] = value
-        return mapped
+    if policy.subject_mode == "date_clock" or (
+        "analysis_year" in target_fields
+        and "birth_year" not in target_fields
+        and "birth_date" not in target_fields
+    ):
+        return _map_subject_to_analysis_clock(profile, target_fields)
 
     return _map_subject_with_prefix(
         subject_key, profile, target_fields, prefix="", require_name=False
@@ -655,6 +627,48 @@ def _map_multi_subjects(
             ]
         }
 
+    if policy.subject_mode == "birth_fields" and "partner" in target_fields:
+        if len(subject_keys) != 2:
+            raise ParameterError(
+                f"工具 {spec.name} 需要恰好 2 个 subjects",
+                [
+                    {
+                        "path": "subjects",
+                        "code": "invalid_subject_count",
+                        "constraints": {
+                            "expected_count": 2,
+                            "actual_count": len(subject_keys),
+                        },
+                    }
+                ],
+            )
+        primary_key, partner_key = subject_keys
+        merged = _map_subject_with_prefix(
+            primary_key,
+            subjects[primary_key],
+            target_fields,
+            prefix="",
+            require_name=False,
+        )
+        partner_profile = subjects[partner_key]
+        partner_candidates: dict[str, object | None] = {
+            "birth_year": partner_profile.birth_year,
+            "birth_month": partner_profile.birth_month,
+            "birth_day": partner_profile.birth_day,
+            "birth_hour": partner_profile.birth_hour,
+            "birth_minute": (
+                partner_profile.birth_minute
+                if partner_profile.birth_minute is not None
+                else (0 if partner_profile.birth_hour is not None else None)
+            ),
+            "birth_second": partner_profile.birth_second,
+            "birth_timezone": partner_profile.birth_timezone,
+        }
+        merged["partner"] = {
+            key: value for key, value in partner_candidates.items() if value is not None
+        }
+        return merged
+
     if policy.subject_mode == "pair":
         if len(subject_keys) != 2:
             raise ParameterError(
@@ -670,7 +684,7 @@ def _map_multi_subjects(
                     }
                 ],
             )
-        merged: dict[str, object] = {}
+        merged = {}
         if policy.pair_style == "birth_fields":
             for key, prefix in zip(subject_keys, policy.pair_prefixes, strict=True):
                 merged.update(
@@ -705,45 +719,49 @@ def _map_multi_subjects(
 
 
 def _context_date_string(context: AnalysisContext) -> str | None:
-    if context.date is not None:
-        return context.date
     if (
-        context.year is not None
-        and context.month is not None
-        and context.day is not None
+        context.analysis_year is not None
+        and context.analysis_month is not None
+        and context.analysis_day is not None
     ):
-        return f"{context.year:04d}-{context.month:02d}-{context.day:02d}"
+        return f"{context.analysis_year:04d}-{context.analysis_month:02d}-{context.analysis_day:02d}"
     return None
 
 
 def _context_time_string(context: AnalysisContext) -> str | None:
-    if context.time is not None:
-        return context.time
-    if context.hour is not None:
-        minute = context.minute if context.minute is not None else 0
-        if context.second is not None:
-            return f"{context.hour:02d}:{minute:02d}:{context.second:02d}"
-        return f"{context.hour:02d}:{minute:02d}"
+    if context.analysis_hour is not None:
+        minute = context.analysis_minute if context.analysis_minute is not None else 0
+        if context.analysis_second is not None:
+            return f"{context.analysis_hour:02d}:{minute:02d}:{context.analysis_second:02d}"
+        return f"{context.analysis_hour:02d}:{minute:02d}"
     return None
 
 
 def _context_aware_datetime_string(context: AnalysisContext) -> str | None:
     """Resolve a timezone-aware ISO-8601 datetime string from AnalysisContext when possible."""
-    if context.analysis_datetime is not None and context.utc_offset is not None:
+    if context.analysis_datetime is not None and _DATETIME_OFFSET_SUFFIX_RE.search(
+        context.analysis_datetime
+    ):
         return context.analysis_datetime
     date_str = _context_date_string(context)
     time_str = _context_time_string(context)
     if date_str is None or time_str is None:
         return None
     full_time = f"{time_str}:00" if len(time_str) == 5 else time_str
-    offset: str | None = context.utc_offset
-    if offset is None and context.timezone is not None:
-        if _OFFSET_RE.match(context.timezone):
-            offset = "+00:00" if context.timezone == "Z" else context.timezone
+    offset: str | None = context.analysis_utc_offset
+    if offset is None and context.analysis_timezone is not None:
+        if _OFFSET_RE.match(context.analysis_timezone):
+            offset = (
+                "+00:00"
+                if context.analysis_timezone == "Z"
+                else context.analysis_timezone
+            )
         else:
             try:
                 naive = datetime.fromisoformat(f"{date_str}T{full_time}")
-                tz_offset = naive.replace(tzinfo=ZoneInfo(context.timezone)).utcoffset()
+                tz_offset = naive.replace(
+                    tzinfo=ZoneInfo(context.analysis_timezone)
+                ).utcoffset()
                 if tz_offset is not None:
                     total_sec = int(tz_offset.total_seconds())
                     sign = "+" if total_sec >= 0 else "-"
@@ -758,11 +776,6 @@ def _context_aware_datetime_string(context: AnalysisContext) -> str | None:
     return f"{date_str}T{full_time}{offset}"
 
 
-_RELOCATION_TECHNIQUES = frozenset(
-    {"solar_return", "lunar_return", "transit", "given_year"}
-)
-
-
 def _map_analysis_context(
     context: AnalysisContext,
     target_fields: Mapping[str, FieldInfo],
@@ -775,33 +788,52 @@ def _map_analysis_context(
     """Map shared AnalysisContext clock and location fields to a tool's contract."""
     mapped: dict[str, object] = {}
     candidate_values: dict[str, object | None] = {}
-    allow_unprefixed_context = policy.subject_mode in {"none", "subject_list"} or (
-        policy.subject_mode == "date_clock" and not has_subject
+    clock_basis = (
+        (
+            explicit_args.get(policy.context_clock_basis_field)
+            or defaults.get(policy.context_clock_basis_field)
+        )
+        if policy.context_clock_basis_field is not None
+        else None
+    )
+    is_solar_clock = (
+        isinstance(clock_basis, str) and clock_basis in policy.solar_clock_bases
     )
 
     for prefix in policy.context_prefixes:
         skip_analysis_clock = (
             prefix == "analysis_" and explicit_args.get("analysis_age") is not None
         )
-        prefixed_values: dict[str, object | None] = {
-            f"{prefix}place": context.place,
-            f"{prefix}timezone": context.timezone,
-            f"{prefix}longitude": context.longitude,
-            f"{prefix}latitude": context.latitude,
-        }
+        explicit_place = explicit_args.get(f"{prefix}place")
+        has_explicit_place = isinstance(explicit_place, str) and bool(
+            explicit_place.strip()
+        )
+        has_explicit_coords = (
+            explicit_args.get(f"{prefix}longitude") is not None
+            or explicit_args.get(f"{prefix}latitude") is not None
+        )
+        prefixed_values: dict[str, object | None] = {}
+        if not has_explicit_place:
+            if not has_explicit_coords:
+                prefixed_values[f"{prefix}place"] = context.analysis_place
+            prefixed_values[f"{prefix}longitude"] = context.analysis_longitude
+            prefixed_values[f"{prefix}latitude"] = context.analysis_latitude
+            if not is_solar_clock:
+                prefixed_values[f"{prefix}timezone"] = context.analysis_timezone
+                prefixed_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
+        elif not is_solar_clock:
+            prefixed_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
         if not skip_analysis_clock:
             prefixed_values.update(
                 {
-                    f"{prefix}year": context.year,
-                    f"{prefix}month": context.month,
-                    f"{prefix}day": context.day,
-                    f"{prefix}hour": context.hour,
-                    f"{prefix}minute": context.minute,
-                    f"{prefix}second": context.second,
+                    f"{prefix}year": context.analysis_year,
+                    f"{prefix}month": context.analysis_month,
+                    f"{prefix}day": context.analysis_day,
+                    f"{prefix}hour": context.analysis_hour,
+                    f"{prefix}minute": context.analysis_minute,
+                    f"{prefix}second": context.analysis_second,
                 }
             )
-        if allow_unprefixed_context or prefix != "":
-            prefixed_values[f"{prefix}utc_offset"] = context.utc_offset
         candidate_values.update(prefixed_values)
 
     aware_dt = _context_aware_datetime_string(context)
@@ -813,58 +845,8 @@ def _map_analysis_context(
         ):
             candidate_values["query_at"] = aware_dt
 
-    has_context_location = context.place is not None or (
-        context.longitude is not None and context.latitude is not None
-    )
-    has_explicit_return_location = any(
-        explicit_args.get(key) is not None
-        for key in (
-            "return_place",
-            "return_longitude",
-            "return_latitude",
-            "return_timezone",
-        )
-    )
-    if has_context_location and not has_explicit_return_location:
-        explicit_techniques = explicit_args.get("techniques")
-        allow_return_location = not isinstance(explicit_techniques, list) or bool(
-            _RELOCATION_TECHNIQUES.intersection(str(t) for t in explicit_techniques)
-        )
-        if allow_return_location:
-            candidate_values.update(
-                {
-                    "return_place": context.place,
-                    "return_longitude": context.longitude,
-                    "return_latitude": context.latitude,
-                    "return_timezone": context.timezone,
-                }
-            )
-
-    if allow_unprefixed_context:
-        candidate_values.update(
-            {
-                "year": context.year,
-                "date": _context_date_string(context),
-                "time": _context_time_string(context),
-                "place": context.place,
-                "timezone": context.timezone,
-                "longitude": context.longitude,
-                "latitude": context.latitude,
-                "use_true_solar_time": context.use_true_solar_time,
-            }
-        )
-        clock_basis = (
-            (
-                explicit_args.get(policy.context_clock_basis_field)
-                or defaults.get(policy.context_clock_basis_field)
-            )
-            if policy.context_clock_basis_field is not None
-            else None
-        )
-        if not (
-            isinstance(clock_basis, str) and clock_basis in policy.solar_clock_bases
-        ):
-            candidate_values["timezone_name"] = context.timezone
+    if not has_subject:
+        candidate_values["use_true_solar_time"] = context.use_true_solar_time
 
     for key, value in candidate_values.items():
         if key in target_fields and value is not None:
@@ -995,13 +977,16 @@ def _strip_batch_redundant_metadata(
         return delivered
     if "tool_name" not in metadata and "as_of" not in metadata:
         return delivered
+    cleaned = {
+        key: value
+        for key, value in metadata.items()
+        if key not in {"tool_name", "as_of"}
+    }
+    if not cleaned:
+        return {k: v for k, v in delivered.items() if k != "run_metadata"}
     return {
         **delivered,
-        "run_metadata": {
-            key: value
-            for key, value in metadata.items()
-            if key not in {"tool_name", "as_of"}
-        },
+        "run_metadata": cleaned,
     }
 
 
@@ -1093,6 +1078,7 @@ def execute_batch(
     results: list[JsonValue] = []
     succeeded = 0
     failed = 0
+    emit_batch_as_of = request.as_of is not None
     raw_call_cache: dict[tuple[str, str, str], dict[str, JsonValue]] = {}
 
     with batch_cache_scope():
@@ -1179,6 +1165,30 @@ def execute_batch(
                         break
                     continue
 
+                if not emit_batch_as_of:
+                    raw_meta = raw_result.get("run_metadata")
+                    if isinstance(raw_meta, dict):
+                        warnings = raw_meta.get("warnings")
+                        clock_tzs = raw_meta.get("clock_timezones")
+                        if (isinstance(clock_tzs, list) and bool(clock_tzs)) or (
+                            isinstance(warnings, list)
+                            and "current_time_frozen" in warnings
+                        ):
+                            emit_batch_as_of = True
+                    if not emit_batch_as_of and call.include:
+                        if any(
+                            item in {"*", AUDIT_VIEW_NAME, "run_metadata"}
+                            or item == "run_metadata.as_of"
+                            for item in call.include
+                        ):
+                            emit_batch_as_of = True
+                    if not emit_batch_as_of and call.fields:
+                        if any(
+                            field in {"run_metadata", "run_metadata.as_of"}
+                            for field in call.fields
+                        ):
+                            emit_batch_as_of = True
+
                 delivered = _strip_batch_redundant_metadata(
                     deliver_response(
                         raw_result,
@@ -1230,7 +1240,7 @@ def execute_batch(
     shared = _hoist_shared_blocks(results)
     payload: dict[str, JsonValue] = {
         "status": status,
-        "as_of": shared_as_of,
+        **({"as_of": shared_as_of} if emit_batch_as_of else {}),
         "succeeded": succeeded,
         "failed": failed,
         "results": results,

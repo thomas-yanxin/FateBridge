@@ -53,7 +53,7 @@ BIRTH = dict(
     birth_hour=14,
     birth_minute=30,
     birth_timezone="Asia/Shanghai",
-    gender="男",
+    gender="male",
     use_true_solar_time=False,
 )
 TARGET = dict(
@@ -110,7 +110,7 @@ def test_annual_yuede_matches_standard_si_plus_year_branch() -> None:
 
 def test_active_layers_use_own_calendar_pillars_even_when_ming_palace_differs() -> None:
     result = calculate_ziwei_horoscope(create_person_info(**BIRTH), **TARGET)
-    scopes = result["ziwei_horoscope"]["scopes"]
+    scopes = result["scopes"]
     assert "flowing_stars" not in scopes["minor_limit"]
     assert "flowing_star_basis" not in scopes["minor_limit"]
     for layer, stem, branch, ming, origin in (
@@ -164,7 +164,7 @@ def test_leap_month_and_late_zi_calendar_comparison(
         rule_profile=profile,
         day_divide=day_divide,
     )
-    scopes = result["ziwei_horoscope"]["scopes"]
+    scopes = result["scopes"]
     monthly = scopes["monthly"]
     basis = monthly["flowing_star_basis"]
     assert basis["lunar_date"] == dict(

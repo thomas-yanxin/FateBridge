@@ -1,7 +1,6 @@
 """Lunar longitude contacts before ingress, with explicit numerical models.
 
 The production path samples the physical ephemeris in TT and brackets roots.
-Neither a future angular contact nor an absent contact establishes an outcome.
 """
 
 from __future__ import annotations
@@ -34,6 +33,7 @@ from fatebridge.core.ephemeris_runtime import (
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.house_systems import normalize_zodiac_type
 
 RAYS = {
     0: ("conjunction", "合"),
@@ -45,7 +45,7 @@ RAYS = {
     270: ("square", "刑"),
     300: ("sextile", "六合"),
 }
-BODIES = ("Sun", "Mercury", "Venus", "Mars", "Jupiter", "Saturn")
+BODIES = ("sun", "mercury", "venus", "mars", "jupiter", "saturn")
 SampledPlanetMotion = dict[str, float]
 TtRootBracket = tuple[float, float]
 
@@ -204,8 +204,8 @@ def solve_lunar_contacts(
             )
         return value
 
-    first = {p: sample(p, start_tt) for p in ("Moon", *bodies)}
-    initial_moon = angle_fraction(first["Moon"]["longitude"]) % 360
+    first = {p: sample(p, start_tt) for p in ("moon", *bodies)}
+    initial_moon = angle_fraction(first["moon"]["longitude"]) % 360
     boundary = (initial_moon // 30 + 1) * 30
     boundary_f = float(boundary)
     longitude = initial_moon
@@ -219,15 +219,15 @@ def solve_lunar_contacts(
     exit_bracket = None
     for step in range(1, 7 * 12 + 1):
         right = start_tt + step / 12
-        after = {p: sample(p, right) for p in ("Moon", *bodies)}
-        if before["Moon"]["speed"] <= 0 or after["Moon"]["speed"] <= 0:
+        after = {p: sample(p, right) for p in ("moon", *bodies)}
+        if before["moon"]["speed"] <= 0 or after["moon"]["speed"] <= 0:
             raise ValueError("Lunar forward-motion condition not established")
         moon_step_f = (
-            after["Moon"]["longitude"] - before["Moon"]["longitude"] + 180.0
+            after["moon"]["longitude"] - before["moon"]["longitude"] + 180.0
         ) % 360.0 - 180.0
         if not 0.0 < moon_step_f < 5.0:
             moon_step = _signed_step(
-                before["Moon"]["longitude"], after["Moon"]["longitude"]
+                before["moon"]["longitude"], after["moon"]["longitude"]
             )
             if not 0 < moon_step < 5:
                 raise ValueError(
@@ -236,12 +236,12 @@ def solve_lunar_contacts(
             moon_step_f = float(moon_step)
         next_longitude_f = longitude_f + moon_step_f
         if longitude_f < boundary_f <= next_longitude_f + 1e-9:
-            longitude_exact = angle_fraction(before["Moon"]["longitude"]) % 360
+            longitude_exact = angle_fraction(before["moon"]["longitude"]) % 360
             # Recover cumulative unwrapped exact longitude only at sign exit.
             turns_exit = int(round((longitude_f - float(longitude_exact)) / 360.0))
             longitude = longitude_exact + turns_exit * 360
             moon_step = _signed_step(
-                before["Moon"]["longitude"], after["Moon"]["longitude"]
+                before["moon"]["longitude"], after["moon"]["longitude"]
             )
             next_longitude = longitude + moon_step
             if longitude < boundary <= next_longitude:
@@ -250,7 +250,7 @@ def solve_lunar_contacts(
                     return (
                         longitude
                         + _signed_step(
-                            before["Moon"]["longitude"], sample("Moon", at)["longitude"]
+                            before["moon"]["longitude"], sample("moon", at)["longitude"]
                         )
                         - boundary
                     )
@@ -259,8 +259,8 @@ def solve_lunar_contacts(
                     return (
                         longitude_f
                         + (
-                            sample("Moon", at)["longitude"]
-                            - before["Moon"]["longitude"]
+                            sample("moon", at)["longitude"]
+                            - before["moon"]["longitude"]
                             + 180.0
                         )
                         % 360.0
@@ -273,7 +273,7 @@ def solve_lunar_contacts(
                 )
         for planet in bodies:
             if any(
-                row["Moon"]["speed"] <= row[planet]["speed"] for row in (before, after)
+                row["moon"]["speed"] <= row[planet]["speed"] for row in (before, after)
             ):
                 raise ValueError("Lunar relative-motion condition not established")
             other_step_f = (
@@ -282,7 +282,7 @@ def solve_lunar_contacts(
             change_f = moon_step_f - other_step_f
             if not 0.0 < change_f < 5.0:
                 moon_step = _signed_step(
-                    before["Moon"]["longitude"], after["Moon"]["longitude"]
+                    before["moon"]["longitude"], after["moon"]["longitude"]
                 )
                 change = moon_step - _signed_step(
                     before[planet]["longitude"], after[planet]["longitude"]
@@ -308,13 +308,13 @@ def solve_lunar_contacts(
                     break
             if hit:
                 base_rel_exact = (
-                    angle_fraction(before["Moon"]["longitude"]) % 360
+                    angle_fraction(before["moon"]["longitude"]) % 360
                     - angle_fraction(before[planet]["longitude"]) % 360
                 )
                 turns_rel = int(round((low_f - float(base_rel_exact)) / 360.0))
                 low = base_rel_exact + turns_rel * 360
                 change = _signed_step(
-                    before["Moon"]["longitude"], after["Moon"]["longitude"]
+                    before["moon"]["longitude"], after["moon"]["longitude"]
                 ) - _signed_step(
                     before[planet]["longitude"], after[planet]["longitude"]
                 )
@@ -328,8 +328,8 @@ def solve_lunar_contacts(
 
                         def residual(at: float) -> Fraction:
                             current_moon = _signed_step(
-                                before["Moon"]["longitude"],
-                                sample("Moon", at)["longitude"],
+                                before["moon"]["longitude"],
+                                sample("moon", at)["longitude"],
                             )
                             current_other = _signed_step(
                                 before[planet]["longitude"],
@@ -339,8 +339,8 @@ def solve_lunar_contacts(
 
                         def residual_f(at: float) -> float:
                             cm = (
-                                sample("Moon", at)["longitude"]
-                                - before["Moon"]["longitude"]
+                                sample("moon", at)["longitude"]
+                                - before["moon"]["longitude"]
                                 + 180.0
                             ) % 360.0 - 180.0
                             co = (
@@ -351,7 +351,7 @@ def solve_lunar_contacts(
                             return low_f + cm - co - target_f
 
                         bracket = _bisect_crossing(left, right, residual, residual_f)
-                        event_moon, event_other = sample("Moon", bracket[1]), sample(
+                        event_moon, event_other = sample("moon", bracket[1]), sample(
                             planet, bracket[1]
                         )
                         contacts.append(
@@ -364,7 +364,7 @@ def solve_lunar_contacts(
                                 "other_longitude": event_other["longitude"],
                                 "moon_latitude": event_moon.get("latitude"),
                                 "other_latitude": event_other.get("latitude"),
-                                **_event_fields(first["Moon"], first[planet], ray),
+                                **_event_fields(first["moon"], first[planet], ray),
                             }
                         )
             relative_f[planet] = high_f
@@ -406,7 +406,10 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
     selected = configured_ephemeris_path()
     trace = PhysicalEphemerisTrace()
     models: dict[str, str] = {}
-    sidereal = subject.zodiac_type == "Sidereal"
+    sidereal = (
+        isinstance(subject.zodiac_type, str)
+        and normalize_zodiac_type(subject.zodiac_type) == "sidereal"
+    )
     use_fast = (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
         and configured_jpl_file() is None
@@ -465,7 +468,7 @@ def native_lunar_contacts(subject: Any) -> dict[str, Any]:
         return values
 
     try:
-        sample("Moon", subject.julian_day_tt)
+        sample("moon", subject.julian_day_tt)
         if use_fast:
             with EPHEMERIS_LOCK:
                 _ensure_thread_ephemeris_path()

@@ -19,8 +19,8 @@
 | --- | --- | --- |
 | 接口成功 | HTTP 状态、MCP `isError`、CLI 退出码与错误包络 | 接口成功不代表请求的所有分层都完整无缺项 |
 | 计算与规则覆盖 | 实际 `status`、`coverage` 与缺失项 | `partial` 只限制对应层，未计算项不视作否定 |
-| 数值与时间精度 | `chart_profile.ephemeris_model`、`time_adjustment` 与 `engine_is_approximate` | 依赖库可导入不代表已加载外部 `.se1` 星历文件 |
-| 可追溯性 | 原输入、`run_metadata`、版本、来源与环境 | 重放需保留原输入、`as_of` 与环境设置 |
+| 数值与时间精度 | `run_metadata.engine_is_approximate`、`time_adjustment` 及 `include=["audit"]` 下的 `chart_profile.ephemeris_model` | 依赖库可导入不代表已加载外部 `.se1` 星历文件，降级会在默认响应直接告警 |
+| 可追溯性 | 原输入、按需 `include=["audit"]` 完整回执、版本、来源与环境 | 默认仅输出可操作信号，重放需保留原输入、`replay_overrides`、`as_of` 与环境设置 |
 
 ## 1. 总览：12 个 family / 82 个工具
 
@@ -112,7 +112,7 @@
 | `thirteen_sector_chart` | 上升起点 13 等分扇区盘（自定义规则） | Implemented / Approximate |
 | `hellenistic_chart` | 离线希腊风格盘 | Implemented / Approximate |
 | `guolao_chart` | 七政四余连续坐标、研究宿界、宫主/度主与规则轨迹 | Implemented（需 Swiss） |
-| `vedic_chart` | 印占 Lahiri 本命、分盘（D1–D30）与八分法 | Implemented（需 Swiss） |
+| `vedic_chart` | 印占 Lahiri 本命、分盘（`d1`–`d60`）与八分法 | Implemented（需 Swiss） |
 | `vimshottari_dasha` | 印占 Moon-nakshatra 出生余运与主次运（`dasha_depth=2..6`） | Implemented（需 Swiss） |
 | `hamburg_midpoint_chart` | 德国汉堡 22 因素、253 中点轴与太阳弧派生盘 | Implemented（需 Swiss） |
 | `human_design` | [人类图](domains/human-design.md) 88° 双时刻、26 激活、36 通道与类型权威 | Implemented（限定机制） |
@@ -200,8 +200,8 @@
 | 本地有 `swisseph` 且加载 `.se1` 数据 | Implemented | 本地星历路径，实际模型由 `chart_profile.ephemeris_model` 标志确定 |
 | `swisseph` 可导入但缺 `.se1` 数据 | Implemented / Approximate | 可能使用内置 Moshier 模型，以实际标志为准 |
 | 无 `swisseph` | Approximate | 回退至 FateBridge 内置近似轨道模型 |
-| 显式 `house_system` 覆盖为非整宫的离线宫制（如 `1..8` / `P` 等） | Implemented（需 `swisseph`） | 缺失运行时时直接报错，不静默降级 |
-| `zodiac_type="Sidereal"`（Lahiri） | Implemented | 离线恒星黄道模式 |
+| 显式 `house_system` 覆盖为非整宫的离线宫制（如 `placidus` / `regiomontanus` / `equal_mc` 等） | Implemented（需 `swisseph`） | 缺失运行时时直接报错，不静默降级 |
+| `zodiac_type="sidereal"`（Lahiri） | Implemented | 离线恒星黄道模式 |
 
 ### 3.2 关系盘（`relationship_chart`）
 

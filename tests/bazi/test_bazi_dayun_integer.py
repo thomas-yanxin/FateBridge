@@ -37,7 +37,7 @@ def test_integer_ceiling_at_each_unrounded_boundary(
         timing, "get_bazi_month_boundaries", lambda *args: (term, term, "巳", 3)
     )
     result = timing.TimingAnalysis.calculate_dayun_start_details(
-        birth, "男" if forward else "女", "Asia/Shanghai"
+        birth, "male" if forward else "female", "Asia/Shanghai"
     )
     expected = max(1, integer + (micros > 0))
     assert result["start_age_rounded"] == expected
@@ -81,7 +81,7 @@ def test_explicit_age_uses_retained_span_at_all_three_boundaries(
     }
     for age, expected in ((3, "before_dayun"), (13, 1), (123, 12)):
         value = TimingEffectsAnalysis.analyze_dayun_effects(
-            pillars, birth, "男", age, timezone_name="UTC"
+            pillars, birth, "male", age, timezone_name="UTC"
         )
         actual = (
             value["dayun_info"]["period"] if "dayun_info" in value else value["status"]
@@ -102,12 +102,12 @@ def test_minimum_one_is_only_display_and_does_not_delay_an_exact_zero_start(
         timing, "get_bazi_month_boundaries", lambda *args: (term, term, "巳", 3)
     )
     details = timing.TimingAnalysis.calculate_dayun_start_details(
-        term.moment, "女", "Asia/Shanghai"
+        term.moment, "female", "Asia/Shanghai"
     )
     assert details["start_age_unrounded"] == 0
     assert details["start_age_rounded"] == 1
     value = timing.TimingAnalysis.calculate_dayun_timeline(
-        term.moment, "女", ("癸", "巳"), "Asia/Shanghai"
+        term.moment, "female", ("癸", "巳"), "Asia/Shanghai"
     )
     assert datetime.fromisoformat(value["start_at"]).astimezone(
         timezone.utc
@@ -130,7 +130,7 @@ def test_dayun_resolution_retains_source_point_without_a_json_roundtrip(
         raise AssertionError("resolution must retain the actual SolarTerm")
 
     monkeypatch.setattr(type(term), "as_dict", no_serialization)
-    resolved = timing.TimingAnalysis.resolve_dayun_start(birth, "男", "UTC")
+    resolved = timing.TimingAnalysis.resolve_dayun_start(birth, "male", "UTC")
     assert resolved.target_term is term
     assert resolved.target_term.point.day == expected
     assert resolved.nominal_days == expected - utc_calendar(birth).julian_day_exact()

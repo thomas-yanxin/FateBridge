@@ -30,7 +30,7 @@ def _person(moment: datetime, *, longitude: float = 116.4074):
         moment.month,
         moment.day,
         moment.hour,
-        gender="男",
+        gender="male",
         birth_minute=moment.minute,
         birth_timezone="Asia/Shanghai",
         birth_longitude=longitude,
@@ -106,10 +106,13 @@ def test_beijing_lichun_birth_and_metaphysics_paths_keep_civil_year_month() -> N
     assert result["four_pillars"]["month"]["stem"] == "丙"
     assert result["calendar_context"]["current_solar_term"]["name"] == "立春"
     nongli = calculate_nongli_time(
-        date="2024-02-04",
-        time="16:30",
-        timezone="Asia/Shanghai",
-        longitude=116.4074,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=4,
+        analysis_hour=16,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=116.4074,
         time_alg=0,
     )
     assert nongli["year_ganzhi"] == "甲辰"
@@ -132,7 +135,7 @@ def test_solar_clock_crossing_midnight_preserves_existing_lunar_and_day_rules() 
 def test_dayun_boundaries_use_civil_instant_after_solar_correction() -> None:
     moment = datetime(2024, 2, 4, 16, 30)
     person = _person(moment)
-    expected = TimingAnalysis.calculate_dayun_start_details(moment, "男")
+    expected = TimingAnalysis.calculate_dayun_start_details(moment, "male")
     result = calculate_dayun_analysis(person, analysis_age=12)
     assert result["dayun"]["start_age_precise"] == expected["start_age_precise"]
     assert result["dayun"]["direction"] == "forward"
@@ -147,7 +150,7 @@ def test_normalization_and_calendar_share_offset_parser(value: str, hours) -> No
     expected = timedelta(hours=hours)
     assert parse_timezone_name(value).utcoffset(moment) == expected
     assert localize_datetime(moment, value).utcoffset() == expected
-    person = create_person_info(2024, 2, 4, 16, gender="男", birth_timezone=value)
+    person = create_person_info(2024, 2, 4, 16, gender="male", birth_timezone=value)
     result = calculate_bazi_birth(
         person, analysis_year=2025, analysis_month=1, analysis_day=1
     )
@@ -202,7 +205,7 @@ def _civil_pillars(
         birth_hour=hour,
         birth_minute=minute,
         name="边界",
-        gender="男",
+        gender="male",
         birth_place="北京",
         birth_timezone="Asia/Shanghai",
         use_true_solar_time=False,

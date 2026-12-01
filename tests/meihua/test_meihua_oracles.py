@@ -78,17 +78,17 @@ def test_meihua_time_cast_2024_05_20_14_30_oracle() -> None:
         analysis_minute=30,
         analysis_timezone="Asia/Shanghai",
     )
-    meihua = res["meihua"]
-    assert meihua["base_hexagram"]["name"] == "坎为水"
-    assert meihua["changed_hexagram"]["name"] == "风水涣"
-    assert meihua["mutual_hexagram"]["name"] == "山雷颐"
-    assert meihua["seed"]["moving_line"] == 6
-    assert meihua["body_trigram"]["name"] == "坎"
-    assert meihua["use_trigram"]["name"] == "坎"
-    assert meihua["body_use_relation"] == "体用比和"
+    assert "meihua" not in res
+    assert res["base_hexagram"]["name"] == "坎为水"
+    assert res["changed_hexagram"]["name"] == "风水涣"
+    assert res["mutual_hexagram"]["name"] == "山雷颐"
+    assert res["seed"]["moving_line"] == 6
+    assert res["body_trigram"]["name"] == "坎"
+    assert res["use_trigram"]["name"] == "坎"
+    assert res["body_use_relation"] == "体用比和"
 
     # 体党 / 用党 counts (坎水体, 坎水用 -> 本互变中3个坎水卦)
-    party = meihua["party_counts"]
+    party = res["party_counts"]
     assert party["trigram_counts"]["body_party"] == 3
     assert party["trigram_counts"]["use_party"] == 3
     assert party["dominant_party"] == "equal"
@@ -103,7 +103,7 @@ def test_meihua_time_cast_2024_05_20_14_30_oracle() -> None:
     ):
         assert removed not in interp
     assert "evidence_scope" not in interp
-    for stage in meihua["stage_relations"]:
+    for stage in res["stage_relations"]:
         assert "meaning" not in stage
         assert stage["traditional_tendency"] in {"比和", "泄出", "克出", "生入", "克入"}
 
@@ -115,7 +115,7 @@ def test_meihua_party_counts_and_true_solar_time_helper() -> None:
     # 111101 = 火天大有, moving line 1 (下卦乾动): 体=离(火), 用=乾(金)
     # 本: 离(火), 乾(金); 互: 兑(金), 乾(金); 变(火风鼎): 离(火), 巽(木)
     # 体党(火, 木生火): 离×2 + 巽×1 = 3; 用党(金, 土生金): 乾×2 + 兑×1 = 3
-    party = cast_res["meihua"]["party_counts"]
+    party = cast_res["party_counts"]
     assert party["body_element"] == "火"
     assert party["use_element"] == "金"
     assert party["trigram_counts"]["body_party"] == 3
@@ -144,7 +144,7 @@ def test_all_12_meihua_casting_methods_and_budget(casting: dict[str, object]) ->
     dt_ms = (time.perf_counter() - t0) * 1000
     size_bytes = len(json.dumps(res, ensure_ascii=False).encode("utf-8"))
     assert "error" not in res
-    assert res["meihua"]["party_counts"]["trigram_counts"]["body_party"] >= 1
+    assert res["party_counts"]["trigram_counts"]["body_party"] >= 1
     assert size_bytes < 25_000
     assert dt_ms < 15.0
 
@@ -197,11 +197,11 @@ def test_tongshefa_lower_mutual_opposite_relations_and_transports(
         "shaoyin": "zhen",
     }
     res = calculate_tongshefa_analysis(**payload)
-    model = res["tongshefa"]
-    assert model["main_relation"] == "思克实"
-    assert model["lower_relation"] == "思同实"
-    assert model["mutual_relations"] == {"upper": "思同实", "lower": "思同实"}
-    assert model["opposite_relations"] == {"upper": "实克思", "lower": "思同实"}
+    assert "tongshefa" not in res
+    assert res["main_relation"] == "思克实"
+    assert res["lower_relation"] == "思同实"
+    assert res["mutual_relations"] == {"upper": "思同实", "lower": "思同实"}
+    assert res["opposite_relations"] == {"upper": "实克思", "lower": "思同实"}
 
     http, mcp, code, cli = surface_calls(
         SPECS["combine_four_gua"],
@@ -266,3 +266,71 @@ def test_meihua_post_prune_summary_weather_keys_and_line_oracles_view() -> None:
     }
     assert weather_out["interpretation"]["topic_reading"] == {}
     assert weather_out["interpretation"]["casting_readings"] == []
+
+
+def test_meihua_outputs_omit_removed_disclaimer_boilerplate() -> None:
+    forbidden = (
+        "未据此断言现实",
+        "也未核定现实婚姻结果",
+        "不是现场作用或现实事件已验证",
+        "不代表全书占法",
+        "review_window_is_not_a_published_hko_interval",
+        "observed_precision_certified",
+        "original_text_uniquely_prescribes",
+    )
+    for topic in (
+        "planning",
+        "reputation",
+        "wealth",
+        "transaction",
+        "travel",
+        "meeting",
+        "lost_property",
+        "traveler",
+        "household",
+        "dwelling",
+        "marriage",
+        "dining",
+    ):
+        out = calculate_meihua_cast(
+            casting={"method": "existing", "hexagram_code": "111101", "moving_line": 1},
+            interpretation_topic=topic,
+        )
+        blob = json.dumps(out, ensure_ascii=False)
+        for token in forbidden:
+            assert token not in blob, f"unexpected {token!r} in topic={topic}"
+
+    time_out = calculate_meihua_analysis(
+        analysis_year=2057,
+        analysis_month=9,
+        analysis_day=28,
+        analysis_hour=12,
+        analysis_minute=0,
+        analysis_second=15,
+        analysis_timezone="Asia/Shanghai",
+    )
+    time_blob = json.dumps(time_out, ensure_ascii=False)
+    for token in forbidden:
+        assert token not in time_blob, f"unexpected {token!r} in meihua_time_cast"
+    # Factual calendar precision metadata is still retained
+    events = time_out["calendar_policy"]["label_precision"]["matched_events"]
+    assert len(events) == 1
+    assert events[0]["published_new_moon_date"] == "2057-09-28"
+
+
+def test_meihua_analysis_request_accepts_analysis_latitude_and_place() -> None:
+    from fatebridge.core.requests.divination import MeihuaAnalysisRequest
+
+    req = MeihuaAnalysisRequest(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_place="北京",
+    )
+    assert req.analysis_latitude is not None
+    assert req.analysis_longitude is not None
+    assert req.analysis_timezone == "Asia/Shanghai"
+    inputs = req.service_inputs()
+    assert "analysis_place" not in inputs
+    assert "analysis_latitude" not in inputs

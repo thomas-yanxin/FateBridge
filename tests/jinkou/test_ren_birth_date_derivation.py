@@ -44,12 +44,12 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
         analysis_day=6,
         analysis_hour=9,
         analysis_place="杭州西湖区",
-        gender="男",
+        gender="male",
         birth_date="2003-02-06",
     )
     jk_res = calculate_jinkou_analysis(**jk_req.service_inputs())
     assert "error" not in jk_res
-    jk = jk_res["jinkou"]
+    jk = jk_res
     assert jk["birth_year_derivation"]["birth_year_ganzhi"] == "癸未"
     assert jk["natal_course"]["natal_branch"] == "未"
     assert jk["natal_course"]["birth_year_ganzhi"] == "癸未"
@@ -63,7 +63,7 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
         analysis_day=6,
         analysis_hour=9,
         analysis_place="杭州西湖区",
-        gender="男",
+        gender="male",
         birth_date="2003-02-06",
         birth_year_ganzhi="甲子",
     )
@@ -79,4 +79,4 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
     )
     lr_res = calculate_liureng_gods(**lr_req.service_inputs())
     assert "error" not in lr_res
-    assert lr_res["liuren"]["birth_year_derivation"]["boundary_disagreement"] is True
+    assert lr_res["birth_year_derivation"]["boundary_disagreement"] is True

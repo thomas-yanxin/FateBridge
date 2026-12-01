@@ -38,18 +38,19 @@ from fatebridge.core.astro.reference_angles import (
 )
 from fatebridge.core.astro.sensitive import SOURCE as SENSITIVE_SOURCE
 from fatebridge.core.astro.terrestrial_observer import terrestrial_frame
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.errors import EphemerisCalculationError, EphemerisSourceError
 
 RULESET = "hamburg_midpoint_geometry_v3"
 HYPOTHETICAL_BODIES = (
-    "Cupido",
-    "Hades",
-    "Zeus",
-    "Kronos",
-    "Apollon",
-    "Admetos",
-    "Vulkanus",
-    "Poseidon",
+    "cupido",
+    "hades",
+    "zeus",
+    "kronos",
+    "apollon",
+    "admetos",
+    "vulkanus",
+    "poseidon",
 )
 SOURCES: list[dict[str, Any]] = [
     SENSITIVE_SOURCE,
@@ -58,13 +59,13 @@ SOURCES: list[dict[str, Any]] = [
         "author": "Ludwig Rudolph",
         "title": "17 Gesetze fuer Planetenbilder, Hamburger Hefte 1979/2, no.74, p.1, article 823",
         "sections": ["3", "7", "13", "14", "15", "16"],
-        "scope": "Geometric propositions only; not adoption of interpretive or empirical claims",
+        "scope": "Midpoint geometric propositions",
     },
     {
         "id": "witte_instruments",
         "author": "Witte-Verlag Hamburg",
         "title": "Arbeitsgeraete: 360, 90 and 45 degree dials and midpoint ruler",
-        "scope": "Published dial instruments; not the full interpretation rulebook",
+        "scope": "360, 90, and 45 degree dial instruments and midpoint ruler",
     },
     {
         "id": "swiss_programmer",
@@ -125,14 +126,14 @@ def _evaluate_sensitive_point_query(
     tokens = query.replace("-", "+-").split("+")
     total = Fraction(0)
     parsed_terms: list[str] = []
-    lookup = {k.casefold(): k for k in points}
+    lookup = {canonical_body_id(k): k for k in points}
     for raw in tokens:
         tok = raw.strip()
         if not tok:
             continue
         sign = -1 if tok.startswith("-") else 1
         name = tok.lstrip("+-").strip()
-        canonical = lookup.get(name.casefold())
+        canonical = lookup.get(canonical_body_id(name))
         if canonical is None:
             raise ValueError(
                 f"Unknown factor '{name}' in sensitive_point_query '{query}'"
@@ -388,14 +389,14 @@ def _native_factors(
         fast_swe_call("set_sid_mode", swe.SIDM_LAHIRI, 0.0, 0.0)
         flags = swe.FLG_SWIEPH | (swe.FLG_SIDEREAL if sidereal else 0)
         selected_hypotheticals = HYPOTHETICAL_BODIES if include_hypothetical else ()
-        for name in (*PHYSICAL_BODIES, "North Node", *selected_hypotheticals):
+        for name in (*PHYSICAL_BODIES, "north_node", *selected_hypotheticals):
             hypothetical = name in HYPOTHETICAL_BODIES
             body_id = (
                 40 + HYPOTHETICAL_BODIES.index(name)
                 if hypothetical
                 else (
                     swe.MEAN_NODE
-                    if name == "North Node"
+                    if name == "north_node"
                     else getattr(swe, name.upper())
                 )
             )
@@ -418,7 +419,7 @@ def _native_factors(
                 element_name = swe.get_planet_name(body_id)
                 allowed_names = (
                     {"vulkanus", "vulcanus"}
-                    if name == "Vulkanus"
+                    if name == "vulkanus"
                     else {name.casefold()}
                 )
                 if element_name.strip().casefold() not in allowed_names:
@@ -430,7 +431,7 @@ def _native_factors(
                     "kind": (
                         "hypothetical"
                         if hypothetical
-                        else "lunar_node" if name == "North Node" else "physical_body"
+                        else "lunar_node" if name == "north_node" else "physical_body"
                     ),
                     "model": (
                         "swisseph_fictitious_elements"
@@ -497,9 +498,9 @@ def _native_factors(
         else:
             ayan = 0.0
         for name, longitude in (
-            ("Ascendant", angles[0]),
-            ("Midheaven", angles[1]),
-            ("Aries Point", -ayan),
+            ("ascendant", angles[0]),
+            ("midheaven", angles[1]),
+            ("aries_point", -ayan),
         ):
             factors.append(
                 {

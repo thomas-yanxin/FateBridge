@@ -177,7 +177,7 @@ def time_sensitivity(
                 (abs(_delta(a, b)) for a, b in zip(values, values[1:])), default=0.0
             ),
         }
-    for factor in ("Ascendant", "Midheaven"):
+    for factor in ("ascendant", "midheaven"):
         unresolved = sum(
             reference_angle_basis(s.get("angle_definition"), factor)
             in UNRESOLVED_REFERENCE_BASES
@@ -279,7 +279,7 @@ def enrich_specialty_sensitivity(
         state = summary["sampled_status"]
         sensitivity["source_pattern"] = {
             "source_id": "udo_rudolph_1996_abc_excerpt",
-            "basis_expression": "Mars+Jupiter-Zeus=Midheaven",
+            "basis_expression": "mars+jupiter-zeus=midheaven",
             "maximum_direct_orb_degrees": 2.0,
             **summary,
         }
@@ -310,7 +310,7 @@ def enrich_specialty_sensitivity(
                 (
                     _sector13_for_longitude(
                         s["factor_longitudes"][name],
-                        s["factor_longitudes"]["Ascendant"],
+                        s["factor_longitudes"]["ascendant"],
                     )
                     if s.get("angle_definition", {}).get("geometric_ascendant_resolved")
                     is not False

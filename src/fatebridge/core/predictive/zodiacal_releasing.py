@@ -10,6 +10,7 @@ from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.western_points import planet_label, sign_label
 from fatebridge.core.predictive._common import (
     LOT_LABELS,
     LOT_POINT_NAMES,
@@ -17,8 +18,6 @@ from fatebridge.core.predictive._common import (
     classify_releasing_phase,
     next_sign,
     opposite_sign,
-    planet_label,
-    sign_label,
 )
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
@@ -26,18 +25,18 @@ from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_
 
 # 各星座的释放年数（黄道释放法）
 ZR_SIGN_PERIODS = {
-    "Aries": 15,
-    "Taurus": 8,
-    "Gemini": 20,
-    "Cancer": 25,
-    "Leo": 19,
-    "Virgo": 20,
-    "Libra": 8,
-    "Scorpio": 15,
-    "Sagittarius": 12,
-    "Capricorn": 27,
-    "Aquarius": 30,
-    "Pisces": 12,
+    "aries": 15,
+    "taurus": 8,
+    "gemini": 20,
+    "cancer": 25,
+    "leo": 19,
+    "virgo": 20,
+    "libra": 8,
+    "scorpio": 15,
+    "sagittarius": 12,
+    "capricorn": 27,
+    "aquarius": 30,
+    "pisces": 12,
 }
 
 # 各层级的单位天数及标签
@@ -88,7 +87,7 @@ def build_zodiacal_releasing_period(
         duration_value *= ZR_LEVEL_UNIT_DAYS[level] * 24
     return {
         "sign": sign_name,
-        "sign_label": sign_label(sign_name),
+        "sign_zh": sign_label(sign_name),
         "ruler": ruler,
         "ruler_label": planet_label(ruler),
         "level": level,
@@ -223,7 +222,7 @@ def clean_releasing_period(
     }
     if omit_labels:
         for label_key in (
-            "sign_label",
+            "sign_zh",
             "ruler_label",
             "duration_unit_label",
             "parent_sign_label",
@@ -257,7 +256,7 @@ def peak_signs_from_fortune(fortune_sign: str) -> list[dict[str, str]]:
     return [
         {
             "sign": sign_name,
-            "sign_label": sign_label(sign_name),
+            "sign_zh": sign_label(sign_name),
         }
         for sign_name in signs
     ]
@@ -597,13 +596,13 @@ def build_zodiacal_releasing_for_lot(
 
 def _unresolved_lot_payload(lot_key: str) -> dict[str, Any]:
     return {
-        "point": LOT_POINT_NAMES[lot_key],
-        "point_label": LOT_LABELS[lot_key],
+        "id": LOT_POINT_NAMES[lot_key],
+        "label_zh": LOT_LABELS[lot_key],
         "lot": lot_key,
         "lot_label": LOT_LABELS[lot_key],
         "sign": None,
-        "sign_label": None,
-        "degree": None,
+        "sign_zh": None,
+        "degree_in_sign": None,
         "longitude": None,
         "house": None,
         "house_label": None,

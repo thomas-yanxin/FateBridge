@@ -43,8 +43,9 @@ from fatebridge.core.ephemeris_runtime import (
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.house_systems import normalize_zodiac_type
 
-BODIES = ("Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn")
+BODIES = ("sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn")
 
 
 class PlanetaryEventResidual(Protocol):
@@ -414,7 +415,7 @@ def solve_planetary_events(
     grid_lon: dict[str, list[float]] = {p: [0.0] * (n_steps + 1) for p in bodies}
     grid_spd: dict[str, list[float]] = {p: [0.0] * (n_steps + 1) for p in bodies}
     for p in bodies:
-        stride_p = 1 if p == "Moon" else slow_stride
+        stride_p = 1 if p == "moon" else slow_stride
         p_lons = grid_lon[p]
         p_spds = grid_spd[p]
         for k in range(0, n_steps + 1, stride_p):
@@ -463,7 +464,7 @@ def solve_planetary_events(
 
     if not moon_contacts_only:
         for planet in bodies:
-            stride = 1 if planet == "Moon" else slow_stride
+            stride = 1 if planet == "moon" else slow_stride
             lons_p = grid_lon[planet]
             spds_p = grid_spd[planet]
 
@@ -506,7 +507,7 @@ def solve_planetary_events(
                     precomputed_turns=turns,
                 )
     for first, second in itertools.combinations(bodies, 2):
-        has_moon = "Moon" in (first, second)
+        has_moon = "moon" in (first, second)
         if moon_contacts_only and not has_moon:
             continue
         stride = 1 if has_moon else slow_stride
@@ -561,7 +562,6 @@ def solve_planetary_events(
         "events": events,
         "unresolved_intervals": unresolved,
         "completeness_scope": "Finite sampled search with midpoint/relative-speed-extremum splitting. Continuous-interval monotonicity and arbitrarily narrow multiple reversals are not proved; absence is only within this declared model/window.",
-        "full_original_text_acceptance": False,
     }
 
 
@@ -579,7 +579,11 @@ def native_planetary_events(
     models: dict[str, str] = {}
     question_tt = getattr(subject, "julian_day_tt", None)
     question_states: dict[str, SampledPlanetMotion] = {}
-    sidereal = getattr(subject, "zodiac_type", None) == "Sidereal"
+    raw_zodiac = getattr(subject, "zodiac_type", None)
+    normalized_zodiac = (
+        normalize_zodiac_type(raw_zodiac) if isinstance(raw_zodiac, str) else None
+    )
+    sidereal = normalized_zodiac == "sidereal"
     use_fast = (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
         and configured_jpl_file() is None
@@ -700,11 +704,7 @@ def native_planetary_events(
     setattr(sample, "_longitude_only", sample_longitude)
 
     try:
-        if getattr(subject, "zodiac_type", None) not in {
-            "Tropic",
-            "Tropical",
-            "Sidereal",
-        }:
+        if normalized_zodiac not in {"tropical", "sidereal"}:
             raise ValueError(
                 "Native question zodiac frame is unavailable or unsupported"
             )
@@ -740,23 +740,23 @@ def native_planetary_events(
             "system_barycenters": sorted(
                 b
                 for b in models
-                if b in {"Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"}
+                if b in {"mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
             ),
             "body_centers": sorted(
                 b
                 for b in models
                 if b
                 not in {
-                    "Mars",
-                    "Jupiter",
-                    "Saturn",
-                    "Uranus",
-                    "Neptune",
-                    "Pluto",
-                    "North Node",
+                    "mars",
+                    "jupiter",
+                    "saturn",
+                    "uranus",
+                    "neptune",
+                    "pluto",
+                    "north_node",
                 }
             ),
-            "theoretical_points": ["North Node"] if "North Node" in models else [],
+            "theoretical_points": ["north_node"] if "north_node" in models else [],
         }
         result["longitude_frame"] = (
             "sidereal_lahiri" if sidereal else "tropical_true_ecliptic_of_date"

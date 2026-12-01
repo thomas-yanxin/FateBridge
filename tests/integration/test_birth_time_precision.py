@@ -216,7 +216,7 @@ def test_calculate_comprehensive_timing_uses_corrected_birth_time() -> None:
         birth_place="乌鲁木齐",
         use_true_solar_time=True,
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_comprehensive_timing(
@@ -242,7 +242,7 @@ def test_calculate_comprehensive_timing_supports_age_override() -> None:
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_comprehensive_timing(
@@ -268,7 +268,7 @@ def test_calculate_comprehensive_timing_supports_analysis_day_boundaries() -> No
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     timing_result = calculate_comprehensive_timing(
@@ -320,7 +320,7 @@ def test_time_precision_changes_liuyue_across_qingming_boundary() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
     qingming_node = next(
         item
@@ -376,7 +376,7 @@ def test_time_precision_aligns_liuri_and_timing_with_jieqi_anchor() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
     qingming_node = next(
         item
@@ -432,7 +432,7 @@ def test_calculate_dayun_analysis_returns_current_dayun() -> None:
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_dayun_analysis(person, 38)
@@ -449,7 +449,7 @@ def test_calculate_liuri_analysis_returns_expected_pillar() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_liuri_analysis(
@@ -474,7 +474,7 @@ def test_calculate_liushi_analysis_returns_expected_pillar() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
     analysis_dt = datetime(2028, 4, 1, 21, 55)
 
@@ -510,7 +510,7 @@ def test_calculate_liunian_analysis_returns_expected_pillar() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_liunian_analysis(
@@ -530,7 +530,7 @@ def test_calculate_liuyue_analysis_returns_expected_pillar() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_liuyue_analysis(
@@ -561,7 +561,7 @@ def test_calculate_jieqi_timeline_analysis_returns_qingming_node() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     result = calculate_jieqi_timeline_analysis(person, analysis_year=2028)
@@ -584,7 +584,7 @@ def test_liuyue_timeline_anchor_is_minute_safe_and_replayable() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     timeline = TimingAnalysis.calculate_liuyue_timeline(
@@ -626,7 +626,7 @@ def test_jieqi_timeline_anchor_is_minute_safe_and_replayable() -> None:
         birth_minute=33,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     timeline = TimingAnalysis.calculate_jieqi_transition_timeline(
@@ -687,7 +687,7 @@ def test_comprehensive_timing_matches_specialized_timing_tools() -> None:
         birth_minute=30,
         birth_timezone="Asia/Shanghai",
         name="测试",
-        gender="男",
+        gender="male",
     )
 
     timing_result = calculate_comprehensive_timing(

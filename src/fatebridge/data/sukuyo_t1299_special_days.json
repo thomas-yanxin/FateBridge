@@ -1381,7 +1381,7 @@
         "受灌頂法",
         "受戒、習學經法、出家修道"
       ],
-      "meaning": "下卷甘露日列受灌顶、受戒、习学经法及出家修道；按明确宗教学法查证，不推所有学习或现实成效。",
+      "meaning": "下卷甘露日列受灌顶、受戒、习学经法及出家修道，按宗教学法条款匹配。",
       "applicability": "activity_detail_required",
       "activity_detail_any_of": [
         "religious_learning"
@@ -1409,7 +1409,7 @@
       "source_excerpts": [
         "不宜舉百事"
       ],
-      "meaning": "下卷罗刹日列不宜举百事；只在该卷大正主文已识别宿字且组合确定时引用，未交付灾祸断言。",
+      "meaning": "下卷罗刹日列不宜举百事；在该卷大正主文已识别宿字且组合确定时引用。",
       "applicability": "general_activity"
     }
   ],

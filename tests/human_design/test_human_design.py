@@ -68,8 +68,45 @@ def test_oracle_1990_05_15_and_new_phs_fields(monkeypatch: pytest.MonkeyPatch) -
         else "1990-02-15T02:19:40"
     )
     assert res["design_utc"].startswith(expected_design_prefix)
-    p_sun = next(a for a in res["activations"]["personality"] if a["body"] == "Sun")
-    d_sun = next(a for a in res["activations"]["design"] if a["body"] == "Sun")
+    p_sun = next(a for a in res["activations"]["personality"] if a["id"] == "sun")
+    d_sun = next(a for a in res["activations"]["design"] if a["id"] == "sun")
+    assert res["calculation_policy"]["ephemeris_policy"] == "auto"
+    assert "require_swiss_files" not in res["calculation_policy"]
+    expected_ids = {
+        "sun",
+        "earth",
+        "north_node",
+        "south_node",
+        "moon",
+        "mercury",
+        "venus",
+        "mars",
+        "jupiter",
+        "saturn",
+        "uranus",
+        "neptune",
+        "pluto",
+    }
+    for side in ("personality", "design"):
+        acts = res["activations"][side]
+        assert {a["id"] for a in acts} == expected_ids
+        assert all("body" not in a for a in acts)
+        derived = {a["id"]: a["derived_from"] for a in acts if a.get("derived_from")}
+        assert derived == {"earth": "sun", "south_node": "north_node"}
+    assert [a["body_pair"] for a in res["variables"]["arrows"]] == [
+        ["sun", "earth"],
+        ["north_node", "south_node"],
+        ["sun", "earth"],
+        ["north_node", "south_node"],
+    ]
+    for fixing in res["depth_evidence"]["line_fixings"]:
+        assert fixing["body"] in expected_ids
+        for role_key in ("exaltation_planet", "detriment_planet"):
+            if fixing[role_key] is not None:
+                assert fixing[role_key] in expected_ids
+        for role in ("exaltation", "detriment"):
+            for trigger in fixing["fixing_planets"][role]:
+                assert trigger["body"] in expected_ids
     assert (p_sun["longitude"] - d_sun["longitude"]) % 360 == pytest.approx(
         88.0, abs=1e-7
     )
@@ -160,12 +197,23 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
         },
     )
     assert res["birth_time_sensitivity"]["sample_count"] == 21
+    for variant in res["birth_time_sensitivity"]["activation_variants"]:
+        assert variant["body"] == variant["body"].lower()
     assert res["cycle_summary"]["status"] in {"computed_finite_search", "partial"}
-    saturn = next(b for b in res["cycle_summary"]["bodies"] if b["body"] == "Saturn")
+    saturn = next(b for b in res["cycle_summary"]["bodies"] if b["body"] == "saturn")
+    assert {b["body"] for b in res["cycle_context"]["bodies"]} == {
+        "saturn",
+        "uranus",
+        "chiron",
+    }
     assert (
         saturn["status"] == "sampled_search_completed" and saturn["contact_count"] >= 1
     )
     assert "newly_activated_channels" in res["transit_overlay"]
+    assert all(
+        "id" in a and "body" not in a and a["id"] == a["id"].lower()
+        for a in res["transit_overlay"]["transit_activations"]
+    )
     assert "electromagnetic" in res["composite"]["connection_channels"]
 
     hd_spec = next(s for s in all_catalog() if s.name == "human_design")
@@ -199,3 +247,79 @@ def test_composite_transit_cycles_and_sensitivity() -> None:
     assert {k: v for k, v in heavy_full.items() if k != "run_metadata"} == {
         k: v for k, v in heavy_raw.items() if k != "run_metadata"
     }
+
+
+def test_default_birth_minute_and_birth_place_resolution() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.core.requests.human_design import HumanDesignRequest
+
+    req = HumanDesignRequest.model_validate(
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 14,
+            "birth_place": "北京",
+        }
+    )
+    assert req.birth_minute == 0
+    assert req.birth_timezone == "Asia/Shanghai"
+    assert req.ephemeris_policy == "auto"
+
+    with pytest.raises(ValidationError):
+        HumanDesignRequest.model_validate(
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 14,
+            }
+        )
+
+    with pytest.raises(ValidationError):
+        HumanDesignRequest.model_validate(
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 14,
+                "birth_timezone": "Asia/Shanghai",
+                "require_swiss_files": False,
+            }
+        )
+
+    hd_spec = next(s for s in all_catalog() if s.name == "human_design")
+    via_place = execute_with_receipt(hd_spec, req)
+    via_explicit = calculate_human_design(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=0,
+        birth_timezone="Asia/Shanghai",
+        ephemeris_policy="auto",
+    )
+    assert via_place["birth_utc"] == via_explicit["birth_utc"]
+    assert via_place["profile"] == via_explicit["profile"]
+    assert via_place["calculation_policy"]["birth_timezone"] == "Asia/Shanghai"
+    assert via_place["calculation_policy"]["ephemeris_policy"] == "auto"
+
+    # Direct service call with birth_place, omitted birth_minute, and partner birth_place
+    direct = calculate_human_design(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_place="北京",
+        partner={
+            "birth_year": 1992,
+            "birth_month": 8,
+            "birth_day": 20,
+            "birth_hour": 9,
+            "birth_place": "北京",
+        },
+    )
+    assert "error" not in direct
+    assert direct["birth_utc"] == via_explicit["birth_utc"]
+    assert "electromagnetic" in direct["composite"]["connection_channels"]

@@ -141,16 +141,16 @@ CHANNELS: tuple[tuple[int, int, str], ...] = (
 MOTORS = frozenset({"ego", "sacral", "solar_plexus", "root"})
 
 BODY_IDS: dict[str, int] = {
-    "Sun": 0,
-    "Moon": 1,
-    "Mercury": 2,
-    "Venus": 3,
-    "Mars": 4,
-    "Jupiter": 5,
-    "Saturn": 6,
-    "Uranus": 7,
-    "Neptune": 8,
-    "Pluto": 9,
+    "sun": 0,
+    "moon": 1,
+    "mercury": 2,
+    "venus": 3,
+    "mars": 4,
+    "jupiter": 5,
+    "saturn": 6,
+    "uranus": 7,
+    "neptune": 8,
+    "pluto": 9,
 }
 
 VALID_PROFILES = frozenset(
@@ -232,10 +232,10 @@ SENSE_TERMS: dict[int, str] = {
 }
 
 VARIABLE_COMPONENTS: tuple[tuple[str, str, tuple[str, str], str], ...] = (
-    ("design_sun_earth", "design", ("Sun", "Earth"), "top_left"),
-    ("design_nodes", "design", ("NorthNode", "SouthNode"), "bottom_left"),
-    ("personality_sun_earth", "personality", ("Sun", "Earth"), "top_right"),
-    ("personality_nodes", "personality", ("NorthNode", "SouthNode"), "bottom_right"),
+    ("design_sun_earth", "design", ("sun", "earth"), "top_left"),
+    ("design_nodes", "design", ("north_node", "south_node"), "bottom_left"),
+    ("personality_sun_earth", "personality", ("sun", "earth"), "top_right"),
+    ("personality_nodes", "personality", ("north_node", "south_node"), "bottom_right"),
 )
 NOTATION_ORDER: tuple[str, ...] = (
     "personality_sun_earth",
@@ -305,8 +305,8 @@ def opposite_activation(source_longitude: float) -> dict[str, Any]:
 def activation_longitude_fraction(activation: dict[str, Any]) -> Fraction:
     """Recover exact rational longitude, handling derived 180-degree oppositions."""
     if activation.get("derived_from") is not None:
-        if activation["derived_from"] not in {"Sun", "NorthNode"}:
-            raise ValueError("人类图对点来源必须为 Sun 或 NorthNode")
+        if activation["derived_from"] not in {"sun", "north_node"}:
+            raise ValueError("人类图对点来源必须为 sun 或 north_node")
         source = activation["derivation_source_longitude"]
         if not math.isfinite(source):
             raise ValueError("人类图对点来源黄经必须为有限数值")
@@ -339,7 +339,7 @@ def positions_at_tt(
         raise EphemerisSourceError("jpl_swiss_file_requirement_conflict")
     ids = {
         **BODY_IDS,
-        "NorthNode": (
+        "north_node": (
             runtime.swe.TRUE_NODE if node_mode == "true" else runtime.swe.MEAN_NODE
         ),
     }
@@ -361,9 +361,9 @@ def positions_at_tt(
             "longitude_speed": float(coords[3]),
             "ephemeris_model": native_factor_model(body_id, flags),
             "return_flags": int(flags),
-            **({"native_return_flag_model": model} if body == "NorthNode" else {}),
+            **({"native_return_flag_model": model} if body == "north_node" else {}),
         }
-    for body, opposite in (("Earth", "Sun"), ("SouthNode", "NorthNode")):
+    for body, opposite in (("earth", "sun"), ("south_node", "north_node")):
         source_longitude = positions[opposite]["longitude"]
         positions[body] = {
             **positions[opposite],
@@ -616,9 +616,7 @@ def _pair_subdivision(
     activations: dict[str, Any], side: str, pair: tuple[str, str], field: str
 ) -> tuple[int | None, list[dict[str, Any]], str]:
     items = activations.get(side, [])
-    matches = [
-        [(i, a) for i, a in enumerate(items) if a.get("body") == b] for b in pair
-    ]
+    matches = [[(i, a) for i, a in enumerate(items) if a.get("id") == b] for b in pair]
     valid = all(
         len(found) == 1
         and type(found[0][1].get(field)) is int
@@ -671,16 +669,16 @@ def variables_from_activations(activations: dict[str, Any]) -> dict[str, Any]:
     )
 
     d_sun_color, _, _ = _pair_subdivision(
-        activations, "design", ("Sun", "Earth"), "color"
+        activations, "design", ("sun", "earth"), "color"
     )
     d_node_color, _, _ = _pair_subdivision(
-        activations, "design", ("NorthNode", "SouthNode"), "color"
+        activations, "design", ("north_node", "south_node"), "color"
     )
     p_sun_color, p_sun_basis, p_sun_status = _pair_subdivision(
-        activations, "personality", ("Sun", "Earth"), "color"
+        activations, "personality", ("sun", "earth"), "color"
     )
     p_node_color, p_node_basis, p_node_status = _pair_subdivision(
-        activations, "personality", ("NorthNode", "SouthNode"), "color"
+        activations, "personality", ("north_node", "south_node"), "color"
     )
     d_sun_tone = by_id["design_sun_earth"]["tone"]
     p_sun_tone = by_id["personality_sun_earth"]["tone"]
@@ -835,7 +833,7 @@ def transit_overlay(
     natal_channels = {ch["id"] for ch in natal_chart["bodygraph"]["channels"]}
     transit_activations = [
         {
-            "body": body,
+            "id": body,
             **state,
             **_rational_activation(activation_longitude_fraction(state)),
         }

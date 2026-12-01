@@ -7,12 +7,14 @@ from collections import Counter
 from fractions import Fraction
 from typing import Any, Iterable
 
-from fatebridge.core.astro.astrology_tables import DOMICILE_RULERS as DOMICILE_RULERS
-from fatebridge.core.astro.astrology_tables import ELEMENT_BY_SIGN as ELEMENT_BY_SIGN
-from fatebridge.core.astro.astrology_tables import EXALTATION_SIGNS as EXALTATION_SIGNS
-from fatebridge.core.astro.astrology_tables import MODALITY_BY_SIGN as MODALITY_BY_SIGN
-from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH as SIGN_LABELS_ZH
-from fatebridge.core.astro.astrology_tables import _opposite_sign as _opposite_sign
+from fatebridge.core.astro.astrology_tables import (
+    DOMICILE_RULERS,
+    ELEMENT_BY_SIGN,
+    EXALTATION_SIGNS,
+    MODALITY_BY_SIGN,
+    SIGN_LABELS_ZH,
+    _opposite_sign,
+)
 from fatebridge.core.astro.geometry import (
     _degree_in_sign,
     _house_for_longitude,
@@ -223,8 +225,8 @@ def _summary(
     *,
     engine_precision: str,
 ) -> str:
-    sun = next((item for item in planets if item["id"] == "Sun"), None)
-    moon = next((item for item in planets if item["id"] == "Moon"), None)
+    sun = next((item for item in planets if item["id"] == "sun"), None)
+    moon = next((item for item in planets if item["id"] == "moon"), None)
     top_aspect = aspects[0] if aspects else None
     chart_label = (
         "离线高精度星盘"

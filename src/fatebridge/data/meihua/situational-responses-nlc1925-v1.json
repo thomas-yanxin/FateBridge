@@ -37,16 +37,15 @@
       "No uniquely specified year-qi or net year-month-day strength algorithm from examined spans; do not manufacture it",
       "Querent reported occupied compass side is not travel heading, gaze, address or duanfa object direction; never inferred from another input",
       "Map all named trigrams as candidates. Do not choose乾versus兌 or震versus巽 or坤versus艮 by invention",
-      "Same casting episode, caller reported actual conditions; weather condition is not a future weather forecast",
+      "Applies to caller-reported conditions observed during the same casting episode.",
       "天時preferred pair requires the exact original body trigram named in selected clause; generic relationships remain independent facts",
       "Selected體見雷subject unresolved; no rule that fire and thunder are mathematically比和; transcription fire kept only as variant",
-      "Human laughter/weeping symbolic valence is not a trigram or observed future result; do not cancel generic relations or vote",
-      "No simultaneous or ordered omens synthesis, probability, real outcome, event date or retrospective study exclusions",
-      "雨雪爲坎 is a mapping for both, whereas坎爲體宜雨 explicitly names rain only. Separate known rain and snow; an undifferentiated rain-or-snow report leaves this weather predicate unknown. Do not infer snow unfavorable or a real outcome."
+      "Human laughter and weeping carry symbolic valence without mapping to a trigram; generic relations are retained separately.",
+      "Multiple reported responses are listed separately without weighted synthesis.",
+      "雨雪爲坎 maps both rain and snow to 坎, whereas 坎爲體宜雨 explicitly names rain only; rain_or_snow leaves that preference pending without inferring snow as unfavorable."
     ],
     "independent_human_review": false,
-    "new_real_observations": 0,
-    "source_character_reading": "Assistant visual selected-span reading; modern punctuation omitted; character/term normalization of trigram name巽does not override contextual variants. Not independent human expert review."
+    "source_character_reading": "Selected-span reading from NLC1925 with modern punctuation omitted; trigram normalization preserves contextual variants."
   },
   "source_heads": {
     "querent_position": "方應",

@@ -1,46 +1,48 @@
 {
   "default_omit": [
-    "qimen.hidden_stems_palace_map",
-    "qimen.ju_decision",
-    "qimen.fushi_hexagram",
-    "qimen.assessment",
-    "qimen.palaces.*.door_hexagram",
-    "qimen.palaces.*.content_palace",
-    "qimen.palaces.*.content_trigram",
-    "qimen.palaces.*.heaven_origin_trigram",
-    "qimen.palaces.*.god_sequence_index",
-    "calendar_context",
-    "qimen.calendar_policy"
+    "hidden_stems_palace_map",
+    "ju_decision",
+    "fushi_hexagram",
+    "assessment",
+    "palaces.*.door_hexagram",
+    "palaces.*.content_palace",
+    "palaces.*.content_trigram",
+    "palaces.*.heaven_origin_trigram",
+    "palaces.*.god_sequence_index",
+    "calendar_context"
   ],
   "evidence_views": {
     "assessment": {
       "fields": [
-        "qimen.assessment"
+        "assessment"
       ],
       "purpose": "展开奇门格局综合评估明细。"
     },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "calendar_basis": {
       "fields": [
-        "calendar_context",
-        "qimen.calendar_policy"
+        "calendar_context"
       ],
-      "purpose": "复核奇门起局历法上下文与拆补/置闰口径。"
+      "purpose": "复核奇门起局历法上下文。"
     },
     "hidden_stems": {
       "fields": [
-        "qimen.hidden_stems_palace_map",
-        "qimen.ju_decision",
-        "qimen.fushi_hexagram"
+        "hidden_stems_palace_map",
+        "ju_decision",
+        "fushi_hexagram"
       ],
       "purpose": "展开九宫暗干分布、定局依据与伏使卦象。"
     },
     "palace_details": {
       "fields": [
-        "qimen.palaces.*.door_hexagram",
-        "qimen.palaces.*.content_palace",
-        "qimen.palaces.*.content_trigram",
-        "qimen.palaces.*.heaven_origin_trigram",
-        "qimen.palaces.*.god_sequence_index"
+        "palaces.*.door_hexagram",
+        "palaces.*.content_palace",
+        "palaces.*.content_trigram",
+        "palaces.*.heaven_origin_trigram",
+        "palaces.*.god_sequence_index"
       ],
       "purpose": "展开九宫门卦、寄宫八卦与八神序号扩展明细。"
     }
@@ -49,17 +51,17 @@
     "fields": [
       "analysis_context",
       "four_pillars",
-      "qimen.ju_text",
-      "qimen.dun_type",
-      "qimen.xun_head",
-      "qimen.kongwang",
-      "qimen.zhifu",
-      "qimen.zhishi",
-      "qimen.palaces",
-      "qimen.ju_method",
-      "qimen.structure",
-      "qimen.source_disagreements",
-      "qimen.engine"
+      "ju_text",
+      "dun_type",
+      "xun_head",
+      "kongwang",
+      "zhifu",
+      "zhishi",
+      "palaces",
+      "ju_method",
+      "structure",
+      "source_disagreements",
+      "engine"
     ]
   },
   "input": {
@@ -142,6 +144,15 @@
         "maximum": 23,
         "minimum": 0,
         "type": "integer"
+      },
+      "analysis_latitude": {
+        "description": "起局纬度（可选）",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
       },
       "analysis_longitude": {
         "description": "Analysis longitude",

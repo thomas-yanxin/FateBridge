@@ -9,12 +9,14 @@ from typing import Any
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.western_points import TRANSIT_POINT_NAMES
 from fatebridge.core.predictive._common import (
     build_lot_payloads,
     build_natal_subject,
     build_subject,
     calculate_age_years,
     determine_sect,
+    extract_named_points,
     extract_reference_points,
     sect_label,
 )
@@ -41,7 +43,7 @@ from fatebridge.core.predictive.zodiacal_releasing import (
     build_zodiacal_releasing_payload,
 )
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
-from fatebridge.utils.house_systems import house_system_fields
+from fatebridge.utils.house_systems import house_system_fields, normalize_zodiac_type
 from fatebridge.utils.timezones import parse_timezone_name
 
 ALL_WESTERN_TIMING_TECHNIQUES = frozenset(
@@ -62,19 +64,21 @@ ALL_WESTERN_TIMING_TECHNIQUES = frozenset(
 )
 
 
-def _resolve_western_timing_return_location(
+def _resolve_western_timing_analysis_location(
     birth_info: AstroBirthInfo,
     *,
-    return_longitude: float | None = None,
-    return_latitude: float | None = None,
-    return_timezone: str | None = None,
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    analysis_timezone: str | None = None,
 ) -> dict[str, Any]:
     return {
         "longitude": (
-            birth_info.longitude if return_longitude is None else return_longitude
+            birth_info.longitude if analysis_longitude is None else analysis_longitude
         ),
-        "latitude": birth_info.latitude if return_latitude is None else return_latitude,
-        "timezone": return_timezone or birth_info.timezone,
+        "latitude": (
+            birth_info.latitude if analysis_latitude is None else analysis_latitude
+        ),
+        "timezone": analysis_timezone or birth_info.timezone,
     }
 
 
@@ -82,8 +86,13 @@ def _build_western_timing_natal_reference(
     natal_subject: NativeSubject,
     *,
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
+    point_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    natal_reference = extract_reference_points(natal_subject)
+    natal_reference = (
+        extract_named_points(natal_subject, list(point_names))
+        if point_names is not None
+        else extract_reference_points(natal_subject)
+    )
     sect = determine_sect(natal_subject)
     natal_reference["sect"] = {"key": sect, "label": sect_label(sect)}
     if is_ascendant_resolved(natal_subject):
@@ -106,7 +115,7 @@ def _build_western_timing_analysis_context(
     analysis_datetime: datetime,
     house_system: str,
     zodiac_type: str,
-    return_location: dict[str, Any],
+    analysis_location: dict[str, Any],
 ) -> dict[str, Any]:
     age_years = calculate_age_years(birth_info, analysis_datetime)
     return {
@@ -116,8 +125,8 @@ def _build_western_timing_analysis_context(
         "analysis_datetime": analysis_datetime.isoformat(),
         "age_years": round(age_years, 4),
         **house_system_fields(house_system),
-        "zodiac_type": zodiac_type,
-        "return_location": return_location,
+        "zodiac_type": normalize_zodiac_type(zodiac_type),
+        "analysis_location": analysis_location,
     }
 
 
@@ -272,8 +281,8 @@ def _build_western_timing_tool_summary(
                 f"{prefix} 西占行运区间扫描（{ws}..{we}）："
                 f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次。"
             )
-        top_hit = payload["hits"][0] if payload.get("hits") else None
-        summary = f"{prefix} 西占行运：行运太阳 {payload['sun']['sign_label']}"
+        top_hit = payload["aspects"][0] if payload.get("aspects") else None
+        summary = f"{prefix} 西占行运：行运太阳 {payload['sun']['sign_zh']}"
         if top_hit:
             summary += (
                 f"，最紧密命中 "
@@ -286,7 +295,7 @@ def _build_western_timing_tool_summary(
 
     if tool_name == "chart_for_year":
         annual_profection = payload.get("annual_profection", {})
-        asc_label = (payload.get("ascendant") or {}).get("sign_label") or "未解析"
+        asc_label = (payload.get("ascendant") or {}).get("sign_zh") or "未解析"
         activated_sign_label = annual_profection.get("activated_sign_label")
         if activated_sign_label:
             return (
@@ -338,7 +347,7 @@ def _build_western_timing_tool_summary(
                 l1 = track.get("current_level_1") or {}
                 return (
                     f"{prefix} 西占黄道释放：{lot_labels[lot_key]} L1 "
-                    f"{l1.get('sign_label', '未知')}。"
+                    f"{l1.get('sign_zh', '未知')}。"
                 )
         return f"{prefix} 西占黄道释放。"
 
@@ -371,13 +380,13 @@ def build_western_timing_tool_payload(
     analysis_datetime: datetime,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    return_longitude: float | None = None,
-    return_latitude: float | None = None,
-    return_timezone: str | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    analysis_timezone: str | None = None,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     show_pd_bounds: bool = True,
@@ -412,20 +421,22 @@ def build_western_timing_tool_payload(
         else {}
     )
     natal_reference = _build_western_timing_natal_reference(
-        natal_subject, natal_lots=natal_lots
+        natal_subject,
+        natal_lots=natal_lots,
+        point_names=TRANSIT_POINT_NAMES if tool_name == "transit_chart" else None,
     )
-    return_location = _resolve_western_timing_return_location(
+    analysis_location = _resolve_western_timing_analysis_location(
         birth_info,
-        return_longitude=return_longitude,
-        return_latitude=return_latitude,
-        return_timezone=return_timezone,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
     )
     analysis_context = _build_western_timing_analysis_context(
         birth_info,
         analysis_datetime=analysis_datetime,
         house_system=house_system,
         zodiac_type=zodiac_type,
-        return_location=return_location,
+        analysis_location=analysis_location,
     )
 
     payload: dict[str, Any]
@@ -433,9 +444,9 @@ def build_western_timing_tool_payload(
         returns_payload = build_return_payload(
             natal_subject,
             analysis_datetime=analysis_datetime,
-            return_longitude=return_location["longitude"],
-            return_latitude=return_location["latitude"],
-            return_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             include=[tool_name],
             window_start=window_start,
             window_end=window_end,
@@ -446,14 +457,15 @@ def build_western_timing_tool_payload(
             birth_info,
             natal_subject,
             analysis_datetime=analysis_datetime,
-            transit_longitude=return_location["longitude"],
-            transit_latitude=return_location["latitude"],
-            transit_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             house_system=house_system,
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
             max_hits=max_hits,
             scan_days=scan_days,
+            include_natal_reference=False,
             high_latitude_fallback=high_latitude_fallback,
             window_start=window_start,
             window_end=window_end,
@@ -540,9 +552,9 @@ def build_western_timing_tool_payload(
             natal_subject,
             analysis_datetime=analysis_datetime,
             annual_profection=profection_payload,
-            return_longitude=return_location["longitude"],
-            return_latitude=return_location["latitude"],
-            return_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             house_system=house_system,
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
@@ -595,7 +607,7 @@ def build_western_timing_tool_payload(
         "engine": engine_backend,
         "analysis_context": analysis_context,
         "natal_reference": natal_reference,
-        tool_name: payload,
+        **payload,
         "summary": _build_western_timing_tool_summary(
             tool_name, payload, analysis_datetime=analysis_datetime
         ),
@@ -633,7 +645,7 @@ def _build_aggregate_summary(
             "current_level_1"
         )
         zr_label = (
-            zr_spirit_current["sign_label"]
+            zr_spirit_current["sign_zh"]
             if zr_spirit_current
             else (
                 "未解析(ASC未定)"
@@ -643,7 +655,7 @@ def _build_aggregate_summary(
             )
         )
         given_year_asc_label = (given_year_payload.get("ascendant") or {}).get(
-            "sign_label"
+            "sign_zh"
         ) or "未解析"
         profection_sign_label = (
             profection_payload.get("activated_sign_label") or "（ASC未定）"
@@ -661,9 +673,9 @@ def _build_aggregate_summary(
                 f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次"
             )
         else:
-            hits = transit_payload.get("hits") or []
+            hits = transit_payload.get("aspects") or []
             transit_top_hit = hits[0] if hits else None
-            sun_sign = (transit_payload.get("sun") or {}).get("sign_label", "未知")
+            sun_sign = (transit_payload.get("sun") or {}).get("sign_zh", "未知")
             transit_clause = f"行运太阳 {sun_sign}"
             if transit_top_hit:
                 transit_clause += (
@@ -713,7 +725,7 @@ def _build_aggregate_summary(
         )
     if given_year_payload is not None:
         asc_label = (given_year_payload.get("ascendant") or {}).get(
-            "sign_label"
+            "sign_zh"
         ) or "未解析"
         parts.append(f"指定年盘上升 {asc_label}")
     if "profection" in selected and profection_payload is not None:
@@ -736,7 +748,7 @@ def _build_aggregate_summary(
             "current_level_1"
         )
         zr_lbl = (
-            zr_spirit["sign_label"]
+            zr_spirit["sign_zh"]
             if zr_spirit
             else (
                 "未解析(ASC未定)"
@@ -747,7 +759,7 @@ def _build_aggregate_summary(
         )
         parts.append(f"Spirit 黄道释放 L1 {zr_lbl}")
     if secondary_progression_payload is not None:
-        sp_sun = (secondary_progression_payload.get("sun") or {}).get("sign_label")
+        sp_sun = (secondary_progression_payload.get("sun") or {}).get("sign_zh")
         if sp_sun:
             parts.append(f"次限太阳 {sp_sun}")
     if solar_arc_payload is not None:
@@ -766,9 +778,9 @@ def _build_aggregate_summary(
                 f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次"
             )
         else:
-            hits = transit_payload.get("hits") or []
+            hits = transit_payload.get("aspects") or []
             top = hits[0] if hits else None
-            sun_sign = (transit_payload.get("sun") or {}).get("sign_label", "未知")
+            sun_sign = (transit_payload.get("sun") or {}).get("sign_zh", "未知")
             text = f"行运太阳 {sun_sign}"
             if top:
                 text += f"，最紧密命中 {top['source_label']}{top['aspect_label']}{top['target_label']}"
@@ -784,13 +796,13 @@ def build_western_timing_payload(
     analysis_datetime: datetime,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    return_longitude: float | None = None,
-    return_latitude: float | None = None,
-    return_timezone: str | None = None,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
+    analysis_timezone: str | None = None,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     pd_method: str = "placidus",
-    pd_time_key: str = "Ptolemy",
+    pd_time_key: str = "ptolemy",
     pd_type: int = 0,
     pd_aspects: list[int] | None = None,
     show_pd_bounds: bool = True,
@@ -831,11 +843,11 @@ def build_western_timing_payload(
     natal_reference = _build_western_timing_natal_reference(
         natal_subject, natal_lots=natal_lots
     )
-    return_location = _resolve_western_timing_return_location(
+    analysis_location = _resolve_western_timing_analysis_location(
         birth_info,
-        return_longitude=return_longitude,
-        return_latitude=return_latitude,
-        return_timezone=return_timezone,
+        analysis_longitude=analysis_longitude,
+        analysis_latitude=analysis_latitude,
+        analysis_timezone=analysis_timezone,
     )
 
     returns_include: list[str] = [
@@ -845,9 +857,9 @@ def build_western_timing_payload(
         build_return_payload(
             natal_subject,
             analysis_datetime=analysis_datetime,
-            return_longitude=return_location["longitude"],
-            return_latitude=return_location["latitude"],
-            return_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             include=returns_include,
             window_start=window_start,
             window_end=window_end,
@@ -860,16 +872,16 @@ def build_western_timing_payload(
     if (
         "transit" in selected and window_start is None and window_end is None
     ) or "given_year" in selected:
-        analysis_zone = parse_timezone_name(return_location["timezone"])
+        analysis_zone = parse_timezone_name(analysis_location["timezone"])
         analysis_local = ZonedCalendar(
             utc_calendar(analysis_datetime), analysis_zone
         ).require_datetime()
         analysis_subject = build_subject(
             name=f"{birth_info.name}-analysis",
             local_datetime=analysis_local,
-            longitude=return_location["longitude"],
-            latitude=return_location["latitude"],
-            timezone_name=return_location["timezone"],
+            longitude=analysis_location["longitude"],
+            latitude=analysis_location["latitude"],
+            timezone_name=analysis_location["timezone"],
             house_system=house_system,
             zodiac_type=zodiac_type,
             high_latitude_fallback=high_latitude_fallback,
@@ -882,9 +894,9 @@ def build_western_timing_payload(
             birth_info,
             natal_subject,
             analysis_datetime=analysis_datetime,
-            transit_longitude=return_location["longitude"],
-            transit_latitude=return_location["latitude"],
-            transit_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             house_system=house_system,
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
@@ -975,9 +987,9 @@ def build_western_timing_payload(
             natal_subject,
             analysis_datetime=analysis_datetime,
             annual_profection=profection_payload,
-            return_longitude=return_location["longitude"],
-            return_latitude=return_location["latitude"],
-            return_timezone=return_location["timezone"],
+            analysis_longitude=analysis_location["longitude"],
+            analysis_latitude=analysis_location["latitude"],
+            analysis_timezone=analysis_location["timezone"],
             house_system=house_system,
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
@@ -1056,7 +1068,7 @@ def build_western_timing_payload(
             analysis_datetime=analysis_datetime,
             house_system=house_system,
             zodiac_type=zodiac_type,
-            return_location=return_location,
+            analysis_location=analysis_location,
         ),
         "natal_reference": natal_reference,
     }

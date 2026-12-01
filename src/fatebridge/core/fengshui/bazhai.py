@@ -146,7 +146,7 @@ def yangzhai_sanyao(
     for p in placements:
         if p.location_direction is None:
             continue
-        loc = p.location_direction.lower()
+        loc = p.location_direction
         if p.purpose == "door" and "door" not in role_dirs:
             role_dirs["door"] = loc
         elif p.purpose == "bed" and "master_room" not in role_dirs:
@@ -207,7 +207,7 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
     time = year_context(
         req.birth_year,
         req.birth_at,
-        req.timezone_name,
+        req.birth_timezone,
         req.year_boundary,
         resolve_interval=req.birth_at is not None,
     )
@@ -224,12 +224,12 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
     if req.birth_date is not None:
         day = req.birth_date
         resolution = (
-            lichun_resolution(day.year, req.timezone_name)
+            lichun_resolution(day.year, req.birth_timezone)
             if req.year_boundary == "lichun"
             else None
         )
         projected_boundary = (
-            boundary_dates(resolution, req.timezone_name)
+            boundary_dates(resolution, req.birth_timezone)
             if resolution is not None
             else None
         )
@@ -249,7 +249,7 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
         time = {
             "effective_year": year,
             "year_boundary": req.year_boundary,
-            "timezone_name": req.timezone_name,
+            "timezone_name": req.birth_timezone,
             "input_basis": "civil_date_no_fabricated_birth_hour",
             "birth_date": day.isoformat(),
         }
@@ -444,7 +444,6 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
             ):
                 if direction is None:
                     continue
-                direction_key = direction.lower()
                 finding: dict[str, Any] = {
                     "subject_id": subject_id,
                     "subject_kind": basis,
@@ -458,9 +457,9 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
                         if aspect == "facing" and placement.facing_role
                         else {}
                     ),
-                    "direction": direction_key,
+                    "direction": direction,
                     **placement_application(
-                        chart[direction_key], placement.purpose, aspect
+                        chart[direction], placement.purpose, aspect
                     ),
                 }
                 if cand_only:

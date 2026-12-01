@@ -1,16 +1,20 @@
 """Request schema for Guolao Xingzong (七政四余 / 果老星宗) calculations."""
 
+from __future__ import annotations
+
 from datetime import datetime
 from typing import ClassVar, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
-    TimeWindowMixin,
+    apply_place_location,
 )
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.astro_vocab import ZodiacType
+from fatebridge.utils.house_systems import OfflineHouseSystem
 
 
 class GuolaoChartRequest(
@@ -18,7 +22,7 @@ class GuolaoChartRequest(
 ):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
-        unomit_paths=("guolao.dongwei_daxian.periods",),
+        unomit_paths=("dongwei_daxian.periods",),
     )
     name: str | None = Field(default=None, description="姓名或备注标签，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
@@ -29,18 +33,20 @@ class GuolaoChartRequest(
     birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(
-        default=None, description="出生地名称（可辅助解析时区）"
+        default=None, description="出生地名称（支持离线地名库自动补全经纬度与时区）"
     )
     birth_longitude: float | None = Field(
-        default=116.4074, ge=-180, le=180, description="出生地经度"
+        default=None, ge=-180, le=180, description="出生地经度"
     )
     birth_latitude: float | None = Field(
-        default=39.9042, ge=-90, le=90, description="出生地纬度"
+        default=None, ge=-90, le=90, description="出生地纬度"
     )
     use_true_solar_time: bool = Field(default=True, description="是否标记使用真太阳时")
-    house_system: int | str | None = Field(default=None, description="参考天文宫位制")
-    zodiac_type: Literal["Tropic", "Sidereal"] | None = Field(
-        default=None, description="黄道体制"
+    house_system: OfflineHouseSystem | None = Field(
+        default=None, description="参考天文宫位制（规范 snake_case 离线宫制名）"
+    )
+    zodiac_type: ZodiacType | None = Field(
+        default=None, description="黄道体制（tropical 或 sidereal）"
     )
     mansion_frame: Literal[
         "modern_equatorial",
@@ -62,3 +68,20 @@ class GuolaoChartRequest(
     month_basis: Literal["jie_month", "chinese_lunar_utc8"] | None = Field(
         default=None, description="可选月限起算标准：jie_month 或 chinese_lunar_utc8"
     )
+
+    @model_validator(mode="after")
+    def _resolve_birth_location(self) -> GuolaoChartRequest:
+        apply_place_location(
+            self,
+            place_field="birth_place",
+            lon_field="birth_longitude",
+            lat_field="birth_latitude",
+            tz_field="birth_timezone",
+        )
+        place_text = (self.birth_place or "").strip()
+        if not place_text or place_text == "未提供":
+            if self.birth_longitude is None:
+                self.birth_longitude = 116.4074
+            if self.birth_latitude is None:
+                self.birth_latitude = 39.9042
+        return self

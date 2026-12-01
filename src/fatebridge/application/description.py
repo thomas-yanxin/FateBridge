@@ -17,6 +17,10 @@ from fatebridge.application.tool_spec import (
     ServiceResult,
     ToolSpec,
 )
+from fatebridge.core.public_output import (
+    AUDIT_VIEW_NAME,
+    is_audit_schema_field,
+)
 from fatebridge.core.schema_cache import model_schema
 
 UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
@@ -64,10 +68,9 @@ _MIXIN_PROFILE_BY_CLASS: dict[str, str] = {
     "OptionalAnalysisClockFields": "analysis_clock",
     "RequiredAnalysisClockFields": "analysis_clock",
     "TimeWindowMixin": "time_window",
-    "ReturnLocationMixin": "return_location",
+    "AnalysisLocationMixin": "analysis_location",
     "WesternChartSystemFields": "chart_system",
     "_LocalChartSystemFields": "chart_system",
-    "LocalLocationFields": "location",
     "TimeInput": "location",
     "WesternEventClockFields": "location",
 }
@@ -98,7 +101,7 @@ _PROFILE_ORDER: tuple[str, ...] = (
     "bazi_clock",
     "analysis_clock",
     "time_window",
-    "return_location",
+    "analysis_location",
     "chart_system",
     "location",
 )
@@ -401,6 +404,8 @@ def _visible_model_fields(
     for fname, field_info in model.model_fields.items():
         if fname == "run_metadata":
             continue
+        if is_audit_schema_field(fname, field_info, depth=1):
+            continue
         if omit_tree and fname in omit_tree and not omit_tree[fname]:
             continue
         visible.append((fname, field_info.annotation))
@@ -550,7 +555,7 @@ def _root_type_skeleton(
                 )
             vis = _visible_model_fields(unwrapped, sub_omit)
             if not vis:
-                return None if sub_omit else "{}"
+                return None if (sub_omit or unwrapped.model_fields) else "{}"
             parts = [
                 _nested_child_skeleton(
                     cfn,
@@ -578,6 +583,8 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
         for fname, field_info in spec.output_model.model_fields.items():
             if fname == "run_metadata":
                 continue
+            if is_audit_schema_field(fname, field_info, depth=0):
+                continue
             if fname in omit_tree and not omit_tree[fname]:
                 shape[f"{fname}*"] = "omit"
                 continue
@@ -585,7 +592,8 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
             sub_omit = raw_sub if isinstance(raw_sub, dict) else None
             skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
             if skeleton is None:
-                shape[f"{fname}*"] = "omit"
+                if sub_omit is not None:
+                    shape[f"{fname}*"] = "omit"
             else:
                 shape[fname] = skeleton
     else:
@@ -597,14 +605,15 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
     return shape
 
 
-def _compact_evidence_views(spec: ToolSpec) -> dict[str, str] | None:
-    """List ALL declared omit_views concisely as {name: purpose} with zero truncation."""
-    if not spec.omit_views:
-        return None
-    return {
+def _compact_evidence_views(spec: ToolSpec) -> dict[str, str]:
+    """List ALL declared omit_views plus the universal audit view concisely."""
+    views = {
         name: view.purpose.strip().rstrip("。")
         for name, view in spec.omit_views.items()
     }
+    if AUDIT_VIEW_NAME not in views:
+        views[AUDIT_VIEW_NAME] = "溯源与回执"
+    return views
 
 
 def describe_brief_spec(spec: ToolSpec) -> ServiceResult:

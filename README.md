@@ -73,11 +73,11 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
       "birth_place": "北京"
     }
   },
-  "context": {"year": 2026, "month": 10, "day": 12, "hour": 12, "timezone": "Asia/Shanghai", "place": "北京"},
+  "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["vimshottari.current_major", "vimshottari.current_sub"]},
-    {"id": "qimen", "tool": "qimen", "arguments": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_place": "北京"}, "include": ["hidden_stems"]},
+    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
 }
@@ -96,7 +96,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
 | 批处理与终端脚本 | CLI 单次或批量执行 | [Agent 协议](docs/agent/protocol.md) · [请求示例](docs/examples/README.md) |
 
 - **MCP 验证**：运行 `fatebridge doctor --mcp` 获取 `executable` 绝对路径注册客户端，升级后需重连 MCP；网络与 REST 鉴权边界见[运行配置](docs/developer/configuration.md)与[安全策略](SECURITY.md)（REST 密钥不保护 MCP）。
-- **结果核对**：不猜测未知生时；默认返回核心层并在 `run_metadata.omitted_views` / `omitted_fields` 记入省略项，控制规则见[输出控制与结果读取](docs/agent/protocol.md#输出控制与结果读取)；外置星历核对见[星历数据](docs/developer/ephemeris.md)；分层状态语义见[核心概念](docs/agent/concepts.md)。
+- **结果核对**：不猜测未知生时；默认返回确定性核心层并在 `run_metadata.omitted_views` / `omitted_fields` 记入省略的领域视图与通用 `"audit"` 视图（按需传 `include=["audit"]` 获取完整溯源与执行回执），控制规则见[输出控制与结果读取](docs/agent/protocol.md#输出控制与结果读取)；外置星历核对见[星历数据](docs/developer/ephemeris.md)；分层状态语义见[核心概念](docs/agent/concepts.md)。
 
 ## 开发与贡献
 

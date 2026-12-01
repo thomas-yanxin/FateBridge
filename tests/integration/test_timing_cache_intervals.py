@@ -159,7 +159,7 @@ def test_month_context_and_dayun_use_physical_solar_intervals(
     context = almanac.get_bazi_month_context(current, zone)
     assert context["days_since_start"] == round(since_hours / 24, 4)
     assert context["days_until_next"] == round(until_hours / 24, 4)
-    dayun = TimingAnalysis.calculate_dayun_start_details(current, "女", zone)
+    dayun = TimingAnalysis.calculate_dayun_start_details(current, "female", zone)
     assert dayun["forward_direction"] is False  # 2026 丙年女命逆行。
     assert dayun["days_to_boundary"] == round(since_hours / 24, 4)
     assert dayun["start_age_precise"] == round(since_hours / 72, 2)

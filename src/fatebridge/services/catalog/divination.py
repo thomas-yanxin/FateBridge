@@ -132,9 +132,8 @@ def _liuyao_summary(delivered: ServiceResult, _request: BaseModel | None) -> str
 
 
 def _meihua_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    meihua = delivered.get("meihua")
     interp = delivered.get("interpretation")
-    if not isinstance(meihua, dict) or not isinstance(interp, dict):
+    if not isinstance(interp, dict):
         return "梅花易数结果已按所选字段返回。"
     if interp.get("interpretation_topic") == "weather":
         weather = interp.get("weather")
@@ -147,20 +146,9 @@ def _meihua_summary(delivered: ServiceResult, _request: BaseModel | None) -> str
             )
         return "按卷二天时占，不以体用生克判断天气。"
     parts: list[str] = []
-    policy = meihua.get("calendar_policy")
-    if isinstance(policy, dict) and isinstance(
-        policy.get("civil_clock_resolution"), dict
-    ):
-        receipt = policy["civil_clock_resolution"].get("input_components")
-        if (
-            isinstance(receipt, dict)
-            and receipt.get("omitted_components")
-            and isinstance(receipt.get("statement"), str)
-        ):
-            parts.append(receipt["statement"])
-    base = meihua.get("base_hexagram")
-    changed = meihua.get("changed_hexagram")
-    seed = meihua.get("seed")
+    base = delivered.get("base_hexagram")
+    changed = delivered.get("changed_hexagram")
+    seed = delivered.get("seed")
     if (
         isinstance(base, dict)
         and isinstance(changed, dict)
@@ -170,8 +158,11 @@ def _meihua_summary(delivered: ServiceResult, _request: BaseModel | None) -> str
         parts.append(
             f"本卦{base.get('name', '')}，动{seed['moving_line']}爻，变{changed.get('name', '')}。"
         )
-    if isinstance(meihua.get("body_use_summary"), str) and meihua["body_use_summary"]:
-        parts.append(meihua["body_use_summary"])
+    if (
+        isinstance(delivered.get("body_use_summary"), str)
+        and delivered["body_use_summary"]
+    ):
+        parts.append(delivered["body_use_summary"])
     moving_oracle = interp.get("moving_line_oracle")
     if isinstance(moving_oracle, dict) and isinstance(
         moving_oracle.get("judgement"), str
@@ -197,18 +188,6 @@ def _meihua_summary(delivered: ServiceResult, _request: BaseModel | None) -> str
         external_omens.get("summary"), str
     ):
         parts.append(external_omens["summary"])
-    if (
-        isinstance(policy, dict)
-        and isinstance(policy.get("label_precision"), dict)
-        and policy["label_precision"].get("matched_events")
-    ):
-        parts.append("相关朔日位于软件复核范围。")
-    if (
-        isinstance(policy, dict)
-        and isinstance(policy.get("solar_term_date_reference"), dict)
-        and isinstance(interp.get("solar_term_date_reference_notice"), str)
-    ):
-        parts.append(interp["solar_term_date_reference_notice"])
     return " ".join(parts) if parts else "梅花易数结果已按所选字段返回。"
 
 
@@ -243,13 +222,6 @@ def _suzhan_summary(delivered: ServiceResult, request: BaseModel | None) -> str:
         validation.get("calculation_layers") if isinstance(validation, dict) else None
     )
     chart_layer = layers.get("chart") if isinstance(layers, dict) else None
-    if chart_layer == "computed":
-        prefix = (
-            f"历日宿{day_mansion or '未定（见历法档案候选）'}"
-            if has_day_mansion
-            else "宿占结果"
-        )
-        return f"{prefix}（星图与天文宿位默认省略，可按需 include 展开）。"
     if chart_layer == "not_computed_missing_coordinates":
         prefix = f"历日宿{day_mansion or '以候选为准'}。" if has_day_mansion else ""
         return (
@@ -284,22 +256,20 @@ def _gua_lookup_summary(delivered: ServiceResult, _request: BaseModel | None) ->
 def _combine_four_gua_summary(
     delivered: ServiceResult, _request: BaseModel | None
 ) -> str:
-    tongshefa = delivered.get("tongshefa")
-    if isinstance(tongshefa, dict):
-        left = tongshefa.get("base_left")
-        right = tongshefa.get("base_right")
-        if (
-            isinstance(left, dict)
-            and isinstance(right, dict)
-            and left.get("name")
-            and right.get("name")
-        ):
-            rel = tongshefa.get("main_relation")
-            rel_text = f"主关系：{rel}。" if isinstance(rel, str) and rel else ""
-            return (
-                f"已运行本地统摄法算法。本卦：左{left['name']}，右{right['name']}。"
-                f"{rel_text}"
-            )
+    left = delivered.get("base_left")
+    right = delivered.get("base_right")
+    if (
+        isinstance(left, dict)
+        and isinstance(right, dict)
+        and left.get("name")
+        and right.get("name")
+    ):
+        rel = delivered.get("main_relation")
+        rel_text = f"主关系：{rel}。" if isinstance(rel, str) and rel else ""
+        return (
+            f"已运行本地统摄法算法。本卦：左{left['name']}，右{right['name']}。"
+            f"{rel_text}"
+        )
     return "统摄法四卦组合结果已按所选字段返回。"
 
 
@@ -367,7 +337,7 @@ def _astrodice_summary(delivered: ServiceResult, _request: BaseModel | None) -> 
 
 _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
     "classical": OmitView(
-        paths=("meihua.base_hexagram.classical", "meihua.changed_hexagram.classical"),
+        paths=("base_hexagram.classical", "changed_hexagram.classical"),
         purpose="查看本卦与变卦《周易》经文及传统典籍原文。",
     ),
     "line_oracles": OmitView(
@@ -417,7 +387,11 @@ SPECS: list[ToolSpec] = [
         name="meihua_time_cast",
         bind=bind_kwargs(calculate_meihua_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "MeihuaAnalysisRequest"),
-        required_output_fields=("meihua",),
+        required_output_fields=(
+            "base_hexagram",
+            "changed_hexagram",
+            "body_use_relation",
+        ),
         summary="梅花时间起卦：按公历钟时与时区查农历取数，返回本变互卦、初中终生克与原文来源；weather选天时条款。",
         operation_label_zh="梅花易数",
         family="divination",
@@ -447,14 +421,9 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/divination/meihua/time-cast",
         omit_views={
             **_MEIHUA_SHARED_OMIT_VIEWS,
-            "rules_and_calendar": OmitView(
-                paths=(
-                    "calendar_context",
-                    "meihua.calendar_policy.solar_term_date_reference",
-                    "meihua.calendar_policy.civil_clock_resolution",
-                    "meihua.calendar_policy.label_precision.matched_events",
-                ),
-                purpose="复核起卦历法上下文、节气日参照与钟时解析细节。",
+            "calendar_basis": OmitView(
+                paths=("calendar_context",),
+                purpose="复核起卦历法上下文。",
             ),
         },
         summary_builder=_meihua_summary,
@@ -469,7 +438,8 @@ SPECS: list[ToolSpec] = [
         required_output_fields=(
             "analysis_type",
             "analysis_context",
-            "meihua",
+            "base_hexagram",
+            "changed_hexagram",
             "interpretation",
             "summary",
         ),
@@ -509,7 +479,7 @@ SPECS: list[ToolSpec] = [
         name="combine_four_gua",
         bind=bind_kwargs(calculate_tongshefa_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "TongSheFaRequest"),
-        required_output_fields=("tongshefa",),
+        required_output_fields=("base_left", "base_right", "main_relation"),
         summary=(
             "统摄四卦组合：按实际给定的 taiyin/taiyang/shaoyang/shaoyin "
             "组合左右卦、潜藏与亲和；不实现蓍草十八变或大衍随机起卦，固定默认不是用户起卦。"
@@ -604,7 +574,6 @@ SPECS: list[ToolSpec] = [
         ),
         needs_random_seed=_sixyao_needs_seed,
         summary_builder=_liuyao_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
     ),
     ToolSpec(
         name="canping",
@@ -655,7 +624,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         summary_builder=_canping_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="heluo",
@@ -725,7 +694,7 @@ SPECS: list[ToolSpec] = [
         },
         reproducibility=ReproducibilityPolicy(),
         summary_builder=_heluo_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="suzhan",
@@ -795,7 +764,6 @@ SPECS: list[ToolSpec] = [
         },
         output_validators=(_validate_suzhan_clock,),
         summary_builder=_suzhan_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
     ),
     ToolSpec(
         name="interpret_astrology_dice",
@@ -836,6 +804,5 @@ SPECS: list[ToolSpec] = [
             ),
         },
         summary_builder=_astrodice_summary,
-        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
     ),
 ]

@@ -72,18 +72,18 @@ def build_context_geometry(
         for name in planet_ids
     }
     partition_longitudes: dict[str, Angle] = {**longitudes}
-    if "North Node" in longitudes:
-        partition_longitudes["South Node"] = (
-            angle_fraction(longitudes["North Node"]) + 180
+    if "north_node" in longitudes:
+        partition_longitudes["south_node"] = (
+            angle_fraction(longitudes["north_node"]) + 180
         ) % 360
-        longitudes["South Node"] = combine_longitudes(longitudes["North Node"], 180.0)
+        longitudes["south_node"] = combine_longitudes(longitudes["north_node"], 180.0)
     markers = {name.lower(): lon for name, lon in longitudes.items()}
     if ascendant_resolved:
         markers["asc"] = ascendant
     if fortune_method == "ptolemy_iii10":
         fortune = (
-            fortune_working_longitude(ascendant, longitudes["Sun"], longitudes["Moon"])
-            if ascendant_resolved and {"Sun", "Moon"} <= longitudes.keys()
+            fortune_working_longitude(ascendant, longitudes["sun"], longitudes["moon"])
+            if ascendant_resolved and {"sun", "moon"} <= longitudes.keys()
             else None
         )
         fortune_definition = {
@@ -93,7 +93,7 @@ def build_context_geometry(
             "author": "Claudius Ptolemy; tr. F. E. Robbins",
             "edition": "Tetrabiblos; Loeb Classical Library; 1940; III.10 main text",
             "source_kind": "primary_text_translation",
-            "scope": "Fortune formula only; no full-chart or dice-method conformity claim",
+            "scope": "Ptolemy III.10 Lot of Fortune formula",
         }
     else:
         fortune = lot_longitude(LOTS["fortune"][chart_sect], markers)
@@ -106,11 +106,11 @@ def build_context_geometry(
             "author": "FateBridge contributors; inherited reversing-lot convention",
             "source_path": "src/fatebridge/core/classical_western.py:LOTS.fortune",
             "source_kind": "runtime_convention",
-            "scope": "Shared day/night reversing formula; no specified original-text certification",
+            "scope": "Shared day/night reversing Lot of Fortune formula",
         }
     if fortune is not None:
-        partition_longitudes["Pars Fortuna"] = fortune
-        longitudes["Pars Fortuna"] = longitude_float(fortune)
+        partition_longitudes["fortune"] = fortune
+        longitudes["fortune"] = longitude_float(fortune)
     projected_positions: dict[str, HouseCoordinate] = {}
     if houses_resolved and house_projection is not None:
         for name, lon in longitudes.items():
@@ -120,12 +120,12 @@ def build_context_geometry(
             exact_tropical_longitude = None
             if name in states:
                 tropical_longitude = states[name]["longitude"]
-            elif name == "South Node":
+            elif name == "south_node":
                 tropical_longitude = combine_longitudes(
-                    states["North Node"]["longitude"], 180.0
+                    states["north_node"]["longitude"], 180.0
                 )
                 exact_tropical_longitude = (
-                    angle_fraction(states["North Node"]["longitude"]) + 180
+                    angle_fraction(states["north_node"]["longitude"]) + 180
                 ) % 360
             else:
                 tropical_longitude = combine_longitudes(lon, ayanamsha)
@@ -152,8 +152,8 @@ def build_context_geometry(
         ),
         "houses": [
             {
-                "id": f"House{h['house']}",
-                "lon": h["cusp_longitude"],
+                "house": h["house"],
+                "cusp_longitude": h["cusp_longitude"],
                 "sign": h["sign"],
                 "sign_zh": h["sign_zh"],
             }
@@ -163,11 +163,11 @@ def build_context_geometry(
         "objects": [
             {
                 "id": name,
-                "lon": lon,
-                "signlon": lon % 30.0,
+                "longitude": lon,
+                "degree_in_sign": lon % 30.0,
                 "sign": _sign_name(lon),
                 "house": (
-                    f"House{int(projected_positions[name].position) if house_projection is not None else _house_for_longitude(partition_longitudes.get(name, lon), ascendant, house_system, house_cusps=house_cusps)}"
+                    f"house_{int(projected_positions[name].position) if house_projection is not None else _house_for_longitude(partition_longitudes.get(name, lon), ascendant, house_system, house_cusps=house_cusps)}"
                     if houses_resolved
                     else None
                 ),
@@ -179,10 +179,10 @@ def build_context_geometry(
                             planetary_models or {},
                             str(motion_frame),
                             (motion_states or {}).get(
-                                "North Node" if name == "South Node" else name
+                                "north_node" if name == "south_node" else name
                             ),
                             derivative_policy=(motion_derivative_policies or {}).get(
-                                f"{'North Node' if name == 'South Node' else name}:"
+                                f"{'north_node' if name == 'south_node' else name}:"
                                 f"{'lahiri' if motion_frame == 'lahiri_sidereal_ecliptic_of_date' else 'tropical'}"
                             ),
                         )
@@ -237,6 +237,6 @@ def build_context_geometry(
             "unit": "degree_per_day",
             "sign_policy": "unrounded_rate_sign; zero_is_not_a_located_station_event",
             "source_sections": "3.3.3, 3.4, 12.2",
-            "scope": "Instantaneous sky longitude motion only; does not alter dice conditions or establish event timing, observational accuracy or divination validity.",
+            "scope": "Instantaneous sky longitude motion only; does not alter symbolic dice conditions.",
         }
     return result

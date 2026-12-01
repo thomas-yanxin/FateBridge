@@ -8,38 +8,38 @@ from tests.support.transports import inputs as representative_inputs
 
 METHODS = [
     ("triplicity_ruler_periods", "division", "halfs", ["thirds", "halves"]),
-    ("bounds_directions", "time_key", "invalid", ["Ptolemy", "Naibod"]),
+    ("bounds_directions", "time_key", "invalid", ["ptolemy", "naibod"]),
     (
         "balbillus_periods",
         "start_planet",
-        "Neptune",
-        ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"],
+        "neptune",
+        ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"],
     ),
     ("balbillus_periods", "mode", "nearset", ["nearest", "forward"]),
     ("numeric_aspect_periods", "release_mode", "spirit", ["soul", "body"]),
     (
         "planetary_periods_129_years",
         "start_planet",
-        "Pluto",
-        ["Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"],
+        "pluto",
+        ["sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"],
     ),
     (
         "planetary_arc_directions",
         "arc_source",
-        "Neptune",
+        "neptune",
         [
-            "Sun",
-            "Moon",
-            "Mercury",
-            "Venus",
-            "Mars",
-            "Jupiter",
-            "Saturn",
-            "Ascendant",
-            "Medium_Coeli",
+            "sun",
+            "moon",
+            "mercury",
+            "venus",
+            "mars",
+            "jupiter",
+            "saturn",
+            "ascendant",
+            "midheaven",
         ],
     ),
-    ("primary_directions", "pd_time_key", "invalid", ["Ptolemy", "Naibod", "Cardan"]),
+    ("primary_directions", "pd_time_key", "invalid", ["ptolemy", "naibod", "cardan"]),
     (
         "mundane_ingress_chart",
         "ingress_term",
@@ -49,12 +49,38 @@ METHODS = [
 ]
 
 
+def _tool_inputs(spec):
+    if spec.name == "mundane_ingress_chart":
+        return {
+            "analysis_year": 2026,
+            "ingress_term": "vernal_equinox",
+            "analysis_longitude": 116.4,
+            "analysis_latitude": 39.9,
+            "analysis_timezone": "Asia/Shanghai",
+        }
+    if spec.name == "primary_directions":
+        return {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "birth_longitude": 116.4,
+            "birth_latitude": 39.9,
+            "analysis_year": 2026,
+            "analysis_month": 4,
+            "analysis_day": 12,
+        }
+    return representative_inputs(spec)
+
+
 @pytest.mark.parametrize("tool,field,invalid,valid", METHODS)
 def test_supported_methods_survive_and_unsupported_methods_fail_at_the_request_boundary(
     tool, field, invalid, valid
 ) -> None:
     spec = SPECS[tool]
-    base = representative_inputs(spec)
+    base = _tool_inputs(spec)
     for value in valid:
         model = spec.request_model.model_validate({**base, field: value})
         assert getattr(model, field) == value
@@ -68,7 +94,7 @@ def test_unknown_methods_are_rejected_by_rest_mcp_and_cli(
     tool, field, invalid, _valid, surface_calls
 ) -> None:
     spec = SPECS[tool]
-    inputs = {**representative_inputs(spec), field: invalid}
+    inputs = {**_tool_inputs(spec), field: invalid}
     http, protocol, code, cli = surface_calls(spec, inputs)
     assert http.status_code == 422, http.text
     assert code != 0 and "error" in cli

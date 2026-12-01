@@ -66,7 +66,7 @@ def test_solar_term_and_dst_astronomical_oracles() -> None:
 
     person_1986 = PersonInfo(
         name="dst",
-        gender="男",
+        gender="male",
         birth_year=1986,
         birth_month=5,
         birth_day=6,
@@ -84,7 +84,7 @@ def test_solar_term_and_dst_astronomical_oracles() -> None:
 def test_true_solar_time_midnight_cross_and_historical_advisory() -> None:
     urumqi = PersonInfo(
         name="u",
-        gender="男",
+        gender="male",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -137,7 +137,7 @@ def test_zi_hour_policies_discriminate_day_and_hour_pillars(
 
     person = PersonInfo(
         name="zi",
-        gender="男",
+        gender="male",
         birth_year=2025,
         birth_month=5,
         birth_day=15,
@@ -205,7 +205,7 @@ def test_lunar_calendar_leap_and_boundary_oracles() -> None:
 def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
     person = PersonInfo(
         name="kid",
-        gender="男",
+        gender="male",
         birth_year=2025,
         birth_month=5,
         birth_day=15,
@@ -229,7 +229,7 @@ def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
     dy = TimingEffectsAnalysis.analyze_dayun_effects(
         pillars,
         datetime(2025, 5, 15, 14, 30),
-        "男",
+        "male",
         1,
         timezone_name="Asia/Shanghai",
     )
@@ -381,7 +381,7 @@ def test_relations_and_timing_tools_six_breaks_hidden_combos_and_fuyin_fanyin() 
 
     person = PersonInfo(
         name="t",
-        gender="男",
+        gender="male",
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -403,7 +403,7 @@ def test_relations_and_timing_tools_six_breaks_hidden_combos_and_fuyin_fanyin() 
 def test_compact_payload_bloat_and_warm_latency_budgets() -> None:
     base_birth = {
         "name": "基准",
-        "gender": "男",
+        "gender": "male",
         "birth_year": 1990,
         "birth_month": 5,
         "birth_day": 15,

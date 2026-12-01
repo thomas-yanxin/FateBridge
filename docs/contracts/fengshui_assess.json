@@ -1,9 +1,9 @@
 {
   "call_guidance": {
     "birth_choice": "birth_date、birth_at、birth_year最多传一个，不能同时传日期和时刻",
-    "natal_delivery": "询问玄空宅盘时确认已选 xuankong_natal（可用 methods 显式选中）。默认输出返回已执行布局分析与宅盘核心摘要（历史定运、朝向、全部候选、待补事实和来源）；需要飞星轨迹与格局明细时用 include=[\"natal_candidates\"]（见 evidence_views.natal_candidates，格局与解释明细另见 natal_patterns、natal_interpretation）。缺磁向用 house.facing_degrees 或 xuankong.house.facing_degrees 配同一 house 的 north_reference=magnetic。",
+    "natal_delivery": "询问玄空宅盘时确认已选 xuankong_natal（可用 methods 显式选中）。默认输出返回已执行布局分析与宅盘核心摘要（历史定运、朝向、全部候选、待补事实和来源）；需要定运时点与飞星轨迹明细时用 include=[\"natal_candidates\"]（见 evidence_views.natal_candidates，格局与解释明细另见 natal_patterns、natal_interpretation）。缺磁向用 house.facing_degrees 或 xuankong.house.facing_degrees 配同一 house 的 north_reference=magnetic。",
     "natal_interpretation": "玄空有限解释需 xuankong.interpretation 显式启用 xuankong_conditioned_v1；当前评价运 current_period_number 与 period_evidence 成对，不改历史宅运。external_forms 按全宅中心八宫独立确认外部山形/水形，未知省略，照片保留候选，不复用金锁砂水或室内靠背；床/门取用结合顶层 placements.location_direction，桌/灶未覆盖。",
-    "natal_projection": "同次需要的视图通过 include 按需追加路径或视图名（layout_details、bazhai_details、jinsuo_details、annual_stars_details、monthly_stars_details、natal_candidates、natal_patterns、natal_interpretation），或用 fields 按点号路径投影。兼容原始路径 layers.xuankong_natal.chart 只有唯一候选才有值；完整导出使用 include=[\"*\"]。"
+    "natal_projection": "同次需要的视图通过 include 按需追加路径或视图名（layout_details、bazhai_details、jinsuo_details、annual_stars_details、monthly_stars_details、natal_candidates、natal_patterns、natal_interpretation），或用 fields 按点号路径投影。唯一确定与多候选宅盘统一通过 layers.xuankong_natal.candidates 返回；完整导出使用 include=[\"*\"]。"
   },
   "default_omit": [
     "conflicts",
@@ -29,9 +29,6 @@
     "layers.xuankong_natal.candidates.*.flight_details",
     "layers.xuankong_natal.candidates.*.structure.classical_patterns",
     "layers.xuankong_natal.candidates.*.structure.combination_of_ten",
-    "layers.xuankong_natal.chart.flight_details",
-    "layers.xuankong_natal.chart.structure.classical_patterns",
-    "layers.xuankong_natal.chart.structure.combination_of_ten",
     "layers.xuankong_natal.interpretation.candidates.*.palaces"
   ],
   "evidence_views": {
@@ -42,6 +39,10 @@
         "layers.annual_stars.flight_path"
       ],
       "purpose": "流年九宫紫白盘面、飞星轨迹与立春交节时刻。"
+    },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     },
     "bazhai_details": {
       "fields": [
@@ -82,11 +83,9 @@
     "natal_candidates": {
       "fields": [
         "layers.xuankong_natal.period_context.timing",
-        "layers.xuankong_natal.candidates.*.flight_details",
-        "layers.xuankong_natal.candidates.*.structure.classical_patterns",
-        "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
+        "layers.xuankong_natal.candidates.*.flight_details"
       ],
-      "purpose": "展开玄空宅盘候选星盘的飞星轨迹、古典格局与合十明细。"
+      "purpose": "展开玄空宅盘各候选盘的定运时点与飞星轨迹明细。"
     },
     "natal_interpretation": {
       "fields": [
@@ -96,15 +95,10 @@
     },
     "natal_patterns": {
       "fields": [
-        "layers.xuankong_natal.period_context.timing",
-        "layers.xuankong_natal.chart.flight_details",
-        "layers.xuankong_natal.chart.structure.classical_patterns",
-        "layers.xuankong_natal.chart.structure.combination_of_ten",
-        "layers.xuankong_natal.candidates.*.flight_details",
         "layers.xuankong_natal.candidates.*.structure.classical_patterns",
         "layers.xuankong_natal.candidates.*.structure.combination_of_ten"
       ],
-      "purpose": "展开玄空主盘与候选盘的飞星轨迹、古典格局与合十对照。"
+      "purpose": "展开玄空宅盘各候选盘的古典格局与合十对照。"
     }
   },
   "first_view": {
@@ -268,14 +262,14 @@
           "direction": {
             "description": "已确认八宫方位",
             "enum": [
-              "N",
-              "NE",
-              "E",
-              "SE",
-              "S",
-              "SW",
-              "W",
-              "NW",
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw",
               null
             ],
             "type": [
@@ -352,14 +346,14 @@
         "properties": {
           "direction": {
             "enum": [
-              "N",
-              "NE",
-              "E",
-              "SE",
-              "S",
-              "SW",
-              "W",
-              "NW"
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw"
             ],
             "type": "string"
           },
@@ -547,6 +541,11 @@
       "HousePeriod": {
         "additionalProperties": false,
         "properties": {
+          "analysis_timezone": {
+            "default": "Asia/Shanghai",
+            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
+            "type": "string"
+          },
           "basis": {
             "enum": [
               "construction_completion",
@@ -597,11 +596,6 @@
               "boolean",
               "null"
             ]
-          },
-          "timezone_name": {
-            "default": "Asia/Shanghai",
-            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "type": "string"
           }
         },
         "type": "object"
@@ -611,14 +605,14 @@
         "properties": {
           "direction": {
             "enum": [
-              "N",
-              "NE",
-              "E",
-              "SE",
-              "S",
-              "SW",
-              "W",
-              "NW"
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw"
             ],
             "type": "string"
           },
@@ -667,6 +661,11 @@
       "MonthlyRequest": {
         "additionalProperties": false,
         "properties": {
+          "analysis_timezone": {
+            "default": "Asia/Shanghai",
+            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
+            "type": "string"
+          },
           "effective_solar_year": {
             "maximum": 2199,
             "minimum": 1800,
@@ -700,11 +699,6 @@
               "integer",
               "null"
             ]
-          },
-          "timezone_name": {
-            "default": "Asia/Shanghai",
-            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "type": "string"
           },
           "window_end": {
             "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime).",
@@ -742,6 +736,11 @@
               "null"
             ]
           },
+          "birth_timezone": {
+            "default": "Asia/Shanghai",
+            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
+            "type": "string"
+          },
           "birth_year": {
             "description": "已确认换年后的有效生年",
             "maximum": 2199,
@@ -774,11 +773,6 @@
               "string",
               "null"
             ]
-          },
-          "timezone_name": {
-            "default": "Asia/Shanghai",
-            "description": "IANA 时区或 UTC 偏移；用于对应历法边界",
-            "type": "string"
           },
           "year_boundary": {
             "default": "lichun",
@@ -940,14 +934,14 @@
           "facing_direction": {
             "description": "已确认朝向",
             "enum": [
-              "N",
-              "NE",
-              "E",
-              "SE",
-              "S",
-              "SW",
-              "W",
-              "NW",
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw",
               null
             ],
             "type": [
@@ -971,14 +965,14 @@
           "location_direction": {
             "description": "已确认落宫",
             "enum": [
-              "N",
-              "NE",
-              "E",
-              "SE",
-              "S",
-              "SW",
-              "W",
-              "NW",
+              "n",
+              "ne",
+              "e",
+              "se",
+              "s",
+              "sw",
+              "w",
+              "nw",
               null
             ],
             "type": [
@@ -1163,6 +1157,10 @@
     "additionalProperties": false,
     "description": "Multi-layer assessment decoupled from AnnualRequest mutual exclusion.",
     "properties": {
+      "analysis_timezone": {
+        "default": "Asia/Shanghai",
+        "type": "string"
+      },
       "analyze_layout": {
         "description": "是否计算跨层布局落宫与四层叠盘；默认有 placements 时自动启用",
         "type": [
@@ -1275,10 +1273,6 @@
       "ruleset_id": {
         "const": "bazhai_sitting_v1",
         "default": "bazhai_sitting_v1",
-        "type": "string"
-      },
-      "timezone_name": {
-        "default": "Asia/Shanghai",
         "type": "string"
       },
       "xuankong": {

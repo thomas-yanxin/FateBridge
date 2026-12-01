@@ -35,10 +35,9 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import (
     BaZiCalendar,
-    ZiHourPolicy,
     resolve_bazi_effective_date,
 )
-from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.policies import YearBoundaryPolicy, ZiHourPolicy
 from fatebridge.core.bazi.relations import (
     BRANCH_BREAKS,
     BRANCH_HIDDEN_COMBINATIONS,
@@ -47,7 +46,7 @@ from fatebridge.core.bazi.relations import (
     collect_target_branch_relations,
 )
 from fatebridge.core.bazi.shensha import timing_shensha
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
@@ -253,12 +252,12 @@ class DayunTimeline(TypedDict):
 
 def dayun_is_forward(gender: str | None, year_stem: str) -> bool:
     is_yang_year = HEAVENLY_STEMS.index(year_stem) % 2 == 0
-    canonical_gender = normalize_gender(gender)
-    if canonical_gender not in ("男", "女"):
+    resolved_gender = canonical_gender(gender)
+    if resolved_gender not in ("male", "female"):
         raise ValueError(
-            "大运方向需要明确性别（男/女）；请提供 gender，或显式传入 dayun_pillar。"
+            "大运方向需要明确性别（male/female）；请提供 gender，或显式传入 dayun_pillar。"
         )
-    return canonical_gender == "男" if is_yang_year else canonical_gender == "女"
+    return resolved_gender == "male" if is_yang_year else resolved_gender == "female"
 
 
 def calculate_dayun_sequence(

@@ -8,7 +8,7 @@
 
 `swisseph` Python 库可导入只说明原生库存在，不代表外部 `.se1` 数据文件已配置。缺少 `.se1` 时，核心星盘会回退至内置 Moshier 模型或离线近似轨道，而显式非整宫宫制与西占推运（`astro/timing*`、事件与生命周期技法）缺乏可用运行时时会直接返回 `dependency_missing`。
 
-每次星历相关调用后，应同时核对返回中的 `chart_profile.ephemeris_model`（`swieph`、`jpl`、`moshier`、`mixed`）与 `run_metadata.engine_is_approximate`；安装或切换目录后须重启对应进程（REST / MCP）。
+每次星历相关调用后，发生降级时默认响应会直接提示 `run_metadata.engine_is_approximate=true`，需要核对详细后端模型（`chart_profile.ephemeris_model`：`swieph`、`jpl`、`moshier`、`mixed`）时请附带 `include=["audit"]`；安装或切换目录后须重启对应进程（REST / MCP）。
 
 ## 默认数据目录与自定义路径
 
@@ -59,7 +59,7 @@ uv run --extra dev python -m fatebridge.fetch_jpl --verify-only
 export FATEBRIDGE_JPL_FILE=linux_m13000p17000.441
 ```
 
-如需下载到其他目录，传入 `--dest /absolute/path/to/jpl-de441` 并同时导出 `SE_EPHE_PATH=/absolute/path/to/jpl-de441` 与 `FATEBRIDGE_JPL_FILE=linux_m13000p17000.441`。因 Swiss 2.10.03 限制完整文件路径不超过 255 字节，建议将下载目录控制在 232 字节以内。企业代理或自签名证书环境可传 `--ca-file /absolute/path/to/ca.pem`。配置后重启服务，可在结果中核对实际模型与 `physical_ephemeris_source.files`。
+如需下载到其他目录，传入 `--dest /absolute/path/to/jpl-de441` 并同时导出 `SE_EPHE_PATH=/absolute/path/to/jpl-de441` 与 `FATEBRIDGE_JPL_FILE=linux_m13000p17000.441`。因 Swiss 2.10.03 限制完整文件路径不超过 255 字节，建议将下载目录控制在 232 字节以内。企业代理或自签名证书环境可传 `--ca-file /absolute/path/to/ca.pem`。配置后重启服务，可通过 `include=["audit"]` 在结果中核对实际模型与 `physical_ephemeris_source.files`。
 
 ## DE441 系数分片与太阳交节模型
 

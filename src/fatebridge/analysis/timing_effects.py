@@ -11,8 +11,7 @@ from fatebridge.core.almanac import (
     elapsed_days_between,
     localize_datetime,
 )
-from fatebridge.core.bazi.calendar import ZiHourPolicy
-from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.policies import YearBoundaryPolicy, ZiHourPolicy
 from fatebridge.core.bazi.relations import (
     ELEMENT_TO_EN,
     collect_pillar_pair_interactions,
@@ -25,7 +24,7 @@ from fatebridge.core.bazi.timing import (
     calculate_xiaoyun_pillar,
     calculate_xiaoyun_timeline,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import (
     datetime_fromisoformat_preserving_offset as parse_iso_datetime,
 )
@@ -146,7 +145,7 @@ class TimingEffectsAnalysis:
         allow_missing_gender: bool = False,
     ) -> dict[str, Any]:
         """Select active Dayun (or pre-Dayun 小运 + ChildLimit) and compute element effects."""
-        if allow_missing_gender and normalize_gender(gender) not in {"男", "女"}:
+        if allow_missing_gender and canonical_gender(gender) not in {"male", "female"}:
             return {
                 "status": "unavailable_missing_gender",
                 "message": "未提供顺逆所需的性别；大运未计算。",

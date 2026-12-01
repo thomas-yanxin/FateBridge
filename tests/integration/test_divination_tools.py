@@ -10,14 +10,28 @@ from fatebridge.services.divination import (
     calculate_gua_lookup,
     calculate_meihua_analysis,
     calculate_otherbu_analysis,
-    calculate_sanshiunited_analysis,
     calculate_sixyao_analysis,
     calculate_suzhan_analysis,
     calculate_tongshefa_analysis,
 )
+from fatebridge.services.sanshi import calculate_sanshiunited_analysis
 from fatebridge.utils.civil_time import normalize_date_text as _normalize_date_text
 from fatebridge.utils.civil_time import normalize_time_text as _normalize_time_text
 from tests.support.transports import SPECS, business
+
+_ANALYSIS_CLOCK: dict[str, int | str] = {
+    "analysis_year": 2028,
+    "analysis_month": 4,
+    "analysis_day": 6,
+    "analysis_hour": 9,
+    "analysis_minute": 33,
+    "analysis_timezone": "+08:00",
+}
+_ANALYSIS_GEO: dict[str, int | float | str] = {
+    **_ANALYSIS_CLOCK,
+    "analysis_latitude": 31 + 13 / 60,
+    "analysis_longitude": 121 + 28 / 60,
+}
 
 
 def _expected_offline_engine() -> tuple[str, str]:
@@ -30,15 +44,15 @@ def _expected_offline_engine() -> tuple[str, str]:
 
 def _house_id_for_longitude(houses, longitude):
     for index, house in enumerate(houses):
-        current_cusp = float(house["lon"])
-        next_cusp = float(houses[(index + 1) % len(houses)]["lon"])
+        current_cusp = float(house["cusp_longitude"])
+        next_cusp = float(houses[(index + 1) % len(houses)]["cusp_longitude"])
         span = (next_cusp - current_cusp) % 360.0 or 360.0
         distance = (float(longitude) - current_cusp) % 360.0
         if distance < span:
-            return house["id"]
+            return f"house_{house['house']}"
         else:
             pass
-    return houses[0]["id"]
+    return f"house_{houses[0]['house']}"
 
 
 def _local_golden_projection():
@@ -48,39 +62,23 @@ def _local_golden_projection():
         shaoyang="zhen",
         shaoyin="zhen",
     )
-    sixyao_result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-    )
+    sixyao_result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
     suzhan_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=1,
         szshape=1,
         house_start_mode=2,
         doubing_su28=False,
     )
     otherbu_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
+        planet="sun",
         question="合作",
     )
     sanshi_result = calculate_sanshiunited_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         qimen_options={"layout": "direct"},
         taiyi_options={},
         liuren_yue="申",
@@ -89,14 +87,14 @@ def _local_golden_projection():
     otherbu_sun = next(
         item
         for item in otherbu_result["dice_chart"]["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
 
     return {
         "tongshefa": {
-            "base_left": tongshefa_result["tongshefa"]["base_left"]["name"],
-            "base_right": tongshefa_result["tongshefa"]["base_right"]["name"],
-            "main_relation": tongshefa_result["tongshefa"]["main_relation"],
+            "base_left": tongshefa_result["base_left"]["name"],
+            "base_right": tongshefa_result["base_right"]["name"],
+            "main_relation": tongshefa_result["main_relation"],
             "summary": tongshefa_result["summary"],
         },
         "sixyao": {
@@ -111,7 +109,7 @@ def _local_golden_projection():
             "house_orientation": suzhan_result["params"]["house_orientation"],
             "house1": suzhan_result["chart"]["houses"][0],
             "has_uranus": any(
-                item["id"] == "Uranus" for item in suzhan_result["chart"]["objects"]
+                item["id"] == "uranus" for item in suzhan_result["chart"]["objects"]
             ),
             "su28_count": sum(
                 1 for item in suzhan_result["chart"]["objects"] if "su28" in item
@@ -194,7 +192,7 @@ def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
         question="事业推进节奏",
     )
 
-    meihua = result["meihua"]
+    meihua = result
     interpretation = result["interpretation"]
 
     assert result["analysis_context"]["lunar_display"] == "三月初七"
@@ -234,23 +232,19 @@ def test_calculate_tongshefa_analysis_returns_expected_local_structure() -> None
         shaoyin="zhen",
     )
 
-    model = result["tongshefa"]
-
     assert result["analysis_type"] == "统摄法分析"
-    assert model["base_left"]["name"] == "风雷益"
-    assert model["base_right"]["name"] == "地雷复"
-    assert model["mutual_left"]["name"] == "山地剥"
-    assert model["mutual_right"]["name"] == "坤为地"
-    assert model["opposite_left"]["name"] == "雷风恒"
-    assert model["opposite_right"]["name"] == "天风姤"
-    assert model["main_relation"] == "思克实"
+    assert result["base_left"]["name"] == "风雷益"
+    assert result["base_right"]["name"] == "地雷复"
+    assert result["mutual_left"]["name"] == "山地剥"
+    assert result["mutual_right"]["name"] == "坤为地"
+    assert result["opposite_left"]["name"] == "雷风恒"
+    assert result["opposite_right"]["name"] == "天风姤"
+    assert result["main_relation"] == "思克实"
 
 
 def test_calculate_sixyao_analysis_supports_explicit_lines() -> None:
     result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
+        **_ANALYSIS_CLOCK,
         question="合作",
         lines=[
             {"value": 1, "change": False},
@@ -272,11 +266,7 @@ def test_calculate_sixyao_analysis_supports_explicit_lines() -> None:
 def test_calculate_sixyao_analysis_time_casts_when_no_hexagram_supplied() -> None:
     """当调用方未提供卦码 / 爻线时，六爻按起卦时刻做时间起卦（梅花口径）真实
     装卦，而不是返回一个与时刻无关的固定演示卦。"""
-    result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-    )
+    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
 
     # 2028-04-06 09:33 +08:00 的时间起卦：本卦地水师(010000)、动6爻、之卦山水蒙(010001)。
     assert result["current_code"] == "010000"
@@ -292,11 +282,14 @@ def test_calculate_sixyao_analysis_time_casts_when_no_hexagram_supplied() -> Non
 
 def test_calculate_sixyao_time_cast_varies_with_moment() -> None:
     """时间起卦必须随起卦时刻变化，而非恒返回同一卦。"""
-    morning = calculate_sixyao_analysis(
-        date="2028-04-06", time="09:33:00", timezone="+08:00"
-    )
+    morning = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
     other = calculate_sixyao_analysis(
-        date="2025-01-01", time="23:30:00", timezone="+08:00"
+        analysis_year=2025,
+        analysis_month=1,
+        analysis_day=1,
+        analysis_hour=23,
+        analysis_minute=30,
+        analysis_timezone="+08:00",
     )
 
     assert (morning["current_code"], morning["moving_lines"]) != (
@@ -310,9 +303,7 @@ def test_calculate_sixyao_time_cast_varies_with_moment() -> None:
 def test_calculate_sixyao_explicit_code_is_marked_manual() -> None:
     """显式提供卦码时不做时间起卦，且标记为手动起卦。"""
     result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
+        **_ANALYSIS_CLOCK,
         gua_code="111000",
         changed_code="110000",
     )
@@ -327,9 +318,7 @@ def test_calculate_sixyao_coin_casting_from_explicit_tosses() -> None:
     """真·摇钱起卦：调用方提供六掷之和（初爻→上爻），按字面=2/背面=3 装卦。
     coins=[7,8,7,9,8,6] → 少阳/少阴/少阳/老阳/少阴/老阴。"""
     result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
+        **_ANALYSIS_CLOCK,
         coins=[7, 8, 7, 9, 8, 6],
     )
 
@@ -351,12 +340,8 @@ def test_calculate_sixyao_coin_casting_from_explicit_tosses() -> None:
 
 def test_calculate_sixyao_coin_casting_random_is_seedable() -> None:
     """系统随机摇卦：同一 seed 必出同一卦（可复现），标记 coin/random。"""
-    first = calculate_sixyao_analysis(
-        date="2028-04-06", time="09:33:00", timezone="+08:00", method="coin", seed=42
-    )
-    second = calculate_sixyao_analysis(
-        date="2028-04-06", time="09:33:00", timezone="+08:00", method="coin", seed=42
-    )
+    first = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
+    second = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
 
     assert first["cast"]["method"] == "coin"
     assert first["cast"]["coin_source"] == "random"
@@ -375,23 +360,13 @@ def test_calculate_sixyao_coin_casting_random_is_seedable() -> None:
 
 def test_calculate_sixyao_coin_rejects_invalid_toss() -> None:
     """每掷之和必须 ∈ {6,7,8,9}（三枚铜钱），非法值经守卫返回校验错误。"""
-    result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        coins=[7, 8, 7, 9, 8, 5],
-    )
+    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
     assert result["error_code"] == "validation_error"
     assert "6/7/8/9" in result["error"]
 
 
 def test_calculate_sixyao_coin_requires_six_tosses() -> None:
-    result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        coins=[7, 8, 7],
-    )
+    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7])
     assert result["error_code"] == "validation_error"
 
 
@@ -400,26 +375,17 @@ def test_build_sixyao_result_raises_on_invalid_coins() -> None:
     from fatebridge.core.liuyao.sixyao import build_sixyao_result
 
     with pytest.raises(ValueError):
-        build_sixyao_result(
-            date="2028-04-06",
-            time="09:33:00",
-            timezone="+08:00",
-            coins=[7, 8, 7, 9, 8, 5],
-        )
+        build_sixyao_result(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
 
 
 def test_sixyao_does_not_treat_the_string_zero_as_a_yang_line() -> None:
     result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
+        **_ANALYSIS_CLOCK,
         lines=[{"value": "0", "change": False}] * 6,
     )
     assert result["error_code"] == "validation_error"
     result = calculate_sixyao_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
+        **_ANALYSIS_CLOCK,
         lines=[{"value": 0, "change": False}] * 6,
     )
     assert result["current_code"] == "000000"
@@ -427,21 +393,15 @@ def test_sixyao_does_not_treat_the_string_zero_as_a_yang_line() -> None:
 
 
 def test_calculate_suzhan_analysis_returns_chart_and_snapshot() -> None:
-    result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    result = calculate_suzhan_analysis(**_ANALYSIS_GEO)
 
     assert result["analysis_type"] == "宿占 / 宿盘"
     assert result["chart"]["ok"] is True
     assert result["params"]["birth_latitude"] == 31.2167
     assert result["params"]["birth_longitude"] == 121.4667
     assert len(result["chart"]["houses"]) == 12
-    assert any(item["id"] == "Sun" for item in result["chart"]["objects"])
-    assert any(item["id"] == "Pars Fortuna" for item in result["chart"]["objects"])
+    assert any(item["id"] == "sun" for item in result["chart"]["objects"])
+    assert any(item["id"] == "fortune" for item in result["chart"]["objects"])
 
 
 def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
@@ -451,23 +411,17 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
         timezone_name="+08:00",
         lat="31n13",
         lon="121e28",
-        hsys=8,
+        hsys="equal_mc",
         zodiacal=0,
         allow_extended_hsys=True,
     )
-    suzhan_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    suzhan_result = calculate_suzhan_analysis(**_ANALYSIS_GEO)
     expected_precision, expected_backend = _expected_offline_engine()
     local_sun = next(
-        item for item in local_chart["chart"]["objects"] if item["id"] == "Sun"
+        item for item in local_chart["chart"]["objects"] if item["id"] == "sun"
     )
     suzhan_sun = next(
-        item for item in suzhan_result["chart"]["objects"] if item["id"] == "Sun"
+        item for item in suzhan_result["chart"]["objects"] if item["id"] == "sun"
     )
 
     assert local_chart["chart"]["houses"] == suzhan_result["chart"]["houses"]
@@ -479,7 +433,7 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
         k: suzhan_sun[k] for k in local_sun if k not in mansion_fields
     }
     sky = suzhan_result["astronomy"]
-    source = next(body for body in sky["bodies"] if body["id"] == "Sun")
+    source = next(body for body in sky["bodies"] if body["id"] == "sun")
     boundary = next(
         b for b in sky["boundaries"] if b["su28"] == source["mansion"]["su28"]
     )
@@ -493,18 +447,12 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
         suzhan_sun["su28_degree"]
         == (source["right_ascension"] - boundary["right_ascension"]) % 360
     )
-    assert local_sun["lon"] == source["longitude"]
+    assert local_sun["longitude"] == source["longitude"]
     assert "su28" not in local_sun
     assert local_chart["params"]["engine_precision"] == expected_precision
     assert local_chart["params"]["engine_backend"] == expected_backend
 
-    payload = dict(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    payload = dict(_ANALYSIS_GEO)
     spec = SPECS["suzhan"]
     fields = ["params.su28_method", "chart", "astronomy"]
     response, protocol, code, cli = surface_calls(
@@ -531,13 +479,7 @@ def test_suzhan_uses_shared_local_chart_runtime(surface_calls) -> None:
 
 
 def test_calculate_suzhan_analysis_exposes_runtime_engine_metadata() -> None:
-    result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    result = calculate_suzhan_analysis(**_ANALYSIS_GEO)
     expected_precision, expected_backend = _expected_offline_engine()
 
     assert result["params"]["engine_precision"] == expected_precision
@@ -546,40 +488,32 @@ def test_calculate_suzhan_analysis_exposes_runtime_engine_metadata() -> None:
 
 def test_calculate_suzhan_analysis_applies_chart_modes_to_offline_output() -> None:
     default_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=0,
         szshape=0,
         house_start_mode=1,
         doubing_su28=True,
     )
     adjusted_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=1,
         szshape=1,
         house_start_mode=2,
         doubing_su28=False,
     )
 
-    assert any(item["id"] == "Uranus" for item in default_result["chart"]["objects"])
+    assert any(item["id"] == "uranus" for item in default_result["chart"]["objects"])
     assert not any(
-        item["id"] == "Uranus" for item in adjusted_result["chart"]["objects"]
+        item["id"] == "uranus" for item in adjusted_result["chart"]["objects"]
     )
     assert [item["id"] for item in adjusted_result["chart"]["objects"]] == [
-        "Sun",
-        "Moon",
-        "Mercury",
-        "Venus",
-        "Mars",
-        "Jupiter",
-        "Saturn",
+        "sun",
+        "moon",
+        "mercury",
+        "venus",
+        "mars",
+        "jupiter",
+        "saturn",
     ]
     assert adjusted_result["validation"]["chart_source"] == {
         "classical_acceptance_passed": False,
@@ -587,12 +521,12 @@ def test_calculate_suzhan_analysis_applies_chart_modes_to_offline_output() -> No
         "limitations": [],
     }
     assert (
-        default_result["chart"]["houses"][0]["lon"]
-        != adjusted_result["chart"]["houses"][0]["lon"]
+        default_result["chart"]["houses"][0]["cusp_longitude"]
+        != adjusted_result["chart"]["houses"][0]["cusp_longitude"]
     )
     assert (
-        default_result["chart"]["houses"][1]["lon"]
-        != adjusted_result["chart"]["houses"][1]["lon"]
+        default_result["chart"]["houses"][1]["cusp_longitude"]
+        != adjusted_result["chart"]["houses"][1]["cusp_longitude"]
     )
     assert any("su28" in item for item in default_result["chart"]["objects"])
     assert all("su28" not in item for item in adjusted_result["chart"]["objects"])
@@ -602,35 +536,27 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
     None
 ):
     tropical_equal_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=0,
-        house_system=8,
-        zodiac_type="Tropic",
+        house_system="equal_mc",
+        zodiac_type="tropical",
     )
     sidereal_whole_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=0,
-        house_system=0,
-        zodiac_type="Sidereal",
+        house_system="whole_sign",
+        zodiac_type="sidereal",
     )
 
     tropical_sun = next(
         item
         for item in tropical_equal_result["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
     sidereal_sun = next(
         item
         for item in sidereal_whole_result["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
 
     assert tropical_equal_result["params"]["house_system_resolved"] == "equal_mc"
@@ -640,49 +566,55 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
     assert sidereal_whole_result["params"]["zodiac_label_zh"] == "恒星黄道，岁差:Lahiri"
     assert sidereal_whole_result["params"]["ayanamsha"] > 0
     assert (
-        tropical_equal_result["chart"]["houses"][0]["lon"]
-        != sidereal_whole_result["chart"]["houses"][0]["lon"]
+        tropical_equal_result["chart"]["houses"][0]["cusp_longitude"]
+        != sidereal_whole_result["chart"]["houses"][0]["cusp_longitude"]
     )
-    assert tropical_sun["lon"] != sidereal_sun["lon"]
+    assert tropical_sun["longitude"] != sidereal_sun["longitude"]
     assert tropical_sun["sign"] != sidereal_sun["sign"]
 
 
 def test_calculate_suzhan_analysis_supports_extended_offline_house_systems() -> None:
     placidus_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=0,
-        house_system=3,
-        zodiac_type="Tropic",
+        house_system="placidus",
+        zodiac_type="tropical",
     )
     sripati_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         szchart=0,
-        house_system=7,
-        zodiac_type="Tropic",
+        house_system="sripati",
+        zodiac_type="tropical",
     )
 
     placidus_sun = next(
-        item for item in placidus_result["chart"]["objects"] if item["id"] == "Sun"
+        item for item in placidus_result["chart"]["objects"] if item["id"] == "sun"
     )
     sripati_sun = next(
-        item for item in sripati_result["chart"]["objects"] if item["id"] == "Sun"
+        item for item in sripati_result["chart"]["objects"] if item["id"] == "sun"
     )
     placidus_houses = placidus_result["chart"]["houses"]
     sripati_houses = sripati_result["chart"]["houses"]
     placidus_spans = [
-        round((placidus_houses[(index + 1) % 12]["lon"] - house["lon"]) % 360.0, 4)
+        round(
+            (
+                placidus_houses[(index + 1) % 12]["cusp_longitude"]
+                - house["cusp_longitude"]
+            )
+            % 360.0,
+            4,
+        )
         for index, house in enumerate(placidus_houses)
     ]
     sripati_spans = [
-        round((sripati_houses[(index + 1) % 12]["lon"] - house["lon"]) % 360.0, 4)
+        round(
+            (
+                sripati_houses[(index + 1) % 12]["cusp_longitude"]
+                - house["cusp_longitude"]
+            )
+            % 360.0,
+            4,
+        )
         for index, house in enumerate(sripati_houses)
     ]
 
@@ -691,42 +623,38 @@ def test_calculate_suzhan_analysis_supports_extended_offline_house_systems() -> 
     assert any(span != 30.0 for span in placidus_spans)
     assert any(span != 30.0 for span in sripati_spans)
     assert (
-        _house_id_for_longitude(placidus_houses, placidus_sun["lon"])
+        _house_id_for_longitude(placidus_houses, placidus_sun["longitude"])
         == placidus_sun["house"]
     )
     assert (
-        _house_id_for_longitude(sripati_houses, sripati_sun["lon"])
+        _house_id_for_longitude(sripati_houses, sripati_sun["longitude"])
         == sripati_sun["house"]
     )
-    assert placidus_houses[0]["lon"] != sripati_houses[0]["lon"]
+    assert placidus_houses[0]["cusp_longitude"] != sripati_houses[0]["cusp_longitude"]
 
 
 def test_calculate_suzhan_analysis_rejects_unsupported_offline_modes() -> None:
     invalid_hsys_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         house_system=9,
     )
     invalid_zodiac_result = calculate_suzhan_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         zodiac_type="Invalid",
     )
 
     assert invalid_hsys_result == {
-        "error": "House system must be a supported letter, name, or integer code0..8.",
+        "error": (
+            "house_system must be a supported canonical offline snake_case house system name "
+            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
+            "'polich_page', 'sripati', 'equal_mc', 'equal')."
+        ),
         "error_code": "validation_error",
         "status_code": 400,
         "retryable": False,
     }
     assert invalid_zodiac_result == {
-        "error": "zodiac_type必须为Tropic或Sidereal。",
+        "error": "zodiac_type必须为tropical或sidereal。",
         "error_code": "validation_error",
         "status_code": 400,
         "retryable": False,
@@ -735,29 +663,25 @@ def test_calculate_suzhan_analysis_rejects_unsupported_offline_modes() -> None:
 
 def test_calculate_otherbu_analysis_supports_traditional_mode() -> None:
     result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         tradition=True,
-        sign="Aries",
+        sign="aries",
         house=0,
-        planet="Sun",
+        planet="sun",
         question="合作",
     )
 
     natal_objects = result["chart"]["chart"]["objects"]
     dice_sun = next(
-        item for item in result["dice_chart"]["chart"]["objects"] if item["id"] == "Sun"
+        item for item in result["dice_chart"]["chart"]["objects"] if item["id"] == "sun"
     )
 
     assert result["analysis_type"] == "西洋游戏 / 占星骰子"
-    assert result["sign"] == "Aries"
-    assert result["planet"] == "Sun"
-    assert dice_sun["house"] == "House1"
-    assert dice_sun["sign"] == "Aries"
-    assert not any(item["id"] == "Uranus" for item in natal_objects)
+    assert result["sign"] == "aries"
+    assert result["planet"] == "sun"
+    assert dice_sun["house"] == "house_1"
+    assert dice_sun["sign"] == "aries"
+    assert not any(item["id"] == "uranus" for item in natal_objects)
     assert result["symbolic_details"]["sign_condition"]["conditions"] == ["exaltation"]
     assert result["question"] == result["analysis_context"]["question"] == "合作"
 
@@ -766,39 +690,31 @@ def test_calculate_otherbu_analysis_supports_offline_house_system_and_zodiacal_m
     None
 ):
     tropical_equal_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
-        house_system=8,
-        zodiac_type="Tropic",
+        planet="sun",
+        house_system="equal_mc",
+        zodiac_type="tropical",
     )
     sidereal_whole_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
-        house_system=0,
-        zodiac_type="Sidereal",
+        planet="sun",
+        house_system="whole_sign",
+        zodiac_type="sidereal",
     )
 
     tropical_sun = next(
         item
         for item in tropical_equal_result["chart"]["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
     sidereal_sun = next(
         item
         for item in sidereal_whole_result["chart"]["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
 
     assert (
@@ -816,23 +732,19 @@ def test_calculate_otherbu_analysis_supports_offline_house_system_and_zodiacal_m
     )
     assert sidereal_whole_result["chart"]["params"]["ayanamsha"] > 0
     assert (
-        tropical_equal_result["chart"]["chart"]["houses"][0]["lon"]
-        != sidereal_whole_result["chart"]["chart"]["houses"][0]["lon"]
+        tropical_equal_result["chart"]["chart"]["houses"][0]["cusp_longitude"]
+        != sidereal_whole_result["chart"]["chart"]["houses"][0]["cusp_longitude"]
     )
-    assert tropical_sun["lon"] != sidereal_sun["lon"]
+    assert tropical_sun["longitude"] != sidereal_sun["longitude"]
     assert tropical_sun["sign"] != sidereal_sun["sign"]
 
 
 def test_calculate_otherbu_analysis_exposes_runtime_engine_metadata() -> None:
     result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
+        planet="sun",
     )
     expected_precision, expected_backend = _expected_offline_engine()
 
@@ -844,48 +756,54 @@ def test_calculate_otherbu_analysis_exposes_runtime_engine_metadata() -> None:
 
 def test_calculate_otherbu_analysis_supports_extended_offline_house_systems() -> None:
     placidus_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
-        house_system=3,
-        zodiac_type="Tropic",
+        planet="sun",
+        house_system="placidus",
+        zodiac_type="tropical",
     )
     sripati_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
-        house_system=7,
-        zodiac_type="Tropic",
+        planet="sun",
+        house_system="sripati",
+        zodiac_type="tropical",
     )
 
     placidus_sun = next(
         item
         for item in placidus_result["chart"]["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
     sripati_sun = next(
         item
         for item in sripati_result["chart"]["chart"]["objects"]
-        if item["id"] == "Sun"
+        if item["id"] == "sun"
     )
     placidus_houses = placidus_result["chart"]["chart"]["houses"]
     sripati_houses = sripati_result["chart"]["chart"]["houses"]
     placidus_spans = [
-        round((placidus_houses[(index + 1) % 12]["lon"] - house["lon"]) % 360.0, 4)
+        round(
+            (
+                placidus_houses[(index + 1) % 12]["cusp_longitude"]
+                - house["cusp_longitude"]
+            )
+            % 360.0,
+            4,
+        )
         for index, house in enumerate(placidus_houses)
     ]
     sripati_spans = [
-        round((sripati_houses[(index + 1) % 12]["lon"] - house["lon"]) % 360.0, 4)
+        round(
+            (
+                sripati_houses[(index + 1) % 12]["cusp_longitude"]
+                - house["cusp_longitude"]
+            )
+            % 360.0,
+            4,
+        )
         for index, house in enumerate(sripati_houses)
     ]
 
@@ -894,48 +812,44 @@ def test_calculate_otherbu_analysis_supports_extended_offline_house_systems() ->
     assert any(span != 30.0 for span in placidus_spans)
     assert any(span != 30.0 for span in sripati_spans)
     assert (
-        _house_id_for_longitude(placidus_houses, placidus_sun["lon"])
+        _house_id_for_longitude(placidus_houses, placidus_sun["longitude"])
         == placidus_sun["house"]
     )
     assert (
-        _house_id_for_longitude(sripati_houses, sripati_sun["lon"])
+        _house_id_for_longitude(sripati_houses, sripati_sun["longitude"])
         == sripati_sun["house"]
     )
-    assert placidus_houses[0]["lon"] != sripati_houses[0]["lon"]
+    assert placidus_houses[0]["cusp_longitude"] != sripati_houses[0]["cusp_longitude"]
 
 
 def test_calculate_otherbu_analysis_rejects_unsupported_offline_modes() -> None:
     invalid_hsys_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         house_system=9,
-        planet="Sun",
-        sign="Aries",
+        planet="sun",
+        sign="aries",
         house=0,
     )
     invalid_zodiac_result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         zodiac_type="Invalid",
-        planet="Sun",
-        sign="Aries",
+        planet="sun",
+        sign="aries",
         house=0,
     )
 
     assert invalid_hsys_result == {
-        "error": "House system must be a supported letter, name, or integer code0..8.",
+        "error": (
+            "house_system must be a supported canonical offline snake_case house system name "
+            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
+            "'polich_page', 'sripati', 'equal_mc', 'equal')."
+        ),
         "error_code": "validation_error",
         "status_code": 400,
         "retryable": False,
     }
     assert invalid_zodiac_result == {
-        "error": "zodiac_type必须为Tropic或Sidereal，仅用于附加天象盘",
+        "error": "zodiac_type必须为tropical或sidereal，仅用于附加天象盘",
         "error_code": "validation_error",
         "status_code": 400,
         "retryable": False,
@@ -946,36 +860,26 @@ def test_calculate_otherbu_analysis_keeps_dice_chart_house_geometry_consistent()
     None
 ):
     result = calculate_otherbu_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-        sign="Aries",
+        **_ANALYSIS_GEO,
+        sign="aries",
         house=6,
-        planet="Sun",
+        planet="sun",
     )
 
     dice_sun = next(
-        item for item in result["dice_chart"]["chart"]["objects"] if item["id"] == "Sun"
+        item for item in result["dice_chart"]["chart"]["objects"] if item["id"] == "sun"
     )
     symbolic_house = result["dice_chart"]["chart"]["houses"][6]
 
-    assert dice_sun["house"] == "House7"
-    assert symbolic_house["sign"] == dice_sun["sign"] == "Aries"
-    assert "lon" not in dice_sun
-    assert "signlon" not in dice_sun
+    assert dice_sun["house"] == "house_7"
+    assert symbolic_house["sign"] == dice_sun["sign"] == "aries"
+    assert "longitude" not in dice_sun
+    assert "degree_in_sign" not in dice_sun
     assert "su28" not in dice_sun
 
 
 def test_calculate_sanshiunited_analysis_returns_local_aggregation() -> None:
-    result = calculate_sanshiunited_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    result = calculate_sanshiunited_analysis(**_ANALYSIS_GEO)
 
     assert result["analysis_type"] == "三式合一"
     assert result["qimen"]["dun_type"] == "阳遁"
@@ -983,8 +887,7 @@ def test_calculate_sanshiunited_analysis_returns_local_aggregation() -> None:
     assert result["taiyi"]["core_board"]["main_calculation"] == "陽遁五十七局"
     # 贵人乘午，实际落地盘丑，应按地盘位置顺布。
     assert result["liuren"]["patterns"][0]["name"] == "贵人顺行格"
-    assert "subresults" in result
-    assert "qimen" in result["subresults"]
+    assert "four_pillars" in result
     assert result["qimen"]["zhifu"]["star"] == "天任"
     assert result["qimen"]["zhifu"]["palace"] == "坤二宫"
     assert result["qimen"]["zhishi"]["door"] == "生门"
@@ -1005,11 +908,7 @@ def test_calculate_sanshiunited_analysis_returns_local_aggregation() -> None:
 
 def test_calculate_sanshiunited_analysis_respects_liuren_overrides() -> None:
     result = calculate_sanshiunited_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        **_ANALYSIS_GEO,
         liuren_yue="申",
         liuren_is_diurnal=False,
     )
@@ -1019,13 +918,7 @@ def test_calculate_sanshiunited_analysis_respects_liuren_overrides() -> None:
 
 
 def test_calculate_sanshiunited_qimen_options_preserve_default_taiyi() -> None:
-    payload = dict(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
-    )
+    payload = dict(_ANALYSIS_GEO)
     default_result = calculate_sanshiunited_analysis(**payload)
     optioned_result = calculate_sanshiunited_analysis(
         **payload, qimen_options={"ju_method": "chaibu"}, taiyi_options={}
@@ -1043,19 +936,25 @@ def test_calculate_sanshiunited_qimen_options_preserve_default_taiyi() -> None:
 def test_calculate_sanshiunited_analysis_supports_true_solar_time() -> None:
     # 三式默认已开真太阳时；显式关掉得到钟表时间基线，与开启态对比。
     default_result = calculate_sanshiunited_analysis(
-        date="2026-04-04",
-        time="23:50:00",
-        timezone="+08:00",
-        latitude=39.9,
-        longitude=73.0,
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=23,
+        analysis_minute=50,
+        analysis_timezone="+08:00",
+        analysis_latitude=39.9,
+        analysis_longitude=73.0,
         use_true_solar_time=False,
     )
     true_solar_result = calculate_sanshiunited_analysis(
-        date="2026-04-04",
-        time="23:50:00",
-        timezone="+08:00",
-        latitude=39.9,
-        longitude=73.0,
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=4,
+        analysis_hour=23,
+        analysis_minute=50,
+        analysis_timezone="+08:00",
+        analysis_latitude=39.9,
+        analysis_longitude=73.0,
         use_true_solar_time=True,
     )
 
@@ -1067,8 +966,8 @@ def test_calculate_sanshiunited_analysis_supports_true_solar_time() -> None:
         != true_solar_result["analysis_context"]["input_datetime"]
     )
     assert (
-        true_solar_result["subresults"]["liuren"]["four_pillars"]["hour"]
-        != default_result["subresults"]["liuren"]["four_pillars"]["hour"]
+        true_solar_result["four_pillars"]["hour"]
+        != default_result["four_pillars"]["hour"]
     )
 
 
@@ -1091,23 +990,23 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "chart_variant": "guolao_chart",
             "house_orientation": "reverse",
             "house1": {
-                "id": "House1",
-                "lon": 60.0,
-                "sign": "Gemini",
+                "house": 1,
+                "cusp_longitude": 60.0,
+                "sign": "gemini",
                 "sign_zh": "双子座",
             },
             "has_uranus": False,
             "su28_count": 0,
         },
         "otherbu": {
-            "planet": "Sun",
-            "sign": "Aries",
+            "planet": "sun",
+            "sign": "aries",
             "house": 6,
             "dice_house1_longitude": 180.0,
             "sun": {
-                "id": "Sun",
-                "house": "House7",
-                "sign": "Aries",
+                "id": "sun",
+                "house": "house_7",
+                "sign": "aries",
             },
         },
         "sanshiunited": {
@@ -1206,11 +1105,14 @@ def test_sixyao_moving_lines_honor_supplied_codes() -> None:
     flags must be derived from the codes (not from the placeholder seed,
     which would report lines 3 and 6 as moving for any request)."""
     result = build_sixyao_result(
-        date="2026/04/23",
-        time="12:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=23,
+        analysis_hour=12,
+        analysis_minute=0,
+        analysis_timezone="+08:00",
+        analysis_latitude=31 + 13 / 60,
+        analysis_longitude=121 + 28 / 60,
         question="audit",
         gua_code="111000",
         changed_code="110000",

@@ -46,6 +46,7 @@ from fatebridge.core.astro.solar_deflection import MODEL_ID as DEFLECTION_MODEL
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.ephemeris_runtime import EPHEMERIS_LOCK
+from fatebridge.utils.astro_vocab import engine_body_name
 
 DE441_ORBITAL_MODEL = "bounded_de441_earth_moon_planetary_fallback_v9"
 MOSHIER_ORBITAL_MODEL = "moshier_astronomy_engine_orbital_fallback_v1"
@@ -67,16 +68,16 @@ ASTRONOMY_ENGINE_MOTION_METHOD = (
 )
 
 _ASTRONOMY_BODIES: dict[str, astronomy.Body] = {
-    "Sun": astronomy.Body.Sun,
-    "Moon": astronomy.Body.Moon,
-    "Mercury": astronomy.Body.Mercury,
-    "Venus": astronomy.Body.Venus,
-    "Mars": astronomy.Body.Mars,
-    "Jupiter": astronomy.Body.Jupiter,
-    "Saturn": astronomy.Body.Saturn,
-    "Uranus": astronomy.Body.Uranus,
-    "Neptune": astronomy.Body.Neptune,
-    "Pluto": astronomy.Body.Pluto,
+    "sun": astronomy.Body.Sun,
+    "moon": astronomy.Body.Moon,
+    "mercury": astronomy.Body.Mercury,
+    "venus": astronomy.Body.Venus,
+    "mars": astronomy.Body.Mars,
+    "jupiter": astronomy.Body.Jupiter,
+    "saturn": astronomy.Body.Saturn,
+    "uranus": astronomy.Body.Uranus,
+    "neptune": astronomy.Body.Neptune,
+    "pluto": astronomy.Body.Pluto,
 }
 
 
@@ -101,7 +102,7 @@ def fallback_factor_source(
     planet: str, *, backend: str | None = None
 ) -> FallbackFactorSource:
     """One source/method definition for provider receipts and object motion."""
-    if planet == "North Node":
+    if planet == "north_node":
         version = f"Swiss Ephemeris {MEAN_NODE_SOURCE_VERSION} numerical parameters"
         method = "analytic_mean_node_polynomial_secular_correction_and_nutation_TT"
         return {"source_version": version, "method_id": method}
@@ -109,8 +110,8 @@ def fallback_factor_source(
     if selected == "de441":
         point = (
             "Moon center from EMB/geocentric Moon"
-            if planet == "Moon"
-            else "Sun" if planet == "Sun" else f"{planet}-system barycenter"
+            if planet == "moon"
+            else "Sun" if planet == "sun" else f"{planet}-system barycenter"
         )
         version = f"{PLANETARY_SOURCE_VERSION} {point}; losslessly retained original binary64 coefficient words on the bounded source grid; same-source receiving Earth/Sun; geocentric ERFA 2.0.1 TDB-TT and derivative; fixed ERFA mean-J2000 frame bias; native-TDB polynomial p/v/a, right-hand source-cell derivatives except final endpoint; local TT chain, not a derivative of binary rounding"
         method = MOTION_METHOD
@@ -237,7 +238,7 @@ class ApproximateEphemeris:
     def state(self, planet: str, offset_days: float = 0.0) -> dict[str, float]:
         tt = self.tt.shifted_by(offset_days)
         self.uncomputed_motion_reasons.pop(planet, None)
-        if planet == "North Node":
+        if planet == "north_node":
             state = mean_lunar_node(tt)
             if "longitude_speed" not in state:
                 self.uncomputed_motion_reasons[planet] = (
@@ -249,7 +250,7 @@ class ApproximateEphemeris:
                 return _moshier_state(runtime.swe, planet, tt)
             return _astronomy_engine_state(planet, tt)
         motion = self.observer.apparent_state(
-            planet, self.tt.days - 2451545, offset_days
+            engine_body_name(planet), self.tt.days - 2451545, offset_days
         )
         matrix, matrix_d = precession(tt)
         values, derivatives = pair(tt, "pepol", "peper")
@@ -289,7 +290,7 @@ class ApproximateEphemeris:
 
     def provenance(self, planets: Sequence[str]) -> FallbackProvenance:
         """Keep every receipt with the actual shared source and optical method."""
-        physical = [name for name in planets if name != "North Node"]
+        physical = [name for name in planets if name != "north_node"]
         factors = {
             name: fallback_factor_source(name, backend=self._backend)
             for name in planets
@@ -305,7 +306,7 @@ class ApproximateEphemeris:
                 )
             else:
                 dependencies["astronomy-engine"] = LIBRARY_VERSION
-        if "North Node" in planets:
+        if "north_node" in planets:
             dependencies["Swiss numerical mean-node parameters"] = (
                 MEAN_NODE_SOURCE_VERSION
             )
@@ -321,10 +322,10 @@ class ApproximateEphemeris:
             deflection_models = {
                 name: (
                     "self_luminous_source_not_applicable"
-                    if name == "Sun"
+                    if name == "sun"
                     else (
                         "omitted_for_Moon_native_convention"
-                        if name == "Moon"
+                        if name == "moon"
                         else DEFLECTION_MODEL
                     )
                 )
@@ -363,7 +364,7 @@ class ApproximateEphemeris:
             "approximate_planets": list(planets),
             "time_argument": "TT",
             "factor_time_arguments": {
-                name: "TT" if name == "North Node" else physical_time_arg
+                name: "TT" if name == "north_node" else physical_time_arg
                 for name in planets
             },
             "julian_day_tt": self.julian_day_tt,

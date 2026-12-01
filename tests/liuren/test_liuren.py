@@ -156,7 +156,7 @@ def test_liuren_board_size_and_performance() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    board = build_liureng_board(seed, "男")
+    board = build_liureng_board(seed, "male")
     Liuren.model_validate(board)
     assert len(json.dumps(board, ensure_ascii=False)) < 50000
 
@@ -184,7 +184,7 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    board = build_liureng_board(seed, "男")
+    board = build_liureng_board(seed, "male")
     Liuren.model_validate(board)
     assert set(board["life_stages"]["stage_by_branch"]) == slugs
     assert set(board["god_yin"]["sky_by_earth"]) == slugs

@@ -14,7 +14,11 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.requests.base import FateBridgeBaseRequest
-from fatebridge.utils.birth_input import MAX_PERSON_BIRTH_YEAR, MIN_PERSON_BIRTH_YEAR
+from fatebridge.utils.birth_input import (
+    MAX_PERSON_BIRTH_YEAR,
+    MIN_PERSON_BIRTH_YEAR,
+    Gender,
+)
 
 
 class BirthClockBase(FateBridgeBaseRequest):
@@ -41,11 +45,11 @@ class BirthClockBase(FateBridgeBaseRequest):
 class FateBridgeRequest(BirthClockBase):
     """Request model for individual destiny analysis"""
 
-    gender: str | None = Field(
+    gender: Gender | None = Field(
         default="unknown",
         description=(
             "性别（可选但建议提供：影响大运顺逆排布与部分六亲判断）。"
-            "接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；省略默认 unknown。"
+            "规范值：male / female / unknown；省略默认 unknown。"
         ),
     )
     birth_year: int = Field(
@@ -190,9 +194,9 @@ class AstroBirthBase(BirthClockBase):
 class AstroBirthRequest(AstroBirthBase):
     """Base birth request model accepting coordinates or a supported birth_place."""
 
-    gender: str | None = Field(
+    gender: Gender | None = Field(
         default="unknown",
-        description="性别（可选，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
+        description="性别（可选：male / female / unknown，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
     )
     birth_second: int | None = Field(
         default=None,

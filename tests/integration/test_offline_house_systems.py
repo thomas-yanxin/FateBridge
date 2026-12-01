@@ -109,9 +109,9 @@ def test_offline_quadrant_request_fails_loud(monkeypatch: pytest.MonkeyPatch) ->
     consumer could easily fail to notice).
     """
     monkeypatch.setattr(astrology_core, "swe", None)
-    # hsys=3 is Placidus (a quadrant system that genuinely needs swisseph).
+    # placidus is a quadrant system that genuinely needs swisseph.
     with pytest.raises(ValueError, match="swisseph"):
-        build_core_chart_payload(_birth_info(), chart_variant="chart", hsys=3)
+        build_core_chart_payload(_birth_info(), chart_variant="chart", hsys="placidus")
 
 
 def test_online_quadrant_request_is_untouched() -> None:
@@ -120,7 +120,7 @@ def test_online_quadrant_request_is_untouched() -> None:
         pytest.skip("swisseph not installed")
     else:
         pass
-    chart = calculate_core_chart_analysis(**_SYNTH, house_system=3)
+    chart = calculate_core_chart_analysis(**_SYNTH, house_system="placidus")
     profile = chart["chart_profile"]
     assert profile["house_system"] == "placidus"
     assert profile["house_system_source"] == "explicit"
@@ -129,28 +129,26 @@ def test_online_quadrant_request_is_untouched() -> None:
 @pytest.mark.parametrize(
     "value,expected_key",
     [
-        (0, "whole_sign"),
-        ("0", "whole_sign"),
-        ("W", "whole_sign"),
         ("whole_sign", "whole_sign"),
-        ("P", "placidus"),
-        ("p", "placidus"),
-        ("Placidus", "placidus"),
         ("placidus", "placidus"),
-        ("K", "koch"),
-        ("Koch", "koch"),
-        ("R", "regiomontanus"),
-        ("Regiomontanus", "regiomontanus"),
+        ("koch", "koch"),
+        ("regiomontanus", "regiomontanus"),
+        ("equal_mc", "equal_mc"),
+        ("equal", "equal"),
     ],
 )
-def test_astro_house_system_accepts_string_and_integer(
-    value: int | str, expected_key: str
+def test_astro_house_system_accepts_canonical_snake_case(
+    value: str, expected_key: str
 ) -> None:
     info = _resolve_offline_house_system(value, context_label="test")
     assert info["key"] == expected_key
 
 
-@pytest.mark.parametrize("bad", ["", None, "nonsense", 99])
-def test_astro_house_system_rejects_unknown(bad: int | str | None) -> None:
+@pytest.mark.parametrize(
+    "bad", ["", None, "nonsense", 0, 3, "0", "P", "W", "Placidus", "整宫制", 99]
+)
+def test_astro_house_system_rejects_unknown_and_legacy(
+    bad: int | str | None,
+) -> None:
     with pytest.raises(ValueError):
         _resolve_offline_house_system(bad, context_label="test")

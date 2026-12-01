@@ -1,8 +1,8 @@
 {
   "call_guidance": {
     "complete_export": "用户要求完整JSON、全部时间线或完整输出时，使用 include=[\"*\"]（并省略 fields）；默认返回核心摘要（省略视图见 run_metadata.omitted_views，局部省略路径另见 omitted_fields），evidence_views 仅用于按需展开指定技法或专题。",
-    "evidence": "默认返回太阳返照、行运、小限与法达核心摘要；按需将 evidence_views 视图名（career、solar_arc、primary_directions、secondary_progression、given_year、lunar_return、zodiacal_releasing、decennials、natal_reference、calculation_basis）传入 include，或显式传 techniques 自动展开对应技法。事业兼阶段与目标时段用 include=[\"career\"]（见 evidence_views.career），结合本命职业配置筛选相关 hits；include=[\"*\"] 表示全量。",
-    "target_clock": "analysis_hour/minute 是目标钟时，按 birth_timezone；显式0有效。省略分别沿用出生小时/分钟，仅兼容日期级调用。return_timezone转换同一时刻。"
+    "evidence": "默认返回太阳返照、行运、小限与法达核心摘要；按需将 evidence_views 视图名（career、solar_arc、primary_directions、secondary_progression、given_year、lunar_return、zodiacal_releasing、decennials、natal_reference、transit_reference、audit）传入 include，或显式传 techniques 自动展开对应技法。事业兼阶段与目标时段用 include=[\"career\"]（见 evidence_views.career），结合本命职业配置筛选相关 aspects；include=[\"*\"] 表示全量。",
+    "target_clock": "analysis_hour/minute 是目标钟时，按 birth_timezone；显式0有效。全部日期分量省略时采用当前时刻；显式提供任意日期分量时，省略的 analysis_hour/minute 默认 00:00（民用午夜）。analysis_timezone 转换同一时刻。"
   },
   "default_omit": [
     "natal_reference",
@@ -14,20 +14,13 @@
     "directions.primary_direction_chart",
     "time_lords.zodiacal_releasing",
     "time_lords.decennials",
-    "returns.solar_return.calculation_basis",
-    "transits.current_transit.calculation_basis",
     "transits.current_transit.transit_reference",
     "transits.current_transit.location"
   ],
   "evidence_views": {
-    "calculation_basis": {
-      "fields": [
-        "returns.solar_return.calculation_basis",
-        "transits.current_transit.calculation_basis",
-        "transits.current_transit.transit_reference",
-        "transits.current_transit.location"
-      ],
-      "purpose": "展开太阳返照与行运历表求解明细及行运参考坐标。"
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     },
     "career": {
       "fields": [
@@ -80,6 +73,13 @@
       ],
       "purpose": "展开太阳弧推进盘与相位。"
     },
+    "transit_reference": {
+      "fields": [
+        "transits.current_transit.transit_reference",
+        "transits.current_transit.location"
+      ],
+      "purpose": "展开当前行运星体参考坐标与地点。"
+    },
     "zodiacal_releasing": {
       "fields": [
         "time_lords.zodiacal_releasing"
@@ -100,7 +100,7 @@
       "returns.solar_return.sun",
       "returns.solar_return.moon",
       "returns.solar_return.ascendant",
-      "returns.solar_return.medium_coeli",
+      "returns.solar_return.midheaven",
       "returns.solar_return.solver",
       "returns.solar_return.calculation_basis.engine_backend",
       "returns.solar_return.calculation_basis.ephemeris_model",
@@ -108,7 +108,7 @@
       "returns.solar_return.calculation_basis.future_leap_seconds_assumed_unchanged",
       "transits.current_transit.analysis_datetime",
       "transits.current_transit.orb_limit",
-      "transits.current_transit.hits"
+      "transits.current_transit.aspects"
     ]
   },
   "input": {
@@ -133,6 +133,24 @@
           "null"
         ]
       },
+      "analysis_latitude": {
+        "description": "Analysis/relocation chart latitude",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_longitude": {
+        "description": "Analysis/relocation chart longitude",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
       "analysis_minute": {
         "description": "Analysis minute (0-59)",
         "maximum": 59,
@@ -148,6 +166,20 @@
         "minimum": 1,
         "type": [
           "integer",
+          "null"
+        ]
+      },
+      "analysis_place": {
+        "description": "分析/返照/重定位地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_timezone": {
+        "description": "Analysis/relocation chart timezone (IANA name or UTC offset)",
+        "type": [
+          "string",
           "null"
         ]
       },
@@ -257,7 +289,13 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
+        "description": "性别（可选：male / female / unknown，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"
@@ -274,12 +312,34 @@
         "type": "string"
       },
       "house_system": {
-        "default": "P",
-        "description": "House system, any convention: SE letter ('P'=Placidus, 'R'=Regiomontanus, 'W'=whole sign, 'D'=equal_mc), key ('placidus', 'equal_mc'), or integer code 0..8 (3=Placidus, 8=equal_mc). Explicit values must be supported letters/names or integer codes0..8; unknown, blank, boolean and floating-point selections are rejected without substitution. Gauquelin (G) has36 clockwise sectors and is unavailable here.",
-        "type": [
-          "integer",
-          "string"
-        ]
+        "default": "placidus",
+        "description": "Canonical snake_case house system name (e.g. 'placidus', 'regiomontanus', 'whole_sign', 'koch', 'equal_mc', 'equal'). Explicit values must be a supported canonical snake_case house system name; numeric codes, single-letter Swiss codes, aliases, booleans and floats are rejected. Gauquelin ('gauquelin') uses 36 clockwise sectors and is unavailable here.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal",
+          "campanus",
+          "porphyry",
+          "morinus",
+          "horizontal",
+          "meridian",
+          "apc",
+          "krusinski",
+          "carter_poli_equatorial",
+          "sunshine",
+          "sunshine_alternative",
+          "pullen_sd",
+          "equal_aries",
+          "pullen_sr"
+        ],
+        "type": "string"
       },
       "include_full_timelines": {
         "default": false,
@@ -354,14 +414,14 @@
         "type": "number"
       },
       "pd_time_key": {
-        "default": "Ptolemy",
-        "description": "Primary direction time key: Ptolemy, Naibod, Cardan, Solar_Arc, or Van_Dam.",
+        "default": "ptolemy",
+        "description": "Primary direction time key: ptolemy, naibod, cardan, solar_arc, or van_dam.",
         "enum": [
-          "Ptolemy",
-          "Naibod",
-          "Cardan",
-          "Solar_Arc",
-          "Van_Dam"
+          "ptolemy",
+          "naibod",
+          "cardan",
+          "solar_arc",
+          "van_dam"
         ],
         "type": "string"
       },
@@ -385,38 +445,6 @@
         "maximum": 50,
         "minimum": 1,
         "type": "integer"
-      },
-      "return_latitude": {
-        "description": "Return/relocation chart latitude",
-        "maximum": 90,
-        "minimum": -90,
-        "type": [
-          "number",
-          "null"
-        ]
-      },
-      "return_longitude": {
-        "description": "Return/relocation chart longitude",
-        "maximum": 180,
-        "minimum": -180,
-        "type": [
-          "number",
-          "null"
-        ]
-      },
-      "return_place": {
-        "description": "返照/重定位地点名称（支持离线地名库自动补全 return_longitude / return_latitude / return_timezone）",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "return_timezone": {
-        "description": "Return/relocation chart timezone (IANA name or UTC offset)",
-        "type": [
-          "string",
-          "null"
-        ]
       },
       "show_pd_bounds": {
         "default": true,
@@ -463,11 +491,11 @@
         ]
       },
       "zodiac_type": {
-        "default": "Tropic",
-        "description": "Zodiac type: Tropic or Sidereal",
+        "default": "tropical",
+        "description": "Zodiac type: tropical or sidereal",
         "enum": [
-          "Tropic",
-          "Sidereal"
+          "tropical",
+          "sidereal"
         ],
         "type": "string"
       }

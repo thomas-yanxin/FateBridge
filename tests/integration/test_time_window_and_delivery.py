@@ -24,10 +24,13 @@ from fatebridge.core.requests.base import (
     CardinalIngress,
     EarthlyBranch,
     LiuqinKinship,
-    TimeWindowMixin,
     TrigramSlug,
 )
-from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.core.time_window import (
+    TimeWindowMixin,
+    overlaps_window,
+    parse_window_bound,
+)
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import validation_error_result
 from tests.support.transports import cached_mcp_app
@@ -305,11 +308,11 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
             == "filter_required_for_brief_detail"
         )
 
-        # 3. 7-tool brief <= 13 KiB CLI JSON and parity across CLI, REST, MCP.
+        # 3. 7-tool brief <= 17 KiB CLI JSON (includes flattened 61-key primary_directions) and parity across CLI, REST, MCP.
         capsys.readouterr()
         assert cli_run(["discover", *sample_tools, "--detail", "brief"]) == 0
         cli_brief_text = capsys.readouterr().out
-        assert len(cli_brief_text.encode("utf-8")) <= 13_312
+        assert len(cli_brief_text.encode("utf-8")) <= 17_408
         cli_brief = json.loads(cli_brief_text)
 
         rest_brief = rest.get(
@@ -323,6 +326,6 @@ async def test_discovery_funnel_budgets_and_three_surface_parity(
         assert cli_brief == rest_brief.json() == mcp_brief.structured_content
 
         by_name = {item["tool"]: item for item in cli_brief["tools"]}
-        assert "D1" in by_name["vedic_chart"]["output_shape"]["vedic_chart"]
+        assert "d1" in by_name["vedic_chart"]["output_shape"]["charts"]
         assert "d10" in by_name["vedic_chart"]["evidence_views"]
         assert "input" in by_name["primary_directions"]

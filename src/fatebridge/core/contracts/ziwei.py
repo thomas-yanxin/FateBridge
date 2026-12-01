@@ -8,6 +8,7 @@ from pydantic import Field
 
 from fatebridge.core.contracts.base import (
     FULL_FACT,
+    AuditOutput,
     PartialOutput,
     ProjectedOutput,
 )
@@ -135,7 +136,7 @@ class ZiweiBrightnessTableReceipt(PartialOutput):
     blank_meaning: str | None = None
 
 
-class ZiweiRuleset(PartialOutput):
+class ZiweiRuleset(AuditOutput):
     id: str | None = None
     version: str | None = None
     school: str | None = None
@@ -234,7 +235,6 @@ class ZiweiPalace(PartialOutput):
     is_original_palace: bool | None = None
     daxian: str | None = None
     daxian_period: int | None = None
-    stars: list[str] | None = None
     stars_detail: list[ZiweiStar] | None = None
     structural_evidence: ZiweiStructuralEvidence | None = None
     changsheng12: str | None = None
@@ -245,7 +245,6 @@ class ZiweiReadingPalace(PartialOutput):
     palace_name: str | None = None
     palace_branch: str | None = None
     palace_ganzhi: str | None = None
-    stars: list[str] | None = None
     stars_detail: list[ZiweiStar] | None = None
     major_stars: list[str] | None = None
     sanfang_sizheng_branches: list[str] | None = None
@@ -263,7 +262,7 @@ class ZiweiReadingView(PartialOutput):
     distinct_star_count: int | None = None
 
 
-class ZiweiCalendarRules(PartialOutput):
+class ZiweiCalendarRules(AuditOutput):
     late_zi: str | None = None
     day_divide: Literal["current", "forward"] | None = None
     year_divide: Literal["normal", "exact"] | None = None
@@ -558,21 +557,19 @@ class ZiweiRuleCatalogue(PartialOutput):
     cycle_methods: dict[str, str] | None = None
 
 
-class ZiweiBirthChartOutput(ProjectedOutput):
+class ZiweiBirthChartOutput(ProjectedOutput, ZiweiBirth):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     person_info: PersonInfo | None = None
-    ziwei_birth: ZiweiBirth | None = None
 
 
-class ZiweiTimingOutput(ProjectedOutput):
+class ZiweiTimingOutput(ProjectedOutput, ZiweiHoroscope):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     birth_context: AnalysisContext | None = None
     person_info: PersonInfo | None = None
-    ziwei_horoscope: ZiweiHoroscope | None = None
 
 
 class ZiweiRulesOutput(ProjectedOutput):

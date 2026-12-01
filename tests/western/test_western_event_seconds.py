@@ -14,28 +14,28 @@ from fatebridge.core.western_event_clock import build_event_subject
 
 
 @pytest.mark.parametrize(
-    "model,prefix",
-    [(AstroElectionRequest, "candidate"), (AstroHoraryRequest, "question")],
+    "model",
+    [AstroElectionRequest, AstroHoraryRequest],
 )
 def test_confirmed_seconds_survive_request_binding_and_reject_fractional_labels(
-    model, prefix: str
+    model,
 ) -> None:
     inputs = {
-        f"{prefix}_year": 2001,
-        f"{prefix}_month": 10,
-        f"{prefix}_day": 19,
-        f"{prefix}_hour": 8,
-        f"{prefix}_minute": 15,
-        f"{prefix}_second": 39,
-        "timezone_name": "-04:00",
-        "longitude": -77.06583333333333,
-        "latitude": 38.93611111111111,
+        "analysis_year": 2001,
+        "analysis_month": 10,
+        "analysis_day": 19,
+        "analysis_hour": 8,
+        "analysis_minute": 15,
+        "analysis_second": 39,
+        "analysis_timezone": "-04:00",
+        "analysis_longitude": -77.06583333333333,
+        "analysis_latitude": 38.93611111111111,
     }
     bound = model.model_validate(inputs).model_dump()
-    assert bound[f"{prefix}_second"] == 39
+    assert bound["analysis_second"] == 39
     for invalid in (39.5, True, 60):
         with pytest.raises(ValidationError):
-            model.model_validate({**inputs, f"{prefix}_second": invalid})
+            model.model_validate({**inputs, "analysis_second": invalid})
 
 
 @pytest.mark.parametrize(
@@ -76,13 +76,14 @@ def test_published_second_label_reaches_the_physical_civil_epoch() -> None:
         longitude=-77.06583333333333,
         latitude=38.93611111111111,
         timezone_name="-04:00",
-        house_system="R",
+        house_system="regiomontanus",
+        zodiac_type="tropical",
     )
     assert receipt["input_wall_datetime"] == "2001-10-19T08:15:39"
     assert receipt["converted_utc"] == "2001-10-19T12:15:39+00:00"
     assert receipt["julian_day_tt"] == subject.julian_day_tt
     assert receipt["input_granularity"] == "second"
-    assert not receipt["input_clock_accuracy_certified"]
+    assert "input_clock_accuracy_certified" not in receipt
 
 
 def test_lmt_second_label_is_a_ut1_label_and_not_truncated_to_the_minute() -> None:
@@ -92,6 +93,7 @@ def test_lmt_second_label_is_a_ut1_label_and_not_truncated_to_the_minute() -> No
         longitude=15,
         latitude=40,
         clock_basis="local_mean_solar",
+        zodiac_type="tropical",
     )
     # At15E, 01:00:59 LMT is00:00:59 UT1. The UTC label differs by DUT1.
     expected = 2451544.5 + 59 / 86400
@@ -122,24 +124,24 @@ def test_civil_event_clock_rejects_missing_timezone_without_silent_default() -> 
     with pytest.raises(ValidationError):
         AstroHoraryRequest.model_validate(
             {
-                "question_year": 2024,
-                "question_month": 6,
-                "question_day": 1,
-                "question_hour": 14,
-                "question_minute": 30,
-                "longitude": 116.4,
-                "latitude": 39.9,
+                "analysis_year": 2024,
+                "analysis_month": 6,
+                "analysis_day": 1,
+                "analysis_hour": 14,
+                "analysis_minute": 30,
+                "analysis_longitude": 116.4,
+                "analysis_latitude": 39.9,
             }
         )
     with pytest.raises(ValidationError):
         AstroElectionRequest.model_validate(
             {
-                "candidate_year": 2025,
-                "candidate_month": 3,
-                "candidate_day": 15,
-                "candidate_hour": 10,
-                "candidate_minute": 0,
-                "longitude": 116.4,
-                "latitude": 39.9,
+                "analysis_year": 2025,
+                "analysis_month": 3,
+                "analysis_day": 15,
+                "analysis_hour": 10,
+                "analysis_minute": 0,
+                "analysis_longitude": 116.4,
+                "analysis_latitude": 39.9,
             }
         )

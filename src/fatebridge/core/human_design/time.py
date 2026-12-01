@@ -104,7 +104,7 @@ def resolve_birth_clock(
     birth_month: int,
     birth_day: int,
     birth_hour: int,
-    birth_minute: int,
+    birth_minute: int = 0,
     birth_second: int = 0,
     birth_timezone: str,
 ) -> BirthClock:
@@ -314,7 +314,7 @@ def _assemble_chart(
     sides = {
         side: [
             {
-                "body": body,
+                "id": body,
                 **state,
                 **_rational_activation(activation_longitude_fraction(state)),
             }
@@ -330,7 +330,7 @@ def _assemble_chart(
         (p["gate"] for p in sides["design"]),
     )
     suns = {
-        side: next(a for a in items if a["body"] == "Sun")
+        side: next(a for a in items if a["id"] == "sun")
         for side, items in sides.items()
     }
     profile = f"{suns['personality']['line']}/{suns['design']['line']}"
@@ -342,12 +342,12 @@ def _assemble_chart(
         else ("right" if suns["personality"]["line"] <= 4 else "left")
     )
     cross_gates = [
-        next(a["gate"] for a in sides[side] if a["body"] == body)
+        next(a["gate"] for a in sides[side] if a["id"] == body)
         for side, body in (
-            ("personality", "Sun"),
-            ("personality", "Earth"),
-            ("design", "Sun"),
-            ("design", "Earth"),
+            ("personality", "sun"),
+            ("personality", "earth"),
+            ("design", "sun"),
+            ("design", "earth"),
         )
     ]
     return {

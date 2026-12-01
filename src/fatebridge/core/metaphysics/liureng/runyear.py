@@ -17,7 +17,7 @@ from fatebridge.core.metaphysics.common import (
 )
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
-from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     SEXAGENARY_INDEX,
@@ -120,10 +120,10 @@ def build_liureng_runyear(
     age = target_lunar_year - birth_lunar_year + 1
     if birth_lunar_year not in (birth_year - 1, birth_year) or age < 1:
         raise ValueError("行年分析日期不能早于出生年")
-    normalized_gender = normalize_gender(gender)
+    normalized_gender = canonical_gender(gender)
     basis = {
         "age": age,
-        "gender": normalize_gender_en(normalized_gender),
+        "gender": normalized_gender,
         "age_basis": "农历年差加一；正月初一换岁",
         "rule_id": "liuren.runyear_bingyin_renshen",
         "source_section": "大六壬探原·年命",
@@ -137,7 +137,7 @@ def build_liureng_runyear(
             "year_boundary": "正月初一00:00",
         },
     }
-    if normalized_gender == "未知":
+    if normalized_gender == "unknown":
         return {
             **basis,
             "ganzhi": None,
@@ -146,10 +146,10 @@ def build_liureng_runyear(
         }
     start_index = (
         sexagenary_index_for("壬申")
-        if normalized_gender == "女"
+        if normalized_gender == "female"
         else sexagenary_index_for("丙寅")
     )
-    direction = -1 if normalized_gender == "女" else 1
+    direction = -1 if normalized_gender == "female" else 1
     runyear_ganzhi = sexagenary_text(start_index + direction * (age - 1))
     return {**basis, "ganzhi": runyear_ganzhi, "status": "calculated"}
 
@@ -204,7 +204,7 @@ def build_liureng_runyear_timeline(
     by_earth = {row["earth_branch"]: row for row in rows}
     dun = xun_dun_stems(day_ganzhi)
     day_element = stem_element_text(day_ganzhi[0])
-    normalized_gender = normalize_gender(gender)
+    normalized_gender = canonical_gender(gender)
 
     timeline: list[dict[str, Any]] = []
     for ly in range(min_lunar, max_lunar + 1):
@@ -215,7 +215,7 @@ def build_liureng_runyear_timeline(
         end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
         if not overlaps_window(start_date, end_date, window_start, window_end):
             continue
-        if normalized_gender == "未知":
+        if normalized_gender == "unknown":
             timeline.append(
                 {
                     "lunar_year": ly,
@@ -237,9 +237,9 @@ def build_liureng_runyear_timeline(
             )
             continue
         start_index = sexagenary_index_for(
-            "壬申" if normalized_gender == "女" else "丙寅"
+            "壬申" if normalized_gender == "female" else "丙寅"
         )
-        direction = -1 if normalized_gender == "女" else 1
+        direction = -1 if normalized_gender == "female" else 1
         ganzhi = sexagenary_text(start_index + direction * (age - 1))
         earth = ganzhi[1]
         row = by_earth[earth]

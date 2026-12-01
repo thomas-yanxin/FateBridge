@@ -15,7 +15,7 @@ from fatebridge.core.bazi.policies import YearBoundaryPolicy
 from fatebridge.core.bazi.timing import TimingAnalysis, analyze_timing_interactions
 from fatebridge.core.time_window import resolve_local_window_bounds
 from fatebridge.services.birth_context import BirthComputationContext
-from fatebridge.utils.birth_input import GENDER_ZH_TO_EN, normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.formatting import format_birth_datetime_display
 
 __all__ = [
@@ -62,7 +62,7 @@ def build_bazi_person_info(birth_context: BirthComputationContext) -> dict[str, 
         "name": person.name or "未提供",
         "birth_datetime": birth_display,
         "normalized_birth_datetime": normalized_display,
-        "gender": GENDER_ZH_TO_EN[normalize_gender(person.gender)],
+        "gender": canonical_gender(person.gender),
         "birth_place": person.birth_place or "未提供",
         "birth_timezone": normalized.timezone,
         "birth_longitude": normalized.longitude,

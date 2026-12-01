@@ -403,7 +403,6 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
         help="按工具层级筛选（primary|specialized，可逗号分隔）",
     )
     parser.add_argument(
-        "--query",
         "--q",
         dest="q",
         help="按工具名、关键词、体系、意图、输入形态、视图与描述多词搜索",

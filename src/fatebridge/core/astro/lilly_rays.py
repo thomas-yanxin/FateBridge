@@ -1,7 +1,6 @@
 """Caster-directed sign tables in Lilly's 1647 edition, pp108–109.
 
 These sign relations supplement an independently selected degree/orb aspect.
-They neither change that selection nor certify an event or a judgement.
 The sixteen pairs absent from both printed tables stay unclassified here.
 """
 
@@ -11,24 +10,25 @@ from typing import Any
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.geometry import angle_fraction
+from fatebridge.utils.house_systems import normalize_zodiac_type
 
 METHOD_ID = "lilly1647_p108_109_directed_sign_tables_v1"
 
 # Literal p109 inconjunct column, in zodiac order. Do not complete this table
 # with every adjacent/quincunx sign, or infer positive relations from omissions.
 INCONJUNCT = (
-    ("Taurus", "Scorpio"),
-    ("Aries", "Gemini", "Libra", "Sagittarius"),
-    ("Taurus", "Scorpio"),
-    ("Leo", "Aquarius"),
-    ("Cancer", "Virgo", "Capricorn", "Pisces"),
-    ("Leo", "Aquarius"),
-    ("Scorpio", "Taurus"),
-    ("Libra", "Sagittarius", "Aries", "Gemini"),
-    ("Scorpio", "Taurus"),
-    ("Aquarius", "Leo"),
-    ("Capricorn", "Pisces", "Cancer", "Virgo"),
-    ("Aquarius", "Leo"),
+    ("taurus", "scorpio"),
+    ("aries", "gemini", "libra", "sagittarius"),
+    ("taurus", "scorpio"),
+    ("leo", "aquarius"),
+    ("cancer", "virgo", "capricorn", "pisces"),
+    ("leo", "aquarius"),
+    ("scorpio", "taurus"),
+    ("libra", "sagittarius", "aries", "gemini"),
+    ("scorpio", "taurus"),
+    ("aquarius", "leo"),
+    ("capricorn", "pisces", "cancer", "virgo"),
+    ("aquarius", "leo"),
 )
 
 # p108: succession is sinister; against succession is dexter. Opposition is
@@ -77,6 +77,11 @@ def directed_sign_relationship(
     agrees = None
     if selected_degree_aspect is not None and status != "not_in_either_table":
         agrees = selected_degree_aspect == ("conjunction" if steps == 0 else ray)
+    canonical_zt = (
+        normalize_zodiac_type(zodiac_type)
+        if isinstance(zodiac_type, str) and zodiac_type
+        else None
+    )
     return {
         "method_id": METHOD_ID,
         "caster": caster,
@@ -93,10 +98,10 @@ def directed_sign_relationship(
         "selected_degree_aspect_agrees": agrees,
         "coordinate_scope": (
             "tropical_selected_edition"
-            if zodiac_type in {"Tropic", "Tropical"}
+            if canonical_zt == "tropical"
             else (
-                "sidereal_extension_not_original_edition_acceptance"
-                if zodiac_type == "Sidereal"
+                "sidereal_extension"
+                if canonical_zt == "sidereal"
                 else "coordinate_system_not_qualified"
             )
         ),
@@ -104,5 +109,4 @@ def directed_sign_relationship(
         "boundary_policy": "exact_supplied_longitudes_half_open_30_degree_signs",
         "direction_policy": "caster_to_receiver; opposition_column_undivided",
         "quantitative_bonus_added": False,
-        "full_original_text_acceptance": False,
     }

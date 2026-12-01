@@ -727,7 +727,6 @@
     "final_extension_sign_resolved": false,
     "subday_or_leap_day_policy_resolved": false,
     "source_rounding_policy_fully_specified": false,
-    "table_epoch_or_unrounded_solar_model_known": false,
-    "full_original_method_accepted": false
+    "table_epoch_or_unrounded_solar_model_known": false
   }
 }

@@ -47,10 +47,10 @@ def native_lahiri_positions(
     with runtime.preserve_ephemeris_path():
         runtime.swe.set_sid_mode(runtime.swe.SIDM_LAHIRI, 0, 0)
         for planet in planets:
-            if planet == "South Node":
-                north = result.get("North Node")
+            if planet == "south_node":
+                north = result.get("north_node")
                 if north is None:
-                    n_id = _resolve_swe_body_id("North Node", node_mode=node_mode)
+                    n_id = _resolve_swe_body_id("north_node", node_mode=node_mode)
                     assert n_id is not None
                     coords, flags = fast_swe_call(
                         operation,

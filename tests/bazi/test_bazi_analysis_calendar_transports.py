@@ -48,7 +48,7 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
         "birth_place": "上海",
         "birth_timezone": "Asia/Shanghai",
         "use_true_solar_time": False,
-        "gender": "男",
+        "gender": "male",
     }
     if analysis_day is not None:
         birth.update(analysis_year=2024, analysis_month=2, analysis_day=analysis_day)
@@ -109,12 +109,16 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
 
     # The public calendar entry must deliver the same complete calendar facts.
     controls["fields"] = ["calendar_context", "four_pillars"]
+    exp_year, exp_month, exp_day = (int(part) for part in expected_date.split("-"))
     http, protocol, code, cli = surface_calls(
         SPECS["lunar_calendar_time"],
         {
-            "date": expected_date,
-            "time": "00:00",
-            "timezone": "Asia/Shanghai",
+            "analysis_year": exp_year,
+            "analysis_month": exp_month,
+            "analysis_day": exp_day,
+            "analysis_hour": 0,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
             "time_alg": 1,
         },
         projection=controls,
@@ -142,7 +146,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
         birth_timezone="America/New_York",
         birth_longitude=-74.0,
         birth_place="New York",
-        gender="男",
+        gender="male",
         name="虚构D1",
         use_true_solar_time=True,
     )
@@ -175,7 +179,7 @@ def test_lichun_boundary_day_keeps_midnight_and_noon_transitions_liunian() -> No
         15,
         14,
         "虚构D1",
-        "男",
+        "male",
         "北京",
         birth_minute=30,
         birth_timezone="Asia/Shanghai",

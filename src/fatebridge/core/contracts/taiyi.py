@@ -6,7 +6,12 @@ from typing import Annotated, Literal
 
 from pydantic import Field, JsonValue, StrictBool, StrictInt
 
-from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
     AnalysisContext,
     CalendarContext,
@@ -1165,20 +1170,20 @@ class TaiyiWinterOriginSelection(PartialOutput):
 
 
 class Taiyi(PartialOutput):
-    winter_origin_selection: TaiyiWinterOriginSelection | None = None
+    winter_origin_selection: TaiyiWinterOriginSelection | None = AUDIT_FACT
     solar_anchors: dict[str, SolarTerm] | None = None
-    solar_anchor_scope: str | None = None
+    solar_anchor_scope: str | None = AUDIT_FACT
     counter_cycles: TaiyiCounterCycles | None = None
     shiji_derivation: TaiyiShijiDerivation | None = None
-    elemental_guan_assessment: TaiyiElementalAssessment | None = None
-    victory_matrix_assessment: TaiyiVictoryMatrixAssessment | None = None
-    count_source_assessment: TaiyiSourceAlignment | None = None
-    count_assessment: TaiyiCountAssessment | None = None
+    elemental_guan_assessment: TaiyiElementalAssessment | None = AUDIT_FACT
+    victory_matrix_assessment: TaiyiVictoryMatrixAssessment | None = AUDIT_FACT
+    count_source_assessment: TaiyiSourceAlignment | None = AUDIT_FACT
+    count_assessment: TaiyiCountAssessment | None = AUDIT_FACT
     opposition_assessment: TaiyiOppositionAssessment | None = None
     enclosure_assessment: TaiyiEnclosureAssessment | None = None
     ten_jing: TaiyiTenJing | None = None
     fate_palaces: Object | None = None
-    day_source_comparisons: list[TaiyiSourceComparison] | None = None
+    day_source_comparisons: list[TaiyiSourceComparison] | None = AUDIT_FACT
     gates: TaiyiGates | None = None
     determinate_calculation: TaiyiDeterminate | None = None
     condition_assessment: TaiyiConditionAssessment | None = None
@@ -1194,11 +1199,11 @@ class Taiyi(PartialOutput):
     )
     center_marks: TaiyiPalace | None = None
     ruleset: Annotated[TaiyiRuleset | None, FULL_FACT] = None
-    calendar_rules: TaiyiCalendarRules | None = None
-    calendar_summary: TaiyiCalendarRules | None = None
+    calendar_rules: TaiyiCalendarRules | None = AUDIT_FACT
+    calendar_summary: TaiyiCalendarRules | None = AUDIT_FACT
     pattern_summary: Object | None = None
     patterns: list[TaiyiPattern] | None = None
-    interpretation_scope: Object | None = None
+    interpretation_scope: Object | None = AUDIT_FACT
     rotation: str | None = None
     style_label: str | None = None
     taiyi_palace: str | None = None
@@ -1207,10 +1212,9 @@ class Taiyi(PartialOutput):
     small_pattern: str | None = None
 
 
-class TaiyiOutput(ProjectedOutput):
+class TaiyiOutput(ProjectedOutput, Taiyi):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
-    taiyi: Taiyi | None = None

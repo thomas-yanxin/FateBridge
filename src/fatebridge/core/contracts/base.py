@@ -1,6 +1,6 @@
 """Projection-compatible base for public business output contracts."""
 
-from typing import Annotated
+from typing import Annotated, Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -16,10 +16,36 @@ from pydantic import (
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
-from fatebridge.core.public_output import is_integrity_field
+from fatebridge.core.public_output import (
+    AUDIT_TIER_EXTRA_KEY,
+    AUDIT_TIER_VALUE,
+    is_integrity_field,
+)
 
 FULL_FACT = Field(json_schema_extra={"x-fatebridge-full-result": "non_null"})
 PRESENT_FACT = Field(json_schema_extra={"x-fatebridge-full-result": "present"})
+AUDIT_FACT = Field(
+    default=None, json_schema_extra={AUDIT_TIER_EXTRA_KEY: AUDIT_TIER_VALUE}
+)
+
+
+def audit_field(
+    *,
+    default: Any = None,
+    full_result: Literal["non_null", "present"] | None = None,
+    description: str | None = None,
+    **kwargs: Any,
+) -> Any:
+    """Declare a Tier-2 audit field, optionally combining full-result validation or Field kwargs."""
+    raw_extra = kwargs.pop("json_schema_extra", None)
+    extra: dict[str, Any] = dict(raw_extra) if isinstance(raw_extra, dict) else {}
+    extra[AUDIT_TIER_EXTRA_KEY] = AUDIT_TIER_VALUE
+    if full_result is not None:
+        extra["x-fatebridge-full-result"] = full_result
+    if description is not None:
+        kwargs["description"] = description
+    return Field(default=default, json_schema_extra=extra, **kwargs)
+
 
 # note (public schema): Extension values retain their unrestricted wire schema.
 OpenJsonValue = Annotated[JsonValue, SkipValidation(), WithJsonSchema({})]
@@ -80,6 +106,17 @@ class PartialOutput(BaseModel):
                 ):
                     raise ValueError(f"完整结果缺少必要集合成员：{name}")
         return self
+
+
+class AuditOutput(PartialOutput):
+    """Base contract for Tier-2 scholarly/engineering provenance models."""
+
+    model_config = ConfigDict(
+        extra="allow",
+        strict=True,
+        defer_build=True,
+        json_schema_extra={AUDIT_TIER_EXTRA_KEY: AUDIT_TIER_VALUE},
+    )
 
 
 class ProjectedOutput(PartialOutput):

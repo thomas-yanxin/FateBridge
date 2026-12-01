@@ -55,7 +55,7 @@ def test_timing_aggregate_validates_age_and_preserves_far_future_layers(
             analysis_day=20,
             analysis_hour=12,
             analysis_minute=0,
-            house_system="W",
+            house_system="whole_sign",
         )
     if before_birth:
         assert result["error_code"] == "validation_error"
@@ -91,7 +91,7 @@ def test_partial_analysis_date_preserves_every_supplied_field(
     monkeypatch.setattr(_common, "datetime", FixedDatetime)
     info = _birth_info()
     result = _common.build_analysis_datetime(info, analysis_year=2030, analysis_month=2)
-    assert result.isoformat() == "2030-02-09T10:00:00+08:00"
+    assert result.isoformat() == "2030-02-09T00:00:00+08:00"
     assert _common.build_analysis_datetime(info, analysis_day=4).day == 4
     with pytest.raises(ValueError):
         _common.build_analysis_datetime(info, 2025, 2, 31)
@@ -120,7 +120,7 @@ def test_default_analysis_day_fits_target_month(
 
     monkeypatch.setattr(_common, "datetime", FixedDatetime)
     result = _common.build_analysis_datetime(_birth_info(), year, month)
-    assert result.isoformat() == f"{expected}T10:00:00+08:00"
+    assert result.isoformat() == f"{expected}T00:00:00+08:00"
 
 
 def test_explicit_invalid_analysis_day_is_not_clamped(
@@ -148,13 +148,11 @@ def test_transit_timezone_conversion_preserves_the_instant(
         return SimpleNamespace(calculation_basis={})
 
     monkeypatch.setattr(transit, "build_subject", capture_subject)
-    point = {"sign_label": "test", "house": 1}
+    point = {"sign_zh": "test", "house": 1}
     monkeypatch.setattr(
         transit,
         "extract_named_points",
-        lambda *args: dict.fromkeys(
-            ("sun", "moon", "ascendant", "medium_coeli"), point
-        ),
+        lambda *args: dict.fromkeys(("sun", "moon", "ascendant", "midheaven"), point),
     )
     monkeypatch.setattr(transit, "extract_named_longitudes", lambda *args: {})
     monkeypatch.setattr(transit, "collect_aspect_hits", lambda **kwargs: [])
@@ -163,9 +161,9 @@ def test_transit_timezone_conversion_preserves_the_instant(
         _birth_info(),
         None,
         analysis_datetime=moment,
-        transit_longitude=-74,
-        transit_latitude=40.7,
-        transit_timezone="America/New_York",
+        analysis_longitude=-74,
+        analysis_latitude=40.7,
+        analysis_timezone="America/New_York",
     )
     assert captured["local_datetime"].isoformat() == "2026-10-08T22:00:00-04:00"
     assert captured["local_datetime"] == moment
@@ -232,9 +230,9 @@ def test_return_solver_failure_preserves_operator_path(
         returns.build_return_payload(
             subject,
             analysis_datetime=datetime(2026, 10, 9, tzinfo=parse_timezone_name("UTC")),
-            return_longitude=116.4,
-            return_latitude=39.9,
-            return_timezone="Asia/Shanghai",
+            analysis_longitude=116.4,
+            analysis_latitude=39.9,
+            analysis_timezone="Asia/Shanghai",
         )
     assert paths and set(paths) == {env_path or "/operator/ephe"}
 
@@ -396,13 +394,15 @@ def test_leap_birth_year_and_active_month_agree_on_all_transports(
         "analysis_year": analysis_year,
         "analysis_month": 2,
         "analysis_day": analysis_day,
+        "analysis_hour": 10,
+        "analysis_minute": 30,
     }
     fields = [
-        "chart_for_year.year_start",
-        "chart_for_year.year_end",
-        "chart_for_year.monthly_profections",
-        "chart_for_year.annual_profection",
-        "chart_for_year.analysis_datetime",
+        "year_start",
+        "year_end",
+        "monthly_profections",
+        "annual_profection",
+        "analysis_datetime",
     ]
     response, protocol, code, local = surface_calls(
         spec,
@@ -413,7 +413,7 @@ def test_leap_birth_year_and_active_month_agree_on_all_transports(
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     outputs = [response.json(), local, protocol.structured_content]
-    results = [output["chart_for_year"] for output in outputs]
+    results = [{field: output[field] for field in fields} for output in outputs]
     assert results[0] == results[1] == results[2]
     result = results[0]
     zone = parse_timezone_name("UTC")

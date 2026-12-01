@@ -1,13 +1,13 @@
 {
   "call_guidance": {
     "added_count": "lunar_time_added_count要求已确认year_branch/lunar_month/lunar_day/hour_branch/added_count。年支数+月+日+加数为上卦原数，再加原时支一次得到下卦及动爻原数；不从姓氏猜现代笔画，不从年支补公历年或验证月长、闰标志，不把农历十二月当丑节月。所选影印27除6余三为爻并得丰变震，固定转录另写为初爻，异文保留。田6、王4、韓21只是这则原文给出的数值，不作通用笔画词典。",
-    "candidate_readings": "一般分支的interpretation.casting_readings按每个取爻候选分别给出生克、同一已报节月下的季令及实际动爻经文，fact_prefix指向自身counting_variants；纯乾坤按各自变卦取互。不可把所选口径的体气或爻辞套给另一候选。casting_comparison仅比较所列计算事实，不合成现实成败。",
+    "candidate_readings": "一般分支的interpretation.casting_readings按每个取爻候选分别给出生克、同一已报节月下的季令及实际动爻经文，fact_prefix指向自身counting_variants；纯乾坤按各自变卦取互。不可把所选口径的体气或爻辞套给另一候选。casting_comparison仅比较所列计算事实。",
     "counting_rules": "丈尺不加时且不用寸，尺寸加时而不用分；字占按具体例不暗加时。物数以实际数量取上卦、时支数取下卦，取爻保留原时支数且只加一次。物数与两段声音超八取爻有约定边界，保留line_sum_basis和counting_variants中各自的本变互、体用及stage_relations，不把默认口径当唯一原典答案。",
     "day_qi": "Read interpretation.day_qi for selected NLC1925 day-branch element and month/day strength.",
     "external_manifestations": "external_observations接收已报manifestation类别及label描述，可选填motion=moving或stationary。未知不猜，不按问题文字或未查看场景自动分类。适用于全部人事题篇（general/planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling/marriage/dining）。",
     "first_response": "默认返回核心卦象与当前选定分支（一般卦务、interpretation_topic=weather 或人事题篇）取证字段；需要《周易》经文或动爻解读时将 evidence_views（classical、line_oracles）传入 include。按实际选定的分支取证，问题文字不切换分支。需要完整JSON时使用 include=[\"*\"]（默认省略视图见 run_metadata.omitted_views）。",
-    "household_chapters": "显式household为家宅章、dwelling为屋舍章，均读核心分支输出与interpretation.topic_reading。以本候选原体为主、初用为家宅或屋舍；不是风水空间评估、房屋检查或选房迁居许可。",
-    "internal_control": "读取 meihua.stage_relations 与 interpretation.traditional_stage_readings（后者经 line_oracles 视图展开，多取爻候选另见 interpretation.casting_readings）：原体加初用、体互、用互、变用共五个分析角色，分别给出本卦与互变各卦对原体的五行生克关系与 fact_path，不递归抵消、计票、加权或合成成败。",
+    "household_chapters": "显式household为家宅章、dwelling为屋舍章，均读核心分支输出与interpretation.topic_reading。以本候选原体为主、初用为家宅或屋舍，按梅花易数本篇体用结构读取。",
+    "internal_control": "读取 stage_relations 与 interpretation.traditional_stage_readings（后者经 line_oracles 视图展开，多取爻候选另见 interpretation.casting_readings）：原体加初用、体互、用互、变用共五个分析角色，分别给出本卦与互变各卦对原体的五行生克关系与 fact_path，不递归抵消、计票或加权合并。",
     "method": "casting.method为必填判别字段；所需字段只属于该方法，不混入别法参数；本工具不执行公历钟时换算农历起卦。",
     "motion_context": "observer_activity只接已确认占者当时seated坐/walking行/standing立，未知不补；external_observations逐条motion可为moving/stationary，未知省略，不从水土类别、label、问句、车辆运动或内卦角色推断。读interpretation.motion_context。内卦体互静、用变动是符号角色；与外物运动、占者活动分列，各候选保留自身原体及外应资格路径。",
     "observed_categories": "observed_categories为独立文明书局所选端法入口，只接已确认subject_category老人elder_person/少年young_person/牛cow/鸡chicken/槁木dry_wood及非空subject_description，single_subject_confirmed必须明确true；群物、未知类别、只知普通树木或未确认枯木不补成单一物象。",
@@ -16,30 +16,34 @@
     "reputation_supplement": "reputation另读interpretation.reputation_supplement（time_class、fangdao_class及reported_context）；reputation_context只接收已确认的原文在任与職任之處条件，不从已就业、考试、问句或label推定。未知省略/null，布尔须明确。",
     "situational_responses": "Only when caller reports response_context for the same casting episode, read situational findings in meihua and interpretation.casting_readings. Map querent occupied compass side, present weather, setting and human source categories against each candidate own original body.",
     "sources": "字形与传统平上去入由已确认资料给出；不能用现代普通话声调或规范字笔画替换。端法上下卦已确认，采用乾一兑二等先天卦序取数。",
-    "stage_emphasis": "读取interpretation.stage_emphasis。matter_scenario只接调用方已确认的原文所问事项类别：favorable_matter问吉事、unfavorable_matter问不吉之事，不是愿望、情绪、系统预测或已发生结果；未知不补，不由题篇、关键词或关系推断，天气拒绝此参数。interpretation.stage_emphasis仅在提供matter_scenario且非weather时返回，保留matter_scenario与scenario_fact_path原输入路径。",
-    "strength_reading": "读取 meihua.seasonal_strength（多取爻候选另见 interpretation.casting_readings）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为空字典{}，不写中性或自填旺衰，也不累加成分数。",
+    "stage_emphasis": "读取interpretation.stage_emphasis。matter_scenario只接调用方已确认的原文所问事项类别：favorable_matter问吉事、unfavorable_matter问不吉之事，对应原典所问事项类别；未知不补，不由题篇、关键词或关系推断，天气拒绝此参数。interpretation.stage_emphasis仅在提供matter_scenario且非weather时返回，保留matter_scenario与scenario_fact_path原输入路径。",
+    "strength_reading": "读取 seasonal_strength（多取爻候选另见 interpretation.casting_readings）：按节月地支列出原体及初用、体互、用互、变用的季令旺衰（旺/衰/原文未定）与 fact_path；缺节月时 seasonal_strength 为空字典{}，不写中性或自填旺衰，也不累加成分数。",
     "text_count": "1.4.0字数法把text_basis与line_sum_basis分开。默认fixed_transcription_2690596仍为11至100、原字数取爻；影印本百餘字须显式nlc1925_selected_span，超过100标为software_extension_exact_textual_extent_unadjudicated，1百万仅为软件保护上限，不证原书范围。",
     "text_tones": "1.5.0四声法保留seed.text_tone_basis及两处证据范围。1/2/3/4指所报平上去入，不是现代拼音调号；历史音系不唯一，所选原例动静取去声，不被另一韵书归上声静默改写。tone_reference可声明system_name/source/reading_scope，encoding仅ping_shang_qu_ru；缺项未知，声明仍未独立核验。",
     "topic_chapters": "显式选planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling，并读取 interpretation.topic_reading 等分支字段。原四章20条与新增出行/谒见10条分别保留规则集；travel另列原体旺气及各辅助生体偏好，多字阈值及舟陆等句的角色范围未裁定，不补方位或出行指令。",
     "unknowns": "没有season_month_branch时不算季令；不补当前日期或时辰。existing模式保留原卦码与动爻，不重起。",
-    "wealth_supplement": "interpretation_topic=wealth 时读取 interpretation.topic_reading（求財占第十的 body、use、relation、clause_id、quote、reading），并结合 interpretation.traditional_stage_readings（经 line_oracles 视图展开）与 meihua.stage_relations/seasonal_strength 解读（多取爻候选另见 interpretation.casting_readings）。",
+    "wealth_supplement": "interpretation_topic=wealth 时读取 interpretation.topic_reading（求財占第十的 body、use、relation、clause_id、quote、reading），并结合 interpretation.traditional_stage_readings（经 line_oracles 视图展开）与 stage_relations/seasonal_strength 解读（多取爻候选另见 interpretation.casting_readings）。",
     "weather": "天时占显式选interpretation_topic=weather，默认返回 interpretation.weather。读取interpretation.weather的ruleset_id、version、context、trigram_counts、controls（rule_id/status/affected_targets）、matched_rule_ids、pending_rule_ids，以及同级字段interpretation.comprehensive_judgement；不以体用生克判断天气，single_forecast恒为null。",
     "weather_prior_context": "prior_condition可用neither_prolonged表达久雨与久晴两个前期条件均已确认不成立；null或省略仍未知，不为消除pending_context而填neither。它只使四项前期条件条款not_met，不补季节、多字阈值或唯一预报。一天无雨不证明久晴，缺测或间歇天气也不自动证明两者均不成立；公开月度回顾资料不证明起卦当时已可得。",
     "weather_seasonal": "秋冬春季节条文仅用已确认weather_context.season（未知不从公历月份猜），并在interpretation.weather.context与matched_rule_ids/pending_rule_ids核对实际匹配与待定状态。"
   },
   "default_omit": [
-    "meihua.base_hexagram.classical",
-    "meihua.changed_hexagram.classical",
+    "base_hexagram.classical",
+    "changed_hexagram.classical",
     "interpretation.line_oracles",
     "interpretation.moving_line_oracle",
     "interpretation.traditional_stage_readings",
     "interpretation.traditional_judgement"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "classical": {
       "fields": [
-        "meihua.base_hexagram.classical",
-        "meihua.changed_hexagram.classical"
+        "base_hexagram.classical",
+        "changed_hexagram.classical"
       ],
       "purpose": "查看本卦与变卦《周易》经文及传统典籍原文。"
     },
@@ -55,23 +59,23 @@
   },
   "first_view": {
     "fields": [
-      "meihua.seed.casting_method",
-      "meihua.calendar_policy.context_status",
-      "meihua.base_hexagram.name",
-      "meihua.base_hexagram.binary_code",
-      "meihua.base_hexagram.symbol",
-      "meihua.mutual_hexagram.name",
-      "meihua.mutual_hexagram.binary_code",
-      "meihua.changed_hexagram.name",
-      "meihua.changed_hexagram.binary_code",
-      "meihua.changed_hexagram.symbol",
-      "meihua.seed.moving_line",
-      "meihua.body_trigram.name",
-      "meihua.use_trigram.name",
-      "meihua.body_use_relation",
-      "meihua.stage_relations",
-      "meihua.ruleset.id",
-      "meihua.ruleset.version",
+      "seed.casting_method",
+      "calendar_policy.context_status",
+      "base_hexagram.name",
+      "base_hexagram.binary_code",
+      "base_hexagram.symbol",
+      "mutual_hexagram.name",
+      "mutual_hexagram.binary_code",
+      "changed_hexagram.name",
+      "changed_hexagram.binary_code",
+      "changed_hexagram.symbol",
+      "seed.moving_line",
+      "body_trigram.name",
+      "use_trigram.name",
+      "body_use_relation",
+      "stage_relations",
+      "ruleset.id",
+      "ruleset.version",
       "interpretation.interpretation_topic",
       "interpretation.classical_text_reference",
       "summary"
@@ -250,7 +254,7 @@
             "type": "string"
           },
           "declared_day_boundary": {
-            "description": "Optional caller-declared convention; without a civil date it is not verified or used to infer another date/branch",
+            "description": "Optional caller-declared day boundary convention; recorded as provided without inferring another date or branch.",
             "enum": [
               "local_midnight",
               "zi_start",
@@ -277,13 +281,13 @@
         "additionalProperties": false,
         "properties": {
           "label": {
-            "description": "Caller description/reference for this reported observation; presence and classification are not independently verified",
+            "description": "Caller description or reference for this reported observation.",
             "maxLength": 240,
             "minLength": 1,
             "type": "string"
           },
           "manifestation": {
-            "description": "Caller-reported selected source category; gold_silver_treasure and weapon are explicit NLC1925內外論 classifications, never inferred from every metallic ornament or sharp tool, free text, favorable/unfavorable wishes or an unseen scene. Symbolic body qualification is separate from material effect, real-world safety and outcomes. Unknown manifestations cannot be guessed",
+            "description": "Caller-reported source category; gold_silver_treasure and weapon are explicit NLC1925 內外論 classifications and are not inferred from generic metal ornaments, sharp tools, or free text. Omit if unknown.",
             "enum": [
               "furnace_flame",
               "candle_flame",
@@ -302,7 +306,7 @@
             "type": "string"
           },
           "motion": {
-            "description": "Optional caller-reported actual motion of this external observation. Omit if unknown; never inferred from material, description, observer activity or inner symbolic roles. Moving water/carried soil and still wells/ground remain distinct. Does not determine omen valence or an event date",
+            "description": "Optional caller-reported motion of this external observation (moving water or carried soil versus still wells or ground). Omit if unknown; not inferred from material or inner symbolic roles.",
             "enum": [
               "moving",
               "stationary",
@@ -336,7 +340,7 @@
         "additionalProperties": false,
         "properties": {
           "label": {
-            "description": "Caller reference for the same casting episode and observer. Not parsed to infer any condition; presence or perception is not independently verified",
+            "description": "Caller reference for the same casting episode and observer; recorded verbatim without parsing.",
             "maxLength": 240,
             "minLength": 1,
             "type": "string"
@@ -386,7 +390,7 @@
             "type": "string"
           },
           "reference_label": {
-            "description": "Caller-reported reference/origin for this occupied side; not parsed or independently located",
+            "description": "Caller-reported reference/origin for this occupied compass side; recorded verbatim without geocoding.",
             "maxLength": 240,
             "minLength": 1,
             "type": "string"
@@ -402,7 +406,7 @@
         "additionalProperties": false,
         "properties": {
           "currently_in_office": {
-            "description": "Caller-confirmed 在任 in the selected historical official-office clause, not generic modern employment, seniority or a desired promotion. Omit/null if unknown; no real personnel or hazard verdict follows",
+            "description": "Caller-confirmed 在任 status for the official-office clause (not generic employment or promotion). Omit or pass null if unknown.",
             "type": [
               "boolean",
               "null"
@@ -415,7 +419,7 @@
             "type": "string"
           },
           "seeking_official_appointment": {
-            "description": "Caller confirms the question concerns the source's 職任之處. Not inferred from reputation, an exam, already being employed, question keywords or wishes. Omit/null if unknown; selected 方道 witnesses are not an actual location",
+            "description": "Caller confirms the question concerns 職任之處 (not inferred from reputation, exams, employment, or question keywords). Omit or pass null if unknown.",
             "type": [
               "boolean",
               "null"
@@ -431,7 +435,7 @@
         "additionalProperties": false,
         "properties": {
           "human": {
-            "description": "Caller-reported source classes 老人/老婦/少男/少女 or actually heard笑語/encountered哭泣. No numerical age cutoffs, automatic person classification or outcomes. Laughter/weeping do not manufacture a trigram",
+            "description": "Caller-reported source classes 老人/老婦/少男/少女 or observed 笑語/哭泣. No numerical age cutoffs or automatic person classification; laughter and weeping do not map to a trigram.",
             "items": {
               "enum": [
                 "elderly_man",
@@ -467,7 +471,7 @@
           },
           "same_casting_episode_confirmed": {
             "const": true,
-            "description": "Caller explicitly confirms these are reported actual conditions at this casting episode, not desired/future outcomes. Presence/classification is not independently verified",
+            "description": "Caller explicitly confirms these conditions were observed during this casting episode.",
             "type": "boolean"
           },
           "setting": {
@@ -490,7 +494,7 @@
             ]
           },
           "weather": {
-            "description": "Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷. 雨雪皆配坎, but坎體宜雨does not uniquely establish a preference for snow; rain_or_snow keeps that condition pending. Human-matter 天時應 only; not a future weather prediction or daily rain label. Unknown omit/null; multiple observations retained without voting",
+            "description": "Reported present conditions corresponding to 晴明/雨/雪/雨雪未分/風/雷 for human-matter 天時應. Both rain and snow map to 坎, while 坎體宜雨 specifies rain only (rain_or_snow keeps that preference pending). Omit or pass null if unknown; multiple observations are retained.",
             "items": {
               "enum": [
                 "clear",
@@ -539,7 +543,7 @@
             "type": "string"
           },
           "system_name": {
-            "description": "Caller-declared phonological system or specific worked-example reading; not automatically authenticated",
+            "description": "Caller-declared phonological system or specific worked-example reading.",
             "maxLength": 240,
             "minLength": 1,
             "type": "string"
@@ -692,7 +696,7 @@
           },
           "single_subject_confirmed": {
             "const": true,
-            "description": "Caller explicitly confirms one selected subject. False, unknown and group sightings cannot enter this finite single-subject route; not an independent scene verification",
+            "description": "Caller explicitly confirms one selected subject. False, unknown, or group sightings cannot enter this single-subject route.",
             "type": "boolean"
           },
           "subject_category": {
@@ -888,7 +892,7 @@
         "additionalProperties": false,
         "properties": {
           "character_count": {
-            "description": "Confirmed character count, no silent exclusions. The default fixed transcription is limited to100. Explicitnlc1925_selected_span preserves百餘字; counts above100 are labelled software extensions because its exact upper extent is unadjudicated.1million is a software guard, not a classical limit",
+            "description": "Confirmed character count without silent exclusions. The default fixed transcription supports up to 100 characters; explicit nlc1925_selected_span preserves 百餘字 with counts above 100 marked as software extensions (upper bound 1,000,000).",
             "maximum": 1000000,
             "minimum": 11,
             "type": "integer"
@@ -980,7 +984,7 @@
                 "type": "null"
               }
             ],
-            "description": "Optional declared sound system, source and reading scope; absent means unknown, supplied means caller-declared rather than independently verified. No online dictionary lookup or automatic tone assignment"
+            "description": "Optional declared sound system, source, and reading scope. Absent means unknown; no automatic tone assignment or online dictionary lookup."
           },
           "tones": {
             "description": "One caller-supplied 平/上/去/入 category per character, encoded 1/2/3/4. Historical sound systems and the selected Meihua worked example can differ. Do not replace categories with modern Mandarin tone numbers or silently change the source system",
@@ -1104,7 +1108,7 @@
             "type": "null"
           }
         ],
-        "description": "Optional caller-confirmed day branch for selected NLC1925日應/month-day strength clauses. No datetime is inferred from hour/year/lunar day/question; missing stays uncollected. A declared day boundary without a civil date is not independently verified. Human branches only; no full year-month-day synthesis or validated forecast"
+        "description": "Optional caller-confirmed day branch for selected NLC1925 日應 clauses (human-matter branches only). Omit if unknown; no datetime is inferred from hour, year, lunar day, or question."
       },
       "external_observations": {
         "description": "Optional caller-reported manifestations for general/planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling/marriage/dining; NLC1925 selected material-versus-appearance qualifications plus explicit gold_silver_treasure/weapon original-body symbolic cases. Traveler observations keep the original-body reference and are not automatically rebased to initial use. Omit if unknown; max 12 items.",
@@ -1160,7 +1164,7 @@
             "type": "null"
           }
         ],
-        "description": "Optional same-cast/observer quiet-room and hearing/vision declarations for human branches. Missing is uncollected, not confirmed absent. Selected NLC1925静占 conditions only; no full year-month-day strength synthesis. Never changes old study denominators"
+        "description": "Optional same-cast quiet-room and hearing/vision declarations for human-matter branches (selected NLC1925 静占 conditions). Omit if uncollected."
       },
       "observer_activity": {
         "description": "Optional caller-confirmed observer activity corresponding to selected NLC1925 我坐/我行/我立. Omit if unknown; no inference from question or external movement. Selected relative wording only. Human-matter branches only",

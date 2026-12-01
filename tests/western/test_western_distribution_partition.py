@@ -9,35 +9,35 @@ from fatebridge.core.astro.astrology_lifespan import (
     _bound_segments_from,
     build_distributions_payload,
 )
-from fatebridge.core.predictive._common import resolve_egyptian_bound
+from fatebridge.core.astro.western_points import resolve_egyptian_bound
 from tests.support.transports import SPECS, business
 
 ASCENDANT = 3.038038378856752
 SIGNS = (
-    "Aries",
-    "Taurus",
-    "Gemini",
-    "Cancer",
-    "Leo",
-    "Virgo",
-    "Libra",
-    "Scorpio",
-    "Sagittarius",
-    "Capricorn",
-    "Aquarius",
-    "Pisces",
+    "aries",
+    "taurus",
+    "gemini",
+    "cancer",
+    "leo",
+    "virgo",
+    "libra",
+    "scorpio",
+    "sagittarius",
+    "capricorn",
+    "aquarius",
+    "pisces",
 )
 
 
 def test_ordinary_origin_does_not_skip_mars_and_saturn_bound_periods() -> None:
     segments = _bound_segments_from(ASCENDANT, 90)
-    aries = [row for row in segments if row["sign"] == "Aries"]
+    aries = [row for row in segments if row["sign"] == "aries"]
     assert [row["bound"]["bound_lord"] for row in aries] == [
-        "Jupiter",
-        "Venus",
-        "Mercury",
-        "Mars",
-        "Saturn",
+        "jupiter",
+        "venus",
+        "mercury",
+        "mars",
+        "saturn",
     ]
     for row, boundary in zip(aries, [6, 12, 20, 25, 30]):
         assert row["exit_arc"] == Fraction(boundary) - Fraction(ASCENDANT)
@@ -48,16 +48,16 @@ def test_ordinary_origin_does_not_skip_mars_and_saturn_bound_periods() -> None:
 def test_body_on_a_bound_boundary_belongs_to_the_entered_half_open_period() -> None:
     value = build_distributions_payload(
         {"ascendant": {"longitude": ASCENDANT}, "sun": {"longitude": 20.0}},
-        time_key="Ptolemy",
+        time_key="ptolemy",
         max_age_years=30,
     )
     containing = [
         row
         for row in value["periods"]
-        if any(p["planet"] == "Sun" for p in row["participants"])
+        if any(p["planet"] == "sun" for p in row["participants"])
     ]
     assert len(containing) == 1
-    assert containing[0]["distributor"] == "Mars"
+    assert containing[0]["distributor"] == "mars"
     assert containing[0]["start_age_years"] == round(20 - ASCENDANT, 3)
 
 
@@ -66,9 +66,9 @@ def test_a_positive_initial_remainder_is_never_replaced_with_the_rest_of_the_sig
 ):
     asc = math.nextafter(6.0, 0.0)
     rows = _bound_segments_from(asc, 2)
-    assert rows[0]["bound"]["bound_lord"] == "Jupiter"
+    assert rows[0]["bound"]["bound_lord"] == "jupiter"
     assert rows[0]["exit_arc"] == Fraction(6) - Fraction(asc) > 0
-    assert rows[1]["bound"]["bound_lord"] == "Venus"
+    assert rows[1]["bound"]["bound_lord"] == "venus"
 
 
 @pytest.mark.parametrize("sign_index", range(12))
@@ -98,7 +98,7 @@ def test_all_sign_origins_have_contiguous_nonempty_cells_and_correct_midpoint_la
         )
 
 
-@pytest.mark.parametrize("time_key", ["Ptolemy", "Naibod"])
+@pytest.mark.parametrize("time_key", ["ptolemy", "naibod"])
 def test_correct_bound_sequence_reaches_rest_mcp_cli(
     time_key: str, surface_calls
 ) -> None:
@@ -115,7 +115,7 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
         time_key=time_key,
         max_age_years=90,
     )
-    fields = ["bounds_directions", "natal_reference.ascendant.longitude"]
+    fields = ["periods", "rate_deg_per_year", "natal_reference.ascendant.longitude"]
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
@@ -129,19 +129,15 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
     values = [http.json(), cli, protocol.structured_content]
     assert business(values[0]) == business(values[1]) == business(values[2])
     for value in values:
-        aries = [
-            row
-            for row in value["bounds_directions"]["periods"]
-            if row["sign"] == "Aries"
-        ]
+        aries = [row for row in value["periods"] if row["sign"] == "aries"]
         assert [row["distributor"] for row in aries] == [
-            "Jupiter",
-            "Venus",
-            "Mercury",
-            "Mars",
-            "Saturn",
+            "jupiter",
+            "venus",
+            "mercury",
+            "mars",
+            "saturn",
         ]
-        rate = value["bounds_directions"]["rate_deg_per_year"]
+        rate = value["rate_deg_per_year"]
         assert aries[3]["start_age_years"] == round(
             (20 - value["natal_reference"]["ascendant"]["longitude"]) / rate, 3
         )
@@ -150,17 +146,17 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
 @pytest.mark.parametrize("degree", [-1.0, 30.0, math.inf, -math.inf, math.nan])
 def test_invalid_bound_coordinate_cannot_become_a_plausible_lord(degree) -> None:
     with pytest.raises(ValueError):
-        resolve_egyptian_bound("Aries", degree)
+        resolve_egyptian_bound("aries", degree)
 
 
 @pytest.mark.parametrize(
     "degree,lord",
     [
-        (0.0, "Jupiter"),
-        (math.nextafter(6.0, 0.0), "Jupiter"),
-        (6.0, "Venus"),
-        (math.nextafter(30.0, 0.0), "Saturn"),
+        (0.0, "jupiter"),
+        (math.nextafter(6.0, 0.0), "jupiter"),
+        (6.0, "venus"),
+        (math.nextafter(30.0, 0.0), "saturn"),
     ],
 )
 def test_bound_membership_retains_half_open_coordinates(degree, lord: str) -> None:
-    assert resolve_egyptian_bound("Aries", degree)["bound_lord"] == lord
+    assert resolve_egyptian_bound("aries", degree)["bound_lord"] == lord

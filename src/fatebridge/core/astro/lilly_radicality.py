@@ -1,8 +1,7 @@
 """Complete pp121-123 consideration inventory, with contextual unknowns.
 
-This is a clause review, not a certified radicality verdict. Literal house
-occupancy and p33 cusp virtue remain separate; the selected operational house
-policy is explicit. No score or lack of a caution becomes a safe-to-judge proof.
+Literal house occupancy and p33 cusp virtue remain separate; the selected
+operational house policy is explicit.
 """
 
 from __future__ import annotations
@@ -19,6 +18,10 @@ from fatebridge.core.astro.lilly import (
     dignity_at,
 )
 from fatebridge.core.classical_western import combustion_state
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    normalize_zodiac_type,
+)
 
 CLAUSES = (
     ("R01", "hour_lord_affinity", [121, 122]),
@@ -35,24 +38,24 @@ CLAUSES = (
     ("C11", "equal_fortune_infortune_testimonies", [123]),
 )
 OWN_NATURES = {
-    "Saturn": ("cold", "dry", 58),
-    "Jupiter": ("hot", "moist", 62),
-    "Mars": ("hot", "dry", 66),
-    "Sun": ("hot", "dry", 70),
-    "Venus": ("cold", "moist", 73),
-    "Mercury": ("cold", "dry", 77),
-    "Moon": ("cold", "moist", 81),
+    "saturn": ("cold", "dry", 58),
+    "jupiter": ("hot", "moist", 62),
+    "mars": ("hot", "dry", 66),
+    "sun": ("hot", "dry", 70),
+    "venus": ("cold", "moist", 73),
+    "mercury": ("cold", "dry", 77),
+    "moon": ("cold", "moist", 81),
 }
 SHORT_ASCENSION_PRINTED = (
-    "Capricorn",
-    "Aquarius",
-    "Pisces",
-    "Aries",
-    "Taurus",
-    "Gemini",
+    "capricorn",
+    "aquarius",
+    "pisces",
+    "aries",
+    "taurus",
+    "gemini",
 )
-MOON_LATE_SPECIAL = ("Gemini", "Scorpio", "Capricorn")
-VOC_SOME_PERFORMANCE = ("Taurus", "Cancer", "Sagittarius", "Pisces")
+MOON_LATE_SPECIAL = ("gemini", "scorpio", "capricorn")
+VOC_SOME_PERFORMANCE = ("taurus", "cancer", "sagittarius", "pisces")
 CONTEXT_FLAGS = (
     "very_young_querent_reported",
     "rising_description_agreement_reported",
@@ -115,7 +118,7 @@ def hour_affinity(
     selected = (
         None
         if ascendant is None
-        else dignity_at("Sun", ascendant, sect)["lords"]["triplicity"]
+        else dignity_at("sun", ascendant, sect)["lords"]["triplicity"]
     )
     same = None if hour_ruler is None or lord is None else hour_ruler == lord
     trip = None if hour_ruler is None or selected is None else hour_ruler == selected
@@ -145,11 +148,10 @@ def hour_affinity(
         ),
         "supported_under_declared_policy": _any([same, trip, nature]),
         "triplicity_policy": "Selected sect-specific p104 lord; the either-listed-lord sensitivity is separate, p121 wording not exhaustively adjudicated",
-        "nature_policy": "Own hot/cold and dry/moist qualities, not gender, benefic status, physical temperature or observer weather",
+        "nature_policy": "Own hot/cold and dry/moist qualities",
         "source_pages": [104, 121, 122]
         + ([] if hour_ruler is None else [OWN_NATURES[hour_ruler][2]])
         + ([] if lord is None else [OWN_NATURES[lord][2]]),
-        "full_original_text_acceptance": False,
     }
 
 
@@ -183,7 +185,7 @@ def evaluate_radicality(
         p: None if s.get("longitude") is None else angle_fraction(s["longitude"]) % 360
         for p, s in states.items()
     }
-    moon = positions.get("Moon")
+    moon = positions.get("moon")
     moon_sign = None if moon is None else SIGNS[int(moon // 30)]
     affinity = hour_affinity(
         (hour_inputs.get("hour") or {}).get("hour_ruler"), lon, sect
@@ -213,8 +215,8 @@ def evaluate_radicality(
     )
     seventh_state = states.get(seventh_lord, {}) if seventh_lord is not None else {}
     retro = seventh_state.get("retrograde")
-    if retro is None and seventh_state.get("speed") is not None:
-        speed = seventh_state["speed"]
+    if retro is None and seventh_state.get("longitude_speed") is not None:
+        speed = seventh_state["longitude_speed"]
         if not isinstance(speed, (int, float)):
             raise ValueError("Longitude speed must be finite")
         if not isfinite(speed):
@@ -229,18 +231,18 @@ def evaluate_radicality(
             reported["seventh_lord_impeded_reported"],
         ]
     )
-    saturn = states.get("Saturn", {})
+    saturn = states.get("saturn", {})
     assignment = saturn.get("house_assignment")
     selected_saturn_house = (
         None if assignment is None else assignment.get("assigned_house")
     )
     saturn_house_facts = {
-        "geometric_house": saturn.get("occupied_house"),
+        "geometric_house": saturn.get("geometric_house", saturn.get("house")),
         "cusp_virtue_house": selected_saturn_house,
         "selected_policy": "p33 cusp virtue; geometric occupancy separately retained, full historical variant not accepted",
         "saturn_retrograde": saturn.get("retrograde"),
     }
-    sun = positions.get("Sun")
+    sun = positions.get("sun")
     querent_pos = positions.get(asc_lord) if asc_lord is not None else None
     solar_known = sun is not None and querent_pos is not None
     solar = (
@@ -256,7 +258,7 @@ def evaluate_radicality(
     )
     seventh_fall = None if essential is None else "fall" in essential["debilities"]
     bad_bound = (
-        None if essential is None else essential["lords"]["bound"] in {"Saturn", "Mars"}
+        None if essential is None else essential["lords"]["bound"] in {"saturn", "mars"}
     )
     seventh_bad = _any(
         [reported["seventh_lord_unfortunate_reported"], seventh_fall, bad_bound]
@@ -412,7 +414,7 @@ def evaluate_radicality(
             "ascendant_lord": asc_lord,
             "solar_state": "unknown" if not solar_known else solar or "clear_of_beams",
         },
-        applicable=asc_lord != "Sun",
+        applicable=asc_lord != "sun",
     )
     put(
         "C10",
@@ -478,6 +480,14 @@ def evaluate_radicality(
         "strictures": strictures,
         "safe_to_judge": safe,
         "status": "fit" if safe else "strictures_present",
-        "house_system": house_system,
-        "zodiac_type": zodiac_type,
+        "house_system": (
+            canonical_house_system_name(house_system)
+            if isinstance(house_system, str) and house_system
+            else house_system
+        ),
+        "zodiac_type": (
+            normalize_zodiac_type(zodiac_type)
+            if isinstance(zodiac_type, str) and zodiac_type
+            else zodiac_type
+        ),
     }

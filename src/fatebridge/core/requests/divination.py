@@ -17,23 +17,22 @@ from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     LiuqinKinship,
     OfflineHouseValidatorMixin,
-    TimeWindowMixin,
+    RequiredAnalysisClockFields,
     TrigramSlug,
     apply_place_location,
 )
-from fatebridge.core.requests.calendar import LocalLocationFields
 from fatebridge.core.requests.meihua import MeihuaInterpretationOptions
-from fatebridge.core.requests.sanshi import GuirenProfile, QimenOptions, TaiyiOptions
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.core.sukuyo.texts import (
     SukuyoActivityDetail,
     validate_activity_details,
 )
-from fatebridge.core.time_window import WindowPolicy
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.civil_time import UTCCalendar, parse_civil_iso_clock
-from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE
+from fatebridge.utils.coordinates import parse_geo_coordinate
+from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE, OfflineHouseSystem
 
 MonthAssignmentMethod = Literal["intro_preferred_v1", "volume_one_table_v1"]
 DEFAULT_MONTH_ASSIGNMENT: MonthAssignmentMethod = "intro_preferred_v1"
@@ -88,11 +87,19 @@ class MeihuaAnalysisRequest(MeihuaInterpretationOptions):
     )
     analysis_longitude: float | None = Field(
         default=None,
+        ge=-180,
+        le=180,
         description="Optional longitude in decimal degrees; required when use_true_solar_time is True.",
+    )
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Optional analysis latitude in decimal degrees.",
     )
     analysis_place: str | None = Field(
         default=None,
-        description="起卦地点名称（支持离线地名库自动补全 analysis_longitude / analysis_timezone）",
+        description="起卦地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
     )
     use_true_solar_time: bool = Field(
         default=False,
@@ -108,13 +115,13 @@ class MeihuaAnalysisRequest(MeihuaInterpretationOptions):
             self,
             place_field="analysis_place",
             lon_field="analysis_longitude",
-            lat_field=None,
+            lat_field="analysis_latitude",
             tz_field="analysis_timezone",
         )
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"analysis_place"})
+        return self.model_dump(exclude={"analysis_place", "analysis_latitude"})
 
 
 class GuaLookupRequest(FateBridgeBaseRequest):
@@ -156,21 +163,14 @@ class SixYaoLineRequest(FateBridgeBaseRequest):
     name: str | None = Field(default=None, description="Optional line label")
 
 
-class SixYaoRequest(LocalLocationFields):
+class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for sixyao."""
 
-    date: str = Field(description="Date string, e.g. 2028-04-06")
-    time: str = Field(description="Time string, e.g. 09:33:00")
-    timezone: str | None = Field(default="+08:00", description="Timezone spec")
-    latitude: float | str | None = Field(
-        default="31n13",
-        validate_default=True,
-        description="Latitude text or decimal",
-    )
-    longitude: float | str | None = Field(
-        default="121e28",
-        validate_default=True,
-        description="Longitude text or decimal",
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Analysis latitude in decimal degrees (optional)",
     )
     question: str | None = Field(default=None, description="Question or topic")
     focus_line: StrictInt | None = Field(
@@ -229,6 +229,16 @@ class SixYaoRequest(LocalLocationFields):
         description="随机摇钱起卦的随机种子（method=coin 且未提供 coins 时），用于复现同一卦。",
     )
 
+    @field_validator("analysis_latitude", mode="before")
+    @classmethod
+    def _parse_sixyao_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
+
+    @field_validator("analysis_longitude", mode="before")
+    @classmethod
+    def _parse_sixyao_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")
+
     @field_validator("method", mode="before")
     @classmethod
     def normalize_cast_method(cls, value: object) -> object:
@@ -278,19 +288,19 @@ class SixYaoRequest(LocalLocationFields):
         return self
 
 
-class _LocalChartSystemFields(OfflineHouseValidatorMixin, LocalLocationFields):
+class _LocalChartSystemFields(OfflineHouseValidatorMixin, FateBridgeBaseRequest):
     """Shared house-system and zodiac-type fields for offline local chart requests."""
 
-    house_system: int | str = Field(
-        default="D",
+    house_system: OfflineHouseSystem = Field(
+        default="equal_mc",
         description=(
-            "Offline house system selector (0..8, SE letter, or name; default 'D'/8=equal_mc)."
+            "Canonical offline snake_case house system name (default 'equal_mc')."
             + OFFLINE_HOUSE_CODE_NOTE
         ),
     )
-    zodiac_type: Literal["Tropic", "Sidereal"] = Field(
-        default="Tropic",
-        description="Offline zodiac selector: Tropic (0) or Sidereal (1, Lahiri).",
+    zodiac_type: ZodiacType = Field(
+        default="tropical",
+        description="Offline zodiac selector: 'tropical' or 'sidereal' (Lahiri).",
     )
 
 
@@ -345,23 +355,52 @@ class SuZhanRequest(_LocalChartSystemFields):
         default=None,
         description="已核定的农历二十七宿本命宿（不含牛）；提供则计算本命六宫宿位置及命宿到历日宿的三九关系；七曜运行犯宿另未计算，不从黄经星图提取本命宿",
     )
-    date: str = Field(
-        description="公历日期；历日宿按显式calendar_basis选择宿主历法与参考日界，默认现代中国农历UTC+08"
+    analysis_year: int = Field(
+        description="公历年份；历日宿按显式calendar_basis选择宿主历法与参考日界，默认现代中国农历UTC+08"
     )
-    time: str | None = Field(
+    analysis_month: int = Field(ge=1, le=12, description="公历月份 (1-12)")
+    analysis_day: int = Field(ge=1, le=31, description="公历日 (1-31)")
+    analysis_hour: int | None = Field(
         default=None,
-        description="已确认的当地钟时，用于按宿主时区定位历日。提供钟时和完整经纬度时计算星图。钟时未知时可省略，保留历法日期或半日候选。空字符串无效。",
+        ge=0,
+        le=23,
+        description="已确认的当地钟时小时 (0-23)，用于按宿主时区定位历日。提供钟时和完整经纬度时计算星图。钟时未知时可省略，保留历法日期或半日候选。",
     )
-    timezone: str | None = Field(default="+08:00", description="Timezone spec")
-    latitude: float | str | None = Field(
-        default=None,
-        validate_default=True,
-        description="星图所需纬度，与经度成对提供。接受文本或十进制度，0有效。",
+    analysis_minute: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="当地钟时分钟 (0-59，默认 0)",
     )
-    longitude: float | str | None = Field(
+    analysis_second: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="当地钟时秒数 (0-59，默认 0)",
+    )
+    analysis_place: str | None = Field(
         default=None,
-        validate_default=True,
-        description="星图所需经度，与纬度成对提供。接受文本或十进制度，0有效。",
+        description="地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+    )
+    analysis_timezone: str | None = Field(
+        default="+08:00",
+        description="Timezone spec (IANA name or UTC offset, default +08:00)",
+    )
+    analysis_utc_offset: str | None = Field(
+        default=None,
+        description="Optional explicit UTC offset ±HH:MM[:SS]",
+    )
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="星图所需纬度，与经度成对提供，0有效。",
+    )
+    analysis_longitude: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="星图所需经度，与纬度成对提供，0有效。",
     )
     szchart: int = Field(
         default=0, description="宿占盘模式开关（透传至宿曜引擎；默认 0）"
@@ -382,6 +421,16 @@ class SuZhanRequest(_LocalChartSystemFields):
         description="三九法近/中/远距离规则：symmetric（对称折半，默认）/cyclic（循环序）/none（不分级）",
     )
 
+    @field_validator("analysis_latitude", mode="before")
+    @classmethod
+    def _parse_suzhan_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
+
+    @field_validator("analysis_longitude", mode="before")
+    @classmethod
+    def _parse_suzhan_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")
+
     @property
     def chart_requested(self) -> bool:
         chart_fields = {
@@ -396,10 +445,20 @@ class SuZhanRequest(_LocalChartSystemFields):
         )
 
     def service_inputs(self) -> dict[str, object]:
-        return {**super().service_inputs(), "chart_requested": self.chart_requested}
+        return {
+            **self.model_dump(exclude={"analysis_place"}),
+            "chart_requested": self.chart_requested,
+        }
 
     @model_validator(mode="after")
     def day_part_requires_hinoo(self) -> "SuZhanRequest":
+        apply_place_location(
+            self,
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
+        )
         if (
             self.calendar_day_part is not None
             and self.calendar_profile != "hinoo_t1299_host27"
@@ -413,55 +472,73 @@ class SuZhanRequest(_LocalChartSystemFields):
         return self
 
 
-class NumerologyBirthRequest(LocalLocationFields):
+class NumerologyBirthRequest(FateBridgeBaseRequest):
     """Shared birth clock, timezone, longitude and gender fields for Canping and Heluo."""
 
-    date: str = Field(description=NUMEROLOGY_DATE_DESCRIPTION)
-    time: str = Field(description=NUMEROLOGY_TIME_DESCRIPTION)
-    timezone: str | None = Field(
+    birth_year: int = Field(
+        description="Birth year in the proleptic Gregorian calendar, e.g., 1990"
+    )
+    birth_month: int = Field(ge=1, le=12, description="Birth month (1-12)")
+    birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
+    birth_hour: int = Field(
+        ge=0,
+        le=23,
+        description="Known birth local hour (0-23); required, never defaulted.",
+    )
+    birth_minute: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="Birth local minute (0-59, default 0)",
+    )
+    birth_second: int | None = Field(
+        default=None,
+        ge=0,
+        le=59,
+        description="Optional birth local second (0-59), only when known",
+    )
+    birth_place: str | None = Field(
+        default=None,
+        description="出生地点名称（支持离线地名库自动补全 birth_longitude / birth_latitude / birth_timezone）",
+    )
+    birth_timezone: str | None = Field(
         default=NUMEROLOGY_DEFAULT_TIMEZONE,
         description="IANA zone or UTC offset; omitted/null means fixed +08:00, not historical Asia/Shanghai. Blank/invalid zones and nonexistent clocks are rejected. Repeated clocks require a confirmed birth_utc_offset; the IANA zone remains in use for later boundaries.",
     )
     birth_utc_offset: str | None = Field(
         default=None, description=BIRTH_OFFSET_DESCRIPTION
     )
-    latitude: float | str | None = Field(
+    birth_latitude: float | None = Field(
         default=None,
-        validate_default=True,
-        description="Latitude text or decimal (optional)",
+        ge=-90,
+        le=90,
+        description="Birth latitude in decimal degrees (optional)",
     )
-    longitude: float | str | None = Field(
+    birth_longitude: float | None = Field(
         default=None,
-        validate_default=True,
-        description="Longitude text or decimal; required when true solar time is on",
+        ge=-180,
+        le=180,
+        description="Birth longitude in decimal degrees; required when use_true_solar_time is True",
     )
-    gender: str = Field(
+    gender: Literal["male", "female"] = Field(
         description=(
-            "性别 男/女 — 影响起命排运与男女条文。接受 男/女、male/female 等写法；"
-            "必须明确提供，不默认性别。"
+            "Gender ('male' or 'female') — required for Heluo/Canping rules and luck direction; never defaulted."
         ),
     )
     use_true_solar_time: bool = Field(
         default=True,
-        description="Apply true solar time correction (needs longitude); default on — 数算 derives from the BaZi pillars",
+        description="Apply true solar time correction (needs birth_longitude); default on — 数算 derives from the BaZi pillars",
     )
 
-    @field_validator("gender")
+    @field_validator("birth_latitude", mode="before")
     @classmethod
-    def known_numerology_gender(cls, value: str) -> str:
-        gender = normalize_gender(value)
-        if gender not in {"男", "女"}:
-            raise ValueError("河洛与参评需要明确男/女，不能默认性别。")
-        return gender
+    def _parse_birth_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
 
-    @field_validator("time", mode="before")
+    @field_validator("birth_longitude", mode="before")
     @classmethod
-    def explicit_numerology_clock(cls, value: object) -> str:
-        from fatebridge.core.numerology.numerology_clock_input import (
-            preserve_birth_clock_text,
-        )
-
-        return preserve_birth_clock_text(value)
+    def _parse_birth_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")
 
     @field_validator("birth_utc_offset", mode="before")
     @classmethod
@@ -472,23 +549,26 @@ class NumerologyBirthRequest(LocalLocationFields):
 
         return normalize_numerology_utc_offset(value)
 
-    @field_validator("timezone", mode="before")
-    @classmethod
-    def explicit_numerology_timezone(cls, value: object) -> str:
-        from fatebridge.core.numerology.numerology_inputs import (
-            resolve_numerology_timezone,
-        )
-
-        return resolve_numerology_timezone(value)
-
     @model_validator(mode="after")
     def require_numerology_longitude(self) -> "NumerologyBirthRequest":
         from fatebridge.core.numerology.numerology_inputs import (
             resolve_numerology_longitude,
+            resolve_numerology_timezone,
         )
 
-        resolve_numerology_longitude(self.longitude, self.use_true_solar_time)
+        apply_place_location(
+            self,
+            place_field="birth_place",
+            lon_field="birth_longitude",
+            lat_field="birth_latitude",
+            tz_field="birth_timezone",
+        )
+        self.birth_timezone = resolve_numerology_timezone(self.birth_timezone)
+        resolve_numerology_longitude(self.birth_longitude, self.use_true_solar_time)
         return self
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"birth_place"})
 
 
 class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
@@ -574,33 +654,70 @@ class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
 class OtherBuRequest(_LocalChartSystemFields):
     """Three actual dice faces, optionally accompanied by a separate sky chart."""
 
-    date: str | None = Field(
+    analysis_year: int | None = Field(
         default=None,
-        description="Optional Gregorian date for a separate sky chart; provide time/timezone/coordinates too",
+        description="Optional Gregorian year for a separate sky chart; provide full date/time/timezone/coordinates",
     )
-    time: str | None = Field(
-        default=None, description="Optional civil time for a separate sky chart"
+    analysis_month: int | None = Field(
+        default=None,
+        ge=1,
+        le=12,
+        description="Optional Gregorian month (1-12) for a separate sky chart",
     )
-    timezone: str | None = Field(
+    analysis_day: int | None = Field(
+        default=None,
+        ge=1,
+        le=31,
+        description="Optional Gregorian day (1-31) for a separate sky chart",
+    )
+    analysis_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="Optional civil hour (0-23) for a separate sky chart",
+    )
+    analysis_minute: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="Optional civil minute (0-59, default 0) for a separate sky chart",
+    )
+    analysis_second: int = Field(
+        default=0,
+        ge=0,
+        le=59,
+        description="Optional civil second (0-59, default 0) for a separate sky chart",
+    )
+    analysis_place: str | None = Field(
+        default=None,
+        description="Optional place name for the separate sky chart (auto-resolves coordinates & timezone)",
+    )
+    analysis_timezone: str | None = Field(
         default=None,
         description="Explicit IANA timezone or UTC offset for the separate sky chart",
     )
-    latitude: float | str | None = Field(
+    analysis_utc_offset: str | None = Field(
         default=None,
-        validate_default=True,
-        description="Latitude text or decimal; no assumed location",
+        description="Optional explicit UTC offset ±HH:MM[:SS] for the separate sky chart",
     )
-    longitude: float | str | None = Field(
+    analysis_latitude: float | None = Field(
         default=None,
-        validate_default=True,
-        description="Longitude text or decimal; no assumed location",
+        ge=-90,
+        le=90,
+        description="Latitude in decimal degrees; no assumed location",
+    )
+    analysis_longitude: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="Longitude in decimal degrees; no assumed location",
     )
     tradition: bool = Field(
         default=False,
         description="Exclude outer planets only from the separate sky chart; never alter the rolled face",
     )
     sign: str = Field(
-        description="Actual dice sign: English name, Chinese name or zodiac glyph; never guessed"
+        description="Actual dice sign: canonical snake_case ('aries'..'pisces'), English/Chinese name, or zodiac glyph; never guessed"
     )
     house: int = Field(
         ge=0,
@@ -609,13 +726,23 @@ class OtherBuRequest(_LocalChartSystemFields):
         description="Actual dice house INDEX (0-11): printed house N must be submitted as N-1",
     )
     planet: str = Field(
-        description="Actual face: Sun/Moon/Mercury/Venus/Mars/Jupiter/Saturn/Uranus/Neptune/Pluto/NorthNode/SouthNode; Chinese names and glyphs accepted"
+        description="Actual face: sun/moon/mercury/venus/mars/jupiter/saturn/uranus/neptune/pluto/north_node/south_node; Chinese names and glyphs accepted"
     )
     question: str | None = Field(default=None, description="Question or topic")
     fortune_method: Literal["sect_reversing", "ptolemy_iii10"] = Field(
         default="sect_reversing",
         description="Separate sky Fortune only: sect_reversing uses day/night reversal; ptolemy_iii10 follows Robbins 1940 III.10 (ASC+Moon-Sun both day and night). Does not alter dice interpretation.",
     )
+
+    @field_validator("analysis_latitude", mode="before")
+    @classmethod
+    def _parse_otherbu_latitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="latitude")
+
+    @field_validator("analysis_longitude", mode="before")
+    @classmethod
+    def _parse_otherbu_longitude(cls, value: object) -> float | None:
+        return parse_geo_coordinate(value, axis="longitude")
 
     @field_validator("sign")
     @classmethod
@@ -635,61 +762,60 @@ class OtherBuRequest(_LocalChartSystemFields):
     def explicit_sky_context(self) -> "OtherBuRequest":
         from fatebridge.core.astrodice import validate_context
 
+        apply_place_location(
+            self,
+            place_field="analysis_place",
+            lon_field="analysis_longitude",
+            lat_field="analysis_latitude",
+            tz_field="analysis_timezone",
+        )
+        has_full_date = (
+            self.analysis_year is not None
+            and self.analysis_month is not None
+            and self.analysis_day is not None
+        )
+        has_any_date = any(
+            v is not None
+            for v in (self.analysis_year, self.analysis_month, self.analysis_day)
+        )
+        if has_any_date and not has_full_date:
+            raise ValueError(
+                "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度"
+            )
+        date_str = (
+            f"{self.analysis_year:04d}-{self.analysis_month:02d}-{self.analysis_day:02d}"
+            if (
+                self.analysis_year is not None
+                and self.analysis_month is not None
+                and self.analysis_day is not None
+            )
+            else None
+        )
+        time_str = (
+            f"{self.analysis_hour:02d}:{self.analysis_minute:02d}:{self.analysis_second:02d}"
+            if self.analysis_hour is not None
+            else None
+        )
+        if (
+            date_str is None
+            and time_str is None
+            and (
+                self.analysis_utc_offset is not None
+                or "analysis_minute" in self.model_fields_set
+                or "analysis_second" in self.model_fields_set
+            )
+        ):
+            raise ValueError(
+                "附加天象盘需要同时提供analysis_year/analysis_month/analysis_day/analysis_hour/analysis_timezone和经纬度；仅骰面解读请省略这些参数"
+            )
         validate_context(
-            date=self.date,
-            time=self.time,
-            timezone=self.timezone,
-            latitude=self.latitude,
-            longitude=self.longitude,
+            date=date_str,
+            time=time_str,
+            timezone=self.analysis_timezone,
+            latitude=self.analysis_latitude,
+            longitude=self.analysis_longitude,
         )
         return self
 
-
-class SanShiUnitedRequest(LocalLocationFields):
-    """Request model for sanshiunited."""
-
-    date: str = Field(
-        description="推算公历日期，例如2028-04-06；历史儒略历标签须先明确转换，不自动切换历制。"
-    )
-    time: str = Field(description="Time string, e.g. 09:33:00")
-    timezone: str | None = Field(default="+08:00", description="Timezone spec")
-    latitude: float | str | None = Field(
-        default="31n13",
-        validate_default=True,
-        description="Latitude text or decimal",
-    )
-    longitude: float | str | None = Field(
-        default="121e28",
-        validate_default=True,
-        description="Longitude text or decimal",
-    )
-    qimen_options: QimenOptions = Field(
-        default_factory=QimenOptions,
-        description="奇门：ju_method=zhirun（置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；仅支持转盘layout=direct和零平移",
-    )
-    taiyi_options: TaiyiOptions = Field(
-        default_factory=TaiyiOptions,
-        description="太乙calculation_mode=year/month/day/hour，默认year；仅year可设year_profile=jinjing_year_historical_table_v1选381—385晋历主表，或jinjing_year_qiliang_table_v1选501—505齐梁史历表并保留502年闰标分歧；范围外拒绝，其他两术古历不因而认证；默认年计仍为通用现代农历。仅month可设month_profile=jinjing_month_jie_360_v1（默认金镜）/key_month_tianzheng_jie_v1（金钥匙天地二正，现代节月适配，门数分歧及三门未知保留）；day为金钥匙冬至前甲子积日、所选钟面零时换日，附十精及异数；仅hour可设hour_profile=jinjing_hour_solstice_v1（默认现代至点置一）或key_hour_winter_jiazi_v1（金钥匙完整积时/时支合神/四门，三门主体未决）。shiji_profile 可选《金镜》卷二推演、卷三表列始击并重算客算、或卷三表列始击与客算。接受 calculation_mode、shiji_profile 及对应计法的 year_profile、month_profile、hour_profile。阴阳遁与布盘方向由实际计法和日期决定。日计古历日期仍未复原，不按吉凶择法。",
-    )
-    liuren_yue: str | None = Field(
-        default=None,
-        description="Optional liuren month-general override",
-    )
-    liuren_is_diurnal: bool | None = Field(
-        default=None,
-        description="Optional liuren day/night override",
-    )
-    liuren_guiren_profile: GuirenProfile = Field(
-        default="liuren_common_v1",
-        description="六壬贵人本位：liuren_common_v1（默认通行表）或tanyuan_xieji_v1（探原协纪表）。与金镜明钞／四库当时法的本位逐版对照，不自动择优；昼夜边界、四维寄支及完整合参断法另待验收。",
-    )
-    use_true_solar_time: bool = Field(
-        default=True,
-        description="Enable local true solar time correction before sanshi aggregation (default on — 式占 keys off the apparent-solar 时辰)",
-    )
-    corner_lodging: Literal["unassessed", "first_branch", "second_branch", "both"] = (
-        Field(
-            default="both",
-            description="四维及中宫对应六壬地支寄支方式：both（默认并列同宫两支）、first_branch、second_branch 或 unassessed。",
-        )
-    )
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"analysis_place"})

@@ -20,6 +20,7 @@ from fatebridge.core.astro.astrology_tables import (
 )
 from fatebridge.core.astro.ptolemy import triplicity_assigned_rulers, triplicity_rulers
 from fatebridge.core.classical_western import planet_sect
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.coordinates import parse_geo_coordinate
 
 METHOD_ID = "astrodice_symbolic_v7"
@@ -31,28 +32,28 @@ TRIPLICITY_RULESET = "ptolemy_robbins_1940_symbolic_triangles_v2"
 PLANET_SECT_RULESET = "ptolemy_robbins_1940_planet_sect_v1"
 # Christian Astrology, 1647, pp. 51-56; these are joys, not sign dignities.
 JOY_HOUSES = {
-    "Mercury": 1,
-    "Moon": 3,
-    "Venus": 5,
-    "Mars": 6,
-    "Sun": 9,
-    "Jupiter": 11,
-    "Saturn": 12,
+    "mercury": 1,
+    "moon": 3,
+    "venus": 5,
+    "mars": 6,
+    "sun": 9,
+    "jupiter": 11,
+    "saturn": 12,
 }
 
 PLANETS = (
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Uranus",
-    "Neptune",
-    "Pluto",
-    "NorthNode",
-    "SouthNode",
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "uranus",
+    "neptune",
+    "pluto",
+    "north_node",
+    "south_node",
 )
 PLANET_LABELS_ZH = dict(
     zip(
@@ -99,7 +100,13 @@ def _key(value: Any) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError("必须提供实际骰面，不能使用默认骰面")
     return "".join(
-        value.strip().casefold().replace("\ufe0f", "").replace("\ufe0e", "").split()
+        value.strip()
+        .casefold()
+        .replace("\ufe0f", "")
+        .replace("\ufe0e", "")
+        .replace("_", "")
+        .replace("-", "")
+        .split()
     )
 
 
@@ -119,12 +126,12 @@ def normalize_sign(value: Any) -> str:
 def normalize_planet(value: Any) -> str:
     key = _key(value)
     aliases = {
-        "日": "Sun",
-        "月": "Moon",
-        "☾": "Moon",
-        "⯓": "Pluto",
-        "北交": "NorthNode",
-        "南交": "SouthNode",
+        "日": "sun",
+        "月": "moon",
+        "☾": "moon",
+        "⯓": "pluto",
+        "北交": "north_node",
+        "南交": "south_node",
     }
     if key in aliases:
         return aliases[key]
@@ -229,7 +236,7 @@ def sign_condition(planet: str, sign: str) -> dict[str, Any]:
             "aspects",
             "reception",
         ],
-        "note": "不据此判定游离、总尊贵分或事情成败；自定位仅为符号关系，其他定位星未由本次骰面给出。",
+        "note": "仅按星座评估主要尊贵，不含游离与总尊贵分；自定位为符号关系，其他定位星未由本次骰面给出。",
     }
 
 
@@ -244,14 +251,20 @@ def house_condition(planet: str, house: int) -> dict[str, Any]:
         "joy_house_number": joy,
         "in_joy": house + 1 == joy if joy is not None else None,
         "ruleset_id": HOUSE_RULESET,
-        "scope": "Dice house label only; not observed planetary placement or an event outcome",
+        "scope": "Dice house label only; symbolic joy check rather than observed planetary placement",
     }
 
 
 def triplicity_condition(planet: str, sign: str) -> dict[str, Any]:
     """Keep both conditional relationships; the roll has no astronomical sect."""
-    rulers = {sect: triplicity_rulers(sign, sect) for sect in ("day", "night")}
-    assigned = triplicity_assigned_rulers(sign)
+    rulers = {
+        sect: {
+            role: canonical_body_id(ruler) if isinstance(ruler, str) else ruler
+            for role, ruler in triplicity_rulers(sign, sect).items()
+        }
+        for sect in ("day", "night")
+    }
+    assigned = [canonical_body_id(r) for r in triplicity_assigned_rulers(sign)]
     supported = planet in DOMICILE_RULERS
 
     def conditional_role(rule: dict[str, Any]) -> str:
@@ -281,7 +294,7 @@ def triplicity_condition(planet: str, sign: str) -> dict[str, Any]:
             for sect, assignment in rulers.items()
         },
         "match_definition": "selected_primary_or_explicit_co_ruler_under_named_sect",
-        "scope": "Overall triangle assignment and separately named conditional roles; no sect transferred from optional sky context, no total dignity or event score",
+        "scope": "Overall triangle assignment and conditional day/night roles; sect is not transferred from optional sky context",
     }
 
 
@@ -295,7 +308,7 @@ def planet_sect_condition(planet: str) -> dict[str, Any]:
     return {
         "status": (
             "conditional_on_solar_phase_not_in_roll"
-            if planet == "Mercury"
+            if planet == "mercury"
             else (
                 "natural_assignment_without_chart_sect"
                 if supported
@@ -309,13 +322,13 @@ def planet_sect_condition(planet: str) -> dict[str, Any]:
                 "morning_star": planet_sect(planet, "oriental"),
                 "evening_star": planet_sect(planet, "occidental"),
             }
-            if planet == "Mercury"
+            if planet == "mercury"
             else {}
         ),
         "solar_phase": None,
         "applied_chart_sect": None,
         "matches_chart_sect": None,
-        "scope": "I.7 natural planet assignment only; no chart sect, visibility, dignity score or event judgement inferred from dice or optional sky",
+        "scope": "I.7 natural planet sect assignment only; chart sect and solar phase are not supplied by the dice",
     }
 
 
@@ -325,7 +338,7 @@ def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any
     start = (SIGNS.index(sign) - house) % 12
     ring: list[dict[str, Any]] = [
         {
-            "house_number": i + 1,
+            "house": i + 1,
             "sign": SIGNS[(start + i) % 12],
             "domicile_ruler": RULER_BY_SIGN[SIGNS[(start + i) % 12]],
         }
@@ -335,11 +348,11 @@ def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any
         "house_number": house_number,
         "planet_kind": (
             "lunar_node"
-            if planet in {"NorthNode", "SouthNode"}
+            if planet in {"north_node", "south_node"}
             else (
                 "luminary"
-                if planet in {"Sun", "Moon"}
-                else "dwarf_planet" if planet == "Pluto" else "planet"
+                if planet in {"sun", "moon"}
+                else "dwarf_planet" if planet == "pluto" else "planet"
             )
         ),
         "element": ELEMENT_BY_SIGN[sign],
@@ -351,7 +364,7 @@ def build_symbolic_evidence(planet: str, sign: str, house: int) -> dict[str, Any
         "planet_sect_condition": planet_sect_condition(planet),
         "symbolic_house_ring": ring,
         "houses_ruled_by_rolled_planet": [
-            row["house_number"] for row in ring if row["domicile_ruler"] == planet
+            row["house"] for row in ring if row["domicile_ruler"] == planet
         ],
     }
     return {

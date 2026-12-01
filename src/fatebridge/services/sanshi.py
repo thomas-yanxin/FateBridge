@@ -30,6 +30,7 @@ from fatebridge.core.metaphysics.ren_calendar import (
 )
 from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode
 from fatebridge.core.metaphysics.ren_gods import DEFAULT_GUIREN_PROFILE, GuirenProfile
+from fatebridge.core.metaphysics.sanshi import build_sanshiunited_result
 from fatebridge.core.metaphysics.seed import (
     _analysis_context_payload,
     build_analysis_seed,
@@ -66,7 +67,7 @@ def calculate_liureng_gods(
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
     analysis_latitude: float | None = None,
-    gender: str = "未知",
+    gender: str = "unknown",
     use_true_solar_time: bool = True,
     true_solar_explicit: bool = True,
     is_diurnal: bool | None = None,
@@ -123,7 +124,7 @@ def calculate_liureng_gods(
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
-        "liuren": liureng,
+        **liureng,
     }
 
 
@@ -208,7 +209,7 @@ def calculate_liureng_runyear(
     )
     liureng = build_liureng_board(
         seed,
-        gender=person.gender or "未知",
+        gender=person.gender or "unknown",
         is_diurnal_override=is_diurnal,
         guiren_profile=guiren_profile,
         shehai_method=shehai_method,
@@ -220,7 +221,7 @@ def calculate_liureng_runyear(
     liureng["engine"] = "fatebridge-offline"
     runyear = build_liureng_runyear(
         seed,
-        gender=person.gender or "未知",
+        gender=person.gender or "unknown",
         birth_year=person.birth_year,
         birth_lunar_year=birth_lunar_year,
         age_reference_timezone=birth_zone,
@@ -236,7 +237,7 @@ def calculate_liureng_runyear(
     )
     runyear["annual_timeline"] = build_liureng_runyear_timeline(
         liureng,
-        gender=person.gender or "未知",
+        gender=person.gender or "unknown",
         birth_lunar_year=birth_lunar_year,
         day_ganzhi="".join(seed.pillars["day"]),
         window_start=window_start,
@@ -278,10 +279,12 @@ def calculate_qimen_analysis(
     analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
+    analysis_latitude: float | None = None,
     use_true_solar_time: bool = True,
     true_solar_explicit: bool = True,
     qimen_options: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    _ = analysis_latitude
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -314,7 +317,7 @@ def calculate_qimen_analysis(
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
-        "qimen": qimen,
+        **qimen,
     }
 
 
@@ -330,7 +333,8 @@ def calculate_taiyi_analysis(
     analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
-    gender: str = "未知",
+    analysis_latitude: float | None = None,
+    gender: str = "unknown",
     calculation_mode: str = "year",
     hour_profile: str | None = None,
     month_profile: str | None = None,
@@ -341,6 +345,7 @@ def calculate_taiyi_analysis(
     use_true_solar_time: bool = False,
     true_solar_explicit: bool = True,
 ) -> dict[str, Any]:
+    _ = analysis_latitude
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -375,7 +380,7 @@ def calculate_taiyi_analysis(
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
-        "taiyi": taiyi,
+        **taiyi,
     }
 
 
@@ -392,7 +397,7 @@ def calculate_jinkou_analysis(
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
     analysis_latitude: float | None = None,
-    gender: str = "未知",
+    gender: str = "unknown",
     di_fen: EarthlyBranch | None = None,
     natal_branch: EarthlyBranch | None = None,
     birth_year_ganzhi: str | None = None,
@@ -502,5 +507,50 @@ def calculate_jinkou_analysis(
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
-        "jinkou": jinkou,
+        **jinkou,
     }
+
+
+@calculation_guard("三式合一分析")
+def calculate_sanshiunited_analysis(
+    *,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
+    qimen_options: dict[str, Any] | None = None,
+    taiyi_options: dict[str, Any] | None = None,
+    liuren_yue: str | None = None,
+    liuren_is_diurnal: bool | None = None,
+    liuren_guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    use_true_solar_time: bool = True,
+    corner_lodging: Literal[
+        "unassessed", "first_branch", "second_branch", "both"
+    ] = "both",
+) -> dict[str, Any]:
+    """三式合一本地聚合工具。"""
+    return build_sanshiunited_result(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_latitude=analysis_latitude,
+        analysis_longitude=analysis_longitude,
+        qimen_options=qimen_options,
+        taiyi_options=taiyi_options,
+        liuren_yue=liuren_yue,
+        liuren_is_diurnal=liuren_is_diurnal,
+        liuren_guiren_profile=liuren_guiren_profile,
+        use_true_solar_time=use_true_solar_time,
+        corner_lodging=corner_lodging,
+    )

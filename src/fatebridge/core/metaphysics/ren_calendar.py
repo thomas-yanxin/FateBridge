@@ -399,7 +399,7 @@ def compact_calendar_policy(policy: dict[str, Any] | None) -> dict[str, Any]:
 def symbolic_calendar_policy() -> dict[str, Any]:
     return {
         "mode": "symbolic_or_unverified_civil_input",
-        "precision_status": "not_a_civil_calendar_validation",
+        "precision_status": "symbolic_input",
     }
 
 

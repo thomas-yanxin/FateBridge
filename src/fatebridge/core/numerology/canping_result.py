@@ -27,7 +27,7 @@ from fatebridge.core.numerology.timing import (
     build_canping_timing,
     build_schedule_basis,
 )
-from fatebridge.utils.birth_input import normalize_gender, normalize_gender_en
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import normalize_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.formatting import create_pillar_dict
@@ -42,12 +42,16 @@ def _normalize_canping_method(value: Any) -> str:
 
 def build_canping_result(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    birth_hour: int,
+    birth_minute: int = 0,
+    birth_second: int | None = None,
+    birth_timezone: str | None = None,
     birth_utc_offset: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    birth_latitude: float | str | None = None,
+    birth_longitude: float | str | None = None,
     gender: str | None = None,
     method: str = "gu",
     dayun_method: str = APPENDIX,
@@ -57,26 +61,44 @@ def build_canping_result(
     window_end: str | None = None,
 ) -> dict[str, Any]:
     """Resolve the birth clock before evaluating the selected Canping schedule."""
-    normalized_gender = normalize_gender(gender)
-    if not isinstance(gender, str) or normalized_gender not in {"男", "女"}:
-        raise ValueError("参评男女条文与配运方向需要明确gender为男或女，不能默认性别。")
+    if not isinstance(gender, str):
+        raise ValueError(
+            "参评男女条文与配运方向需要明确gender为male或female，不能默认性别。"
+        )
+    try:
+        normalized_gender = canonical_gender(gender)
+    except ValueError:
+        raise ValueError(
+            "参评男女条文与配运方向需要明确gender为male或female，不能默认性别。"
+        ) from None
+    if normalized_gender not in {"male", "female"}:
+        raise ValueError(
+            "参评男女条文与配运方向需要明确gender为male或female，不能默认性别。"
+        )
     if dayun_method not in {APPENDIX, CONTINUOUS}:
         raise ValueError("dayun_method仅支持bazi_appendix_v1或bazi_continuous_v1。")
     normalized_method = _normalize_canping_method(method)
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
+    parsed_latitude = parse_geo_coordinate(birth_latitude, axis="latitude")
     parsed_longitude, longitude_source = resolve_numerology_longitude(
-        longitude, use_true_solar_time
+        birth_longitude, use_true_solar_time
     )
-    birth_date = normalize_date_text(date)
-    birth_clock = parse_birth_clock(time)
-    timezone_name = resolve_numerology_timezone(timezone)
+    birth_date = normalize_date_text(
+        f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d}"
+    )
+    time_text = (
+        f"{birth_hour:02d}:{birth_minute:02d}:{birth_second:02d}"
+        if birth_second is not None
+        else f"{birth_hour:02d}:{birth_minute:02d}"
+    )
+    birth_clock = parse_birth_clock(time_text)
+    timezone_name = resolve_numerology_timezone(birth_timezone)
     input_normalized = {
         "date": birth_date,
         "time": birth_clock.normalized_clock,
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
-        "gender": normalize_gender_en(normalized_gender),
+        "gender": normalized_gender,
         "method": normalized_method,
         "dayun_method": dayun_method,
         "analysis_datetime": analysis_datetime,

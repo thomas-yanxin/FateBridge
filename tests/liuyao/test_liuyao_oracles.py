@@ -37,9 +37,12 @@ def test_hidden_spirits_depend_strictly_on_base_hexagram(
     expected_hidden: list[tuple[str, str, bool, list[int]]],
 ) -> None:
     res = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code=base_code,
         changed_code=changed_code,
     )
@@ -72,9 +75,12 @@ def test_gua_shen_calculation(
     expected_positions: list[int],
 ) -> None:
     res = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code=gua_code,
         changed_code=gua_code,
     )
@@ -158,9 +164,12 @@ def test_advance_and_retreat_pairs() -> None:
     # 000000 坤 -> 100000 地雷复: line 1 坤下未 -> 震下子 (not advance),
     # 111011 风天小畜 (line 4 未) -> 111001? Let's test 110110 兑 (line 2 卯) -> 100110 震 (line 2 寅) = 退神!
     res = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code="110110",
         changed_code="100110",
     )
@@ -186,9 +195,12 @@ def test_moving_focus_guidance_modes(
     base: str, changed: str, expected_mode: str
 ) -> None:
     res = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code=base,
         changed_code=changed,
     )
@@ -197,9 +209,12 @@ def test_moving_focus_guidance_modes(
 
 def test_liuyao_audit_payload_budget_and_transports(surface_calls) -> None:
     payload = {
-        "date": "2024-05-20",
-        "time": "14:30:00",
-        "timezone": "Asia/Shanghai",
+        "analysis_year": 2024,
+        "analysis_month": 5,
+        "analysis_day": 20,
+        "analysis_hour": 14,
+        "analysis_minute": 30,
+        "analysis_timezone": "Asia/Shanghai",
         "gua_code": "100000",
         "changed_code": "100100",
     }
@@ -250,15 +265,21 @@ def test_liuyao_retires_conditional_analysis_and_event_horizon() -> None:
 
     with pytest.raises(ValidationError):
         SixYaoRequest(
-            date="2024-05-20",
-            time="14:30:00",
+            analysis_year=2024,
+            analysis_month=5,
+            analysis_day=20,
+            analysis_hour=14,
+            analysis_minute=30,
             event_horizon="near",
         )
 
     res = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30:00",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code="100000",
         changed_code="100100",
     )
@@ -273,7 +294,14 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     from fatebridge.core.requests.divination import SixYaoRequest
     from fatebridge.utils.errors import ParameterError, validation_error_result
 
-    base = {"date": "2024-05-20", "time": "14:30:00", "timezone": "Asia/Shanghai"}
+    base = {
+        "analysis_year": 2024,
+        "analysis_month": 5,
+        "analysis_day": 20,
+        "analysis_hour": 14,
+        "analysis_minute": 30,
+        "analysis_timezone": "Asia/Shanghai",
+    }
     cases = [
         ({**base, "lines": [{"value": 1}]}, "lines", "invalid_lines_count"),
         (
@@ -293,9 +321,12 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
 
     # calculate_sixyao_analysis returns the ParameterError envelope from resolve_focus
     static_changed = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code="100000",
         changed_code="100100",
         focus_kind="changed",
@@ -311,9 +342,12 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     ]
 
     mismatch = calculate_sixyao_analysis(
-        date="2024-05-20",
-        time="14:30",
-        timezone="Asia/Shanghai",
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
         gua_code="100000",
         changed_code="100100",
         focus_line=1,
@@ -348,9 +382,12 @@ def test_liuyao_post_prune_summary_and_classical_view() -> None:
 
     spec = SPECS["liuyao"]
     args = {
-        "date": "2024-05-20",
-        "time": "14:30:00",
-        "timezone": "Asia/Shanghai",
+        "analysis_year": 2024,
+        "analysis_month": 5,
+        "analysis_day": 20,
+        "analysis_hour": 14,
+        "analysis_minute": 30,
+        "analysis_timezone": "Asia/Shanghai",
         "gua_code": "100000",
         "changed_code": "100100",
     }

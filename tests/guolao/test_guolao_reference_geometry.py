@@ -32,7 +32,7 @@ def polar_payload(**changes):
         "birth_longitude": 18.96,
         "birth_latitude": 69.65,
         "use_true_solar_time": False,
-        "house_system": 3,
+        "house_system": "placidus",
         **changes,
     }
 
@@ -42,14 +42,16 @@ def chart(**changes):
 
 
 @pytest.mark.parametrize("latitude", [69.65, -69.65, 80.0, -80.0])
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_real_polar_placidus_error_retains_core_and_independent_angles(
     latitude, zodiac_type: str
 ) -> None:
     result = chart(birth_latitude=latitude, zodiac_type=zodiac_type)
-    reference = chart(birth_latitude=latitude, zodiac_type=zodiac_type, house_system=1)
+    reference = chart(
+        birth_latitude=latitude, zodiac_type=zodiac_type, house_system="alcabitus"
+    )
     assert "error" not in result
-    g = result["guolao"]
+    assert "guolao" not in result
     for key in [
         "bodies",
         "life_palace",
@@ -59,7 +61,7 @@ def test_real_polar_placidus_error_retains_core_and_independent_angles(
         "moira_patterns",
         "mansion_boundaries",
     ]:
-        assert g[key] == reference["guolao"][key]
+        assert result[key] == reference[key]
     assert result["angles"] == reference["angles"]
     assert result["houses"] == []
     for actual, other in zip(result["planets"], reference["planets"]):
@@ -67,7 +69,7 @@ def test_real_polar_placidus_error_retains_core_and_independent_angles(
         assert {k: v for k, v in actual.items() if k != "house"} == {
             k: v for k, v in other.items() if k != "house"
         }
-    geometry = g["profile"]["reference_geometry"]
+    geometry = result["profile"]["reference_geometry"]
     assert geometry["status"] == "partial"
     assert geometry["houses_status"] == "unavailable"
     assert geometry["angles_status"] == "available"
@@ -78,7 +80,7 @@ def test_real_polar_placidus_error_retains_core_and_independent_angles(
 
 
 @pytest.mark.parametrize("latitude", [90.0, -90.0])
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_exact_geographic_poles_have_no_assigned_rising_point_or_houses(
     latitude, zodiac_type: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -96,17 +98,17 @@ def test_exact_geographic_poles_have_no_assigned_rising_point_or_houses(
     monkeypatch.setattr(runtime, "ephemeris_call", no_house_call)
     result = chart(birth_latitude=latitude, zodiac_type=zodiac_type)
     assert "error" not in result
-    assert len(result["guolao"]["bodies"]) == 11
+    assert len(result["bodies"]) == 11
     assert result["houses"] == []
     assert all(p["house"] is None for p in result["planets"])
     assert result["angles"] == {
         key: {"longitude": None, "sign": None, "sign_zh": None}
         for key in ["ascendant", "midheaven"]
     }
-    assert result["guolao"]["conditions"]["is_day"] == (latitude > 0)
-    assert math.isfinite(result["guolao"]["conditions"]["solar_altitude"])
+    assert result["conditions"]["is_day"] == (latitude > 0)
+    assert math.isfinite(result["conditions"]["solar_altitude"])
     assert (
-        result["guolao"]["profile"]["reference_geometry"]["reason"]
+        result["profile"]["reference_geometry"]["reason"]
         == "geographic_pole_no_unique_rising_point"
     )
 
@@ -115,9 +117,12 @@ def test_target_sky_and_small_limit_are_independent_of_reference_house_availabil
     None
 ):
     target = datetime.fromisoformat("2027-06-01T00:00:00+08:00")
-    unavailable = chart(analysis_datetime=target, zodiac_type="Sidereal")
-    available = chart(analysis_datetime=target, zodiac_type="Sidereal", house_system=0)
-    assert unavailable["guolao"]["timing"] == available["guolao"]["timing"]
+    unavailable = chart(analysis_datetime=target, zodiac_type="sidereal")
+    available = chart(
+        analysis_datetime=target, zodiac_type="sidereal", house_system="whole_sign"
+    )
+    assert unavailable["timing"] == available["timing"]
+    assert unavailable["dongwei_daxian"] == available["dongwei_daxian"]
 
 
 def test_invalid_cusps_are_not_unwrapped_or_replaced(
@@ -141,10 +146,10 @@ def test_invalid_cusps_are_not_unwrapped_or_replaced(
     assert "error" not in result
     assert result["houses"] == []
     assert (
-        result["guolao"]["profile"]["reference_geometry"]["reason"]
+        result["profile"]["reference_geometry"]["reason"]
         == "requested_cusps_not_a_valid_ecliptic_partition"
     )
-    assert len(result["guolao"]["bodies"]) == 11
+    assert len(result["bodies"]) == 11
 
 
 @pytest.mark.parametrize(
@@ -175,9 +180,9 @@ def test_essential_or_unexpected_errors_are_not_hidden_as_optional_geometry(
         monkeypatch.setattr(runtime.swe, "get_ayanamsa_ex", lambda *args: (-1, 0.0))
     else:
         monkeypatch.setattr(runtime.swe, operation, fail)
-    result = chart(zodiac_type="Sidereal")
+    result = chart(zodiac_type="sidereal")
     assert "error" in result
-    assert "guolao" not in result
+    assert "bodies" not in result
 
 
 @pytest.mark.parametrize("latitude", [69.65, 90.0])
@@ -190,8 +195,8 @@ def test_partial_reference_geometry_across_native_mcp_rest_cli_and_projection(
         "API_KEY_AUTHENTICATOR",
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
-    payload = polar_payload(birth_latitude=latitude, zodiac_type="Sidereal")
-    fields = ["guolao", "planets", "angles", "houses"]
+    payload = polar_payload(birth_latitude=latitude, zodiac_type="sidereal")
+    fields = ["bodies", "profile", "planets", "angles", "houses"]
     options = {
         "as_of": "2026-10-22T12:00:00+08:00",
         "fields": fields,
@@ -236,12 +241,12 @@ def test_partial_reference_geometry_across_native_mcp_rest_cli_and_projection(
         SPEC.rest_path,
         json=payload,
         params={
-            "fields": "guolao.profile.reference_geometry.houses_status",
+            "fields": "profile.reference_geometry.houses_status",
         },
     )
     assert projection.status_code == 200, projection.text
     projected = projection.json()
-    assert projected["guolao"]["profile"]["reference_geometry"] == {
+    assert projected["profile"]["reference_geometry"] == {
         "houses_status": "unavailable"
     }
 
@@ -251,7 +256,9 @@ def test_sidereal_only_house_error_preserves_selected_angles_and_core(
 ) -> None:
     original = runtime.ephemeris_call
     injected = []
-    expected = chart(birth_latitude=31.22, zodiac_type="Sidereal", house_system=1)
+    expected = chart(
+        birth_latitude=31.22, zodiac_type="sidereal", house_system="alcabitus"
+    )
 
     def fail_sidereal(operation, *args, **kwargs):
         if operation != "houses_ex":
@@ -267,10 +274,10 @@ def test_sidereal_only_house_error_preserves_selected_angles_and_core(
         return original(operation, *args, **kwargs)
 
     monkeypatch.setattr(runtime, "ephemeris_call", fail_sidereal)
-    actual = chart(birth_latitude=31.22, zodiac_type="Sidereal")
+    actual = chart(birth_latitude=31.22, zodiac_type="sidereal")
     assert injected
     assert "error" not in actual
-    assert actual["guolao"]["bodies"] == expected["guolao"]["bodies"]
+    assert actual["bodies"] == expected["bodies"]
     assert actual["angles"] == expected["angles"]
     assert actual["houses"] == []
-    assert actual["guolao"]["profile"]["reference_geometry"]["status"] == "partial"
+    assert actual["profile"]["reference_geometry"]["status"] == "partial"

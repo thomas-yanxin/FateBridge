@@ -18,25 +18,25 @@
     {
       "object_id": "stove",
       "purpose": "stove",
-      "location_direction": "NE",
-      "facing_direction": "S",
+      "location_direction": "ne",
+      "facing_direction": "s",
       "subject_id": "a"
     },
     {
       "object_id": "bed",
       "purpose": "bed",
-      "location_direction": "N",
-      "facing_direction": "E",
+      "location_direction": "n",
+      "facing_direction": "e",
       "subject_id": "a"
     }
   ],
   "features": [
     {
-      "direction": "S",
+      "direction": "s",
       "classification": "water"
     },
     {
-      "direction": "N",
+      "direction": "n",
       "classification": "sand"
     }
   ],

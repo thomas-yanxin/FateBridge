@@ -10,11 +10,10 @@ from typing import Any
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.angle_definitions import ecliptic_horizon_angle_definition
-from fatebridge.core.astro.astrology_tables import SIGNS as SIGNS
+from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.continuous_lahiri import apparent_lahiri_origin
 from fatebridge.core.astro.earth_attitude import analytic_earth_attitude
 from fatebridge.core.astro.iers_ut1 import active_ut1
-from fatebridge.core.astro.julian_day import _julian_day as _julian_day
 from fatebridge.core.astro.reference import NAKSHATRAS, SU28
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.astro.tt_epoch import TTInstant
@@ -226,13 +225,13 @@ def _su28(longitude: float) -> str:
 def _week_ruler(target: datetime) -> str:
     weekday_index = target.weekday()
     return [
-        "Moon",
-        "Mars",
-        "Mercury",
-        "Jupiter",
-        "Venus",
-        "Saturn",
-        "Sun",
+        "moon",
+        "mars",
+        "mercury",
+        "jupiter",
+        "venus",
+        "saturn",
+        "sun",
     ][weekday_index]
 
 

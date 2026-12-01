@@ -10,8 +10,8 @@ from fatebridge.core.astro.geometry import Angle, angle_fraction, longitude_floa
 
 
 class HouseRecord(TypedDict):
-    id: str
-    lon: float
+    house: int
+    cusp_longitude: float
     sign: str
     sign_zh: str | None
 
@@ -64,8 +64,8 @@ class HouseGeometry:
     def records(self, sign_labels: Mapping[str, str]) -> list[HouseRecord]:
         return [
             {
-                "id": f"House{i + 1}",
-                "lon": longitude_float(cusp),
+                "house": i + 1,
+                "cusp_longitude": longitude_float(cusp),
                 "sign": SIGNS[int(cusp // 30)],
                 "sign_zh": sign_labels[SIGNS[int(cusp // 30)]],
             }

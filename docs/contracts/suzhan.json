@@ -6,7 +6,7 @@
     "astronomy": "已知钟时须同时明确完整经纬度才能计算星图，GPS分量优先且0°有效；缺项报错，不填默认地点。默认equatorial_research28仅为已声明现代距星研究口径；天文宿与农历本命宿分别读取。",
     "calendar_profile": "默认t1299_fullmoon27直接采用T1299下卷十五日望宿逆顺法及生日加十三的含首位算法，两法互核；NAOJ朔日表仅作独立交叉核验。",
     "calendar_reference": "calendar_basis=japanese_hutime_1002_1_utc09使用HuTime 1002.1冻结逐日参考（1872-02-09至2031-01-22、固定UTC+09）；核对calendar_system、calendar_backend、calendar_timezone与input_timezone。2015起为出版方参考推算，固定UTC+09不是历史日本地方时；文档2033与实际支持范围2031的差异保留，范围外不能换中国历补齐。",
-    "clock": "calendar_day保留入月日、上下卷日名（upper_name/lower_name）与一般日类（classifications）；当前不按民用0/12点或西方24行星时计算原典平明八时段，原文自称万不失一不是实证验收。",
+    "clock": "calendar_day保留入月日、上下卷日名（upper_name/lower_name）与一般日类（classifications）；当前不按民用0/12点或西方24行星时计算原典平明八时段。",
     "clock_text_position": "0398注15、0399注16及邻注0398注14关于248字特殊日段与93字平明八时段的位置互指属大正藏校记背景，不改变当前主表、事项或钟时计算；古代日界、桧尾半日及闰月补配优先级仍未建立。",
     "clothing": "activity=clothing区分裁缝tailoring_garments、制作making_garments、修理repairing_garments、穿着wearing_garments和穿新衣wearing_new_garments；裁缝可归制作，新衣穿着可归穿着，反向不推。royal_wearer仅为明确王者身份，衣事不代表购衣。",
     "complete_day_branches": "同run引用核验要求sukuyo.candidate_days；无跨日期分支时不生成该键，有分支时必须完整保留各日证据。公开suzhan可省略time或给null，直接保留未知时刻日期集合；chart与astronomy为空字典{}且validation.calculation_layers说明未计算，不填示例或默认钟时。已知钟时须同时明确完整经纬度才计算星图，不填默认地点。",
@@ -15,7 +15,7 @@
     "detail_hierarchy": "activity_details保留已确认事实，effective_activity_details和detail_inferences明示行为子类归入父类；购入金宝/牲畜、田地购入/出售及骑乘学习可归入买/卖/技能。分类不推出路程、付款方式、现金流或开始时间。",
     "documentary_layers": "善通寺109-5与840年八日曜序属相关文献背景，不覆盖calendar_day.classifications或事项；未释旁注不补入，实物年代及T2465见证身份未核定。",
     "historical_clock_arithmetic": "相马等NAOJ 2019研究中的具注历刻分换算（50刻/日等）属历史文献算术背景，不是本次日期的时刻复原或T1299原典，不用于混算或推出桧尾半日。",
-    "historical_day_ganzhi": "NAOJ历史参考以固定UTC+09午夜计日；不代表八字日柱、古代地方日界或平明已验收，不能推广成全部历史颁历认证。",
+    "historical_day_ganzhi": "NAOJ历史参考以固定UTC+09午夜计日，按冻结历史月首表换算，不混用八字日柱或古代地方日界。",
     "historical_reference": "显式calendar_basis=japanese_naoj_historical_utc09使用NAOJ冻结月首参考，前推公历0001-01-01至1872-12-31、固定UTC+09；不因地点或古代出生年自动选择。阴历年0只作来源上下文，非公元0年输入。453阴历年及以前为儀鳳暦平朔回推；454起亦为具历史校正的参考，不能称当时颁历、观测或地方钟时已证明。",
     "historical_source_variants": "NAOJ与HuTime1001.1在来源文献中存在210个分歧日期，二者部分共用文献来源。即使配宿相同也须保留历日与闰月口径差异，不能称全历史历法一致。1872年旧历十二月只存两天；1873-01-01不延续旧历，不自动切现代日本参考。",
     "interpretation": "引用同run计算字段与版本、原典位置；未知或partial不补造宿名、距离、概率或结论。",
@@ -30,7 +30,7 @@
     "six_palaces": "six_palace_reference按已确认natal_mansion本身计一，交付命/事/意/聚/同/克六个本命相对位置；未给本命则status=natal_mansion_required。不得由日宿、星期、六类相性或十二宫足表补出本命，也不得把这些位置直接当已判定七曜凌犯或六害期间。",
     "source_capture": "来源文件在内部校验；公开结果保留profile_calculation.mansion_method_id、profile_calculation.ruleset_id及short_month_assignment。Hinoo（calendar_profile=hinoo_t1299_host27）在T1299宿主表上应用T2465闰月复用与小月缺日补配；半日钟时映射与闰月／小月规则优先级仍未定，不称完整校勘或古历复原。",
     "special_days": "special_day_labels仍采用上卷大正主表；special_day_evidence分别交付primary与comparisons（上下卷大正校记，含unresolved_rows），明本仅作同底本背景参考，不代入主表或确定事项。冒/底未归并胃/氐；religious_learning才匹配甘露学道/经法，不泛化为一般学习或考试。下卷月与宿合仅作历日宿名查文献，不称已观察到物理月亮合宿。",
-    "taibai_direction_reference": "taibai_direction_reference按实际入月日查T1299下卷太白八方／地下／天上表，使用calendar.lunar_day（返回location、horizontal_direction、realm、row_id），不能以公历日、tithi、桧尾补配宿序或实测金星替代。明本校记删去初十／二十／三十天上行，缺文不等于无太白或已获行动允许；其他行正南等措辞按原字保留。",
+    "taibai_direction_reference": "taibai_direction_reference按实际入月日查T1299下卷太白八方／地下／天上表，使用calendar.lunar_day（返回location、horizontal_direction、realm、row_id），不能以公历日、tithi、桧尾补配宿序或实测金星替代。明本校记删去初十／二十／三十天上行，缺文保留为版本差异；其他行正南等措辞按原字保留。",
     "textual_half": "Hinoo短月补配的first_half/second_half必须明确给定；已知民用钟时不自动转换。闰月与补配规则次序未明时保留现代重建候选，不擅取唯一。",
     "travel_directions": "directional_travel交付下卷行动禁闭法的日宿/方向证言；northbound_journey、eastbound_journey、southbound_journey、westbound_journey只填已确认方向，不由GPS、出生地、目的地或角度推定。纵吉时亦不可行的原注不能被吉时抵销；壁宿南行在逐宿章与此章有相反证言，须同时呈现。明本吉/凶等校记不能覆盖当前所选大正主文，互字未定不猜成氐。宫序仅本段标签，不是上卷足表宫序或个人本命宫。",
     "unknown_time": "time省略/null只计算现有历法与事项证据；params.calculation_mode=calendar_date_only，params.birth_time_imputed=false，chart={}，astronomy={}。analysis_context保留所选历法、时区与输入；经纬度、宫制和盘式选项没有用于日历层。读取calendar、candidate_days及profile_calculation，不把一个已列候选当已确定。",
@@ -71,6 +71,10 @@
         "astronomy"
       ],
       "purpose": "展开现代天文 28 宿与月相参考坐标。"
+    },
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
     },
     "calendar_basis": {
       "fields": [
@@ -174,6 +178,85 @@
         },
         "type": "array"
       },
+      "analysis_day": {
+        "description": "公历日 (1-31)",
+        "maximum": 31,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_hour": {
+        "description": "已确认的当地钟时小时 (0-23)，用于按宿主时区定位历日。提供钟时和完整经纬度时计算星图。钟时未知时可省略，保留历法日期或半日候选。",
+        "maximum": 23,
+        "minimum": 0,
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "analysis_latitude": {
+        "description": "星图所需纬度，与经度成对提供，0有效。",
+        "maximum": 90,
+        "minimum": -90,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_longitude": {
+        "description": "星图所需经度，与纬度成对提供，0有效。",
+        "maximum": 180,
+        "minimum": -180,
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "analysis_minute": {
+        "default": 0,
+        "description": "当地钟时分钟 (0-59，默认 0)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_month": {
+        "description": "公历月份 (1-12)",
+        "maximum": 12,
+        "minimum": 1,
+        "type": "integer"
+      },
+      "analysis_place": {
+        "description": "地点名称（支持离线地名库自动补全 analysis_longitude / analysis_latitude / analysis_timezone）",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_second": {
+        "default": 0,
+        "description": "当地钟时秒数 (0-59，默认 0)",
+        "maximum": 59,
+        "minimum": 0,
+        "type": "integer"
+      },
+      "analysis_timezone": {
+        "default": "+08:00",
+        "description": "Timezone spec (IANA name or UTC offset, default +08:00)",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_utc_offset": {
+        "description": "Optional explicit UTC offset ±HH:MM[:SS]",
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "analysis_year": {
+        "description": "公历年份；历日宿按显式calendar_basis选择宿主历法与参考日界，默认现代中国农历UTC+08",
+        "type": "integer"
+      },
       "calendar_basis": {
         "default": "chinese_hko_utc08",
         "description": "宿主历法独立于出生时区和配宿档案。默认现代中国农历UTC+08；japanese_hutime_1002_1_utc09用1872-02-09至2031-01-22的HuTime逐日参考、固定UTC+09；2015起为出版方参考推算，非历史地方时或逐年神宫原刊验收，范围外不回退其他历法。japanese_naoj_historical_utc09为公元0001-01-01至1872-12-31的NAOJ历史月朔参考、固定UTC+09；早期纪年属重建，改历末月仅两天，保留跨出版方异日，非历史地方时或全部颁历验收。",
@@ -205,10 +288,6 @@
         ],
         "type": "string"
       },
-      "date": {
-        "description": "公历日期；历日宿按显式calendar_basis选择宿主历法与参考日界，默认现代中国农历UTC+08",
-        "type": "string"
-      },
       "distance_rule": {
         "default": "symmetric",
         "description": "三九法近/中/远距离规则：symmetric（对称折半，默认）/cyclic（循环序）/none（不分级）",
@@ -230,20 +309,21 @@
         "type": "integer"
       },
       "house_system": {
-        "default": "D",
-        "description": "Offline house system selector (0..8, SE letter, or name; default 'D'/8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
-        "type": [
-          "integer",
-          "string"
-        ]
-      },
-      "latitude": {
-        "description": "星图所需纬度，与经度成对提供。接受文本或十进制度，0有效。",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
+        "default": "equal_mc",
+        "description": "Canonical offline snake_case house system name (default 'equal_mc'). Explicit values must be a supported canonical offline snake_case house system name (whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal"
+        ],
+        "type": "string"
       },
       "leap_month_policy": {
         "default": "unresolved",
@@ -254,23 +334,8 @@
         ],
         "type": "string"
       },
-      "longitude": {
-        "description": "星图所需经度，与纬度成对提供。接受文本或十进制度，0有效。",
-        "type": [
-          "number",
-          "string",
-          "null"
-        ]
-      },
       "natal_mansion": {
         "description": "已核定的农历二十七宿本命宿（不含牛）；提供则计算本命六宫宿位置及命宿到历日宿的三九关系；七曜运行犯宿另未计算，不从黄经星图提取本命宿",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "place": {
-        "description": "地点名称（支持离线地名库自动补全 longitude / latitude / timezone）",
         "type": [
           "string",
           "null"
@@ -295,33 +360,20 @@
           "null"
         ]
       },
-      "time": {
-        "description": "已确认的当地钟时，用于按宿主时区定位历日。提供钟时和完整经纬度时计算星图。钟时未知时可省略，保留历法日期或半日候选。空字符串无效。",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
-      "timezone": {
-        "default": "+08:00",
-        "description": "Timezone spec",
-        "type": [
-          "string",
-          "null"
-        ]
-      },
       "zodiac_type": {
-        "default": "Tropic",
-        "description": "Offline zodiac selector: Tropic (0) or Sidereal (1, Lahiri).",
+        "default": "tropical",
+        "description": "Offline zodiac selector: 'tropical' or 'sidereal' (Lahiri).",
         "enum": [
-          "Tropic",
-          "Sidereal"
+          "tropical",
+          "sidereal"
         ],
         "type": "string"
       }
     },
     "required": [
-      "date"
+      "analysis_year",
+      "analysis_month",
+      "analysis_day"
     ],
     "type": "object"
   },

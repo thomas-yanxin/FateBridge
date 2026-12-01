@@ -11,6 +11,7 @@ from fatebridge.core.guolao.guolao import LifeDegreeMethod, build_chart
 from fatebridge.core.guolao.guolao_timing import enrich_guolao_timing
 from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.house_systems import normalize_offline_zodiac_code
 
 
 def _fractional_year_to_utc(year_value: float) -> datetime:
@@ -33,10 +34,10 @@ def calculate_guolao_chart(
     name: str | None = None,
     birth_place: str | None = None,
     birth_timezone: str | None = None,
-    birth_longitude: float | None = 116.4074,
-    birth_latitude: float | None = 39.9042,
+    birth_longitude: float | None = None,
+    birth_latitude: float | None = None,
     use_true_solar_time: bool = True,
-    house_system: int | str | None = None,
+    house_system: str | None = None,
     zodiac_type: str | None = None,
     zodiacal: int | str | None = None,
     mansion_frame: MansionFrame = "modern_equatorial",
@@ -48,6 +49,12 @@ def calculate_guolao_chart(
     window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute a complete Guolao Xingzong chart with optional timing and window pushdown."""
+    place_text = (birth_place or "").strip()
+    if not place_text or place_text == "未提供":
+        if birth_longitude is None:
+            birth_longitude = 116.4074
+        if birth_latitude is None:
+            birth_latitude = 39.9042
     birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -66,12 +73,8 @@ def calculate_guolao_chart(
     )
     if zodiacal is not None:
         selected_zodiacal: int | str | None = zodiacal
-    elif isinstance(zodiac_type, str):
-        selected_zodiacal = {
-            "tropic": 0,
-            "tropical": 0,
-            "sidereal": 1,
-        }.get(zodiac_type.strip().lower(), zodiac_type)
+    elif zodiac_type is not None:
+        selected_zodiacal = normalize_offline_zodiac_code(zodiac_type)
     else:
         selected_zodiacal = None
     payload = build_chart(
@@ -91,21 +94,19 @@ def calculate_guolao_chart(
             month_basis=month_basis,
         )
     if window_start is not None or window_end is not None:
-        guolao_section = payload.get("guolao")
-        if isinstance(guolao_section, dict):
-            dx = guolao_section.get("dongwei_daxian")
-            if isinstance(dx, dict) and isinstance(dx.get("periods"), list):
-                dx["periods"] = [
-                    period
-                    for period in dx["periods"]
-                    if isinstance(period, dict)
-                    and period.get("start_year") is not None
-                    and period.get("end_year") is not None
-                    and overlaps_window(
-                        _fractional_year_to_utc(float(period["start_year"])),
-                        _fractional_year_to_utc(float(period["end_year"])),
-                        window_start,
-                        window_end,
-                    )
-                ]
+        dx = payload.get("dongwei_daxian")
+        if isinstance(dx, dict) and isinstance(dx.get("periods"), list):
+            dx["periods"] = [
+                period
+                for period in dx["periods"]
+                if isinstance(period, dict)
+                and period.get("start_year") is not None
+                and period.get("end_year") is not None
+                and overlaps_window(
+                    _fractional_year_to_utc(float(period["start_year"])),
+                    _fractional_year_to_utc(float(period["end_year"])),
+                    window_start,
+                    window_end,
+                )
+            ]
     return payload

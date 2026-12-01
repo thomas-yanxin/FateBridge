@@ -38,7 +38,9 @@ POLAR_BIRTH = dict(
 
 def test_service_summary_keeps_an_actual_geographic_pole_qualification() -> None:
     result = calculate_core_chart_analysis(
-        **{**BIRTH, "birth_latitude": 90.0}, chart_variant="chart", house_system=0
+        **{**BIRTH, "birth_latitude": 90.0},
+        chart_variant="chart",
+        house_system="whole_sign",
     )
     note = result["chart_profile"]["angle_definition"]["note_zh"]
     assert note in result["summary"]
@@ -50,21 +52,21 @@ def test_service_summary_keeps_an_actual_partial_orbital_fallback(
     original = ephemeris._swisseph_planet_state
 
     def without_venus(planet, *args, **kwargs):
-        return None if planet == "Venus" else original(planet, *args, **kwargs)
+        return None if planet == "venus" else original(planet, *args, **kwargs)
 
     monkeypatch.setattr(ephemeris, "_swisseph_planet_state", without_venus)
     result = calculate_core_chart_analysis(
-        **BIRTH, chart_variant="chart", house_system=0
+        **BIRTH, chart_variant="chart", house_system="whole_sign"
     )
-    assert "Venus" in result["chart_profile"]["orbital_fallback"]["approximate_planets"]
+    assert "venus" in result["chart_profile"]["orbital_fallback"]["approximate_planets"]
     assert isinstance(result["summary"], str)
-    assert "轨道近似天体" in result["summary"] and "Venus" in result["summary"]
+    assert "轨道近似天体" in result["summary"] and "venus" in result["summary"]
 
 
-@pytest.mark.parametrize("house_system", [2, 6])
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("house_system", ["regiomontanus", "polich_page"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_public_polar_mc_is_common_sky_point_while_tenth_cusp_retains_branch(
-    house_system: int, zodiac_type: str
+    house_system: str, zodiac_type: str
 ) -> None:
     result = calculate_core_chart_analysis(
         **POLAR_BIRTH,
@@ -73,7 +75,10 @@ def test_public_polar_mc_is_common_sky_point_while_tenth_cusp_retains_branch(
         zodiac_type=zodiac_type,
     )
     equal = calculate_core_chart_analysis(
-        **POLAR_BIRTH, chart_variant="chart", house_system=0, zodiac_type=zodiac_type
+        **POLAR_BIRTH,
+        chart_variant="chart",
+        house_system="whole_sign",
+        zodiac_type=zodiac_type,
     )
     assert result["angles"] == equal["angles"]
     convention = result["chart_profile"]["house_axis_convention"]
@@ -90,7 +95,7 @@ def test_public_polar_mc_is_common_sky_point_while_tenth_cusp_retains_branch(
 
 
 @pytest.mark.parametrize("code", ["R", "C", "T"])
-@pytest.mark.parametrize("zodiac", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac", ["tropical", "sidereal"])
 def test_predictive_polar_mc_and_natal_use_same_physical_axis(
     code: str, zodiac: str
 ) -> None:

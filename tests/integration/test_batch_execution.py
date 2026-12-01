@@ -100,8 +100,8 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
         "bob": SubjectProfile.model_validate(BOB_PROFILE),
     }
     defaults: dict[str, object] = {
-        "house_system": "P",
-        "zodiac_type": "Tropic",
+        "house_system": "placidus",
+        "zodiac_type": "tropical",
         "zi_hour_policy": "night_zi_same_day_next_hour_stem",
         "use_true_solar_time": False,
         "analysis_year": 2026,
@@ -135,23 +135,29 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
         subjects=subjects,
         defaults=defaults,
     )
-    assert astro_args["house_system"] == "P"
-    assert astro_args["zodiac_type"] == "Tropic"
+    assert astro_args["house_system"] == "placidus"
+    assert astro_args["zodiac_type"] == "tropical"
     assert astro_args["use_true_solar_time"] is True
     assert "zi_hour_policy" not in astro_args
 
-    # Date/time tools map birth_date/birth_time/timezone/longitude/latitude
-    suzhan_args = resolve_call_arguments(
-        SPECS["suzhan"],
-        BatchCall(tool="suzhan", subject="bob"),
+    # Natal divination tools map canonical birth_* fields directly from subject
+    heluo_args = resolve_call_arguments(
+        SPECS["heluo"],
+        BatchCall(tool="heluo", subject="bob"),
         subjects=subjects,
         defaults=defaults,
     )
-    assert suzhan_args["date"] == "1992-03-02"
-    assert suzhan_args["time"] == "08:18"
-    assert suzhan_args["timezone"] == "Asia/Shanghai"
-    assert suzhan_args["longitude"] == 116.4074
-    assert suzhan_args["latitude"] == 39.9042
+    assert (
+        heluo_args["birth_year"],
+        heluo_args["birth_month"],
+        heluo_args["birth_day"],
+        heluo_args["birth_hour"],
+        heluo_args["birth_minute"],
+    ) == (1992, 3, 2, 8, 18)
+    assert heluo_args["birth_timezone"] == "Asia/Shanghai"
+    assert heluo_args["birth_longitude"] == 116.4074
+    assert heluo_args["birth_latitude"] == 39.9042
+    assert heluo_args["gender"] == "male"
 
     # Fengshui minggua avoids sending both birth_date and birth_year
     minggua_args = resolve_call_arguments(
@@ -163,7 +169,7 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert minggua_args["birth_date"] == "1990-05-15"
     assert "birth_year" not in minggua_args
     assert "effective_birth_year" not in minggua_args
-    assert minggua_args["timezone_name"] == "Asia/Shanghai"
+    assert minggua_args["birth_timezone"] == "Asia/Shanghai"
 
     # Dynamic inspection works for renamed fengshui-ergo fields (gender / birth_year) too
     from dataclasses import replace
@@ -172,7 +178,7 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
 
     class ErgoOccupant(BaseModel):
         subject_id: str | None = None
-        timezone_name: str = "Asia/Shanghai"
+        birth_timezone: str = "Asia/Shanghai"
         birth_date: str | None = None
         birth_year: int | None = None
         birth_at: str | None = None
@@ -200,9 +206,18 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
     request = BatchRequest.model_validate(
         {
             "subjects": {"alice": ALICE_PROFILE},
+            "context": {
+                "analysis_year": 2026,
+                "analysis_month": 10,
+                "analysis_day": 12,
+                "analysis_hour": 12,
+                "analysis_minute": 0,
+                "analysis_timezone": "Asia/Shanghai",
+                "analysis_place": "上海",
+            },
             "defaults": {
-                "house_system": "P",
-                "zodiac_type": "Tropic",
+                "house_system": "placidus",
+                "zodiac_type": "tropical",
                 "school": "default",
                 "zi_hour_policy": "day_rollover_at_23",
             },
@@ -221,11 +236,10 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
                 },
                 {"id": "astro", "tool": "astrology_chart", "subject": "alice"},
                 {"id": "vedic", "tool": "vedic_chart", "subject": "alice"},
-                {"id": "suzhan", "tool": "suzhan", "subject": "alice"},
+                {"id": "suzhan", "tool": "suzhan"},
                 {
                     "id": "lunar",
                     "tool": "lunar_calendar_time",
-                    "subject": "alice",
                     "arguments": {"time_alg": 0},
                 },
                 {"id": "minggua", "tool": "fengshui_minggua", "subject": "alice"},
@@ -250,14 +264,19 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
     ]
     assert all(item["ok"] for item in results)
 
-    # Fields projection on call 0
+    # Fields projection on call 0 (clock-free, no actionable alerts -> clean projection without run_metadata)
     bazi_res = results[0]["result"]
-    assert set(bazi_res) == {"day_master", "run_metadata"}
-    # Per-call run_metadata inside batch omits redundant tool_name and as_of (carried at batch level)
+    assert set(bazi_res) == {"day_master"}
+    # Call 1 requested include=["*"] -> retains receipt telemetry but strips batch-redundant as_of/tool_name
     ziwei_res = results[1]["result"]
     assert "as_of" not in ziwei_res["run_metadata"]
     assert "tool_name" not in ziwei_res["run_metadata"]
+    assert "run_id" in ziwei_res["run_metadata"]
     assert "replay" not in ziwei_res["run_metadata"]
+    # Call 2 uses default delivery -> omits high-entropy receipt telemetry
+    astro_res = results[2]["result"]
+    assert "run_id" not in astro_res["run_metadata"]
+    assert "as_of" not in astro_res["run_metadata"]
 
 
 def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
@@ -265,8 +284,8 @@ def test_multi_subject_compatibility_and_fengshui_pairing() -> None:
         {
             "subjects": {"alice": ALICE_PROFILE, "bob": BOB_PROFILE},
             "defaults": {
-                "house_system": "P",
-                "zodiac_type": "Tropic",
+                "house_system": "placidus",
+                "zodiac_type": "tropical",
                 "relationship_type": "marriage",
                 "relative_mode": "composite",
             },
@@ -416,8 +435,8 @@ def test_three_surface_batch_parity_mcp_rest_cli(
     request_payload = {
         "subjects": {"alice": ALICE_PROFILE, "bob": BOB_PROFILE},
         "defaults": {
-            "house_system": "P",
-            "zodiac_type": "Tropic",
+            "house_system": "placidus",
+            "zodiac_type": "tropical",
             "relationship_type": "general",
         },
         "as_of": "2026-10-12T12:00:00+08:00",
@@ -426,7 +445,7 @@ def test_three_surface_batch_parity_mcp_rest_cli(
                 "id": "alice_bazi",
                 "tool": "bazi_birth_chart",
                 "subject": "alice",
-                "fields": ["bazi_birth.day_master"],
+                "fields": ["day_master"],
             },
             {
                 "id": "alice_astro",
@@ -587,7 +606,7 @@ def test_batch_analysis_context_place_and_nested_extra_diagnostics(
     batch_payload = {
         "context": {
             "analysis_datetime": "2026-04-06T09:30:00+08:00",
-            "place": "杭州西湖区",
+            "analysis_place": "杭州西湖区",
         },
         "calls": [
             {"id": "qm", "tool": "qimen"},
@@ -639,14 +658,12 @@ def test_batch_analysis_context_place_and_nested_extra_diagnostics(
 
 
 def test_single_tool_offline_place_resolution() -> None:
-    from fatebridge.core.requests.divination import (
-        MeihuaAnalysisRequest,
-        SanShiUnitedRequest,
-    )
+    from fatebridge.core.requests.divination import MeihuaAnalysisRequest
     from fatebridge.core.requests.sanshi import (
         JinkouAnalysisRequest,
         LiuRengGodsRequest,
         QimenAnalysisRequest,
+        SanShiUnitedRequest,
     )
     from fatebridge.core.requests.western_events import (
         AstroHoraryRequest,
@@ -692,36 +709,45 @@ def test_single_tool_offline_place_resolution() -> None:
     assert mh.analysis_longitude is not None and mh.analysis_timezone == "Asia/Shanghai"
     assert "analysis_place" not in mh.service_inputs()
 
-    ss = SanShiUnitedRequest(date="2026-04-06", time="09:30:00", place="杭州西湖区")
-    assert ss.longitude is not None and float(ss.longitude) < 120.3
-    assert ss.timezone == "Asia/Shanghai"
-    assert "place" not in ss.service_inputs()
+    ss = SanShiUnitedRequest(
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=6,
+        analysis_hour=9,
+        analysis_minute=30,
+        analysis_place="杭州西湖区",
+    )
+    assert ss.analysis_longitude is not None and float(ss.analysis_longitude) < 120.3
+    assert ss.analysis_timezone == "Asia/Shanghai"
+    assert "analysis_place" not in ss.service_inputs()
 
     hr = AstroHoraryRequest(
-        question_year=2026,
-        question_month=4,
-        question_day=6,
-        question_hour=9,
-        place="杭州西湖区",
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=6,
+        analysis_hour=9,
+        analysis_place="杭州西湖区",
     )
-    assert hr.longitude is not None and hr.latitude is not None
-    assert hr.timezone_name == "Asia/Shanghai"
-    assert "place" not in hr.service_inputs()
+    assert hr.analysis_longitude is not None and hr.analysis_latitude is not None
+    assert hr.analysis_timezone == "Asia/Shanghai"
+    assert "analysis_place" not in hr.service_inputs()
 
-    # Solar clock must NOT populate timezone_name even when place is supplied
+    # Solar clock must NOT populate analysis_timezone even when analysis_place is supplied
     hr_solar = AstroHoraryRequest(
-        question_year=2026,
-        question_month=4,
-        question_day=6,
-        question_hour=9,
-        question_clock_basis="local_mean_solar",
-        place="杭州西湖区",
+        analysis_year=2026,
+        analysis_month=4,
+        analysis_day=6,
+        analysis_hour=9,
+        analysis_clock_basis="local_mean_solar",
+        analysis_place="杭州西湖区",
     )
-    assert hr_solar.longitude is not None and hr_solar.timezone_name is None
+    assert (
+        hr_solar.analysis_longitude is not None and hr_solar.analysis_timezone is None
+    )
 
-    mn = AstroMundaneRequest(year=2026, place="杭州西湖区")
-    assert mn.longitude is not None and mn.timezone_name == "Asia/Shanghai"
-    assert "place" not in mn.service_inputs()
+    mn = AstroMundaneRequest(analysis_year=2026, analysis_place="杭州西湖区")
+    assert mn.analysis_longitude is not None and mn.analysis_timezone == "Asia/Shanghai"
+    assert "analysis_place" not in mn.service_inputs()
 
 
 def test_batch_memoizes_shared_primitives_without_cross_batch_leakage(
@@ -754,7 +780,7 @@ def test_batch_memoizes_shared_primitives_without_cross_batch_leakage(
         {
             "context": {
                 "analysis_datetime": "2026-04-06T09:30:00+08:00",
-                "place": "杭州西湖区",
+                "analysis_place": "杭州西湖区",
             },
             "calls": [
                 {"id": "qm", "tool": "qimen"},
@@ -785,9 +811,12 @@ def test_batch_unseeded_random_calls_are_not_cached_even_with_explicit_seed_none
     req = BatchRequest.model_validate(
         {
             "context": {
-                "date": "2026-10-12",
-                "time": "12:00:00",
-                "timezone": "+08:00",
+                "analysis_year": 2026,
+                "analysis_month": 10,
+                "analysis_day": 12,
+                "analysis_hour": 12,
+                "analysis_minute": 0,
+                "analysis_timezone": "+08:00",
             },
             "calls": [
                 {

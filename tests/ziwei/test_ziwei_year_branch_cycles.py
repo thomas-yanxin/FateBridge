@@ -18,7 +18,7 @@ BIRTH = {
     "birth_hour": 14,
     "birth_minute": 30,
     "birth_timezone": "Asia/Shanghai",
-    "gender": "男",
+    "gender": "male",
     "use_true_solar_time": False,
 }
 TARGET = {
@@ -64,19 +64,18 @@ def test_annual_cycle_and_flowing_basis_match_three_surfaces(
     rest, tmp_path, capsys
 ) -> None:
     fields = [
-        "ziwei_horoscope.annual_cycles",
-        "ziwei_horoscope.scopes",
+        "annual_cycles",
+        "scopes",
     ]
     replies = projected_outputs(
         SPECS["ziwei_timing"], BIRTH | TARGET, fields, rest, tmp_path, capsys
     )
-    timing = [reply["ziwei_horoscope"] for reply in replies]
-    assert timing[0] == timing[1] == timing[2]
-    annual = timing[0]["annual_cycles"]
+    assert replies[0] == replies[1] == replies[2]
+    annual = replies[0]["annual_cycles"]
     assert annual["anchor_basis"] == "target_lunar_year_branch"
     assert annual["year_branch"] == "未"
     assert len(annual["jiangqian"]["positions"]) == 12
-    year = timing[0]["scopes"]["yearly"]
+    year = replies[0]["scopes"]["yearly"]
     assert year["flowing_star_basis"] == {
         "stem": "丁",
         "branch": "未",

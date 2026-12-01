@@ -9,19 +9,16 @@ from pydantic import Field, field_validator
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
     AstroHouseValidatorMixin,
-    TimeWindowMixin,
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.astro_vocab import ClassicalPlanet, ZodiacType
 from fatebridge.utils.house_systems import (
     TWELVE_HOUSE_SYSTEM_NOTE,
+    HouseSystem,
     normalize_zodiac_type,
 )
-
-ClassicalPlanet = Literal[
-    "Sun", "Moon", "Mercury", "Venus", "Mars", "Jupiter", "Saturn"
-]
 
 
 class AstroLifespanRequest(
@@ -50,11 +47,11 @@ class AstroHarmonicRequest(AstroLifespanRequest):
         le=360,
         description="Harmonic number H (1-360); natal longitudes are multiplied by H mod 360",
     )
-    orb: float = Field(
+    orb_limit: float = Field(
         default=2.0,
         ge=0,
         le=15,
-        description="Conjunction orb in degrees for detecting 同频合相 (harmonic conjunctions)",
+        description="Conjunction orb limit in degrees for detecting 同频合相 (harmonic conjunctions)",
     )
 
 
@@ -65,11 +62,11 @@ class AstroPlanetaryAgesRequest(AnalysisDateFields, AstroLifespanRequest):
 class AstroTriplicityRulersRequest(AstroLifespanRequest):
     """Request model for the 三分主星推运 (triplicity rulers) tool."""
 
-    lifespan: float = Field(
+    max_age_years: float = Field(
         default=75.0,
         gt=0,
         le=200,
-        description="Nominal lifespan (years) the stages divide — a dividing convention, not a prediction",
+        description="Nominal lifespan upper age bound (years) used to divide the triplicity stages",
     )
     division: Literal["thirds", "halves"] = Field(
         default="thirds",
@@ -83,7 +80,7 @@ class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("lunar_phase_progressions.phase_ingresses",),
+        unomit_paths=("phase_ingresses",),
     )
 
     max_age_years: float = Field(
@@ -101,9 +98,9 @@ class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
 class AstroDistributionsRequest(AstroTimedLifespanRequest):
     """Request model for the 界推运 / 分配法 (distributions) tool."""
 
-    time_key: Literal["Ptolemy", "Naibod"] = Field(
-        default="Ptolemy",
-        description="Time key for directing the Ascendant: Ptolemy (1°/yr) or Naibod",
+    time_key: Literal["ptolemy", "naibod"] = Field(
+        default="ptolemy",
+        description="Time key for directing the Ascendant: ptolemy (1°/yr) or naibod",
     )
     max_age_years: float = Field(
         default=90.0,
@@ -119,16 +116,16 @@ class AstroBalbillusRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("balbillus.periods.*.subperiods",),
+        unomit_paths=("periods.*.subperiods",),
     )
 
     start_planet: ClassicalPlanet = Field(
-        default="Sun",
-        description="Starting planet for the period chain (Sun/Moon/Mercury/Venus/Mars/Jupiter/Saturn)",
+        default="sun",
+        description="Starting planet for the period chain (sun/moon/mercury/venus/mars/jupiter/saturn)",
     )
     mode: Literal["nearest", "forward"] = Field(
         default="nearest",
-        description="Continuous exaltation-distance reading: nearest angular distance or forward from exaltation to natal longitude; proportional small-year reduction without fitted offsets. Historical degree conventions and the complete procedure remain unadjudicated.",
+        description="Continuous exaltation-distance reading: nearest angular distance or forward from exaltation to natal longitude; proportional small-year reduction without fitted offsets.",
     )
     max_age_years: float = Field(
         default=120.0,
@@ -144,7 +141,7 @@ class AstroKeypointsRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("numeric_aspect_periods.activations",),
+        unomit_paths=("activations",),
     )
 
     release_mode: Literal["soul", "body"] = Field(
@@ -163,8 +160,8 @@ class AstroYearSystem129Request(AstroTimedLifespanRequest):
     """Request model for the 129年系统 tool."""
 
     start_planet: ClassicalPlanet = Field(
-        default="Sun",
-        description="Starting planet for the small-year rotation (Sun/Moon/Mercury/Venus/Mars/Jupiter/Saturn)",
+        default="sun",
+        description="Starting planet for the small-year rotation (sun/moon/mercury/venus/mars/jupiter/saturn)",
     )
     max_age_years: float = Field(
         default=129.0,
@@ -182,21 +179,21 @@ class AstroPlanetaryArcRequest(AnalysisDateFields, AstroTimedLifespanRequest):
         default_span_days=1826,
     )
 
-    arc_source: ClassicalPlanet | Literal["Ascendant", "Medium_Coeli"] = Field(
-        default="Moon",
-        description="Body whose secondary-progressed arc directs the whole chart (default Moon)",
+    arc_source: ClassicalPlanet | Literal["ascendant", "midheaven"] = Field(
+        default="moon",
+        description="Body whose secondary-progressed arc directs the whole chart (default moon)",
     )
-    orb: float = Field(
+    orb_limit: float = Field(
         default=1.0,
         ge=0,
         le=15,
-        description="Aspect orb in degrees for directed-to-natal hits",
+        description="Aspect orb limit in degrees for directed-to-natal aspects",
     )
     max_hits: int | None = Field(
         default=None,
         ge=1,
         le=500,
-        description="Optional cap on returned aspect hits (default None returns all hits within orb).",
+        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
     )
 
 
@@ -206,20 +203,20 @@ class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("persian_directions.hits",),
+        unomit_paths=("aspects",),
     )
 
     max_age_years: float = Field(
         default=90.0,
         gt=0,
         le=200,
-        description="Upper age bound (years) for the symbolic 1°/year hit list",
+        description="Upper age bound (years) for the symbolic 1°/year aspect list",
     )
-    limit: int | None = Field(
+    max_hits: int | None = Field(
         default=120,
         ge=1,
         le=2000,
-        description="Maximum hits returned in chronological order (default 120; null returns all hits up to max_age_years).",
+        description="Maximum aspects returned in chronological order (default 120; null returns all hits up to max_age_years).",
     )
 
 
@@ -230,11 +227,11 @@ class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
         max_span_years=72,
         max_items=50,
         default_span_days=1826,
-        unomit_paths=("age_point.points",),
+        unomit_paths=("points",),
     )
 
-    zodiac_type: Literal["Tropic", "Sidereal"] = Field(
-        default="Tropic", description="Zodiac type: Tropic or Sidereal"
+    zodiac_type: ZodiacType = Field(
+        default="tropical", description="Zodiac type: tropical or sidereal"
     )
     max_age_years: float = Field(
         default=72.0,
@@ -255,31 +252,29 @@ class AstroVedicProgRequest(
     AstroHouseValidatorMixin,
     AstroBirthRequest,
 ):
-    """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool (fixed Sidereal)."""
+    """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool (fixed sidereal)."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
         default_span_days=1826,
     )
 
-    house_system: int | str = Field(
-        default="P",
-        description="House system, any convention: SE letter ('P'=Placidus, "
-        "'R'=Regiomontanus, 'W'=whole sign, 'D'=equal_mc), key ('placidus', "
-        "'equal_mc'), or integer code 0..8 (3=Placidus, 8=equal_mc)."
+    house_system: HouseSystem = Field(
+        default="placidus",
+        description="Canonical snake_case house system name (e.g. 'placidus', 'regiomontanus', 'whole_sign', 'equal_mc')."
         + TWELVE_HOUSE_SYSTEM_NOTE,
     )
-    orb: float = Field(
+    orb_limit: float = Field(
         default=1.5,
         ge=0,
         le=15,
-        description="Aspect orb (degrees) for progressed→natal hits",
+        description="Aspect orb limit (degrees) for progressed→natal aspects",
     )
     max_hits: int | None = Field(
         default=None,
         ge=1,
         le=500,
-        description="Optional cap on returned aspect hits (default None returns all hits within orb).",
+        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
     )
 
 
@@ -291,6 +286,9 @@ class AstroJaynesProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
         default_span_days=1826,
     )
 
-    orb: float = Field(
-        default=1.0, ge=0, le=5, description="Declination orb (degrees) for parallels"
+    orb_limit: float = Field(
+        default=1.0,
+        ge=0,
+        le=5,
+        description="Declination orb limit (degrees) for parallels",
     )

@@ -7,9 +7,9 @@ from fatebridge.core.astro.ephemeris import (
 )
 from fatebridge.core.astro.geometry import (
     _angles,
-    _julian_day,
     _sign_name,
 )
+from fatebridge.core.astro.julian_day import _julian_day
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.requests.astrology import AstroChartRequest
 from fatebridge.services.astrology import (
@@ -44,14 +44,14 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
     assert chart["chart_profile"]["chart_type"] == "chart"
     assert len(chart["houses"]) == 12
     assert len(chart["planets"]) >= 10
-    assert any(item["id"] == "Sun" for item in chart["planets"])
-    assert any(item["id"] == "Moon" for item in chart["planets"])
+    assert any(item["id"] == "sun" for item in chart["planets"])
+    assert any(item["id"] == "moon" for item in chart["planets"])
     assert isinstance(chart["angles"]["ascendant"]["longitude"], float)
 
     assert chart13["chart_profile"]["chart_type"] == "chart13"
     assert len(chart13["thirteen_sectors"]) == 13
     assert "sector13" in next(
-        item for item in chart13["planets"] if item["id"] == "Sun"
+        item for item in chart13["planets"] if item["id"] == "sun"
     )
 
     assert hellen["chart_profile"]["chart_type"] == "hellen_chart"
@@ -60,12 +60,12 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
     assert "lot_of_fortune" in hellen["hellenistic"]
 
     assert guolao["chart_profile"]["chart_type"] == "guolao_chart"
-    assert guolao["guolao"]["lunar_mansion_system"] == "modern_research_anchors_v1"
-    assert len(guolao["guolao"]["planetary_mansions"]) >= 7
+    assert guolao["lunar_mansion_system"] == "modern_research_anchors_v1"
+    assert len(guolao["planetary_mansions"]) >= 7
 
-    assert india["vedic_chart"]["ayanamsa"] == "lahiri"
-    assert india["vedic_chart"]["ayanamsha"] > 0
-    assert india["vedic_chart"]["moon_nakshatra"]
+    assert india["ayanamsa"] == "lahiri"
+    assert india["ayanamsa_degrees"] > 0
+    assert india["moon_nakshatra"]
 
     assert "interpretation" not in chart
     assert isinstance(chart["summary"], str)
@@ -77,7 +77,7 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
         for item in chart["aspects"]
     )
     by_id = {item["id"]: item for item in chart["planets"]}
-    for body_name in ("Uranus", "Neptune", "Pluto", "North Node"):
+    for body_name in ("uranus", "neptune", "pluto", "north_node"):
         assert by_id[body_name]["dignity"] == {}
 
 
@@ -171,8 +171,8 @@ def test_core_chart_accepts_but_ignores_gender() -> None:
         birth_latitude=39.9042,
         birth_place="北京",
     )
-    male = calculate_core_chart_analysis(gender="男", **payload)
-    female = calculate_core_chart_analysis(gender="女", **payload)
+    male = calculate_core_chart_analysis(gender="male", **payload)
+    female = calculate_core_chart_analysis(gender="female", **payload)
     assert male["angles"] == female["angles"]
     assert male["planets"] == female["planets"]
 
@@ -198,8 +198,8 @@ def test_core_chart_prefers_local_ephemeris_runtime_when_available() -> None:
     expected_sun, _ = swe.calc(tt, swe.SUN, swe.FLG_SWIEPH)
     expected_moon, _ = swe.calc(tt, swe.MOON, swe.FLG_SWIEPH)
 
-    sun = next(item for item in chart["planets"] if item["id"] == "Sun")
-    moon = next(item for item in chart["planets"] if item["id"] == "Moon")
+    sun = next(item for item in chart["planets"] if item["id"] == "sun")
+    moon = next(item for item in chart["planets"] if item["id"] == "moon")
 
     assert chart["chart_profile"]["engine_precision"] == "ephemeris_runtime_model"
     assert chart["chart_profile"]["engine_backend"] == "swisseph_api"
@@ -227,13 +227,13 @@ def test_core_chart_offline_options_preserve_defaults_and_allow_overrides() -> N
     )
     whole_sign_chart = calculate_core_chart_analysis(
         chart_variant="chart",
-        house_system=0,
+        house_system="whole_sign",
         **astro_payload(),
     )
     equal_mc_sidereal_chart = calculate_core_chart_analysis(
         chart_variant="chart",
-        house_system=8,
-        zodiac_type="Sidereal",
+        house_system="equal_mc",
+        zodiac_type="sidereal",
         **astro_payload(),
     )
 
@@ -241,7 +241,7 @@ def test_core_chart_offline_options_preserve_defaults_and_allow_overrides() -> N
     assert default_chart["chart_profile"]["house_system_code"] == 3
     assert default_chart["chart_profile"]["house_system_source"] == "variant_default"
     assert default_chart["chart_profile"]["zodiac"] == "tropical"
-    assert default_chart["chart_profile"]["zodiacal"] == 0
+    assert "zodiacal" not in default_chart["chart_profile"]
 
     assert whole_sign_chart["chart_profile"]["house_system"] == "whole_sign"
     assert whole_sign_chart["chart_profile"]["house_system_code"] == 0
@@ -259,9 +259,9 @@ def test_core_chart_offline_options_preserve_defaults_and_allow_overrides() -> N
         == "恒星黄道，岁差:Lahiri"
     )
     assert equal_mc_sidereal_chart["chart_profile"]["ayanamsha"] > 0
-    default_sun = next(item for item in default_chart["planets"] if item["id"] == "Sun")
+    default_sun = next(item for item in default_chart["planets"] if item["id"] == "sun")
     sidereal_sun = next(
-        item for item in equal_mc_sidereal_chart["planets"] if item["id"] == "Sun"
+        item for item in equal_mc_sidereal_chart["planets"] if item["id"] == "sun"
     )
     assert default_sun["longitude"] != sidereal_sun["longitude"]
 
@@ -292,8 +292,8 @@ def test_germany_chart_returns_midpoint_payload() -> None:
 def test_germany_chart_respects_core_house_and_zodiac_overrides() -> None:
     result = calculate_germany_chart_analysis(
         **astro_payload(),
-        house_system=0,
-        zodiac_type="Sidereal",
+        house_system="whole_sign",
+        zodiac_type="sidereal",
     )
 
     assert result["chart_profile"]["house_system"] == "whole_sign"
@@ -312,8 +312,19 @@ def test_house_system_offline_defaults_are_consistent() -> None:
     from fatebridge.core.requests.astrology import AstroRelativeFlatRequest
     from fatebridge.core.requests.divination import OtherBuRequest, SuZhanRequest
 
-    assert SuZhanRequest(date="2000-12-10", time="09:55:00").house_system == "D"
-    assert OtherBuRequest(planet="Sun", sign="Aries", house=0).house_system == "D"
+    assert (
+        SuZhanRequest(
+            analysis_year=2000,
+            analysis_month=12,
+            analysis_day=10,
+            analysis_hour=9,
+            analysis_minute=55,
+        ).house_system
+        == "equal_mc"
+    )
+    assert (
+        OtherBuRequest(planet="sun", sign="aries", house=0).house_system == "equal_mc"
+    )
     flat = AstroRelativeFlatRequest(
         inner_birth_year=2000,
         inner_birth_month=12,
@@ -328,7 +339,7 @@ def test_house_system_offline_defaults_are_consistent() -> None:
         outer_birth_longitude=120.0,
         outer_birth_latitude=30.0,
     )
-    assert flat.house_system == "P"
+    assert flat.house_system == "placidus"
 
 
 def test_relative_chart_returns_canonical_layers_and_metadata() -> None:
@@ -344,7 +355,7 @@ def test_relative_chart_returns_canonical_layers_and_metadata() -> None:
             "birth_minute": 18,
         },
         relative_mode="composite",
-        house_system=0,
+        house_system="whole_sign",
         zodiac_type="Sidereal",
     )
 
@@ -355,8 +366,11 @@ def test_relative_chart_returns_canonical_layers_and_metadata() -> None:
     assert result["relationship_profile"]["relative_mode_label_zh"] == "组合盘"
     assert result["relationship_profile"]["primary_layer"] == "composite_chart"
     assert result["relationship_profile"]["mode_status"] == "implemented"
-    assert result["relationship_profile"]["hsys"] == 0
-    assert result["relationship_profile"]["zodiacal"] == 1
+    assert result["relationship_profile"]["house_system"] == "whole_sign"
+    assert result["relationship_profile"]["zodiac_mode"] == "sidereal"
+    assert "hsys" not in result["relationship_profile"]
+    assert "zodiacal" not in result["relationship_profile"]
+    assert "marks_charts" not in result
     assert result["synastry_aspects"]
     assert result["in_to_out_aspects"]
     assert result["out_to_in_aspects"]
@@ -397,19 +411,19 @@ def test_relative_derived_layers_inherit_runtime_precision_from_sources() -> Non
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
         relative_mode="composite",
-        house_system=0,
+        house_system="whole_sign",
     )
     timespace_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
         relative_mode="timespace",
-        house_system=0,
+        house_system="whole_sign",
     )
     marks_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
         outer_payload=outer_payload,
         relative_mode="marks",
-        house_system=0,
+        house_system="whole_sign",
     )
 
     assert (
@@ -454,10 +468,16 @@ def test_relative_derived_layers_inherit_runtime_precision_from_sources() -> Non
         marks_result["relationship_profile"]["engine_precision"] == expected_precision
     )
     assert marks_result["relationship_profile"]["engine_backend"] == expected_backend
-    assert (
-        marks_result["chart"]["chart_profile"]["engine_precision"] == expected_precision
-    )
-    assert marks_result["chart"]["chart_profile"]["engine_backend"] == expected_backend
+    assert "chart" not in marks_result
+    for role in ("inner", "outer"):
+        assert (
+            marks_result["marks_charts"][role]["chart_profile"]["engine_precision"]
+            == expected_precision
+        )
+        assert (
+            marks_result["marks_charts"][role]["chart_profile"]["engine_backend"]
+            == expected_backend
+        )
 
 
 def test_relative_chart_canonical_influence_mode() -> None:
@@ -563,7 +583,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_minute": 18,
         },
         relative_mode="influence",
-        house_system=0,
+        house_system="whole_sign",
     )
     timespace_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
@@ -577,7 +597,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=0,
+        house_system="whole_sign",
     )
     marks_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
@@ -591,7 +611,7 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
             "birth_minute": 18,
         },
         relative_mode="marks",
-        house_system=0,
+        house_system="whole_sign",
     )
 
     assert (
@@ -624,13 +644,20 @@ def test_relative_influence_timespace_and_marks_modes_expose_distinct_primary_la
 
     assert marks_result["relationship_profile"]["relative_mode_normalized"] == "marks"
     assert marks_result["relationship_profile"]["primary_layer"] == "marks_chart_pair"
-    assert marks_result["chart"] == marks_result["marks_charts"]["inner"]
+    assert "chart" not in marks_result
+    assert "marks_charts" not in timespace_result
+    assert "marks_charts" not in influence_result
     assert set(marks_result["marks_charts"]) == {"inner", "outer"}
-    assert marks_result["chart"]["chart_profile"]["chart_type"] == "marks"
-    assert marks_result["chart"]["chart_profile"]["house_system"] == "whole_sign"
+    assert (
+        marks_result["marks_charts"]["inner"]["chart_profile"]["chart_type"] == "marks"
+    )
+    assert (
+        marks_result["marks_charts"]["inner"]["chart_profile"]["house_system"]
+        == "whole_sign"
+    )
     assert (
         timespace_result["chart"]["angles"]["ascendant"]["longitude"]
-        != marks_result["chart"]["angles"]["ascendant"]["longitude"]
+        != marks_result["marks_charts"]["inner"]["angles"]["ascendant"]["longitude"]
     )
 
 
@@ -647,7 +674,7 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=0,
+        house_system="whole_sign",
     )
     equal_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
@@ -661,7 +688,7 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=8,
+        house_system="equal_mc",
     )
 
     assert (
@@ -681,17 +708,17 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
 
 
 def test_relative_hsys_one_to_seven_are_available_offline() -> None:
-    expected_house_systems = {
-        1: "alcabitus",
-        2: "regiomontanus",
-        3: "placidus",
-        4: "koch",
-        5: "vehlow_equal",
-        6: "polich_page",
-        7: "sripati",
-    }
+    expected_house_systems = (
+        "alcabitus",
+        "regiomontanus",
+        "placidus",
+        "koch",
+        "vehlow_equal",
+        "polich_page",
+        "sripati",
+    )
 
-    for house_system, expected_house_system in expected_house_systems.items():
+    for house_system in expected_house_systems:
         result = calculate_relative_chart_analysis(
             inner_payload=astro_payload(),
             outer_payload={
@@ -707,12 +734,9 @@ def test_relative_hsys_one_to_seven_are_available_offline() -> None:
             house_system=house_system,
         )
 
-        assert (
-            result["inner_chart"]["chart_profile"]["house_system"]
-            == expected_house_system
-        )
-        assert result["chart"]["chart_profile"]["house_system"] == expected_house_system
-        assert result["relationship_profile"]["house_system"] == expected_house_system
+        assert result["inner_chart"]["chart_profile"]["house_system"] == house_system
+        assert result["chart"]["chart_profile"]["house_system"] == house_system
+        assert result["relationship_profile"]["house_system"] == house_system
         assert result["chart"]["houses"]
 
 
@@ -729,14 +753,14 @@ def test_relative_unsupported_hsys_returns_error_payload() -> None:
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=9,
+        house_system=9,  # type: ignore[arg-type]
     )
 
     assert result == {
         "error": (
-            "house_system must be an integer code 0..8 or a supported offline house "
-            "system letter/name (W, B, R, P, K, V, T, S, D, E); boolean and "
-            "floating-point values are invalid."
+            "house_system must be a supported canonical offline snake_case house system name "
+            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
+            "'polich_page', 'sripati', 'equal_mc', 'equal')."
         ),
         "error_code": "validation_error",
         "status_code": 400,
@@ -757,8 +781,8 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=0,
-        zodiac_type="Tropic",
+        house_system="whole_sign",
+        zodiac_type="tropical",
     )
     sidereal_result = calculate_relative_chart_analysis(
         inner_payload=astro_payload(),
@@ -772,8 +796,8 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=0,
-        zodiac_type="Sidereal",
+        house_system="whole_sign",
+        zodiac_type="sidereal",
     )
 
     assert tropical_result["inner_chart"]["chart_profile"]["zodiac"] == "tropical"
@@ -811,12 +835,12 @@ def test_relative_unsupported_zodiacal_returns_error_payload() -> None:
             "birth_minute": 18,
         },
         relative_mode="timespace",
-        house_system=0,
+        house_system="whole_sign",
         zodiac_type="Invalid",
     )
 
     assert result == {
-        "error": "zodiac_type must be 'Tropic' or 'Sidereal'",
+        "error": "zodiac_type must be 'tropical' or 'sidereal'",
         "error_code": "validation_error",
         "status_code": 400,
         "retryable": False,
@@ -836,8 +860,8 @@ def test_relative_invalid_mode_returns_structured_validation_error() -> None:
             "birth_minute": 18,
         },
         relative_mode="banana",
-        house_system=0,
-        zodiac_type="Tropic",
+        house_system="whole_sign",
+        zodiac_type="tropical",
     )
 
     assert result["error_code"] == "validation_error"
@@ -1021,18 +1045,24 @@ def test_relative_chart_computes_only_selected_single_chart(
     assert "relationship_mode" not in result["relationship_profile"]
     if mode in {"compare", "influence"}:
         assert result["chart"] == {}
+        assert "marks_charts" not in result
+    elif mode == "marks":
+        assert "chart" not in result
+        assert result["marks_charts"]["inner"]["planets"]
+        assert result["marks_charts"]["outer"]["planets"]
     else:
         assert result["chart"]["planets"]
+        assert "marks_charts" not in result
 
 
 def test_balance_excludes_lunar_nodes() -> None:
     from fatebridge.core.astro.parts import _balance
 
     planets = [
-        {"id": "Sun", "element": "Fire", "modality": "Mutable"},
-        {"id": "Moon", "element": "Air", "modality": "Mutable"},
-        {"id": "North Node", "element": "Water", "modality": "Cardinal"},
-        {"id": "South Node", "element": "Earth", "modality": "Fixed"},
+        {"id": "sun", "element": "fire", "modality": "mutable"},
+        {"id": "moon", "element": "air", "modality": "mutable"},
+        {"id": "north_node", "element": "water", "modality": "cardinal"},
+        {"id": "south_node", "element": "earth", "modality": "fixed"},
     ]
     assert _balance(planets, "element") == {"fire": 1, "air": 1}
     assert _balance(planets, "modality") == {"mutable": 2}
@@ -1188,19 +1218,28 @@ def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> Non
         req = rel_spec.request_model.model_validate({**rel_ex, "relative_mode": mode})
         raw = execute_with_receipt(rel_spec, req)
         default_res = deliver_response(deepcopy(raw), spec=rel_spec)
-        assert "aspects" not in default_res["chart"]
-        assert "houses" not in default_res["chart"]
-        assert "相位" not in default_res["chart"]["summary"]
-        assert "宫位" not in default_res["chart"]["summary"]
         assert "条相位" not in default_res["summary"]
         if mode == "marks":
+            assert "chart" not in default_res
             for role_chart in default_res["marks_charts"].values():
                 assert "aspects" not in role_chart
                 assert "houses" not in role_chart
                 assert "相位" not in role_chart["summary"]
+        else:
+            assert "marks_charts" not in default_res
+            assert "aspects" not in default_res["chart"]
+            assert "houses" not in default_res["chart"]
+            assert "相位" not in default_res["chart"]["summary"]
+            assert "宫位" not in default_res["chart"]["summary"]
 
         full_res = deliver_response(deepcopy(raw), spec=rel_spec, include=["*"])
-        assert full_res["chart"]["aspects"]
+        if mode == "marks":
+            assert "chart" not in full_res
+            assert full_res["marks_charts"]["inner"]["aspects"]
+            assert full_res["marks_charts"]["outer"]["aspects"]
+        else:
+            assert "marks_charts" not in full_res
+            assert full_res["chart"]["aspects"]
         assert "条相位" in full_res["summary"]
 
     inf_req = rel_spec.request_model.model_validate(

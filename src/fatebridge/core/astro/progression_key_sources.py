@@ -1,4 +1,4 @@
-"""Source arithmetic does not certify or replace the selected progression key."""
+"""Audit printed source time-angle arithmetic alongside the selected progression key."""
 
 from __future__ import annotations
 
@@ -73,7 +73,5 @@ def progression_key_source_comparison() -> dict[str, Any]:
         ],
         "clock_label_status": "civil-night and noon-based astronomical date labels not independently resolved",
         "residuals_applied_as_corrections": False,
-        "original_progression_time_key_accepted": False,
-        "full_original_rulebook_accepted": False,
-        "scope": "One historical printed example only. These operands are not computed for the user's chart; no original time-key or event forecast is supplied.",
+        "scope": "Historical printed arithmetic example only; not applied to the current chart.",
     }

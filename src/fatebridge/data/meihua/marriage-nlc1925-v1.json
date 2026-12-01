@@ -15,7 +15,7 @@
       "一二",
       "一三"
     ],
-    "attribution_scope": "Hosting catalogue metadata; no independent authorship or edition authentication"
+    "attribution_scope": "Hosting catalogue metadata"
   },
   "comparison_source": {
     "id": "wikisource_1441921",
@@ -37,10 +37,9 @@
       "topic": "marriage",
       "relation": "体克用",
       "quote": "體尅用可成但成之遲",
-      "reading": "所选章句取可成而成迟的传统象义，迟未换算成日期，也未核定现实婚姻结果",
+      "reading": "所选章句取可成而成迟之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "relative_only_not_numeric",
       "source_witness": {
@@ -61,10 +60,9 @@
       "topic": "marriage",
       "relation": "用克体",
       "quote": "用尅體不可成成亦有害",
-      "reading": "所选章句取不可成及成亦有害的历史象义，未据此作现实婚姻裁决或灾祸断言",
+      "reading": "所选章句取不可成及成亦有害之象",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -85,10 +83,9 @@
       "topic": "marriage",
       "relation": "体生用",
       "quote": "體生用婚難成或因婚有失",
-      "reading": "所选章句并记婚难成与或因婚有失，保留或字，不将两句改为必然同现的现实损失",
+      "reading": "所选章句并记婚难成与或因婚有失，保留“或”字并列结构",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -109,10 +106,9 @@
       "topic": "marriage",
       "relation": "用生体",
       "quote": "用生體婚易成或因婚有得",
-      "reading": "所选章句并记婚易成与或因婚有得，保留或字，不将两句改为必然同现的现实收益",
+      "reading": "所选章句并记婚易成与或因婚有得，保留“或”字并列结构",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -133,10 +129,9 @@
       "topic": "marriage",
       "relation": "体用比和",
       "quote": "體用比和婚姻吉利",
-      "reading": "所选初始句明写比和及婚姻吉利，后段比利异文另列，未核实伴侣适配或实际婚姻结果",
+      "reading": "所选初始句明写比和及婚姻吉利，后段“比利”异文另列",
       "semantic_tags": [
-        "selected_initial_relation_clause",
-        "historical_conditional_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -248,8 +243,7 @@
       }
     ],
     "selection_scope": "unadjudicated_original_target_role",
-    "automatic_appearance_character_or_ethnicity_inference": false,
-    "scope": "Documentary historical wording, not facts or a classifier of any person"
+    "scope": "Historical trigram-to-appearance clauses from 婚姻占第五; target role unadjudicated."
   },
   "unresolved": [
     "supplement_generation_actor_scope",

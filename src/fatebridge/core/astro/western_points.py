@@ -19,88 +19,113 @@ from fatebridge.core.astro.geometry import (
     normalize_angle,
 )
 from fatebridge.core.astro.native_chart import NativePoint, NativeSubject
+from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
+from fatebridge.utils.astro_vocab import (
+    canonical_body_id,
+    canonical_house_label,
+    canonical_sign_id,
+    engine_body_name,
+)
 
 TIMING_POINT_NAMES = [
-    "Sun",
-    "Moon",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Ascendant",
-    "Medium_Coeli",
+    "sun",
+    "moon",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "ascendant",
+    "midheaven",
 ]
 TRANSIT_POINT_NAMES = [
     *TIMING_POINT_NAMES,
-    "Uranus",
-    "Neptune",
-    "Pluto",
+    "uranus",
+    "neptune",
+    "pluto",
 ]
 
+# Maps canonical snake_case body/angle IDs to NativeSubject attribute keys.
 POINT_ATTRIBUTE_NAMES = {
-    "Sun": "sun",
-    "Moon": "moon",
-    "Mercury": "mercury",
-    "Venus": "venus",
-    "Mars": "mars",
-    "Jupiter": "jupiter",
-    "Saturn": "saturn",
-    "Uranus": "uranus",
-    "Neptune": "neptune",
-    "Pluto": "pluto",
-    "Ascendant": "ascendant",
-    "Medium_Coeli": "medium_coeli",
+    "sun": "sun",
+    "moon": "moon",
+    "mercury": "mercury",
+    "venus": "venus",
+    "mars": "mars",
+    "jupiter": "jupiter",
+    "saturn": "saturn",
+    "uranus": "uranus",
+    "neptune": "neptune",
+    "pluto": "pluto",
+    "ascendant": "ascendant",
+    "midheaven": "medium_coeli",
+    "descendant": "descendant",
+    "imum_coeli": "imum_coeli",
+    "house_1": "first_house",
+    "house_2": "second_house",
+    "house_3": "third_house",
+    "house_4": "fourth_house",
+    "house_5": "fifth_house",
+    "house_6": "sixth_house",
+    "house_7": "seventh_house",
+    "house_8": "eighth_house",
+    "house_9": "ninth_house",
+    "house_10": "tenth_house",
+    "house_11": "eleventh_house",
+    "house_12": "twelfth_house",
 }
 
 SIGN_ABBREVIATIONS = {
-    "Ari": "Aries",
-    "Tau": "Taurus",
-    "Gem": "Gemini",
-    "Can": "Cancer",
-    "Leo": "Leo",
-    "Vir": "Virgo",
-    "Lib": "Libra",
-    "Sco": "Scorpio",
-    "Sag": "Sagittarius",
-    "Cap": "Capricorn",
-    "Aqu": "Aquarius",
-    "Pis": "Pisces",
+    "ari": "aries",
+    "tau": "taurus",
+    "gem": "gemini",
+    "can": "cancer",
+    "leo": "leo",
+    "vir": "virgo",
+    "lib": "libra",
+    "sco": "scorpio",
+    "sag": "sagittarius",
+    "cap": "capricorn",
+    "aqu": "aquarius",
+    "pis": "pisces",
 }
 
 PLANET_LABELS = {
-    "Sun": "太阳",
-    "Moon": "月亮",
-    "Mercury": "水星",
-    "Venus": "金星",
-    "Mars": "火星",
-    "Jupiter": "木星",
-    "Saturn": "土星",
-    "Uranus": "天王星",
-    "Neptune": "海王星",
-    "Pluto": "冥王星",
-    "Ascendant": "上升点",
-    "Medium_Coeli": "天顶",
-    "North Node": "北交点",
-    "South Node": "南交点",
-    "Fortune": "幸运点",
-    "Spirit": "精神点",
-    "Eros": "爱神点",
+    "sun": "太阳",
+    "moon": "月亮",
+    "mercury": "水星",
+    "venus": "金星",
+    "mars": "火星",
+    "jupiter": "木星",
+    "saturn": "土星",
+    "uranus": "天王星",
+    "neptune": "海王星",
+    "pluto": "冥王星",
+    "ascendant": "上升点",
+    "midheaven": "天顶",
+    "descendant": "下降点",
+    "imum_coeli": "天底",
+    "north_node": "北交点",
+    "south_node": "南交点",
+    "chiron": "凯龙星",
+    "fortune": "幸运点",
+    "spirit": "精神点",
+    "eros": "爱神点",
 }
 
 HOUSE_NAME_TO_NUMBER = {
-    "First_House": 1,
-    "Second_House": 2,
-    "Third_House": 3,
-    "Fourth_House": 4,
-    "Fifth_House": 5,
-    "Sixth_House": 6,
-    "Seventh_House": 7,
-    "Eighth_House": 8,
-    "Ninth_House": 9,
-    "Tenth_House": 10,
-    "Eleventh_House": 11,
-    "Twelfth_House": 12,
+    "house_1": 1,
+    "house_2": 2,
+    "house_3": 3,
+    "house_4": 4,
+    "house_5": 5,
+    "house_6": 6,
+    "house_7": 7,
+    "house_8": 8,
+    "house_9": 9,
+    "house_10": 10,
+    "house_11": 11,
+    "house_12": 12,
 }
 
 ASPECT_DEGREES = [
@@ -116,18 +141,18 @@ ASPECT_DEGREE_TO_META = {
     int(value): (key, label) for key, label, value in ASPECT_DEGREES
 }
 SWISSEPH_PLANET_IDS = {
-    "Sun": 0,
-    "Moon": 1,
-    "Mercury": 2,
-    "Venus": 3,
-    "Mars": 4,
-    "Jupiter": 5,
-    "Saturn": 6,
+    "sun": 0,
+    "moon": 1,
+    "mercury": 2,
+    "venus": 3,
+    "mars": 4,
+    "jupiter": 5,
+    "saturn": 6,
 }
 
 
 def normalize_sign_name(sign_name: str) -> str:
-    return SIGN_ABBREVIATIONS.get(sign_name, sign_name)
+    return canonical_sign_id(sign_name)
 
 
 def sign_label(sign_name: str) -> str:
@@ -136,7 +161,8 @@ def sign_label(sign_name: str) -> str:
 
 
 def planet_label(planet_name: str) -> str:
-    return PLANET_LABELS.get(planet_name, planet_name)
+    canonical = canonical_body_id(planet_name)
+    return PLANET_LABELS.get(canonical, planet_name)
 
 
 def resolve_egyptian_bound(sign_name: str, degree_in_sign: float) -> dict[str, Any]:
@@ -157,7 +183,7 @@ def resolve_egyptian_bound(sign_name: str, degree_in_sign: float) -> dict[str, A
 def house_number(house_name: str | None) -> int | None:
     if house_name is None:
         return None
-    return HOUSE_NAME_TO_NUMBER.get(house_name)
+    return HOUSE_NAME_TO_NUMBER.get(canonical_house_label(house_name))
 
 
 def house_label(house_name: str | None) -> str | None:
@@ -167,8 +193,22 @@ def house_label(house_name: str | None) -> str | None:
     return f"第{number}宫"
 
 
+def swe_body_key(body: str) -> str:
+    """Resolve canonical body ID to the key expected by PLANET_SWISSEPH_IDS / _swisseph_planet_state."""
+    canonical = canonical_body_id(body)
+    if canonical in PLANET_SWISSEPH_IDS:
+        return canonical
+    return engine_body_name(canonical)
+
+
 def point_attribute_name(point_name: str) -> str:
-    return POINT_ATTRIBUTE_NAMES.get(point_name, point_name.lower())
+    canonical = canonical_body_id(point_name)
+    if canonical in POINT_ATTRIBUTE_NAMES:
+        return POINT_ATTRIBUTE_NAMES[canonical]
+    house_key = canonical_house_label(point_name)
+    if house_key in POINT_ATTRIBUTE_NAMES:
+        return POINT_ATTRIBUTE_NAMES[house_key]
+    return canonical
 
 
 def point_absolute_position(subject: NativeSubject, point_name: str) -> float:
@@ -177,14 +217,15 @@ def point_absolute_position(subject: NativeSubject, point_name: str) -> float:
 
 
 def point_to_dict(point_name: str, point: NativePoint) -> dict[str, Any]:
+    body_id = canonical_body_id(point_name)
     sign_name = normalize_sign_name(point.sign)
     house_name = point.house
     return {
-        "point": point_name,
-        "point_label": planet_label(point_name),
+        "id": body_id,
+        "label_zh": planet_label(body_id),
         "sign": sign_name,
-        "sign_label": sign_label(sign_name),
-        "degree": float(point.position),
+        "sign_zh": sign_label(sign_name),
+        "degree_in_sign": float(point.position),
         "longitude": float(point.abs_pos),
         "house": house_number(house_name),
         "house_label": house_label(house_name),
@@ -193,6 +234,7 @@ def point_to_dict(point_name: str, point: NativePoint) -> dict[str, Any]:
 
 
 def longitude_to_point_dict(point_name: str, absolute_degree: Angle) -> dict[str, Any]:
+    body_id = canonical_body_id(point_name)
     if isinstance(absolute_degree, Fraction):
         sign_index, degree = divmod(absolute_degree % 30, 30)
         normalized_degree = longitude_float(absolute_degree)
@@ -206,11 +248,11 @@ def longitude_to_point_dict(point_name: str, absolute_degree: Angle) -> dict[str
         displayed_degree = normalized_degree % 30
     sign_name = SIGNS[sign_index]
     return {
-        "point": point_name,
-        "point_label": planet_label(point_name),
+        "id": body_id,
+        "label_zh": planet_label(body_id),
         "sign": sign_name,
-        "sign_label": sign_label(sign_name),
-        "degree": displayed_degree,
+        "sign_zh": sign_label(sign_name),
+        "degree_in_sign": displayed_degree,
         "longitude": normalized_degree,
     }
 
@@ -240,7 +282,9 @@ def collect_aspect_hits(
     limit = Fraction(orb_limit)
     hits = []
     for source_name, source_longitude in source_longitudes.items():
+        source_id = canonical_body_id(source_name)
         for target_name, target_longitude in target_longitudes.items():
+            target_id = canonical_body_id(target_name)
             difference = angular_separation_fraction(source_longitude, target_longitude)
             for aspect_key, aspect_label_text, aspect_degree in ASPECT_DEGREES:
                 orb = abs(difference - Fraction(aspect_degree))
@@ -249,10 +293,10 @@ def collect_aspect_hits(
                         (
                             orb,
                             {
-                                "source": source_name,
-                                "source_label": planet_label(source_name),
-                                "target": target_name,
-                                "target_label": planet_label(target_name),
+                                "source": source_id,
+                                "source_label": planet_label(source_id),
+                                "target": target_id,
+                                "target_label": planet_label(target_id),
                                 "aspect": aspect_key,
                                 "aspect_label": aspect_label_text,
                                 "orb": float(orb),

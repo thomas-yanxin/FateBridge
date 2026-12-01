@@ -18,7 +18,7 @@ from fatebridge.core.ziwei.tables import (
     ZiweiSchool,
     ZiweiScopeName,
 )
-from fatebridge.utils.birth_input import normalize_gender
+from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
@@ -141,7 +141,7 @@ def natal_star_placement(
     shen_branch: str,
     rule_profile: ZiweiRuleProfile,
     school: ZiweiSchool = DEFAULT_ZIWEI_SCHOOL,
-    gender: str = "男",
+    gender: str = "male",
 ) -> ZiweiNatalStarPlacement:
     stars_by_branch: dict[str, list[str]] = {
         branch: [] for branch in ZIWEI_BRANCH_SEQUENCE
@@ -149,7 +149,7 @@ def natal_star_placement(
     hour_index = EARTHLY_BRANCHES.index(hour_branch) + 1
     year_stem_index = HEAVENLY_STEMS.index(year_stem)
     is_yang_stem = year_stem_index % 2 == 0
-    canonical_gender = normalize_gender(gender)
+    resolved_gender = canonical_gender(gender)
 
     rounded_quotient = (lunar_day + bureau_number - 1) // bureau_number
     day_remainder = bureau_number * rounded_quotient - lunar_day
@@ -485,8 +485,8 @@ def natal_star_placement(
 
     if school == "zhongzhou":
         # 中州派：阴男阳女天伤天使互换；单星截空；加天置大耗、龙德、劫杀
-        if canonical_gender in {"男", "女"}:
-            yang_male_yin_female = (canonical_gender == "男") == is_yang_stem
+        if resolved_gender in {"male", "female"}:
+            yang_male_yin_female = (resolved_gender == "male") == is_yang_stem
             if yang_male_yin_female:
                 adjective_star_branches["天伤"] = EARTHLY_BRANCHES[
                     (ming_branch_idx + 5) % 12
@@ -606,12 +606,12 @@ def attach_natal_cycles(
     gender: str,
     rule_profile: str,
 ) -> dict[str, Any]:
-    canonical = normalize_gender(gender)
-    known = canonical in {"男", "女"}
+    canonical = canonical_gender(gender)
+    known = canonical in {"male", "female"}
     yang = HEAVENLY_STEMS.index(year_stem) % 2 == 0
-    yang_gender_forward = (canonical == "男") == yang
+    yang_gender_forward = (canonical == "male") == yang
     cs_forward = (
-        canonical == "男"
+        canonical == "male"
         if rule_profile == "quanshu_v2_excerpt"
         else yang_gender_forward
     )

@@ -11,7 +11,7 @@
       68,
       69
     ],
-    "attribution_scope": "Hosting catalogue metadata; no independent authorship certification"
+    "attribution_scope": "Hosting catalogue metadata"
   },
   "comparison_source": {
     "id": "wikisource_1441921",
@@ -42,9 +42,9 @@
       "source_id": "nlc_1925",
       "section": "出行占第十二",
       "quote": "體尅用可行所至多得意",
-      "reading": "所选本取可行及所至多得意的传统象义，未核定行程结果",
+      "reading": "所选本取可行及所至多得意之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -67,9 +67,9 @@
       "source_id": "nlc_1925",
       "section": "出行占第十二",
       "quote": "用尅體出則有禍",
-      "reading": "所选本取不利的传统象义；原文禍字为传统文献用语",
+      "reading": "所选本取出则有祸之不利象义",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -92,9 +92,9 @@
       "source_id": "nlc_1925",
       "section": "出行占第十二",
       "quote": "體生用出行有破耗之失",
-      "reading": "所选本取耗损的传统象义，未核定实际开支或损失",
+      "reading": "所选本取出行破耗之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -118,9 +118,9 @@
       "source_id": "nlc_1925",
       "section": "出行占第十二",
       "quote": "用生體有意外之財",
-      "reading": "所选本取意外之财的传统象义，未核定收益或概率",
+      "reading": "所选本取意外之财之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -143,9 +143,9 @@
       "source_id": "nlc_1925",
       "section": "出行占第十二",
       "quote": "體用比和出行順快",
-      "reading": "所选本取出行顺快的传统象义，未核定交通或行程结果",
+      "reading": "所选本取出行顺快之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -168,9 +168,9 @@
       "source_id": "nlc_1925",
       "section": "謁見占第十四",
       "quote": "體尅用可見",
-      "reading": "所选本取可见的传统象义，未核定约见事实",
+      "reading": "所选本取可见之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -193,9 +193,9 @@
       "source_id": "nlc_1925",
       "section": "謁見占第十四",
       "quote": "用尅體不見",
-      "reading": "所选本取不见的传统象义，未核定约见事实",
+      "reading": "所选本取不见之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -218,9 +218,9 @@
       "source_id": "nlc_1925",
       "section": "謁見占第十四",
       "quote": "體生用難見見之而無益",
-      "reading": "所选本取难见及见而无益的传统象义，未核定实际会面效果",
+      "reading": "所选本取难见及见而无益之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -243,9 +243,9 @@
       "source_id": "nlc_1925",
       "section": "謁見占第十四",
       "quote": "用生體可見見之且有得",
-      "reading": "所选本取可见且有得的传统象义，未核定实际会面效果",
+      "reading": "所选本取可见且有得之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -268,9 +268,9 @@
       "source_id": "nlc_1925",
       "section": "謁見占第十四",
       "quote": "體用比和歡然相見",
-      "reading": "所选本取欢然相见的传统象义，未核定实际会面或关系结果",
+      "reading": "所选本取欢然相见之象",
       "semantic_tags": [
-        "source_conditional_symbol_not_verified_outcome"
+        "selected_initial_relation_clause"
       ],
       "delay_scope": "not_stated_in_selected_clause",
       "source_witness": {
@@ -315,7 +315,7 @@
       "trigrams": [
         "巽"
       ],
-      "reason": "Role scope not adjudicated; a travel-mode symbol, not geographic bearing or instruction",
+      "reason": "Role scope not adjudicated; travel-mode symbol",
       "original_pdf_index": 69
     },
     {
@@ -324,7 +324,7 @@
       "trigrams": [
         "离"
       ],
-      "reason": "Role scope not adjudicated; a travel-mode symbol, not geographic bearing or instruction",
+      "reason": "Role scope not adjudicated; travel-mode symbol",
       "original_pdf_index": 69
     },
     {
@@ -333,7 +333,7 @@
       "trigrams": [
         "坎"
       ],
-      "reason": "Role scope not adjudicated; no actual loss verdict",
+      "reason": "Role scope not adjudicated",
       "original_pdf_index": 69
     },
     {
@@ -348,9 +348,8 @@
     "Keep NLC坎防失脫主紛爭之應也 as read; no兌 glyph in selected facsimile span. Fixed transcription has坎妨失脫兌主紛爭. Do not restore a subject to the NLC sentence or attribute the orphan clause automatically.",
     "NLC坤艮多主不動 versus transcription坤艮多不動 retained",
     "No geographic-bearing clause in this selected出行chapter;舟/陸 are travel-mode symbols, not directions",
-    "多 threshold/denominator and which role scopes巽/離/坎 apply to remain unadjudicated. Keep their complete source text and actual role occurrences; no automatic outcome labels.",
-    "體宜乘旺 and諸卦宜生體 are preferences, not conditions that cancel all other clauses or require all4roles to generate the body",
-    "Source quote about禍 is historical wording only, never an actual hazard verdict; no probability, event date or route instruction"
+    "多 threshold/denominator and role scopes for 巽/離/坎 remain unadjudicated; retain complete source text and role occurrences.",
+    "體宜乘旺 and諸卦宜生體 are preferences, not conditions that cancel all other clauses or require all4roles to generate the body"
   ],
   "independent_human_expert_review": false
 }

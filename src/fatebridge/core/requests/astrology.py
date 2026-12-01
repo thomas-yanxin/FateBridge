@@ -19,9 +19,12 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
+    apply_place_location,
 )
 from fatebridge.core.requests.birth import AstroBirthBase
-from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE
+from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
+from fatebridge.utils.birth_input import Gender
+from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE, OfflineHouseSystem
 
 SUBMICROSECOND_TARGET = re.compile(
     r"[0-9]{4}-[0-9]{2}-[0-9]{2}.[0-9]{2}:[0-9]{2}:[0-9]{2}[.,][0-9]{6}0*[1-9]"
@@ -73,28 +76,26 @@ _ExactTargetDatetime = Annotated[AwareDatetime, WrapValidator(_exact_target_date
 class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
     """Request model for offline astrology chart generation."""
 
-    gender: str | None = Field(
+    gender: Gender | None = Field(
         default="unknown",
         description=(
-            "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让"
+            "性别（可选：male / female / unknown，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让"
             "同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、"
             "有的不收'造成的反复试错。"
         ),
     )
-    house_system: int | str | None = Field(
+    house_system: OfflineHouseSystem | None = Field(
         default=None,
         description=(
-            "Optional offline house system override; if omitted, FateBridge keeps each "
-            "chart variant's historical default. Accepts SE letters, keys, or integer "
-            "codes 0..8 (0=whole_sign, 1=Alcabitus, 2=Regiomontanus, 3=Placidus, "
-            "4=Koch, 5=Vehlow Equal, 6=Polich Page, 7=Sripati, 8=equal_mc)."
+            "Optional canonical offline snake_case house system override; if omitted, "
+            "FateBridge keeps each chart variant's historical default."
         )
         + OFFLINE_HOUSE_CODE_NOTE,
     )
-    zodiac_type: Literal["Tropic", "Sidereal"] | None = Field(
+    zodiac_type: ZodiacType | None = Field(
         default=None,
         description=(
-            "Optional offline zodiac override ('Tropic' or 'Sidereal'); if omitted, "
+            "Optional offline zodiac override ('tropical' or 'sidereal'); if omitted, "
             "FateBridge keeps each chart variant's historical default."
         ),
     )
@@ -234,9 +235,7 @@ class AstroNatalChartRequest(AstroChartRequest):
         le=200,
         description="Optional cap on returned aspects sorted by tightest orb; null returns all aspects within the selected orb/body filters.",
     )
-    extra_bodies: list[
-        Literal["Chiron", "Lilith", "Ceres", "Pallas", "Juno", "Vesta", "True Node"]
-    ] = Field(
+    extra_bodies: list[ExtraBodyName] = Field(
         default_factory=list,
         description="Optional additional bodies/points to compute alongside the 11 standard chart points.",
     )
@@ -272,14 +271,34 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
     inner_birth_month: int = Field(ge=1, le=12, description="Inner chart birth month")
     inner_birth_day: int = Field(ge=1, le=31, description="Inner chart birth day")
     inner_birth_hour: int = Field(ge=0, le=23, description="Inner chart birth hour")
-    inner_birth_longitude: float = Field(ge=-180, le=180, description="Inner longitude")
-    inner_birth_latitude: float = Field(ge=-90, le=90, description="Inner latitude")
+    inner_birth_longitude: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="Inner longitude (optional when inner_birth_place is given)",
+    )
+    inner_birth_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Inner latitude (optional when inner_birth_place is given)",
+    )
     outer_birth_year: int = Field(ge=1, le=9999, description="Outer chart birth year")
     outer_birth_month: int = Field(ge=1, le=12, description="Outer chart birth month")
     outer_birth_day: int = Field(ge=1, le=31, description="Outer chart birth day")
     outer_birth_hour: int = Field(ge=0, le=23, description="Outer chart birth hour")
-    outer_birth_longitude: float = Field(ge=-180, le=180, description="Outer longitude")
-    outer_birth_latitude: float = Field(ge=-90, le=90, description="Outer latitude")
+    outer_birth_longitude: float | None = Field(
+        default=None,
+        ge=-180,
+        le=180,
+        description="Outer longitude (optional when outer_birth_place is given)",
+    )
+    outer_birth_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="Outer latitude (optional when outer_birth_place is given)",
+    )
     inner_name: str | None = Field(default=None, description="Inner chart name")
     outer_name: str | None = Field(default=None, description="Outer chart name")
     inner_birth_place: str | None = Field(default=None, description="Inner birth place")
@@ -314,16 +333,16 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
             "treated an eastern wall-clock time as UTC and rotated the chart."
         ),
     )
-    house_system: int | str = Field(
-        default="P",
+    house_system: OfflineHouseSystem = Field(
+        default="placidus",
         description=(
-            "House system identifier (0..8, SE letter, or key). Defaults to Placidus ('P') "
+            "Canonical offline snake_case house system name. Defaults to 'placidus' "
             "to match the natal chart."
         )
         + OFFLINE_HOUSE_CODE_NOTE,
     )
-    zodiac_type: Literal["Tropic", "Sidereal"] = Field(
-        default="Tropic", description="Zodiac type: Tropic or Sidereal"
+    zodiac_type: ZodiacType = Field(
+        default="tropical", description="Zodiac type: tropical or sidereal"
     )
     relationship_focus: Literal["general", "marriage", "romance"] | None = Field(
         default=None,
@@ -343,6 +362,32 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
 
     @model_validator(mode="after")
     def _validate_relative_mode_options(self) -> "AstroRelativeFlatRequest":
+        apply_place_location(
+            self,
+            place_field="inner_birth_place",
+            lon_field="inner_birth_longitude",
+            lat_field="inner_birth_latitude",
+            tz_field="inner_birth_timezone",
+        )
+        apply_place_location(
+            self,
+            place_field="outer_birth_place",
+            lon_field="outer_birth_longitude",
+            lat_field="outer_birth_latitude",
+            tz_field="outer_birth_timezone",
+        )
+        for prefix in ("inner", "outer"):
+            lon_field = f"{prefix}_birth_longitude"
+            lat_field = f"{prefix}_birth_latitude"
+            if getattr(self, lon_field) is None or getattr(self, lat_field) is None:
+                missing_path = (
+                    lon_field if getattr(self, lon_field) is None else lat_field
+                )
+                raise PydanticCustomError(
+                    "missing_coordinates",
+                    f"需要 {lon_field} / {lat_field}，或提供 FateBridge 支持的 {prefix}_birth_place 以补全坐标",
+                    {"path": missing_path},
+                )
         if (
             self.relative_mode != "composite"
             and "composite_house_method" in self.model_fields_set

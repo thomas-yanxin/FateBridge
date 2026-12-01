@@ -8,14 +8,14 @@
 
 | 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 调用合同 |
 | --- | --- | --- | --- |
-| `suzhan` | `/api/divination/suzhan` | `date`、`calendar_basis`、`calendar_profile`；已知钟时需 `time`、`timezone`、`latitude`、`longitude` | [suzhan.json](../../contracts/suzhan.json) |
-| `sukuyo_compatibility` | `/api/compatibility/sukuyo` | `person1_date`/`time`、`person2_date`/`time`、`distance_rule` | [sukuyo_compatibility.json](../../contracts/sukuyo_compatibility.json) |
+| `suzhan` | `/api/divination/suzhan` | `analysis_year`/`analysis_month`/`analysis_day`、`calendar_basis`、`calendar_profile`；已知钟时需 `analysis_hour`（可选 `analysis_minute`）、`analysis_timezone`、`analysis_latitude`、`analysis_longitude`（或 `analysis_place`） | [suzhan.json](../../contracts/suzhan.json) |
+| `sukuyo_compatibility` | `/api/compatibility/sukuyo` | `person1_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`person2_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`distance_rule` | [sukuyo_compatibility.json](../../contracts/sukuyo_compatibility.json) |
 
 ## 核心规则与口径
 
 - **宿主历法（`calendar_basis`）**：支持现代中国农历（`chinese_hko_utc08`，UTC+08）、HuTime 日本逐日参考（`japanese_hutime_1002_1_utc09`，UTC+09，1872-02-09 至 2031-01-22）及 NAOJ 日本历史月朔参考（`japanese_naoj_historical_utc09`，UTC+09，0001-01-01 至 1872-12-31）；超出对应历法支持范围直接报错，不静默切换。
 - **配宿档案（`calendar_profile`）**：`t1299_fullmoon27` 按 T1299 望日逆顺及生日加十三法配宿；`hinoo_t1299_host27` 应用 T2465 的闰月、小月分宿条件（需在初一前后半有歧义时传入 `calendar_day_part` / `person1_calendar_day_part` / `person2_calendar_day_part`）。当地日期已知而出生时刻未知时，系统转换到宿主时区并保留全部可能日期与候选宿。
-- **时间与坐标要求**：`suzhan` 在已知钟时（`time`）下计算星图时须提供完整经纬度（`latitude` / `longitude`，`0°` 有效）；钟时未知时可省略 `time` 与坐标，仅返回日期与历日候选宿。
+- **时间与坐标要求**：`suzhan` 在已知钟时（`analysis_hour`）下计算星图时须提供完整经纬度（`analysis_latitude` / `analysis_longitude`，`0°` 有效，或可解析 `analysis_place`）；钟时未知时可省略 `analysis_hour` 与坐标，仅返回日期与历日候选宿。
 
 ## 输出与视图
 

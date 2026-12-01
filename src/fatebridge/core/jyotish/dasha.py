@@ -19,7 +19,7 @@ from fatebridge.core.jyotish.vargas import (
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 
-ORDER = ("Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury")
+ORDER = ("ketu", "venus", "sun", "moon", "mars", "rahu", "jupiter", "saturn", "mercury")
 YEARS = dict(zip(ORDER, (7, 20, 6, 10, 7, 18, 16, 19, 17)))
 YEAR_MICROSECONDS = {
     "julian_365_25": 31_557_600_000_000,
@@ -53,25 +53,25 @@ QUANTIZATION_SOURCE = {
 }
 
 YOGINI_ORDER = (
-    ("Mangala", "Moon", 1),
-    ("Pingala", "Sun", 2),
-    ("Dhanya", "Jupiter", 3),
-    ("Bhramari", "Mars", 4),
-    ("Bhadrika", "Mercury", 5),
-    ("Ulka", "Saturn", 6),
-    ("Siddha", "Venus", 7),
-    ("Sankata", "Rahu", 8),
+    ("Mangala", "moon", 1),
+    ("Pingala", "sun", 2),
+    ("Dhanya", "jupiter", 3),
+    ("Bhramari", "mars", 4),
+    ("Bhadrika", "mercury", 5),
+    ("Ulka", "saturn", 6),
+    ("Siddha", "venus", 7),
+    ("Sankata", "rahu", 8),
 )
 
 ASHTOTTARI_ORDER = (
-    ("Sun", 6),
-    ("Moon", 15),
-    ("Mars", 8),
-    ("Mercury", 17),
-    ("Saturn", 10),
-    ("Jupiter", 19),
-    ("Rahu", 12),
-    ("Venus", 21),
+    ("sun", 6),
+    ("moon", 15),
+    ("mars", 8),
+    ("mercury", 17),
+    ("saturn", 10),
+    ("jupiter", 19),
+    ("rahu", 12),
+    ("venus", 21),
 )
 
 
@@ -536,7 +536,7 @@ def yogini_dasha(
         row: dict[str, Any] = {
             "yogini": name,
             "lord": lord,
-            "years": yrs,
+            "duration_years": yrs,
             "start": m_start.isoformat(),
             "end": m_end.isoformat(),
             "antardashas": subs,
@@ -545,7 +545,7 @@ def yogini_dasha(
             current_major = {
                 "yogini": name,
                 "lord": lord,
-                "years": yrs,
+                "duration_years": yrs,
                 "start": m_start.isoformat(),
                 "end": m_end.isoformat(),
             }
@@ -638,7 +638,7 @@ def ashtottari_dasha(
         )
         row: dict[str, Any] = {
             "lord": lord,
-            "years": yrs,
+            "duration_years": yrs,
             "start": m_start.isoformat(),
             "end": m_end.isoformat(),
         }
@@ -682,15 +682,15 @@ def chara_dasha(
     signs = {
         p: int(longitudes[p] // 30)
         for p in (
-            "Sun",
-            "Moon",
-            "Mars",
-            "Mercury",
-            "Jupiter",
-            "Venus",
-            "Saturn",
-            "Rahu",
-            "Ketu",
+            "sun",
+            "moon",
+            "mars",
+            "mercury",
+            "jupiter",
+            "venus",
+            "saturn",
+            "rahu",
+            "ketu",
         )
     }
     asc_sign = int(ascendant // 30)
@@ -704,9 +704,9 @@ def chara_dasha(
     # Dual lords: Scorpio (7): Mars/Ketu; Aquarius (10): Saturn/Rahu (pick stronger: more planets conjoined or not in own sign)
     def _effective_lord_sign(s_idx: int) -> tuple[str, int]:
         if s_idx == 7:
-            cands = ("Mars", "Ketu")
+            cands = ("mars", "ketu")
         elif s_idx == 10:
-            cands = ("Saturn", "Rahu")
+            cands = ("saturn", "rahu")
         else:
             lord = RASI_LORDS[s_idx]
             return lord, signs[lord]
@@ -743,7 +743,7 @@ def chara_dasha(
             "sign": SIGNS[s_idx],
             "sign_index": s_idx,
             "lord": lord,
-            "years": yrs,
+            "duration_years": yrs,
             "start": m_start.isoformat(),
             "end": m_end.isoformat(),
         }
@@ -772,105 +772,97 @@ def chara_dasha(
 
 
 def summarize_vimshottari_payload(delivered: Mapping[str, Any]) -> str:
-    """Build a truthful post-pruning summary from retained vimshottari payload keys."""
-    vim = delivered.get("vimshottari")
+    """Build a truthful post-pruning summary from retained flat vimshottari payload keys."""
     clauses: list[str] = []
-    if isinstance(vim, Mapping):
-        year_basis = vim.get("year_basis")
-        basis_suffix = (
-            f"（{year_basis}）" if isinstance(year_basis, str) and year_basis else ""
-        )
-        subdivisions = vim.get("subdivisions")
-        current_levels = (
-            subdivisions.get("current_levels")
-            if isinstance(subdivisions, Mapping)
-            else None
-        )
-        active_clause = ""
-        if isinstance(current_levels, list) and current_levels:
-            chain_parts = [
-                f"{row['abbreviation']}={LABELS.get(str(row['lord']), str(row['lord']))}"
-                for row in current_levels
-                if isinstance(row, Mapping)
-                and isinstance(row.get("abbreviation"), str)
-                and isinstance(row.get("lord"), str)
-            ]
-            if chain_parts:
-                active_clause = f"按名义生时，目标时刻运主链为{'／'.join(chain_parts)}{basis_suffix}"
-        if not active_clause:
-            current_major = vim.get("current_major")
-            current_sub = vim.get("current_sub")
-            major_lord = (
-                current_major.get("lord")
-                if isinstance(current_major, Mapping)
-                else None
+    year_basis = delivered.get("year_basis")
+    basis_suffix = (
+        f"（{year_basis}）" if isinstance(year_basis, str) and year_basis else ""
+    )
+    subdivisions = delivered.get("subdivisions")
+    current_levels = (
+        subdivisions.get("current_levels")
+        if isinstance(subdivisions, Mapping)
+        else None
+    )
+    active_clause = ""
+    if isinstance(current_levels, list) and current_levels:
+        chain_parts = [
+            f"{row['abbreviation']}={LABELS.get(str(row['lord']), str(row['lord']))}"
+            for row in current_levels
+            if isinstance(row, Mapping)
+            and isinstance(row.get("abbreviation"), str)
+            and isinstance(row.get("lord"), str)
+        ]
+        if chain_parts:
+            active_clause = (
+                f"按名义生时，目标时刻运主链为{'／'.join(chain_parts)}{basis_suffix}"
             )
-            sub_lord = (
-                current_sub.get("lord") if isinstance(current_sub, Mapping) else None
+    if not active_clause:
+        current_major = delivered.get("current_major")
+        current_sub = delivered.get("current_sub")
+        major_lord = (
+            current_major.get("lord") if isinstance(current_major, Mapping) else None
+        )
+        sub_lord = current_sub.get("lord") if isinstance(current_sub, Mapping) else None
+        if isinstance(major_lord, str) and isinstance(sub_lord, str):
+            maj_zh = LABELS.get(major_lord, major_lord)
+            sub_zh = LABELS.get(sub_lord, sub_lord)
+            active_clause = (
+                f"按名义生时，目标时刻为{maj_zh}主运／{sub_zh}次运{basis_suffix}"
             )
-            if isinstance(major_lord, str) and isinstance(sub_lord, str):
-                maj_zh = LABELS.get(major_lord, major_lord)
-                sub_zh = LABELS.get(sub_lord, sub_lord)
-                active_clause = (
-                    f"按名义生时，目标时刻为{maj_zh}主运／{sub_zh}次运{basis_suffix}"
-                )
-            elif isinstance(major_lord, str):
-                maj_zh = LABELS.get(major_lord, major_lord)
-                active_clause = f"按名义生时，目标时刻为{maj_zh}主运{basis_suffix}"
-            else:
-                active_clause = f"印占 Vimshottari 分期{basis_suffix}"
-        clauses.append(active_clause)
+        elif isinstance(major_lord, str):
+            maj_zh = LABELS.get(major_lord, major_lord)
+            active_clause = f"按名义生时，目标时刻为{maj_zh}主运{basis_suffix}"
+        else:
+            active_clause = f"印占 Vimshottari 分期{basis_suffix}"
+    clauses.append(active_clause)
 
-        window_start = vim.get("window_start")
-        window_end = vim.get("window_end")
-        if isinstance(window_start, str) or isinstance(window_end, str):
-            ws = window_start if isinstance(window_start, str) else "…"
-            we = window_end if isinstance(window_end, str) else "…"
-            clauses.append(f"窗口 {ws}..{we}")
+    window_start = delivered.get("window_start")
+    window_end = delivered.get("window_end")
+    if isinstance(window_start, str) or isinstance(window_end, str):
+        ws = window_start if isinstance(window_start, str) else "…"
+        we = window_end if isinstance(window_end, str) else "…"
+        clauses.append(f"窗口 {ws}..{we}")
 
-        timeline = vim.get("timeline")
-        if isinstance(timeline, list):
-            md_count = len(timeline)
-            has_ad = any(
-                isinstance(md, Mapping) and isinstance(md.get("antardashas"), list)
+    timeline = delivered.get("timeline")
+    if isinstance(timeline, list):
+        md_count = len(timeline)
+        has_ad = any(
+            isinstance(md, Mapping) and isinstance(md.get("antardashas"), list)
+            for md in timeline
+        )
+        if has_ad:
+            ad_count = sum(
+                len(md["antardashas"])
                 for md in timeline
+                if isinstance(md, Mapping) and isinstance(md.get("antardashas"), list)
             )
-            if has_ad:
-                ad_count = sum(
-                    len(md["antardashas"])
-                    for md in timeline
-                    if isinstance(md, Mapping)
-                    and isinstance(md.get("antardashas"), list)
+            pd_count = sum(
+                len(ad["pratyantardashas"])
+                for md in timeline
+                if isinstance(md, Mapping) and isinstance(md.get("antardashas"), list)
+                for ad in md["antardashas"]
+                if isinstance(ad, Mapping)
+                and isinstance(ad.get("pratyantardashas"), list)
+            )
+            if pd_count > 0:
+                clauses.append(
+                    f"时间轴 {md_count} 个主运、{ad_count} 个次运、{pd_count} 个子子运"
                 )
-                pd_count = sum(
-                    len(ad["pratyantardashas"])
-                    for md in timeline
-                    if isinstance(md, Mapping)
-                    and isinstance(md.get("antardashas"), list)
-                    for ad in md["antardashas"]
-                    if isinstance(ad, Mapping)
-                    and isinstance(ad.get("pratyantardashas"), list)
-                )
-                if pd_count > 0:
-                    clauses.append(
-                        f"时间轴 {md_count} 个主运、{ad_count} 个次运、{pd_count} 个子子运"
-                    )
-                else:
-                    clauses.append(f"时间轴 {md_count} 个主运、{ad_count} 个次运")
-            elif md_count > 0:
-                clauses.append(f"时间轴 {md_count} 个主运（次运已省略）")
             else:
-                clauses.append("时间轴 0 个主运")
+                clauses.append(f"时间轴 {md_count} 个主运、{ad_count} 个次运")
+        elif md_count > 0:
+            clauses.append(f"时间轴 {md_count} 个主运（次运已省略）")
+        else:
+            clauses.append("时间轴 0 个主运")
 
-        if isinstance(subdivisions, Mapping) and isinstance(
-            subdivisions.get("siblings_by_level"), list
-        ):
-            clauses.append(f"含 {len(subdivisions['siblings_by_level'])} 层同层分期")
+    if isinstance(subdivisions, Mapping) and isinstance(
+        subdivisions.get("siblings_by_level"), list
+    ):
+        clauses.append(f"含 {len(subdivisions['siblings_by_level'])} 层同层分期")
 
-        if isinstance(vim.get("birth_time_sensitivity"), Mapping):
-            clauses.append("含生时敏感度")
-    else:
-        clauses.append("印占 Vimshottari 分期")
+    if isinstance(delivered.get("birth_time_sensitivity"), Mapping):
+        clauses.append("含生时敏感度")
 
     for sys_key, sys_label in (
         ("yogini", "Yogini"),

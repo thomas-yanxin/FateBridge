@@ -15,6 +15,7 @@ import fatebridge.mcp_server as mcp_server
 from fatebridge.application.description import describe_brief_spec, describe_spec
 from fatebridge.application.tool_spec import InputMode, ToolTier, Tradition
 from fatebridge.cli import run as cli_run
+from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.core.time_window import WindowPolicy
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
@@ -64,13 +65,12 @@ def test_brief_never_hides_optional_params_or_omit_views_across_all_82_tools() -
             assert input_sig.get("window") == wp.compact_badge(), spec.name
 
         views = brief.get("evidence_views")
-        if spec.omit_views:
-            assert isinstance(views, dict), spec.name
-            assert "_more_views" not in views, spec.name
-            assert set(views.keys()) == set(spec.omit_views.keys()), spec.name
-            assert all(isinstance(p, str) and p for p in views.values()), spec.name
-        else:
-            assert views is None, spec.name
+        assert isinstance(views, dict), spec.name
+        assert "_more_views" not in views, spec.name
+        assert set(views.keys()) == set(spec.omit_views.keys()) | {
+            AUDIT_VIEW_NAME
+        }, spec.name
+        assert all(isinstance(p, str) and p for p in views.values()), spec.name
 
 
 def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() -> None:
@@ -84,13 +84,13 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert by_name["solar_return"]["input"]["window"] == "<=15y"
 
     # MRO-derived profiles and complete tool-own optional switches
-    assert "return_location" in by_name["western_timing"]["input"]["input_profiles"]
+    assert "analysis_location" in by_name["western_timing"]["input"]["input_profiles"]
     assert "time_window" in by_name["western_timing"]["input"]["input_profiles"]
     assert "techniques" in by_name["western_timing"]["input"]["optional"]
     assert "orb_limit" in by_name["western_timing"]["input"]["optional"]
     assert "max_hits" in by_name["western_timing"]["input"]["optional"]
 
-    assert "return_location" in by_name["solar_return"]["input"]["input_profiles"]
+    assert "analysis_location" in by_name["solar_return"]["input"]["input_profiles"]
     assert "time_window" in by_name["solar_return"]["input"]["input_profiles"]
 
     ziwei_opt = by_name["ziwei_timing"]["input"]["optional"]
@@ -128,11 +128,13 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert monthly_shape.startswith("[{") and "start" in monthly_shape
     assert "pillar" in monthly_shape
 
-    transit_shape = by_name["transit_chart"]["output_shape"]["transit_chart"]
-    assert "ingresses: [{" in transit_shape and "body" in transit_shape
-    assert "aspect_events: [{" in transit_shape and "peak_at" in transit_shape
+    transit_shape = by_name["transit_chart"]["output_shape"]
+    assert "ingresses" in transit_shape and "id" in transit_shape["ingresses"]
+    assert (
+        "aspect_events" in transit_shape and "peak_at" in transit_shape["aspect_events"]
+    )
 
-    ziwei_shape = by_name["ziwei_birth_chart"]["output_shape"]["ziwei_birth"]
+    ziwei_shape = by_name["ziwei_birth_chart"]["output_shape"]
     assert "wuxing_ju" in ziwei_shape
 
 

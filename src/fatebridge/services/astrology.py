@@ -98,7 +98,7 @@ def calculate_core_chart_analysis(
     name: str | None = None,
     birth_place: str | None = None,
     gender: str | None = None,  # accepted for uniform args; unused in chart math
-    house_system: int | str | None = None,
+    house_system: str | None = None,
     zodiac_type: str | None = None,
     use_true_solar_time: bool = False,
     node_mode: str = "mean",
@@ -150,10 +150,9 @@ def calculate_core_chart_analysis(
             birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
             analysis_datetime=analysis_datetime,
         )
-    raw_hsys = (
-        None if house_system is None else resolve_offline_house_code(house_system)
-    )
-    hsys = "E" if raw_hsys == 9 else raw_hsys
+    if house_system is not None:
+        resolve_offline_house_code(house_system)
+    hsys = house_system
     zodiacal = (
         None if zodiac_type is None else normalize_offline_zodiac_code(zodiac_type)
     )
@@ -235,7 +234,7 @@ def calculate_germany_chart_analysis(
     name: str | None = None,
     birth_place: str | None = None,
     gender: str | None = None,  # accepted for uniform args; unused in chart math
-    house_system: int | str | None = None,
+    house_system: str | None = None,
     zodiac_type: str | None = None,
     use_true_solar_time: bool = False,
     birth_time_uncertainty_minutes: float | None = None,
@@ -249,10 +248,9 @@ def calculate_germany_chart_analysis(
     """
     Build the FateBridge midpoint/germany chart payload.
     """
-    raw_hsys = (
-        None if house_system is None else resolve_offline_house_code(house_system)
-    )
-    hsys = "E" if raw_hsys == 9 else raw_hsys
+    if house_system is not None:
+        resolve_offline_house_code(house_system)
+    hsys = house_system
     zodiacal = (
         None if zodiac_type is None else normalize_offline_zodiac_code(zodiac_type)
     )
@@ -305,8 +303,8 @@ def calculate_relative_chart_analysis(
     inner_payload: dict[str, Any],
     outer_payload: dict[str, Any],
     relative_mode: Any = None,
-    house_system: int | str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     relationship_focus: Any = None,
     davison_variant: str = "uncorrected",
     composite_house_method: str = "cusp_midpoints",
@@ -315,9 +313,9 @@ def calculate_relative_chart_analysis(
     """
     Build synastry/composite payloads for two parties.
 
-    house_system defaults to Placidus ('P', code 3), matching both published request forms.
+    house_system defaults to 'placidus', matching both published request forms.
     """
-    hsys = resolve_offline_house_code(house_system)
+    resolve_offline_house_code(house_system)
     zodiacal = normalize_offline_zodiac_code(zodiac_type)
     inner_birth = _build_birth_info(inner_payload)
     outer_birth = _build_birth_info(outer_payload)
@@ -325,7 +323,7 @@ def calculate_relative_chart_analysis(
         inner_birth=inner_birth,
         outer_birth=outer_birth,
         relative_mode=relative_mode,
-        hsys=hsys,
+        hsys=house_system,
         zodiacal=zodiacal,
         relationship_focus=relationship_focus,
         davison_variant=davison_variant,

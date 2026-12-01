@@ -4,7 +4,7 @@
     "birth_time_uncertainty": "Pass user-confirmed birth_time_uncertainty_minutes (0..120), then read birth_time_sensitivity. None is unknown, not exact. Samples vary recorded UTC before optional solar correction.",
     "clock_basis": "Use birth_clock_basis=civil for a recorded civil zone clock. Only an explicitly identified historical LMT/LAT record may select local_mean_solar/local_apparent_solar, with birth_timezone omitted and use_true_solar_time=false.",
     "geometry": "sector13 is an ascendant-relative equal partition, independent of the twelve-house selection; IAU constellations have different boundaries.",
-    "house_roles": "Keep the selected base-chart12-house system separate from native reference-angle extraction, Meridian cusps and the custom13-sector partition. In the current numeric policy hsys1 is Alcabitus (SwissB), never Equal.",
+    "house_roles": "Keep the selected base-chart 12-house system separate from native reference-angle extraction, Meridian cusps and the custom 13-sector partition. Use canonical snake_case house_system keys (e.g. alcabitus, equal, placidus, whole_sign).",
     "physical_ephemeris": "Read chart_profile.physical_ephemeris_source for the actual nominal physical-body models, observed file names, ranges and DE headers; the analytical node is separate.",
     "reference_angle_qualification": "When sector_profile.status=underdetermined_ascendant, no unique ASC-relative13-sector assignment exists: planets.sector13 and sector_profile.anchor_longitude are null, thirteen_sectors is empty."
   },
@@ -21,34 +21,32 @@
     "modality_balance",
     "balance_basis",
     "chart_profile.aspect_policy",
-    "chart_profile.physical_ephemeris_source",
     "planets.*.sector13_evidence",
     "birth_time_sensitivity.factor_spans",
     "birth_time_sensitivity.sector_assignments",
     "birth_time_sensitivity.clock_policy",
-    "birth_time_sensitivity.scope",
-    "birth_time_sensitivity.samples",
-    "birth_time_sensitivity.physical_ephemeris_sources"
+    "birth_time_sensitivity.samples"
   ],
   "evidence_views": {
+    "audit": {
+      "fields": [],
+      "purpose": "学术溯源、规则版本、历法/星历工程依据与完整执行回执（含 run_id、generated_at、duration_ms、engine、as_of）"
+    },
     "balance_and_policy": {
       "fields": [
         "element_balance",
         "modality_balance",
         "balance_basis",
-        "chart_profile.aspect_policy",
-        "chart_profile.physical_ephemeris_source"
+        "chart_profile.aspect_policy"
       ],
-      "purpose": "展开元素模式分布、相位策略与星历源回执。"
+      "purpose": "展开元素模式分布与相位策略。"
     },
     "birth_time_sensitivity": {
       "fields": [
         "birth_time_sensitivity.factor_spans",
         "birth_time_sensitivity.sector_assignments",
         "birth_time_sensitivity.clock_policy",
-        "birth_time_sensitivity.scope",
-        "birth_time_sensitivity.samples",
-        "birth_time_sensitivity.physical_ephemeris_sources"
+        "birth_time_sensitivity.samples"
       ],
       "purpose": "展开出生时间不确定窗口内的 13 扇区漂移与采样明细。"
     },
@@ -193,16 +191,34 @@
       },
       "gender": {
         "default": "unknown",
-        "description": "性别（可选，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
+        "description": "性别（可选：male / female / unknown，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、有的不收'造成的反复试错。",
+        "enum": [
+          "male",
+          "female",
+          "unknown",
+          null
+        ],
         "type": [
           "string",
           "null"
         ]
       },
       "house_system": {
-        "description": "Optional offline house system override; if omitted, FateBridge keeps each chart variant's historical default. Accepts SE letters, keys, or integer codes 0..8 (0=whole_sign, 1=Alcabitus, 2=Regiomontanus, 3=Placidus, 4=Koch, 5=Vehlow Equal, 6=Polich Page, 7=Sripati, 8=equal_mc). Explicit values must be integer codes 0..8 or supported offline house letters/names (W, B, R, P, K, V, T, S, D, E); boolean, floating-point, blank and unsupported values are rejected.",
+        "description": "Optional canonical offline snake_case house system override; if omitted, FateBridge keeps each chart variant's historical default. Explicit values must be a supported canonical offline snake_case house system name (whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected.",
+        "enum": [
+          "whole_sign",
+          "alcabitus",
+          "regiomontanus",
+          "placidus",
+          "koch",
+          "vehlow_equal",
+          "polich_page",
+          "sripati",
+          "equal_mc",
+          "equal",
+          null
+        ],
         "type": [
-          "integer",
           "string",
           "null"
         ]
@@ -220,10 +236,10 @@
         "type": "boolean"
       },
       "zodiac_type": {
-        "description": "Optional offline zodiac override ('Tropic' or 'Sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
+        "description": "Optional offline zodiac override ('tropical' or 'sidereal'); if omitted, FateBridge keeps each chart variant's historical default.",
         "enum": [
-          "Tropic",
-          "Sidereal",
+          "tropical",
+          "sidereal",
           null
         ],
         "type": [

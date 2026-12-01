@@ -61,14 +61,14 @@ SOURCES = [
         "author": "Klaus Bonert",
         "title": "Sonnenbogen-Direktionen im Lebenslauf, Chiron 2007, author excerpt",
         "sections": ["Der wahre Sonnenbogen", "Die Sonne und der Sonnenbogen"],
-        "scope": "Progressed-Sun displacement rotates natal factors; empirical claims and event delineations are not adopted",
+        "scope": "Progressed-Sun displacement applied to rotate natal factors",
     },
     {
         "id": "witte_al319_static_biwheel",
         "author": "Witte-Verlag Hamburg",
         "title": "AstrologicPC Installation, Registrierung und Hinweise, PDF created 2023-01-19",
         "sections": ["p.7: static natal/8-degree solar-arc example"],
-        "scope": "Publisher-authored numerical rotation example, not a date-to-arc oracle or Witte's complete original rulebook",
+        "scope": "Static natal and 8-degree solar-arc rotation example",
     },
 ]
 
@@ -346,9 +346,9 @@ def biwheel_geometry(
 
 def _reading(values: Mapping[str, float], arc: Fraction) -> dict[str, Any] | None:
     factors = {k: Fraction(v) for k, v in values.items()}
-    factors["Midheaven"] = (factors["Midheaven"] + Fraction(arc)) % 360
+    factors["midheaven"] = (factors["midheaven"] + Fraction(arc)) % 360
     return original_example_reading(
-        "Mars", "Jupiter", "Zeus", "Midheaven", factors, axis_orb=Fraction(1)
+        "mars", "jupiter", "zeus", "midheaven", factors, axis_orb=Fraction(1)
     )
 
 
@@ -476,14 +476,14 @@ def enrich_solar_arc(
             # The source helper identifies the actual coordinate evidence.
             # Keep that identity at zero arc: a second diagram is not new evidence.
             "factor_layers": {
-                "Mars": "natal",
-                "Jupiter": "natal",
-                "Zeus": "natal",
-                "Midheaven": "solar_arc",
+                "mars": "natal",
+                "jupiter": "natal",
+                "zeus": "natal",
+                "midheaven": "solar_arc",
             },
             "analysis_utc": profile["analysis_utc"],
             "solar_arc_degrees": float(arc),
-            "basis_expression": "Mars.natal+Jupiter.natal-Zeus.natal=Midheaven.solar_arc",
+            "basis_expression": "mars.natal+jupiter.natal-zeus.natal=midheaven.solar_arc",
             "rule_id": "hamburg.udo1996.directed_mc.v1",
         }
         interpretations.append(reading)
@@ -564,7 +564,7 @@ def enrich_solar_arc(
                         else {}
                     ),
                     **day_meridian_coordinates(
-                        sample["factor_longitudes"]["Midheaven"],
+                        sample["factor_longitudes"]["midheaven"],
                         state.natal_tropical_sun,
                         state.arc,
                         target["target_tropical_sun"],
@@ -633,7 +633,7 @@ def enrich_solar_arc(
             samples=samples,
             source_pattern={
                 "source_id": "udo_rudolph_1996_abc_excerpt",
-                "basis_expression": "Mars.natal+Jupiter.natal-Zeus.natal=Midheaven.solar_arc",
+                "basis_expression": "mars.natal+jupiter.natal-zeus.natal=midheaven.solar_arc",
                 **summary,
                 "maximum_direct_orb_degrees": 2.0,
             },
@@ -686,7 +686,7 @@ def enrich_solar_arc(
         "interpretations": interpretations,
         "birth_time_sensitivity": sensitivity,
         "daily_meridian": build_day_meridian(
-            natal_upper_meridian=values["Midheaven"],
+            natal_upper_meridian=values["midheaven"],
             solar_state=nominal_state,
             sun_observations=batch.observations,
             sample_states=sample_states,

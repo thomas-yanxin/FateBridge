@@ -11,14 +11,14 @@ from fatebridge.core.requests.base import (
     EarthlyBranch,
     FateBridgeBaseRequest,
     RequiredAnalysisClockFields,
-    TimeWindowMixin,
 )
 from fatebridge.core.requests.birth import (
     OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
     FateBridgeRequest,
     OptionalUnknownBirthHourMixin,
 )
-from fatebridge.core.time_window import WindowPolicy
+from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.birth_input import Gender
 
 ShehaiMethod = Literal["depth_first", "meng_zhong_first"]
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
@@ -158,12 +158,9 @@ class LiuRengGodsRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         default=False,
         description="涉害计数是否包含地支本位终点（默认 false）。",
     )
-    gender: str | None = Field(
+    gender: Gender | None = Field(
         default="unknown",
-        description=(
-            "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
-            "省略默认 unknown。"
-        ),
+        description="性别（可选）。规范值：male / female / unknown；省略默认 unknown。",
     )
     use_true_solar_time: bool = Field(
         default=True,
@@ -238,6 +235,12 @@ class LiuRengRunyearRequest(
 class QimenAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for Qi Men analysis."""
 
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="起局纬度（可选）",
+    )
     qimen_options: QimenOptions = Field(
         default_factory=QimenOptions,
         description="奇门选项：ju_method=zhirun（默认置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；layout=direct/rotating。",
@@ -254,10 +257,16 @@ class TaiyiAnalysisRequest(RequiredAnalysisClockFields, TaiyiOptions):
     analysis_year: int = Field(
         description="推算公历年，例如2026；历史儒略历标签须先明确转换，不按1582年自动切换历制。"
     )
-    gender: str | None = Field(
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="起局纬度（可选）",
+    )
+    gender: Gender | None = Field(
         default="unknown",
         description=(
-            "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
+            "性别（可选）。规范值：male / female / unknown；"
             "省略默认 unknown；当前年计不使用性别定局。"
         ),
     )
@@ -288,12 +297,9 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         le=90,
         description="起课纬度（与 analysis_longitude 合用供 sunrise_sunset 昼夜界定）",
     )
-    gender: str | None = Field(
+    gender: Gender | None = Field(
         default="unknown",
-        description=(
-            "性别（可选）。接受 男/女、male/female/m/f、阳/阴、乾/坤 等写法；"
-            "省略默认 unknown。"
-        ),
+        description="性别（可选）。规范值：male / female / unknown；省略默认 unknown。",
     )
     use_true_solar_time: bool = Field(
         default=True,
@@ -342,3 +348,44 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
             self.birth_year_ganzhi, natal_branch_zh, self.year_fate_age
         )
         return self
+
+
+class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
+    """Request model for sanshi_combined_chart."""
+
+    analysis_latitude: float | None = Field(
+        default=None,
+        ge=-90,
+        le=90,
+        description="起局纬度（可选，供大六壬等扩展定位使用）",
+    )
+    qimen_options: QimenOptions = Field(
+        default_factory=QimenOptions,
+        description="奇门：ju_method=zhirun（置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；仅支持转盘layout=direct和零平移",
+    )
+    taiyi_options: TaiyiOptions = Field(
+        default_factory=TaiyiOptions,
+        description="太乙calculation_mode=year/month/day/hour，默认year；仅year可设year_profile=jinjing_year_historical_table_v1选381—385晋历主表，或jinjing_year_qiliang_table_v1选501—505齐梁史历表并保留502年闰标分歧；范围外拒绝，其他两术古历不因而认证；默认年计仍为通用现代农历。仅month可设month_profile=jinjing_month_jie_360_v1（默认金镜）/key_month_tianzheng_jie_v1（金钥匙天地二正，现代节月适配，门数分歧及三门未知保留）；day为金钥匙冬至前甲子积日、所选钟面零时换日，附十精及异数；仅hour可设hour_profile=jinjing_hour_solstice_v1（默认现代至点置一）或key_hour_winter_jiazi_v1（金钥匙完整积时/时支合神/四门，三门主体未决）。shiji_profile 可选《金镜》卷二推演、卷三表列始击并重算客算、或卷三表列始击与客算。接受 calculation_mode、shiji_profile 及对应计法的 year_profile、month_profile、hour_profile。阴阳遁与布盘方向由实际计法和日期决定。日计古历日期仍未复原，不按吉凶择法。",
+    )
+    liuren_yue: str | None = Field(
+        default=None,
+        description="Optional liuren month-general override",
+    )
+    liuren_is_diurnal: bool | None = Field(
+        default=None,
+        description="Optional liuren day/night override",
+    )
+    liuren_guiren_profile: GuirenProfile = Field(
+        default=DEFAULT_GUIREN_PROFILE,
+        description="六壬贵人本位：liuren_common_v1（默认通行表）或tanyuan_xieji_v1（探原协纪表）。与金镜明钞／四库当时法的本位逐版对照，不自动择优；昼夜边界、四维寄支及完整合参断法另待验收。",
+    )
+    use_true_solar_time: bool = Field(
+        default=True,
+        description="Enable local true solar time correction before sanshi aggregation (default on — 式占 keys off the apparent-solar 时辰)",
+    )
+    corner_lodging: Literal["unassessed", "first_branch", "second_branch", "both"] = (
+        Field(
+            default="both",
+            description="四维及中宫对应六壬地支寄支方式：both（默认并列同宫两支）、first_branch、second_branch 或 unassessed。",
+        )
+    )

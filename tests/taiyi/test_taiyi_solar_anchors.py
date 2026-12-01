@@ -16,8 +16,10 @@ from fatebridge.cli import run
 from fatebridge.core.contracts.taiyi import Taiyi
 from fatebridge.core.ephemeris_runtime import ephemeris_call
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.divination import calculate_sanshiunited_analysis
-from fatebridge.services.sanshi import calculate_taiyi_analysis
+from fatebridge.services.sanshi import (
+    calculate_sanshiunited_analysis,
+    calculate_taiyi_analysis,
+)
 from fatebridge.services.tool_catalog import all_catalog
 from tests.support.transports import call_calculation
 
@@ -64,9 +66,11 @@ def inputs(tool, mode, profile):
             **selected,
         )
     return dict(
-        date="2026-10-25",
-        time="12:00:00",
-        timezone="+08:00",
+        analysis_year=2026,
+        analysis_month=10,
+        analysis_day=25,
+        analysis_hour=12,
+        analysis_timezone="+08:00",
         use_true_solar_time=False,
         taiyi_options=selected,
     )
@@ -81,7 +85,7 @@ def test_all_source_anchor_profiles_keep_same_run_models_and_text(
         calculate_taiyi_analysis if tool == "taiyi" else calculate_sanshiunited_analysis
     )
     result = fn(**inputs(tool, mode, profile))
-    board = result["taiyi"]
+    board = result if tool == "taiyi" else result["taiyi"]
     Taiyi.model_validate(board)
     anchors = board["solar_anchors"]
     winter_expected = profile == "key_hour_winter_jiazi_v1"
@@ -107,17 +111,17 @@ def test_all_source_anchor_profiles_keep_same_run_models_and_text(
 def test_source_record_mutation_cannot_poison_the_cached_term() -> None:
     args = inputs("taiyi", "day", None)
     first = calculate_taiyi_analysis(**args)
-    expected = deepcopy(first["taiyi"]["solar_anchors"])
-    for value in first["taiyi"]["solar_anchors"].values():
+    expected = deepcopy(first["solar_anchors"])
+    for value in first["solar_anchors"].values():
         value["name"] = "tampered"
     second = calculate_taiyi_analysis(**args)
-    assert second["taiyi"]["solar_anchors"] == expected
+    assert second["solar_anchors"] == expected
 
 
 def test_year_count_does_not_invent_an_unused_solar_anchor() -> None:
     result = calculate_taiyi_analysis(**inputs("taiyi", "year", None))
-    assert "solar_anchors" not in result["taiyi"]
-    assert "anchor_ephemeris_model" not in result["taiyi"]["calendar_summary"]
+    assert "solar_anchors" not in result
+    assert "anchor_ephemeris_model" not in result["calendar_summary"]
 
 
 @pytest.mark.parametrize("tool", ["taiyi", "sanshi_combined_chart"])
@@ -151,7 +155,12 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
             params=[("fields", f) for f in fields],
         )
     assert r.status_code == 200, r.text
-    expected = r.json()["taiyi"]
+    extract = (
+        (lambda payload: {k: v for k, v in payload.items() if k != "run_metadata"})
+        if tool == "taiyi"
+        else (lambda payload: payload["taiyi"])
+    )
+    expected = extract(r.json())
     argv = [spec.name, "--fields", *fields]
     for key, value in values.items():
         if key == "use_true_solar_time":
@@ -162,7 +171,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
                 json.dumps(value) if isinstance(value, dict) else str(value),
             ]
     assert run(argv) == 0
-    assert json.loads(capsys.readouterr().out)["taiyi"] == expected
+    assert extract(json.loads(capsys.readouterr().out)) == expected
 
     async def call():
         async with Client(create_mcp_app()) as client:
@@ -173,7 +182,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
                 raise_on_error=False,
             )
             full = response.structured_content
-            assert full["taiyi"] == expected
+            assert extract(full) == expected
 
     asyncio.run(call())
 
@@ -188,7 +197,7 @@ def test_native_moshier_probe_selects_the_de441_calendar_anchor() -> None:
         use_true_solar_time=False,
         calculation_mode="day",
     )
-    board = result["taiyi"]
+    board = result
     assert "solar_anchors" in board
     boundary = board["solar_anchors"]["boundary"]
     dt = datetime.fromisoformat(boundary["datetime_with_offset"])

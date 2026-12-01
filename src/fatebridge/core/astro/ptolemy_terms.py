@@ -29,18 +29,18 @@ TRANSCRIPTION_NOTE = (
 # Successive lengths, not cumulative endpoints. Egyptian lengths/order in
 # astrology_tables match Robbins pp.96-97 and retain the eclectic layer's API.
 PTOLEMAIC_LENGTHS = (
-    (("Jupiter", 6), ("Venus", 8), ("Mercury", 7), ("Mars", 5), ("Saturn", 4)),
-    (("Venus", 8), ("Mercury", 7), ("Jupiter", 7), ("Saturn", 2), ("Mars", 6)),
-    (("Mercury", 7), ("Jupiter", 6), ("Venus", 7), ("Mars", 6), ("Saturn", 4)),
-    (("Mars", 6), ("Jupiter", 7), ("Mercury", 7), ("Venus", 7), ("Saturn", 3)),
-    (("Jupiter", 6), ("Mercury", 7), ("Saturn", 6), ("Venus", 6), ("Mars", 5)),
-    (("Mercury", 7), ("Venus", 6), ("Jupiter", 5), ("Saturn", 6), ("Mars", 6)),
-    (("Saturn", 6), ("Venus", 5), ("Mercury", 5), ("Jupiter", 8), ("Mars", 6)),
-    (("Mars", 6), ("Venus", 7), ("Jupiter", 8), ("Mercury", 6), ("Saturn", 3)),
-    (("Jupiter", 8), ("Venus", 6), ("Mercury", 5), ("Saturn", 6), ("Mars", 5)),
-    (("Venus", 6), ("Mercury", 6), ("Jupiter", 7), ("Saturn", 6), ("Mars", 5)),
-    (("Saturn", 6), ("Mercury", 6), ("Venus", 8), ("Jupiter", 5), ("Mars", 5)),
-    (("Venus", 8), ("Jupiter", 6), ("Mercury", 6), ("Mars", 5), ("Saturn", 5)),
+    (("jupiter", 6), ("venus", 8), ("mercury", 7), ("mars", 5), ("saturn", 4)),
+    (("venus", 8), ("mercury", 7), ("jupiter", 7), ("saturn", 2), ("mars", 6)),
+    (("mercury", 7), ("jupiter", 6), ("venus", 7), ("mars", 6), ("saturn", 4)),
+    (("mars", 6), ("jupiter", 7), ("mercury", 7), ("venus", 7), ("saturn", 3)),
+    (("jupiter", 6), ("mercury", 7), ("saturn", 6), ("venus", 6), ("mars", 5)),
+    (("mercury", 7), ("venus", 6), ("jupiter", 5), ("saturn", 6), ("mars", 6)),
+    (("saturn", 6), ("venus", 5), ("mercury", 5), ("jupiter", 8), ("mars", 6)),
+    (("mars", 6), ("venus", 7), ("jupiter", 8), ("mercury", 6), ("saturn", 3)),
+    (("jupiter", 8), ("venus", 6), ("mercury", 5), ("saturn", 6), ("mars", 5)),
+    (("venus", 6), ("mercury", 6), ("jupiter", 7), ("saturn", 6), ("mars", 5)),
+    (("saturn", 6), ("mercury", 6), ("venus", 8), ("jupiter", 5), ("mars", 5)),
+    (("venus", 8), ("jupiter", 6), ("mercury", 6), ("mars", 5), ("saturn", 5)),
 )
 
 
@@ -56,8 +56,8 @@ def terms_at(longitude: float, chart_sect: str) -> dict[str, dict[str, Any]]:
     longitude = normalize_angle(longitude)
     index = int(longitude // 30)
     degree = longitude % 30
-    pair = ("Saturn", "Mercury") if chart_sect == "day" else ("Mercury", "Saturn")
-    groups = (("Jupiter",), ("Venus",), pair, ("Mars",))
+    pair = ("saturn", "mercury") if chart_sect == "day" else ("mercury", "saturn")
+    groups = (("jupiter",), ("venus",), pair, ("mars",))
     start_group = index % 4
     order = [p for i in range(4) for p in groups[(start_group + i) % 4]]
     chaldaean = tuple(zip(order, (8, 7, 6, 5, 4)))

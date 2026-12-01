@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, JsonValue, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
     FULL_FACT,
     OpenJsonValue,
     PartialOutput,
@@ -215,7 +216,7 @@ class LiteralSourceInputContext(PartialOutput):
 
 
 class AnalysisReference(PartialOutput):
-    method_id: Literal["bazi_analysis_instant_v1"] | None = None
+    method_id: Literal["bazi_analysis_instant_v1"] | None = AUDIT_FACT
     basis: (
         Literal[
             "implicit_execution_clock",
@@ -224,16 +225,16 @@ class AnalysisReference(PartialOutput):
             "explicit_age_reference",
         ]
         | None
-    ) = None
+    ) = AUDIT_FACT
     analysis_datetime: str | None = None
     utc_datetime: str | None = None
     timezone: str | None = None
     fold: int | None = Field(default=None, ge=0, le=1)
     precision: Literal["execution_clock", "minute"] | None = None
-    provided_fields: list[str] | None = None
-    defaulted_from_clock: list[str] | None = None
-    fixed_defaults: dict[str, int] | None = None
-    scope: str | None = None
+    provided_fields: list[str] | None = AUDIT_FACT
+    defaulted_from_clock: list[str] | None = AUDIT_FACT
+    fixed_defaults: dict[str, int] | None = AUDIT_FACT
+    scope: str | None = AUDIT_FACT
 
 
 class TimingNode(PartialOutput):
@@ -571,8 +572,8 @@ class DayunTimelineItem(PartialOutput):
     stem_ten_god: str | None = None
     nayin: str | None = None
     age_range: DayunAgeRange | None = None
-    start_at: str | None = None
-    end_at: str | None = None
+    start: str | None = None
+    end: str | None = None
 
 
 class BaziTimelineItemBase(PartialOutput):

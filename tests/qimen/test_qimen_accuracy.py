@@ -15,8 +15,10 @@ from fatebridge.core.qimen import (
     build_qimen_leaders,
     qimen_futou_for_ganzhi,
 )
-from fatebridge.services.divination import calculate_sanshiunited_analysis
-from fatebridge.services.sanshi import calculate_qimen_analysis
+from fatebridge.services.sanshi import (
+    calculate_qimen_analysis,
+    calculate_sanshiunited_analysis,
+)
 from fatebridge.utils.civil_time import NominalClockLabel
 from tests.support.transports import AS_OF, SPECS, business
 
@@ -97,15 +99,19 @@ def test_sanshiunited_qimen_matches_dedicated_qimen_service() -> None:
         analysis_longitude=121.4667,
     )
     aggregate = calculate_sanshiunited_analysis(
-        date="2028-04-06",
-        time="09:33:00",
-        timezone="+08:00",
-        latitude="31n13",
-        longitude="121e28",
+        analysis_year=2028,
+        analysis_month=4,
+        analysis_day=6,
+        analysis_hour=9,
+        analysis_minute=33,
+        analysis_timezone="+08:00",
+        analysis_latitude="31n13",
+        analysis_longitude="121e28",
     )
 
-    assert aggregate["qimen"]["ju_text"] == dedicated["qimen"]["ju_text"]
-    assert aggregate["qimen"]["fu_tou"] == dedicated["qimen"]["fu_tou"]
+    assert aggregate["qimen"]["ju_text"] == dedicated["ju_text"]
+    assert aggregate["qimen"]["fu_tou"] == dedicated["fu_tou"]
+    assert "subresults" not in aggregate
 
 
 def test_calculate_qimen_analysis_keeps_day_reference_and_uses_hour_xun() -> None:
@@ -119,16 +125,16 @@ def test_calculate_qimen_analysis_keeps_day_reference_and_uses_hour_xun() -> Non
         analysis_longitude=121.4667,
     )
 
-    assert result["qimen"]["ju_text"] == "阳遁六局下元"
-    assert result["qimen"]["yuan"] == "下元"
-    assert result["qimen"]["ju_number"] == 6
-    assert result["qimen"]["fu_tou"] == "己未"
-    assert result["qimen"]["day_xun_head"] == "甲寅"
-    assert result["qimen"]["xun_head"] == "甲申"
-    assert result["qimen"]["day_kongwang"] == "子丑空"
-    assert result["qimen"]["kongwang"] == "午未空"
-    assert result["qimen"]["zhifu"]["star"] == "天任"
-    assert result["qimen"]["zhishi"]["door"] == "生门"
+    assert result["ju_text"] == "阳遁六局下元"
+    assert result["yuan"] == "下元"
+    assert result["ju_number"] == 6
+    assert result["fu_tou"] == "己未"
+    assert result["day_xun_head"] == "甲寅"
+    assert result["xun_head"] == "甲申"
+    assert result["day_kongwang"] == "子丑空"
+    assert result["kongwang"] == "午未空"
+    assert result["zhifu"]["star"] == "天任"
+    assert result["zhishi"]["door"] == "生门"
 
 
 @pytest.mark.parametrize("dun,ju", list(product(["阳遁", "阴遁"], range(1, 10))))
@@ -233,17 +239,14 @@ def test_ju_method_keeps_printed_conflicts_visible_across_transports(
             "qimen_options": {"ju_method": method},
         },
         projection={
-            "fields": [
-                f"qimen.{name}"
-                for name in ("ju_method", "ju_term", "ju_text", "source_disagreements")
-            ],
+            "fields": ["ju_method", "ju_term", "ju_text", "source_disagreements"],
         },
         rest_as_of=AS_OF,
     )
     assert http.status_code == 200, http.text
     assert not mcp.is_error and code == 0
     assert business(http.json()) == business(mcp.structured_content) == business(cli)
-    board = cli["qimen"]
+    board = cli
     assert (board["ju_method"], board["ju_term"], board["ju_text"]) == (
         method,
         term,
@@ -295,34 +298,32 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
         **common, qimen_options={"lodging_policy": "yin_gen_yang_kun"}
     )
 
-    assert zhirun["qimen"]["ju_term"] == "大雪"
-    assert zhirun["qimen"]["ju_text"] == "阴遁一局下元"
-    assert chaibu["qimen"]["ju_term"] == "冬至"
-    assert chaibu["qimen"]["ju_text"] == "阳遁四局下元"
-    assert maoshan["qimen"]["ju_term"] == "冬至"
-    assert maoshan["qimen"]["ju_text"] == "阳遁一局上元"
+    assert zhirun["ju_term"] == "大雪"
+    assert zhirun["ju_text"] == "阴遁一局下元"
+    assert chaibu["ju_term"] == "冬至"
+    assert chaibu["ju_text"] == "阳遁四局下元"
+    assert maoshan["ju_term"] == "冬至"
+    assert maoshan["ju_text"] == "阳遁一局上元"
 
     # Debloated audit payload < 20 KB
     assert len(json.dumps(zhirun, ensure_ascii=False)) < 20_000
 
     # Feipan places 9 stars & 9 gods across all 9 palaces including center
-    assert fei["qimen"]["palaces"][4]["star"] == "天禽"
-    assert fei["qimen"]["palaces"][4]["god"] is not None
-    assert len({p["star"] for p in fei["qimen"]["palaces"]}) == 9
-    assert len({p["god"] for p in fei["qimen"]["palaces"]}) == 9
+    assert fei["palaces"][4]["star"] == "天禽"
+    assert fei["palaces"][4]["god"] is not None
+    assert len({p["star"] for p in fei["palaces"]}) == 9
+    assert len({p["god"] for p in fei["palaces"]}) == 9
 
     # Lodging policies
     assert any(
-        p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"]
-        for p in gen8["qimen"]["palaces"]
+        p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"] for p in gen8["palaces"]
     )
     assert any(
-        p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"]
-        for p in yg["qimen"]["palaces"]
+        p["trigram"] == "艮" and p["hosted_stars"] == ["天禽"] for p in yg["palaces"]
     )
 
     # Hidden stems, horse star, void palaces, and empty center door_hexagram
-    assert set(zhirun["qimen"]["hidden_stems_palace_map"]) == {
+    assert set(zhirun["hidden_stems_palace_map"]) == {
         "kan_1",
         "kun_2",
         "zhen_3",
@@ -333,9 +334,9 @@ def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:
         "gen_8",
         "li_9",
     }
-    assert zhirun["qimen"]["palaces"][4]["door_hexagram"] == {}
-    assert zhirun["qimen"]["horse_star"]["branch"] == "申"
-    assert zhirun["qimen"]["void_palaces"]["hour"]
+    assert zhirun["palaces"][4]["door_hexagram"] == {}
+    assert zhirun["horse_star"]["branch"] == "申"
+    assert zhirun["void_palaces"]["hour"]
 
     # Legacy camelCase palaceShift is rejected; snake_case palace_shift=0 is accepted
     bad_shift = calculate_qimen_analysis(**common, qimen_options={"palaceShift": 0})
@@ -360,11 +361,14 @@ def test_sanshi_corner_lodging_modes() -> None:
         ("unassessed", "not_assessed"),
     ):
         res = calculate_sanshiunited_analysis(
-            date="2028-04-06",
-            time="09:33:00",
-            timezone="+08:00",
-            latitude="31n13",
-            longitude="121e28",
+            analysis_year=2028,
+            analysis_month=4,
+            analysis_day=6,
+            analysis_hour=9,
+            analysis_minute=33,
+            analysis_timezone="+08:00",
+            analysis_latitude="31n13",
+            analysis_longitude="121e28",
             corner_lodging=mode,
         )
         entries = res["synthesis"]["palace_correspondences"]["entries"]
@@ -403,3 +407,10 @@ def test_qimen_request_accepts_palace_shift_zero_and_rejects_invalid() -> None:
             {**base_payload, "qimen_options": {"palace_shift": bad_val}},
         )
         assert bad.failed and bad.status_code == 422
+
+    with_lat = run_tool(
+        SPECS["qimen"],
+        {**base_payload, "analysis_latitude": 39.9042},
+    )
+    assert not with_lat.failed and with_lat.status_code == 200
+    assert "qimen" not in with_lat.payload and "palaces" in with_lat.payload

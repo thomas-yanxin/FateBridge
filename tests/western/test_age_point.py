@@ -57,16 +57,16 @@ def test_equal_house_speed_is_five_degrees_per_year() -> None:
 
 def test_conjunction_age_is_exact() -> None:
     # A natal body at 15° Aries (halfway through equal house 1) is reached at age 3.
-    payload = build_age_point_payload({"Sun": 15.0}, _EQUAL_CUSPS, max_age_years=72.0)
+    payload = build_age_point_payload({"sun": 15.0}, _EQUAL_CUSPS, max_age_years=72.0)
     contacts = payload["contacts"]
-    assert contacts[0]["body"] == "Sun"
+    assert contacts[0]["id"] == "sun"
     assert contacts[0]["age"] == 3.0
-    assert _point_at(payload["points"], 3)["aspect_to"] == "Sun"
+    assert _point_at(payload["points"], 3)["aspect_to"] == "sun"
 
 
 def test_conjunction_recurs_each_72_year_cycle() -> None:
-    payload = build_age_point_payload({"Sun": 15.0}, _EQUAL_CUSPS, max_age_years=80.0)
-    sun_ages = [c["age"] for c in payload["contacts"] if c["body"] == "Sun"]
+    payload = build_age_point_payload({"sun": 15.0}, _EQUAL_CUSPS, max_age_years=80.0)
+    sun_ages = [c["age"] for c in payload["contacts"] if c["id"] == "sun"]
     assert sun_ages == [3.0, 75.0]  # 3 and 3 + 72
 
 
@@ -86,8 +86,7 @@ _BIRTH = dict(
 def test_end_to_end_age_point() -> None:
     result = calculate_age_point(max_age_years=72.0, **_BIRTH)
     assert result.get("error") is None, result
-    payload = result["age_point"]
-    points = payload["points"]
+    points = result["points"]
     assert len(points) == 73  # ages 0..72 inclusive
     assert points[0]["house"] == 1
     assert points[0]["age"] == 0
@@ -95,7 +94,7 @@ def test_end_to_end_age_point() -> None:
     assert points[72]["longitude"] == points[0]["longitude"]
     assert all(1 <= p["house"] <= 12 for p in points)
     # Forced Koch regardless of any requested house system.
-    assert result["analysis_context"]["house_system"] == "K"
+    assert result["analysis_context"]["house_system"] == "koch"
 
 
 @pytest.mark.parametrize("ascendant", [0, 1, 3.038038378856752, 60, 120])
@@ -113,19 +112,19 @@ def test_age_point_keeps_the_preceding_float_in_the_preceding_house(
 def test_age_point_orders_near_cycle_end_before_the_exact_cycle_closure() -> None:
     cusps = [1 + index * 30 for index in range(12)]
     result = build_age_point_payload(
-        {"Sun": 1, "Moon": math.nextafter(1.0, -math.inf)},
+        {"sun": 1, "moon": math.nextafter(1.0, -math.inf)},
         cusps,
         max_age_years=72,
     )
-    assert [row["body"] for row in result["contacts"]] == ["Moon", "Sun"]
+    assert [row["id"] for row in result["contacts"]] == ["moon", "sun"]
 
 
 def test_age_point_year_annotation_does_not_round_the_contact_twice() -> None:
     # Equal 30-degree houses advance 5 degrees/year: 12.505 degrees is 2.501 years.
     # Its two-decimal label 2.50 must not promote the actual contact to age 2.
     result = build_age_point_payload(
-        {"Sun": 12.505}, [index * 30 for index in range(12)], max_age_years=6
+        {"sun": 12.505}, [index * 30 for index in range(12)], max_age_years=6
     )
     assert result["contacts"][0]["age"] == 2.5
     assert result["points"][2]["aspect_to"] is None
-    assert result["points"][3]["aspect_to"] == "Sun"
+    assert result["points"][3]["aspect_to"] == "sun"

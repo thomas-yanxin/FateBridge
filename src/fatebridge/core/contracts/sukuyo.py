@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from fatebridge.core.contracts.astro import GuolaoBoundary, GuolaoMansion, LocalChart
 from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext, Object
-from fatebridge.core.receipt_models import RunMetadata
+from fatebridge.core.contracts.common import AnalysisContext
+from fatebridge.core.receipt_models import Object, RunMetadata
 
 
 class SukuyoDetailMatch(PartialOutput):

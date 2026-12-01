@@ -24,7 +24,7 @@ def test_rao_example_50_printed_balance_and_calendar_discrepancy() -> None:
         dasha_depth=6,
     )
     assert (result["seed"]["name"], result["seed"]["pada"]) == ("Dhanishta", 3)
-    assert result["birth_balance"]["lord"] == "Mars"
+    assert result["birth_balance"]["lord"] == "mars"
     assert result["birth_balance"]["remaining_years"] == pytest.approx(
         float(remaining_years), abs=1e-13
     )
@@ -36,11 +36,11 @@ def test_rao_example_50_printed_balance_and_calendar_discrepancy() -> None:
         printed_approximate_end
     ) == timedelta(days=1, minutes=2)
     assert [row["lord"] for row in result["subdivisions"]["current_levels"]] == [
-        "Mars",
-        "Ketu",
-        "Jupiter",
-        "Venus",
-        "Venus",
-        "Ketu",
+        "mars",
+        "ketu",
+        "jupiter",
+        "venus",
+        "venus",
+        "ketu",
     ]
     assert result["current_sub"]["start"] < birth.isoformat()

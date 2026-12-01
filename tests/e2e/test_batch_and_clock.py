@@ -56,15 +56,15 @@ BOB_SUBJECT: dict[str, Any] = {
 }
 
 CONSULTATION_CONTEXT: dict[str, Any] = {
-    "year": 2027,
-    "month": 10,
-    "day": 12,
-    "hour": 4,
-    "minute": 0,
-    "place": "北京",
-    "longitude": 116.4074,
-    "latitude": 39.9042,
-    "timezone": "Asia/Shanghai",
+    "analysis_year": 2027,
+    "analysis_month": 10,
+    "analysis_day": 12,
+    "analysis_hour": 4,
+    "analysis_minute": 0,
+    "analysis_place": "北京",
+    "analysis_longitude": 116.4074,
+    "analysis_latitude": 39.9042,
+    "analysis_timezone": "Asia/Shanghai",
     "use_true_solar_time": False,
 }
 
@@ -169,8 +169,8 @@ async def test_batch_multi_subject_compatibility_and_fengshui_occupants(
     batch_payload: dict[str, Any] = {
         "subjects": {"alice": ALICE_SUBJECT, "bob": BOB_SUBJECT},
         "defaults": {
-            "house_system": "P",
-            "zodiac_type": "Tropic",
+            "house_system": "placidus",
+            "zodiac_type": "tropical",
             "relationship_type": "marriage",
             "relative_mode": "composite",
         },
@@ -502,8 +502,8 @@ async def test_multi_tradition_batch_consultation_workflow(
         "context": CONSULTATION_CONTEXT,
         "defaults": {
             "zi_hour_policy": "day_rollover_at_23",
-            "house_system": "P",
-            "zodiac_type": "Tropic",
+            "house_system": "placidus",
+            "zodiac_type": "tropical",
             "relationship_type": "marriage",
         },
         "as_of": e2e_as_of,
@@ -543,7 +543,7 @@ async def test_multi_tradition_batch_consultation_workflow(
                 "id": "ref",
                 "tool": "knowledge_read",
                 "arguments": AUGMENTED_TOOL_INPUTS["knowledge_read"],
-                "include": ["provenance"],
+                "include": ["audit"],
             },
         ],
     }
@@ -556,8 +556,9 @@ async def test_multi_tradition_batch_consultation_workflow(
     for item in out.payload["results"]:
         res = item["result"]
         assert find_bloat_keys(res) == []
-        assert "as_of" not in res["run_metadata"]
-        assert "tool_name" not in res["run_metadata"]
+        meta = res.get("run_metadata") or {}
+        assert "as_of" not in meta
+        assert "tool_name" not in meta
         if item["id"] != "ref":
             assert (
                 len(json.dumps(res, ensure_ascii=False).encode("utf-8"))
@@ -698,9 +699,13 @@ async def test_unresolved_timezone_offset_and_missing_solar_longitude_errors(
 ) -> None:
     # 1. Antarctica/Vostok historical unresolved UT offset -> 422 unresolved_timezone_offset
     tz_args = {
-        "date": "1994-06-01",
-        "time": "12:34:56+00:00",
-        "timezone": "Antarctica/Vostok",
+        "analysis_year": 1994,
+        "analysis_month": 6,
+        "analysis_day": 1,
+        "analysis_hour": 12,
+        "analysis_minute": 34,
+        "analysis_second": 56,
+        "analysis_timezone": "Antarctica/Vostok",
         "gua_code": "111111",
     }
     tz_outcomes = [

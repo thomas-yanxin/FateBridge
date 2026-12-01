@@ -10,9 +10,6 @@ from fractions import Fraction
 from typing import Any, Literal
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
-from fatebridge.core.astro.astrology_tables import (
-    EGYPTIAN_BOUNDS_BY_SIGN as EGYPTIAN_BOUNDS_BY_SIGN,
-)
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import (
     AstroBirthInfo,
@@ -32,57 +29,18 @@ from fatebridge.core.astro.native_chart import (
 )
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.western_points import (
-    ASPECT_DEGREE_TO_META as ASPECT_DEGREE_TO_META,
-)
-from fatebridge.core.astro.western_points import ASPECT_DEGREES as ASPECT_DEGREES
-from fatebridge.core.astro.western_points import (
-    HOUSE_NAME_TO_NUMBER as HOUSE_NAME_TO_NUMBER,
-)
-from fatebridge.core.astro.western_points import PLANET_LABELS as PLANET_LABELS
-from fatebridge.core.astro.western_points import (
-    POINT_ATTRIBUTE_NAMES as POINT_ATTRIBUTE_NAMES,
-)
-from fatebridge.core.astro.western_points import (
-    SIGN_ABBREVIATIONS as SIGN_ABBREVIATIONS,
-)
-from fatebridge.core.astro.western_points import (
-    SWISSEPH_PLANET_IDS as SWISSEPH_PLANET_IDS,
-)
-from fatebridge.core.astro.western_points import (
-    TIMING_POINT_NAMES as TIMING_POINT_NAMES,
-)
-from fatebridge.core.astro.western_points import (
-    TRANSIT_POINT_NAMES as TRANSIT_POINT_NAMES,
-)
-from fatebridge.core.astro.western_points import (
-    collect_aspect_hits as collect_aspect_hits,
-)
-from fatebridge.core.astro.western_points import house_label as house_label
-from fatebridge.core.astro.western_points import house_number as house_number
-from fatebridge.core.astro.western_points import (
-    longitude_to_point_dict as longitude_to_point_dict,
-)
-from fatebridge.core.astro.western_points import (
-    normalize_sign_name as normalize_sign_name,
-)
-from fatebridge.core.astro.western_points import planet_label as planet_label
-from fatebridge.core.astro.western_points import (
-    point_absolute_position as point_absolute_position,
-)
-from fatebridge.core.astro.western_points import (
-    point_attribute_name as point_attribute_name,
-)
-from fatebridge.core.astro.western_points import point_to_dict as point_to_dict
-from fatebridge.core.astro.western_points import (
-    resolve_egyptian_bound as resolve_egyptian_bound,
-)
-from fatebridge.core.astro.western_points import sign_label as sign_label
-from fatebridge.core.astro.western_points import (
-    source_arc_positions as source_arc_positions,
+    TIMING_POINT_NAMES,
+    longitude_to_point_dict,
+    normalize_sign_name,
+    point_absolute_position,
+    point_attribute_name,
+    point_to_dict,
 )
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.execution_context import current_datetime
+from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
+from fatebridge.utils.house_systems import normalize_house_system, normalize_zodiac_type
 from fatebridge.utils.timezones import (
     parse_timezone_name,
     require_defined_gap_offsets,
@@ -97,9 +55,9 @@ LOT_LABELS = {
     "lot_of_eros": "爱神点",
 }
 LOT_POINT_NAMES = {
-    "lot_of_fortune": "Fortune",
-    "lot_of_spirit": "Spirit",
-    "lot_of_eros": "Eros",
+    "lot_of_fortune": "fortune",
+    "lot_of_spirit": "spirit",
+    "lot_of_eros": "eros",
 }
 LOT_KEY_BY_POINT_NAME = {value: key for key, value in LOT_POINT_NAMES.items()}
 ZR_PHASE_LABELS = {
@@ -152,31 +110,32 @@ def build_analysis_datetime(
 ) -> datetime:
     """Resolve the target clock independently of the natal clock.
 
-    Date-only callers retain the natal hour/minute. Each explicit clock part
-    overrides that fallback, including zero; dates still use the call clock
-    for missing components. The wall clock is interpreted in birth_timezone.
+    When all date components are omitted, missing date and clock components are
+    taken from the call clock (`current_datetime`). When any explicit date
+    component is provided, omitted `analysis_hour` / `analysis_minute` default
+    to civil midnight (`00:00`) rather than inheriting the natal clock, while
+    missing date components come from the call clock (clamped to the target
+    month). The wall clock is interpreted in `birth_timezone`.
     """
     timezone_name = birth_info.timezone
     tzinfo = parse_timezone_name(timezone_name)
     year, month, day = analysis_year, analysis_month, analysis_day
+    all_date_omitted = year is None and month is None and day is None
+    now: datetime | None = None
     if year is None or month is None or day is None:
         now = current_datetime(tzinfo, timezone_name, now_provider=datetime.now)
         year = now.year if year is None else year
         month = now.month if month is None else month
         if day is None:
             day = min(now.day, monthrange(year, month)[1])
-    target = datetime(
-        year,
-        month,
-        day,
-        birth_info.local_datetime.hour if analysis_hour is None else analysis_hour,
-        (
-            birth_info.local_datetime.minute
-            if analysis_minute is None
-            else analysis_minute
-        ),
-        tzinfo=tzinfo,
-    )
+    if all_date_omitted:
+        assert now is not None
+        hour = now.hour if analysis_hour is None else analysis_hour
+        minute = now.minute if analysis_minute is None else analysis_minute
+    else:
+        hour = 0 if analysis_hour is None else analysis_hour
+        minute = 0 if analysis_minute is None else analysis_minute
+    target = datetime(year, month, day, hour, minute, tzinfo=tzinfo)
     validate_local_clock(target, clock_label="分析钟时")
     return target
 
@@ -312,10 +271,10 @@ def build_lot_point_dict(
 def build_lot_longitudes(natal_subject: NativeSubject) -> dict[str, Fraction]:
     if not is_ascendant_resolved(natal_subject):
         return {}
-    sun = point_absolute_position(natal_subject, "Sun")
-    moon = point_absolute_position(natal_subject, "Moon")
-    venus = point_absolute_position(natal_subject, "Venus")
-    asc = point_absolute_position(natal_subject, "Ascendant")
+    sun = point_absolute_position(natal_subject, "sun")
+    moon = point_absolute_position(natal_subject, "moon")
+    venus = point_absolute_position(natal_subject, "venus")
+    asc = point_absolute_position(natal_subject, "ascendant")
     is_day = determine_sect(natal_subject) == "day"
     added, subtracted = (moon, sun) if is_day else (sun, moon)
     fortune = combine_longitudes_exact(asc, added, -subtracted)
@@ -349,12 +308,14 @@ def build_subject(
     longitude: float,
     latitude: float,
     timezone_name: str,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     physical_epoch: PhysicalEpoch | None = None,
     high_latitude_fallback: str = "error",
 ) -> NativeSubject:
     ensure_predictive_backend_available()
+    normalized_house = normalize_house_system(house_system)
+    normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
 
     return build_native_subject(
         name=name,
@@ -362,8 +323,8 @@ def build_subject(
         longitude=longitude,
         latitude=latitude,
         timezone_name=timezone_name,
-        house_system=house_system,
-        zodiac_type=zodiac_type,
+        house_system=normalized_house,
+        zodiac_type=normalized_zodiac,
         physical_epoch=physical_epoch,
         high_latitude_fallback=high_latitude_fallback,
     )
@@ -372,8 +333,8 @@ def build_subject(
 def build_natal_subject(
     birth_info: AstroBirthInfo,
     *,
-    house_system: str = "P",
-    zodiac_type: str = "Tropic",
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
     high_latitude_fallback: str = "error",
 ) -> NativeSubject:
     require_resolved_birth_timezone(birth_info.timezone_source)
@@ -422,18 +383,19 @@ def extract_named_points(
     )
     result = {}
     for point_name in point_names:
+        canonical = canonical_body_id(point_name)
         point = point_to_dict(
-            point_name, getattr(subject, point_attribute_name(point_name))
+            canonical, getattr(subject, point_attribute_name(canonical))
         )
-        if point_name == "Ascendant" and not ascendant_resolved:
+        if canonical == "ascendant" and not ascendant_resolved:
             point = {
-                key: value if key in {"point", "point_label"} else None
+                key: value if key in {"id", "label_zh"} else None
                 for key, value in point.items()
             }
             point["status"] = "underdetermined_ascendant"
         elif not houses_resolved:
             point.update(house=None, house_label=None)
-        result[point_name.lower()] = point
+        result[canonical] = point
     return result
 
 
@@ -446,11 +408,12 @@ def extract_named_longitudes(
     point_names: list[str],
 ) -> dict[str, float]:
     ascendant_resolved = is_ascendant_resolved(subject)
-    return {
-        point_name: point_absolute_position(subject, point_name)
-        for point_name in point_names
-        if ascendant_resolved or point_name != "Ascendant"
-    }
+    result: dict[str, float] = {}
+    for point_name in point_names:
+        canonical = canonical_body_id(point_name)
+        if ascendant_resolved or canonical != "ascendant":
+            result[canonical] = point_absolute_position(subject, canonical)
+    return result
 
 
 def normalize_signed_angle(angle: float) -> float:

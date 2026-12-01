@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from fatebridge.core.contracts.base import PartialOutput
-from fatebridge.core.contracts.common import Object
+from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
@@ -14,6 +13,7 @@ from fatebridge.core.contracts.midpoints import (
     SolarEphemerisReference,
     SolarPositionBody,
 )
+from fatebridge.core.receipt_models import Object
 
 
 class JyotishDignity(PartialOutput):
@@ -31,6 +31,8 @@ class JyotishPoint(PartialOutput):
     sign_zh: str | None = None
     degree_in_sign: float | None = None
     house: int | None = None
+    retrograde: bool | None = None
+    longitude_speed: float | None = None
     dignity: JyotishDignity | None = None
     physical_state: Object | None = None
     native_position_interpretation: SolarPositionBody | None = None
@@ -67,22 +69,22 @@ class VargaChart(PartialOutput):
 
 
 class VargaCharts(PartialOutput):
-    D1: VargaChart | None = None
-    D2: VargaChart | None = None
-    D3: VargaChart | None = None
-    D4: VargaChart | None = None
-    D7: VargaChart | None = None
-    D9: VargaChart | None = None
-    D10: VargaChart | None = None
-    D12: VargaChart | None = None
-    D16: VargaChart | None = None
-    D20: VargaChart | None = None
-    D24: VargaChart | None = None
-    D27: VargaChart | None = None
-    D30: VargaChart | None = None
-    D40: VargaChart | None = None
-    D45: VargaChart | None = None
-    D60: VargaChart | None = None
+    d1: VargaChart | None = None
+    d2: VargaChart | None = None
+    d3: VargaChart | None = None
+    d4: VargaChart | None = None
+    d7: VargaChart | None = None
+    d9: VargaChart | None = None
+    d10: VargaChart | None = None
+    d12: VargaChart | None = None
+    d16: VargaChart | None = None
+    d20: VargaChart | None = None
+    d24: VargaChart | None = None
+    d27: VargaChart | None = None
+    d30: VargaChart | None = None
+    d40: VargaChart | None = None
+    d45: VargaChart | None = None
+    d60: VargaChart | None = None
 
 
 class Nakshatra(PartialOutput):
@@ -109,7 +111,6 @@ class JyotishProfile(PartialOutput):
     zodiac: str | None = None
     ayanamsa: str | None = None
     ayanamsa_id: str | None = None
-    ayanamsha_id: str | None = None
     position_method: str | None = None
     house_system: str | None = None
     node_mode: str | None = None
@@ -395,7 +396,7 @@ class Ashtakavarga(PartialOutput):
 class JyotishIndia(PartialOutput):
     reading_basis: Object | None = None
     ayanamsa: str | None = None
-    ayanamsha: float | None = None
+    ayanamsa_degrees: float | None = None
     moon_nakshatra: str | None = None
     rising_nakshatra: str | None = None
     status: str | None = None
@@ -478,7 +479,7 @@ class DashaSubdivisions(PartialOutput):
     method_id: str | None = None
     depth: int | None = None
     source_id: str | None = None
-    rule_ids: list[str] | None = None
+    rule_ids: list[str] | None = AUDIT_FACT
     current_levels: list[DashaLevel] | None = None
     siblings_by_level: list[DashaSiblings] | None = None
     year_basis: str | None = None
@@ -520,5 +521,5 @@ class Vimshottari(PartialOutput):
     window_end: str | None = None
     birth_time_sensitivity: Object | None = None
     natal_ruler_context: list[Object] | None = None
-    rule_ids: list[str] | None = None
+    rule_ids: list[str] | None = AUDIT_FACT
     interpretation_scope: str | None = None

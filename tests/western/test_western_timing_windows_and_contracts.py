@@ -112,7 +112,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     )
     assert l1_l2_bytes <= 16384
 
-    zr = l1_l2_out["zodiacal_releasing"]
+    zr = l1_l2_out
     assert len(zr["spirit"]["level_1_timeline"]) == 2
     # Hierarchical traversal must expand BOTH overlapping L1 parents into L2!
     assert len(zr["spirit"]["level_2_timeline"]) >= 5
@@ -152,10 +152,10 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
         spec, fortune_req, options=ExecutionOptions(as_of=AS_OF)
     )
     fortune_full = deliver_response(fortune_raw, spec=spec, include=["*"])
-    assert "spirit" not in fortune_full["zodiacal_releasing"]
-    assert "eros" not in fortune_full["zodiacal_releasing"]
-    assert fortune_full["zodiacal_releasing"]["fortune"]["level_3_timeline"]
-    assert "level_4_timeline" not in fortune_full["zodiacal_releasing"]["fortune"]
+    assert "spirit" not in fortune_full
+    assert "eros" not in fortune_full
+    assert fortune_full["fortune"]["level_3_timeline"]
+    assert "level_4_timeline" not in fortune_full["fortune"]
     assert "Fortune" in fortune_full["summary"]
     assert "Spirit" not in fortune_full["summary"]
 
@@ -172,12 +172,12 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
         birth_minute=0,
         birth_timezone="UTC",
         **J2000_UNRESOLVED_ASC_SITE,
-        house_system="W",
+        house_system="whole_sign",
         window_start="2026-01-01",
         window_end="2026-12-31",
     )
-    assert pole["zodiacal_releasing"]["status"] == "underdetermined_ascendant"
-    assert pole["zodiacal_releasing"]["spirit"]["start_sign_adjusted"] is False
+    assert pole["status"] == "underdetermined_ascendant"
+    assert pole["spirit"]["start_sign_adjusted"] is False
 
 
 def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
@@ -192,16 +192,14 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     )
     assert size_bytes <= 16384
 
-    tc = delivered["transit_chart"]
+    tc = delivered
     assert tc["ingresses"]
     assert tc["aspect_events"]
+    assert any(ing["kind"] == "sign" and ing["id"] == "moon" for ing in tc["ingresses"])
     assert any(
-        ing["kind"] == "sign" and ing["body"] == "Moon" for ing in tc["ingresses"]
+        ing["kind"] == "house" and ing["id"] == "moon" for ing in tc["ingresses"]
     )
-    assert any(
-        ing["kind"] == "house" and ing["body"] == "Moon" for ing in tc["ingresses"]
-    )
-    assert all(ev["source"] != "Moon" for ev in tc["aspect_events"])
+    assert all(ev["source"] != "moon" for ev in tc["aspect_events"])
     assert tc.get("grazing_events")  # Mercury stations inside orb of natal Ascendant
 
     # Verify Swiss Ephemeris root precision < 0.01 deg
@@ -215,7 +213,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
             jd = ephemeris_time(utc_calendar(dt)).jd_tt
             assert jd is not None
             state = _swisseph_planet_state(
-                ing["body"], julian_day_tt=jd, include_declination=False
+                ing["id"], julian_day_tt=jd, include_declination=False
             )
             assert state is not None
             lon = float(state[0]["longitude"]) % 360.0
@@ -243,12 +241,10 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
         window_start="2026-06-01",
         window_end="2026-06-05",
         include_lunar_aspects=True,
-        transit_bodies=["Moon"],
+        transit_bodies=["moon"],
     )
-    assert any(
-        ev["source"] == "Moon" for ev in lunar_res["transit_chart"]["aspect_events"]
-    )
-    assert all(ing["body"] == "Moon" for ing in lunar_res["transit_chart"]["ingresses"])
+    assert any(ev["source"] == "moon" for ev in lunar_res["aspect_events"])
+    assert all(ing["id"] == "moon" for ing in lunar_res["ingresses"])
 
     # Validation checks: mutex & max 366d span
     with pytest.raises(ValidationError):
@@ -258,7 +254,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
             **DEMO, window_start="2026-01-01", window_end="2027-06-01"
         )
     with pytest.raises(ValidationError):
-        WesternTransitRequest(**DEMO, transit_bodies=["Chiron"])  # type: ignore[list-item]
+        WesternTransitRequest(**DEMO, transit_bodies=["chiron"])  # type: ignore[list-item]
 
 
 def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
@@ -279,10 +275,10 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         window_start="2070-01-01",
         window_end="2085-12-31",
     )
-    assert fird_res["firdaria"]["timeline"]
+    assert fird_res["timeline"]
     assert all(
         p["end"] >= "2070-01-01" and p["start"] <= "2085-12-31"
-        for p in fird_res["firdaria"]["timeline"]
+        for p in fird_res["timeline"]
     )
 
     # 3. Decennials window past initial 7 periods (birth 1990, 2070-2080)
@@ -292,23 +288,23 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         window_start="2070-01-01",
         window_end="2080-12-31",
     )
-    assert dec_res["decennials"]["timeline"]
+    assert dec_res["timeline"]
 
     # 4. solar_return, lunar_return, profection, chart_for_year, solar_arc windows
     sr = calculate_timing_tool(
         "solar_return", **DEMO, window_start="2025-01-01", window_end="2027-12-31"
     )
-    assert len(sr["solar_return"]["returns_in_window"]) >= 2
+    assert len(sr["returns_in_window"]) >= 2
 
     lr = calculate_timing_tool(
         "lunar_return", **DEMO, window_start="2026-06-01", window_end="2026-08-31"
     )
-    assert len(lr["lunar_return"]["returns_in_window"]) >= 2
+    assert len(lr["returns_in_window"]) >= 2
 
     prof = calculate_timing_tool(
         "profection", **DEMO, window_start="2025-01-01", window_end="2028-12-31"
     )
-    assert len(prof["profection"]["profections"]) >= 4
+    assert len(prof["profections"]) >= 4
 
     cfy = calculate_timing_tool(
         "chart_for_year",
@@ -319,10 +315,10 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         window_start="2026-06-01",
         window_end="2026-12-31",
     )
-    assert cfy["chart_for_year"]["monthly_profections"]
+    assert cfy["monthly_profections"]
     assert all(
         m["end"] >= "2026-06-01" and m["start"] <= "2026-12-31"
-        for m in cfy["chart_for_year"]["monthly_profections"]
+        for m in cfy["monthly_profections"]
     )
 
     sa = calculate_timing_tool(
@@ -331,7 +327,7 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
         window_start="2020-01-01",
         window_end="2030-12-31",
     )
-    assert sa["solar_arc"]["solar_arc_events"]
+    assert sa["aspect_events"]
 
     # 5. Summary projection fallback when fields=["analysis_context", "summary"]
     wt_spec = SPECS["western_timing"]
@@ -359,7 +355,7 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
     for payload in (win_default, win_full):
         ct = payload["transits"]["current_transit"]
         assert "ingresses" in ct and "aspect_events" in ct
-        assert "hits" not in ct
+        assert "aspects" not in ct
         assert "行运区间扫描" in payload["summary"]
         assert _walk_non_snake_case(payload) == []
 
@@ -422,7 +418,7 @@ def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:
             assert (
                 size_bytes <= 16384
             ), f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
-            tc = delivered["transit_chart"]
+            tc = delivered
             assert tc["ingresses"] and tc["aspect_events"]
             for ev in tc["aspect_events"]:
                 assert "source_label" not in ev

@@ -32,7 +32,7 @@ def source_pattern_sample(
         ):
             raise ValueError("Reference definition requires a typed status")
         raw: list[float | Fraction] = [
-            values[k] for k in ("Mars", "Jupiter", "Zeus", "Midheaven")
+            values[k] for k in ("mars", "jupiter", "zeus", "midheaven")
         ]
         raw.append(solar_arc_degrees)
         if any(
@@ -43,7 +43,7 @@ def source_pattern_sample(
         ):
             raise ValueError("Source coordinates must be finite numbers")
         mars, jupiter, zeus, natal_mc, arc = (Fraction(value) for value in raw)
-        basis = reference_angle_basis(definition, "Midheaven")
+        basis = reference_angle_basis(definition, "midheaven")
     except (KeyError, TypeError, ValueError, OverflowError) as error:
         raise EphemerisSourceError("source_pattern_inputs") from error
     mc = (natal_mc + arc) % 360
@@ -56,7 +56,7 @@ def source_pattern_sample(
         "direct_orb_degrees": float(orb) if resolved else None,
         "midheaven_longitude": displayed_mc if resolved else None,
         "reference_geometry_resolved": resolved,
-        "reference_angle_basis": {"Midheaven": basis} if basis else None,
+        "reference_angle_basis": {"midheaven": basis} if basis else None,
         "backend_condition_met": condition,
         "backend_direct_orb_degrees": float(orb),
         "backend_midheaven_longitude": displayed_mc,

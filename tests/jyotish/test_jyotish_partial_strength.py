@@ -56,10 +56,10 @@ def test_complete_shadbala_profiles_and_ishta_kashta_and_bhava_bala() -> None:
 
     # Different profiles must yield distinct Saptavargaja / Drekkana values
     assert (
-        santh["strengths"]["sthana_bala"]["summary"]["Sun"]["total_virupa"]
-        != raman["strengths"]["sthana_bala"]["summary"]["Sun"]["total_virupa"]
-        or santh["strengths"]["sthana_bala"]["summary"]["Venus"]["total_virupa"]
-        != raman["strengths"]["sthana_bala"]["summary"]["Venus"]["total_virupa"]
+        santh["strengths"]["sthana_bala"]["summary"]["sun"]["total_virupa"]
+        != raman["strengths"]["sthana_bala"]["summary"]["sun"]["total_virupa"]
+        or santh["strengths"]["sthana_bala"]["summary"]["venus"]["total_virupa"]
+        != raman["strengths"]["sthana_bala"]["summary"]["venus"]["total_virupa"]
     )
 
     # 12 houses Bhava Bala
@@ -75,24 +75,24 @@ def test_raman_76_77_planetary_war_exact_formula() -> None:
     birth = build_astro_birth_info(**astro_payload())
     raw = positions(birth)
     # Place Mars at 40.2° and Jupiter at 40.7° (0.5° separation -> lower longitude Mars wins)
-    raw["longitudes"]["Mars"] = 40.2
-    raw["longitudes"]["Jupiter"] = 40.7
+    raw["longitudes"]["mars"] = 40.2
+    raw["longitudes"]["jupiter"] = 40.7
     sthana = compute_sthana_bala(raw["longitudes"], raw["ascendant"])
     dig = {p: 30.0 for p in PLANETS}
     kala, _, _ = compute_kala_and_cheshta(
         raw,
-        {"day_lord": "Sun", "hora_lord": "Sun", "tribhaga_lord": "Sun"},
+        {"day_lord": "sun", "hora_lord": "sun", "tribhaga_lord": "sun"},
         sthana,
         dig,
         birth.longitude,
     )
     war = kala["war_pairs"]
     assert len(war) == 1
-    assert war[0]["winner"] == "Mars"
-    assert war[0]["loser"] == "Jupiter"
+    assert war[0]["winner"] == "mars"
+    assert war[0]["loser"] == "jupiter"
     assert war[0]["separation_deg"] == pytest.approx(0.5, abs=1e-4)
-    assert kala["components"]["yuddha_bala"]["Mars"] == pytest.approx(
-        -kala["components"]["yuddha_bala"]["Jupiter"], abs=1e-4
+    assert kala["components"]["yuddha_bala"]["mars"] == pytest.approx(
+        -kala["components"]["yuddha_bala"]["jupiter"], abs=1e-4
     )
-    assert kala["components"]["yuddha_bala"]["Mars"] > 0.0
-    assert BIMBA["Jupiter"] == 190.4
+    assert kala["components"]["yuddha_bala"]["mars"] > 0.0
+    assert BIMBA["jupiter"] == 190.4

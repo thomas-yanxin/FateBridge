@@ -13,28 +13,32 @@ from fatebridge.core.astro.iers_ut1 import use_ut1_source
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
 from fatebridge.utils.errors import calculation_guard
-from fatebridge.utils.house_systems import house_system_fields, normalize_house_system
+from fatebridge.utils.house_systems import (
+    canonical_house_system_name,
+    house_system_fields,
+    normalize_zodiac_type,
+)
 
 
 @calculation_guard("择日")
 def calculate_election(
     *,
-    candidate_year: int,
-    candidate_month: int,
-    candidate_day: int,
-    candidate_hour: int,
-    candidate_minute: int = 0,
-    candidate_second: int = 0,
-    timezone_name: str | None = None,
-    longitude: float,
-    latitude: float,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_longitude: float,
+    analysis_latitude: float,
     topic_id: str = "marriage",
     name: str | None = None,
-    house_system: str = "R",
-    zodiac_type: str = "Tropic",
-    candidate_calendar: str = "proleptic_gregorian",
-    candidate_clock_basis: str = "civil",
-    candidate_hour_origin: str = "midnight",
+    house_system: str = "regiomontanus",
+    zodiac_type: str = "tropical",
+    analysis_calendar: str = "proleptic_gregorian",
+    analysis_clock_basis: str = "civil",
+    analysis_hour_origin: str = "midnight",
     ut1_source: str = "swiss_delta_t",
     search_window_hours: int = 0,
     max_candidate_windows: int | None = 5,
@@ -44,31 +48,32 @@ def calculate_election(
     with use_ut1_source(ut1_source):
         if topic_id not in TOPIC_MASTER:
             raise ValueError("未知的择日主题；请使用公开 topic_id 枚举")
-        house_system = normalize_house_system(house_system)
-        candidate_local, calendar_conversion, hour_origin_conversion = (
+        house_system = canonical_house_system_name(house_system)
+        normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
+        analysis_local, calendar_conversion, hour_origin_conversion = (
             event_wall_datetime(
-                candidate_year,
-                candidate_month,
-                candidate_day,
-                candidate_hour,
-                candidate_minute,
-                candidate_calendar,
-                candidate_hour_origin,
-                second=candidate_second,
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                analysis_calendar,
+                analysis_hour_origin,
+                second=analysis_second,
             )
         )
         subject, clock_conversion = build_event_subject(
             name=name or "择日盘",
-            local_datetime=candidate_local,
-            longitude=longitude,
-            latitude=latitude,
-            timezone_name=timezone_name,
-            clock_basis=candidate_clock_basis,
+            local_datetime=analysis_local,
+            longitude=analysis_longitude,
+            latitude=analysis_latitude,
+            timezone_name=analysis_timezone,
+            clock_basis=analysis_clock_basis,
             house_system=house_system,
-            zodiac_type=zodiac_type,
+            zodiac_type=normalized_zodiac,
         )
         clock_conversion.update(
-            input_hour_origin=candidate_hour_origin,
+            input_hour_origin=analysis_hour_origin,
             hour_origin_conversion=hour_origin_conversion,
         )
         payload = build_election_payload(subject, topic_id=topic_id)
@@ -77,16 +82,16 @@ def calculate_election(
             for h_off in range(
                 0, search_window_hours + 1, max(1, search_window_hours // 24)
             ):
-                cand_dt = candidate_local + timedelta(hours=h_off)
+                cand_dt = analysis_local + timedelta(hours=h_off)
                 c_subj, _ = build_event_subject(
                     name=name or "择日候选",
                     local_datetime=cand_dt,
-                    longitude=longitude,
-                    latitude=latitude,
-                    timezone_name=timezone_name,
-                    clock_basis=candidate_clock_basis,
+                    longitude=analysis_longitude,
+                    latitude=analysis_latitude,
+                    timezone_name=analysis_timezone,
+                    clock_basis=analysis_clock_basis,
                     house_system=house_system,
-                    zodiac_type=zodiac_type,
+                    zodiac_type=normalized_zodiac,
                 )
                 c_eval = build_election_payload(c_subj, topic_id=topic_id)
                 c_codes = {f["code"] for f in c_eval.get("factors", [])}
@@ -126,19 +131,22 @@ def calculate_election(
 
         context = {
             "tool": label,
-            "candidate_datetime": candidate_local.isoformat(),
+            "analysis_datetime": analysis_local.isoformat(),
             "input_calendar": calendar_conversion["input_calendar"],
             "input_date": calendar_conversion["input_date"],
             "timezone": clock_conversion["effective_civil_timezone"],
-            "input_clock_basis": candidate_clock_basis,
+            "input_clock_basis": analysis_clock_basis,
             "ut1_source": ut1_source,
-            "input_hour_origin": candidate_hour_origin,
+            "input_hour_origin": analysis_hour_origin,
             "chart_timezone": clock_conversion["chart_timezone"],
             "topic_id": topic_id,
             "topic_label": payload["topic_label"],
-            "location": {"longitude": longitude, "latitude": latitude},
+            "location": {
+                "longitude": analysis_longitude,
+                "latitude": analysis_latitude,
+            },
             **house_system_fields(house_system),
-            "zodiac_type": zodiac_type,
+            "zodiac_type": normalized_zodiac,
             "engine": "fatebridge-offline",
         }
         summary = f"择日（{payload['topic_label']}）候选盘，已核对星体及所选条件。"
@@ -148,6 +156,6 @@ def calculate_election(
             "analysis_context": context,
             "calendar_conversion": calendar_conversion,
             "clock_conversion": clock_conversion,
-            "election": payload,
+            **payload,
             "summary": summary,
         }

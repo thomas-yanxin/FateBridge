@@ -24,12 +24,12 @@ BIRTH = dict(
     birth_day=15,
     birth_hour=14,
     birth_minute=30,
-    gender="男",
+    gender="male",
     birth_place="北京",
     birth_timezone="Asia/Shanghai",
     use_true_solar_time=True,
 )
-FIELDS = ["analysis_context", "birth_context", "ziwei_horoscope"]
+FIELDS = ["analysis_context", "birth_context", "scopes", "nominal_age"]
 
 
 def _calculate(birth=BIRTH, target=TARGET):
@@ -69,7 +69,7 @@ def test_target_timezone_does_not_inherit_birth_timezone() -> None:
             birth_day=23,
             birth_hour=8,
             birth_minute=40,
-            gender="女",
+            gender="female",
             birth_place="成都",
         ),
         dict(
@@ -78,15 +78,15 @@ def test_target_timezone_does_not_inherit_birth_timezone() -> None:
             birth_day=30,
             birth_hour=23,
             birth_minute=50,
-            gender="男",
+            gender="male",
             birth_place="上海",
         ),
     ],
 )
 def test_scope_transformations_join_to_actual_natal_star_data(birth) -> None:
     result = _calculate(birth)
-    natal = calculate_ziwei_birth(create_person_info(**birth))["ziwei_birth"]
-    horoscope = result["ziwei_horoscope"]
+    natal = calculate_ziwei_birth(create_person_info(**birth))
+    horoscope = result
     assert not horoscope["interpretation_scope"]["full_scope_palaces_supported"]
     for scope in horoscope["scopes"].values():
         assert scope["scope_palace_role"] == "ming_palace_activity_index"
@@ -111,7 +111,7 @@ def test_scope_transformations_join_to_actual_natal_star_data(birth) -> None:
 
 
 def test_annual_transformation_in_natal_career_is_not_annual_career_palace() -> None:
-    annual = _calculate()["ziwei_horoscope"]["scopes"]["yearly"]
+    annual = _calculate()["scopes"]["yearly"]
     assert annual["natal_palace_name"] == "迁移宫"
     career = next(
         link for link in annual["mutagen_natal_links"] if link["star"] == "天机"
@@ -129,15 +129,15 @@ def test_late_zi_natal_day_keeps_current_day_with_explicit_solar_convention() ->
         birth_hour=23,
         birth_minute=50,
         birth_place="上海",
-        gender="男",
+        gender="male",
         use_true_solar_time=True,
     )
-    natal = calculate_ziwei_birth(person)["ziwei_birth"]
+    natal = calculate_ziwei_birth(person)
     assert natal["lunar_date"] == dict(year=1985, month=12, day=21, is_leap_month=False)
     assert natal["ming_gong"]["ganzhi"] == "己丑"
     result = calculate_ziwei_horoscope(person, **TARGET)
     assert result["birth_context"]["lunar_display"] == "腊月廿一"
-    assert result["ziwei_horoscope"]["nominal_age"] == 43
+    assert result["nominal_age"] == 43
 
 
 def test_context_scope_and_natal_linkage_match_rest_mcp_cli(

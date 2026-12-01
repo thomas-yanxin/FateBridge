@@ -14,12 +14,11 @@ from fatebridge.core.metaphysics.sanshi_correspondences import (
     palace_correspondences,
 )
 from fatebridge.core.metaphysics.seed import (
-    build_local_metaphysics_seed,
+    build_analysis_seed,
     build_metaphysics_analysis_context,
 )
 from fatebridge.core.metaphysics.taiyi import build_taiyi_board, noble_source_assessment
 from fatebridge.core.qimen import build_qimen_with_options
-from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -53,7 +52,7 @@ def _build_taiyi_with_options(
             "太乙calculation_mode仅支持year、month、day、hour、minute、fate"
         )
     kwargs: dict[str, Any] = {
-        "gender": "未知",
+        "gender": "unknown",
         "calculation_mode": mode,
         "hour_profile": normalized.get("hour_profile"),
         "month_profile": normalized.get("month_profile"),
@@ -69,11 +68,16 @@ def _build_taiyi_with_options(
 
 def build_sanshiunited_result(
     *,
-    date: str,
-    time: str,
-    timezone: str | None = None,
-    latitude: float | str | None = None,
-    longitude: float | str | None = None,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_latitude: float | str | None = None,
+    analysis_longitude: float | str | None = None,
     qimen_options: dict[str, Any] | None = None,
     taiyi_options: dict[str, Any] | None = None,
     liuren_yue: str | None = None,
@@ -82,12 +86,17 @@ def build_sanshiunited_result(
     use_true_solar_time: bool = False,
     corner_lodging: CornerLodging = "both",
 ) -> dict[str, Any]:
-    date_text = normalize_date_text(date)
-    time_text = normalize_time_text(time)
-    timezone_name = timezone or DEFAULT_BIRTH_TIMEZONE
-    parsed_latitude = parse_geo_coordinate(latitude, axis="latitude")
-    parsed_longitude = parse_geo_coordinate(longitude, axis="longitude")
+    date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
+    time_text = f"{analysis_hour:02d}:{analysis_minute:02d}:{analysis_second:02d}"
+    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
+    parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
     input_normalized: dict[str, Any] = {
+        "analysis_year": analysis_year,
+        "analysis_month": analysis_month,
+        "analysis_day": analysis_day,
+        "analysis_hour": analysis_hour,
+        "analysis_minute": analysis_minute,
         "date": date_text,
         "time": time_text,
         "timezone": timezone_name,
@@ -101,15 +110,23 @@ def build_sanshiunited_result(
         "use_true_solar_time": bool(use_true_solar_time),
         "corner_lodging": corner_lodging,
     }
-    base_seed = build_local_metaphysics_seed(
-        date_text=date_text,
-        time_text=time_text,
-        timezone_name=timezone_name,
-        lat=parsed_latitude,
-        lon=parsed_longitude,
+    base_seed = build_analysis_seed(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=timezone_name,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_longitude=parsed_longitude,
         use_true_solar_time=bool(use_true_solar_time),
     )
-    ren_policy = require_ren_calendar(base_seed, month_general_override=liuren_yue)
+    ren_policy = require_ren_calendar(
+        base_seed,
+        month_general_override=liuren_yue,
+        analysis_utc_offset=analysis_utc_offset,
+    )
     ren_seed = replace(
         base_seed,
         calendar_context={
@@ -122,10 +139,11 @@ def build_sanshiunited_result(
     taiyi = _build_taiyi_with_options(base_seed, taiyi_options)
     liureng = build_liureng_board(
         ren_seed,
-        gender="未知",
+        gender="unknown",
         month_general_override=liuren_yue,
         is_diurnal_override=liuren_is_diurnal,
         guiren_profile=liuren_guiren_profile,
+        latitude=parsed_latitude,
     )
 
     correspondences = palace_correspondences(
@@ -142,13 +160,6 @@ def build_sanshiunited_result(
     }
     four_pillars = create_pillar_dict(base_seed.pillars)
 
-    # Compact subresults without 41 KB calendar_context / analysis_context 3x duplication.
-    subresults = {
-        "qimen": {"analysis_type": "奇门遁甲", "four_pillars": four_pillars},
-        "taiyi": {"analysis_type": "太乙神数", "four_pillars": four_pillars},
-        "liuren": {"analysis_type": "大六壬起课", "four_pillars": four_pillars},
-    }
-
     return {
         "analysis_type": "三式合一",
         "analysis_context": analysis_context,
@@ -156,7 +167,6 @@ def build_sanshiunited_result(
         "qimen": qimen,
         "taiyi": taiyi,
         "liuren": liureng,
-        "subresults": subresults,
         "synthesis": {
             "method": "sanshi_correspondence_v2",
             "status": "implemented",

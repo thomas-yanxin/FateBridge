@@ -33,7 +33,7 @@ SPECS: list[ToolSpec] = [
         name="ziwei_birth_chart",
         bind=bind_person(calculate_ziwei_birth, also_pass=("birth_utc_offset",)),
         request_model_loader=request_model_ref(_ZIWEI_REQ, "ZiweiBirthRequest"),
-        required_output_fields=("ziwei_birth",),
+        required_output_fields=("palaces", "ming_gong", "shen_gong", "wuxing_ju"),
         summary="紫微斗数本命盘（支持三合/中州/全书/飞星流派、天地人三盘、12宫飞星四化矩阵、来因宫、子斗及36项古典格局）。",
         operation_label_zh="紫微命盘",
         family="metaphysics",
@@ -65,22 +65,22 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/ziwei/birth-chart",
         omit_views={
             "palaces": OmitView(
-                paths=("ziwei_birth.palaces",),
+                paths=("palaces",),
                 purpose="展开十二宫星曜、庙旺亮度与三方四正明细。",
             ),
             "flying_sihua": OmitView(
-                paths=("ziwei_birth.flying_sihua",),
+                paths=("flying_sihua",),
                 purpose="展开飞星四化矩阵、离心/向心自化与禄转忌/忌转忌。",
             ),
             "void_systems": OmitView(
-                paths=("ziwei_birth.void_systems",),
+                paths=("void_systems",),
                 purpose="展开截空、旬空、天空等空亡系统。",
             ),
             "calendar_basis": OmitView(
                 paths=(
                     "person_info",
-                    "ziwei_birth.calendar_basis",
-                    "ziwei_birth.calendar_cycles.year_branch_cycles",
+                    "calendar_basis",
+                    "calendar_cycles.year_branch_cycles",
                 ),
                 purpose="展开出生历法口径、节气依据与年支神煞周期。",
             ),
@@ -91,7 +91,7 @@ SPECS: list[ToolSpec] = [
         name="ziwei_timing",
         bind=bind_person(calculate_ziwei_horoscope, also_pass=("birth_utc_offset",)),
         request_model_loader=request_model_ref(_ZIWEI_REQ, "ZiweiHoroscopeRequest"),
-        required_output_fields=("ziwei_horoscope",),
+        required_output_fields=("scopes", "nominal_age"),
         summary="紫微斗数运限（大限/童限/小限/流年/流月/流日/流时、流年斗君、及可选大限/流年/流月批量列表）。",
         operation_label_zh="紫微运限",
         family="metaphysics",
@@ -124,63 +124,61 @@ SPECS: list[ToolSpec] = [
         omit_views={
             "palace_map": OmitView(
                 paths=(
-                    "ziwei_horoscope.scopes.*.palace_map",
-                    "ziwei_horoscope.childhood_limit.palace_map",
+                    "scopes.*.palace_map",
+                    "childhood_limit.palace_map",
                 ),
                 purpose="展开各层运限（大限/小限/流年/流月/流日/流时）与童限的十二宫飞星宫位映射。",
             ),
             "flowing_stars": OmitView(
                 paths=(
-                    "ziwei_horoscope.scopes.*.flowing_stars",
-                    "ziwei_horoscope.scopes.*.flowing_star_basis",
+                    "scopes.*.flowing_stars",
+                    "scopes.*.flowing_star_basis",
                 ),
                 purpose="展开各层流禄、流羊、流陀、流魁、流钺、流昌、流曲、流马等流曜详情。",
             ),
             "mutagen_links": OmitView(
-                paths=("ziwei_horoscope.scopes.*.mutagen_natal_links",),
+                paths=("scopes.*.mutagen_natal_links",),
                 purpose="展开各层四化落回本命盘的宫位与星曜连线。",
             ),
             "scope_details": OmitView(
                 paths=(
                     "birth_context",
-                    "ziwei_horoscope.ruleset",
-                    "ziwei_horoscope.interpretation_scope",
-                    "ziwei_horoscope.scopes.*.scope_palace_role",
-                    "ziwei_horoscope.scopes.*.branch_index",
-                    "ziwei_horoscope.scopes.*.stem_origin",
-                    "ziwei_horoscope.scopes.*.palace_map",
-                    "ziwei_horoscope.scopes.*.flowing_stars",
-                    "ziwei_horoscope.scopes.*.flowing_star_basis",
-                    "ziwei_horoscope.scopes.*.mutagen_natal_links",
-                    "ziwei_horoscope.childhood_limit.palace_map",
+                    "interpretation_scope",
+                    "scopes.*.scope_palace_role",
+                    "scopes.*.branch_index",
+                    "scopes.*.stem_origin",
+                    "scopes.*.palace_map",
+                    "scopes.*.flowing_stars",
+                    "scopes.*.flowing_star_basis",
+                    "scopes.*.mutagen_natal_links",
+                    "childhood_limit.palace_map",
                 ),
-                purpose="展开出生上下文、规则配置、作用域说明及六层完整四化连线、流曜与宫位映射。",
+                purpose="展开出生上下文、作用域说明及六层完整四化连线、流曜与宫位映射。",
             ),
             "calendar_basis": OmitView(
                 paths=(
                     "person_info",
-                    "ziwei_horoscope.annual_cycles",
-                    "ziwei_horoscope.natal_prerequisites",
-                    "ziwei_horoscope.nominal_age_calendar",
-                    "ziwei_horoscope.calendar_basis",
-                    "ziwei_horoscope.calendar_rules",
+                    "annual_cycles",
+                    "natal_prerequisites",
+                    "nominal_age_calendar",
+                    "calendar_basis",
                 ),
-                purpose="展开运限虚岁历法、闰月规则与本命前置依据。",
+                purpose="展开运限虚岁历法与本命前置依据。",
             ),
             "yearly_list": OmitView(
-                paths=("ziwei_horoscope.yearly_list",),
+                paths=("yearly_list",),
                 purpose="展开窗口或批量流年运限列表。",
                 unomit_when=lambda req: has_time_window(req)
                 or bool(getattr(req, "include_yearly_list", False)),
             ),
             "monthly_list": OmitView(
-                paths=("ziwei_horoscope.monthly_list",),
+                paths=("monthly_list",),
                 purpose="展开窗口或批量流月运限列表。",
                 unomit_when=lambda req: has_time_window(req)
                 or bool(getattr(req, "include_monthly_list", False)),
             ),
             "decadal_list": OmitView(
-                paths=("ziwei_horoscope.decadal_list",),
+                paths=("decadal_list",),
                 purpose="展开窗口或批量大限列表。",
                 unomit_when=lambda req: has_time_window(req)
                 or bool(getattr(req, "include_decadal_list", False)),

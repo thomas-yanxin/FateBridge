@@ -1,9 +1,8 @@
-"""Selected ecliptic constructions from Witte's Vergleichende Astrologie1924.
+"""Selected ecliptic constructions from Witte's Vergleichende Astrologie 1924.
 
-Only rotations and the four-point reflection system are reconstructed. The
-printed Earth-house labels and event claims are not applied. Native same-run
-factors supply every coordinate, including the tropical Aries Point in a
-sidereal display; no ephemeris is queried here.
+Reconstructs the rotations and four-point reflection system; Earth-house labels
+are omitted. Native same-run factors supply every coordinate, including the
+tropical Aries Point in a sidereal display; no ephemeris is queried here.
 """
 
 from __future__ import annotations
@@ -27,14 +26,14 @@ SOURCE = {
         "p138: Uranus four-point reflection example",
         "p139: three printed rotations and two additional stated anchors",
     ],
-    "scope": "Selected ecliptic constructions reconstructed by FateBridge; four printed numeric discrepancies retained separately; no Earth-house assignment, original event or mortality claims",
+    "scope": "Selected ecliptic rotations and four-point reflection system; four printed numeric discrepancies retained separately; Earth-house assignment omitted",
 }
 FRAMES = {
-    "sun_capricorn": ("Sun", 270),
-    "meridian_cancer": ("Midheaven", 90),
-    "ascendant_libra": ("Ascendant", 180),
-    "moon_cancer": ("Moon", 90),
-    "node_libra": ("North Node", 180),
+    "sun_capricorn": ("sun", 270),
+    "meridian_cancer": ("midheaven", 90),
+    "ascendant_libra": ("ascendant", 180),
+    "moon_cancer": ("moon", 90),
+    "node_libra": ("north_node", 180),
 }
 
 
@@ -67,7 +66,7 @@ def _number(value: Any) -> Fraction:
 def _values(values: Mapping[str, float]) -> dict[str, Fraction]:
     if not isinstance(values, Mapping):
         raise EphemerisSourceError("comparative_geometry_inputs")
-    required = {"Aries Point", *(a for a, _ in FRAMES.values())}
+    required = {"aries_point", *(a for a, _ in FRAMES.values())}
     if not required.issubset(values) or any(
         not isinstance(k, str) or not k for k in values
     ):
@@ -124,7 +123,7 @@ def comparative_coordinates(
     this never resolves the original physical ASC/MC or the frame orientation.
     """
     points = _values(values)
-    aries = points["Aries Point"]
+    aries = points["aries_point"]
     radix, exact_radix = {}, {}
     for name, value in points.items():
         radix[name], exact_radix[name] = _system(
@@ -260,7 +259,7 @@ def build_comparative_geometry(
     result["profile"] = {
         "native_factor_count": len(factors),
         "constructed_frame_count": len(FRAMES),
-        "native_aries_point_longitude": _display(nominal_values_exact["Aries Point"]),
+        "native_aries_point_longitude": _display(nominal_values_exact["aries_point"]),
         "display_zodiac": layer["profile"].get("zodiac"),
         "cardinal_policy": "Tropical equinox/cardinals represented by the actual same-run Aries Point in the selected natal display",
         "rotated_aries_factor_policy": "Aries Point as an input factor is rotated like the other native factors; mirror axes always retain the unrotated native Aries Point from this profile",

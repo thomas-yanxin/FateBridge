@@ -21,7 +21,7 @@ CASE = dict(
 @pytest.mark.parametrize("place", [None, "虚构的未知出生地", "通州区"])
 @pytest.mark.parametrize("variant", ["chart", "hellen_chart", "chart13", "germany"])
 @pytest.mark.parametrize("solar", [False, True])
-@pytest.mark.parametrize("zodiac_type", ["Tropic", "Sidereal"])
+@pytest.mark.parametrize("zodiac_type", ["tropical", "sidereal"])
 def test_western_service_rejects_unresolved_zone_before_sky_work(
     monkeypatch: pytest.MonkeyPatch,
     place: str | None,

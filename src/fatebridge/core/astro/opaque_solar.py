@@ -162,7 +162,7 @@ def opaque_solar_positions(
             )
         light_time_solution: dict[str, JsonValue] = {
             "method_id": "exact_source_light_cone_adjacent_tt_v1",
-            "selected_endpoint": "first_nonnegative_F",
+            "selected_endpoint": "first_nonnegative_f",
             "lower_jd_tt": solution.lower.epoch,
             "upper_jd_tt": solution.upper.epoch,
             "lower_residual_seconds": residual_seconds[0],
@@ -249,13 +249,13 @@ def opaque_solar_positions(
             {name: next(iter(input_models)) for name in bodies}, []
         ),
         "convention": {
-            "observer": "Earth_geocenter",
+            "observer": "earth_geocenter",
             "solar_radius_m": SOLAR_RADIUS_M,
             "deflection": "finite_source_solar_monopole_except_intercepted_opaque_rays",
             "tangent_boundary": "exterior",
             "opaque_intersection_arithmetic": "exact_supplied_binary64_states",
             "deflection_limiter": DEFLECTION_LIMITER,
-            "aberration": "ERFA_ab",
+            "aberration": "erfa_ab",
             "light_speed_au_day": LIGHT_SPEED_AU_DAY,
             "inside_solar_disk": "nonobservable_mathematical_extension",
         },

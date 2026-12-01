@@ -227,11 +227,11 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
         "坎",
         [
             Placement(
-                object_id="door", purpose="door", location_direction="SE"
+                object_id="door", purpose="door", location_direction="se"
             ),  # 巽木
-            Placement(object_id="bed", purpose="bed", location_direction="N"),  # 坎水
+            Placement(object_id="bed", purpose="bed", location_direction="n"),  # 坎水
             Placement(
-                object_id="stove", purpose="stove", location_direction="E"
+                object_id="stove", purpose="stove", location_direction="e"
             ),  # 震木
         ],
     )
@@ -256,9 +256,9 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
                 "placements": [
                     {
                         "purpose": "door",
-                        "location_direction": "NE",
+                        "location_direction": "ne",
                     },
-                    {"purpose": "bed", "location_direction": "SW"},
+                    {"purpose": "bed", "location_direction": "sw"},
                 ],
             }
         )
@@ -334,7 +334,7 @@ def test_jinsuo_8_palaces_and_24_mountains() -> None:
                 "features": [
                     {
                         "object_id": "bad",
-                        "direction": "S",
+                        "direction": "s",
                         "mountain": "jia",
                         "classification": "sand",
                         "classification_basis": "measured",

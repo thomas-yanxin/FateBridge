@@ -296,7 +296,7 @@ def test_each_coverage_and_layer_field_projects_on_native_mcp_rest_and_cli(
             assert {k: v for k, v in result.items() if k != "run_metadata"} == expected
             spec.output_model.model_validate(result)
             Draft202012Validator(native_schema).validate(result)
-            assert result["run_metadata"]["tool_name"] == spec.name
+            assert "run_metadata" not in result
 
 
 @pytest.mark.parametrize(

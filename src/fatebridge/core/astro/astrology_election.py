@@ -31,72 +31,77 @@ from fatebridge.core.astro.western_points import (
 )
 from fatebridge.core.classical_western import combustion_state
 from fatebridge.core.planetary_event_order import ordered_contact
+from fatebridge.utils.astro_vocab import canonical_house_label
+from fatebridge.utils.house_systems import (
+    house_system_name_for_letter,
+    normalize_zodiac_type,
+)
 
 _ORIG_NATIVE_PLANETARY_EVENTS = native_planetary_events
 
-BENEFICS = ("Venus", "Jupiter")
-MALEFICS = ("Mars", "Saturn")
+BENEFICS = ("venus", "jupiter")
+MALEFICS = ("mars", "saturn")
 ANGLE_ORB = 5.0  # a planet within this of the Asc/MC degree counts as "on the angle"
 
 PLANET_ATTRIBUTES: dict[str, str] = {
-    "Sun": "sun",
-    "Moon": "moon",
-    "Mercury": "mercury",
-    "Venus": "venus",
-    "Mars": "mars",
-    "Jupiter": "jupiter",
-    "Saturn": "saturn",
+    "sun": "sun",
+    "moon": "moon",
+    "mercury": "mercury",
+    "venus": "venus",
+    "mars": "mars",
+    "jupiter": "jupiter",
+    "saturn": "saturn",
 }
 
 TOPIC_MASTER: dict[str, dict[str, Any]] = {
     "marriage": {
         "house": 7,
-        "significator": "Venus",
+        "significator": "venus",
         "label": "结婚",
     },
     "business": {
         "house": 10,
-        "significator": "Jupiter",
+        "significator": "jupiter",
         "label": "开业/创业",
     },
     "move_in": {
         "house": 4,
-        "significator": "Moon",
+        "significator": "moon",
         "label": "入宅/迁居",
     },
     "buy_property": {
         "house": 4,
-        "significator": "Venus",
+        "significator": "venus",
         "label": "购屋",
     },
     "trade": {
         "house": 2,
-        "significator": "Mercury",
+        "significator": "mercury",
         "label": "买卖交易",
     },
     "buy_car": {
         "house": 3,
-        "significator": "Mercury",
+        "significator": "mercury",
         "label": "购车",
     },
     "contract": {
         "house": 7,
-        "significator": "Mercury",
+        "significator": "mercury",
         "label": "签约",
     },
     "travel": {
         "house": 9,
-        "significator": "Mercury",
+        "significator": "mercury",
         "label": "出行",
     },
     "job_hunt": {
         "house": 10,
-        "significator": "Sun",
+        "significator": "sun",
         "label": "求职",
     },
     "general": {
         "house": 1,
-        "significator": "Moon",
+        "significator": "moon",
         "label": "通用",
     },
 }
@@ -124,13 +129,19 @@ def _planet_view(subject: Any, planet: str) -> dict[str, Any]:
     speed = None if raw_speed is None else float(raw_speed)
     if speed is not None and not math.isfinite(speed):
         raise RuntimeError("Nonfinite native longitude speed")
+    raw_house = getattr(point, "house", None)
+    house = (
+        canonical_house_label(raw_house)
+        if isinstance(raw_house, str) and raw_house
+        else raw_house
+    )
     return {
-        "planet": planet,
+        "id": planet,
         "sign": sign,
         "longitude": longitude,
-        "speed": speed,
+        "longitude_speed": speed,
         "retrograde": None if speed is None else speed < 0.0,
-        "house": getattr(point, "house", None),
+        "house": house,
         "dignity": _dignity(planet, sign),
     }
 
@@ -142,11 +153,11 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     topic = TOPIC_MASTER[topic_id]
 
     views = {planet: _planet_view(subject, planet) for planet in PLANET_ATTRIBUTES}
-    moon, sun = views["Moon"], views["Sun"]
-    backend_asc = normalize_angle(point_absolute_position(subject, "Ascendant"))
+    moon, sun = views["moon"], views["sun"]
+    backend_asc = normalize_angle(point_absolute_position(subject, "ascendant"))
     unresolved_reference = unresolved_ascendant(subject)
     asc_lon = None if unresolved_reference else backend_asc
-    mc_lon = normalize_angle(point_absolute_position(subject, "Medium_Coeli"))
+    mc_lon = normalize_angle(point_absolute_position(subject, "midheaven"))
     asc_sign = None if asc_lon is None else SIGNS[int(Fraction(asc_lon) // 30)]
     backend_sign = SIGNS[int(Fraction(backend_asc) // 30)]
     backend_reference_factors: list[dict[str, Any]] = []
@@ -176,7 +187,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
             }
         )
     elif moon_voc:
-        factors.append({"code": "moon_void_of_course", "body": "Moon"})
+        factors.append({"code": "moon_void_of_course", "id": "moon"})
 
     elongation = (Fraction(moon["longitude"]) - Fraction(sun["longitude"])) % 360
     phase = (
@@ -186,24 +197,24 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     )
     solar_state = combustion_state(moon["longitude"], sun["longitude"])
     if solar_state == "combust":
-        factors.append({"code": "moon_combust", "body": "Moon"})
+        factors.append({"code": "moon_combust", "id": "moon"})
     if Fraction(195) <= Fraction(moon["longitude"]) <= Fraction(225):
-        factors.append({"code": "moon_via_combusta", "body": "Moon"})
+        factors.append({"code": "moon_via_combusta", "id": "moon"})
 
     for planets, kind in ((MALEFICS, "malefic"), (BENEFICS, "benefic")):
         for planet in planets:
             longitude = views[planet]["longitude"]
-            code = f"{kind}_on_angle_{planet.lower()}"
+            code = f"{kind}_on_angle_{planet}"
             on_midheaven = angular_separation_fraction(longitude, mc_lon) <= ANGLE_ORB
-            hit_axes = ["Midheaven"] if on_midheaven else []
+            hit_axes = ["midheaven"] if on_midheaven else []
             if (
                 asc_lon is not None
                 and angular_separation_fraction(longitude, asc_lon) <= ANGLE_ORB
             ):
-                hit_axes.append("Ascendant")
+                hit_axes.append("ascendant")
             if hit_axes:
                 factors.append(
-                    {"code": code, "body": planet, "resolved_hit_axes": hit_axes}
+                    {"code": code, "id": planet, "resolved_hit_axes": hit_axes}
                 )
             elif asc_lon is None:
                 unresolved.append(
@@ -213,14 +224,14 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                     }
                 )
             if unresolved_reference:
-                backend_axes = ["Midheaven"] if on_midheaven else []
+                backend_axes = ["midheaven"] if on_midheaven else []
                 if angular_separation_fraction(longitude, backend_asc) <= ANGLE_ORB:
-                    backend_axes.append("Ascendant")
+                    backend_axes.append("ascendant")
                 if backend_axes:
                     backend_reference_factors.append(
                         {
                             "code": code,
-                            "body": planet,
+                            "id": planet,
                             "resolved_hit_axes": backend_axes,
                         }
                     )
@@ -236,10 +247,10 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
         )
     significator = topic["significator"]
     for planet, code in (
-        ("Mercury", "mercury_retrograde"),
+        ("mercury", "mercury_retrograde"),
         (significator, "significator_retrograde"),
     ):
-        if code == "significator_retrograde" and planet == "Mercury":
+        if code == "significator_retrograde" and planet == "mercury":
             continue
         retrograde = views[planet]["retrograde"]
         if retrograde is None:
@@ -247,7 +258,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                 {"code": code, "reason": f"{planet} longitude speed is unavailable"}
             )
         elif retrograde:
-            factors.append({"code": code, "body": planet})
+            factors.append({"code": code, "id": planet})
 
     contacts = motion.get("contacts") or []
     next_applying_aspect = contacts[0] if contacts else None
@@ -287,7 +298,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
         },
         "ascendant": {
             "sign": asc_sign,
-            "sign_label": None if asc_sign is None else sign_label(asc_sign),
+            "sign_zh": None if asc_sign is None else sign_label(asc_sign),
             "ruler": asc_ruler,
             "ruler_label": None if asc_ruler is None else planet_label(asc_ruler),
             "ruler_dignity": asc_ruler_dignity,
@@ -295,7 +306,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
         },
         "moon": {
             "sign": moon["sign"],
-            "sign_label": sign_label(moon["sign"]),
+            "sign_zh": sign_label(moon["sign"]),
             "void_of_course": moon_voc,
             "next_applying_aspect": next_applying_aspect,
             "longitude": moon["longitude"],
@@ -313,16 +324,26 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     if topic_id == "marriage":
         house_code = getattr(subject, "houses_system_identifier", None)
         zodiac = getattr(subject, "zodiac_type", None)
-        source_method = house_code == "R" and zodiac in {"Tropic", "Tropical"}
+        canonical_hs = (
+            house_system_name_for_letter(house_code)
+            if isinstance(house_code, str) and house_code
+            else house_code
+        )
+        canonical_zt = (
+            normalize_zodiac_type(zodiac)
+            if isinstance(zodiac, str) and zodiac
+            else zodiac
+        )
+        source_method = canonical_hs == "regiomontanus" and canonical_zt == "tropical"
         houses = []
         parties = []
         history = None
         if source_method:
             for house, point, role, longitude in [
-                (1, "Ascendant", "first_source_party", asc_lon),
+                (1, "ascendant", "first_source_party", asc_lon),
                 (
                     7,
-                    "Descendant",
+                    "descendant",
                     "second_source_party",
                     (
                         None
@@ -330,10 +351,10 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                         else longitude_float(Fraction(asc_lon) + 180)
                     ),
                 ),
-                (10, "Midheaven", "between_parties", mc_lon),
+                (10, "midheaven", "between_parties", mc_lon),
                 (
                     4,
-                    "Imum_Coeli",
+                    "imum_coeli",
                     "conclusion",
                     longitude_float(Fraction(mc_lon) + 180),
                 ),
@@ -376,13 +397,13 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                         past_c, past_ok = ordered_contact(
                             history.get("events", []),
                             history.get("unresolved_intervals", []),
-                            "Moon",
+                            "moon",
                             past=True,
                         )
                         fut_c, fut_ok = ordered_contact(
                             history.get("events", []),
                             history.get("unresolved_intervals", []),
-                            "Moon",
+                            "moon",
                             past=False,
                         )
                         if (
@@ -404,14 +425,14 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                     "unavailable_reason": "No native TT chart epoch; no civil time or linear substitute was guessed",
                 }
             for role, natural, past in [
-                ("first_source_party", "Sun", True),
-                ("second_source_party", "Venus", False),
+                ("first_source_party", "sun", True),
+                ("second_source_party", "venus", False),
             ]:
                 contact, order = (
                     ordered_contact(
                         history["events"],
                         history.get("unresolved_intervals", []),
-                        "Moon",
+                        "moon",
                         past=past,
                     )
                     if history["status"] == "computed"
@@ -428,7 +449,7 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                             else "next_applying_contact"
                         ),
                         "lunar_significator": (
-                            next(p for p in contact["bodies"] if p != "Moon")
+                            next(p for p in contact["bodies"] if p != "moon")
                             if contact is not None and order is True
                             else None
                         ),
@@ -454,8 +475,8 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
             "author": "William Ramesey",
             "edition": "Astrologia Restaurata, London 1653, Book III, Section VIII, Chapter I",
             "source_pages": [175],
-            "house_system": house_code,
-            "zodiac_type": zodiac,
+            "house_system": canonical_hs,
+            "zodiac_type": canonical_zt,
             "houses": houses,
             "parties": parties,
             "event_history": history,

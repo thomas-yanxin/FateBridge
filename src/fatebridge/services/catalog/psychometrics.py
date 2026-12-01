@@ -107,7 +107,7 @@ SPECS: list[ToolSpec] = [
         ),
         required_output_fields=("mode", "scale_id", "provenance", "summary"),
         required_output_validator=_validate_ipip_output,
-        summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，不含常模或诊断。",
+        summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
         operation_label_zh="IPIP大五人格量表",
         family="psychometrics",
         tradition="psychometrics",
@@ -138,9 +138,9 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/psychometrics/ipip-big-five",
         uses_astronomy_runtime=False,
         omit_views={
-            "provenance": OmitView(
-                paths=("provenance",),
-                purpose="IPIP-50 量表出处、计分规则与缺失项策略。",
+            "item_breakdown": OmitView(
+                paths=("item_breakdown",),
+                purpose="展开 50 题逐项原始作答与正反向折算明细。",
             ),
         },
         summary_builder=_build_ipip_big_five_summary,

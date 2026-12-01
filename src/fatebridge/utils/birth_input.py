@@ -13,46 +13,36 @@ MIN_PERSON_BIRTH_YEAR = 1900
 MAX_PERSON_BIRTH_YEAR = 2100
 
 
-MALE_GENDER_TOKENS = frozenset(
-    {"男", "male", "m", "man", "boy", "1", "true", "阳", "乾"}
-)
-
-
-FEMALE_GENDER_TOKENS = frozenset(
-    {"女", "female", "f", "woman", "girl", "0", "false", "阴", "坤"}
-)
-
-
-def normalize_gender(gender: object) -> Literal["男", "女", "未知"]:
-    """规范化性别输入为中文 "男"/"女"/"未知"。
-
-    接受中英文、大小写、布尔型等多种输入形式，统一输出内部使用的中文标识。
-    任何无法识别的输入返回 "未知"。
-    """
-    if gender is None:
-        return "未知"
-    if isinstance(gender, bool):
-        return "男" if gender else "女"
-    token = str(gender).strip().casefold()
-    if not token:
-        return "未知"
-    if token in MALE_GENDER_TOKENS:
-        return "男"
-    if token in FEMALE_GENDER_TOKENS:
-        return "女"
-    return "未知"
-
-
-GENDER_ZH_TO_EN: dict[str, Literal["male", "female", "unknown"]] = {
-    "男": "male",
-    "女": "female",
-    "未知": "unknown",
+Gender = Literal["male", "female", "unknown"]
+CANONICAL_GENDERS: frozenset[str] = frozenset({"male", "female", "unknown"})
+_GENDER_TO_ZH: dict[Gender, Literal["男", "女", "未知"]] = {
+    "male": "男",
+    "female": "女",
+    "unknown": "未知",
 }
 
 
-def normalize_gender_en(gender: object) -> Literal["male", "female", "unknown"]:
-    """Normalize gender input to canonical English enum: 'male' / 'female' / 'unknown'."""
-    return GENDER_ZH_TO_EN[normalize_gender(gender)]
+def canonical_gender(value: object, *, default: Gender = "unknown") -> Gender:
+    """Validate gender strictly as canonical 'male' / 'female' / 'unknown'."""
+    if value is None:
+        return default
+    if isinstance(value, str):
+        if value == "male":
+            return "male"
+        if value == "female":
+            return "female"
+        if value == "unknown":
+            return "unknown"
+    raise ValueError(
+        f"gender must be one of 'male', 'female', 'unknown'; got {value!r}"
+    )
+
+
+def gender_zh(
+    value: object, *, default: Gender = "unknown"
+) -> Literal["男", "女", "未知"]:
+    """Validate canonical gender strictly and map to Chinese '男' / '女' / '未知'."""
+    return _GENDER_TO_ZH[canonical_gender(value, default=default)]
 
 
 class _BirthClockComponents(TypedDict, total=False):
@@ -86,7 +76,9 @@ class PersonInfo(BaseModel):
         strict=True,
         description="已知出生秒数；None表示未提供，不认证出生记录精度",
     )
-    gender: str | None = Field(default="unknown", description="性别（可选）")
+    gender: Gender | None = Field(
+        default="unknown", description="性别（可选：male / female / unknown）"
+    )
     birth_place: str | None = Field(default="未提供", description="出生地（可选）")
     birth_timezone: str | None = Field(
         default=None, description="出生时区（IANA 名称或 UTC 偏移）"
@@ -156,7 +148,7 @@ def create_person_info(
     birth_day: int,
     birth_hour: int | None = None,
     name: str | None = "未提供",
-    gender: str | None = "unknown",
+    gender: Gender | None = "unknown",
     birth_place: str | None = "未提供",
     *,
     birth_time_unknown: bool = False,

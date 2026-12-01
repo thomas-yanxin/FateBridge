@@ -125,10 +125,14 @@ def test_unknown_shared_status_is_not_treated_as_applied() -> None:
 
 def test_service_uses_state_specific_contract_and_resolved_support() -> None:
     result = calculate_sukuyo_compatibility(
-        person1_date="1341-05-24",
-        person2_date="1341-05-24",
-        person1_zone="+09:00",
-        person2_zone="+09:00",
+        person1_birth_year=1341,
+        person1_birth_month=5,
+        person1_birth_day=24,
+        person1_birth_timezone="+09:00",
+        person2_birth_year=1341,
+        person2_birth_month=5,
+        person2_birth_day=24,
+        person2_birth_timezone="+09:00",
         calendar_basis="japanese_naoj_historical_utc09",
         calendar_profile="hinoo_t1299_host27",
         person1_calendar_day_part="second_half",

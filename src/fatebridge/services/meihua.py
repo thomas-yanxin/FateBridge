@@ -239,6 +239,7 @@ def calculate_meihua_cast(
         }
 
     return {
+        **cast,
         "analysis_type": "梅花显式起卦",
         "analysis_context": {
             **(
@@ -285,7 +286,6 @@ def calculate_meihua_cast(
                 else {}
             ),
         },
-        "meihua": cast,
         "interpretation": interpretation,
         "summary": interpretation["comprehensive_judgement"],
     }

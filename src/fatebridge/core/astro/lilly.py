@@ -2,7 +2,7 @@
 
 The p.104 heading says 'according to Ptolomy'; its cells are not the same
 as Robbins' 1940 table. Keep this edition separate from both that table and
-the Egyptian/Dorothean eclectic layer. No outcome is inferred here.
+the Egyptian/Dorothean eclectic layer.
 """
 
 from __future__ import annotations
@@ -13,78 +13,78 @@ from fatebridge.core.astro.geometry import Angle, angle_fraction, longitude_floa
 
 RULESET = "lilly_christian_astrology_1647_p104_112_v1"
 SIGNS = (
-    "Aries",
-    "Taurus",
-    "Gemini",
-    "Cancer",
-    "Leo",
-    "Virgo",
-    "Libra",
-    "Scorpio",
-    "Sagittarius",
-    "Capricorn",
-    "Aquarius",
-    "Pisces",
+    "aries",
+    "taurus",
+    "gemini",
+    "cancer",
+    "leo",
+    "virgo",
+    "libra",
+    "scorpio",
+    "sagittarius",
+    "capricorn",
+    "aquarius",
+    "pisces",
 )
 DOMICILES = (
-    "Mars",
-    "Venus",
-    "Mercury",
-    "Moon",
-    "Sun",
-    "Mercury",
-    "Venus",
-    "Mars",
-    "Jupiter",
-    "Saturn",
-    "Saturn",
-    "Jupiter",
+    "mars",
+    "venus",
+    "mercury",
+    "moon",
+    "sun",
+    "mercury",
+    "venus",
+    "mars",
+    "jupiter",
+    "saturn",
+    "saturn",
+    "jupiter",
 )
 EXALTATIONS = {
-    "Sun": (0, 19),
-    "Moon": (1, 3),
-    "Jupiter": (3, 15),
-    "Mercury": (5, 15),
-    "Saturn": (6, 21),
-    "Mars": (9, 28),
-    "Venus": (11, 27),
+    "sun": (0, 19),
+    "moon": (1, 3),
+    "jupiter": (3, 15),
+    "mercury": (5, 15),
+    "saturn": (6, 21),
+    "mars": (9, 28),
+    "venus": (11, 27),
 }
 PLANETS = frozenset(EXALTATIONS)
 KINDS = ("rulership", "exaltation", "triplicity", "bound", "face")
 # Cumulative endpoints manually read from Lilly p.104, not another edition.
 TERMS = (
-    (("Jupiter", 6), ("Venus", 14), ("Mercury", 21), ("Mars", 26), ("Saturn", 30)),
-    (("Venus", 8), ("Mercury", 15), ("Jupiter", 22), ("Saturn", 26), ("Mars", 30)),
-    (("Mercury", 7), ("Jupiter", 14), ("Venus", 21), ("Saturn", 25), ("Mars", 30)),
-    (("Mars", 6), ("Jupiter", 13), ("Mercury", 20), ("Venus", 27), ("Saturn", 30)),
-    (("Saturn", 6), ("Mercury", 13), ("Venus", 19), ("Jupiter", 25), ("Mars", 30)),
-    (("Mercury", 7), ("Venus", 13), ("Jupiter", 18), ("Saturn", 24), ("Mars", 30)),
-    (("Saturn", 6), ("Venus", 11), ("Jupiter", 19), ("Mercury", 24), ("Mars", 30)),
-    (("Mars", 6), ("Jupiter", 14), ("Venus", 21), ("Mercury", 27), ("Saturn", 30)),
-    (("Jupiter", 8), ("Venus", 14), ("Mercury", 19), ("Saturn", 25), ("Mars", 30)),
-    (("Venus", 6), ("Mercury", 12), ("Jupiter", 19), ("Mars", 25), ("Saturn", 30)),
-    (("Saturn", 6), ("Mercury", 12), ("Venus", 20), ("Jupiter", 25), ("Mars", 30)),
-    (("Venus", 8), ("Jupiter", 14), ("Mercury", 20), ("Mars", 26), ("Saturn", 30)),
+    (("jupiter", 6), ("venus", 14), ("mercury", 21), ("mars", 26), ("saturn", 30)),
+    (("venus", 8), ("mercury", 15), ("jupiter", 22), ("saturn", 26), ("mars", 30)),
+    (("mercury", 7), ("jupiter", 14), ("venus", 21), ("saturn", 25), ("mars", 30)),
+    (("mars", 6), ("jupiter", 13), ("mercury", 20), ("venus", 27), ("saturn", 30)),
+    (("saturn", 6), ("mercury", 13), ("venus", 19), ("jupiter", 25), ("mars", 30)),
+    (("mercury", 7), ("venus", 13), ("jupiter", 18), ("saturn", 24), ("mars", 30)),
+    (("saturn", 6), ("venus", 11), ("jupiter", 19), ("mercury", 24), ("mars", 30)),
+    (("mars", 6), ("jupiter", 14), ("venus", 21), ("mercury", 27), ("saturn", 30)),
+    (("jupiter", 8), ("venus", 14), ("mercury", 19), ("saturn", 25), ("mars", 30)),
+    (("venus", 6), ("mercury", 12), ("jupiter", 19), ("mars", 25), ("saturn", 30)),
+    (("saturn", 6), ("mercury", 12), ("venus", 20), ("jupiter", 25), ("mars", 30)),
+    (("venus", 8), ("jupiter", 14), ("mercury", 20), ("mars", 26), ("saturn", 30)),
 )
 TRIPLICITIES = (
-    ("Sun", "Jupiter"),
-    ("Venus", "Moon"),
-    ("Saturn", "Mercury"),
-    ("Mars", "Mars"),
+    ("sun", "jupiter"),
+    ("venus", "moon"),
+    ("saturn", "mercury"),
+    ("mars", "mars"),
 )
 FACES = (
-    ("Mars", "Sun", "Venus"),
-    ("Mercury", "Moon", "Saturn"),
-    ("Jupiter", "Mars", "Sun"),
-    ("Venus", "Mercury", "Moon"),
-    ("Saturn", "Jupiter", "Mars"),
-    ("Sun", "Venus", "Mercury"),
-    ("Moon", "Saturn", "Jupiter"),
-    ("Mars", "Sun", "Venus"),
-    ("Mercury", "Moon", "Saturn"),
-    ("Jupiter", "Mars", "Sun"),
-    ("Venus", "Mercury", "Moon"),
-    ("Saturn", "Jupiter", "Mars"),
+    ("mars", "sun", "venus"),
+    ("mercury", "moon", "saturn"),
+    ("jupiter", "mars", "sun"),
+    ("venus", "mercury", "moon"),
+    ("saturn", "jupiter", "mars"),
+    ("sun", "venus", "mercury"),
+    ("moon", "saturn", "jupiter"),
+    ("mars", "sun", "venus"),
+    ("mercury", "moon", "saturn"),
+    ("jupiter", "mars", "sun"),
+    ("venus", "mercury", "moon"),
+    ("saturn", "jupiter", "mars"),
 )
 
 
@@ -142,7 +142,7 @@ def dignity_at(planet: str, longitude: Angle, sect: str | None) -> dict[str, Any
     return {
         "rule_id": RULESET,
         "status": "partial" if unknown else "computed",
-        "planet": planet,
+        "id": planet,
         "longitude": longitude_float(value),
         "sign": SIGNS[index],
         "degree_in_sign": longitude_float(degree),

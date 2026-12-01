@@ -62,7 +62,7 @@ def _reference(definition: Any) -> str | None:
             and (not definition or isinstance(definition.get("status"), str))
         )
     )
-    return reference_angle_basis(definition, "Midheaven")
+    return reference_angle_basis(definition, "midheaven")
 
 
 def _validate(
@@ -86,7 +86,7 @@ def _validate(
 ) -> dict[str, Any]:
     mc = finite_number(natal_upper_meridian)
     _require(0 <= mc < 360)
-    factors = [r for r in native_factors if r["id"] == "Midheaven"]
+    factors = [r for r in native_factors if r["id"] == "midheaven"]
     _require(len(factors) == 1 and finite_number(factors[0]["longitude"]) == mc)
     birth_tt = finite_number(native_profile["julian_day_tt"])
     _require(birth_tt == finite_number(solar_state.birth_julian_day_tt))
@@ -188,7 +188,7 @@ def _validate(
         "target_julian_day_tt": float(finite_number(target["target_julian_day_tt"])),
         "sample_count": None,
         "nominal_sample_index": None,
-        "scope": "Exact supplied native/grid/clock/TT/observation-role coherence; not independent astronomy, atomic provenance or predictive validation",
+        "scope": "Same-run native/grid/clock/TT/observation-role coherence check",
     }
     if uncertainty["status"] != "sampled":
         _require(
@@ -272,7 +272,7 @@ def _validate(
             )
         nominal = native[zero]
     _require(finite_number(nominal["julian_day_tt"]) == birth_tt)
-    _require(finite_number(nominal["factor_longitudes"]["Midheaven"]) == mc)
+    _require(finite_number(nominal["factor_longitudes"]["midheaven"]) == mc)
     _require(nominal.get("angle_definition") == native_profile.get("angle_definition"))
     _require(nominal["effective_utc"] == birth.isoformat())
     for i, (raw, derived, state) in enumerate(zip(native, samples, sample_states)):
@@ -330,7 +330,7 @@ def _validate(
             )
         _require(raw.get("angle_definition") == derived.get("angle_definition"))
         _reference(raw.get("angle_definition"))
-        finite_number(raw["factor_longitudes"]["Midheaven"])
+        finite_number(raw["factor_longitudes"]["midheaven"])
         if isinstance(state, SolarArcSampleUnavailable):
             _require(derived.get("status", "computed") == "unavailable" and i != zero)
             _require(expected_error is not None and type(state) is type(expected_error))
@@ -377,7 +377,7 @@ def _validate(
             derived["sun_observation_indices"] == list(state.sun_observation_indices)
         )
         expected = calculate(
-            raw["factor_longitudes"]["Midheaven"],
+            raw["factor_longitudes"]["midheaven"],
             state.natal_tropical_sun,
             state.arc,
             target["target_tropical_sun"],

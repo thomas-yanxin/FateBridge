@@ -11,7 +11,7 @@
       67,
       68
     ],
-    "attribution_scope": "Publication metadata follows hosting catalogue; authenticity or Song authorship not independently certified"
+    "attribution_scope": "Publication metadata follows hosting catalogue."
   },
   "comparison_source": {
     "id": "wikisource_1441921",
@@ -56,7 +56,7 @@
       "source_id": "nlc_1925",
       "section": "求謀占第八",
       "quote": "體尅用謀雖可成但成遲",
-      "reading": "所选文明书局本在此体用关系下取谋可成而迟之象；迟仅为相对措辞，未计算日期",
+      "reading": "所选本取谋可成而迟之象",
       "semantic_tags": [
         "relative_delay"
       ],
@@ -171,7 +171,7 @@
       "source_id": "nlc_1925",
       "section": "求名占第九",
       "quote": "體尅用名可成但成遲",
-      "reading": "所选本取名可成而迟之象；未计算成名日期",
+      "reading": "所选本取名可成而迟之象",
       "semantic_tags": [
         "relative_delay"
       ],
@@ -401,7 +401,7 @@
       "source_id": "nlc_1925",
       "section": "交易占第十一",
       "quote": "體尅用交易成遲",
-      "reading": "所选文明书局本在此关系下取交易成迟之象；固定转录另作有财，不能混作同一句",
+      "reading": "所选文明书局本取交易成迟之象（固定转录作有财）",
       "semantic_tags": [
         "relative_delay"
       ],
@@ -516,9 +516,8 @@
     "selected_relation": "Original static body versus original moving-use trigram only",
     "stages_and_strength": "Retain separately; no vote, sum or automatic replacement of the selected initial clause",
     "relative_delay": "Only source phrase, no day or clock conversion",
-    "other_edition": "Comparison only, cannot replace selected clause according to desired outcome",
-    "probability_or_real_outcome": "not_computed",
+    "other_edition": "Comparison witness only; does not override the selected edition.",
     "unflagged_comparison_does_not_prove_semantic_equivalence": true
   },
-  "scope": "Four chapters initial five relation clauses only. Further stage/strength synthesis, full thematic chapters, and timing/direction are not covered."
+  "scope": "Initial five body/use relation clauses for 求謀、求名、求財、交易 from NLC1925."
 }

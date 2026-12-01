@@ -14,10 +14,12 @@ from fatebridge.core.almanac import (
 from fatebridge.core.batch_cache import batch_cached, freeze_cache_value
 from fatebridge.core.bazi.calendar import (
     BaZiCalendar,
+    resolve_month_duty,
+)
+from fatebridge.core.bazi.policies import (
     ChangshengSchool,
     DutyProfile,
     ZiHourPolicy,
-    resolve_month_duty,
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.utils.birth_clock import birth_clock_input_receipt

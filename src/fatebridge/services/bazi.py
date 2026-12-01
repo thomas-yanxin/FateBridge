@@ -12,11 +12,13 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import (
     BaZiCalendar,
+    build_taixi,
+    build_three_origins,
+)
+from fatebridge.core.bazi.policies import (
     ChangshengSchool,
     DutyProfile,
     ZiHourPolicy,
-    build_taixi,
-    build_three_origins,
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile
 from fatebridge.services.birth_context import (

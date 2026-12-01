@@ -21,7 +21,7 @@ from fatebridge.core.fengshui.xuankong import (
 FIXTURE_PATH = (
     Path(__file__).parent / "fixtures" / "shen-natal-source-comparison-v2.json"
 )
-OUTER_DIRECTIONS = ("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+OUTER_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
 KNOWN_SHEN_TYPOS = {
     ("lower", 7, "申", "寅", "E"),
     ("replacement", 5, "子", "午", "S"),
@@ -85,7 +85,9 @@ def test_ti_gua_five_yellow_does_not_replace_oracle() -> None:
     # §6 #5: Period 7, 264.0° (酉兼庚, replacement)
     res = xuankong_natal(_natal_req(7, 264.0))
     assert res["status"] == "complete"
-    chart = res["chart"]
+    assert "chart" not in res
+    assert len(res["candidates"]) == 1
+    chart = res["candidates"][0]
     assert chart["chart_mode"] == "replacement"
     assert chart["facing"]["name"] == "酉"
     assert chart["sitting"]["name"] == "卯"
@@ -107,7 +109,8 @@ def test_ti_gua_five_yellow_does_not_replace_oracle() -> None:
 def test_lianzhu_consecutive_triples_oracle() -> None:
     # §6 #1: Period 7, 150° (亥山巳向, lower) -> every palace is cyclic consecutive triple mod 9
     res = xuankong_natal(_natal_req(7, 150.0))
-    chart = res["chart"]
+    assert len(res["candidates"]) == 1
+    chart = res["candidates"][0]
     assert chart["sitting"]["name"] == "亥"
     assert chart["facing"]["name"] == "巳"
     assert chart["chart_mode"] == "lower"
@@ -123,7 +126,8 @@ def test_lianzhu_consecutive_triples_oracle() -> None:
 def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     # §6 #2: Period 8, 225° (艮山坤向, lower)
     res = xuankong_natal(_natal_req(8, 225.0))
-    chart = res["chart"]
+    assert len(res["candidates"]) == 1
+    chart = res["candidates"][0]
     assert chart["sitting"]["name"] == "艮"
     assert chart["facing"]["name"] == "坤"
     patterns = chart["structure"]["classical_patterns"]
@@ -147,7 +151,7 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
 def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
     # §6 #3: Period 8, 150° (亥山巳向), current_period_number=9 -> mountain 9 in Center
     res_hai = xuankong_natal(_natal_req(8, 150.0, current_period_number=9))
-    st = res_hai["chart"]["structure"]
+    st = res_hai["candidates"][0]["structure"]
     assert st["lingxing_ruqiu"]["lingxing_ruqiu"] is False
     assert st["eval_lingxing_ruqiu"]["mountain_in_center"] is True
     assert st["eval_lingxing_ruqiu"]["lingxing_ruqiu"] is True
@@ -155,7 +159,7 @@ def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
 
     # Period 8, 330° (巳山亥向), current_period_number=9 -> facing 9 in Center
     res_si = xuankong_natal(_natal_req(8, 330.0, current_period_number=9))
-    eval_rq = res_si["chart"]["structure"]["eval_lingxing_ruqiu"]
+    eval_rq = res_si["candidates"][0]["structure"]["eval_lingxing_ruqiu"]
     assert eval_rq["facing_in_center"] is True
     assert eval_rq["lingxing_ruqiu"] is True
 
@@ -178,7 +182,7 @@ def test_kongwang_and_exact_dividing_line_candidates() -> None:
 
     # Exact 64.5° dividing line produces [lower, replacement], while nextafter picks one
     assert (
-        xuankong_natal(_natal_req(7, math.nextafter(64.5, -math.inf)))["chart"][
+        xuankong_natal(_natal_req(7, math.nextafter(64.5, -math.inf)))["candidates"][0][
             "chart_mode"
         ]
         == "lower"
@@ -187,7 +191,7 @@ def test_kongwang_and_exact_dividing_line_candidates() -> None:
         c["chart_mode"] for c in xuankong_natal(_natal_req(7, 64.5))["candidates"]
     ] == ["lower", "replacement"]
     assert (
-        xuankong_natal(_natal_req(7, math.nextafter(64.5, math.inf)))["chart"][
+        xuankong_natal(_natal_req(7, math.nextafter(64.5, math.inf)))["candidates"][0][
             "chart_mode"
         ]
         == "replacement"
@@ -242,7 +246,7 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
     interp = analyze_natal_interpretation(
         interp_req,
         natal,
-        [Placement(object_id="bed", purpose="bed", location_direction="N")],
+        [Placement(object_id="bed", purpose="bed", location_direction="n")],
     )
     assert interp["timeliness_ruleset_id"] == "wang_zhongzhou_timeliness_v1"
     assert interp["host_guest_analysis"]["status"] == "computed_relations"
