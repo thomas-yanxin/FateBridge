@@ -74,6 +74,13 @@ class VedicChartRequest(FateBridgeBaseRequest):
     ephemeris_policy: Literal["auto", "require_data_files"] = Field(
         default="auto", description="星历数据策略：auto 或 require_data_files"
     )
+    birth_time_uncertainty_minutes: float | None = Field(
+        default=None,
+        ge=0,
+        le=120,
+        allow_inf_nan=False,
+        description="可选出生时间正负误差分钟（0–120）；提供后将在 ±误差窗口内采样评估分盘与星宿边界敏感度",
+    )
 
     @model_validator(mode="after")
     def _resolve_birth_location(self) -> "VedicChartRequest":
@@ -132,6 +139,13 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     analysis_hour: int | None = Field(default=None, ge=0, le=23, description="分析小时")
     analysis_minute: int | None = Field(
         default=None, ge=0, le=59, description="分析分钟"
+    )
+    birth_time_uncertainty_minutes: float | None = Field(
+        default=None,
+        ge=0,
+        le=120,
+        allow_inf_nan=False,
+        description="可选出生时间正负误差分钟（0–120）；提供后将在 ±误差窗口内采样评估月宿与主运星边界敏感度",
     )
 
     @model_validator(mode="after")

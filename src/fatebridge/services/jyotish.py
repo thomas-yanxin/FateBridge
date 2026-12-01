@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Literal, TypedDict
 
 from typing_extensions import Required, Unpack
@@ -16,7 +16,11 @@ from fatebridge.core.jyotish.dasha import (
     vimshottari,
     yogini_dasha,
 )
-from fatebridge.core.jyotish.ephemeris import positions
+from fatebridge.core.jyotish.ephemeris import (
+    moon_longitude,
+    positions,
+    uncertainty_sample_offsets,
+)
 from fatebridge.core.jyotish.jyotish import build_india
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import (
@@ -68,6 +72,7 @@ def calculate_vedic_chart(
     drekkana_profile: str = "santhanam_27_6",
     cheshta_model: str = "simon1994_j2000",
     ephemeris_policy: str = "auto",
+    birth_time_uncertainty_minutes: float | None = None,
 ) -> dict[str, Any]:
     """Standalone Vedic Chart calculation without 135 KB Western natal payload (<10 ms)."""
     eff_lon, eff_lat = _default_delhi_if_no_place(
@@ -93,6 +98,7 @@ def calculate_vedic_chart(
         ayanamsa=ayanamsa,
         node_mode=node_mode,
         ashtakavarga_profile=ashtakavarga_profile,
+        birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
         ephemeris_policy=ephemeris_policy,
         saptavargaja_profile=saptavargaja_profile,
         drekkana_profile=drekkana_profile,
@@ -239,9 +245,33 @@ def calculate_vimshottari(
         window_start=window_start,
         window_end=window_end,
     )
-    grid = DashaGrid(analysis, year_basis, None, dasha_depth)
-    grid.observe_moon(0.0, moon_lon)
-    result["birth_time_sensitivity"] = grid.result()
+    if birth_time_uncertainty_minutes is None:
+        result["birth_time_sensitivity"] = {
+            "status": "not_assessed",
+            "uncertainty_minutes": None,
+        }
+    else:
+        offsets = uncertainty_sample_offsets(birth_time_uncertainty_minutes)
+        grid = DashaGrid(
+            analysis,
+            year_basis,
+            None,
+            dasha_depth,
+            uncertainty_minutes=birth_time_uncertainty_minutes,
+        )
+        base_utc = birth.require_utc_datetime
+        for off in offsets:
+            if off == 0.0:
+                grid.observe_moon(0.0, moon_lon)
+            else:
+                sample_lon = moon_longitude(
+                    birth,
+                    moment=base_utc + timedelta(seconds=off),
+                    ayanamsa=ayanamsa,
+                    ephemeris_policy=ephemeris_policy,
+                )["moon_longitude"]
+                grid.observe_moon(off, sample_lon)
+        result["birth_time_sensitivity"] = grid.result()
 
     output: dict[str, Any] = {
         **result,
@@ -275,6 +305,8 @@ def calculate_vimshottari(
         year_basis=year_basis,
         window_start=window_start,
         window_end=window_end,
+        longitudes=pos["longitudes"],
+        ascendant=pos["ascendant"],
     )
     output["chara"] = chara_dasha(
         birth.utc_calendar,

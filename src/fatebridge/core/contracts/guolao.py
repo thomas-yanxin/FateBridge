@@ -317,6 +317,7 @@ class GuolaoBoundary(PartialOutput):
     su28: str | None = None
     star: str | None = None
     right_ascension: float | None = None
+    longitude: float | None = None
 
 
 class GuolaoRuleset(PartialOutput):
@@ -344,7 +345,7 @@ class GuolaoGodPositions(PartialOutput):
     year_branch: str | None = None
     month_branch: str | None = None
     year_boundary_basis: str | None = None
-    branches: dict[str, str] | None = None
+    branches: dict[str, str | list[str]] | None = None
     aliases: GuolaoGodAliases | None = None
     selected_noble: str | None = None
     selected_noble_branch: str | None = None
@@ -535,11 +536,12 @@ class GuolaoResearch(PartialOutput):
     moira_source_provider: GuolaoMoiraSourceProvider | None = None
     lunar_mansion_system: str | None = None
     mansion_frame: str | None = None
+    zi_shen_precession_inverted: bool | None = None
     weekday_ruler: str | None = None
     planetary_mansions: list[GuolaoMansion] | None = None
     moon_mansion: str | None = None
     si_yu_sign_index: GuolaoSiYuSignIndex | None = None
-    god_sign_index: dict[str, int] | None = None
+    god_sign_index: dict[str, int | list[int]] | None = None
     moira_patterns: list[MoiraPattern] | None = None
     bodies: list[GuolaoBody] | None = None
     life_palace: GuolaoLifePalace | None = None

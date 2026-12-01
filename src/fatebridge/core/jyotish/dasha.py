@@ -587,34 +587,57 @@ def ashtottari_dasha(
     year_basis: str = "julian_365_25",
     window_start: str | None = None,
     window_end: str | None = None,
+    longitudes: Mapping[str, float] | None = None,
+    ascendant: float | None = None,
 ) -> dict[str, Any]:
-    """Compute the 108-year Ashtottari Dasha seeded from Ardra (index 6)."""
+    """Compute the 108-year Ashtottari Dasha seeded from Ardra (27-nakshatra mapping dropping Abhijit)."""
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
     target = utc_calendar(analysis)
     seed = nakshatra(moon_longitude)
-    # 27-nakshatra grouping starting Ardra (6): 4,3,4,3,4,3,4,2? Standard Parashari 27-nakshatra 3-4 alternation from Ardra
-    # Ardra..Pushya(2)->Sun? Standard table maps each nakshatra 1..27 into 8 Ashtottari lords cleanly:
+    # Canonical 27-nakshatra grouping starting Ardra (6), dropping Abhijit from Saturn:
+    # Sun=4, Moon=3, Mars=4, Mercury=3, Saturn=3, Jupiter=3, Rahu=4, Venus=3 (total=27)
     n_idx = (seed["index"] - 6) % 27  # Ardra=0
     if n_idx < 4:
-        first_idx, span, offset_n = (
-            0,
-            4,
-            n_idx,
-        )  # Sun (Ardra, Punarvasu, Pushya, Ashlesha)
+        first_idx, span, offset_n = 0, 4, n_idx  # Sun: Ardra..Ashlesha
     elif n_idx < 7:
-        first_idx, span, offset_n = 1, 3, n_idx - 4  # Moon
+        first_idx, span, offset_n = 1, 3, n_idx - 4  # Moon: Magha..Uttara Phalguni
     elif n_idx < 11:
-        first_idx, span, offset_n = 2, 4, n_idx - 7  # Mars
+        first_idx, span, offset_n = 2, 4, n_idx - 7  # Mars: Hasta..Vishakha
     elif n_idx < 14:
-        first_idx, span, offset_n = 3, 3, n_idx - 11  # Mercury
-    elif n_idx < 18:
-        first_idx, span, offset_n = 4, 4, n_idx - 14  # Saturn
-    elif n_idx < 21:
-        first_idx, span, offset_n = 5, 3, n_idx - 18  # Jupiter
+        first_idx, span, offset_n = 3, 3, n_idx - 11  # Mercury: Anuradha..Mula
+    elif n_idx < 17:
+        first_idx, span, offset_n = (
+            4,
+            3,
+            n_idx - 14,
+        )  # Saturn: P.Ashadha, U.Ashadha, Shravana
+    elif n_idx < 20:
+        first_idx, span, offset_n = 5, 3, n_idx - 17  # Jupiter: Dhanishta..P.Bhadrapada
     elif n_idx < 24:
-        first_idx, span, offset_n = 6, 3, n_idx - 21  # Rahu
+        first_idx, span, offset_n = 6, 4, n_idx - 20  # Rahu: U.Bhadrapada..Bharani
     else:
-        first_idx, span, offset_n = 7, 3, n_idx - 24  # Venus
+        first_idx, span, offset_n = 7, 3, n_idx - 24  # Venus: Krittika..Mrigashira
+
+    applicable: bool | None = None
+    applicability_basis = "not_evaluated_without_chart"
+    applicability_evidence: dict[str, Any] | None = None
+    if longitudes is not None and ascendant is not None and "rahu" in longitudes:
+        asc_sign = int(ascendant // 30)
+        lagna_lord = RASI_LORDS[asc_sign]
+        if lagna_lord in longitudes:
+            lagna_lord_sign = int(longitudes[lagna_lord] // 30)
+            rahu_sign = int(longitudes["rahu"] // 30)
+            rahu_in_lagna = rahu_sign == asc_sign
+            house_from_lagna_lord = (rahu_sign - lagna_lord_sign) % 12 + 1
+            applicable = (not rahu_in_lagna) and (
+                house_from_lagna_lord in {1, 4, 5, 7, 9, 10}
+            )
+            applicability_basis = "bphs_rahu_kendra_trikona_from_lagna_lord_not_lagna"
+            applicability_evidence = {
+                "lagna_lord": lagna_lord,
+                "rahu_in_lagna": rahu_in_lagna,
+                "house_from_lagna_lord": house_from_lagna_lord,
+            }
 
     year_us = YEAR_MICROSECONDS[year_basis]
     elapsed_frac = Fraction(offset_n + Fraction(seed["fraction_elapsed"]), span)
@@ -656,9 +679,13 @@ def ashtottari_dasha(
         "method_id": "parashari_ashtottari_dasha_108y",
         "cycle_years": 108,
         "seed_nakshatra": seed["name"],
+        "applicable": applicable,
+        "applicability_basis": applicability_basis,
         "current_major": current_major,
         "timeline": timeline,
     }
+    if applicability_evidence is not None:
+        out["applicability_evidence"] = applicability_evidence
     if window_start is not None:
         out["window_start"] = window_start
     if window_end is not None:
@@ -676,7 +703,7 @@ def chara_dasha(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    """Compute K.N. Rao Jaimini Chara Dasha across all 12 signs with dual-lord Scorpio/Aquarius resolution."""
+    """Compute pure K.N. Rao Jaimini Chara Dasha across all 12 signs with dual-lord Scorpio/Aquarius resolution."""
     origin = utc_calendar(birth_utc) if isinstance(birth_utc, datetime) else birth_utc
     target = utc_calendar(analysis)
     signs = {
@@ -694,14 +721,16 @@ def chara_dasha(
         )
     }
     asc_sign = int(ascendant // 30)
-    # 9th from Lagna determines Savya (+1) or Apasavya (-1): direct for odd signs, reverse for even (or K.N. Rao standard)
-    # Standard K.N. Rao: If 9th sign is odd-footed (Aries, Taurus, Gemini, Libra, Scorpio, Sagittarius) -> forward, else reverse
+    # 9th from Lagna determines Savya (+1) or Apasavya (-1): odd-footed -> forward, even-footed -> reverse
     ninth_sign = (asc_sign + 8) % 12
     savya_from_lagna = ninth_sign in {0, 1, 2, 6, 7, 8}
     step_dir = 1 if savya_from_lagna else -1
     sign_order = [(asc_sign + step_dir * i) % 12 for i in range(12)]
 
-    # Dual lords: Scorpio (7): Mars/Ketu; Aquarius (10): Saturn/Rahu (pick stronger: more planets conjoined or not in own sign)
+    # K.N. Rao dual lords: Scorpio (7): Mars/Ketu; Aquarius (10): Saturn/Rahu
+    # 1. If one is in own sign and other elsewhere -> pick the one outside.
+    # 2. Pick lord conjoined with more planets.
+    # 3. Tie-break: higher degree in sign.
     def _effective_lord_sign(s_idx: int) -> tuple[str, int]:
         if s_idx == 7:
             cands = ("mars", "ketu")
@@ -710,16 +739,17 @@ def chara_dasha(
         else:
             lord = RASI_LORDS[s_idx]
             return lord, signs[lord]
-        # Exclude own sign if other is elsewhere, else pick one with more co-tenants
         in_own = [c for c in cands if signs[c] == s_idx]
         if len(in_own) == 1:
             picked = next(c for c in cands if c != in_own[0])
             return picked, signs[picked]
-        counts = {
-            c: sum(1 for p, ps in signs.items() if ps == signs[c] and p != c)
-            for c in cands
-        }
-        picked = cands[0] if counts[cands[0]] >= counts[cands[1]] else cands[1]
+        picked = max(
+            cands,
+            key=lambda c: (
+                sum(1 for p, ps in signs.items() if ps == signs[c] and p != c),
+                float(longitudes[c]) % 30.0,
+            ),
+        )
         return picked, signs[picked]
 
     year_us = YEAR_MICROSECONDS[year_basis]
@@ -731,12 +761,6 @@ def chara_dasha(
         forward = s_idx in {0, 1, 2, 6, 7, 8}
         raw_dist = (lord_sign - s_idx) % 12 if forward else (s_idx - lord_sign) % 12
         yrs = 12 if raw_dist == 0 else raw_dist
-        # Exaltation +1 / Debilitation -1 adjustment (if lord is not in own sign)
-        if lord in EXALTATION and signs[lord] != s_idx:
-            if signs[lord] == EXALTATION[lord]:
-                yrs = min(12, yrs + 1)
-            elif signs[lord] == (EXALTATION[lord] + 6) % 12:
-                yrs = max(1, yrs - 1)
         m_start = origin.shifted(timedelta(microseconds=cum_years * year_us))
         m_end = origin.shifted(timedelta(microseconds=(cum_years + yrs) * year_us))
         row: dict[str, Any] = {
@@ -780,11 +804,13 @@ class DashaGrid:
         year_basis: str,
         divisions: list[int] | None,
         depth: int,
+        uncertainty_minutes: float | None = None,
     ) -> None:
         self.analysis = analysis
         self.year_basis = year_basis
         self.divisions = divisions
         self.depth = depth
+        self.uncertainty_minutes = uncertainty_minutes
         self.samples: list[dict[str, Any]] = []
 
     def observe_moon(self, offset_seconds: float, moon_lon: float) -> None:
@@ -800,8 +826,26 @@ class DashaGrid:
 
     def result(self) -> dict[str, Any]:
         unique_naks = sorted({s["nakshatra"] for s in self.samples})
-        return {
+        unique_lords = sorted({s["lord"] for s in self.samples})
+        pada_counts: dict[tuple[str, int, str], int] = {}
+        for s in self.samples:
+            key = (s["nakshatra"], s["pada"], s["lord"])
+            pada_counts[key] = pada_counts.get(key, 0) + 1
+        out: dict[str, Any] = {
             "status": "assessed" if self.samples else "not_assessed",
             "nakshatra_options": unique_naks,
+            "lord_options": unique_lords,
+            "pada_options": [
+                {
+                    "nakshatra": nk,
+                    "pada": pd,
+                    "lord": ld,
+                    "sample_count": cnt,
+                }
+                for (nk, pd, ld), cnt in pada_counts.items()
+            ],
             "sample_count": len(self.samples),
         }
+        if self.uncertainty_minutes is not None:
+            out["uncertainty_minutes"] = self.uncertainty_minutes
+        return out

@@ -175,19 +175,6 @@ _NAYIN_ELEMENTS_30 = (
     "火",
     "水",
     "土",
-    "木",
-    "金",
-    "火",
-    "水",
-    "土",
-    "木",
-    "金",
-    "水",
-    "火",
-    "土",
-    "木",
-    "火",
-    "土",
     "金",
     "木",
     "水",
@@ -195,9 +182,7 @@ _NAYIN_ELEMENTS_30 = (
     "火",
     "木",
     "水",
-    "金",
-    "木",
-)
+) * 2
 _CHANGSHENG_START = {"木": "亥", "火": "寅", "土": "申", "金": "巳", "水": "申"}
 _GUAGUA_NAJIA = {
     "甲": "亥",
@@ -330,7 +315,7 @@ def compute_all_33_gods(
     is_day: bool,
     sun_branch: str,
     moon_branch: str,
-) -> dict[str, str]:
+) -> dict[str, str | list[str]]:
     """Compute all 33 Guolao/Moira Shensha branch positions."""
     si = STEMS.index(year_stem)
     bi = _branch_index(year_branch)
@@ -353,21 +338,21 @@ def compute_all_33_gods(
     tian_xiong = BRANCHES[(bi + 3) % 12]
     di_ci = BRANCHES[(bi + 9) % 12]
     da_hao = BRANCHES[(bi + 6) % 12]
-    tian_hao = BRANCHES[(bi + 5) % 12]
-    di_hao = BRANCHES[(bi + 6) % 12]
     bing_fu = BRANCHES[(bi - 1) % 12]
     si_fu = BRANCHES[(bi + 5) % 12]
     jian_feng = year_branch
     tian_gou = BRANCHES[(bi + 10) % 12]
-    kong_wang = BRANCHES[(bi - si + 10) % 12]
+    kong_wang = [BRANCHES[(bi - si + 10) % 12], BRANCHES[(bi - si + 11) % 12]]
+
+    # Month branch gods (正七子酉、二八寅亥、三九辰丑、四十午卯、五十一申巳、六十二戌未)
+    tian_hao = ("申", "戌", "子", "寅", "辰", "午")[mi % 6]
+    di_hao = ("巳", "未", "酉", "亥", "丑", "卯")[mi % 6]
 
     # Triplicity / Season gods
     sanhe = bi % 4  # 0=申子辰, 1=巳酉丑, 2=寅午戌, 3=亥卯未
     yi_ma = ("寅", "亥", "申", "巳")[sanhe]
     jie_sha = ("巳", "寅", "亥", "申")[sanhe]
-    de_sha = ("巳", "丑", "酉", "丑")[
-        bi % 4
-    ]  # 子午卯酉->巳, 丑未辰戌->丑, 寅申巳亥->酉
+    de_sha = ("巳", "丑", "酉")[bi % 3]  # 子午卯酉->巳, 丑未辰戌->丑, 寅申巳亥->酉
 
     gu_chen = {
         "亥": "寅",
@@ -403,7 +388,7 @@ def compute_all_33_gods(
     fei_lian_map = dict(zip("子丑寅卯辰巳午未申酉戌亥", "申酉戌巳午未寅卯辰亥子丑"))
 
     # NaYin Changsheng / Linguan / Diwang
-    jiazi_idx = (si * 6 - (si - bi) * 5) % 60  # 0..59
+    jiazi_idx = (6 * si - 5 * bi) % 60  # 0..59
     nayin_elem = _NAYIN_ELEMENTS_30[jiazi_idx // 2]
     cs_idx = _branch_index(_CHANGSHENG_START[nayin_elem])
     chang_sheng = BRANCHES[cs_idx]
@@ -461,7 +446,7 @@ def dongwei_daxian(
     *,
     life_branch_str: str,
     sun_degree_in_palace: float,
-    birth_year: int,
+    birth_year: float | int,
     target_age: float | None = None,
 ) -> dict[str, Any]:
     """Compute 洞微大限 (Dongwei 106-year Great Limits) with 3° = 1 year childhood entry."""
@@ -485,8 +470,8 @@ def dongwei_daxian(
                 "duration_years": duration,
                 "start_age": start_age,
                 "end_age": end_age,
-                "start_year": round(birth_year + start_age, 2),
-                "end_year": round(birth_year + end_age, 2),
+                "start_year": round(birth_year + start_age, 4),
+                "end_year": round(birth_year + end_age, 4),
             }
         )
         age_cursor += duration

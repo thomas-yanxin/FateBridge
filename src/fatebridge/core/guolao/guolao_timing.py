@@ -128,7 +128,7 @@ def enrich_guolao_timing(
     dongwei = classical.dongwei_daxian(
         life_branch_str=life["branch"],
         sun_degree_in_palace=sun_deg_in_palace,
-        birth_year=birth_year_num,
+        birth_year=guolao.fractional_birth_year(birth),
         target_age=max(0.0, target_age),
     )
     payload["dongwei_daxian"] = dongwei

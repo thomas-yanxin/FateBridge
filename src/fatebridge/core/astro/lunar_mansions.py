@@ -165,6 +165,20 @@ def _cached_sources_and_stars() -> tuple[dict[str, Any], bytes]:
     return sources, catalogue_bytes
 
 
+def is_zi_shen_precession_inverted(
+    boundaries: list[dict[str, Any]], frame: MansionFrame
+) -> bool:
+    """Return True when modern axial precession places 参宿 ahead of 觜宿 in the active frame."""
+    if frame in ("shoushi_ecliptic", "shoushi_equatorial"):
+        return False
+    coord_key = "longitude" if frame == "modern_ecliptic" else "right_ascension"
+    zui = next((b for b in boundaries if b["su28"] == "觜宿"), None)
+    shen = next((b for b in boundaries if b["su28"] == "参宿"), None)
+    if zui is None or shen is None or coord_key not in zui or coord_key not in shen:
+        return False
+    return 0.0 < ((float(zui[coord_key]) - float(shen[coord_key])) % 360.0) < 180.0
+
+
 def mansion_at(
     coordinate: float | Fraction,
     boundaries: list[dict[str, Any]],
@@ -487,7 +501,11 @@ def seven_luminary_mansion_positions(
                     ec_lon, _, _ = require_spherical_coordinates(
                         ec_coord, ec_flag, native=swe
                     )
-                    entry["longitude"] = ec_lon % 360.0
+                    entry["longitude"] = (
+                        (ec_lon - ayanamsha) % 360.0
+                        if zi["sidereal"]
+                        else ec_lon % 360.0
+                    )
                 boundaries.append(entry)
 
     return {

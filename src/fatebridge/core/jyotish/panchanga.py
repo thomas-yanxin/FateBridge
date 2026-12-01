@@ -147,6 +147,7 @@ def fast_solar_context(
         "next_sunset_jd_ut1": next_set,
     }
 
+    opening_date: str | None = None
     if (
         prev_rise is not None
         and next_rise is not None
@@ -161,6 +162,15 @@ def fast_solar_context(
         except ValueError:
             day_lord = None
             opening_date = None
+        day_sunset = (
+            prev_set
+            if (prev_set is not None and prev_rise < prev_set < next_rise)
+            else (
+                next_set
+                if (next_set is not None and prev_rise < next_set < next_rise)
+                else None
+            )
+        )
         elapsed_hours = (jd_ut1 - prev_rise) * 24.0
         hora = max(1, min(24, int(elapsed_hours) + 1))
         hora_lord = (
@@ -175,7 +185,7 @@ def fast_solar_context(
                 "opening_local_mean_date": opening_date,
                 "opening_sunrise_jd_ut1": prev_rise,
                 "sunrise_utc": _jd_ut1_to_utc_iso(prev_rise),
-                "sunset_utc": _jd_ut1_to_utc_iso(next_set) if next_set else None,
+                "sunset_utc": _jd_ut1_to_utc_iso(day_sunset) if day_sunset else None,
                 "hora_number": hora,
                 "hora_lord": hora_lord,
             }
@@ -199,8 +209,18 @@ def fast_solar_context(
         if start_kind != end_kind and arc_end > arc_start:
             is_day = start_kind == "rise"
             third = min(2, int(3 * (jd_ut1 - arc_start) / (arc_end - arc_start)))
+            by, bm, bd, _ = swe.revjul(jd_ut1 + longitude / 360.0, swe.GREG_CAL)
+            try:
+                birth_lmt_date = datetime(by, bm, bd).date().isoformat()
+            except ValueError:
+                birth_lmt_date = None
             result["is_day"] = is_day
-            result["before_local_sunrise"] = not is_day
+            result["before_local_sunrise"] = (
+                (not is_day)
+                and (opening_date is not None)
+                and (birth_lmt_date is not None)
+                and (birth_lmt_date > opening_date)
+            )
             result["tribhaga_lord"] = (
                 ("mercury", "sun", "saturn") if is_day else ("moon", "venus", "mars")
             )[third]
@@ -281,6 +301,14 @@ def compute_panchanga(
             if norm_day_lord in lord_to_sun0:
                 weekday_sun0 = lord_to_sun0[norm_day_lord]
                 before_sunrise = solar_context.get("before_local_sunrise")
+                if (
+                    local_datetime is not None
+                    and isinstance(opening_date, str)
+                    and solar_context.get("is_day") is not None
+                ):
+                    before_sunrise = (not solar_context["is_day"]) and (
+                        local_datetime.date().isoformat() > opening_date
+                    )
     if weekday_sun0 is None and local_datetime is not None:
         weekday_sun0 = (local_datetime.weekday() + 1) % 7
 

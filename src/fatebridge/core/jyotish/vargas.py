@@ -253,11 +253,17 @@ def _d1_physical_state(
         else baladi_names[4 - min(4, int(deg // 6))]
     )
     moola = MOOLATRIKONA[planet]
-    zone = (
-        "moolatrikona"
-        if (sign == moola[0] and moola[1] <= deg < moola[2])
-        else dignity(planet, sign)["state"]
-    )
+    if planet == "mercury" and sign == 5:
+        if deg < 15.0:
+            zone = "exalted"
+        elif deg < 20.0:
+            zone = "moolatrikona"
+        else:
+            zone = "own_sign"
+    elif sign == moola[0] and moola[1] <= deg < moola[2]:
+        zone = "moolatrikona"
+    else:
+        zone = dignity(planet, sign)["state"]
     state: dict[str, Any] = {
         "retrograde": speed < 0 and planet not in {"sun", "moon"},
         "speed_deg_per_day": round(speed, 6),

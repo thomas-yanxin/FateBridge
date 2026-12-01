@@ -6,6 +6,7 @@ from typing import Any
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.astrology_tables import SIGNS
+from fatebridge.core.jyotish.ephemeris import resolve_sid_mode
 from fatebridge.core.jyotish.panchanga import WEEK
 from fatebridge.core.jyotish.vargas import EXALTATION, GRAHAS, RASI_LORDS
 
@@ -63,6 +64,10 @@ def upagrahas_and_special_lagnas(
     sun_longitude: float,
     ascendant: float,
     jd_ut1: float,
+    birth_latitude: float = 0.0,
+    birth_longitude: float = 0.0,
+    ayanamsa: str = "lahiri",
+    sidereal_mode: int | None = None,
     solar_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute Dhuma..Upaketu, Gulika/Mandi, Hora Lagna, Ghatika Lagna, and Bhava Lagna."""
@@ -72,7 +77,7 @@ def upagrahas_and_special_lagnas(
     indrachapa = (360.0 - parivesha) % 360.0
     upaketu = (indrachapa + 16.0 + 40.0 / 60.0) % 360.0
 
-    # Special Lagnas (approx. 15°/hour for Bhava, 30°/hour for Hora, 75°/hour = 1 sign/ghati for Ghatika from sunrise)
+    # Special Lagnas (15°/hour for Bhava, 30°/hour for Hora, 75°/hour = 1 sign/ghati for Ghatika from sunrise Sun)
     hora_lagna = ghatika_lagna = bhava_lagna = gulika_jd = None
     sunrise_jd = (
         solar_context.get("opening_sunrise_jd_ut1")
@@ -80,12 +85,6 @@ def upagrahas_and_special_lagnas(
         else None
     )
     if isinstance(solar_context, dict) and isinstance(sunrise_jd, float):
-        hrs = (jd_ut1 - sunrise_jd) * 24.0
-        ghatis = hrs * 2.5
-        bhava_lagna = (sun_longitude + hrs * 15.0) % 360.0
-        hora_lagna = (sun_longitude + hrs * 30.0) % 360.0
-        ghatika_lagna = (sun_longitude + ghatis * 30.0) % 360.0
-
         # Gulika time: Saturn's portion of day/night divided into 8 parts
         day_lord = solar_context.get("day_lord")
         weekday_sun0 = WEEK.index(day_lord) if day_lord in WEEK else 0
@@ -105,7 +104,6 @@ def upagrahas_and_special_lagnas(
             slice_idx = _NIGHT_SATURN_SLICE[weekday_sun0]
             gulika_jd = prev_set + (next_rise - prev_set) * slice_idx / 8.0
 
-    # Fallback approximate Gulika longitude offset from ascendant when sunrise lag unavailable
     def _pt(lon: float | None) -> dict[str, Any]:
         if lon is None:
             return {}
@@ -116,14 +114,45 @@ def upagrahas_and_special_lagnas(
             "degree_in_sign": round(lon % 30.0, 4),
         }
 
+    sunrise_sun_lon = sun_longitude
     gulika_lon = None
-    if gulika_jd is not None:
-        if runtime.swe is not None:
-            with runtime.preserve_ephemeris_path():
+    if runtime.swe is not None and (
+        isinstance(sunrise_jd, float) or gulika_jd is not None
+    ):
+        with runtime.preserve_ephemeris_path():
+            mode = (
+                sidereal_mode
+                if sidereal_mode is not None
+                else resolve_sid_mode(runtime.swe, ayanamsa)[0]
+            )
+            runtime.swe.set_sid_mode(mode, 0.0, 0.0)
+            if isinstance(sunrise_jd, float):
+                sunrise_jd_tt = sunrise_jd + float(runtime.swe.deltat(sunrise_jd))
+                sun_coords, sun_flag = runtime.ephemeris_call(
+                    "calc",
+                    sunrise_jd_tt,
+                    runtime.swe.SUN,
+                    runtime.swe.FLG_SWIEPH | runtime.swe.FLG_SIDEREAL,
+                )
+                if sun_flag >= 0:
+                    sunrise_sun_lon = float(sun_coords[0]) % 360.0
+            if gulika_jd is not None:
                 _, ascmc = runtime.ephemeris_call(
-                    "houses_ex", gulika_jd, 0.0, 0.0, b"W", runtime.swe.FLG_SIDEREAL
+                    "houses_ex",
+                    gulika_jd,
+                    birth_latitude,
+                    birth_longitude,
+                    b"W",
+                    runtime.swe.FLG_SIDEREAL,
                 )
                 gulika_lon = float(ascmc[0]) % 360.0
+
+    if isinstance(solar_context, dict) and isinstance(sunrise_jd, float):
+        hrs = (jd_ut1 - sunrise_jd) * 24.0
+        ghatis = hrs * 2.5
+        bhava_lagna = (sunrise_sun_lon + hrs * 15.0) % 360.0
+        hora_lagna = (sunrise_sun_lon + hrs * 30.0) % 360.0
+        ghatika_lagna = (sunrise_sun_lon + ghatis * 30.0) % 360.0
 
     return {
         "dhuma": _pt(dhuma),
@@ -269,7 +298,7 @@ def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, 
     ]
     if not flanking:
         kendra_occupied = any(
-            houses[p] in KENDRAS
+            houses[p] in KENDRAS or ((signs[p] - moon_s) % 12 + 1) in KENDRAS
             for p in ("mars", "mercury", "jupiter", "venus", "saturn")
         )
         matched.append(

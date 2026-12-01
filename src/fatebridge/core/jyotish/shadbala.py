@@ -101,12 +101,12 @@ def compute_sthana_bala(
         lon = float(longitudes[p])
         uchcha = _uchcha_virupa(p, lon)
         sapta = 0.0
+        deg = lon % 30.0
+        moola_sign, moola_start, moola_end = MOOLATRIKONA[p]
         for div in SAPTA_DIVISIONS:
             s = varga_sign(lon, div)
             lord = RASI_LORDS[s]
-            if s == MOOLATRIKONA[p][0] and (
-                div == 1 or saptavargaja_profile == "santhanam_27"
-            ):
+            if div == 1 and s == moola_sign and moola_start <= deg < moola_end:
                 cond = "moolatrikona"
             elif lord == p:
                 cond = "own_sign"
@@ -194,7 +194,7 @@ def _planet_natures(longitudes: dict[str, float]) -> dict[str, str]:
     elongation = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
     # Classical waxing / Shukla Paksha benefic Moon; Mercury benefic unless conjoined sole malefic without benefic
     signs = {p: int(longitudes[p] // 30) for p in PLANETS}
-    moon_nature = "benefic" if 0 < elongation < 180 else "malefic"
+    moon_nature = "benefic" if 0 < elongation <= 180 else "malefic"
     benefics = {"jupiter", "venus", *(("moon",) if moon_nature == "benefic" else ())}
     malefics = {
         "sun",
@@ -266,13 +266,17 @@ def compute_kala_and_cheshta(
         for p in PLANETS
     }
 
-    # Paksha Bala
+    # Paksha Bala (continuous 0-60 virupas for Moon across Full/New Moon; no double-doubling across Kala + Cheshta)
     elong = float(_directed_angle(longitudes["sun"], longitudes["moon"]))
     benefic_paksha = min(elong, 360.0 - elong) / 3.0
     paksha = {}
     for p in PLANETS:
-        val = benefic_paksha if natures[p] == "benefic" else 60.0 - benefic_paksha
-        paksha[p] = 2.0 * val if p == "moon" else val
+        if p == "moon":
+            paksha[p] = benefic_paksha
+        else:
+            paksha[p] = (
+                benefic_paksha if natures[p] == "benefic" else 60.0 - benefic_paksha
+            )
 
     # Tribhaga, Abda, Masa, Dina, Hora
     tribhaga = {
@@ -303,7 +307,7 @@ def compute_kala_and_cheshta(
         signed = (
             abs(dec) if p == "mercury" else -dec if p in {"moon", "saturn"} else dec
         )
-        ayana[p] = (23.45 + signed) * 30.0 / 23.45 * (2.0 if p == "sun" else 1.0)
+        ayana[p] = (23.45 + signed) * 30.0 / 23.45
 
     # Pre-war Kala sum & Yuddha (Planetary War)
     prewar = {
@@ -319,9 +323,7 @@ def compute_kala_and_cheshta(
         ang = float(_directed_angle(longitudes[a], longitudes[b]))
         sep = min(ang, 360.0 - ang)
         if sep < 1.0:
-            winner, loser = (
-                (a, b) if (longitudes[a] % 360.0) < (longitudes[b] % 360.0) else (b, a)
-            )
+            winner, loser = (a, b) if ang < 1.0 else (b, a)
             tot_a = sthana[a]["total_virupa"] + dig[a] + prewar[a]
             tot_b = sthana[b]["total_virupa"] + dig[b] + prewar[b]
             amt = abs(tot_a - tot_b) / abs(BIMBA[a] - BIMBA[b])
