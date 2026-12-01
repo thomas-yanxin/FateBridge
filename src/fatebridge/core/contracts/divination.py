@@ -25,6 +25,7 @@ class FanfuRegion(PartialOutput):
     base_trigram_code: str | None = None
     changed_trigram_code: str | None = None
     trigram_changed: bool | None = None
+    is_cuo_opposite: bool | None = None
     base_branches: list[str] | None = None
     changed_chart_branches: list[str] | None = None
     nazhi_relation: str | None = None
@@ -57,6 +58,8 @@ class FanfuEvidence(PartialOutput):
     regions: list[FanfuRegion] | None = None
     moving_line_relations: list[FanfuLine] | None = None
     explicit_body_example: FanfuBodyExample | None = None
+    is_pure_opposite: bool | None = None
+    is_full_cuo: bool | None = None
     body_classification: str | None = None
     textual_issues: list[dict[str, OpenJsonValue]] | None = None
     scope: str | None = None
@@ -86,6 +89,8 @@ class BranchRelations(PartialOutput):
 class LineTransformation(BranchRelations):
     branch: str | None = None
     back_relation: str | None = None
+    back_combination: bool | None = None
+    growth_stage: str | None = None
     advance: bool | None = None
     retreat: bool | None = None
 
@@ -95,13 +100,29 @@ class LineEvidence(BranchRelations):
     branch: str | None = None
     month_strength: str | None = None
     day_growth_stage: str | None = None
+    void_status: str | None = None
     shensha: list[str] | None = None
     is_month_broken: bool | None = None
     is_void_clashed: bool | None = None
     is_dark_moving: bool | None = None
     is_day_broken: bool | None = None
     day_clash_status: str | None = None
+    moving_clash_status: str | None = None
     transformation: LineTransformation | None = None
+
+
+class FlyingStatus(PartialOutput):
+    is_moving: bool | None = None
+    month_strength: str | None = None
+    is_xunkong: bool | None = None
+    void_status: str | None = None
+    is_month_broken: bool | None = None
+    is_day_broken: bool | None = None
+    is_dark_moving: bool | None = None
+    day_clash_status: str | None = None
+    flying_suppresses_hidden: bool | None = None
+    flying_supports_hidden: bool | None = None
+    flying_void_or_broken: bool | None = None
 
 
 class HiddenSpirit(PartialOutput):
@@ -115,6 +136,7 @@ class HiddenSpirit(PartialOutput):
     changed_positions: list[int] | None = None
     calendar_relations: BranchRelations | None = None
     flying_to_hidden_relation: str | None = None
+    flying_status: FlyingStatus | None = None
 
 
 class ShenshaEntry(PartialOutput):
@@ -132,6 +154,9 @@ class ShenshaTable(PartialOutput):
     jiesha: ShenshaEntry | None = None
     mouxing: ShenshaEntry | None = None
     huagai: ShenshaEntry | None = None
+    tianyi: ShenshaEntry | None = None
+    tianxi: ShenshaEntry | None = None
+    wenchang: ShenshaEntry | None = None
 
 
 class MonthModelBoundary(PartialOutput):
@@ -179,6 +204,7 @@ class LiuyaoEvidence(PartialOutput):
     month_model_comparison: MonthModelComparison | None = None
     lines: list[LineEvidence] | None = None
     fanfu: FanfuEvidence | None = None
+    moving_text: ClassicalTextEvidence | None = None
     hidden_spirits: list[HiddenSpirit] | None = None
     hidden_policy: str | None = None
     shensha: ShenshaTable | None = None
@@ -229,12 +255,22 @@ class SixyaoCast(PartialOutput):
 
 
 class GuaShenInfo(PartialOutput):
+    kind: str | None = None
     branch: str | None = None
     element: str | None = None
     liuqin: str | None = None
     shi_line: int | None = None
     shi_yin_yang: str | None = None
     present_positions: list[int] | None = None
+
+
+class ShiShenInfo(PartialOutput):
+    position: int | None = None
+    branch: str | None = None
+    element: str | None = None
+    liuqin: str | None = None
+    shi_line: int | None = None
+    shi_branch: str | None = None
 
 
 class SixyaoHexagramInfo(PartialOutput):
@@ -247,6 +283,7 @@ class SixyaoHexagramInfo(PartialOutput):
     shi_line: int | None = None
     ying_line: int | None = None
     gua_shen: GuaShenInfo | None = None
+    shi_shen: ShiShenInfo | None = None
 
 
 class SixyaoDescription(PartialOutput):
@@ -297,11 +334,14 @@ class CombineFourGuaOutput(ProjectedOutput):
     mutual_right: Hexagram | None = None
     opposite_left: Hexagram | None = None
     opposite_right: Hexagram | None = None
+    zong_left: Hexagram | None = None
+    zong_right: Hexagram | None = None
     relation: str | None = None
     main_relation: str | None = None
     lower_relation: str | None = None
     mutual_relations: dict[str, str] | None = None
     opposite_relations: dict[str, str] | None = None
+    zong_relations: dict[str, str] | None = None
     left_elem: str | None = None
     right_elem: str | None = None
     lower_left_elem: str | None = None

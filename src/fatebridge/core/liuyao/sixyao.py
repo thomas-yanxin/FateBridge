@@ -28,6 +28,7 @@ from fatebridge.core.liuyao.najia import (
     compute_gua_shen,
     compute_hidden_spirits,
     compute_shensha,
+    compute_shi_shen,
 )
 from fatebridge.core.liuyao.strength import (
     build_fanfu_evidence,
@@ -304,19 +305,25 @@ def build_sixyao_result(
         shi_line=hexagram_info["shi_line"],
         palace_element=hexagram_info["current_palace_element"],
     )
+    hexagram_info["shi_shen"] = compute_shi_shen(
+        lines=normalized_lines,
+        shi_line=hexagram_info["shi_line"],
+    )
     hidden = compute_hidden_spirits(
         normalized_lines=normalized_lines,
         current_palace=hexagram_info["current_palace"],
         day_gan=day_gan or None,
     )
+    month_branch = context["pillars"]["month"][1]
     shensha_table, line_shensha = compute_shensha(
         day_gan=day_gan,
         day_branch=day_branch,
         lines=normalized_lines,
+        month_branch=month_branch,
     )
     evidence = build_liuyao_evidence(
         day_ganzhi=day_ganzhi,
-        month_branch=context["pillars"]["month"][1],
+        month_branch=month_branch,
         current_code=current_code,
         changed_code=changed_hexagram_binary_code,
         lines=normalized_lines,
@@ -353,7 +360,9 @@ def build_sixyao_result(
         base_branches=[r["branch"] for r in normalized_lines],
         changed_chart_branches=[r["branch"] for r in changed_chart],
     )
-    moving_text_evidence(current_code, changed_hexagram_binary_code)
+    evidence["moving_text"] = moving_text_evidence(
+        current_code, changed_hexagram_binary_code
+    )
 
     moving_lines = [
         index + 1 for index, line in enumerate(normalized_lines) if line.get("change")

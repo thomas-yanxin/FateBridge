@@ -14,8 +14,8 @@ from fatebridge.core.requests.base import (
 )
 
 Count = Annotated[StrictInt, Field(ge=1, le=1_000_000)]
+PositiveUnit = Annotated[StrictInt, Field(ge=1, le=9)]
 Unit = Annotated[StrictInt, Field(ge=0, le=9)]
-Whole = Annotated[StrictInt, Field(ge=0, le=1_000_000)]
 Tone = Annotated[StrictInt, Field(ge=1, le=4)]
 
 
@@ -111,41 +111,21 @@ class ObservedCategories(FateBridgeBaseRequest):
 
 class ZhangChi(FateBridgeBaseRequest):
     method: Literal["length_zhang_chi"]
-    zhang: Whole
-    chi: Unit
+    zhang: Count
+    chi: PositiveUnit
     cun: Unit | None = Field(
         default=None, description="Recorded but excluded from casting by 丈尺占"
     )
 
-    @model_validator(mode="after")
-    def nonzero(self) -> "ZhangChi":
-        if self.zhang == self.chi == 0:
-            raise PydanticCustomError(
-                "zero_length_cast",
-                "丈尺占的丈数和尺数不能同时为零；寸数不参与取卦",
-                {"path": "zhang"},
-            )
-        return self
-
 
 class ChiCun(FateBridgeBaseRequest):
     method: Literal["length_chi_cun"]
-    chi: Whole
-    cun: Unit
+    chi: Count
+    cun: PositiveUnit
     fen: Unit | None = Field(
         default=None, description="Recorded but excluded from casting by 尺寸占"
     )
     hour_branch: EarthlyBranch
-
-    @model_validator(mode="after")
-    def nonzero(self) -> "ChiCun":
-        if self.chi == self.cun == 0:
-            raise PydanticCustomError(
-                "zero_length_cast",
-                "尺寸占的尺数和寸数不能同时为零；分数不参与取卦",
-                {"path": "chi"},
-            )
-        return self
 
 
 class MeihuaToneReference(FateBridgeBaseRequest):
@@ -234,8 +214,8 @@ class SingleCharacter(FateBridgeBaseRequest):
     script_style: Literal["regular"] = Field(
         description="The original method requires a legible regular-script glyph, not cursive"
     )
-    left_strokes: Whole
-    right_strokes: Whole
+    left_strokes: Count
+    right_strokes: Count
     total_strokes: Count
     text: str | None = Field(default=None, min_length=1, max_length=1)
 

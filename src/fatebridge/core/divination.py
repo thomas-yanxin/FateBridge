@@ -246,6 +246,7 @@ def build_hexagram(upper_name: str, lower_name: str) -> dict[str, Any]:
     upper = BAGUA_BY_NAME[upper_name]
     lower = BAGUA_BY_NAME[lower_name]
     lines = [*lower["lines"], *upper["lines"]]
+    binary_code = "".join(str(bit) for bit in lines)
     return {
         "name": HEXAGRAM_NAMES.get(
             (upper_name, lower_name), f"{upper['nature']}{lower['nature']}"
@@ -253,8 +254,8 @@ def build_hexagram(upper_name: str, lower_name: str) -> dict[str, Any]:
         "upper": {**upper, "lines": list(upper["lines"])},
         "lower": {**lower, "lines": list(lower["lines"])},
         "lines": lines,
-        "binary_code": "".join(str(bit) for bit in lines),
-        "symbol": f"{upper['symbol']}{lower['symbol']}",
+        "binary_code": binary_code,
+        "symbol": _hexagram_symbol_index()[binary_code],
     }
 
 
@@ -447,6 +448,15 @@ def _hexagram_name_index() -> tuple[dict[str, tuple[str, str]], dict[int, str]]:
 def _hexagram_number_index() -> dict[int, str]:
     """Map King Wen hexagram number 1..64 to 6-bit binary code."""
     return {chapter["number"]: chapter["code"] for chapter in _corpus()["chapters"]}
+
+
+@lru_cache(maxsize=1)
+def _hexagram_symbol_index() -> dict[str, str]:
+    """Map 6-bit binary code to standard Unicode Hexagram Symbol U+4DC0..U+4DFF."""
+    return {
+        chapter["code"]: chr(0x4DC0 + chapter["number"] - 1)
+        for chapter in _corpus()["chapters"]
+    }
 
 
 def lookup_hexagram_by_number(number: int) -> dict[str, Any]:

@@ -360,7 +360,7 @@ def _san_cai(lines: list[int]) -> list[str]:
 
 def _reduce_tian(t: int) -> int:
     v = t
-    if v > 25:
+    while v > 25:
         v -= 25
     if v == 25:
         return 5
@@ -372,7 +372,7 @@ def _reduce_tian(t: int) -> int:
 
 def _reduce_di(d: int) -> int:
     v = d
-    if v > 30:
+    while v > 30:
         v -= 30
     if v == 30:
         return 3

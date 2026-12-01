@@ -431,9 +431,16 @@ def calculate_meihua_analysis(
         ).as_result()
     except ParameterError as error:
         return {**error.as_result(), "status_code": 422}
+
+    cast_datetime, solar_meta = resolve_meihua_cast_datetime(
+        analysis_datetime,
+        timezone_name=timezone_name,
+        longitude=analysis_longitude,
+        use_true_solar_time=use_true_solar_time,
+    )
     if (
         not LUNAR_SUPPORTED_SOLAR_START
-        <= analysis_datetime.date()
+        <= cast_datetime.date()
         <= LUNAR_SUPPORTED_SOLAR_END
     ):
         return {
@@ -446,13 +453,6 @@ def calculate_meihua_analysis(
             "retryable": False,
             "issues": [{"path": "analysis_date", "code": "unsupported_calendar_date"}],
         }
-
-    cast_datetime, solar_meta = resolve_meihua_cast_datetime(
-        analysis_datetime,
-        timezone_name=timezone_name,
-        longitude=analysis_longitude,
-        use_true_solar_time=use_true_solar_time,
-    )
     pillars = BaZiCalendar.get_four_pillars(
         cast_datetime,
         timezone_name=timezone_name,
@@ -504,7 +504,7 @@ def calculate_meihua_analysis(
         "true_solar_time_applied"
     ]
     meihua["calendar_policy"]["civil_clock_resolution"] = clock_resolution
-    label_precision = calendar_label_precision(analysis_datetime.date())
+    label_precision = calendar_label_precision(cast_datetime.date())
     meihua["calendar_policy"]["label_precision"] = label_precision
     solar_reference = solar_term_date_reference(calendar_context)
     meihua["calendar_policy"]["solar_term_date_reference"] = solar_reference
@@ -559,7 +559,7 @@ def calculate_meihua_analysis(
         interpretation,
         (
             _civil_day_qi_context(
-                analysis_datetime, bazi_day_ganzhi=str(lunar_calendar["day_ganzhi"])
+                cast_datetime, bazi_day_ganzhi=str(lunar_calendar["day_ganzhi"])
             )
             if interpretation_topic != "weather"
             else None

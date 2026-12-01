@@ -327,3 +327,67 @@ def test_meihua_analysis_request_accepts_analysis_latitude_and_place() -> None:
     inputs = req.service_inputs()
     assert "analysis_place" not in inputs
     assert "analysis_latitude" not in inputs
+
+
+def test_meihua_time_cast_uses_cast_datetime_consistently_with_tst() -> None:
+    from fatebridge.core.almanac import get_day_ganzhi
+
+    # 2024-05-20 00:10 at lon=104°E -> TST shifts ~64 min back to 2024-05-19 23:06
+    res = calculate_meihua_analysis(
+        analysis_year=2024,
+        analysis_month=5,
+        analysis_day=20,
+        analysis_hour=0,
+        analysis_minute=10,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=104.0,
+        use_true_solar_time=True,
+    )
+    assert res["calendar_policy"]["label_precision"]["selected_civil_date"] == "2024-05-19"
+    assert res["interpretation"]["day_qi"]["ganzhi"] == get_day_ganzhi(2024, 5, 19)
+
+    # Crossing below LUNAR_SUPPORTED_SOLAR_START (1900-01-01) via TST -> 422 validation_error
+    oob = calculate_meihua_analysis(
+        analysis_year=1900,
+        analysis_month=1,
+        analysis_day=1,
+        analysis_hour=0,
+        analysis_minute=10,
+        analysis_timezone="+08:00",
+        analysis_longitude=104.0,
+        use_true_solar_time=True,
+    )
+    assert oob["error_code"] == "validation_error"
+    assert oob["status_code"] == 422
+
+
+@pytest.mark.parametrize(
+    "bad_casting",
+    [
+        {"method": "length_zhang_chi", "zhang": 0, "chi": 3},
+        {"method": "length_zhang_chi", "zhang": 3, "chi": 0},
+        {"method": "length_chi_cun", "chi": 0, "cun": 3, "hour_branch": "mao"},
+        {"method": "length_chi_cun", "chi": 3, "cun": 0, "hour_branch": "mao"},
+        {
+            "method": "single_character_strokes",
+            "script_style": "regular",
+            "left_strokes": 0,
+            "right_strokes": 5,
+            "total_strokes": 5,
+        },
+        {
+            "method": "single_character_strokes",
+            "script_style": "regular",
+            "left_strokes": 5,
+            "right_strokes": 0,
+            "total_strokes": 5,
+        },
+    ],
+)
+def test_meihua_cast_rejects_zero_trigram_source_counts(
+    bad_casting: dict[str, object],
+) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        TypeAdapter(MeihuaCasting).validate_python(bad_casting)

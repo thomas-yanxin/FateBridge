@@ -7,6 +7,7 @@ from typing import Any, TypedDict
 from fatebridge.core.divination import (
     BAGUA_BY_NAME,
     build_hexagram,
+    build_inverted_hexagram,
     build_mutual_hexagram,
     build_opposite_hexagram,
 )
@@ -40,6 +41,8 @@ class TongSheFaResult(TypedDict):
     mutual_right: HexagramPayload
     opposite_left: HexagramPayload
     opposite_right: HexagramPayload
+    zong_left: HexagramPayload
+    zong_right: HexagramPayload
     left_elem: str
     right_elem: str
     lower_left_elem: str
@@ -48,6 +51,7 @@ class TongSheFaResult(TypedDict):
     lower_relation: str
     mutual_relations: dict[str, str]
     opposite_relations: dict[str, str]
+    zong_relations: dict[str, str]
 
 
 def _bagua(name: str) -> TrigramPayload:
@@ -133,6 +137,8 @@ def build_tongshefa_result(
     mutual_right = _to_tongshefa_hexagram(build_mutual_hexagram(raw_right))
     opposite_left = _to_tongshefa_hexagram(build_opposite_hexagram(raw_left))
     opposite_right = _to_tongshefa_hexagram(build_opposite_hexagram(raw_right))
+    zong_left = _to_tongshefa_hexagram(build_inverted_hexagram(raw_left))
+    zong_right = _to_tongshefa_hexagram(build_inverted_hexagram(raw_right))
 
     left_element = base_left["upper"]["element"]
     right_element = base_right["upper"]["element"]
@@ -142,6 +148,7 @@ def build_tongshefa_result(
     lower_relation = _element_relationship(lower_left_element, lower_right_element)
     mutual_relations = _hexagram_pair_relations(mutual_left, mutual_right)
     opposite_relations = _hexagram_pair_relations(opposite_left, opposite_right)
+    zong_relations = _hexagram_pair_relations(zong_left, zong_right)
 
     return {
         "analysis_type": "统摄法分析",
@@ -153,6 +160,8 @@ def build_tongshefa_result(
         "mutual_right": mutual_right,
         "opposite_left": opposite_left,
         "opposite_right": opposite_right,
+        "zong_left": zong_left,
+        "zong_right": zong_right,
         "left_elem": left_element,
         "right_elem": right_element,
         "lower_left_elem": lower_left_element,
@@ -161,4 +170,5 @@ def build_tongshefa_result(
         "lower_relation": lower_relation,
         "mutual_relations": mutual_relations,
         "opposite_relations": opposite_relations,
+        "zong_relations": zong_relations,
     }
