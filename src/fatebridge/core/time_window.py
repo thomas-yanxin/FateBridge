@@ -48,6 +48,7 @@ class WindowPolicy:
     exclusive_with: tuple[str, ...] = ()
     reject_mixed_timezone: bool = False
     unomit_paths: tuple[str, ...] = ()
+    conditional_note: str | None = None
 
     def default_span_timedelta(self) -> timedelta | None:
         """Return the single-bound default span as a timedelta, if configured."""
@@ -58,18 +59,21 @@ class WindowPolicy:
         return None
 
     def compact_badge(self) -> str | None:
-        """Return a short badge (e.g. '<=24m', '<=366d', '<=72h', '<=10y') for discovery."""
+        """Return a short badge (e.g. '<=36m', '<=366d', '<=72h', '<=10y') for discovery."""
+        base: str | None = None
         if self.max_span_hours is not None:
-            return f"<={self.max_span_hours}h"
-        if self.max_span_days is not None:
-            return f"<={self.max_span_days}d"
-        if self.max_span_months is not None:
-            return f"<={self.max_span_months}m"
-        if self.max_span_years is not None:
-            return f"<={self.max_span_years}y"
-        if self.max_items is not None:
-            return f"<={self.max_items} items"
-        return None
+            base = f"<={self.max_span_hours}h"
+        elif self.max_span_days is not None:
+            base = f"<={self.max_span_days}d"
+        elif self.max_span_months is not None:
+            base = f"<={self.max_span_months}m"
+        elif self.max_span_years is not None:
+            base = f"<={self.max_span_years}y"
+        elif self.max_items is not None:
+            base = f"<={self.max_items} items"
+        if base is not None and self.conditional_note:
+            return f"{base} ({self.conditional_note})"
+        return base
 
     def to_schema_dict(self) -> dict[str, Any]:
         """Serialize active policy constraints for JSON Schema `x-window-policy`."""
@@ -98,6 +102,8 @@ class WindowPolicy:
             data["exclusive_with"] = list(self.exclusive_with)
         if self.reject_mixed_timezone:
             data["reject_mixed_timezone"] = True
+        if self.conditional_note:
+            data["conditional_note"] = self.conditional_note
         return data
 
     def describe(self) -> str:
@@ -128,6 +134,8 @@ class WindowPolicy:
         if self.exclusive_with:
             names = ", ".join(self.exclusive_with)
             clauses.append(f"mutually exclusive with {names}")
+        if self.conditional_note:
+            clauses.append(self.conditional_note)
         if not clauses:
             return ""
         return "; ".join(clauses) + "."

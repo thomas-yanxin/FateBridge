@@ -277,9 +277,12 @@ def _build_western_timing_tool_summary(
             )
             ws = payload.get("window_start", "")
             we = payload.get("window_end", "")
+            trunc = (
+                "（相位事件已截断）" if payload.get("aspect_events_truncated") else ""
+            )
             return (
                 f"{prefix} 西占行运区间扫描（{ws}..{we}）："
-                f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次。"
+                f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次{trunc}。"
             )
         top_hit = payload["aspects"][0] if payload.get("aspects") else None
         summary = f"{prefix} 西占行运：行运太阳 {payload['sun']['sign_zh']}"
@@ -288,6 +291,8 @@ def _build_western_timing_tool_summary(
                 f"，最紧密命中 "
                 f"{top_hit['source_label']}{top_hit['aspect_label']}{top_hit['target_label']}"
             )
+        if payload.get("aspects_truncated"):
+            summary += "（相位已截断）"
         return summary + "。"
 
     if tool_name == "solar_arc":
@@ -405,6 +410,7 @@ def build_western_timing_tool_payload(
     lots: Sequence[str] | None = None,
     max_level: int | None = None,
     include_lunar_aspects: bool = False,
+    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     if tool_name not in STANDALONE_TOOL_ANALYSIS_TYPES:
@@ -470,6 +476,7 @@ def build_western_timing_tool_payload(
             window_start=window_start,
             window_end=window_end,
             include_lunar_aspects=include_lunar_aspects,
+            include_lunar_ingresses=include_lunar_ingresses,
             transit_bodies=transit_bodies,
         )
     elif tool_name == "solar_arc":
@@ -669,8 +676,11 @@ def _build_aggregate_summary(
                 transit_payload.get("aspect_events_total_count")
                 or len(transit_payload.get("aspect_events") or ())
             )
+            trunc = (
+                "（已截断）" if transit_payload.get("aspect_events_truncated") else ""
+            )
             transit_clause = (
-                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次"
+                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次{trunc}"
             )
         else:
             hits = transit_payload.get("aspects") or []
@@ -684,6 +694,8 @@ def _build_aggregate_summary(
                     f"{transit_top_hit['aspect_label']}"
                     f"{transit_top_hit['target_label']}"
                 )
+            if transit_payload.get("aspects_truncated"):
+                transit_clause += "（相位已截断）"
         return (
             f"{prefix} 西占时运："
             f"太阳返照 {_return_event_label(returns_payload['solar_return'])}，"
@@ -774,8 +786,11 @@ def _build_aggregate_summary(
                 transit_payload.get("aspect_events_total_count")
                 or len(transit_payload.get("aspect_events") or ())
             )
+            trunc = (
+                "（已截断）" if transit_payload.get("aspect_events_truncated") else ""
+            )
             parts.append(
-                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次"
+                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次{trunc}"
             )
         else:
             hits = transit_payload.get("aspects") or []
@@ -784,6 +799,8 @@ def _build_aggregate_summary(
             text = f"行运太阳 {sun_sign}"
             if top:
                 text += f"，最紧密命中 {top['source_label']}{top['aspect_label']}{top['target_label']}"
+            if transit_payload.get("aspects_truncated"):
+                text += "（相位已截断）"
             parts.append(text)
     if not parts:
         return f"{prefix} 西占时运分析。"

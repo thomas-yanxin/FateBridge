@@ -85,9 +85,9 @@ def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation
             "utf-8"
         )
     )
-    assert (
-        compact_bytes <= 10240
-    ), f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    assert compact_bytes <= 10240, (
+        f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
+    )
 
     chinese_keys = [
         p for p in _collect_dict_keys(full_out) if _CHINESE_RE.search(p.split(".")[-1])
@@ -229,9 +229,9 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
             "utf-8"
         )
     )
-    assert (
-        compact_bytes <= 18432
-    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+    assert compact_bytes <= 18432, (
+        f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+    )
 
     timeline = default_out["monthly_timeline"]
     assert len(timeline) == 12
@@ -347,12 +347,22 @@ def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
 
     for view_name in views:
-        included = deliver_response(canonical, spec=spec, include=[view_name])
+        view_payload = (
+            {**payload, "birth_time_uncertainty_minutes": 30}
+            if tool_name == "bazi_timing" and view_name == "birth_time_sensitivity"
+            else payload
+        )
+        view_canonical = (
+            execute_with_receipt(spec, spec.request_model(**view_payload))
+            if view_payload is not payload
+            else canonical
+        )
+        included = deliver_response(view_canonical, spec=spec, include=[view_name])
         spec.output_model.model_validate(included)
         assert view_name not in (included["run_metadata"].get("omitted_views") or [])
         fields = suggested_fields(spec, view=view_name) or []
         if fields and not any("*" in path for path in fields):
-            projected = deliver_response(canonical, spec=spec, fields=fields)
+            projected = deliver_response(view_canonical, spec=spec, fields=fields)
             spec.output_model.model_validate(projected)
             assert any(k != "run_metadata" for k in projected)
 
@@ -558,3 +568,99 @@ def test_english_enum_discriminators_in_timing_dayun_shensha_and_structure() -> 
             "za_qi_principal",
             "month_branch_principal",
         }
+
+
+def test_bazi_timing_birth_time_sensitivity_slimming_preserves_decision_entropy() -> (
+    None
+):
+    spec = SPECS["bazi_timing"]
+    req = spec.request_model(
+        birth_year=2024,
+        birth_month=6,
+        birth_day=1,
+        birth_hour=13,
+        birth_minute=5,
+        birth_timezone="Asia/Shanghai",
+        birth_place="北京",
+        gender="female",
+        analysis_year=2026,
+        analysis_month=6,
+        analysis_day=1,
+        birth_time_uncertainty_minutes=30,
+    )
+    canonical = execute_with_receipt(spec, req)
+    default_out = deliver_response(canonical, spec=spec, request=req)
+    included_out = deliver_response(
+        canonical, spec=spec, include=["birth_time_sensitivity"], request=req
+    )
+
+    spec.output_model.model_validate(default_out)
+    spec.output_model.model_validate(included_out)
+    compact_bytes = len(
+        json.dumps(default_out, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert compact_bytes <= 10240
+
+    bts_core = default_out["birth_time_sensitivity"]
+    for kept_key in (
+        "status",
+        "status_scope",
+        "dayun_assessment_status",
+        "boundary_ranges_vary",
+        "affected_fields",
+        "uncertainty_minutes",
+        "unavailable_fields",
+        "birth_at_range",
+        "pillars_candidates",
+        "current_dayun_candidates",
+    ):
+        assert kept_key in bts_core, kept_key
+    for omitted_key in (
+        "event_analysis",
+        "dayun_event_analysis",
+        "dayun_boundary_ranges",
+        "sampling_policy",
+    ):
+        assert omitted_key not in bts_core, omitted_key
+        assert omitted_key in included_out["birth_time_sensitivity"], omitted_key
+
+    assert "birth_time_sensitivity" in default_out["run_metadata"]["omitted_views"]
+    assert "birth_time_sensitivity" not in (
+        included_out["run_metadata"].get("omitted_views") or []
+    )
+
+
+def test_bazi_monthly_timing_36_months_window_and_scan_months() -> None:
+    spec = SPECS["bazi_monthly_timing"]
+    assert spec.request_model.window_policy.compact_badge() == "<=36m"
+    base = example_input(spec) or {}
+
+    # scan_months=36 succeeds
+    req_36 = spec.request_model(**{**base, "scan_months": 36})
+    out_36 = deliver_response(
+        execute_with_receipt(spec, req_36), spec=spec, request=req_36
+    )
+    spec.output_model.model_validate(out_36)
+    assert len(out_36["monthly_timeline"]) == 36
+
+    # scan_months=37 rejected
+    with pytest.raises(ValidationError):
+        spec.request_model(**{**base, "scan_months": 37})
+
+    # 30-month window (previously >24m) succeeds, 37-month window rejected
+    req_30m = spec.request_model(
+        **{**base, "window_start": "2026-01-01", "window_end": "2028-06-30"}
+    )
+    out_30m = deliver_response(
+        execute_with_receipt(spec, req_30m), spec=spec, request=req_30m
+    )
+    spec.output_model.model_validate(out_30m)
+    assert len(out_30m["monthly_timeline"]) >= 29
+
+    with pytest.raises(ValidationError) as exc_37m:
+        spec.request_model(
+            **{**base, "window_start": "2026-01-01", "window_end": "2029-01-31"}
+        )
+    assert any(e["type"] == "time_window_too_wide" for e in exc_37m.value.errors())

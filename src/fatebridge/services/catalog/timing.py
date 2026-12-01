@@ -256,6 +256,15 @@ SPECS: list[ToolSpec] = [
                 ),
                 purpose="展开大运及流月/流日/流时各层的藏干、原局关系与神煞详情。",
             ),
+            "birth_time_sensitivity": OmitView(
+                paths=(
+                    "birth_time_sensitivity.event_analysis",
+                    "birth_time_sensitivity.dayun_event_analysis",
+                    "birth_time_sensitivity.dayun_boundary_ranges",
+                    "birth_time_sensitivity.sampling_policy",
+                ),
+                purpose="展开出生时间敏感性采样策略及跳变事件探针原始轨迹明细。",
+            ),
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
         },

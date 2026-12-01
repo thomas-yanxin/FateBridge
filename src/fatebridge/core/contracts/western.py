@@ -750,15 +750,19 @@ class TransitChart(PartialOutput):
     house_emphasis: list[HouseEmphasis] | None = None
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
     exact_aspects: list[AspectHit] | None = None
     exact_aspects_total_count: int | None = None
     scan_days: int | None = None
     window_start: str | None = None
     window_end: str | None = None
+    lunar_ingresses_included: bool | None = None
+    lunar_aspects_included: bool | None = None
     ingresses: list[TransitIngress] | None = None
     ingresses_total_count: int | None = None
     aspect_events: list[TransitAspectEvent] | None = None
     aspect_events_total_count: int | None = None
+    aspect_events_truncated: bool | None = None
     grazing_events: list[TransitAspectEvent] | None = None
 
 

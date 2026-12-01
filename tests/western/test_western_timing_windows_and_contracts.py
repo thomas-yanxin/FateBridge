@@ -24,6 +24,7 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
 )
 from fatebridge.core.requests.western_timing import (
+    WesternTimingRequest,
     WesternTransitRequest,
     WesternZodiacalReleasingRequest,
 )
@@ -195,10 +196,10 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     tc = delivered
     assert tc["ingresses"]
     assert tc["aspect_events"]
-    assert any(ing["kind"] == "sign" and ing["id"] == "moon" for ing in tc["ingresses"])
-    assert any(
-        ing["kind"] == "house" and ing["id"] == "moon" for ing in tc["ingresses"]
-    )
+    assert tc["lunar_ingresses_included"] is False
+    assert tc["lunar_aspects_included"] is False
+    assert "aspect_events_truncated" not in tc
+    assert all(ing["id"] != "moon" for ing in tc["ingresses"])
     assert all(ev["source"] != "moon" for ev in tc["aspect_events"])
     assert tc.get("grazing_events")  # Mercury stations inside orb of natal Ascendant
 
@@ -234,6 +235,26 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
         )
         assert err < 0.01
 
+    # Opt-in lunar ingresses without lunar aspects
+    lunar_ing_res = calculate_timing_tool(
+        "transit_chart",
+        **DEMO,
+        window_start="2026-06-01",
+        window_end="2026-06-30",
+        include_lunar_ingresses=True,
+    )
+    assert lunar_ing_res["lunar_ingresses_included"] is True
+    assert lunar_ing_res["lunar_aspects_included"] is False
+    assert any(
+        ing["kind"] == "sign" and ing["id"] == "moon"
+        for ing in lunar_ing_res["ingresses"]
+    )
+    assert any(
+        ing["kind"] == "house" and ing["id"] == "moon"
+        for ing in lunar_ing_res["ingresses"]
+    )
+    assert all(ev["source"] != "moon" for ev in lunar_ing_res["aspect_events"])
+
     # Opt-in lunar aspects & transit_bodies filter
     lunar_res = calculate_timing_tool(
         "transit_chart",
@@ -243,15 +264,100 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
         include_lunar_aspects=True,
         transit_bodies=["moon"],
     )
+    assert lunar_res["lunar_ingresses_included"] is True
+    assert lunar_res["lunar_aspects_included"] is True
     assert any(ev["source"] == "moon" for ev in lunar_res["aspect_events"])
     assert all(ing["id"] == "moon" for ing in lunar_res["ingresses"])
 
-    # Validation checks: mutex & max 366d span
+    # Outer-planet-only 5-year window succeeds and produces clean outer-only events
+    outer_bodies = ["jupiter", "saturn", "uranus", "neptune", "pluto"]
+    outer_req = spec.request_model.model_validate(
+        {
+            **DEMO,
+            "window_start": "2025-01-01",
+            "window_end": "2029-12-31",
+            "transit_bodies": outer_bodies,
+        }
+    )
+    outer_raw = execute_with_receipt(
+        spec, outer_req, options=ExecutionOptions(as_of=AS_OF)
+    )
+    outer_tc = deliver_response(outer_raw, spec=spec, request=outer_req)
+    spec.output_model.model_validate(outer_tc)
+    assert outer_tc["lunar_ingresses_included"] is False
+    assert outer_tc["lunar_aspects_included"] is False
+    assert "aspect_events_truncated" not in outer_tc
+    assert outer_tc["aspect_events"]
+    assert all(ing["id"] in set(outer_bodies) for ing in outer_tc["ingresses"])
+    assert all(ev["source"] in set(outer_bodies) for ev in outer_tc["aspect_events"])
+
+    # Explicit truncation flags in range scan and single-instant snapshot
+    trunc_range_req = spec.request_model.model_validate(
+        {
+            **DEMO,
+            "window_start": "2026-06-01",
+            "window_end": "2026-06-30",
+            "max_hits": 2,
+        }
+    )
+    trunc_range_out = deliver_response(
+        execute_with_receipt(
+            spec, trunc_range_req, options=ExecutionOptions(as_of=AS_OF)
+        ),
+        spec=spec,
+        request=trunc_range_req,
+    )
+    spec.output_model.model_validate(trunc_range_out)
+    assert len(trunc_range_out["aspect_events"]) == 2
+    assert trunc_range_out["aspect_events_total_count"] > 2
+    assert trunc_range_out["aspect_events_truncated"] is True
+    assert "已截断" in trunc_range_out["summary"]
+
+    trunc_snap_req = spec.request_model.model_validate(
+        {
+            **DEMO,
+            "analysis_year": 2026,
+            "analysis_month": 6,
+            "analysis_day": 15,
+            "orb_limit": 10.0,
+            "max_hits": 2,
+        }
+    )
+    trunc_snap_out = deliver_response(
+        execute_with_receipt(
+            spec, trunc_snap_req, options=ExecutionOptions(as_of=AS_OF)
+        ),
+        spec=spec,
+        request=trunc_snap_req,
+    )
+    spec.output_model.model_validate(trunc_snap_out)
+    assert len(trunc_snap_out["aspects"]) == 2
+    assert trunc_snap_out["aspects_total_count"] > 2
+    assert trunc_snap_out["aspects_truncated"] is True
+    assert "已截断" in trunc_snap_out["summary"]
+
+    # Validation checks: mutex, non-range mode, outer-only 5y vs inner 366d cap
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, scan_days=7, window_start="2026-06-01")
     with pytest.raises(ValidationError):
+        WesternTransitRequest(**DEMO, include_lunar_ingresses=True)
+    with pytest.raises(ValidationError):
         WesternTransitRequest(
             **DEMO, window_start="2026-01-01", window_end="2027-06-01"
+        )
+    with pytest.raises(ValidationError):
+        WesternTransitRequest(
+            **DEMO,
+            window_start="2025-01-01",
+            window_end="2027-01-01",
+            transit_bodies=["mars", "jupiter"],
+        )
+    with pytest.raises(ValidationError):
+        WesternTransitRequest(
+            **DEMO,
+            window_start="2024-01-01",
+            window_end="2030-06-01",
+            transit_bodies=outer_bodies,
         )
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, transit_bodies=["chiron"])  # type: ignore[list-item]
@@ -415,12 +521,36 @@ def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:
                     "utf-8"
                 )
             )
-            assert (
-                size_bytes <= 16384
-            ), f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
+            assert size_bytes <= 16384, (
+                f"{prof['name']} {ws}..{we} exceeded 16384 B: {size_bytes} B"
+            )
             tc = delivered
             assert tc["ingresses"] and tc["aspect_events"]
             for ev in tc["aspect_events"]:
                 assert "source_label" not in ev
                 assert "target_label" not in ev
                 assert "aspect_label" not in ev
+
+
+def test_window_policy_conditional_notes_on_western_requests() -> None:
+    assert (
+        WesternTransitRequest.window_policy.compact_badge()
+        == "<=5y (<=366d unless outer-only transit_bodies)"
+    )
+    assert (
+        WesternTimingRequest.window_policy.compact_badge()
+        == "<=20y (<=366d with transit)"
+    )
+    assert (
+        WesternZodiacalReleasingRequest.window_policy.compact_badge()
+        == "<=100y (L3<=5y, L4<=90d)"
+    )
+    for model in (
+        WesternTransitRequest,
+        WesternTimingRequest,
+        WesternZodiacalReleasingRequest,
+    ):
+        note = model.window_policy.conditional_note
+        assert note is not None
+        assert model.window_policy.to_schema_dict()["conditional_note"] == note
+        assert note in model.window_policy.describe()

@@ -175,8 +175,9 @@ def _build_western_timing_summary(
             if "ingresses" in ct or "aspect_events" in ct:
                 ing_count = _int_count(ct, "ingresses_total_count", "ingresses")
                 ev_count = _int_count(ct, "aspect_events_total_count", "aspect_events")
+                trunc = "（已截断）" if ct.get("aspect_events_truncated") else ""
                 parts.append(
-                    f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次"
+                    f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次{trunc}"
                 )
             else:
                 sun = ct.get("sun")
@@ -189,6 +190,8 @@ def _build_western_timing_summary(
                             f"，最紧密命中 {top.get('source_label', '')}"
                             f"{top.get('aspect_label', '')}{top.get('target_label', '')}"
                         )
+                    if ct.get("aspects_truncated"):
+                        text += "（相位已截断）"
                     parts.append(text)
 
     if not parts:
@@ -226,9 +229,10 @@ def _build_transit_chart_summary(
         ev_count = _int_count(delivered, "aspect_events_total_count", "aspect_events")
         ws = delivered.get("window_start", "")
         we = delivered.get("window_end", "")
+        trunc = "（相位事件已截断）" if delivered.get("aspect_events_truncated") else ""
         return (
             f"{head}区间扫描（{ws}..{we}）："
-            f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次。"
+            f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次{trunc}。"
         )
     sun = delivered.get("sun")
     if not isinstance(sun, Mapping) or not sun.get("sign_zh"):
@@ -241,6 +245,8 @@ def _build_transit_chart_summary(
             f"，最紧密命中 {top.get('source_label', '')}"
             f"{top.get('aspect_label', '')}{top.get('target_label', '')}"
         )
+    if delivered.get("aspects_truncated"):
+        summary += "（相位已截断）"
     return summary + "。"
 
 

@@ -168,6 +168,7 @@ def _run_timing_tool(
     lots: Sequence[str] | None = None,
     max_level: int | None = None,
     include_lunar_aspects: bool = False,
+    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     house_system = canonical_house_system_name(house_system)
@@ -224,6 +225,7 @@ def _run_timing_tool(
         lots=lots,
         max_level=max_level,
         include_lunar_aspects=include_lunar_aspects,
+        include_lunar_ingresses=include_lunar_ingresses,
         transit_bodies=transit_bodies,
     )
 

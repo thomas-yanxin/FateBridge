@@ -245,6 +245,9 @@ class WesternAspectTimingRequest(
     )
 
 
+_OUTER_TRANSIT_BODIES = frozenset({"jupiter", "saturn", "uranus", "neptune", "pluto"})
+
+
 class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
     """Request model for zodiacal releasing timing with optional lot/level/window filters."""
 
@@ -256,6 +259,7 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
             "*.level_3_timeline",
             "*.level_4_timeline",
         ),
+        conditional_note="L3<=5y, L4<=90d",
     )
 
     lots: list[Literal["spirit", "fortune", "eros"]] | None = Field(
@@ -303,9 +307,10 @@ class WesternTransitRequest(
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_days=366,
+        max_span_years=5,
         default_span_days=30,
         exclusive_with=("scan_days",),
+        conditional_note="<=366d unless outer-only transit_bodies",
     )
 
     scan_days: int | None = Field(
@@ -321,14 +326,24 @@ class WesternTransitRequest(
     include_lunar_aspects: bool = Field(
         default=False,
         description=(
-            "Whether to include Moon aspect events/hits (Moon sign/house ingresses "
-            "are always included in range scans)."
+            "Whether to include Moon aspect events in range scans (default False; "
+            "always included if 'moon' is explicitly listed in transit_bodies)."
+        ),
+    )
+    include_lunar_ingresses: bool = Field(
+        default=False,
+        description=(
+            "Whether to include Moon sign/house ingresses in range scans (default False; "
+            "always included if 'moon' is explicitly listed in transit_bodies)."
         ),
     )
     transit_bodies: list[TransitBodyName] | None = Field(
         default=None,
         min_length=1,
-        description="Optional subset of transiting planets (sun..pluto) to evaluate.",
+        description=(
+            "Optional subset of transiting planets (sun..pluto) to evaluate. "
+            "When restricted strictly to outer planets (jupiter..pluto), range scans support up to 5 years."
+        ),
     )
 
     @model_validator(mode="after")
@@ -338,12 +353,33 @@ class WesternTransitRequest(
             or self.window_start is not None
             or self.window_end is not None
         )
-        if not is_range_mode and "include_lunar_aspects" in self.model_fields_set:
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "include_lunar_aspects 仅在范围扫描模式（scan_days 或 window_start/window_end）下生效；单时刻快照默认包含全部本命/行运相位",
-                {"path": "include_lunar_aspects"},
+        if not is_range_mode:
+            for opt_field in ("include_lunar_aspects", "include_lunar_ingresses"):
+                if opt_field in self.model_fields_set:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{opt_field} 仅在范围扫描模式（scan_days 或 window_start/window_end）下生效；单时刻快照默认包含全部本命/行运相位",
+                        {"path": opt_field},
+                    )
+        if self.window_start is not None and self.window_end is not None:
+            outer_only = self.transit_bodies is not None and all(
+                body in _OUTER_TRANSIT_BODIES for body in self.transit_bodies
             )
+            if not outer_only:
+                span_seconds = (
+                    parse_window_bound(self.window_end, is_end=True)
+                    - parse_window_bound(self.window_start, is_end=False)
+                ).total_seconds()
+                if span_seconds > 366 * 86400:
+                    raise PydanticCustomError(
+                        "time_window_too_wide",
+                        "包含内行星或未限定仅外行星时，transit_chart 时间窗口跨度不能超过 366 天；仅限定外行星（jupiter/saturn/uranus/neptune/pluto）时最长支持 5 年",
+                        {
+                            "path": "window_end",
+                            "max_span_days": 366,
+                            "outer_only_max_span_years": 5,
+                        },
+                    )
         return self
 
 
@@ -383,6 +419,7 @@ class WesternTimingRequest(
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
         default_span_days=366,
+        conditional_note="<=366d with transit",
     )
 
     techniques: list[WesternTimingTechnique] | None = Field(

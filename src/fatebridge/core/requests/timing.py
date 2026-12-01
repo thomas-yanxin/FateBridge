@@ -228,8 +228,8 @@ class LiuyueAnalysisRequest(
     """Request model for liuyue analysis."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_months=24,
-        max_items=24,
+        max_span_months=36,
+        max_items=36,
         default_span_days=365,
         exclusive_with=("scan_months",),
         reject_mixed_timezone=True,
@@ -245,6 +245,6 @@ class LiuyueAnalysisRequest(
     scan_months: int | None = Field(
         default=None,
         ge=1,
-        le=24,
-        description="可选连续扫描节令月数（1–24）；传入时按十二节顺序返回连续流月时间轴。与 window_start/window_end 互斥。",
+        le=36,
+        description="可选连续扫描节令月数（1–36）；传入时按十二节顺序返回连续流月时间轴。与 window_start/window_end 互斥。",
     )
