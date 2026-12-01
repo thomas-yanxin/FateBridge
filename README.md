@@ -52,7 +52,7 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-发现工具、增量展开视图或一次串联多工具批处理（`fatebridge batch --request-file batch.json`，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
+发现工具、增量展开视图或一次串联单/双主体多工具批处理（`fatebridge batch --request-file batch.json`，支持 `--out results.json` 落盘与 `--deref` 去引用，以及 `fatebridge batch --schema` / `fatebridge discover batch`，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
 
 ```bash
 fatebridge discover --input-mode event_clock
@@ -71,12 +71,22 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
       "birth_minute": 30,
       "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
+    },
+    "p2": {
+      "gender": "female",
+      "birth_year": 1992,
+      "birth_month": 3,
+      "birth_day": 2,
+      "birth_hour": 8,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京"
     }
   },
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
     {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]

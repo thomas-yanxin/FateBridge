@@ -17,9 +17,9 @@ FateBridge 把确定性计算与自然语言对话拆开处理。本文说明职
 
 用户提出的是自然语言问题，引擎接收的是结构化工具请求。REST、MCP、CLI 与 Python SDK 共享同一中央目录的规范工具名（`spec.name`）和业务输入字段（`spec.request_model`），仅传输载体与外层控制参数形态不同：
 
-| 通道 | 工具寻址与业务输入载体 | 外层控制参数（`include` 与 `fields` 互斥；`as_of` 可共用） |
+| 通道 | 工具寻址与业务输入载体 | 外层控制参数（`include` 与 `fields` 可组合；`as_of` 可共用） |
 | --- | --- | --- |
-| REST（HTTP） | `POST /api/...` 路径 + JSON 请求体 | URL 查询参数（如 `?include=view` 或 `?fields=a&fields=b`，二者互斥，不可同时传入） |
+| REST（HTTP） | `POST /api/...` 路径 + JSON 请求体 | URL 查询参数（如 `?include=view&fields=a&fields=b`，可单独使用或组合传入） |
 | MCP（FastMCP） | `run_calculation(tool="<spec.name>", arguments={...})` | 同级工具参数（`include`、`fields`、`as_of`） |
 | CLI（`fatebridge`） | 子命令 `<spec.name>` + `--flag` 或 `--request-file PATH` | 子命令选项（`--include`、`--fields`、`--as-of`） |
 
@@ -47,7 +47,7 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 | 结构化业务字段 | 本次实际计算值、规则命中与分层证据 | 根键随工具变化，以输出合同或 `discover` 为准 |
 | `run_metadata` | 可操作告警（`warnings`、`engine_is_approximate`、`replay_overrides`、`clock_timezones`、隐式时钟 `as_of`）与省略导航（`omitted_views`/`omitted_fields`） | 默认仅在有可操作信号或省略项时输出（全空时省略）；传 `include=["audit"]`、`["*"]` 或 `["run_metadata"]` 可获取完整执行回执（`run_id`、`generated_at`、`engine`、`duration_ms` 等） |
 
-四端默认采用三层交付模型：核心层仅返回确定性领域事实与可操作信号，领域重型次级块由 `omit_views` 折叠，学术溯源、工程依据与完整执行回执统一归入通用 `"audit"` 视图。可通过正交参数 `include`（按领域视图名、`"audit"`、点号路径或 `"*"` 增量展开）或 `fields`（按点号对象路径严格替换投影，无告警且未显式投影 `run_metadata` 时省略之）控制交付范围，**`include` 与 `fields` 互斥**。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
+四端默认采用三层交付模型：核心层仅返回确定性领域事实与可操作信号，领域重型次级块由 `omit_views` 折叠，学术溯源、工程依据与完整执行回执统一归入通用 `"audit"` 视图。可通过正交参数 `include`（按领域视图名、`"audit"`、点号路径或 `"*"` 增量展开）与 `fields`（按声明视图名、`*` 通配或点号对象路径严格白名单投影，无告警且未显式投影 `run_metadata` 时省略之）单独或组合控制交付范围。完整省略规则、数组投影限制与回执字段见[输出控制与结果读取](protocol.md#输出控制与结果读取)。
 
 ## 状态与覆盖分开阅读
 
@@ -65,4 +65,4 @@ MCP 公开 `discover_tools`、`run_calculation` 与 `run_batch` 三个入口（�
 
 ## 计算事实与解释
 
-读取与转述结果时应保持分层清晰：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历降级会在默认响应直接通过 `run_metadata.engine_is_approximate=true` 提示，需进一步核对详细模型（如 `chart_profile.ephemeris_model`）时可传 `include=["audit"]`（详见[星历数据](../developer/ephemeris.md)）。
+读取与转述结果时应保持分层清晰：引擎实际产出的计算事实、所选传统来源对这些事实的解释口径，以及结合用户现实情况的可核对建议。星历降级会在默认响应直接通过 `run_metadata.engine_is_approximate=true` 与 `run_metadata.ephemeris_model` 提示，需进一步核对详细模型（如 `chart_profile` 与完整回执）时可传 `include=["audit"]`（详见[星历数据](../developer/ephemeris.md)）。

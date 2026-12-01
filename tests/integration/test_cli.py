@@ -912,3 +912,165 @@ def test_cli_defaults_to_compact_json_and_supports_pretty_flag(
     root_pretty_out = capsys.readouterr().out.rstrip("\n")
     assert "\n" in root_pretty_out
     assert json.loads(root_pretty_out)["ok"] is True
+
+
+def test_cli_batch_deref_and_out_manifest(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    req_file = _write(
+        tmp_path / "batch_dup.json",
+        json.dumps(
+            {
+                "subjects": {
+                    "p1": {
+                        "gender": "male",
+                        "birth_year": 1990,
+                        "birth_month": 5,
+                        "birth_day": 15,
+                        "birth_hour": 10,
+                        "birth_minute": 30,
+                        "birth_timezone": "Asia/Shanghai",
+                        "birth_place": "北京",
+                    }
+                },
+                "as_of": "2026-10-12T04:00:00Z",
+                "calls": [
+                    {"id": "b1", "tool": "bazi_overview", "subject": "p1"},
+                    {"id": "b2", "tool": "bazi_overview", "subject": "p1"},
+                ],
+            },
+            ensure_ascii=False,
+        ),
+    )
+
+    assert run(["batch", "--request-file", req_file]) == 0
+    hoisted_payload = json.loads(capsys.readouterr().out)
+    assert "shared" in hoisted_payload
+
+    assert run(["batch", "--request-file", req_file, "--deref"]) == 0
+    deref_payload = json.loads(capsys.readouterr().out)
+    assert "shared" not in deref_payload
+    for item in deref_payload["results"]:
+        assert not any(
+            isinstance(val, dict) and "$ref" in val for val in item["result"].values()
+        )
+
+    # --out writes full JSON to nested path and emits compact manifest to stdout
+    out_file = tmp_path / "nested" / "batch_out.json"
+    assert (
+        run(["batch", "--request-file", req_file, "--out", str(out_file), "--deref"])
+        == 0
+    )
+    receipt_raw = capsys.readouterr().out.rstrip("\n")
+    assert "\n" not in receipt_raw
+    receipt = json.loads(receipt_raw)
+    written_bytes = out_file.read_bytes()
+    assert written_bytes.endswith(b"\n")
+    assert receipt["status"] == "ok"
+    assert receipt["output_file"] == str(out_file.resolve())
+    assert receipt["output_bytes"] == len(written_bytes)
+    assert receipt["dereferenced"] is True
+    assert receipt["summary"] == {
+        "total": 2,
+        "ok": 2,
+        "failed": 0,
+        "warnings_count": 0,
+        "truncated_count": 0,
+    }
+    assert len(receipt["calls"]) == 2
+    assert all(c["ok"] is True and c["bytes"] > 0 for c in receipt["calls"])
+    written_payload = json.loads(written_bytes.decode("utf-8"))
+    assert "shared" not in written_payload
+
+    # --out + --pretty formats both file and stdout receipt with indentation
+    pretty_out = tmp_path / "pretty_out.json"
+    assert (
+        run(["batch", "--request-file", req_file, "--out", str(pretty_out), "--pretty"])
+        == 0
+    )
+    pretty_receipt_raw = capsys.readouterr().out.rstrip("\n")
+    assert "\n" in pretty_receipt_raw
+    pretty_receipt = json.loads(pretty_receipt_raw)
+    assert pretty_receipt["dereferenced"] is False
+    assert pretty_receipt["output_bytes"] == len(pretty_out.read_bytes())
+    assert "\n" in pretty_out.read_text(encoding="utf-8").rstrip("\n")
+    assert "shared" in json.loads(pretty_out.read_text(encoding="utf-8"))
+
+    # Manifest surfaces warnings, truncated flags, and per-call error_code on partial_error
+    from fatebridge.application import batch as batch_mod
+
+    orig_execute = batch_mod.execute_batch
+
+    def _mock_execute_batch(specs, req, hoist_shared=True):  # noqa: ANN001, ANN202
+        return {
+            "status": "partial_error",
+            "succeeded": 2,
+            "failed": 1,
+            "results": [
+                {
+                    "id": "warn_trunc",
+                    "tool": "transit_chart",
+                    "ok": True,
+                    "result": {
+                        "aspect_events_truncated": True,
+                        "run_metadata": {"warnings": ["hits_truncated"]},
+                    },
+                },
+                {
+                    "id": "nested_trunc",
+                    "tool": "western_timing",
+                    "ok": True,
+                    "result": {
+                        "transits": {"aspect_events_truncated": True},
+                        "run_metadata": {"warnings": ["current_time_frozen"]},
+                    },
+                },
+                {
+                    "id": "bad_call",
+                    "tool": "unknown_x",
+                    "ok": False,
+                    "error": {
+                        "error": "unknown tool",
+                        "error_code": "unknown_tool",
+                        "retryable": False,
+                    },
+                },
+            ],
+        }
+
+    monkeypatch.setattr(batch_mod, "execute_batch", _mock_execute_batch)
+    manifest_out = tmp_path / "manifest_out.json"
+    assert run(["batch", "--request-file", req_file, "--out", str(manifest_out)]) == 0
+    partial_receipt = json.loads(capsys.readouterr().out)
+    assert partial_receipt["status"] == "partial_error"
+    assert partial_receipt["summary"] == {
+        "total": 3,
+        "ok": 2,
+        "failed": 1,
+        "warnings_count": 2,
+        "truncated_count": 2,
+    }
+    assert partial_receipt["calls"][0]["warnings"] == ["hits_truncated"]
+    assert partial_receipt["calls"][0]["truncated"] is True
+    assert partial_receipt["calls"][1]["warnings"] == ["current_time_frozen"]
+    assert partial_receipt["calls"][1]["truncated"] is True
+    assert partial_receipt["calls"][2]["error_code"] == "unknown_tool"
+    monkeypatch.setattr(batch_mod, "execute_batch", orig_execute)
+
+    # Top-level validation failure must NOT write --out file
+    bad_req = _write(
+        tmp_path / "bad_top.json",
+        json.dumps(
+            {
+                "subjects": {},
+                "calls": [{"tool": "bazi_overview", "subject": "missing"}],
+            }
+        ),
+    )
+    missing_out = tmp_path / "should_not_exist.json"
+    assert run(["batch", "--request-file", bad_req, "--out", str(missing_out)]) == 1
+    err_payload = json.loads(capsys.readouterr().out)
+    assert err_payload["error_code"] == "validation_error"
+    assert not missing_out.exists()

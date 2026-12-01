@@ -43,11 +43,11 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.3 输出控制与字段投影
 
-三端统一支持三层交付控制：`include`（在默认确定性核心层基础上增量追加指定点号路径、领域 `omit_views` / `evidence_views` 名称、通用 `"audit"` 视图或 `["*"]` 无损全量）、`fields`（严格点号路径替换投影；无告警且未显式投影 `run_metadata` 时省略之）与 `as_of`（带时区 ISO 8601 冻结时钟）。`include` 与 `fields` 互斥，同时传入返回 `validation_error`；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available` 与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
+三端统一支持可组合的无损三层交付控制（核心层保留全部决策熵与唯一结构事实，零静默截断；原始探测轨迹与完整溯源归入按需视图）：`include`（在默认确定性核心层基础上增量追加指定点号路径、领域 `omit_views` / `evidence_views` 名称、通用 `"audit"` 视图或 `["*"]` 无损全量）、`fields`（支持直接传入声明视图名、`*` 通配与严格点号路径执行最终白名单投影；保留可操作告警信号，无告警且未显式投影 `run_metadata` 时省略之）与 `as_of`（带时区 ISO 8601 冻结时钟）。**`include` 与 `fields` 可组合使用**（先由 `include` 解锁视图/`audit`，再由 `fields` 对展开结果做最终投影）；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available`（含根键与可用视图名）与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
 
 ### 2.4 精度与依赖
 
-核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件：发生降级时默认响应直接返回 `run_metadata.engine_is_approximate=true`，需要核对详细模型（如 `chart_profile.ephemeris_model`）时可传 `include=["audit"]`，配置方式见[星历数据安装](../developer/ephemeris.md)。
+核心占星盘优先使用本地 `swisseph`，缺失时回退内置近似轨道；西占推运、事件与生命周期工具依赖 `swisseph` 后端，缺失时返回 `dependency_missing`。`swisseph` 可导入不等于已加载 `.se1` 数据文件：发生降级时默认响应直接返回 `run_metadata.engine_is_approximate=true` 与 `run_metadata.ephemeris_model`，需要核对完整模型明细（如 `chart_profile` 与完整回执）时可传 `include=["audit"]`，配置方式见[星历数据安装](../developer/ephemeris.md)。
 
 ### 2.5 渐进发现与按需 Schema
 
@@ -67,14 +67,14 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
 | `include_output_schema` | bool | `false` | 仅在 `true` 时附加完整输出 JSON Schema |
 
-- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠及 `window` 窗口上限徽章）、结构化 `output_shape` 骨架（含默认省略根标记）、`tier`、`input_modes` 与全部 `omit_views`/`evidence_views` 导航（无截断），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
+- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles` 共享参数速查表，每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数并内联展开短枚举与 `list[enum]` 及 `window` 条件上限徽章）、保留完整键名的 `output_shape` 骨架（含默认省略根标记）、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航（零信息丢失），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
 - `detail=summary`（默认）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier` 与 `input_modes`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
 - `detail=full`：返回完整契约（含 `output_fields`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据
 
-三端支持 `as_of`（ISO 8601 带时区时刻）。默认交付下 `run_metadata` 采用确定性可操作信号模式，仅在非空或生效时输出：`warnings`、`engine_is_approximate`（仅 `true` 时输出）、`replay_overrides`、`clock_timezones`、`as_of`（仅当读取了隐式当前时钟时输出）、`omitted_views`（实际省略的领域 `OmitView` 视图名与通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径），全部为空时完全省略 `run_metadata`；传入 `include=["audit"]`、`["*"]` 或 `["run_metadata"]`（或失败响应）时返回完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
+三端支持 `as_of`（ISO 8601 带时区时刻）。默认交付下 `run_metadata` 采用确定性可操作信号模式，仅在非空或生效时输出：`warnings`（如 `current_time_frozen`、`hits_truncated`）、`engine_is_approximate`（仅 `true` 时输出）与 `ephemeris_model`（星历近似/降级时输出）、`replay_overrides`、`clock_timezones`、`as_of`（仅当读取了隐式当前时钟时输出）、`omitted_views`（实际省略的领域 `OmitView` 视图名与通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径），全部为空时完全省略 `run_metadata`；传入 `include=["audit"]`、`["*"]` 或 `["run_metadata"]`（或失败响应）时返回完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。将 `replay_overrides` 与 `as_of` 传回同一工具可在相同环境中复现同一计算结果。
 
 ### 2.7 Python SDK 入口
 
@@ -302,7 +302,7 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
   }'
 ```
 
-`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`）可复用 `BatchRequest` JSON 一次串联多个计算（业务选项放入 `calls[].arguments`，`context` 中的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，重复结果子树提升至顶层 `shared` `$ref`）：
+`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`，支持 `--out` / `--deref` / `--schema`）可复用 `BatchRequest` JSON 一次串联单/双主体多个计算（业务选项放入 `calls[].arguments`，`context` 中的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，重复结果子树提升至顶层 `shared` `$ref`）：
 
 ```json
 {
@@ -316,12 +316,22 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
       "birth_minute": 30,
       "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
+    },
+    "p2": {
+      "gender": "female",
+      "birth_year": 1992,
+      "birth_month": 3,
+      "birth_day": 2,
+      "birth_hour": 8,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京"
     }
   },
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
     {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]

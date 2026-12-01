@@ -1065,6 +1065,7 @@ def _validate_subject_references(request: BatchRequest) -> None:
 def execute_batch(
     specs_by_name: Mapping[str, ToolSpec],
     request: BatchRequest,
+    hoist_shared: bool = True,
 ) -> dict[str, JsonValue]:
     """Validate subject references and execute batch calls under one frozen clock."""
     _validate_subject_references(request)
@@ -1237,7 +1238,7 @@ def execute_batch(
     else:
         status = "partial_error"
 
-    shared = _hoist_shared_blocks(results)
+    shared = _hoist_shared_blocks(results) if hoist_shared else {}
     payload: dict[str, JsonValue] = {
         "status": status,
         **({"as_of": shared_as_of} if emit_batch_as_of else {}),

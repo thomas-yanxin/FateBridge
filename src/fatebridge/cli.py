@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import shlex
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -135,6 +136,114 @@ def _load_batch_payload(request_file: str) -> dict[str, object]:
     return data
 
 
+def _has_truncated_flag(node: object) -> bool:
+    if isinstance(node, dict):
+        events = node.get("aspect_events")
+        total_count = node.get("aspect_events_total_count")
+        if (
+            isinstance(events, list)
+            and isinstance(total_count, int)
+            and len(events) < total_count
+        ):
+            return True
+        for key, value in node.items():
+            if (
+                key in {"aspect_events_truncated", "aspects_truncated", "truncated"}
+                and value is True
+            ):
+                return True
+            if _has_truncated_flag(value):
+                return True
+    elif isinstance(node, list):
+        return any(_has_truncated_flag(item) for item in node)
+    return False
+
+
+def _build_batch_out_receipt(
+    payload: Mapping[str, object],
+    *,
+    output_file: str,
+    output_bytes: int,
+    dereferenced: bool,
+) -> dict[str, object]:
+    raw_results = payload.get("results")
+    results = raw_results if isinstance(raw_results, list) else []
+    calls: list[dict[str, object]] = []
+    warnings_count = 0
+    truncated_count = 0
+    for entry in results:
+        if not isinstance(entry, dict):
+            continue
+        ok = bool(entry.get("ok"))
+        size_target = entry.get("result") if ok else entry.get("error")
+        entry_bytes = (
+            len(
+                json.dumps(
+                    size_target,
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                    default=str,
+                ).encode("utf-8")
+            )
+            if size_target is not None
+            else 0
+        )
+        call_entry: dict[str, object] = {
+            "id": entry.get("id"),
+            "tool": entry.get("tool"),
+            "ok": ok,
+            "bytes": entry_bytes,
+        }
+        if ok:
+            result_obj = entry.get("result")
+            warnings: list[object] = []
+            if isinstance(result_obj, dict):
+                metadata = result_obj.get("run_metadata")
+                if isinstance(metadata, dict) and isinstance(
+                    metadata.get("warnings"), list
+                ):
+                    warnings = [w for w in metadata["warnings"] if w is not None]
+            if warnings:
+                call_entry["warnings"] = warnings
+                warnings_count += len(warnings)
+            if _has_truncated_flag(result_obj) or ("hits_truncated" in warnings):
+                call_entry["truncated"] = True
+                truncated_count += 1
+        else:
+            error_obj = entry.get("error")
+            error_code = (
+                error_obj.get("error_code") if isinstance(error_obj, dict) else None
+            )
+            if error_code is not None:
+                call_entry["error_code"] = error_code
+        calls.append(call_entry)
+
+    ok_count = payload.get("succeeded")
+    failed_count = payload.get("failed")
+    resolved_ok = (
+        ok_count if isinstance(ok_count, int) else sum(1 for c in calls if c["ok"])
+    )
+    resolved_failed = (
+        failed_count
+        if isinstance(failed_count, int)
+        else sum(1 for c in calls if not c["ok"])
+    )
+    return {
+        "status": payload.get("status"),
+        "output_file": output_file,
+        "output_bytes": output_bytes,
+        "dereferenced": dereferenced,
+        "summary": {
+            "total": len(calls),
+            "ok": resolved_ok,
+            "failed": resolved_failed,
+            "warnings_count": warnings_count,
+            "truncated_count": truncated_count,
+        },
+        "calls": calls,
+    }
+
+
 def run(argv: list[str] | None = None) -> int:
     """Load runtime configuration and dispatch the requested CLI command."""
     load_runtime_env()
@@ -213,6 +322,7 @@ def run(argv: list[str] | None = None) -> int:
             return execute_batch(
                 {spec.name: spec for spec in batch_specs},
                 batch_request,
+                hoist_shared=not args.deref,
             )
 
         outcome = run_guarded_operation(
@@ -224,7 +334,33 @@ def run(argv: list[str] | None = None) -> int:
         if outcome.failed:
             return emit_error(outcome.payload, 1)
 
-        print(format_json_response(outcome.payload, compact=not args.pretty))
+        serialized = format_json_response(outcome.payload, compact=not args.pretty)
+        if args.out is not None:
+            out_path = Path(args.out).expanduser()
+            serialized_bytes = (serialized + "\n").encode("utf-8")
+            try:
+                out_path.parent.mkdir(parents=True, exist_ok=True)
+                out_path.write_bytes(serialized_bytes)
+            except OSError as exc:
+                return emit_error(
+                    {
+                        "error": f"无法写入批量输出文件 {out_path}: {exc}",
+                        "error_code": "usage_error",
+                        "status_code": 400,
+                        "retryable": False,
+                    },
+                    2,
+                )
+            receipt = _build_batch_out_receipt(
+                outcome.payload,
+                output_file=str(out_path.resolve()),
+                output_bytes=len(serialized_bytes),
+                dereferenced=bool(args.deref),
+            )
+            _emit_json(receipt, pretty=args.pretty)
+            return 0
+
+        print(serialized)
         return 0
 
     if args.command in {"list", "discover"}:
