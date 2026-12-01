@@ -58,5 +58,5 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干�
 
 ### 验证门禁
 
-- 代码、契约与发布前检查入口统一维护在[开发指南 · 验证与质量门禁](docs/developer/development-guide.md#4-验证与质量门禁)。
+- 代码、契约与发布前检查入口统一维护在[开发指南 · 验证与质量门禁](docs/developer/development-guide.md#4-验证与质量门禁)——提交/推送前直接运行单一 CI 同构门禁 `uv run --extra dev python scripts/run_ci_checks.py --full`（自动隔离本机 `ephe/`，串行执行手动阶段 `pre-commit`、`mypy`、`check_docs.py`、调用合同核验与自包含测试集）。
 - 文档、示例或合同变更后须运行[开发指南 · 文档验证命令](docs/developer/development-guide.md#文档验证命令)（`scripts/check_docs.py`、文档完整性与计数测试、`build_codex_call_contracts.py --check` 与 `git diff --check`）。

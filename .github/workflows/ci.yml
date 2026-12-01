@@ -88,10 +88,8 @@ jobs:
           key: quality-${{ runner.os }}-py3.12-${{ hashFiles('pyproject.toml') }}-${{ hashFiles('src/**/*.py', 'scripts/**/*.py', 'tests/**/*.py') }}
           restore-keys: |
             quality-${{ runner.os }}-py3.12-${{ hashFiles('pyproject.toml') }}-
-      - name: Check repository files, formatting, types and generated contracts
-        run: |
-          uv run --extra dev pre-commit run --hook-stage manual --all-files --show-diff-on-failure
-          uv run --extra dev mypy src/fatebridge/ scripts/
+      - name: Check repository files, formatting, types, docs and generated contracts
+        run: uv run --extra dev pre-commit run --hook-stage manual --all-files --show-diff-on-failure
 
   test:
     name: Tests (${{ matrix.environment.python }}, ${{ matrix.environment.os }}, ${{ matrix.environment.resolution }})

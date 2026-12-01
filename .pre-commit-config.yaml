@@ -65,7 +65,14 @@ repos:
         require_serial: true
       - id: mypy
         name: Check FateBridge types
-        entry: uv run --extra dev mypy src/fatebridge/
+        entry: uv run --extra dev mypy src/fatebridge/ scripts/
+        language: system
+        stages: [manual]
+        pass_filenames: false
+        always_run: true
+      - id: check-docs
+        name: Check documentation links, examples and JSON blocks
+        entry: uv run --extra dev python scripts/check_docs.py
         language: system
         stages: [manual]
         pass_filenames: false

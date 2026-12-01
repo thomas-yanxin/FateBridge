@@ -108,14 +108,17 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 | 模块拆分、导入边界或输出卫生 | `uv run --extra dev python -m pytest -q tests/quality/test_architecture_boundaries.py tests/quality/test_output_hygiene.py tests/quality/test_delivery_architecture_invariants.py` |
 | 文档、示例或按需调用合同 | `uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py tests/quality/test_doc_tool_counts.py tests/quality/test_codex_call_contracts.py` |
 
-提交 PR 前运行完整自包含 CI 测试集、代码格式化、静态类型检查与手动阶段 pre-commit 门禁：
+提交 PR 或推送前，用单一与 CI 同构的门禁入口完成全量校验（自动隔离本机 `ephe/` / `~/.fatebridge/`，串行运行手动阶段 `pre-commit`（含 `black`/`isort`/`mypy src/fatebridge/ scripts/`/`check_docs.py`/调用合同核验）与无外置星历自包含测试集）：
 
 ```bash
-uv run --extra dev python scripts/run_ci_checks.py
-uv run --extra dev black --check src/fatebridge scripts tests
-uv run --extra dev isort --check-only src/fatebridge scripts tests
-uv run --extra dev mypy src/fatebridge/ scripts/
-uv run --extra dev pre-commit run --hook-stage manual --all-files
+uv run --extra dev python scripts/run_ci_checks.py --full
+```
+
+如需在本地额外复现 CI 的 Python 3.10 最低依赖矩阵或仅运行单项工具：
+
+```bash
+uv run --python 3.10 --resolution lowest-direct --extra dev python scripts/run_ci_checks.py
+uv run --extra dev pre-commit run --hook-stage manual --all-files --show-diff-on-failure
 ```
 
 若本机已按[星历安装说明](ephemeris.md)准备好外部高精度星历（`.se1` / DE441 等），可额外运行带 `local_data` 标记的独立参考对照测试：
