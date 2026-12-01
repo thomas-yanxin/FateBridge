@@ -105,13 +105,24 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             item["tool"] for item in searched.structured_content["tools"]
         }
 
-        # 4. Step 3: discover_tools(tool=...) pulls the unwrapped single-tool contract.
-        contract_res = await client.call_tool("discover_tools", {"tool": "firdaria"})
+        # 4. Step 3: discover_tools(tool=...) defaults to brief; detail='full' pulls schemas & example_input.
+        brief_res = await client.call_tool("discover_tools", {"tool": "firdaria"})
+        assert not brief_res.is_error
+        brief_contract = brief_res.structured_content
+        assert brief_contract["tool"] == "firdaria"
+        assert brief_contract["detail"] == "brief"
+        assert "input" in brief_contract and "output_shape" in brief_contract
+
+        contract_res = await client.call_tool(
+            "discover_tools", {"tool": "firdaria", "detail": "full"}
+        )
         assert not contract_res.is_error
         contract = contract_res.structured_content
         assert contract["tool"] == "firdaria"
+        assert contract["detail"] == "full"
         example = contract["example_input"]
         validate(example, contract["input_schema"])
+        assert isinstance(contract.get("output_schema"), dict)
 
         # 5. Step 4: run_calculation uses default delivery and succeeds inline.
         calc_res = await client.call_tool(
@@ -225,7 +236,7 @@ def test_three_surface_parity_on_default_delivery(
 def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     """Python SDK exposes discover(tools, surface), ParameterError diagnostics, and batch."""
     selected = fatebridge.discover(
-        tools=["bazi_birth_chart", "firdaria"], surface="cli"
+        tools=["bazi_birth_chart", "firdaria"], surface="cli", detail="summary"
     )
     assert selected["matched_count"] == 2
     assert {row["tool"] for row in selected["tools"]} == {
@@ -233,6 +244,11 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
         "firdaria",
     }
     assert all("cli" in row["surfaces"] for row in selected["tools"])
+
+    default_tools = fatebridge.discover(
+        tools=["bazi_birth_chart", "firdaria"], surface="cli"
+    )
+    assert default_tools["detail"] == "brief"
 
     spec = next(s for s in all_catalog() if s.name == "firdaria")
     example = example_input(spec)

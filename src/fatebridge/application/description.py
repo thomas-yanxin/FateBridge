@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 from types import UnionType
 from typing import Annotated, Literal, get_args, get_origin
 
 from pydantic import BaseModel
+from pydantic.fields import FieldInfo
+from pydantic_core import PydanticUndefined
 
 from fatebridge.application.examples import (
     call_guidance,
@@ -30,31 +33,6 @@ _SHARED_META_OUTPUT_FIELDS = frozenset(
     {"person_info", "analysis_context", "calendar_context", "chart_profile"}
 )
 
-_ITEM_KEY_PRIORITY = (
-    "id",
-    "name",
-    "key",
-    "code",
-    "order",
-    "body",
-    "source",
-    "target",
-    "aspect",
-    "kind",
-    "scope",
-    "palace_name",
-    "start",
-    "end",
-    "at",
-    "peak_at",
-    "pillar",
-    "sign",
-    "degree_in_sign",
-    "house",
-    "retrograde",
-)
-_ITEM_KEY_RANK = frozenset(_ITEM_KEY_PRIORITY)
-
 # Map canonical request mixin/base class names in a model's MRO to compact profile tokens.
 # Covered field names are read directly from each live class's `model_fields` at runtime
 # so `application` never imports domain request modules.
@@ -76,26 +54,7 @@ _MIXIN_PROFILE_BY_CLASS: dict[str, str] = {
     "WesternEventClockFields": "location",
 }
 
-_CLOCK_COMPONENT_SUFFIXES: frozenset[str] = frozenset(
-    {
-        "year",
-        "month",
-        "day",
-        "hour",
-        "minute",
-        "second",
-        "timezone",
-        "utc_offset",
-        "longitude",
-        "latitude",
-        "place",
-    }
-)
-_BIRTH_EXTRAS: frozenset[str] = frozenset({"name", "gender", "use_true_solar_time"})
-_PAIR_EXTRAS: frozenset[str] = frozenset(
-    {"name", "gender", "use_true_solar_time", "zi_hour_policy", "date", "time", "zone"}
-)
-_CHART_SYSTEM_ANCHORS: frozenset[str] = frozenset({"house_system", "zodiac_type"})
+_PAIR_PREFIXES: tuple[str, ...] = ("person1_", "person2_", "inner_", "outer_")
 _PROFILE_ORDER: tuple[str, ...] = (
     "birth_clock",
     "pair_birth_clock",
@@ -106,17 +65,225 @@ _PROFILE_ORDER: tuple[str, ...] = (
     "chart_system",
     "location",
 )
-_SHARED_PROFILE_PARAMS: dict[str, str] = {
-    "birth_clock": "birth_year, birth_month, birth_day, birth_hour, birth_minute, birth_second, birth_timezone, birth_utc_offset, birth_place, birth_longitude, birth_latitude, name, gender, use_true_solar_time",
-    "pair_birth_clock": "person1_/person2_ (or inner_/outer_) + birth_year, birth_month, birth_day, birth_hour, birth_minute, birth_timezone, birth_place, birth_longitude, birth_latitude, name, gender, use_true_solar_time",
-    "bazi_clock": "birth_second, birth_utc_offset, zi_hour_policy, changsheng_school, duty_profile",
-    "analysis_clock": "analysis_year, analysis_month, analysis_day, analysis_hour, analysis_minute, analysis_second, analysis_timezone, analysis_utc_offset, analysis_place, analysis_longitude",
-    "time_window": "window_start, window_end",
-    "analysis_location": "analysis_place, analysis_longitude, analysis_latitude, analysis_timezone",
-    "chart_system": "house_system, zodiac_type",
-    "location": "analysis_timezone, analysis_place, analysis_longitude, analysis_latitude, analysis_clock_basis, analysis_calendar, analysis_hour_origin, ut1_source",
+_INLINE_ENUM_MAX_ITEMS = 64
+
+_GENDER_ENUM: tuple[object, ...] = ("male", "female", "unknown")
+_ZI_HOUR_POLICY_ENUM: tuple[object, ...] = (
+    "day_rollover_at_23",
+    "night_zi_same_day_next_hour_stem",
+    "night_zi_same_day_same_hour_stem",
+)
+_CHANGSHENG_SCHOOL_ENUM: tuple[object, ...] = (
+    "fire_earth_same_palace",
+    "water_earth_same_palace",
+    "five_element_same_stage",
+)
+_DUTY_PROFILE_ENUM: tuple[object, ...] = ("sanming", "yuanhai", "6tail", "ditian")
+_HOUSE_SYSTEM_FULL_ENUM: tuple[object, ...] = (
+    "whole_sign",
+    "alcabitus",
+    "regiomontanus",
+    "placidus",
+    "koch",
+    "vehlow_equal",
+    "polich_page",
+    "sripati",
+    "equal_mc",
+    "equal",
+    "campanus",
+    "porphyry",
+    "morinus",
+    "horizontal",
+    "meridian",
+    "apc",
+    "krusinski",
+    "carter_poli_equatorial",
+    "sunshine",
+    "sunshine_alternative",
+    "pullen_sd",
+    "equal_aries",
+    "pullen_sr",
+)
+_ZODIAC_TYPE_ENUM: tuple[object, ...] = ("tropical", "sidereal")
+_CLOCK_BASIS_ENUM: tuple[object, ...] = (
+    "civil",
+    "local_mean_solar",
+    "local_apparent_solar",
+)
+_ANALYSIS_CALENDAR_ENUM: tuple[object, ...] = ("proleptic_gregorian", "julian")
+_HOUR_ORIGIN_ENUM: tuple[object, ...] = ("midnight", "noon")
+_UT1_SOURCE_ENUM: tuple[object, ...] = ("swiss_delta_t", "iers_c04")
+
+
+@dataclass(frozen=True, slots=True)
+class _ProfileFieldSpec:
+    """Canonical type, enum options, and default for one shared-profile field."""
+
+    type_label: str
+    default: object = None
+    enum: tuple[object, ...] | None = None
+
+
+def _format_default_value(value: object) -> str | None:
+    """Format a non-None, non-empty scalar/literal/list default for compact signatures."""
+    if value is None:
+        return None
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    if isinstance(value, str):
+        return value if value != "" else None
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return None
+        formatted_items: list[str] = []
+        for item in value:
+            item_text = _format_default_value(item)
+            if item_text is None:
+                return None
+            formatted_items.append(item_text)
+        return "[" + ",".join(formatted_items) + "]"
+    return None
+
+
+def _canonical_profile_field_sig(name: str, spec: _ProfileFieldSpec) -> str:
+    if spec.enum is not None:
+        base = f"{name}({'|'.join(str(v) for v in spec.enum)})"
+    else:
+        base = f"{name}:{spec.type_label}"
+    default_text = _format_default_value(spec.default)
+    return f"{base}={default_text}" if default_text is not None else base
+
+
+_BIRTH_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "birth_year": _ProfileFieldSpec("int"),
+    "birth_month": _ProfileFieldSpec("int"),
+    "birth_day": _ProfileFieldSpec("int"),
+    "birth_hour": _ProfileFieldSpec("int"),
+    "birth_minute": _ProfileFieldSpec("int", default=0),
+    "birth_second": _ProfileFieldSpec("int"),
+    "birth_timezone": _ProfileFieldSpec("str"),
+    "birth_utc_offset": _ProfileFieldSpec("str"),
+    "birth_place": _ProfileFieldSpec("str"),
+    "birth_longitude": _ProfileFieldSpec("float"),
+    "birth_latitude": _ProfileFieldSpec("float"),
+    "name": _ProfileFieldSpec("str"),
+    "gender": _ProfileFieldSpec("enum", default="unknown", enum=_GENDER_ENUM),
+    "use_true_solar_time": _ProfileFieldSpec("bool", default=True),
 }
-_INLINE_ENUM_MAX_ITEMS = 24
+
+_PAIR_BIRTH_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "birth_year": _ProfileFieldSpec("int"),
+    "birth_month": _ProfileFieldSpec("int"),
+    "birth_day": _ProfileFieldSpec("int"),
+    "birth_hour": _ProfileFieldSpec("int"),
+    "birth_minute": _ProfileFieldSpec("int", default=0),
+    "birth_second": _ProfileFieldSpec("int"),
+    "birth_timezone": _ProfileFieldSpec("str"),
+    "birth_utc_offset": _ProfileFieldSpec("str"),
+    "birth_place": _ProfileFieldSpec("str"),
+    "birth_longitude": _ProfileFieldSpec("float"),
+    "birth_latitude": _ProfileFieldSpec("float"),
+    "name": _ProfileFieldSpec("str"),
+    "gender": _ProfileFieldSpec("enum", default="unknown", enum=_GENDER_ENUM),
+    "use_true_solar_time": _ProfileFieldSpec("bool", default=True),
+    "zi_hour_policy": _ProfileFieldSpec(
+        "enum", default="day_rollover_at_23", enum=_ZI_HOUR_POLICY_ENUM
+    ),
+}
+
+_BAZI_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "birth_second": _ProfileFieldSpec("int"),
+    "birth_utc_offset": _ProfileFieldSpec("str"),
+    "zi_hour_policy": _ProfileFieldSpec(
+        "enum", default="day_rollover_at_23", enum=_ZI_HOUR_POLICY_ENUM
+    ),
+    "changsheng_school": _ProfileFieldSpec(
+        "enum", default="fire_earth_same_palace", enum=_CHANGSHENG_SCHOOL_ENUM
+    ),
+    "duty_profile": _ProfileFieldSpec(
+        "enum", default="sanming", enum=_DUTY_PROFILE_ENUM
+    ),
+}
+
+_ANALYSIS_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "analysis_year": _ProfileFieldSpec("int"),
+    "analysis_month": _ProfileFieldSpec("int"),
+    "analysis_day": _ProfileFieldSpec("int"),
+    "analysis_hour": _ProfileFieldSpec("int"),
+    "analysis_minute": _ProfileFieldSpec("int"),
+    "analysis_second": _ProfileFieldSpec("int", default=0),
+    "analysis_timezone": _ProfileFieldSpec("str"),
+    "analysis_utc_offset": _ProfileFieldSpec("str"),
+    "analysis_place": _ProfileFieldSpec("str"),
+    "analysis_longitude": _ProfileFieldSpec("float"),
+}
+
+_TIME_WINDOW_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "window_start": _ProfileFieldSpec("str"),
+    "window_end": _ProfileFieldSpec("str"),
+}
+
+_ANALYSIS_LOCATION_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "analysis_place": _ProfileFieldSpec("str"),
+    "analysis_longitude": _ProfileFieldSpec("float"),
+    "analysis_latitude": _ProfileFieldSpec("float"),
+    "analysis_timezone": _ProfileFieldSpec("str"),
+}
+
+_CHART_SYSTEM_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "house_system": _ProfileFieldSpec(
+        "enum", default="placidus", enum=_HOUSE_SYSTEM_FULL_ENUM
+    ),
+    "zodiac_type": _ProfileFieldSpec(
+        "enum", default="tropical", enum=_ZODIAC_TYPE_ENUM
+    ),
+}
+
+_LOCATION_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "analysis_timezone": _ProfileFieldSpec("str"),
+    "analysis_place": _ProfileFieldSpec("str"),
+    "analysis_longitude": _ProfileFieldSpec("float"),
+    "analysis_latitude": _ProfileFieldSpec("float"),
+    "analysis_clock_basis": _ProfileFieldSpec(
+        "enum", default="civil", enum=_CLOCK_BASIS_ENUM
+    ),
+    "analysis_calendar": _ProfileFieldSpec(
+        "enum", default="proleptic_gregorian", enum=_ANALYSIS_CALENDAR_ENUM
+    ),
+    "analysis_hour_origin": _ProfileFieldSpec(
+        "enum", default="midnight", enum=_HOUR_ORIGIN_ENUM
+    ),
+    "ut1_source": _ProfileFieldSpec(
+        "enum", default="swiss_delta_t", enum=_UT1_SOURCE_ENUM
+    ),
+}
+
+_PROFILE_FIELD_SPECS: dict[str, dict[str, _ProfileFieldSpec]] = {
+    "birth_clock": _BIRTH_CLOCK_FIELDS,
+    "bazi_clock": _BAZI_CLOCK_FIELDS,
+    "analysis_clock": _ANALYSIS_CLOCK_FIELDS,
+    "time_window": _TIME_WINDOW_FIELDS,
+    "analysis_location": _ANALYSIS_LOCATION_FIELDS,
+    "chart_system": _CHART_SYSTEM_FIELDS,
+    "location": _LOCATION_FIELDS,
+}
+
+_SHARED_PROFILE_PARAMS: dict[str, str] = {
+    **{
+        profile_name: ", ".join(
+            _canonical_profile_field_sig(fname, fspec)
+            for fname, fspec in fields.items()
+        )
+        for profile_name, fields in _PROFILE_FIELD_SPECS.items()
+    },
+    "pair_birth_clock": "person1_/person2_ (or inner_/outer_) + "
+    + ", ".join(
+        _canonical_profile_field_sig(fname, fspec)
+        for fname, fspec in _PAIR_BIRTH_CLOCK_FIELDS.items()
+    ),
+}
 
 
 def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
@@ -177,28 +344,15 @@ def _surfaces(spec: ToolSpec) -> dict[str, bool | str | None]:
     }
 
 
-def describe_spec(
-    spec: ToolSpec, *, include_output_schema: bool = False
-) -> ServiceResult:
-    """Describe one tool's schema, capabilities and available transports."""
-    return _describe_contract(
-        spec,
-        include_output_fields=True,
-        include_output_schema=include_output_schema,
-    )
-
-
-def _describe_contract(
-    spec: ToolSpec,
-    *,
-    include_output_fields: bool,
-    include_output_schema: bool,
-) -> ServiceResult:
-    """Build requested contracts without generating schemas that are discarded."""
+def describe_spec(spec: ToolSpec) -> ServiceResult:
+    """Describe one tool's full schemas, capabilities, and available transports."""
     example = example_input(spec)
     views = evidence_views(spec)
     guidance = call_guidance(spec)
     fields = suggested_fields(spec)
+    root_fields = list(spec.output_fields)
+    if not root_fields and spec.output_model:
+        root_fields = list(spec.output_model.model_fields)
     record: ServiceResult = {
         **({"example_input": example} if example is not None else {}),
         **({"evidence_views": views} if views is not None else {}),
@@ -214,20 +368,15 @@ def _describe_contract(
         "full_result_required_fields": list(spec.required_output_fields),
         "surfaces": _surfaces(spec),
         "input_schema": model_schema(spec.request_model),
+        "output_fields": root_fields,
     }
-    if include_output_fields:
-        root_fields = list(spec.output_fields)
-        if not root_fields and spec.output_model:
-            root_fields = list(spec.output_model.model_fields)
-        record["output_fields"] = root_fields
     if fields is not None:
         record["suggested_fields"] = fields
     if spec.default_omit:
         record["default_omit"] = list(spec.default_omit)
-    if include_output_schema:
-        record["output_schema"] = (
-            model_schema(spec.output_model) if spec.output_model else None
-        )
+    record["output_schema"] = (
+        model_schema(spec.output_model) if spec.output_model else None
+    )
     return record
 
 
@@ -245,15 +394,6 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
     }
 
 
-def describe_input_spec(spec: ToolSpec) -> ServiceResult:
-    """Call contract with input schema without materializing output models."""
-    return _describe_contract(
-        spec,
-        include_output_fields=False,
-        include_output_schema=False,
-    )
-
-
 def _unwrap_annotated(annotation: object) -> object:
     while get_origin(annotation) is Annotated:
         annotation = get_args(annotation)[0]
@@ -267,7 +407,11 @@ def _brief_type_label(annotation: object) -> str:
         if len(non_none) == 1:
             return _brief_type_label(non_none[0])
         labels = list(dict.fromkeys(_brief_type_label(a) for a in non_none))
-        if len(labels) <= 3:
+        if len(labels) <= 3 or all(
+            isinstance(_unwrap_annotated(a), type)
+            and issubclass(_unwrap_annotated(a), BaseModel)  # type: ignore[arg-type]
+            for a in non_none
+        ):
             return "|".join(labels)
         return "union"
     origin = get_origin(unwrapped)
@@ -278,17 +422,16 @@ def _brief_type_label(annotation: object) -> str:
     if origin is list:
         args = get_args(unwrapped)
         if args:
+            inner_base = _unwrap_annotated(unwrap_optional(args[0]))
+            if isinstance(inner_base, type) and issubclass(inner_base, BaseModel):
+                return f"list[{inner_base.__name__}]"
             inner = _brief_type_label(args[0])
-            if inner.startswith("obj"):
-                return "list[obj]"
             if len(inner) <= 12:
                 return f"list[{inner}]"
         return "list"
     if origin is dict:
         return "dict"
     if isinstance(unwrapped, type):
-        if issubclass(unwrapped, BaseModel):
-            return f"obj({len(unwrapped.model_fields)})"
         return unwrapped.__name__
     return "json"
 
@@ -310,72 +453,186 @@ def _extract_literal_args(annotation: object) -> tuple[object, ...] | None:
     return None
 
 
-def _field_signature(name: str, annotation: object) -> str:
+def _extract_field_default(field_info: FieldInfo) -> object:
+    if field_info.is_required():
+        return None
+    val = field_info.get_default(call_default_factory=True)
+    return None if val is PydanticUndefined else val
+
+
+def _field_signature(
+    name: str,
+    field_info: FieldInfo,
+    *,
+    is_required: bool | None = None,
+) -> str:
+    annotation = field_info.annotation
     literal_args = _extract_literal_args(annotation)
     if literal_args is not None:
         if len(literal_args) <= _INLINE_ENUM_MAX_ITEMS:
             enum_text = "|".join(str(a) for a in literal_args)
-            return f"{name}({enum_text})"
-        return f"{name}:enum({len(literal_args)})"
-    base = _unwrap_annotated(unwrap_optional(annotation))
-    if get_origin(base) is list:
-        args = get_args(base)
-        if args:
-            inner_args = _extract_literal_args(args[0])
-            if inner_args is not None:
-                if len(inner_args) <= _INLINE_ENUM_MAX_ITEMS:
-                    enum_text = "|".join(str(a) for a in inner_args)
-                    return f"{name}:list({enum_text})"
-                return f"{name}:list[enum({len(inner_args)})]"
-    return f"{name}:{_brief_type_label(annotation)}"
+            sig = f"{name}({enum_text})"
+        else:
+            sig = f"{name}:enum({len(literal_args)})"
+    else:
+        base = _unwrap_annotated(unwrap_optional(annotation))
+        if get_origin(base) is list:
+            args = get_args(base)
+            if args:
+                inner_args = _extract_literal_args(args[0])
+                if inner_args is not None:
+                    if len(inner_args) <= _INLINE_ENUM_MAX_ITEMS:
+                        enum_text = "|".join(str(a) for a in inner_args)
+                        sig = f"{name}:list({enum_text})"
+                    else:
+                        sig = f"{name}:list[enum({len(inner_args)})]"
+                else:
+                    sig = f"{name}:{_brief_type_label(annotation)}"
+            else:
+                sig = f"{name}:{_brief_type_label(annotation)}"
+        else:
+            sig = f"{name}:{_brief_type_label(annotation)}"
+
+    req = field_info.is_required() if is_required is None else is_required
+    if not req:
+        default_text = _format_default_value(_extract_field_default(field_info))
+        if default_text is not None:
+            sig = f"{sig}={default_text}"
+    return sig
 
 
-def _prefixed_clock_fields(model_fields: set[str], prefix: str) -> set[str]:
-    return {
-        fname
-        for fname in model_fields
-        if fname.startswith(prefix)
-        and fname[len(prefix) :] in _CLOCK_COMPONENT_SUFFIXES
-    }
+def _field_matches_profile_spec(
+    field_info: FieldInfo, profile_spec: _ProfileFieldSpec
+) -> bool:
+    if field_info.is_required():
+        return False
+    literal_args = _extract_literal_args(field_info.annotation)
+    if profile_spec.enum is not None:
+        if literal_args != profile_spec.enum:
+            return False
+    else:
+        if literal_args is not None:
+            return False
+        if _brief_type_label(field_info.annotation) != profile_spec.type_label:
+            return False
+    actual_default = _extract_field_default(field_info)
+    return actual_default == profile_spec.default and type(actual_default) is type(
+        profile_spec.default
+    )
+
+
+def _extract_model_types(annotation: object) -> list[type[BaseModel]]:
+    """Collect nested Pydantic BaseModel classes referenced directly, in lists/dicts, or in unions."""
+    unwrapped = _unwrap_annotated(annotation)
+    origin = get_origin(unwrapped)
+    if origin in UNION_ORIGINS:
+        found: list[type[BaseModel]] = []
+        for member in get_args(unwrapped):
+            if member is not type(None):
+                for model in _extract_model_types(member):
+                    if model not in found:
+                        found.append(model)
+        return found
+    if origin is list:
+        args = get_args(unwrapped)
+        return _extract_model_types(args[0]) if args else []
+    if origin is dict:
+        args = get_args(unwrapped)
+        return _extract_model_types(args[1]) if len(args) == 2 else []
+    if isinstance(unwrapped, type) and issubclass(unwrapped, BaseModel):
+        return [unwrapped]
+    return []
+
+
+def _collect_input_models(fields: Iterable[FieldInfo]) -> dict[str, str]:
+    """Recursively expand nested BaseModel input schemas with cycle protection."""
+    collected: dict[str, str] = {}
+    seen_models: set[type[BaseModel]] = set()
+
+    def _visit(model: type[BaseModel]) -> None:
+        if model in seen_models:
+            return
+        seen_models.add(model)
+        parts: list[str] = []
+        nested: list[type[BaseModel]] = []
+        for fname, fi in model.model_fields.items():
+            req = fi.is_required()
+            sig_name = f"{fname}*" if req else fname
+            parts.append(_field_signature(sig_name, fi, is_required=req))
+            nested.extend(_extract_model_types(fi.annotation))
+        collected[model.__name__] = "{" + ", ".join(parts) + "}"
+        for sub_model in nested:
+            _visit(sub_model)
+
+    for fi in fields:
+        for model in _extract_model_types(fi.annotation):
+            _visit(model)
+    return collected
 
 
 def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
-    """Derive active shared input profiles and covered fields from request MRO & batch_policy."""
+    """Derive active shared input profiles and matching covered fields from request MRO & batch_policy."""
     request_model = spec.request_model
-    model_fields = set(request_model.model_fields)
+    model_fields = request_model.model_fields
 
     matched_profiles: set[str] = set()
     covered_fields: set[str] = set()
 
+    def _apply_profile(profile_name: str, candidate_names: Iterable[str]) -> None:
+        canon_map = _PROFILE_FIELD_SPECS.get(profile_name)
+        if canon_map is None:
+            return
+        any_covered = False
+        any_required = False
+        for fname in candidate_names:
+            fi = model_fields.get(fname)
+            fspec = canon_map.get(fname)
+            if fi is None or fspec is None:
+                continue
+            if fi.is_required():
+                any_required = True
+            elif _field_matches_profile_spec(fi, fspec):
+                covered_fields.add(fname)
+                any_covered = True
+        if any_covered or any_required:
+            matched_profiles.add(profile_name)
+
     for cls in reversed(request_model.__mro__):
         profile_name = _MIXIN_PROFILE_BY_CLASS.get(cls.__name__)
         if profile_name and issubclass(cls, BaseModel):
-            matched_profiles.add(profile_name)
-            covered_fields.update(set(cls.model_fields) & model_fields)
+            _apply_profile(profile_name, cls.model_fields.keys())
 
     # Flat models that declare canonical clock/system fields directly on the leaf class
-    if {"birth_year", "birth_month", "birth_day"} <= model_fields:
-        matched_profiles.add("birth_clock")
-        covered_fields.update(_prefixed_clock_fields(model_fields, "birth_"))
-        covered_fields.update(_BIRTH_EXTRAS & model_fields)
+    if {"birth_year", "birth_month", "birth_day"} <= set(model_fields):
+        _apply_profile("birth_clock", _BIRTH_CLOCK_FIELDS.keys())
 
-    if {"analysis_year", "analysis_month", "analysis_day"} <= model_fields:
-        matched_profiles.add("analysis_clock")
-        covered_fields.update(_prefixed_clock_fields(model_fields, "analysis_"))
+    if {"analysis_year", "analysis_month", "analysis_day"} <= set(model_fields):
+        _apply_profile("analysis_clock", _ANALYSIS_CLOCK_FIELDS.keys())
 
-    if _CHART_SYSTEM_ANCHORS <= model_fields:
-        matched_profiles.add("chart_system")
-        covered_fields.update(_CHART_SYSTEM_ANCHORS)
+    if {"house_system", "zodiac_type"} <= set(model_fields):
+        _apply_profile("chart_system", _CHART_SYSTEM_FIELDS.keys())
 
     if spec.batch_policy.subject_mode == "pair" and spec.batch_policy.pair_prefixes:
-        matched_profiles.add("pair_birth_clock")
-        for prefix in spec.batch_policy.pair_prefixes:
-            covered_fields.update(
-                _prefixed_clock_fields(model_fields, prefix + "birth_")
+        pair_covered = False
+        pair_required = False
+        for fname, fi in model_fields.items():
+            matched_prefix = next(
+                (p for p in spec.batch_policy.pair_prefixes if fname.startswith(p)),
+                None,
             )
-            for fname in model_fields:
-                if fname.startswith(prefix) and fname[len(prefix) :] in _PAIR_EXTRAS:
-                    covered_fields.add(fname)
+            if matched_prefix is None:
+                continue
+            suffix = fname[len(matched_prefix) :]
+            fspec = _PAIR_BIRTH_CLOCK_FIELDS.get(suffix)
+            if fspec is None:
+                continue
+            if fi.is_required():
+                pair_required = True
+            elif _field_matches_profile_spec(fi, fspec):
+                covered_fields.add(fname)
+                pair_covered = True
+        if pair_covered or pair_required:
+            matched_profiles.add("pair_birth_clock")
 
     ordered_profiles = [p for p in _PROFILE_ORDER if p in matched_profiles]
     return ordered_profiles, covered_fields
@@ -398,21 +655,31 @@ def _leaf_first_field_names(request_model: type[BaseModel]) -> list[str]:
     return ordered
 
 
-def _compact_input_signature(spec: ToolSpec) -> dict[str, object]:
-    """Emit required fields, MRO-derived shared input_profiles, window badge, and ALL tool-own optionals."""
+def _compact_input_signature(
+    spec: ToolSpec,
+) -> tuple[dict[str, object], dict[str, str]]:
+    """Emit required fields, MRO-derived shared input_profiles, window badge, tool-own optionals, and input_models."""
     request_model = spec.request_model
     profiles, profiled_fields = _resolve_input_profiles(spec)
 
-    required = [
-        _field_signature(name, field_info.annotation)
+    required_fields = [
+        (name, field_info)
         for name, field_info in request_model.model_fields.items()
         if field_info.is_required()
     ]
-    optional = [
-        _field_signature(name, request_model.model_fields[name].annotation)
+    optional_fields = [
+        (name, request_model.model_fields[name])
         for name in _leaf_first_field_names(request_model)
         if not request_model.model_fields[name].is_required()
         and name not in profiled_fields
+    ]
+    required = [
+        _field_signature(name, field_info, is_required=True)
+        for name, field_info in required_fields
+    ]
+    optional = [
+        _field_signature(name, field_info, is_required=False)
+        for name, field_info in optional_fields
     ]
 
     signature: dict[str, object] = {
@@ -430,7 +697,11 @@ def _compact_input_signature(spec: ToolSpec) -> dict[str, object]:
 
     if optional:
         signature["optional"] = ", ".join(optional)
-    return signature
+
+    input_models = _collect_input_models(
+        [fi for _, fi in required_fields] + [fi for _, fi in optional_fields]
+    )
+    return signature, input_models
 
 
 def _build_omit_tree(omit_patterns: tuple[str, ...]) -> dict[str, object]:
@@ -462,40 +733,14 @@ def _visible_model_fields(
     return visible
 
 
-def _select_item_keys(
-    names: list[str], *, max_keys: int, prioritize_ids: bool
-) -> list[str]:
-    if len(names) <= max_keys:
-        return names
-    selected = list(names[:max_keys])
-    if not prioritize_ids:
-        return selected
-    for candidate in names[max_keys:]:
-        if candidate not in _ITEM_KEY_RANK:
-            continue
-        for idx in range(len(selected) - 1, -1, -1):
-            if selected[idx] not in _ITEM_KEY_RANK:
-                selected[idx] = candidate
-                break
-    return selected
-
-
 def _item_model_skeleton(
     model: type[BaseModel],
     omit_tree: dict[str, object] | None,
-    *,
-    max_keys: int = 8,
-    prioritize_ids: bool = True,
 ) -> str:
     visible = [fname for fname, _ in _visible_model_fields(model, omit_tree)]
     if not visible:
         return "{}"
-    shown = _select_item_keys(visible, max_keys=max_keys, prioritize_ids=prioritize_ids)
-    extra = len(visible) - len(shown)
-    body = ", ".join(shown)
-    if extra > 0:
-        body = f"{body}, +{extra}"
-    return "{" + body + "}"
+    return "{" + ", ".join(visible) + "}"
 
 
 def _nested_child_skeleton(
@@ -512,7 +757,7 @@ def _nested_child_skeleton(
             star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
             return (
                 f"{fname}: ["
-                f"{_item_model_skeleton(inner, star_omit if isinstance(star_omit, dict) else None, max_keys=8)}"
+                f"{_item_model_skeleton(inner, star_omit if isinstance(star_omit, dict) else None)}"
                 "]"
             )
     if origin is dict:
@@ -522,7 +767,7 @@ def _nested_child_skeleton(
             star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
             return (
                 f"{fname}: dict[str, "
-                f"{_item_model_skeleton(val, star_omit if isinstance(star_omit, dict) else None, max_keys=6)}"
+                f"{_item_model_skeleton(val, star_omit if isinstance(star_omit, dict) else None)}"
                 "]"
             )
     if isinstance(unwrapped, type) and issubclass(unwrapped, BaseModel):
@@ -573,7 +818,6 @@ def _root_type_skeleton(
                     + _item_model_skeleton(
                         inner,
                         star_omit if isinstance(star_omit, dict) else None,
-                        max_keys=10,
                     )
                     + "]"
                 )
@@ -592,7 +836,6 @@ def _root_type_skeleton(
                     + _item_model_skeleton(
                         val,
                         star_omit if isinstance(star_omit, dict) else None,
-                        max_keys=6,
                     )
                     + "]"
                 )
@@ -600,9 +843,7 @@ def _root_type_skeleton(
     if isinstance(unwrapped, type):
         if issubclass(unwrapped, BaseModel):
             if fname in _SHARED_META_OUTPUT_FIELDS:
-                return _item_model_skeleton(
-                    unwrapped, sub_omit, max_keys=4, prioritize_ids=False
-                )
+                return _item_model_skeleton(unwrapped, sub_omit)
             vis = _visible_model_fields(unwrapped, sub_omit)
             if not vis:
                 return None if (sub_omit or unwrapped.model_fields) else "{}"
@@ -617,10 +858,8 @@ def _root_type_skeleton(
                         else None
                     ),
                 )
-                for cfn, cann in vis[:24]
+                for cfn, cann in vis
             ]
-            if len(vis) > 24:
-                parts.append(f"+{len(vis) - 24}")
             return "{" + ", ".join(parts) + "}"
         return unwrapped.__name__
     return "json"
@@ -675,7 +914,8 @@ def _compact_evidence_views(spec: ToolSpec) -> dict[str, str]:
 
 
 def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
-    """Minimal call contract: MRO-grouped inputs, typed output_shape, and all omit_views."""
+    """Minimal call contract: typed inputs, input_models, output_shape, and all omit_views."""
+    input_sig, input_models = _compact_input_signature(spec)
     record: ServiceResult = {
         "tool": spec.name,
         "family": spec.family,
@@ -684,7 +924,8 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
         "tier": spec.tier,
         "input_modes": list(spec.input_modes),
         "summary": spec.summary,
-        "input": _compact_input_signature(spec),
+        "input": input_sig,
+        **({"input_models": input_models} if input_models else {}),
         "output_shape": _compact_output_shape(spec),
     }
     if not spec.rest_path or not spec.expose_mcp:

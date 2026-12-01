@@ -32,7 +32,7 @@ _TIER_HINT = "|".join(get_args(ToolTier))
 MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 12 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
     "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）、tier（primary/specialized）或多词 q 筛选。"
-    "已知契约直接 run_calculation；未知参数用 discover_tools(detail='brief') 看全量可选开关、窗口上限、output_shape 与视图，仅需 JSON Schema 时用 detail='full'。"
+    "已知契约直接 run_calculation；未知参数传 tool/tools 默认返回零盲猜 brief 契约（含入参类型/默认值、input_models、窗口上限、output_shape 与视图），批量契约查 tool='batch'；仅需完整 JSON Schema（input_schema/output_schema）时传 detail='full'。"
     '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 return_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
 )
@@ -87,7 +87,6 @@ class _ToolValidationFeedback(Middleware):
                             "tool",
                             "tools",
                             "detail",
-                            "include_output_schema",
                         )
                         if tool_name == "discover_tools"
                         else None
@@ -143,7 +142,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="discover_tools",
-        description="发现工具与契约；无参返回索引与 tradition_profiles，detail=brief/full 需筛选。",
+        description="发现工具与契约；无参返回索引与 tradition_profiles，传 tool/tools 默认返回零盲猜 brief（支持 tool='batch'），detail=brief/full 需筛选。",
         annotations=meta_annotations,
         tags={"meta"},
     )
@@ -156,8 +155,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         q: str | None = Field(default=None, description="多词搜索"),
         tool: str | None = None,
         tools: str | list[str] | None = None,
-        detail: DiscoveryDetail = "summary",
-        include_output_schema: bool = False,
+        detail: DiscoveryDetail | None = None,
     ) -> ToolResult:
         try:
             manifest = discover_specs(
@@ -172,7 +170,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
                 tools=tools,
                 surface="mcp",
                 detail=detail,
-                include_output_schema=include_output_schema,
                 allowed_names=allowed_tools,
             )
             return protocol_result(manifest, failed=False)

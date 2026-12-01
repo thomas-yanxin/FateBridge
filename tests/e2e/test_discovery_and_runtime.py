@@ -54,19 +54,16 @@ def test_catalog_has_82_tools_12_families_and_clean_output_schemas(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("detail_level", DISCOVERY_DETAILS)
-@pytest.mark.parametrize("include_output_schema", (False, True))
-async def test_discovery_detail_and_output_schema_toggle_across_surfaces(
+async def test_discovery_detail_levels_across_surfaces(
     mcp_client: Client,
     rest_client: TestClient,
     detail_level: Literal["brief", "summary", "full"],
-    include_output_schema: bool,
 ) -> None:
     import fatebridge
 
     py_manifest = fatebridge.discover(
         tool="bazi_overview",
         detail=detail_level,
-        include_output_schema=include_output_schema,
     )
     mcp_out = await call_mcp_tool(
         mcp_client,
@@ -74,7 +71,6 @@ async def test_discovery_detail_and_output_schema_toggle_across_surfaces(
         {
             "tool": "bazi_overview",
             "detail": detail_level,
-            "include_output_schema": include_output_schema,
         },
     )
     rest_out = call_rest(
@@ -84,29 +80,60 @@ async def test_discovery_detail_and_output_schema_toggle_across_surfaces(
         params={
             "tool": "bazi_overview",
             "detail": detail_level,
-            "include_output_schema": str(include_output_schema).lower(),
         },
     )
-    cli_args = ["discover", "bazi_overview", "--detail", detail_level]
-    if include_output_schema:
-        cli_args.append("--include-output-schema")
-    cli_out = call_cli(cli_args)
+    cli_out = call_cli(["discover", "bazi_overview", "--detail", detail_level])
 
     assert mcp_out.ok and rest_out.ok and cli_out.ok
     for record in (py_manifest, mcp_out.payload, rest_out.payload, cli_out.payload):
         assert record["tool"] == "bazi_overview"
         assert record["detail"] == detail_level
-        if detail_level == "full" and include_output_schema:
+        if detail_level == "full":
+            assert isinstance(record.get("input_schema"), dict)
             assert isinstance(record.get("output_schema"), dict)
-        else:
-            assert "output_schema" not in record
-        if detail_level == "brief":
-            assert "input_schema" not in record
-        elif detail_level == "summary":
-            assert isinstance(record.get("input_schema"), dict)
-        else:
-            assert isinstance(record.get("input_schema"), dict)
+            assert isinstance(record.get("output_fields"), list)
             assert "example_input" in record
+        elif detail_level == "brief":
+            assert "input_schema" not in record
+            assert "output_schema" not in record
+            assert isinstance(record.get("input"), dict)
+            assert isinstance(record.get("output_shape"), dict)
+            assert isinstance(record.get("evidence_views"), dict)
+        else:
+            assert "input_schema" not in record
+            assert "output_schema" not in record
+            assert isinstance(record.get("surfaces"), dict)
+
+
+@pytest.mark.asyncio
+async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
+    mcp_client: Client,
+    rest_client: TestClient,
+) -> None:
+    import fatebridge
+
+    # 1. Exact tool with omitted detail defaults to "brief" across all 4 surfaces.
+    py_brief = fatebridge.discover(tool="bazi_overview")
+    mcp_brief = await call_mcp_tool(
+        mcp_client, "discover_tools", {"tool": "bazi_overview"}
+    )
+    rest_brief = call_rest(
+        rest_client, "GET", "/api/tools", params={"tool": "bazi_overview"}
+    )
+    cli_brief = call_cli(["discover", "bazi_overview"])
+    assert mcp_brief.ok and rest_brief.ok and cli_brief.ok
+    assert py_brief == mcp_brief.payload == rest_brief.payload == cli_brief.payload
+    assert py_brief["detail"] == "brief"
+
+    # 2. tool="batch" returns uniform batch interface across all 4 surfaces.
+    py_batch = fatebridge.discover(tool="batch")
+    mcp_batch = await call_mcp_tool(mcp_client, "discover_tools", {"tool": "batch"})
+    rest_batch = call_rest(rest_client, "GET", "/api/tools", params={"tool": "batch"})
+    cli_batch = call_cli(["discover", "batch"])
+    assert mcp_batch.ok and rest_batch.ok and cli_batch.ok
+    assert py_batch == mcp_batch.payload == rest_batch.payload == cli_batch.payload
+    assert py_batch["tool"] == "batch"
+    assert py_batch["limits"]["max_calls"] == 64
 
 
 @pytest.mark.asyncio

@@ -357,8 +357,7 @@ async def list_tools(
     tool: str | None = None,
     tools: str | None = None,
     surface: ToolSurface | None = None,
-    detail: DiscoveryDetail = "summary",
-    include_output_schema: bool = False,
+    detail: DiscoveryDetail | None = None,
     _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
     try:
@@ -374,7 +373,6 @@ async def list_tools(
             tools=tools,
             surface=surface,
             detail=detail,
-            include_output_schema=include_output_schema,
         )
     except ParameterError as exception:
         raise HTTPException(

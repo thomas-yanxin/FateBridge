@@ -72,7 +72,6 @@ DISCOVER_ALLOWED_QUERY_PARAMS = (
     "tools",
     "surface",
     "detail",
-    "include_output_schema",
 )
 DISCOVER_QUERY_GUARD = _require_allowed_query_params(DISCOVER_ALLOWED_QUERY_PARAMS)
 

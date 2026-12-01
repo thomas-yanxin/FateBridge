@@ -6,7 +6,6 @@ import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from functools import partial
 from typing import Literal, get_args
 
 from pydantic import (
@@ -20,7 +19,6 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.application.description import (
     describe_brief_spec,
-    describe_input_spec,
     describe_shared_profiles,
     describe_spec,
     resolve_spec,
@@ -82,8 +80,7 @@ class DiscoveryQuery(BaseModel):
     tool: str | None = None
     tools: list[str] | None = None
     surface: ToolSurface | None = None
-    detail: DiscoveryDetail = "summary"
-    include_output_schema: bool = False
+    detail: DiscoveryDetail | None = None
 
     @field_validator("q", mode="before")
     @classmethod
@@ -406,6 +403,43 @@ def _collect_shared_profiles(records: list[ServiceResult]) -> dict[str, str]:
     return describe_shared_profiles(used_profiles)
 
 
+def _factor_shared_input_models(
+    records: list[ServiceResult],
+) -> tuple[list[ServiceResult], dict[str, str]]:
+    """Hoist consistent nested input_models definitions to top-level shared_input_models."""
+    definitions_by_name: dict[str, set[str]] = defaultdict(set)
+    first_def: dict[str, str] = {}
+    for rec in records:
+        models = rec.get("input_models")
+        if not isinstance(models, dict):
+            continue
+        for model_name, sig in models.items():
+            if isinstance(model_name, str) and isinstance(sig, str):
+                definitions_by_name[model_name].add(sig)
+                first_def.setdefault(model_name, sig)
+
+    hoisted: dict[str, str] = {
+        name: first_def[name]
+        for name, sigs in definitions_by_name.items()
+        if len(sigs) == 1
+    }
+    if not hoisted:
+        return records, {}
+
+    factored: list[ServiceResult] = []
+    for rec in records:
+        copied = dict(rec)
+        models = copied.get("input_models")
+        if isinstance(models, dict):
+            remaining = {k: v for k, v in models.items() if k not in hoisted}
+            if remaining:
+                copied["input_models"] = remaining
+            else:
+                copied.pop("input_models", None)
+        factored.append(copied)
+    return factored, hoisted
+
+
 def select_mcp_specs(
     specs: list[ToolSpec],
     *,
@@ -532,8 +566,7 @@ def discover_specs(
     tool: str | None = None,
     tools: list[str] | str | None = None,
     surface: str | None = None,
-    detail: str = "summary",
-    include_output_schema: bool = False,
+    detail: str | None = None,
     allowed_names: set[str] | None = None,
 ) -> ServiceResult:
     try:
@@ -549,12 +582,33 @@ def discover_specs(
                 tools=tools,
                 surface=surface,
                 detail=detail,
-                include_output_schema=include_output_schema,
             )
         )
     except ValidationError as exc:
         failure = validation_error_result(exc, root_model=DiscoveryQuery)
         raise ParameterError(failure["error"], failure["issues"]) from None
+
+    if (
+        query.tool == "batch"
+        and query.tools is None
+        and query.family is None
+        and query.intent is None
+        and query.tradition is None
+        and query.input_mode is None
+        and query.tier is None
+        and query.q is None
+    ):
+        return describe_batch_interface()
+
+    effective_detail: DiscoveryDetail = (
+        query.detail
+        if query.detail is not None
+        else (
+            "brief"
+            if (query.tool is not None or query.tools is not None)
+            else "summary"
+        )
+    )
 
     has_filter = any(
         value is not None
@@ -569,14 +623,14 @@ def discover_specs(
             query.q,
         )
     )
-    if query.detail in {"full", "brief"} and not has_filter:
+    if effective_detail in {"full", "brief"} and not has_filter:
         code = (
             "filter_required_for_full_detail"
-            if query.detail == "full"
+            if effective_detail == "full"
             else "filter_required_for_brief_detail"
         )
         raise ParameterError(
-            f"detail={query.detail} 需配合 tool、tools、family、intent、tradition、input_mode、tier 或 q 过滤，避免全量输出超出上下文预算",
+            f"detail={effective_detail} 需配合 tool、tools、family、intent、tradition、input_mode、tier 或 q 过滤，避免全量输出超出上下文预算",
             [
                 {
                     "path": "detail",
@@ -604,18 +658,14 @@ def discover_specs(
     )
     selected = select_specs(
         specs,
-        **query.model_dump(exclude={"detail", "include_output_schema"}),
+        **query.model_dump(exclude={"detail"}),
         allowed_names=allowed_names,
     )
     describe: Callable[[ToolSpec], ServiceResult]
-    if query.detail == "full":
-        describe = partial(
-            describe_spec, include_output_schema=query.include_output_schema
-        )
-    elif query.detail == "brief":
+    if effective_detail == "full":
+        describe = describe_spec
+    elif effective_detail == "brief":
         describe = describe_brief_spec
-    elif query.tool is not None or query.tools is not None:
-        describe = describe_input_spec
     else:
         describe = summarize_spec
 
@@ -632,9 +682,9 @@ def discover_specs(
         single_record = describe(selected[0])
         single_result: ServiceResult = {
             **single_record,
-            "detail": query.detail,
+            "detail": effective_detail,
         }
-        if query.detail == "brief":
+        if effective_detail == "brief":
             single_shared_profiles = _collect_shared_profiles([single_record])
             if single_shared_profiles:
                 single_result["shared_profiles"] = single_shared_profiles
@@ -649,7 +699,7 @@ def discover_specs(
         "mcp": sum(spec.expose_mcp for spec in pool),
         "total": len(pool),
     }
-    if query.detail == "summary" and not has_filter:
+    if effective_detail == "summary" and not has_filter:
         return {
             "counts": counts,
             "families": families,
@@ -657,29 +707,33 @@ def discover_specs(
             "input_modes": _build_input_mode_counts(pool),
             "tradition_profiles": _build_tradition_profiles(pool),
             "matched_count": len(selected),
-            "detail": query.detail,
+            "detail": effective_detail,
             "by_intent": _build_by_intent_index(selected),
         }
 
     records = [describe(spec) for spec in selected]
     shared_props: dict[str, object] = {}
-    if len(records) >= 2 and (query.detail == "full" or query.tools is not None):
+    if len(records) >= 2 and effective_detail == "full":
         records, shared_props = _factor_shared_input_properties(records)
 
     shared_profiles: dict[str, str] = {}
+    shared_input_models: dict[str, str] = {}
     shared_output_shapes: dict[str, str] = {}
-    if query.detail == "brief":
+    if effective_detail == "brief":
         shared_profiles = _collect_shared_profiles(records)
+        records, shared_input_models = _factor_shared_input_models(records)
         records, shared_output_shapes = _factor_shared_output_shapes(records)
 
     if query.tools is not None:
         result: ServiceResult = {
             "matched_count": len(records),
-            "detail": query.detail,
+            "detail": effective_detail,
             "tools": records,
         }
         if shared_profiles:
             result["shared_profiles"] = shared_profiles
+        if shared_input_models:
+            result["shared_input_models"] = shared_input_models
         if shared_output_shapes:
             result["shared_output_shapes"] = shared_output_shapes
         if shared_props:
@@ -691,11 +745,13 @@ def discover_specs(
         "families": families,
         "traditions": traditions,
         "matched_count": len(selected),
-        "detail": query.detail,
+        "detail": effective_detail,
         "tools": records,
     }
     if shared_profiles:
         result["shared_profiles"] = shared_profiles
+    if shared_input_models:
+        result["shared_input_models"] = shared_input_models
     if shared_output_shapes:
         result["shared_output_shapes"] = shared_output_shapes
     if shared_props:

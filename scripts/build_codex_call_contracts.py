@@ -58,7 +58,9 @@ async def call_contracts() -> list[dict[str, object]]:
     async with Client(create_mcp_app()) as client:
         for name in TOOLS:
             spec = specs[name]
-            result = await client.call_tool("discover_tools", {"tool": spec.name})
+            result = await client.call_tool(
+                "discover_tools", {"tool": spec.name, "detail": "full"}
+            )
             payload = result.structured_content
             assert payload is not None
             contract = payload
