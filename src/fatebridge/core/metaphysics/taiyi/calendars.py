@@ -69,10 +69,10 @@ DEFAULT_MONTH_PROFILE = "jinjing_month_jie_360_v1"
 KEY_MONTH_PROFILE = "key_month_tianzheng_jie_v1"
 MONTH_PROFILES = {DEFAULT_MONTH_PROFILE, KEY_MONTH_PROFILE}
 
-TaiyiDayProfile = Literal["jinjing_day_v1", "key_day_winter_jiazi_v1"]
-DEFAULT_DAY_PROFILE: TaiyiDayProfile = "jinjing_day_v1"
+TaiyiDayProfile = Literal["key_day_winter_jiazi_v1"]
+DEFAULT_DAY_PROFILE: TaiyiDayProfile = "key_day_winter_jiazi_v1"
 KEY_DAY_PROFILE: TaiyiDayProfile = "key_day_winter_jiazi_v1"
-DAY_PROFILES = {DEFAULT_DAY_PROFILE, KEY_DAY_PROFILE}
+DAY_PROFILES = {KEY_DAY_PROFILE}
 
 TaiyiHourProfile = Literal["jinjing_hour_solstice_v1", "key_hour_winter_jiazi_v1"]
 DEFAULT_HOUR_PROFILE = "jinjing_hour_solstice_v1"
@@ -361,21 +361,6 @@ def key_day_origin(
     }
 
 
-def jinjing_day_origin(target_clock: NominalClockLabel) -> dict[str, Any]:
-    """Native continuous JinJing sexagenary day count (甲子日 ≡ 1 mod 60, invariant mod 720)."""
-    # Proleptic Gregorian ordinal 46 = 0001-02-15 is 甲子 (index 0 in 60-cycle).
-    # Adding 720 preserves modulo 60 (ganzhi), modulo 72 (ju), and modulo 240 (gates).
-    count = target_clock.ordinal - 46 + 721
-    ganzhi = get_day_ganzhi(*target_clock.date_parts)
-    return {
-        "target_effective_date": target_clock.date_isoformat(),
-        "target_day_ganzhi": ganzhi,
-        "accumulation": count,
-        "day_boundary": "00:00_selected_clock_sexagenary_continuous",
-        "cycle_60_position": (count - 1) % 60 + 1,
-    }
-
-
 def key_hour_origin(
     winter_clock: NominalClockLabel, target_clock: NominalClockLabel
 ) -> dict[str, Any]:
@@ -572,7 +557,7 @@ def build_day_board(
 ) -> TaiyiBoard:
     profile = DEFAULT_DAY_PROFILE if day_profile is None else day_profile
     if profile not in DAY_PROFILES:
-        raise ValueError("day_profile须选择jinjing_day_v1或key_day_winter_jiazi_v1")
+        raise ValueError("day_profile仅支持key_day_winter_jiazi_v1")
     instant = localize_datetime(seed.input_datetime, seed.timezone)
     validate_seed_civil_clock(seed)
     anchor = previous_solar_term(instant, ("冬至", "夏至"))
@@ -580,22 +565,14 @@ def build_day_board(
     target_clock = nominal_clock_label(instant, seed)
     yin = anchor.name == "夏至"
 
-    if profile == KEY_DAY_PROFILE:
-        origin = key_day_origin(
-            nominal_clock_label(winter.calendar, seed), target_clock
-        )
-        origin.update(
-            winter_anchor_utc=winter.calendar.utc.isoformat(),
-            winter_anchor_provider=winter.resolution_provider,
-        )
-        source_title = "太乙金钥匙续集·日计"
-        classical_author = "太乙金钥匙续集"
-        style_label = "太乙金钥匙·日计"
-    else:
-        origin = jinjing_day_origin(target_clock)
-        source_title = "太乙金镜式经·日计"
-        classical_author = "唐·王希明"
-        style_label = "太乙金镜式经·日计"
+    origin = key_day_origin(nominal_clock_label(winter.calendar, seed), target_clock)
+    origin.update(
+        winter_anchor_utc=winter.calendar.utc.isoformat(),
+        winter_anchor_provider=winter.resolution_provider,
+    )
+    source_title = "太乙金钥匙续集·日计"
+    classical_author = "太乙金钥匙续集"
+    style_label = "太乙金钥匙·日计"
 
     count = origin["accumulation"]
     ruler = origin["target_day_ganzhi"][1]
@@ -609,9 +586,10 @@ def build_day_board(
     clock_basis = (
         "local_apparent_solar" if seed.applied_true_solar else "civil_wall_clock"
     )
-    solar_anchors: dict[str, dict[str, object]] = {"boundary": anchor.as_dict()}
-    if profile == KEY_DAY_PROFILE:
-        solar_anchors["winter_origin"] = winter.as_dict()
+    solar_anchors: dict[str, dict[str, object]] = {
+        "boundary": anchor.as_dict(),
+        "winter_origin": winter.as_dict(),
+    }
     board["style_label"] = style_label
     board["accumulation_label"] = f"日计积日：{count}"
     board["rotation"] = "逆布" if yin else "顺布"
@@ -653,11 +631,10 @@ def build_day_board(
     }
     board["long_cycle_summary"] = {"status": "not_computed_for_selected_mode"}
     board["extra_palace_marks"] = []
-    if profile == KEY_DAY_PROFILE:
-        board["ten_jing"] = key_ten_jing(count, yin)
-        board["winter_origin_selection"] = winter_origin_selection(
-            origin, solar_anchors["winter_origin"], clock_basis
-        )
+    board["ten_jing"] = key_ten_jing(count, yin)
+    board["winter_origin_selection"] = winter_origin_selection(
+        origin, solar_anchors["winter_origin"], clock_basis
+    )
     attach_gate_board(board, "day")
     board["calendar_summary"] = calendar_summary(board)
     return board
@@ -783,12 +760,7 @@ def build_period_board(
     core["ruler_label"] = (
         "月建" if mode == "month" else ("时支（刻家）" if mode == "minute" else "时支")
     )
-    he_anchor = (
-        seed.pillars["day"][1]
-        if mode in {"hour", "minute"} and not is_key_hour
-        else ruler
-    )
-    core["heshen"] = BRANCHES[(1 - BRANCHES.index(he_anchor)) % 12]
+    core["heshen"] = BRANCHES[(1 - BRANCHES.index(ruler)) % 12]
     board = assemble_board(core, calculation_mode=mode)
     term = frame["anchor"]
 

@@ -86,7 +86,7 @@ def build_qimen_board(
     zhifu_star = QIMEN_STAR_DISPLAY[leaders["star"]]
     zhishi_palace = palace_map[leaders["door_gong"]]
     zhishi_door = zhishi_palace["door"]
-    if zhishi_door is None:
+    if zhishi_door is None and leaders["door"] != "中":
         zhishi_door = QIMEN_DOOR_DISPLAY[leaders["door"]]
 
     fushi_hexagram = build_hexagram(
@@ -95,7 +95,11 @@ def build_qimen_board(
             if zhifu_palace["trigram"] == "中"
             else zhifu_palace["trigram"]
         ),
-        lower_name=QIMEN_DOOR_TO_TRIGRAM[zhishi_door],
+        lower_name=(
+            leaders["lodged_gong"]
+            if zhishi_door is None
+            else QIMEN_DOOR_TO_TRIGRAM[zhishi_door]
+        ),
     )
 
     board: dict[str, Any] = {

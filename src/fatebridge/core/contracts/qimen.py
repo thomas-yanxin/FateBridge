@@ -93,6 +93,7 @@ class QimenPalace(PartialOutput):
     door_pressure: bool | None = None
     star_season_state: str | None = None
     wonder_tombs: list[str] | None = None
+    instrument_tombs: list[str] | None = None
     punishments: list[str] | None = None
     branches: list[str] | None = None
     hour_void_branches: list[str] | None = None

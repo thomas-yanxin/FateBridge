@@ -294,20 +294,14 @@ def test_taiyi_day_minute_and_fate_modes() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    # Default jinjing_day_v1
-    day_jj = build_taiyi_board(seed, "male", calculation_mode="day")
-    assert day_jj["calendar_rules"]["day_profile"] == "jinjing_day_v1"
-    assert day_jj["gates"]["status"] == "computed"
-    assert type(day_jj["condition_assessment"]["menju_jiangfa"]) is bool
-    assert len(json.dumps(day_jj, ensure_ascii=False)) < 25000
-
-    # Key day profile
-    day_key = build_taiyi_board(
-        seed, "male", calculation_mode="day", day_profile="key_day_winter_jiazi_v1"
-    )
+    # Default key_day_winter_jiazi_v1
+    day_key = build_taiyi_board(seed, "male", calculation_mode="day")
     assert day_key["calendar_rules"]["day_profile"] == "key_day_winter_jiazi_v1"
+    assert day_key["gates"]["status"] == "computed"
+    assert type(day_key["condition_assessment"]["menju_jiangfa"]) is bool
     assert day_key["ten_jing"]["classical_acceptance_passed"] is True
     assert len(day_key["ten_jing"]["records"]) == 9
+    assert len(json.dumps(day_key, ensure_ascii=False)) < 25000
 
     # Minute (刻家太乙)
     minute_b = build_taiyi_board(seed, "male", calculation_mode="minute")

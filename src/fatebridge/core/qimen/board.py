@@ -41,10 +41,10 @@ FEI_GOD_PROFILES: dict[str, list[str]] = {
         "太阴",
         "六合",
         "白虎",
+        "太常",
         "玄武",
         "九地",
         "九天",
-        "太常",
     ],
     "yanyi_diagrams": [
         "值符",
@@ -52,10 +52,10 @@ FEI_GOD_PROFILES: dict[str, list[str]] = {
         "太阴",
         "六合",
         "勾陈",
+        "太常",
         "朱雀",
         "九地",
         "九天",
-        "太常",
     ],
 }
 
@@ -245,7 +245,7 @@ def build_qimen_leaders(
     origin_index = QIMEN_GUA_SEQUENCE.index(origin)
     star = QIMEN_JIU_XING_BY_NUMERAL[QIMEN_CN_NUMBERS[origin_index]]
     door = QIMEN_DOOR_ROUTE[origin_index]
-    if door == "中":
+    if door == "中" and layout != "fei":
         door = "死" if lodged_gong == "坤" else "生"
 
     stem = hidden if time_ganzhi[0] == "甲" else time_ganzhi[0]
@@ -289,11 +289,14 @@ def compute_hidden_stems(
     time_ganzhi: str,
     leader: QimenLeaders,
 ) -> dict[str, str]:
-    """Compute 暗干 (hidden stems) starting from hour stem at 值使门 palace."""
+    """Compute 暗干 (hidden stems) from hour stem at 值使门 palace, or 中五宫 on 伏吟."""
     hour_stem = (
         leader["zhifu_heaven_stem"] if time_ganzhi[0] == "甲" else time_ganzhi[0]
     )
-    start_palace = leader["door_gong"]
+    is_fuyin = (
+        time_ganzhi[0] == "甲" or leader["raw_star_gong"] == leader["source_gong"]
+    )
+    start_palace = "中" if is_fuyin else leader["door_gong"]
     start_palace_idx = QIMEN_GUA_SEQUENCE.index(start_palace)
     start_stem_idx = QIMEN_EARTH_PLATE_YANG.index(hour_stem)
     step = -1 if leader["dun_type"] == "阴" else 1

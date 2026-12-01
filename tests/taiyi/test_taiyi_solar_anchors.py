@@ -88,7 +88,7 @@ def test_all_source_anchor_profiles_keep_same_run_models_and_text(
     board = result if tool == "taiyi" else result["taiyi"]
     Taiyi.model_validate(board)
     anchors = board["solar_anchors"]
-    winter_expected = profile == "key_hour_winter_jiazi_v1"
+    winter_expected = profile == "key_hour_winter_jiazi_v1" or mode == "day"
     assert set(anchors) == (
         {"boundary", "winter_origin"} if winter_expected else {"boundary"}
     )

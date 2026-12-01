@@ -23,7 +23,7 @@ from fatebridge.utils.birth_input import Gender
 ShehaiMethod = Literal["depth_first", "meng_zhong_first"]
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
 DiurnalMode = Literal["clock", "sunrise_sunset"]
-TaiyiDayProfile = Literal["jinjing_day_v1", "key_day_winter_jiazi_v1"]
+TaiyiDayProfile = Literal["key_day_winter_jiazi_v1"]
 TaiyiTablePolicy = Literal["computed", "printed_table"]
 GuirenProfile = Literal["liuren_common_v1", "tanyuan_xieji_v1"]
 DEFAULT_GUIREN_PROFILE: GuirenProfile = "liuren_common_v1"
@@ -95,7 +95,7 @@ class TaiyiOptions(FateBridgeBaseRequest):
     )
     day_profile: TaiyiDayProfile | None = Field(
         default=None,
-        description="仅day日计：jinjing_day_v1（默认）或 key_day_winter_jiazi_v1（金钥匙冬至前甲子积日十精异数）。",
+        description="仅day日计：key_day_winter_jiazi_v1（默认，金钥匙冬至前甲子积日十精异数）。",
     )
     shiji_profile: TaiyiShijiProfile | None = Field(
         default=None,
@@ -227,8 +227,12 @@ class LiurenYearlyTimingRequest(
         description="涉害计数是否包含地支本位终点（默认 false）。",
     )
     use_true_solar_time: bool = Field(
-        default=False,
-        description="行年默认按钟表历时起算（false）；设 true 并给经度则改用真太阳时。",
+        default=True,
+        description="Enable true solar time correction (default on — 式占 keys off the apparent-solar 时辰)",
+    )
+    birth_year_boundary: Literal["lunar_new_year", "lichun"] = Field(
+        default="lunar_new_year",
+        description="换年口径：lunar_new_year（正月初一，默认）或 lichun（立春）。",
     )
 
 
@@ -361,23 +365,39 @@ class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     )
     qimen_options: QimenOptions = Field(
         default_factory=QimenOptions,
-        description="奇门：ju_method=zhirun（置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；仅支持转盘layout=direct和零平移",
+        description="奇门选项：layout=direct/rotating（转盘）或 fei（飞盘）；ju_method=zhirun（置闰）/chaibu（拆补）/maoshan（茅山）；lodging_policy=kun2/gen8/yin_gen_yang_kun；god_profile=yanyi_text/yanyi_diagrams；season_profile=yanyi_vol1_verse/yanyi_vol3_table/yanyi_vol3_prose；palace_shift=0。",
     )
     taiyi_options: TaiyiOptions = Field(
         default_factory=TaiyiOptions,
-        description="太乙calculation_mode=year/month/day/hour，默认year；仅year可设year_profile=jinjing_year_historical_table_v1选381—385晋历主表，或jinjing_year_qiliang_table_v1选501—505齐梁史历表并保留502年闰标分歧；范围外拒绝，其他两术古历不因而认证；默认年计仍为通用现代农历。仅month可设month_profile=jinjing_month_jie_360_v1（默认金镜）/key_month_tianzheng_jie_v1（金钥匙天地二正，现代节月适配，门数分歧及三门未知保留）；day为金钥匙冬至前甲子积日、所选钟面零时换日，附十精及异数；仅hour可设hour_profile=jinjing_hour_solstice_v1（默认现代至点置一）或key_hour_winter_jiazi_v1（金钥匙完整积时/时支合神/四门，三门主体未决）。shiji_profile 可选《金镜》卷二推演、卷三表列始击并重算客算、或卷三表列始击与客算。接受 calculation_mode、shiji_profile 及对应计法的 year_profile、month_profile、hour_profile。阴阳遁与布盘方向由实际计法和日期决定。日计古历日期仍未复原，不按吉凶择法。",
+        description="太乙选项：calculation_mode=year/month/day/hour/minute/fate（默认year）；year_profile 仅用于 year（默认 jinjing_year_lunar_civil_v1，可选 381—385 晋历主表或 501—505 齐梁史历表）；month_profile 仅用于 month；day_profile 仅用于 day（默认 key_day_winter_jiazi_v1 金钥匙冬至前甲子积日）；hour_profile 仅用于 hour；shiji_profile 与 table_policy 控制始击与局表口径。",
     )
-    liuren_yue: str | None = Field(
+    liuren_yue: EarthlyBranch | None = Field(
         default=None,
-        description="Optional liuren month-general override",
+        description="可选大六壬月将覆盖（英文地支枚举：zi..hai）。",
     )
     liuren_is_diurnal: bool | None = Field(
         default=None,
-        description="Optional liuren day/night override",
+        description="可选大六壬昼夜贵人覆盖：true 昼、false 夜。",
     )
     liuren_guiren_profile: GuirenProfile = Field(
         default=DEFAULT_GUIREN_PROFILE,
-        description="六壬贵人本位：liuren_common_v1（默认通行表）或tanyuan_xieji_v1（探原协纪表）。与金镜明钞／四库当时法的本位逐版对照，不自动择优；昼夜边界、四维寄支及完整合参断法另待验收。",
+        description="六壬贵人本位：liuren_common_v1（默认通行表）或 tanyuan_xieji_v1（探原协纪表）。",
+    )
+    liuren_diurnal_mode: DiurnalMode = Field(
+        default="clock",
+        description="六壬昼夜贵人分界：clock（默认卯至申昼）或 sunrise_sunset（需经纬度按日出日没定昼夜）。",
+    )
+    liuren_month_general_mode: MonthGeneralMode = Field(
+        default="solar_term",
+        description="六壬月将换将规则：solar_term（默认中气换将）或 true_solar_longitude（太阳真黄经30度过宫）。",
+    )
+    liuren_shehai_method: ShehaiMethod = Field(
+        default="depth_first",
+        description="六壬涉害取传法：depth_first（默认深浅度法）或 meng_zhong_first（孟仲季法）。",
+    )
+    liuren_harm_include_terminal: bool = Field(
+        default=False,
+        description="六壬涉害计数是否包含地支本位终点（默认 false）。",
     )
     use_true_solar_time: bool = Field(
         default=True,

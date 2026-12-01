@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.almanac import (
     LUNAR_SUPPLEMENT_START,
     LunarDate,
+    get_bazi_year,
     get_lunar_context,
+    get_solar_terms_for_year,
     localize_datetime,
 )
 from fatebridge.core.metaphysics.common import (
@@ -18,6 +20,7 @@ from fatebridge.core.metaphysics.common import (
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.birth_input import canonical_gender
+from fatebridge.utils.civil_time import gregorian_date_parts
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     SEXAGENARY_INDEX,
@@ -107,16 +110,25 @@ def build_liureng_runyear(
     *,
     birth_lunar_year: int,
     age_reference_timezone: str | None = None,
+    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     age_zone = age_reference_timezone or seed.timezone
     analysis_civil = localize_datetime(seed.input_datetime, seed.timezone)
     target_civil = localize_datetime(analysis_civil, age_zone)
-    target_lunar = get_lunar_context(target_civil, timezone_name=age_zone)
-    if target_lunar is None:
-        raise ValueError("行年需要分析日期的农历年")
-    target_lunar_year = target_lunar["year"]
-    if not isinstance(target_lunar_year, int):
-        raise ValueError("行年需要有效的农历年")
+    if birth_year_boundary == "lichun":
+        target_lunar_year = get_bazi_year(target_civil, age_zone)
+        age_basis = "立春年差加一；立春交节换岁"
+        boundary_label = "立春"
+    else:
+        target_lunar = get_lunar_context(target_civil, timezone_name=age_zone)
+        if target_lunar is None:
+            raise ValueError("行年需要分析日期的农历年")
+        raw_lunar_year = target_lunar["year"]
+        if not isinstance(raw_lunar_year, int):
+            raise ValueError("行年需要有效的农历年")
+        target_lunar_year = raw_lunar_year
+        age_basis = "农历年差加一；正月初一换岁"
+        boundary_label = "正月初一00:00"
     age = target_lunar_year - birth_lunar_year + 1
     if birth_lunar_year not in (birth_year - 1, birth_year) or age < 1:
         raise ValueError("行年分析日期不能早于出生年")
@@ -124,7 +136,7 @@ def build_liureng_runyear(
     basis = {
         "age": age,
         "gender": normalized_gender,
-        "age_basis": "农历年差加一；正月初一换岁",
+        "age_basis": age_basis,
         "rule_id": "liuren.runyear_bingyin_renshen",
         "source_section": "大六壬探原·年命",
         "birth_lunar_year": birth_lunar_year,
@@ -134,7 +146,7 @@ def build_liureng_runyear(
             "analysis_civil_datetime": target_civil.isoformat(),
             "birth_lunar_year": birth_lunar_year,
             "analysis_lunar_year": target_lunar_year,
-            "year_boundary": "正月初一00:00",
+            "year_boundary": boundary_label,
         },
     }
     if normalized_gender == "unknown":
@@ -168,6 +180,16 @@ def lunar_new_year_date(lunar_year: int) -> date:
     return solar
 
 
+def _lichun_date(year: int, timezone_name: str) -> date:
+    lichun = next(
+        term
+        for term in get_solar_terms_for_year(year, timezone_name)
+        if term.name == "立春"
+    )
+    y, m, d = gregorian_date_parts(lichun.calendar.local_ordinal)
+    return date(y, m, d)
+
+
 def build_liureng_runyear_timeline(
     board: dict[str, Any],
     *,
@@ -176,6 +198,8 @@ def build_liureng_runyear_timeline(
     day_ganzhi: str,
     window_start: str | None,
     window_end: str | None,
+    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
+    age_reference_timezone: str | None = None,
 ) -> list[dict[str, Any]]:
     """Build window-filtered lunar-year timeline entries (empty when unbounded)."""
     if window_start is None and window_end is None:
@@ -206,13 +230,18 @@ def build_liureng_runyear_timeline(
     day_element = stem_element_text(day_ganzhi[0])
     normalized_gender = canonical_gender(gender)
 
+    zone_name = age_reference_timezone or "Asia/Shanghai"
     timeline: list[dict[str, Any]] = []
     for ly in range(min_lunar, max_lunar + 1):
         age = ly - birth_lunar_year + 1
         if age < 1:
             continue
-        start_date = lunar_new_year_date(ly)
-        end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
+        if birth_year_boundary == "lichun":
+            start_date = _lichun_date(ly, zone_name)
+            end_date = _lichun_date(ly + 1, zone_name) - timedelta(days=1)
+        else:
+            start_date = lunar_new_year_date(ly)
+            end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
         if not overlaps_window(start_date, end_date, window_start, window_end):
             continue
         if normalized_gender == "unknown":

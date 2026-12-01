@@ -255,7 +255,7 @@ class RenRunyearAgeCalendar(PartialOutput):
     analysis_civil_datetime: str | None = None
     birth_lunar_year: int | None = None
     analysis_lunar_year: int | None = None
-    year_boundary: Literal["正月初一00:00"] | None = None
+    year_boundary: Literal["正月初一00:00", "立春"] | None = None
     scope: str | None = None
 
 

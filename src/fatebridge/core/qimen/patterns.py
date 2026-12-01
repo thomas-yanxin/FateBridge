@@ -12,6 +12,8 @@ from fatebridge.core.qimen.board import (
     QimenLeaders,
     compute_horse_star,
 )
+from fatebridge.utils.civil_clock import format_utc_offset
+from fatebridge.utils.civil_time import utc_calendar
 from fatebridge.utils.data import (
     BRANCH_ELEMENTS,
     ELEMENT_CONTROLS,
@@ -19,6 +21,22 @@ from fatebridge.utils.data import (
     STEM_ELEMENTS,
 )
 from fatebridge.utils.timezones import timezone_rules_metadata
+
+
+def qimen_civil_clock_resolution(
+    seed: MetaphysicsSeed, declared_offset: str
+) -> dict[str, Any]:
+    offset = seed.input_datetime.utcoffset()
+    if offset is None:
+        raise ValueError("奇门偏移回执须使用已消歧的民用实际时刻")
+    return {
+        "method": "explicit_input_offset_checked_against_named_zone",
+        "timezone": seed.timezone,
+        "input_utc_offset": declared_offset,
+        "resolved_utc_offset": format_utc_offset(offset),
+        "fold": seed.input_datetime.fold,
+        "instant_utc": utc_calendar(seed.input_datetime).isoformat(),
+    }
 
 DEFAULT_SEASON_PROFILE = "yanyi_vol1_verse"
 RULESET_ID = "qimen_dunjia_v3"
@@ -164,6 +182,14 @@ PRINTED_EXAMPLES = {
 }
 
 WONDER_TOMBS = {"乙": "坤", "丙": "乾", "丁": "艮"}
+INSTRUMENT_TOMBS = {
+    "戊": "乾",
+    "己": "艮",
+    "庚": "艮",
+    "辛": "巽",
+    "壬": "巽",
+    "癸": "坤",
+}
 
 PUNISHMENT_BY_HEAD: dict[str, tuple[str, str, str]] = {
     "甲子": ("戊", "卯", "震"),
@@ -199,6 +225,8 @@ TIAN_XIAN_HOURS: dict[str, frozenset[str]] = {
 DE_SHI = {"乙": {"己", "辛"}, "丙": {"戊", "庚"}, "丁": {"壬", "癸"}}
 
 STEM_KEY_PATTERNS: dict[tuple[str, str], tuple[str, str]] = {
+    ("戊", "丙"): ("dragon_returns_head", "青龙返首"),
+    ("丙", "戊"): ("flying_bird_enters_cave", "飞鸟跌穴"),
     ("庚", "癸"): ("big_grid", "大格"),
     ("庚", "壬"): ("small_grid", "小格"),
     ("庚", "己"): ("punishment_grid", "刑格"),
@@ -219,6 +247,7 @@ THREE_DECEPTIONS = {
 FIVE_JIA = (
     ("heaven_jia", "天假", "景门", frozenset("乙丙丁"), "九天"),
     ("earth_jia", "地假", "杜门", frozenset("丁己癸"), "九地"),
+    ("human_jia", "人假", "惊门", frozenset("壬"), "九天"),
     ("spirit_jia", "神假", "伤门", frozenset("丁己癸"), "九地"),
     ("ghost_jia", "鬼假", "死门", frozenset("丁己癸"), "九地"),
 )
@@ -244,6 +273,7 @@ AUSPICIOUS_PATTERN_IDS = frozenset(
         "rest_deception",
         "heaven_jia",
         "earth_jia",
+        "human_jia",
         "spirit_jia",
         "ghost_jia",
         "jade_maiden_gate",
@@ -254,6 +284,7 @@ CONFLICTING_PATTERN_IDS = frozenset(
     {
         "door_pressure",
         "wonder_tomb",
+        "instrument_tomb",
         "six_instrument_punishment",
         "big_grid",
         "small_grid",
@@ -466,7 +497,7 @@ def enrich_qimen_evidence(
             else None
         )
 
-        # Wonder tombs (三奇入墓)
+        # Wonder tombs (三奇入墓) & Six-instrument tombs (六仪入墓)
         tombs = [s for s in palace["heaven_stems"] if WONDER_TOMBS.get(s) == trigram]
         palace["wonder_tombs"] = tombs
         for sky in tombs:
@@ -474,6 +505,19 @@ def enrich_qimen_evidence(
                 {
                     "rule_id": "wonder_tomb",
                     "name": "三奇入墓",
+                    "palace": palace["name"],
+                    "facts": {"heaven_stem": sky, "trigram": trigram},
+                }
+            )
+        instr_tombs = [
+            s for s in palace["heaven_stems"] if INSTRUMENT_TOMBS.get(s) == trigram
+        ]
+        palace["instrument_tombs"] = instr_tombs
+        for sky in instr_tombs:
+            patterns.append(
+                {
+                    "rule_id": "instrument_tomb",
+                    "name": "六仪入墓",
                     "palace": palace["name"],
                     "facts": {"heaven_stem": sky, "trigram": trigram},
                 }
@@ -680,24 +724,6 @@ def _append_palace_patterns(
                 )
             ground_head = earth == hidden_head and trigram == native_host
             moving_head = sky == hidden_head and trigram == leader["star_gong"]
-            if sky == "丙" and ground_head:
-                patterns.append(
-                    {
-                        "rule_id": "flying_bird_enters_cave",
-                        "name": "飞鸟跌穴",
-                        "palace": pname,
-                        "facts": facts,
-                    }
-                )
-            if moving_head and earth == "丙":
-                patterns.append(
-                    {
-                        "rule_id": "dragon_returns_head",
-                        "name": "青龙返首",
-                        "palace": pname,
-                        "facts": facts,
-                    }
-                )
             if sky == "庚" and ground_head:
                 patterns.append(
                     {
@@ -753,15 +779,6 @@ def _append_palace_patterns(
                             "facts": facts,
                         }
                     )
-            if sky == "乙" and earth == "癸" and door == "休门":
-                patterns.append(
-                    {
-                        "rule_id": "dragon_dun",
-                        "name": "龙遁",
-                        "palace": pname,
-                        "facts": facts,
-                    }
-                )
             if day_stem != "甲":
                 if sky == "庚" and earth == day_stem:
                     patterns.append(
@@ -828,13 +845,20 @@ def _append_palace_patterns(
                     "facts": {"heaven_stem": "乙", "door": door, "trigram": trigram},
                 }
             )
-        if sky == "乙" and door == "休门" and trigram == "坎":
+        if sky == "乙" and door == "休门" and (
+            trigram == "坎" or "癸" in palace["earth_stems"]
+        ):
+            dun_facts: dict[str, Any] = {"heaven_stem": "乙", "door": door}
+            if trigram == "坎":
+                dun_facts["trigram"] = trigram
+            if "癸" in palace["earth_stems"]:
+                dun_facts["earth_stem"] = "癸"
             patterns.append(
                 {
                     "rule_id": "dragon_dun",
                     "name": "龙遁",
                     "palace": pname,
-                    "facts": {"heaven_stem": "乙", "door": door, "trigram": trigram},
+                    "facts": dun_facts,
                 }
             )
         if (sky == "乙" and door in {"休门", "生门"} and trigram == "艮") or (

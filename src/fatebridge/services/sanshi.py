@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
-from fatebridge.core.almanac import get_lunar_context, localize_datetime
+from fatebridge.core.almanac import get_bazi_year, get_lunar_context, localize_datetime
 from fatebridge.core.metaphysics.jinkou import (
     build_jinkou_board,
     build_jinkou_year_fate,
@@ -16,6 +16,7 @@ from fatebridge.core.metaphysics.liureng import (
     ShehaiMethod,
     add_year_fate_membership,
     apply_year_fate_emptiness,
+    apply_year_fate_god_yin,
     build_liureng_board,
     build_liureng_runyear,
     build_liureng_runyear_timeline,
@@ -44,11 +45,11 @@ from fatebridge.core.metaphysics.taiyi import (
     civil_clock_resolution,
 )
 from fatebridge.core.qimen import build_qimen_with_options
+from fatebridge.core.qimen.patterns import qimen_civil_clock_resolution
 from fatebridge.core.requests.base import BRANCH_TO_ZH, EarthlyBranch
 from fatebridge.services.birth_context import build_unknown_hour_coverage
 from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.civil_clock import format_utc_offset
-from fatebridge.utils.civil_time import utc_calendar, utc_ordering_key
+from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -118,6 +119,22 @@ def calculate_liureng_gods(
     )
     if derivation is not None:
         liureng["birth_year_derivation"] = derivation
+        natal_branch = derivation["natal_branch"]
+        apply_year_fate_emptiness(
+            liureng["emptiness_evidence"],
+            natal=natal_branch,
+            annual=None,
+        )
+        natal_upper = next(
+            row["sky_branch"]
+            for row in liureng["twelve_board"]
+            if row["earth_branch"] == natal_branch
+        )
+        apply_year_fate_god_yin(
+            liureng,
+            natal_upper=natal_upper,
+            annual_upper=None,
+        )
     liureng["engine"] = "fatebridge-offline"
     return {
         "analysis_type": "大六壬起课",
@@ -143,14 +160,15 @@ def calculate_liureng_runyear(
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
     analysis_latitude: float | None = None,
-    use_true_solar_time: bool = False,
-    true_solar_explicit: bool = False,
+    use_true_solar_time: bool = True,
+    true_solar_explicit: bool = True,
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",
     month_general_mode: MonthGeneralMode = "solar_term",
     shehai_method: ShehaiMethod = "depth_first",
     harm_include_terminal: bool = False,
     guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -167,7 +185,7 @@ def calculate_liureng_runyear(
         analysis_utc_offset=analysis_utc_offset,
         analysis_longitude=analysis_longitude,
         use_true_solar_time=use_true_solar_time,
-        true_solar_explicit=use_true_solar_time or true_solar_explicit,
+        true_solar_explicit=true_solar_explicit,
     )
     birth_zone, birth_zone_source = resolve_runyear_birth_zone(
         person.birth_timezone, person.birth_place, person.birth_longitude
@@ -199,18 +217,22 @@ def calculate_liureng_runyear(
             "行年分析日期不能早于出生日期",
             [{"path": "analysis_year", "code": "chronology_error"}],
         )
-    birth_lunar = get_lunar_context(birth_moment, timezone_name=birth_zone)
-    if birth_lunar is None:
-        raise ParameterError(
-            "行年需要出生日期的农历年",
-            [{"path": "birth_year", "code": "out_of_supported_range"}],
-        )
-    birth_lunar_year = birth_lunar.get("year")
-    if not isinstance(birth_lunar_year, int):
-        raise ParameterError(
-            "行年需要出生日期的农历年",
-            [{"path": "birth_year", "code": "out_of_supported_range"}],
-        )
+    if birth_year_boundary == "lichun":
+        birth_effective_year = get_bazi_year(birth_moment, birth_zone)
+    else:
+        birth_lunar = get_lunar_context(birth_moment, timezone_name=birth_zone)
+        if birth_lunar is None:
+            raise ParameterError(
+                "行年需要出生日期的农历年",
+                [{"path": "birth_year", "code": "out_of_supported_range"}],
+            )
+        birth_lunar_year = birth_lunar.get("year")
+        if not isinstance(birth_lunar_year, int):
+            raise ParameterError(
+                "行年需要出生日期的农历年",
+                [{"path": "birth_year", "code": "out_of_supported_range"}],
+            )
+        birth_effective_year = birth_lunar_year
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -232,25 +254,28 @@ def calculate_liureng_runyear(
         seed,
         gender=person.gender or "unknown",
         birth_year=person.birth_year,
-        birth_lunar_year=birth_lunar_year,
+        birth_lunar_year=birth_effective_year,
         age_reference_timezone=birth_zone,
+        birth_year_boundary=birth_year_boundary,
     )
     runyear["engine"] = "fatebridge-offline"
     runyear["birth_civil_clock"] = birth_clock
     runyear["year_fate"] = build_year_fate(
         liureng,
         day_ganzhi="".join(seed.pillars["day"]),
-        birth_lunar_year=birth_lunar_year,
+        birth_lunar_year=birth_effective_year,
         runyear_ganzhi=runyear["ganzhi"],
         runyear_reason=runyear.get("reason"),
     )
     runyear["annual_timeline"] = build_liureng_runyear_timeline(
         liureng,
         gender=person.gender or "unknown",
-        birth_lunar_year=birth_lunar_year,
+        birth_lunar_year=birth_effective_year,
         day_ganzhi="".join(seed.pillars["day"]),
         window_start=window_start,
         window_end=window_end,
+        birth_year_boundary=birth_year_boundary,
+        age_reference_timezone=birth_zone,
     )
     add_year_fate_membership(liureng, runyear["year_fate"])
     apply_year_fate_emptiness(
@@ -310,17 +335,9 @@ def calculate_qimen_analysis(
     qimen = build_qimen_with_options(seed, qimen_options)
     qimen["engine"] = "fatebridge-offline"
     if analysis_utc_offset is not None:
-        offset = seed.input_datetime.utcoffset()
-        assert offset is not None
-        resolution = {
-            "method": "explicit_input_offset_checked_against_named_zone",
-            "timezone": seed.timezone,
-            "input_utc_offset": analysis_utc_offset,
-            "resolved_utc_offset": format_utc_offset(offset),
-            "fold": seed.input_datetime.fold,
-            "instant_utc": utc_calendar(seed.input_datetime).isoformat(),
-        }
-        qimen["calendar_policy"]["civil_clock_resolution"] = resolution
+        qimen["calendar_policy"]["civil_clock_resolution"] = (
+            qimen_civil_clock_resolution(seed, analysis_utc_offset)
+        )
     return {
         "analysis_type": "奇门遁甲",
         "analysis_context": _analysis_context_payload(seed),
@@ -578,9 +595,13 @@ def calculate_sanshiunited_analysis(
     analysis_longitude: float | str | None = None,
     qimen_options: dict[str, Any] | None = None,
     taiyi_options: dict[str, Any] | None = None,
-    liuren_yue: str | None = None,
+    liuren_yue: EarthlyBranch | str | None = None,
     liuren_is_diurnal: bool | None = None,
     liuren_guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    liuren_diurnal_mode: DiurnalMode = "clock",
+    liuren_month_general_mode: MonthGeneralMode = "solar_term",
+    liuren_shehai_method: ShehaiMethod = "depth_first",
+    liuren_harm_include_terminal: bool = False,
     use_true_solar_time: bool = True,
     corner_lodging: Literal[
         "unassessed", "first_branch", "second_branch", "both"
@@ -603,6 +624,10 @@ def calculate_sanshiunited_analysis(
         liuren_yue=liuren_yue,
         liuren_is_diurnal=liuren_is_diurnal,
         liuren_guiren_profile=liuren_guiren_profile,
+        liuren_diurnal_mode=liuren_diurnal_mode,
+        liuren_month_general_mode=liuren_month_general_mode,
+        liuren_shehai_method=liuren_shehai_method,
+        liuren_harm_include_terminal=liuren_harm_include_terminal,
         use_true_solar_time=use_true_solar_time,
         corner_lodging=corner_lodging,
     )
