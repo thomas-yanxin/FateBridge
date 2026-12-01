@@ -117,6 +117,8 @@ class ZiweiStructuralEvidence(PartialOutput):
     major_stars: list[str] | None = None
     is_empty_main_palace: bool | None = None
     sanfang_sizheng_branches: list[str] | None = None
+    adjacent_branches: list[str] | None = None
+    anhe_branch: str | None = None
     opposite_stars_relocated: bool | None = None
 
 
@@ -278,32 +280,6 @@ class WuxingJu(PartialOutput):
     number: int | None = None
 
 
-class ZiweiPalaceSihuaOccurrence(PartialOutput):
-    palace_name: str
-    branch: str
-    calculation_path: str
-
-
-class ZiweiPalaceSihuaOrigin(PartialOutput):
-    source_palace: str
-    source_stem: str
-    source_branch: str
-    self_transformation: bool | None = None
-
-
-class ZiweiPalaceSihuaGroup(PartialOutput):
-    transformation: Literal["lu", "quan", "ke", "ji"]
-    target_star: str
-    target_occurrences: list[ZiweiPalaceSihuaOccurrence]
-    origins: list[ZiweiPalaceSihuaOrigin] = Field(min_length=1)
-
-
-class ZiweiPalaceSihuaRelations(PartialOutput):
-    policy: Literal["selected_natal_table_reused_for_palace_stems"] | None = None
-    sihua_rule: str | None = None
-    groups: list[ZiweiPalaceSihuaGroup] | None = None
-
-
 class ZiweiFlyingMatrixRow(PartialOutput):
     palace_name: str | None = None
     palace_branch: str | None = None
@@ -341,7 +317,6 @@ class ZiweiNamedPatternEvidence(PartialOutput):
     total_checked: int | None = None
     matched_count: int | None = None
     matched: list[ZiweiPatternRecord] | None = None
-    unmatched_ids: list[str] | None = None
 
 
 class ZiweiBirth(PartialOutput):
@@ -354,7 +329,6 @@ class ZiweiBirth(PartialOutput):
     reading_view: ZiweiReadingView | None = None
     named_patterns: ZiweiNamedPatternEvidence | None = None
     flying_sihua: ZiweiFlyingSihua | None = None
-    palace_sihua_relations: ZiweiPalaceSihuaRelations | None = None
     void_systems: ZiweiVoidSystems | None = None
     chart_masters: ZiweiChartMasters | None = None
     calendar_cycles: Annotated[ZiweiCycleRules | None, FULL_FACT] = None
@@ -454,6 +428,7 @@ class ZiweiNominalAgeCalendar(PartialOutput):
     basis: Literal["birth_civil_timezone"] | None = None
     age_divide: Literal["normal", "birthday"] | None = None
     day_divide: Literal["current", "forward"] | None = None
+    year_divide: Literal["normal", "exact"] | None = None
     rule: str | None = None
     timezone: str | None = None
     birth_datetime: str | None = None
@@ -464,6 +439,8 @@ class ZiweiNominalAgeCalendar(PartialOutput):
     target_lunar_date: LunarDate | None = None
     birth_lunar_year: int | None = None
     target_lunar_year: int | None = None
+    birth_effective_year: int | None = None
+    target_effective_year: int | None = None
     birth_placement_lunar_year: int | None = None
     target_civil_lunar_year: int | None = None
     nominal_age: int | None = None
@@ -515,6 +492,25 @@ class ZiweiMonthlyItem(PartialOutput):
     mutagen: dict[str, str] | None = None
 
 
+class ZiweiStackedSihuaStar(PartialOutput):
+    star: str
+    natal_palace_name: str | None = None
+    natal_branch: str | None = None
+    hits: list[str]
+
+
+class ZiweiStackedSihuaPalace(PartialOutput):
+    natal_palace_name: str
+    natal_branch: str
+    hits: list[str]
+
+
+class ZiweiStackedSihua(PartialOutput):
+    layers_evaluated: list[str] | None = None
+    by_star: list[ZiweiStackedSihuaStar] | None = None
+    by_palace: list[ZiweiStackedSihuaPalace] | None = None
+
+
 class ZiweiHoroscope(PartialOutput):
     annual_cycles: Annotated[ZiweiYearBranchCycles | None, FULL_FACT] = None
     natal_prerequisites: ZiweiHoroscopeNatalPrerequisites | None = None
@@ -530,6 +526,7 @@ class ZiweiHoroscope(PartialOutput):
     childhood_limit: ZiweiChildhoodLimit | None = None
     interpretation_scope: ZiweiInterpretationScope | None = None
     scopes: dict[ZiweiScopeName, ZiweiScope] | None = None
+    stacked_sihua: ZiweiStackedSihua | None = None
     decadal_list: list[ZiweiDecadalItem] | None = None
     yearly_list: list[ZiweiYearlyItem] | None = None
     monthly_list: list[ZiweiMonthlyItem] | None = None

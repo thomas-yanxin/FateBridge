@@ -41,7 +41,7 @@ class ZiweiSharedOptions(FateBridgeRequest):
     )
     school: ZiweiSchool = Field(
         default=DEFAULT_ZIWEI_SCHOOL,
-        description="紫微流派：default（通行三合/iztro基线）、zhongzhou（中州派：年支定命主、阴男阳女天伤天使互换、截空、大耗/龙德/劫杀、岁破）、quanshu（全书摘录）、feixing（飞星/钦天四化矩阵与来因宫）。",
+        description="紫微流派：default（通行三合/iztro基线）、zhongzhou（中州派：年支定命主、阴男阳女天伤天使互换、截空、大耗/龙德/劫杀、岁破、庚干天府科、五级庙旺表ziwei_doushu_zz）、quanshu（全书摘录）、feixing（飞星/钦天四化矩阵与来因宫）。",
     )
     astro_type: ZiweiAstroType = Field(
         default=DEFAULT_ZIWEI_ASTRO_TYPE,
@@ -57,7 +57,7 @@ class ZiweiSharedOptions(FateBridgeRequest):
     )
     sihua_source: ZiweiSihuaSource = Field(
         default="rule_profile",
-        description="四化表：rule_profile（随流派/配置）、iztro_2_5_8、quanshu_v2、naj_ming_v1（明刊庚日武同相）、feixing_liang（梁若瑜飞星）、qintian（钦天四化）。",
+        description="四化表：rule_profile（随流派/配置）、iztro_2_5_8、quanshu_v2、naj_ming_v1（明刊庚日武同相）、feixing_liang（梁若瑜飞星）、qintian（钦天四化）、zhongzhou（中州派庚干阳武府同）。",
     )
     brightness_source: ZiweiBrightnessSource = Field(
         default="rule_profile", description=BRIGHTNESS_SOURCE_DESCRIPTION

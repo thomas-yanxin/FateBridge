@@ -45,7 +45,7 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
     assert "天伤" in by_name_def["仆役宫"] and "天使" in by_name_def["疾厄宫"]
     assert "天伤" in by_name_zz["疾厄宫"] and "天使" in by_name_zz["仆役宫"]
 
-    # 单星截空 (己年 -> 酉), 无 截路/空亡; 另有 大耗/龙德/劫杀; 岁前称 岁破
+    # 岁前称 岁破
     all_zz_stars = {s for stars in by_name_zz.values() for s in stars}
     assert "截空" in all_zz_stars
     assert "截路" not in all_zz_stars and "空亡" not in all_zz_stars
@@ -57,6 +57,37 @@ def test_oracle_zhongzhou_school_and_astro_types() -> None:
         ]
     ]
     assert "岁破" in suiqian_names and "大耗" not in suiqian_names
+
+    # 中州派默认绑定中州四化（庚干：阳武府同）与5级庙旺表 ziwei_doushu_zz（庙旺平闲陷）
+    assert zz_chart["ruleset"]["sihua_rule"] == "zhongzhou"
+    assert zz_chart["ruleset"]["brightness_rule"] == "ziwei_doushu_zz"
+    zz_grades = {
+        s["brightness"]
+        for p in zz_chart["palaces"]
+        for s in p["stars_detail"]
+        if s["brightness"] is not None
+    }
+    assert zz_grades <= {"庙", "旺", "平", "闲", "陷"}
+    assert "闲" in zz_grades
+    assert not (zz_grades & {"得", "利", "不"})
+
+    geng_person = create_person_info(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_timezone="Asia/Shanghai",
+        gender="male",
+        use_true_solar_time=False,
+    )
+    geng_zz = calculate_ziwei_birth(geng_person, school="zhongzhou")
+    assert geng_zz["sihua"] == {
+        "lu": "太阳",
+        "quan": "武曲",
+        "ke": "天府",
+        "ji": "天同",
+    }
 
     # 天地人三盘: earth 以身宫为命宫, human 以福德宫为命宫
     earth = calculate_ziwei_birth(person, school="zhongzhou", astro_type="earth")
@@ -96,8 +127,8 @@ def test_oracle_feixing_qintian_and_geng_variants() -> None:
     assert liang["sihua"] == {
         "lu": "太阳",
         "quan": "武曲",
-        "ke": "天府",
-        "ji": "天相",
+        "ke": "太阴",
+        "ji": "天同",
     }
 
     naj = calculate_ziwei_birth(person, sihua_source="naj_ming_v1")
@@ -168,6 +199,60 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
     liuyue = h_exact["scopes"]["monthly"]
     assert liuyue["flowing_star_basis"]["stem"] == "丙"
     assert liuyue["flowing_star_basis"]["branch"] == "辰"
+
+    # 2024-02-05 (post-Lichun 甲辰, pre-CNY 癸卯): year_divide="exact" counts Lichun years,
+    # uses effective Lichun year_branch_cycle for 小限, and aligns 流月 with horoscope_divide.
+    h_2024_exact_normal_month = calculate_ziwei_horoscope(
+        p2,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        year_divide="exact",
+        horoscope_divide="normal",
+    )
+    assert h_2024_exact_normal_month["nominal_age"] == 35
+    assert h_2024_exact_normal_month["scopes"]["yearly"]["stem"] == "甲"
+    assert h_2024_exact_normal_month["scopes"]["yearly"]["branch"] == "辰"
+    assert (
+        h_2024_exact_normal_month["scopes"]["monthly"]["flowing_star_basis"]["stem"]
+        == "乙"
+    )
+    assert (
+        h_2024_exact_normal_month["scopes"]["monthly"]["flowing_star_basis"]["branch"]
+        == "丑"
+    )
+
+    h_2024_exact_exact_month = calculate_ziwei_horoscope(
+        p2,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        year_divide="exact",
+        horoscope_divide="exact",
+    )
+    assert (
+        h_2024_exact_exact_month["scopes"]["monthly"]["flowing_star_basis"]["stem"]
+        == "丙"
+    )
+    assert (
+        h_2024_exact_exact_month["scopes"]["monthly"]["flowing_star_basis"]["branch"]
+        == "寅"
+    )
+
+    # 小限起宫 for 2002-02-08 (post-Lichun 壬午, pre-CNY 辛巳) uses effective Lichun 午年 -> 辰起顺行
+    h_xiaoxian_exact = calculate_ziwei_horoscope(
+        person,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        year_divide="exact",
+    )
+    assert h_xiaoxian_exact["nominal_age"] == 23
+    # 午年男性小限1岁在辰，23岁 -> (辰 + 22) % 12 = 寅
+    assert h_xiaoxian_exact["scopes"]["minor_limit"]["branch"] == "寅"
 
 
 def test_warm_latency_and_payload_budgets() -> None:

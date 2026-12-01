@@ -32,6 +32,7 @@ from fatebridge.core.solar_time import (
 from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_AGE_DIVIDE,
     DEFAULT_ZIWEI_PROFILE,
+    DEFAULT_ZIWEI_YEAR_DIVIDE,
     ZiweiAgeDivide,
     ZiweiDayDivide,
     ZiweiNatalLeapMonthPolicy,
@@ -623,14 +624,16 @@ def nominal_age_calendar(
     basis: str = "birth_civil_timezone",
     day_divide: ZiweiDayDivide = "current",
     age_divide: ZiweiAgeDivide = DEFAULT_ZIWEI_AGE_DIVIDE,
+    year_divide: ZiweiYearDivide = DEFAULT_ZIWEI_YEAR_DIVIDE,
 ) -> dict[str, Any]:
-    """Compute nominal age (虚岁) aligned with day_divide rollover and age_divide."""
+    """Compute nominal age (虚岁) aligned with day_divide, age_divide, and year_divide."""
     if basis != "birth_civil_timezone":
         raise ValueError("未知紫微岁序口径：" + basis)
     if birth_seed is None:
         raise ValueError("同区岁序需要实际出生时钟；不能仅从给定农历条件盘推断岁序")
     resolved_day_divide = validate_day_divide(day_divide)
     resolved_age_divide = validate_age_divide(age_divide)
+    resolved_year_divide = validate_year_divide(year_divide)
 
     birth_instant = utc_calendar(birth_seed.input_datetime)
     target_instant = utc_calendar(target_seed.input_datetime)
@@ -642,23 +645,40 @@ def nominal_age_calendar(
     target = ZonedCalendar(target_instant, zone).require_datetime()
     validate_local_clock(target, allow_ambiguous=True, clock_label="紫微岁序目标钟时")
 
-    birth_lunar = fast_lunar_dict(_effective_age_date(birth, resolved_day_divide))
-    target_lunar = fast_lunar_dict(_effective_age_date(target, resolved_day_divide))
+    birth_eff_date = _effective_age_date(birth, resolved_day_divide)
+    target_eff_date = _effective_age_date(target, resolved_day_divide)
+    birth_lunar = fast_lunar_dict(birth_eff_date)
+    target_lunar = fast_lunar_dict(target_eff_date)
 
-    year_diff = int(target_lunar["year"]) - int(birth_lunar["year"])
-    if resolved_age_divide == "birthday":
-        after_or_on_bday = (
-            int(target_lunar["month"]),
-            int(bool(target_lunar["is_leap_month"])),
-            int(target_lunar["day"]),
-        ) >= (
-            int(birth_lunar["month"]),
-            int(bool(birth_lunar["is_leap_month"])),
-            int(birth_lunar["day"]),
-        )
-        age = year_diff + (1 if after_or_on_bday else 0)
+    if resolved_year_divide == "exact":
+        birth_effective_year = get_bazi_year(birth, birth_seed.timezone)
+        target_effective_year = get_bazi_year(target, birth_seed.timezone)
+        if resolved_age_divide == "birthday":
+            year_diff = target_eff_date.year - birth_eff_date.year
+            after_or_on_bday = (target_eff_date.month, target_eff_date.day) >= (
+                birth_eff_date.month,
+                birth_eff_date.day,
+            )
+            age = year_diff + (1 if after_or_on_bday else 0)
+        else:
+            age = target_effective_year - birth_effective_year + 1
     else:
-        age = year_diff + 1
+        birth_effective_year = int(birth_lunar["year"])
+        target_effective_year = int(target_lunar["year"])
+        year_diff = target_effective_year - birth_effective_year
+        if resolved_age_divide == "birthday":
+            after_or_on_bday = (
+                int(target_lunar["month"]),
+                int(bool(target_lunar["is_leap_month"])),
+                int(target_lunar["day"]),
+            ) >= (
+                int(birth_lunar["month"]),
+                int(bool(birth_lunar["is_leap_month"])),
+                int(birth_lunar["day"]),
+            )
+            age = year_diff + (1 if after_or_on_bday else 0)
+        else:
+            age = year_diff + 1
 
     if age < 1:
         raise ValueError("同区农历岁序小于1；保留边界失败，不能强制钳为1")
@@ -668,9 +688,18 @@ def nominal_age_calendar(
     )
     target_civil_lunar = (
         target_lunar
-        if target_civil_date == _effective_age_date(target, resolved_day_divide)
+        if target_civil_date == target_eff_date
         else fast_lunar_dict(target_civil_date)
     )
+
+    if resolved_age_divide == "birthday" and resolved_year_divide == "exact":
+        rule_label = "solar_birthday_increment_in_birth_timezone"
+    elif resolved_age_divide == "birthday":
+        rule_label = "lunar_birthday_increment_in_birth_timezone"
+    elif resolved_year_divide == "exact":
+        rule_label = "target_lichun_year_minus_birth_lichun_year_plus_one"
+    else:
+        rule_label = "target_lunar_year_minus_birth_lunar_year_plus_one_with_day_divide"
 
     return {
         "method_id": (
@@ -681,11 +710,8 @@ def nominal_age_calendar(
         "basis": basis,
         "age_divide": resolved_age_divide,
         "day_divide": resolved_day_divide,
-        "rule": (
-            "lunar_birthday_increment_in_birth_timezone"
-            if resolved_age_divide == "birthday"
-            else "target_lunar_year_minus_birth_lunar_year_plus_one_with_day_divide"
-        ),
+        "year_divide": resolved_year_divide,
+        "rule": rule_label,
         "timezone": birth_seed.timezone,
         "birth_datetime": birth.isoformat(sep=" "),
         "target_datetime": target.isoformat(sep=" "),
@@ -695,6 +721,8 @@ def nominal_age_calendar(
         "target_lunar_date": target_lunar,
         "birth_lunar_year": birth_lunar["year"],
         "target_lunar_year": target_lunar["year"],
+        "birth_effective_year": birth_effective_year,
+        "target_effective_year": target_effective_year,
         "birth_placement_lunar_year": birth_placement_year,
         "target_civil_lunar_year": target_civil_lunar["year"],
         "nominal_age": age,

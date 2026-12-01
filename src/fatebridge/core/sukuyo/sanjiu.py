@@ -211,14 +211,37 @@ def assess_ryohan(
     relation: str | None = None,
     special_labels: Sequence[str] = (),
     urgent: bool = False,
+    is_leap_month: bool = False,
+    leap_month_policy: str = "repeat_month",
 ) -> dict[str, Any]:
     """Check Kenyu Lingbi Ryohan (凌犯期間) and invert Sanjiu + 甘露/金刚峰/罗刹 assessments."""
-    window = _ryohan_index().get((lunar_month, month_start_luminary))
-    in_ryohan = bool(window and window[0] <= lunar_day <= window[1])
-    relation_inverted = False
+    normalized_specials = [s for s in special_labels]
+    rasetsu_present = any(s in ("罗刹", "羅刹") for s in normalized_specials)
     effective_assessment: str | None = (
         RELATION_BRIEF[relation][1] if relation in RELATION_BRIEF else None
     )
+    if is_leap_month and leap_month_policy == "unresolved":
+        return {
+            "status": "unresolved_leap_month",
+            "in_ryohan": None,
+            "lunar_month": lunar_month,
+            "lunar_day": lunar_day,
+            "is_leap_month": True,
+            "leap_month_policy": leap_month_policy,
+            "month_start_luminary": month_start_luminary,
+            "matched_window": {},
+            "relation_inverted": False,
+            "effective_assessment": effective_assessment,
+            "special_days_inverted": False,
+            "inverted_special_labels": [],
+            "rasetsu_present": rasetsu_present,
+            "rasetsu_inverted": False,
+            "rasetsu_status": "unresolved_leap_month" if rasetsu_present else None,
+        }
+
+    window = _ryohan_index().get((lunar_month, month_start_luminary))
+    in_ryohan = bool(window and window[0] <= lunar_day <= window[1])
+    relation_inverted = False
     if in_ryohan and relation is not None:
         if relation in ("衰", "危", "壊"):
             relation_inverted = True
@@ -229,13 +252,18 @@ def assess_ryohan(
             relation_inverted = True
             effective_assessment = "不可取用（反凶）"
 
-    normalized_specials = [s for s in special_labels]
     inverted_specials = (
         [s for s in normalized_specials if s in ("甘露", "金刚峰", "金剛峯")]
         if in_ryohan
         else []
     )
+    rasetsu_status: str | None = None
+    if rasetsu_present:
+        rasetsu_status = (
+            "caution_preserved_in_ryohan" if in_ryohan else "caution_normal"
+        )
     return {
+        "status": "evaluated",
         "in_ryohan": in_ryohan,
         "lunar_month": lunar_month,
         "lunar_day": lunar_day,
@@ -249,6 +277,9 @@ def assess_ryohan(
         "effective_assessment": effective_assessment,
         "special_days_inverted": bool(inverted_specials),
         "inverted_special_labels": inverted_specials,
+        "rasetsu_present": rasetsu_present,
+        "rasetsu_inverted": False,
+        "rasetsu_status": rasetsu_status,
     }
 
 

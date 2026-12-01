@@ -417,28 +417,43 @@ def palace_reference(
     }
 
 
-def six_palace_reference(natal_mansion: str | None) -> dict[str, Any]:
+def six_palace_reference(
+    natal_mansion: str | None, *, day_mansion: str | None = None
+) -> dict[str, Any]:
     source = load_source(SIX_PALACES_SOURCE)
     order = source["mansion_order"]
     if natal_mansion is not None:
         natal_mansion = _normalize_su27(natal_mansion)
+    day_norm = _normalize_su27(day_mansion) if day_mansion is not None else None
     start = order.index(natal_mansion) if natal_mansion is not None else None
+    members = (
+        [
+            {
+                "name": row["name"],
+                "inclusive_ordinal": row["inclusive_ordinal"],
+                "mansion": order[(start + row["inclusive_ordinal"] - 1) % 27],
+            }
+            for row in source["positions"]
+        ]
+        if start is not None
+        else []
+    )
+    matched_roles = (
+        [m["name"] for m in members if m["mansion"] == day_norm]
+        if start is not None and day_norm is not None
+        else []
+    )
+    hits_six_harm: bool | None = (
+        bool(matched_roles) if start is not None and day_norm is not None else None
+    )
     return {
         "ruleset_id": source["id"],
         "status": "natal_reference" if start is not None else "natal_mansion_required",
         "natal_mansion": natal_mansion,
-        "members": (
-            [
-                {
-                    "name": row["name"],
-                    "inclusive_ordinal": row["inclusive_ordinal"],
-                    "mansion": order[(start + row["inclusive_ordinal"] - 1) % 27],
-                }
-                for row in source["positions"]
-            ]
-            if start is not None
-            else []
-        ),
+        "day_mansion": day_norm,
+        "hits_six_harm_mansions": hits_six_harm,
+        "hit_palace_names": matched_roles,
+        "members": members,
     }
 
 
@@ -569,10 +584,52 @@ def conjunction_doctrine(mansion: str | None) -> dict[str, Any]:
     }
 
 
+def _apply_ryohan_to_rule(
+    rule: dict[str, Any],
+    *,
+    in_ryohan: bool,
+    rel_name: str | None,
+    urgent: bool,
+) -> dict[str, Any]:
+    if not in_ryohan:
+        return rule
+    layer = rule.get("layer")
+    assessment = rule.get("assessment")
+    if layer == "sanjiu" and rel_name is not None:
+        if rel_name in ("衰", "危", "壊"):
+            if urgent and assessment == "caution":
+                rule["original_assessment"] = assessment
+                rule["assessment"] = "favorable"
+                rule["ryohan_inverted"] = True
+                rule["ryohan_basis"] = "urgent_ryohan_reversal"
+            elif assessment == "caution":
+                rule["ryohan_inverted"] = False
+                rule["ryohan_urgent_inversion_available"] = True
+        elif rel_name in ("栄", "成", "友", "親", "安", "命", "胎", "業"):
+            if assessment == "favorable":
+                rule["original_assessment"] = assessment
+                rule["assessment"] = "caution"
+                rule["ryohan_inverted"] = True
+                rule["ryohan_basis"] = "ryohan_auspicious_reversal"
+    elif layer in ("special_day", "lower_special_day"):
+        sels = set(rule.get("selectors") or ())
+        if sels & {"甘露", "金刚峰", "金剛峯"} and assessment == "favorable":
+            rule["original_assessment"] = assessment
+            rule["assessment"] = "caution"
+            rule["ryohan_inverted"] = True
+            rule["ryohan_basis"] = "ryohan_special_day_reversal"
+        elif sels & {"罗刹", "羅刹"}:
+            rule["ryohan_inverted"] = False
+            rule["ryohan_basis"] = "rasetsu_caution_preserved"
+    return rule
+
+
 def assess_activity(
     day: dict[str, Any],
     activity: str | None,
     activity_details: Sequence[str] | None = None,
+    *,
+    urgent: bool = False,
 ) -> dict[str, Any]:
     if activity is None:
         return {}
@@ -585,6 +642,9 @@ def assess_activity(
     details = list(dict.fromkeys(activity_details or []))
     effective_details, detail_inferences = activity_detail_closure(details)
     relative = (day.get("personal_day") or {}).get("relation")
+    rel_name = relative.get("relation") if isinstance(relative, dict) else None
+    ryohan = day.get("ryohan") or {}
+    in_ryohan = ryohan.get("in_ryohan") is True
     mansion = day.get("day_mansion")
     selectors: dict[str, Sequence[Any]] = {
         "sanjiu": [relative["relation"]] if relative else [],
@@ -630,7 +690,12 @@ def assess_activity(
             selectors.get(raw_rule["layer"], ())
         ):
             continue
-        rule = with_text_layers(raw_rule)
+        rule = _apply_ryohan_to_rule(
+            with_text_layers(raw_rule),
+            in_ryohan=in_ryohan,
+            rel_name=rel_name,
+            urgent=urgent,
+        )
         condition = raw_rule.get("activity_conditions", {}).get(activity)
         if condition:
             any_of = condition.get("any_of", [])
@@ -655,6 +720,9 @@ def assess_activity(
         "activity_details": details,
         "effective_activity_details": effective_details,
         "detail_inferences": detail_inferences,
+        "ryohan_applied": in_ryohan,
+        "ryohan_status": ryohan.get("status"),
+        "urgent": urgent,
         "matched_rules": matches,
         "conditional_rules": conditional,
     }

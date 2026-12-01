@@ -308,6 +308,7 @@ class SuZhanRequest(_LocalChartSystemFields):
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "calendar_day_part requires calendar_profile='hinoo_t1299_host27'",
+        "target_year requires birth_year",
     )
 
     calendar_basis: SukuyoCalendarBasis = Field(
@@ -421,6 +422,22 @@ class SuZhanRequest(_LocalChartSystemFields):
         default="symmetric",
         description="三九法近/中/远距离规则：symmetric（对称折半，默认）/cyclic（循环序）/none（不分级）",
     )
+    birth_year: int | None = Field(
+        default=None,
+        ge=1,
+        le=9999,
+        description="出生公历年份（可选）；提供时一并计算九执当年星（kuyou_annual）。",
+    )
+    target_year: int | None = Field(
+        default=None,
+        ge=1,
+        le=9999,
+        description="目标流年公历年份（可选，默认取宿主农历年；需与 birth_year 一同提供）。",
+    )
+    urgent: bool = Field(
+        default=False,
+        description="凌犯期间急事标志：为 true 且三九日为衰/危/壊时启用急事反吉判定（罗刹日仍作慎/忌保留）。",
+    )
 
     @field_validator("analysis_latitude", mode="before")
     @classmethod
@@ -466,6 +483,22 @@ class SuZhanRequest(_LocalChartSystemFields):
                 "invalid_calendar_day_part",
                 "原典日序半日只适用于明确选择的Hinoo研究档案",
                 {"path": "calendar_day_part"},
+            )
+        if self.target_year is not None and self.birth_year is None:
+            raise PydanticCustomError(
+                "missing_birth_year",
+                "target_year 需与 birth_year 一同提供以计算九执当年星",
+                {"path": "birth_year"},
+            )
+        if (
+            self.target_year is not None
+            and self.birth_year is not None
+            and self.target_year < self.birth_year
+        ):
+            raise PydanticCustomError(
+                "invalid_target_year",
+                "目标流年不能早于出生年",
+                {"path": "target_year"},
             )
         validate_activity_details(self.activity, self.activity_details)
         return self

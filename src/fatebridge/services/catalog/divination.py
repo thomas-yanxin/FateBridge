@@ -472,6 +472,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         output_validators=(_validate_suzhan_clock,),
+        batch_policy=BatchInputPolicy(subject_mode="date_clock"),
     ),
     ToolSpec(
         name="astrology_dice",

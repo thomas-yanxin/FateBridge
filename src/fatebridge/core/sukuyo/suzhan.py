@@ -145,6 +145,12 @@ def build_suzhan_result(
         input_normalized["calendar_basis"] = calendar_basis
     if distance_rule != "symmetric":
         input_normalized["distance_rule"] = distance_rule
+    if birth_year is not None:
+        input_normalized["birth_year"] = birth_year
+    if target_year is not None:
+        input_normalized["target_year"] = target_year
+    if urgent:
+        input_normalized["urgent"] = urgent
     if not compute_chart:
         clock_known = analysis_hour is not None
         layer_status = (

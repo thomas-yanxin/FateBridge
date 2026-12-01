@@ -16,9 +16,9 @@
 
 ### 流派、三盘与四化
 
-- `school` 支持 `default`（软件三合基线）、`zhongzhou`（中州派：年支定命主、阴男阳女天伤天使互换、单星截空、大耗/龙德/劫杀、岁破）、`quanshu`（全书卷二摘录）与 `feixing`（飞星/钦天四化矩阵与来因宫）。
+- `school` 支持 `default`（软件三合基线）、`zhongzhou`（中州派：年支定命主、阴男阳女天伤天使互换、单星截空、大耗/龙德/劫杀、岁破、庚干太阳武曲天府天同四化、默认五级庙旺表 `ziwei_doushu_zz`）、`quanshu`（全书卷二摘录）与 `feixing`（飞星/钦天四化矩阵与来因宫）。
 - `astro_type` 支持 `heaven`（天盘，命宫起盘）、`earth`（地盘，身宫为命宫重排）与 `human`（人盘，福德宫为命宫重排）。
-- `sihua_source` 支持 `rule_profile`、`iztro_2_5_8`、`quanshu_v2`、`naj_ming_v1`、`feixing_liang` 与 `qintian`。
+- `sihua_source` 支持 `rule_profile`、`iztro_2_5_8`、`quanshu_v2`、`naj_ming_v1`、`feixing_liang`、`qintian` 与 `zhongzhou`。
 - `brightness_source` 支持 `rule_profile`、`iztro_2_5_8`、`quanshu_v2_selected_table`、`ziwei_doushu_qs`、`ziwei_doushu_xd1`、`ziwei_doushu_zz` 与 `ziwei_doushu_xd2`。
 
 ### 时钟、分日与岁序

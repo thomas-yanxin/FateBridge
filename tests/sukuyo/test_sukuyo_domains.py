@@ -347,3 +347,145 @@ def test_sukuyo_canonical_inputs_and_batch_birth_fields() -> None:
     assert not batch_out["results"][0].get("is_error")
     assert batch_out["results"][0]["result"]["status"] == "computed"
     assert batch_out["results"][0]["result"]["pair"]
+
+
+def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> None:
+    import fatebridge
+    from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.core.requests.divination import SuZhanRequest
+    from fatebridge.services.tool_catalog import all_catalog
+
+    req = SuZhanRequest(
+        analysis_year=2024,
+        analysis_month=9,
+        analysis_day=10,
+        birth_year=1990,
+        target_year=2024,
+        urgent=True,
+        natal_mansion="危",
+        activity="travel",
+    )
+    assert req.birth_year == 1990 and req.target_year == 2024 and req.urgent is True
+
+    # 1. Urgent Ryohan inversion wired into assess_activity (2024-09-10: lunar 8/8, in_ryohan, 危->斗=壊)
+    urgent_res = fatebridge.run(
+        "suzhan",
+        analysis_year=2024,
+        analysis_month=9,
+        analysis_day=10,
+        natal_mansion="危",
+        activity="travel",
+        birth_year=1990,
+        target_year=2024,
+        urgent=True,
+        include=["activity_and_doctrines"],
+    )
+    assert urgent_res["sukuyo"]["kuyou_annual"]["star"] == "月曜星"
+    assert urgent_res["sukuyo"]["ryohan"]["in_ryohan"] is True
+    act = urgent_res["sukuyo"]["activity_assessment"]
+    assert act["ryohan_applied"] is True and act["urgent"] is True
+    sanjiu_rules = [r for r in act["matched_rules"] if r["layer"] == "sanjiu"]
+    assert sanjiu_rules
+    assert any(
+        r["ryohan_inverted"] is True
+        and r["original_assessment"] == "caution"
+        and r["assessment"] == "favorable"
+        for r in sanjiu_rules
+    )
+
+    # 2. 甘露 inverted + 罗刹 explicitly preserved in Ryohan (2024-09-05 & 2024-09-06)
+    rasetsu_day = fatebridge.run(
+        "suzhan",
+        analysis_year=2024,
+        analysis_month=9,
+        analysis_day=5,
+        natal_mansion="危",
+        activity="travel",
+        include=["activity_and_doctrines"],
+    )
+    assert rasetsu_day["sukuyo"]["ryohan"]["rasetsu_present"] is True
+    assert rasetsu_day["sukuyo"]["ryohan"]["rasetsu_inverted"] is False
+    assert (
+        rasetsu_day["sukuyo"]["ryohan"]["rasetsu_status"]
+        == "caution_preserved_in_ryohan"
+    )
+    assert rasetsu_day["sukuyo"]["six_palace_reference"]["hits_six_harm_mansions"] is True
+    assert rasetsu_day["sukuyo"]["six_palace_reference"]["hit_palace_names"] == ["同"]
+    rasetsu_rules = [
+        r
+        for r in rasetsu_day["sukuyo"]["activity_assessment"]["matched_rules"]
+        if "罗刹" in r["selectors"]
+    ]
+    assert rasetsu_rules and all(
+        r["assessment"] == "caution" and r["ryohan_inverted"] is False
+        for r in rasetsu_rules
+    )
+
+    ganro_study = fatebridge.run(
+        "suzhan",
+        analysis_year=2024,
+        analysis_month=9,
+        analysis_day=6,
+        natal_mansion="危",
+        activity="study",
+        include=["activity_and_doctrines"],
+    )
+    ganro_rules = [
+        r
+        for r in ganro_study["sukuyo"]["activity_assessment"]["matched_rules"]
+        if "甘露" in r["selectors"]
+    ]
+    assert ganro_rules and all(
+        r["assessment"] == "caution"
+        and r["original_assessment"] == "favorable"
+        and r["ryohan_inverted"] is True
+        for r in ganro_rules
+    )
+
+    # 3. Leap month with leap_month_policy="unresolved" guards Ryohan
+    leap_res = fatebridge.run(
+        "suzhan",
+        analysis_year=2025,
+        analysis_month=7,
+        analysis_day=25,
+        natal_mansion="危",
+        activity="travel",
+        leap_month_policy="unresolved",
+        include=["activity_and_doctrines"],
+    )
+    assert leap_res["sukuyo"]["ryohan"]["status"] == "unresolved_leap_month"
+    assert leap_res["sukuyo"]["ryohan"]["in_ryohan"] is None
+    assert leap_res["sukuyo"]["activity_assessment"]["ryohan_applied"] is False
+
+    # 4. suzhan via run_batch with subject_mode="date_clock"
+    catalog = {spec.name: spec for spec in all_catalog()}
+    suzhan_batch = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p1": {
+                    "birth_year": 2024,
+                    "birth_month": 9,
+                    "birth_day": 10,
+                    "birth_timezone": "+08:00",
+                }
+            },
+            "calls": [
+                {
+                    "id": "sz",
+                    "tool": "suzhan",
+                    "subject": "p1",
+                    "arguments": {
+                        "natal_mansion": "危",
+                        "birth_year": 1990,
+                        "urgent": True,
+                    },
+                }
+            ],
+        }
+    )
+    out = execute_batch(catalog, suzhan_batch)
+    assert not out["results"][0].get("is_error")
+    sz = out["results"][0]["result"]
+    assert sz["sukuyo"]["day_mansion"] == "斗"
+    assert sz["sukuyo"]["kuyou_annual"]["star"] == "月曜星"
+    assert sz["sukuyo"]["ryohan"]["effective_assessment"] == "急事可用（反吉）"
