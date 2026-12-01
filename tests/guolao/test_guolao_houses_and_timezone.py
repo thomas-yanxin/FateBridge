@@ -270,3 +270,51 @@ def test_explicit_different_offsets_cannot_be_replaced_by_a_longitude_guess() ->
     assert utc["person_info"]["utc_datetime"] == "2000-01-01T09:30:00+00:00"
     assert utc8["person_info"]["utc_datetime"] == "2000-01-01T01:30:00+00:00"
     assert utc["bodies"] != utc8["bodies"]
+
+
+def test_true_solar_time_shifts_life_palace_hour_branch_without_moving_planets() -> (
+    None
+):
+    """Chongqing Kaizhou 1999-07-02 11:30 (-50.32m -> 10:39 巳时) uses apparent_solar_clock for 安命宫."""
+    base_args = dict(
+        birth_year=1999,
+        birth_month=7,
+        birth_day=2,
+        birth_hour=11,
+        birth_minute=30,
+        birth_place="重庆开州",
+    )
+    solar_res = calculate_guolao_chart(**base_args, use_true_solar_time=True)
+    civil_res = calculate_guolao_chart(**base_args, use_true_solar_time=False)
+
+    assert solar_res["person_info"]["birth_datetime"] == "1999-07-02T11:30:00+08:00"
+    assert (
+        solar_res["person_info"]["utc_datetime"]
+        == civil_res["person_info"]["utc_datetime"]
+    )
+    assert solar_res["person_info"]["true_solar"]["applied"] is True
+    assert solar_res["person_info"]["true_solar"]["changes_instant"] is False
+    assert solar_res["person_info"]["true_solar"][
+        "correction_minutes"
+    ] == pytest.approx(-50.3249, abs=0.05)
+    assert solar_res["person_info"]["solar_datetime"].startswith("1999-07-02T10:39:")
+    assert solar_res["life_palace"]["birth_hour_branch"] == "巳"
+    assert solar_res["life_palace"]["clock_basis"] == "apparent_solar_clock"
+    assert (
+        solar_res["life_palace"]["birth_clock"]
+        == solar_res["person_info"]["solar_datetime"]
+    )
+
+    assert civil_res["person_info"]["true_solar"]["applied"] is False
+    assert "solar_datetime" not in civil_res["person_info"]
+    assert civil_res["life_palace"]["birth_hour_branch"] == "午"
+    assert civil_res["life_palace"]["clock_basis"] == "recorded_civil_clock"
+    assert civil_res["life_palace"]["birth_clock"] == "1999-07-02T11:30:00+08:00"
+
+    # Astronomical longitudes and angles stay identical (changes_instant=False),
+    # while the life palace shifts by one hour branch (午 -> 巳).
+    assert [b["longitude"] for b in solar_res["bodies"]] == [
+        b["longitude"] for b in civil_res["bodies"]
+    ]
+    assert solar_res["angles"] == civil_res["angles"]
+    assert solar_res["life_palace"]["branch"] != civil_res["life_palace"]["branch"]

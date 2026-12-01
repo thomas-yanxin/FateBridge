@@ -92,66 +92,62 @@ def batch_example_input() -> dict[str, JsonValue]:
     bundle = _examples()
     subjects = bundle["subjects"]
     tools = bundle["tools"]
-    suggested_map = bundle.get("suggested_fields", {})
 
-    subject_id, raw_subject = next(iter(subjects.items()))
-    subject_profile: dict[str, JsonValue] = {
-        key: deepcopy(value) for key, value in raw_subject.items()
+    raw_p1 = subjects.get("demo") or next(iter(subjects.values()))
+    p1_profile: dict[str, JsonValue] = {
+        key: deepcopy(value) for key, value in raw_p1.items()
     }
-
-    subject_tools = [name for name, source in tools.items() if source == subject_id][:2]
-    dict_tool_entry = next(
-        (
-            (name, source)
-            for name, source in tools.items()
-            if isinstance(source, dict)
-            and source
-            and not any(
-                key in {"date", "occupants"}
-                or key.startswith(
-                    (
-                        "birth_",
-                        "analysis_",
-                        "person1_",
-                        "inner_",
-                        "question_",
-                        "candidate_",
-                    )
-                )
-                for key in source
-            )
-        ),
-        None,
-    )
-
-    calls: list[JsonValue] = []
-    if subject_tools:
-        first_tool = subject_tools[0]
-        first_call: dict[str, JsonValue] = {
-            "id": "call_1",
-            "tool": first_tool,
-            "subject": subject_id,
+    p2_profile: dict[str, JsonValue] = {}
+    compat_source = tools.get("bazi_compatibility")
+    if isinstance(compat_source, dict):
+        for key, value in compat_source.items():
+            if key.startswith("person2_"):
+                p2_profile[key.removeprefix("person2_")] = deepcopy(value)
+        if (
+            isinstance(raw_p1.get("birth_latitude"), (int, float))
+            and "birth_latitude" not in p2_profile
+        ):
+            p2_profile["birth_latitude"] = raw_p1["birth_latitude"]
+    if not p2_profile:
+        p2_profile = {
+            "name": "演示乙",
+            "gender": "female",
+            "birth_year": 1992,
+            "birth_month": 3,
+            "birth_day": 2,
+            "birth_hour": 8,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "birth_place": "北京",
+            "birth_longitude": 116.4074,
+            "birth_latitude": 39.9042,
         }
-        if first_fields := suggested_map.get(first_tool):
-            first_call["fields"] = [first_fields[0]]
-        calls.append(first_call)
-    if dict_tool_entry is not None:
-        dict_tool_name, dict_args = dict_tool_entry
-        calls.append(
-            {
-                "id": f"call_{len(calls) + 1}",
-                "tool": dict_tool_name,
-                "arguments": deepcopy(dict_args),
-            }
-        )
-    if len(subject_tools) > 1:
-        calls.append(
-            {
-                "id": f"call_{len(calls) + 1}",
-                "tool": subject_tools[1],
-                "subject": subject_id,
-            }
-        )
+
+    calls: list[JsonValue] = [
+        {
+            "id": "bazi",
+            "tool": "bazi_overview",
+            "subject": "p1",
+            "fields": ["four_pillars", "day_master"],
+        },
+        {
+            "id": "compat",
+            "tool": "bazi_compatibility",
+            "subjects": ["p1", "p2"],
+            "arguments": {"relationship_type": "marriage"},
+            "fields": ["natal_contexts", "cross_chart_relations"],
+        },
+        {
+            "id": "qimen",
+            "tool": "qimen",
+            "include": ["hidden_stems"],
+        },
+        {
+            "id": "minggua",
+            "tool": "fengshui_minggua",
+            "subject": "p1",
+        },
+    ]
 
     analysis_source = next(
         (
@@ -191,11 +187,11 @@ def batch_example_input() -> dict[str, JsonValue]:
         f"T{analysis_hour:02d}:{analysis_minute:02d}:00+08:00"
     )
     context_payload: dict[str, JsonValue] = {"analysis_datetime": analysis_datetime}
-    if isinstance(raw_subject.get("birth_place"), str):
-        context_payload["analysis_place"] = raw_subject["birth_place"]
+    if isinstance(raw_p1.get("birth_place"), str):
+        context_payload["analysis_place"] = raw_p1["birth_place"]
 
     return {
-        "subjects": {subject_id: subject_profile},
+        "subjects": {"p1": p1_profile, "p2": p2_profile},
         "context": context_payload,
         "defaults": {"use_true_solar_time": True},
         "calls": calls,

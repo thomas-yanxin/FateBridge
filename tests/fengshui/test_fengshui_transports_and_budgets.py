@@ -230,7 +230,7 @@ def test_invalid_include_path_reports_constraints_available_and_suggestions() ->
     assert "bearing" in issue["constraints"]["suggestions"]
 
 
-def test_include_and_fields_mutex_returns_422(
+def test_include_and_fields_compose_and_view_fields_work_across_surfaces(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
     capsys: pytest.CaptureFixture[str],
@@ -243,8 +243,9 @@ def test_include_and_fields_mutex_returns_422(
         json=inputs,
         params={"include": "*", "fields": "status"},
     )
-    assert http.status_code == 422
-    assert http.json()["issues"][0]["code"] == "conflicting_delivery_controls"
+    assert http.status_code == 200, http.text
+    assert set(http.json()) == {"status", "run_metadata"}
+    assert {"run_id", "tool_name", "engine"} <= set(http.json()["run_metadata"])
 
     mcp_res = asyncio.run(
         mcp_call(
@@ -252,13 +253,13 @@ def test_include_and_fields_mutex_returns_422(
             {**inputs, "include": ["*"], "fields": ["status"]},
         )
     )
-    assert mcp_res.is_error
-    assert (
-        mcp_res.structured_content["issues"][0]["code"]
-        == "conflicting_delivery_controls"
+    assert not mcp_res.is_error
+    assert set(mcp_res.structured_content) == {"status", "run_metadata"}
+    assert {"run_id", "tool_name", "engine"} <= set(
+        mcp_res.structured_content["run_metadata"]
     )
 
-    req_file = tmp_path / "mutex.json"
+    req_file = tmp_path / "compose.json"
     req_file.write_text(json.dumps(inputs), encoding="utf-8")
     capsys.readouterr()
     code = run(
@@ -272,10 +273,24 @@ def test_include_and_fields_mutex_returns_422(
             "status",
         ]
     )
-    assert code == 1
-    cli_err = json.loads(capsys.readouterr().out)
-    assert cli_err["status_code"] == 422
-    assert cli_err["issues"][0]["code"] == "conflicting_delivery_controls"
+    assert code == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    assert set(cli_out) == {"status", "run_metadata"}
+    assert {"run_id", "tool_name", "engine"} <= set(cli_out["run_metadata"])
+
+    # View-name + wildcard fields work directly on fengshui_xuankong_house_chart
+    xk_spec = SPECS["xuankong_house_chart"]
+    xk_raw = execute_with_receipt(
+        xk_spec,
+        xk_spec.request_model.model_validate(payload("xuankong_house_chart")),
+        options=ExecutionOptions(as_of=AS_OF),
+    )
+    xk_proj = cast(
+        dict[str, Any],
+        deliver_response(xk_raw, spec=xk_spec, fields=["natal_candidates"]),
+    )
+    assert "flight_details" in xk_proj["layers"]["xuankong_natal"]["candidates"][0]
+    assert "timing" in xk_proj["layers"]["xuankong_natal"]["period_context"]
 
 
 def test_xuankong_evidence_views_via_include() -> None:
@@ -438,9 +453,9 @@ def test_latency_and_payload_and_schema_budgets() -> None:
             "conventions",
         ):
             assert removed_key not in full_out, f"{spec.name} full leaked {removed_key}"
-            assert (
-                removed_key not in default_out
-            ), f"{spec.name} default leaked {removed_key}"
+            assert removed_key not in default_out, (
+                f"{spec.name} default leaked {removed_key}"
+            )
         for layer in full_out["layers"].values():
             assert "ruleset" not in layer
         for layer in default_out["layers"].values():

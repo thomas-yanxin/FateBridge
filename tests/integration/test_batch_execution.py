@@ -862,3 +862,35 @@ def test_batch_unseeded_random_calls_are_not_cached_even_with_explicit_seed_none
         assert res["shared"][shared_key]["tosses"]
     else:
         assert cast_ref_1["tosses"] == cast_ref_2["tosses"]
+
+
+def test_batch_hoist_shared_false_keeps_results_self_contained() -> None:
+    req = BatchRequest.model_validate(
+        {
+            "subjects": {"alice": ALICE_PROFILE},
+            "as_of": "2026-10-12T04:00:00Z",
+            "calls": [
+                {"id": "b1", "tool": "bazi_overview", "subject": "alice"},
+                {"id": "b2", "tool": "bazi_overview", "subject": "alice"},
+            ],
+        }
+    )
+    hoisted = execute_batch(SPECS, req)
+    assert hoisted["status"] == "ok"
+    assert "shared" in hoisted
+    assert any(
+        isinstance(value, dict) and "$ref" in value
+        for value in hoisted["results"][0]["result"].values()
+    )
+
+    deref = execute_batch(SPECS, req, hoist_shared=False)
+    assert deref["status"] == "ok"
+    assert "shared" not in deref
+    for entry in deref["results"]:
+        assert entry["ok"] is True
+        assert not any(
+            isinstance(value, dict) and "$ref" in value
+            for value in entry["result"].values()
+        )
+        assert "four_pillars" in entry["result"]
+        assert "stem" in entry["result"]["four_pillars"]["year"]

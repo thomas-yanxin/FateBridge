@@ -15,60 +15,104 @@ from fatebridge.utils.errors import ParameterError
 SelectionTree = dict[str, "Literal[True] | SelectionTree"]
 
 
+def _view_paths(view_entry: object) -> list[str]:
+    if isinstance(view_entry, Mapping):
+        paths = view_entry.get("fields")
+        if paths is None:
+            paths = view_entry.get("paths")
+        if isinstance(paths, Iterable) and not isinstance(paths, (str, bytes)):
+            return [str(p) for p in paths]
+    paths = getattr(view_entry, "paths", None)
+    if isinstance(paths, Iterable) and not isinstance(paths, (str, bytes)):
+        return [str(p) for p in paths]
+    return []
+
+
+def expand_field_views(
+    fields: Iterable[str],
+    *,
+    payload: Mapping[str, JsonValue] | None = None,
+    views: Mapping[str, Mapping[str, object]] | None = None,
+) -> list[str]:
+    """Expand declared view names in fields to their underlying dotted/wildcard paths."""
+    expanded: list[str] = []
+    for item in dict.fromkeys(fields):
+        if item == AUDIT_VIEW_NAME and (payload is None or item not in payload):
+            continue
+        if views is not None and item in views:
+            paths = _view_paths(views[item])
+            expanded.extend(paths)
+            if payload is not None and item in payload and item not in paths:
+                expanded.append(item)
+        else:
+            expanded.append(item)
+    return list(dict.fromkeys(expanded))
+
+
 def project_fields(
     result: dict[str, JsonValue],
     fields: Iterable[str] | None,
     *,
     validate_against: ServiceResult | None = None,
+    views: Mapping[str, Mapping[str, object]] | None = None,
+    default_omit: Iterable[str] = (),
 ) -> ServiceResult:
-    """Select dotted object paths strictly without injecting unrequested keys."""
+    """Select dotted/wildcard object paths or declared view names strictly without injecting unrequested keys."""
     if fields is None:
         return result
     field_list = list(fields)
     if not field_list:
         return result
+    target = result if validate_against is None else validate_against
     issues = projection_issues(
-        result if validate_against is None else validate_against, field_list
+        target, field_list, views=views, default_omit=default_omit
     )
     if issues:
         raise ParameterError("输出字段投影无效", issues)
-    return _apply_projection(result, field_list)
+    expanded = expand_field_views(field_list, payload=target, views=views)
+    if not expanded:
+        return result
+    return _apply_projection(result, expanded)
 
 
 def _apply_projection(result: dict[str, JsonValue], fields: list[str]) -> ServiceResult:
     tree = build_selection_tree(fields)
-    return {
-        name: apply_selection(result[name], child)
-        for name, child in tree.items()
-        if name in result
-    }
+    projected, matched = _apply_selection_matched(result, tree)
+    return projected if matched and isinstance(projected, dict) else {}
 
 
 def projection_issues(
-    result: dict[str, JsonValue], fields: list[str]
+    result: dict[str, JsonValue],
+    fields: list[str],
+    *,
+    views: Mapping[str, Mapping[str, object]] | None = None,
+    default_omit: Iterable[str] = (),
 ) -> list[dict[str, object]]:
     issues: list[dict[str, object]] = []
+    allowed_empty_wildcards = set(default_omit)
+    if views is not None:
+        for view_entry in views.values():
+            allowed_empty_wildcards.update(_view_paths(view_entry))
     for path in dict.fromkeys(fields):
+        if path == AUDIT_VIEW_NAME:
+            continue
+        if views is not None and path in views:
+            continue
         parts = path.split(".")
         code = ""
         constraints: dict[str, object] | None = None
         if any(not part or part.strip() != part for part in parts):
             code = "invalid_projection_path"
         else:
-            value: JsonValue = result
-            for part in parts:
-                if not isinstance(value, dict):
-                    code = "non_object_projection_path"
-                    break
-                if part not in value:
-                    code = "unknown_projection_path"
-                    keys = sorted(value.keys())
-                    constraints = {"available": keys[:30]}
-                    suggestions = difflib.get_close_matches(part, keys, n=5, cutoff=0.6)
-                    if suggestions:
-                        constraints["suggestions"] = suggestions
-                    break
-                value = value[part]
+            code, constraints, _ = _validate_include_segments(
+                result,
+                parts,
+                is_root=True,
+                views=views,
+                full_pattern=path,
+                default_omit_set=allowed_empty_wildcards,
+                include_audit_in_candidates=views is not None,
+            )
         if code:
             issue: dict[str, object] = {"path": path, "code": code}
             if constraints is not None:
@@ -85,6 +129,7 @@ def _validate_include_segments(
     views: Mapping[str, object] | None,
     full_pattern: str,
     default_omit_set: set[str],
+    include_audit_in_candidates: bool = True,
     depth: int = 0,
 ) -> tuple[str, dict[str, object] | None, int]:
     part = parts[0]
@@ -98,7 +143,7 @@ def _validate_include_segments(
                 sorted(
                     set(node.keys())
                     | (set(views.keys()) if views else set())
-                    | {AUDIT_VIEW_NAME}
+                    | ({AUDIT_VIEW_NAME} if include_audit_in_candidates else set())
                 )
                 if is_root
                 else sorted(node.keys())
@@ -118,6 +163,7 @@ def _validate_include_segments(
             views=None,
             full_pattern=full_pattern,
             default_omit_set=default_omit_set,
+            include_audit_in_candidates=False,
             depth=depth + 1,
         )
 
@@ -140,6 +186,7 @@ def _validate_include_segments(
             views=None,
             full_pattern=full_pattern,
             default_omit_set=default_omit_set,
+            include_audit_in_candidates=False,
             depth=depth + 1,
         )
         if not code:
@@ -531,11 +578,74 @@ def build_selection_tree(fields: Iterable[str]) -> SelectionTree:
     return root
 
 
+def _merge_selection_nodes(
+    left: Literal[True] | SelectionTree | None,
+    right: Literal[True] | SelectionTree | None,
+) -> Literal[True] | SelectionTree:
+    if left is True or right is True:
+        return True
+    if left is None:
+        assert right is not None
+        return right
+    if right is None:
+        return left
+    merged: SelectionTree = dict(left)
+    for key, child in right.items():
+        if key in merged:
+            merged[key] = _merge_selection_nodes(merged[key], child)
+        else:
+            merged[key] = child
+    return merged
+
+
+def _apply_selection_matched(
+    value: JsonValue, node: Literal[True] | SelectionTree
+) -> tuple[JsonValue, bool]:
+    if node is True:
+        return value, True
+    if isinstance(value, list):
+        star_child = node.get("*")
+        if star_child is None:
+            return value, False
+        if star_child is True:
+            return value, True
+        if not value:
+            return [], True
+        out_list: list[JsonValue] = []
+        any_matched = False
+        for item in value:
+            projected_item, matched = _apply_selection_matched(item, star_child)
+            if matched:
+                out_list.append(projected_item)
+                any_matched = True
+        return (out_list, True) if any_matched else ([], False)
+    if isinstance(value, dict):
+        star_child = node.get("*")
+        out: dict[str, JsonValue] = {}
+        any_matched = False
+        for key, child_val in value.items():
+            explicit_child = node.get(key)
+            if explicit_child is None and star_child is None:
+                continue
+            target_node = _merge_selection_nodes(explicit_child, star_child)
+            if target_node is True:
+                out[key] = child_val
+                any_matched = True
+                continue
+            projected_child, matched = _apply_selection_matched(child_val, target_node)
+            if matched:
+                out[key] = projected_child
+                any_matched = True
+        return (out, True) if any_matched else ({}, False)
+    return value, False
+
+
 def apply_selection(value: JsonValue, node: Literal[True] | SelectionTree) -> JsonValue:
-    if node is True or not isinstance(value, dict):
-        return value
-    return {
-        name: apply_selection(value[name], child)
-        for name, child in node.items()
-        if name in value
-    }
+    projected, matched = _apply_selection_matched(value, node)
+    if matched:
+        return projected
+    if isinstance(value, dict):
+        return {}
+    if isinstance(value, list):
+        return []
+    return value

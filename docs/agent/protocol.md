@@ -20,7 +20,7 @@
 | `detail` | 过滤条件要求 | 返回核心内容 | 适用场景 |
 | --- | --- | --- | --- |
 | `summary`（默认） | 可不传；传单 `tool` 时直接解包 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；单 `tool` 返回 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier`、`input_modes`；多 `tools` 返回精简列表（共享输入属性提升至 `shared_input_properties`） | 全局索引浏览或单工具快速取参 |
-| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数无 `(+N)` 折叠、`window` 上限徽章）、结构化 `output_shape` 骨架（标明默认省略根）、`tier`、`input_modes` 与全部 `omit_views`/`evidence_views` 导航 | 多工具批量预检，对比参数与输出结构 |
+| `brief` | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带 `shared_profiles` 共享参数族速查表；每条返回紧凑而完整的 `input`（必填字段、`input_profiles`、全部工具自有可选参数并内联展开短枚举与 `list[enum]`、`window` 条件上限徽章）、保留完整键名的 `output_shape` 骨架（标明默认省略根）、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航 | 多工具批量预检，零重试且零信息丢失拼装参数与视图 |
 | `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `output_fields`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`）；`output_schema` 默认不返回，仅在显式设置 `include_output_schema=True`（REST `?include_output_schema=true`、CLI `--include-output-schema`）时附带 | 需要完整字段说明或严格 JSON Output Schema |
 
 ### 检索分面与多词排序
@@ -53,20 +53,22 @@ fatebridge discover --intent compatibility --tier primary
 fatebridge discover --q "奇门 方位"
 fatebridge discover qimen liuren_chart jinkou --detail brief
 fatebridge discover bazi_birth_chart
+fatebridge discover batch
+fatebridge batch --schema
 fatebridge discover --tool bazi_birth_chart --detail full --include-output-schema
 fatebridge doctor
 ```
 
 ## 2. 调用
 
-### 三端控制面（正交参数）
+### 三端控制面（可组合参数）
 
-REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（其中 `include` 与 `fields` 严格互斥）：
+REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（**`include` 与 `fields` 可自由组合**）：
 
 | 控制项 | REST（URL 查询参数） | MCP（`run_calculation` 参数） | CLI（子命令选项） | Python SDK | 行为 |
 | --- | --- | --- | --- | --- | --- |
 | `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | `include=["view"]` | 在核心层基础上增量展开领域 `omit_views`、通用 `"audit"` 视图、点号路径或 `["*"]` 无损全量 |
-| `fields` | `?fields=a&fields=b.c` | `fields=["a", "b.c"]` | `--fields a b.c` | `fields=["a", "b.c"]` | 严格校验点号对象路径替换投影；无告警且未显式投影 `run_metadata` 时省略之 |
+| `fields` | `?fields=view&fields=b.c` | `fields=["view", "b.c"]` | `--fields view b.c` | `fields=["view", "b.c"]` | 严格校验并按声明视图名、`*` 通配或点号对象路径执行最终白名单投影；无告警且未显式投影 `run_metadata` 时省略之 |
 | `as_of` | `?as_of=2026-06-01T12:00:00+08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
 
 ### 出生与时空输入硬性约束
@@ -76,7 +78,7 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（其中 `inc
 - **公历与未知生时**：`birth_year` / `birth_month` / `birth_day` / `birth_hour` 统一采用公历（农历须先换算）；**禁止猜测未知出生时刻或填默认/示例时辰**。用户确认不知生时时，八字（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`）与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（且不得同时传 `birth_hour` / `birth_minute` / `birth_second`），按三柱模式计算并在 `coverage` 声明缺项；`jinkou` 与 `liuren_chart` 可直接传 `birth_date` 自动换算年命并附立春/春节边界提示。
 - **精细钟时与性别**：`birth_minute` 默认 `0`；八字与时运另支持 `birth_second`（`0..59`）与 `birth_utc_offset`（消歧夏令时重复钟时）。`gender` 仅接受英文 `snake_case` 枚举（`male` / `female` / `unknown`），所有公开输入枚举与输出键名均严格使用英文 `snake_case`。
 - **地点与离线解析**：`birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude` 由内置离线 SQLite 索引解析（参见[离线地名目录](../reference/place-catalog.md)）。起局、事件与返照类工具统一接收 `analysis_place` / `analysis_timezone` / `analysis_longitude` / `analysis_latitude`（批处理可在顶层 `context` 统一提供）。高精度星盘建议显式传经纬度与 IANA 时区。
-- **真太阳时策略**：中式出生模型默认 `use_true_solar_time=true`（缺经度时回退钟表时间并附提示，显式传 `true` 且缺经度时报错）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment`。
+- **真太阳时与时间窗口策略**：中式出生模型及 `guolao_chart` 默认 `use_true_solar_time=true`（`guolao_chart` 在开启时保持物理瞬时星位，并以 `clock_basis="apparent_solar_clock"` 计算命宫时支）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment` / `life_palace.clock_basis`。时间窗口与零静默截断约束：`bazi_monthly_timing` 支持 `<=36m`（与 `fengshui_monthly_stars` 对齐）；`transit_chart` 默认 `include_lunar_ingresses=false`、`window_start`/`window_end` 限制 `<=366d`（仅当 `transit_bodies` 全为外行星 `jupiter`/`saturn`/`uranus`/`neptune`/`pluto` 时放宽至 `5` 年），范围扫描显式输出 `lunar_ingresses_included` 与 `lunar_aspects_included`，未传 `max_hits` 时不做静默 100 条截断。
 
 ### 4 通道调用示例
 
@@ -174,16 +176,25 @@ Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)
 
 ### 批量执行（`batch` / `run_batch`）
 
-多主体、多工具合参或需要共享上下文时，优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`），单批支持 `1–32` 条调用：
+多主体、多工具合参或需要共享上下文时，优先使用 `run_batch`（REST `POST /api/batch`、CLI `fatebridge batch --request-file ...`；可通过 `fatebridge batch --schema` 或 `fatebridge discover batch` 查看完整契约），单批支持 `1–32` 条调用：
 
 | 顶层字段 | 作用与优先级 |
 | --- | --- |
-| `subjects` | 共享对象档案字典（`birth_*`、`gender` 等），供 `calls[].subject` 或合盘 `calls[].subjects` 引用 |
+| `subjects` | 共享对象档案字典（`birth_*`、`gender` 等），供单主体 `calls[].subject` 或双/多主体 `calls[].subjects`（如 `"subjects": ["p1", "p2"]`）引用 |
 | `context` | 共享分析/问事时钟与地点（`analysis_datetime`、`analysis_year`..`analysis_second`、`analysis_place`、`analysis_timezone`、`analysis_utc_offset`、`analysis_longitude`、`analysis_latitude`、`use_true_solar_time`）；自动透传至所有接收 `analysis_*` 的分析、事件与返照工具（除非 `call.arguments` 显式覆盖） |
 | `defaults` | 跨调用默认参数，按目标工具字段自动过滤；若某键未匹配本批任何调用字段则报 `validation_error` |
 | `calls` | 调用列表；每条业务参数须放入 `calls[].arguments`（不可放 `call` 顶层，否则报 `extra_forbidden`）。字段解析优先级：`defaults < context < subject(s) < call.arguments` |
 | `as_of` / `stop_on_error` | 共享冻结时刻；`stop_on_error=true` 时遇首个失败即终止后续调用 |
-| 响应 `status` 与 `shared` | 汇总 `status` 为 `ok` / `partial_error` / `error`；批内复用共享计算，多条结果中重复且不少于 128 字节的子树自动提升至顶层 `shared`，原位置换为 `{"$ref": "#/shared/<key>"}` |
+| 响应包络与 `shared` | 响应返回 `{status, succeeded, failed, results[].{id, tool, ok, result\|error}, as_of?, shared?}`（`status` 为 `ok` / `partial_error` / `error`）；批内复用共享计算，多条结果中重复且不少于 128 字节的子树自动提升至顶层 `shared`，原位置换为 `{"$ref": "#/shared/<key>"}` |
+
+CLI 批处理还支持大结果落盘与去引用选项：
+
+```bash
+fatebridge batch --request-file batch.json --out out/batch.json --deref
+```
+
+- `--deref`：禁用 `#/shared/$ref` 提升并省略顶层 `shared`，使每条 `results[i].result` 完全自包含。
+- `--out <PATH>`：将 100% 无损的完整批量 JSON 写入 `<PATH>`（自动创建父目录，配合 `--pretty` 时同步缩进），仅向 stdout 输出无损索引清单（含 `status`、`output_file`、`output_bytes`、`dereferenced`、`summary.{total, ok, failed, warnings_count, truncated_count}` 与逐条 `calls[].{id, tool, ok, bytes, warnings?, truncated?, error_code?}`）；若顶层请求校验失败则仍仅返回错误退出码 `1` 而不写入输出文件。
 
 ```json
 {
@@ -197,12 +208,22 @@ Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)
       "birth_minute": 30,
       "birth_timezone": "Asia/Shanghai",
       "birth_place": "北京"
+    },
+    "p2": {
+      "gender": "female",
+      "birth_year": 1992,
+      "birth_month": 3,
+      "birth_day": 2,
+      "birth_hour": 8,
+      "birth_minute": 30,
+      "birth_timezone": "Asia/Shanghai",
+      "birth_place": "北京"
     }
   },
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "dasha", "tool": "vimshottari_dasha", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "fields": ["current_major", "current_sub"]},
+    {"id": "compat", "tool": "bazi_compatibility", "subjects": ["p1", "p2"], "arguments": {"relationship_type": "marriage"}, "fields": ["natal_contexts", "cross_chart_relations"]},
     {"id": "qimen", "tool": "qimen", "include": ["hidden_stems"]},
     {"id": "minggua", "tool": "fengshui_minggua", "subject": "p1"}
   ]
@@ -213,23 +234,25 @@ Python SDK 与其他端共用 `application/execution.py` 管道；`discover(...)
 
 ### 输出控制与结果读取
 
-结果交付遵循统一三层模型，确保默认输出干净、紧凑且具备字节级确定性：
+结果交付遵循**信息论无损三层模型**：核心层保留全部决策熵与唯一结构事实，通过字典/分层分离而非丢弃唯一事实来控制体积，并杜绝静默截断：
 
-- **第 1 层 · 默认核心层**：未传 `include` 与 `fields` 时返回确定性领域计算事实与可操作信号（如实际生效的真太阳时校正、星历降级告警、缺项覆盖状态与隐式时钟记录），默认隐藏高熵遥测与非必要溯源。
-- **第 2 层 · 领域可选视图（`default_omit` / `omit_views`）**：对配置了 `default_omit` / `omit_views` 的工具，默认省略真实存在的可选重型次级领域块，将完整省略的视图名记入 `run_metadata.omitted_views`，未归组或局部省略的精确路径记入 `run_metadata.omitted_fields`。
+- **第 1 层 · 默认核心层**：未传 `include` 与 `fields` 时返回全部确定性决策事实、唯一结构与可操作信号（如实际生效的真太阳时校正、星历降级告警与 `run_metadata.ephemeris_model`、显式 `max_hits` 截断时的 `hits_truncated`、`aspect_events_total_count` 与 `aspect_events_truncated`/`aspects_truncated`、缺项覆盖状态与隐式时钟记录），默认隐藏高熵遥测与非必要溯源。
+- **第 2 层 · 领域可选轨迹视图（`default_omit` / `omit_views`）**：对配置了 `default_omit` / `omit_views` 的工具（如 `bazi_timing` 将 `pillars_candidates` 与 `current_dayun_candidates` 等决策熵留在核心层，仅将零边际熵的原始探测轨迹折叠至 `birth_time_sensitivity` 视图），默认省略真实存在的可选重型轨迹块，将完整省略的视图名记入 `run_metadata.omitted_views`，未归组或局部省略的精确路径记入 `run_metadata.omitted_fields`。
 - **第 3 层 · 通用审计视图（`include=["audit"]`）**：所有工具均提供通用 `"audit"` 视图（由 `run_metadata.omitted_views` 自动宣告）。默认交付自动裁剪学术书目/规则版本溯源、历法/星历工程依据、常态静默项以及高熵回执字段；传入 `include=["audit"]` 即在核心层基础上一次性恢复全部学术/工程溯源与完整执行回执（不影响领域 `omit_views` 折叠），传入 `include=["*"]` 则无损返回全量业务载荷、全部溯源与完整回执（此时不输出 `omitted_views` / `omitted_fields`）。
-- **`include` 增量展开**：支持领域 `omit_views` / `evidence_views` 视图名、通用 `"audit"`、点号路径（支持通配 `*`）或 `["*"]`。`include` 与 `fields` **互斥**，同时传入返回 `validation_error`（`conflicting_delivery_controls`）；无效路径或视图名返回 `validation_error` 并附 `constraints.available` 与 `suggestions`。
-- **`fields` 严格投影**：路径从输出根开始，支持多层点号路径（如 `day_master.stem`），针对完整规范结果执行严格替换投影。不支持数组数字索引（传入数字索引返回 `validation_error` / `non_object_projection_path`），须先投影所属列表字段后在客户端处理。无效路径返回 `validation_error`（`unknown_projection_path`、`retryable=false`）及 `constraints.available`。使用 `fields` 时不输出 `omitted_views` / `omitted_fields`；若不存在可操作告警（见下节）且未显式投影 `run_metadata`（或其子路径），响应中将完全省略 `run_metadata`。
+- **`include` 与 `fields` 可组合控制（严格无损）**：
+  - `include` 支持领域 `omit_views` / `evidence_views` 视图名、通用 `"audit"`、点号路径（支持通配 `*`）或 `["*"]`。
+  - `fields` 支持直接传入已声明视图名（如 `fields=["interactions"]`）、点号对象路径（支持 `*` 通配，如 `scopes.*.mutagen_natal_links`）或 `"audit"`；路径从输出根开始，针对完整规范结果执行严格白名单投影（不支持数组数字索引，传入返回 `non_object_projection_path`）。
+  - 同时传入 `include` 与 `fields` 时，先由 `include` 解锁目标视图或 `"audit"`（决定是否在投影结果内保留对应切片的完整审计字段与完整 `run_metadata` 回执），再由 `fields` 对展开结果做最终白名单裁剪，且 `hits_truncated`、`engine_is_approximate`/`ephemeris_model`、`replay_overrides` 等可操作信号在 `fields` 投影下依然强制保留。无效路径或视图名返回 `validation_error`（`unknown_projection_path`、`retryable=false`）并在 `constraints.available`（含根键与可用视图名）和 `suggestions` 给出候选；使用 `fields` 时不输出 `omitted_views` / `omitted_fields`，若不存在可操作告警且未显式投影 `run_metadata`（或未组合 `include=["audit"]`）则完全省略 `run_metadata`。
 
 ```bash
 fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
-  --birth-hour 10 --gender male --fields four_pillars day_master
+  --birth-hour 10 --gender male --include audit --fields four_pillars day_master
 ```
 
 ### 领域状态、覆盖度与家居风水读法
 
 - **状态与覆盖分开读**：`status="partial"` 只表示对应层缺少输入，不影响已完成层（`coverage.implemented_layers`）的确定性结论；未请求（`coverage.not_requested_layers`）或缺失输入（`coverage.missing_inputs`）不等于否定判断。
-- **分歧与精度核对**：`conflicts` 中的多流派分歧应并列转述，不得平均或压成单一吉凶总分；`run_metadata.engine_is_approximate=true` 时须向用户提示星历降级；`time_adjustment` 仅在真实生效或出现回退/警告时留在默认核心层，未启用且无异常时的常态信息归入 `include=["audit"]`。
+- **分歧、截断与精度核对**：`conflicts` 中的多流派分歧应并列转述，不得平均或压成单一吉凶总分；`run_metadata.engine_is_approximate=true` 时同步查看 `run_metadata.ephemeris_model` 并须向用户提示星历降级；`run_metadata.warnings` 含 `"hits_truncated"` 或结果含 `aspect_events_truncated=true` / `aspects_truncated=true` 时说明命中已按上限截断；`time_adjustment` 仅在真实生效或出现回退/警告时留在默认核心层，未启用且无异常时的常态信息归入 `include=["audit"]`。
 - **家居风水**：8 个 `fengshui_*` 工具共用统一分层响应，CLI 对嵌套请求优先使用 `--request-file`。`fengshui_assess` 在 `layers` 下分层返回八宅、金锁、年星、月星（含日/时紫白）与中州玄空宅盘，并按需产出九宫 `palace_overlay` 与 `layout_analysis`，详见[家居风水参考](../reference/domains/fengshui.md)。
 
 ## 4. 恢复
@@ -276,9 +299,8 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | 所属顶层 `error_code` | `issues[].code` | 典型触发原因与恢复动作 |
 | --- | --- | --- |
 | `validation_error` | `filter_required_for_full_detail` / `filter_required_for_brief_detail` | 调用 `detail="full"` 或 `detail="brief"` 时未传任何过滤参数；补传 `constraints.require_one_of` 列出的任一参数（如 `tool`/`tools`/`intent`/`tradition`/`input_mode`/`tier`/`q`） |
-| `validation_error` | `unknown_projection_path` | `fields` 或 `include` 指定了不存在的键名；从 `constraints.available` 与 `suggestions` 选用合法键 |
+| `validation_error` | `unknown_projection_path` | `fields` 或 `include` 指定了不存在的键名或视图名；从 `constraints.available` 与 `suggestions` 选用合法键 |
 | `validation_error` | `non_object_projection_path` / `invalid_projection_path` | 投影路径试图索引非对象（如数组数字下标）或包含空段/首尾空白；改为投影父列表字段后在调用方处理 |
-| `validation_error` | `conflicting_delivery_controls` | 同时传入互斥参数 `include` 与 `fields`；仅保留其一 |
 | `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
 | `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` / `unknown_tier` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
@@ -292,7 +314,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 
 默认交付下的 `run_metadata` 严格采用**确定性可操作信号模式（action-only）**，不向默认上下文注入随机 UUID、墙钟时间戳或耗时抖动：
 
-- **默认可操作字段**（仅非空或生效时输出，全部为空时完全省略 `run_metadata`）：`warnings`（告警列表）、`engine_is_approximate`（仅 `true` 时输出）、`replay_overrides`（如随机起卦保留当次 `seed`）、`clock_timezones`（读取隐式当前时钟时使用的时区）、`as_of`（仅当本次调用实际读取了隐式当前时钟时输出）、`omitted_views`（被省略的完整领域视图名及通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径）。
+- **默认可操作字段**（仅非空或生效时输出，全部为空时完全省略 `run_metadata`）：`warnings`（告警列表，如 `current_time_frozen`、`hits_truncated`）、`engine_is_approximate`（仅 `true` 时输出）与 `ephemeris_model`（仅在星历近似/降级时同步输出）、`replay_overrides`（如随机起卦保留当次 `seed`）、`clock_timezones`（读取隐式当前时钟时使用的时区）、`as_of`（仅当本次调用实际读取了隐式当前时钟时输出）、`omitted_views`（被省略的完整领域视图名及通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径）。
 - **按需完整执行回执**：需要追踪单次执行身份、耗时、引擎版本或强制查看 `as_of` 时，传入 `include=["audit"]`、`include=["*"]` 或 `include=["run_metadata"]`（或 `fields` 显式投影 `run_metadata` 及其子字段），即可获取完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 及所有生效的可操作字段）；执行失败（`failed=true`）时自动返回完整回执。`batch` 响应在不读取隐式时钟且未显式传入 `as_of` / 请求审计回执时，同样省略顶层 `as_of` 以保持完全确定性。
 - **复现方法**：将 `run_metadata.replay_overrides` 合并回原始请求体，若响应含 `run_metadata.as_of`（或 `batch.as_of`）则显式传回 `as_of`（REST `?as_of=` / MCP `as_of` / CLI `--as-of` / `batch.as_of`），即可在相同运行环境中复现同一计算结果。服务不持久化历史运行记录。
 

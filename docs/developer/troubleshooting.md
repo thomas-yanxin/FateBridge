@@ -70,7 +70,7 @@ curl http://localhost:8011/health
 | --- | --- | --- | --- |
 | `authentication_required` | — | HTTP 401 | 配置了 `FATEBRIDGE_API_KEYS` 但请求缺少或错传密钥头；`agent:secret` 配置只发送 `secret` 不含前缀，`/api/tools` 与 `/api/batch` 同样受保护 |
 | `unknown_tool` | — | HTTP 404 / CLI 2 | 工具名拼错或被 `FATEBRIDGE_MCP_FAMILIES` 排除；从 `issues[].constraints.suggestions` 选择正确工具名 |
-| `validation_error` | `filter_required_for_full_detail`、`unknown_projection_path`、`non_object_projection_path`、`extra_forbidden` 等 | HTTP 422 / 400 | 缺必填字段、越界、重复钟时缺 `birth_utc_offset`、同时传入 `include` 与 `fields`、或调用 `discover_tools` / `/api/tools` / `fatebridge discover` 传 `detail=full` 时未提供过滤条件（`filter_required_for_full_detail`） |
+| `validation_error` | `filter_required_for_full_detail`、`unknown_projection_path`、`non_object_projection_path`、`extra_forbidden` 等 | HTTP 422 / 400 | 缺必填字段、越界、重复钟时缺 `birth_utc_offset`、无效 `include`/`fields` 路径或视图名、或调用 `discover_tools` / `/api/tools` / `fatebridge discover` 传 `detail=full` 时未提供过滤条件（`filter_required_for_full_detail`） |
 | `dependency_missing` | — | HTTP 503 | 缺少 `swisseph` 等运行时依赖（如西占推运、事件与生命周期工具或显式非整宫宫制），不回退近似轨道 |
 | `ephemeris_calculation_failed` | — | HTTP 503 | 原生星历计算异常；核对运行时环境、`SE_EPHE_PATH` 与输入有效范围 |
 | `ephemeris_source_inconsistent` | `de441_archive_missing`、`solar_*`、`jpl_*` 等 | HTTP 503 | 太阳交节模型与 `FATEBRIDGE_JPL_FILE` 冲突、文件校验不一致、或显式设置 `FATEBRIDGE_DE441_DIR` 但缺少 DE441 连续行星系数分片（`de441_archive_missing`，补齐分片或取消 `FATEBRIDGE_DE441_DIR` 改用内置降级后重启，`retryable=false`） |
@@ -94,7 +94,7 @@ curl http://localhost:8011/health
 
 ### 默认省略次级重型块而非完整结果
 
-四端默认返回确定性核心业务字段与可操作信号，并通过 `run_metadata.omitted_views` 列出被省略的领域视图名与通用 `"audit"` 视图（未归组或局部省略路径记入 `omitted_fields`）。需要查看学术/工程溯源与完整执行回执（`run_id`、`engine`、`generated_at`、`duration_ms` 等）时传 `include=["audit"]`；需要按需展开指定领域视图名或点号路径时传 `include`；需要无损完整业务载荷、全部溯源与回执时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`；不可与 `fields` 同时传入）。
+四端默认返回确定性核心业务字段与可操作信号，并通过 `run_metadata.omitted_views` 列出被省略的领域视图名与通用 `"audit"` 视图（未归组或局部省略路径记入 `omitted_fields`）。需要查看学术/工程溯源与完整执行回执（`run_id`、`engine`、`generated_at`、`duration_ms` 等）时传 `include=["audit"]`；需要按需展开指定领域视图名或点号路径时传 `include`（亦可与 `fields` 组合做最终白名单投影）；需要无损完整业务载荷、全部溯源与回执时传 `include=["*"]`（REST `?include=*`、MCP `include=["*"]`、CLI `--include "*"`）。
 
 ### 投影报 `unknown_projection_path` 或 `non_object_projection_path`
 

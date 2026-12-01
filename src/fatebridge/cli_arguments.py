@@ -307,6 +307,18 @@ def build_parser(
         default=False,
         help="输出可配合 --request-file 使用的批量计算示例 JSON",
     )
+    batch.add_argument(
+        "--out",
+        metavar="PATH",
+        default=None,
+        help="将完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
+    )
+    batch.add_argument(
+        "--deref",
+        action="store_true",
+        default=False,
+        help="禁用 #/shared/$ref 共享块提升，使每条 results[i].result 自包含",
+    )
     _add_pretty_flag(batch)
 
     target_specs: list[ToolSpec]

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from types import UnionType
 from typing import Annotated, Literal, get_args, get_origin
 
@@ -105,6 +106,27 @@ _PROFILE_ORDER: tuple[str, ...] = (
     "chart_system",
     "location",
 )
+_SHARED_PROFILE_PARAMS: dict[str, str] = {
+    "birth_clock": "birth_year, birth_month, birth_day, birth_hour, birth_minute, birth_second, birth_timezone, birth_utc_offset, birth_place, birth_longitude, birth_latitude, name, gender, use_true_solar_time",
+    "pair_birth_clock": "person1_/person2_ (or inner_/outer_) + birth_year, birth_month, birth_day, birth_hour, birth_minute, birth_timezone, birth_place, birth_longitude, birth_latitude, name, gender, use_true_solar_time",
+    "bazi_clock": "birth_second, birth_utc_offset, zi_hour_policy, changsheng_school, duty_profile",
+    "analysis_clock": "analysis_year, analysis_month, analysis_day, analysis_hour, analysis_minute, analysis_second, analysis_timezone, analysis_utc_offset, analysis_place, analysis_longitude",
+    "time_window": "window_start, window_end",
+    "analysis_location": "analysis_place, analysis_longitude, analysis_latitude, analysis_timezone",
+    "chart_system": "house_system, zodiac_type",
+    "location": "analysis_timezone, analysis_place, analysis_longitude, analysis_latitude, analysis_clock_basis, analysis_calendar, analysis_hour_origin, ut1_source",
+}
+_INLINE_ENUM_LIMIT = 96
+
+
+def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
+    """Map referenced brief input_profile tokens to comma-separated parameter lists."""
+    requested = set(profile_names)
+    return {
+        name: _SHARED_PROFILE_PARAMS[name]
+        for name in _PROFILE_ORDER
+        if name in requested and name in _SHARED_PROFILE_PARAMS
+    }
 
 
 def resolve_spec(specs: list[ToolSpec], name: str) -> ToolSpec | None:
@@ -271,12 +293,44 @@ def _brief_type_label(annotation: object) -> str:
     return "json"
 
 
-def _field_signature(name: str, annotation: object) -> str:
+def _extract_literal_args(annotation: object) -> tuple[object, ...] | None:
     base = _unwrap_annotated(unwrap_optional(annotation))
     if get_origin(base) is Literal:
+        return get_args(base)
+    unwrapped = _unwrap_annotated(annotation)
+    if get_origin(unwrapped) in UNION_ORIGINS:
+        non_none = [a for a in get_args(unwrapped) if a is not type(None)]
+        if non_none and all(
+            get_origin(_unwrap_annotated(a)) is Literal for a in non_none
+        ):
+            merged: list[object] = []
+            for member in non_none:
+                merged.extend(get_args(_unwrap_annotated(member)))
+            return tuple(merged)
+    return None
+
+
+def _field_signature(name: str, annotation: object) -> str:
+    literal_args = _extract_literal_args(annotation)
+    if literal_args is not None:
+        enum_text = "|".join(str(a) for a in literal_args)
+        return (
+            f"{name}({enum_text})"
+            if len(enum_text) <= _INLINE_ENUM_LIMIT
+            else f"{name}:enum({len(literal_args)})"
+        )
+    base = _unwrap_annotated(unwrap_optional(annotation))
+    if get_origin(base) is list:
         args = get_args(base)
-        enum_text = "|".join(str(a) for a in args)
-        return f"{name}({enum_text})" if len(enum_text) <= 20 else f"{name}:enum"
+        if args:
+            inner_args = _extract_literal_args(args[0])
+            if inner_args is not None:
+                enum_text = "|".join(str(a) for a in inner_args)
+                return (
+                    f"{name}:list({enum_text})"
+                    if len(enum_text) <= _INLINE_ENUM_LIMIT
+                    else f"{name}:list[enum({len(inner_args)})]"
+                )
     return f"{name}:{_brief_type_label(annotation)}"
 
 
@@ -608,11 +662,15 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
 def _compact_evidence_views(spec: ToolSpec) -> dict[str, str]:
     """List ALL declared omit_views plus the universal audit view concisely."""
     views = {
-        name: view.purpose.strip().rstrip("。")
+        name: (
+            f"{view.purpose.strip().rstrip('。')} [paths: {', '.join(view.paths)}]"
+            if view.paths
+            else view.purpose.strip().rstrip("。")
+        )
         for name, view in spec.omit_views.items()
     }
     if AUDIT_VIEW_NAME not in views:
-        views[AUDIT_VIEW_NAME] = "溯源与回执"
+        views[AUDIT_VIEW_NAME] = "溯源与回执 [view: audit]"
     return views
 
 
