@@ -358,9 +358,6 @@ def calculate_ziwei_horoscope(
         scopes=scopes,
         window_start=eff_window_start,
         window_end=eff_window_end,
-        include_decadal_list=True,
-        include_yearly_list=True,
-        include_monthly_list=True,
     )
     return {
         "analysis_type": "紫微斗数运限",

@@ -215,7 +215,11 @@ def test_bazi_timing_summary_reflects_omitted_vs_included_sections() -> None:
 
 def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
     spec = SPECS["bazi_monthly_timing"]
-    payload = {**(example_input(spec) or {}), "scan_months": 12}
+    payload = {
+        **(example_input(spec) or {}),
+        "window_start": "2026-02-05",
+        "window_end": "2027-02-03",
+    }
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
 
     default_out = deliver_response(canonical, spec=spec)
@@ -231,7 +235,7 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
     )
     assert (
         compact_bytes <= 18432
-    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
+    ), f"bazi_monthly_timing(12m window) exceeded 18 KiB: {compact_bytes} B"
 
     timeline = default_out["monthly_timeline"]
     assert len(timeline) == 12
@@ -632,22 +636,20 @@ def test_bazi_timing_birth_time_sensitivity_slimming_preserves_decision_entropy(
     )
 
 
-def test_bazi_monthly_timing_36_months_window_and_scan_months() -> None:
+def test_bazi_monthly_timing_36_months_window() -> None:
     spec = SPECS["bazi_monthly_timing"]
     assert spec.request_model.window_policy.compact_badge() == "<=36m"
     base = example_input(spec) or {}
 
-    # scan_months=36 succeeds
-    req_36 = spec.request_model(**{**base, "scan_months": 36})
+    # 36-month window succeeds
+    req_36 = spec.request_model(
+        **{**base, "window_start": "2026-01-01", "window_end": "2028-11-30"}
+    )
     out_36 = deliver_response(
         execute_with_receipt(spec, req_36), spec=spec, request=req_36
     )
     spec.output_model.model_validate(out_36)
     assert len(out_36["monthly_timeline"]) == 36
-
-    # scan_months=37 rejected
-    with pytest.raises(ValidationError):
-        spec.request_model(**{**base, "scan_months": 37})
 
     # 30-month window (previously >24m) succeeds, 37-month window rejected
     req_30m = spec.request_model(

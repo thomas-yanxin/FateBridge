@@ -62,10 +62,7 @@ HORIZON_AND_ORB_PARAMS: frozenset[str] = frozenset(
         "pd_nearby_years",
         "orb",
         "orb_limit",
-        "scan_days",
-        "scan_months",
         "search_window_hours",
-        "end_year",
     }
 )
 
@@ -447,13 +444,19 @@ def test_astro_and_western_scope_limits_and_total_counts(
         astro_full.payload["aspects"]
     )
 
-    # 2. transit_chart scan_days (1 vs 90 valid, 0/91 -> 422) & max_hits (2 vs all, 0/201 -> 422)
+    # 2. transit_chart window (1d vs 90d valid, >366d default -> 422) & max_hits (2 vs all, 0/201 -> 422)
     tr_base = augmented_inputs_for("transit_chart", all_tool_specs)
     tr_1 = call_python_run(
-        "transit_chart", {**tr_base, "scan_days": 1}, as_of=e2e_as_of, include=["*"]
+        "transit_chart",
+        {**tr_base, "window_start": "2026-10-12", "window_end": "2026-10-13"},
+        as_of=e2e_as_of,
+        include=["*"],
     )
     tr_90 = call_python_run(
-        "transit_chart", {**tr_base, "scan_days": 90}, as_of=e2e_as_of, include=["*"]
+        "transit_chart",
+        {**tr_base, "window_start": "2026-10-12", "window_end": "2027-01-10"},
+        as_of=e2e_as_of,
+        include=["*"],
     )
     tr_full = call_python_run("transit_chart", tr_base, as_of=e2e_as_of, include=["*"])
     tr_cap = call_python_run(
@@ -463,7 +466,6 @@ def test_astro_and_western_scope_limits_and_total_counts(
     tr_1_tc = tr_1.payload
     tr_90_tc = tr_90.payload
     assert "transit_timeline" not in tr_1_tc and "transit_timeline" not in tr_90_tc
-    assert tr_1_tc["scan_days"] == 1 and tr_90_tc["scan_days"] == 90
     assert isinstance(tr_1_tc["ingresses"], list) and isinstance(
         tr_1_tc["aspect_events"], list
     )
@@ -479,11 +481,12 @@ def test_astro_and_western_scope_limits_and_total_counts(
     )
     assert len(tr_cap.payload["aspects"]) == 2
     assert tr_cap.payload["aspects_total_count"] == len(tr_full.payload["aspects"])
-    for invalid in (0, 91):
-        err = call_python_run(
-            "transit_chart", {**tr_base, "scan_days": invalid}, as_of=e2e_as_of
-        )
-        assert not err.ok and err.status_code == 422
+    err_wide = call_python_run(
+        "transit_chart",
+        {**tr_base, "window_start": "2026-01-01", "window_end": "2027-06-01"},
+        as_of=e2e_as_of,
+    )
+    assert not err_wide.ok and err_wide.status_code == 422
     for invalid_hits in (0, 201):
         err = call_python_run(
             "transit_chart", {**tr_base, "max_hits": invalid_hits}, as_of=e2e_as_of
@@ -573,23 +576,29 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,
 ) -> None:
-    # bazi_yearly_timing end_year span (<= 20 years)
+    # bazi_yearly_timing window span (<= 20 years)
     yt_base = augmented_inputs_for("bazi_yearly_timing", all_tool_specs)
     y0 = int(yt_base["analysis_year"])
     assert call_python_run(
-        "bazi_yearly_timing", {**yt_base, "end_year": y0 + 19}, as_of=e2e_as_of
+        "bazi_yearly_timing",
+        {**yt_base, "window_start": f"{y0}-03-01", "window_end": f"{y0 + 19}-06-01"},
+        as_of=e2e_as_of,
     ).ok
     yt_err = call_python_run(
-        "bazi_yearly_timing", {**yt_base, "end_year": y0 + 20}, as_of=e2e_as_of
+        "bazi_yearly_timing",
+        {**yt_base, "window_start": f"{y0}-01-01", "window_end": f"{y0 + 21}-01-01"},
+        as_of=e2e_as_of,
     )
     assert not yt_err.ok and yt_err.status_code == 422
 
-    # bazi_monthly_timing scan_months (1..36)
+    # bazi_monthly_timing window span (<= 36 months)
     mt_base = augmented_inputs_for("bazi_monthly_timing", all_tool_specs)
     assert (
         len(
             call_python_run(
-                "bazi_monthly_timing", {**mt_base, "scan_months": 1}, as_of=e2e_as_of
+                "bazi_monthly_timing",
+                {**mt_base, "window_start": "2026-10-12", "window_end": "2026-10-15"},
+                as_of=e2e_as_of,
             ).payload["monthly_timeline"]
         )
         == 1
@@ -597,23 +606,29 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_monthly_timing", {**mt_base, "scan_months": 36}, as_of=e2e_as_of
+                "bazi_monthly_timing",
+                {**mt_base, "window_start": "2026-01-01", "window_end": "2028-11-30"},
+                as_of=e2e_as_of,
             ).payload["monthly_timeline"]
         )
         == 36
     )
-    for bad_m in (0, 37):
+    for bad_ws, bad_we in (("2026-01-01", "2029-01-31"),):
         err = call_python_run(
-            "bazi_monthly_timing", {**mt_base, "scan_months": bad_m}, as_of=e2e_as_of
+            "bazi_monthly_timing",
+            {**mt_base, "window_start": bad_ws, "window_end": bad_we},
+            as_of=e2e_as_of,
         )
         assert not err.ok and err.status_code == 422
 
-    # bazi_daily_timing scan_days (1..31)
+    # bazi_daily_timing window span (<= 31 days)
     dt_base = augmented_inputs_for("bazi_daily_timing", all_tool_specs)
     assert (
         len(
             call_python_run(
-                "bazi_daily_timing", {**dt_base, "scan_days": 1}, as_of=e2e_as_of
+                "bazi_daily_timing",
+                {**dt_base, "window_start": "2026-10-12", "window_end": "2026-10-12"},
+                as_of=e2e_as_of,
             ).payload["daily_timeline"]
         )
         == 1
@@ -621,16 +636,19 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_daily_timing", {**dt_base, "scan_days": 31}, as_of=e2e_as_of
+                "bazi_daily_timing",
+                {**dt_base, "window_start": "2026-10-12", "window_end": "2026-11-11"},
+                as_of=e2e_as_of,
             ).payload["daily_timeline"]
         )
         == 31
     )
-    for bad_d in (0, 32):
-        err = call_python_run(
-            "bazi_daily_timing", {**dt_base, "scan_days": bad_d}, as_of=e2e_as_of
-        )
-        assert not err.ok and err.status_code == 422
+    err = call_python_run(
+        "bazi_daily_timing",
+        {**dt_base, "window_start": "2026-10-12", "window_end": "2026-11-13"},
+        as_of=e2e_as_of,
+    )
+    assert not err.ok and err.status_code == 422
 
     # knowledge_catalog keys_complete invariant
     kc = call_python_run("knowledge_catalog", {}, as_of=e2e_as_of, include=["*"])

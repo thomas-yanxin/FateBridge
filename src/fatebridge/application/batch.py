@@ -27,10 +27,7 @@ from fatebridge.application.execution import (
     execute_with_receipt,
     result_is_error,
 )
-from fatebridge.application.response_delivery import (
-    deliver_response,
-    validate_delivery_controls,
-)
+from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import BatchInputPolicy, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
@@ -380,14 +377,13 @@ class BatchCall(BaseModel):
     fields: list[str] | None = None
 
     @model_validator(mode="after")
-    def _reject_conflicting_controls(self) -> BatchCall:
+    def _reject_conflicting_subjects(self) -> BatchCall:
         if self.subject is not None and self.subjects is not None:
             raise PydanticCustomError(
                 "conflicting_subject_fields",
                 "subject 与 subjects 不能同时指定",
                 {"path": "subjects"},
             )
-        validate_delivery_controls(self.include, self.fields)
         return self
 
 

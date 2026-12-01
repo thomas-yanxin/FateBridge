@@ -206,7 +206,7 @@ def test_western_timing_rejects_empty_or_invalid_techniques() -> None:
         WesternTimingRequest(**DEMO, techniques=["nonexistent_technique"])
 
 
-def test_transit_chart_scan_days_runs_range_scan_and_validates_bounds(
+def test_transit_chart_window_runs_range_scan_and_validates_bounds(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import fatebridge.core.predictive.western_timing as wt
@@ -220,23 +220,27 @@ def test_transit_chart_scan_days_runs_range_scan_and_validates_bounds(
         return orig_build_natal(*args, **kwargs)
 
     monkeypatch.setattr(wt, "build_natal_subject", counted_natal)
-    res = calculate_timing_tool("transit_chart", **DEMO, scan_days=14)
+    res = calculate_timing_tool(
+        "transit_chart",
+        **DEMO,
+        window_start="2026-10-14",
+        window_end="2026-10-28",
+    )
     assert "error" not in res, res
     assert natal_calls == 1
-    assert res["scan_days"] == 14
     assert "transit_timeline" not in res
     assert "tight_orb_limit" not in res
-    assert res["window_start"] == "2026-10-14T04:00:00Z"
-    assert res["window_end"] == "2026-10-28T04:00:00Z"
+    assert res["window_start"] == "2026-10-14"
+    assert res["window_end"] == "2026-10-28"
     assert isinstance(res["ingresses"], list) and len(res["ingresses"]) > 0
     assert isinstance(res["aspect_events"], list) and len(res["aspect_events"]) > 0
     assert res["ingresses_total_count"] == len(res["ingresses"])
     assert res["aspect_events_total_count"] == len(res["aspect_events"])
 
     with pytest.raises(ValidationError):
-        WesternTransitRequest(**DEMO, scan_days=0)
-    with pytest.raises(ValidationError):
-        WesternTransitRequest(**DEMO, scan_days=91)
+        WesternTransitRequest(
+            **DEMO, window_start="2026-01-01", window_end="2027-06-01"
+        )
 
 
 def test_jaynesprog_reuses_natal_declinations_and_deduplicates_ephemeris(
@@ -373,10 +377,8 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
 
 
 def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
-    import json
-
     spec = next(s for s in all_catalog() if s.name == "transit_chart")
-    payload = {**DEMO, "scan_days": 5}
+    payload = {**DEMO, "window_start": "2026-10-14", "window_end": "2026-10-19"}
     http, protocol, code, cli = surface_calls(
         spec,
         payload,
@@ -388,7 +390,8 @@ def test_transit_scan_rest_mcp_cli_parity(surface_calls) -> None:
     )
     tc = http.json()
     assert "transit_timeline" not in tc
-    assert tc["scan_days"] == 5
+    assert tc["window_start"] == "2026-10-14"
+    assert tc["window_end"] == "2026-10-19"
     assert isinstance(tc["ingresses"], list) and isinstance(tc["aspect_events"], list)
     compact_bytes = len(
         json.dumps(http.json(), ensure_ascii=False, separators=(",", ":")).encode(

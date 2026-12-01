@@ -689,12 +689,3 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         include=["monthly_list"],
     )
     assert len(long_with_months["monthly_list"]) > 60
-
-    # 4. Legacy include_*_list switches are rejected at validation boundary
-    for legacy_flag in (
-        "include_decadal_list",
-        "include_yearly_list",
-        "include_monthly_list",
-    ):
-        err = fatebridge.run("ziwei_timing", **BIRTH, **TARGET, **{legacy_flag: True})
-        assert err.get("error_code") == "validation_error"

@@ -331,9 +331,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert trunc_snap_out["aspects_truncated"] is True
     assert "已截断" in trunc_snap_out["summary"]
 
-    # Validation checks: mutex, outer-only 5y vs inner 366d cap, body list constraints
-    with pytest.raises(ValidationError):
-        WesternTransitRequest(**DEMO, scan_days=7, window_start="2026-06-01")
+    # Validation checks: outer-only 5y vs inner 366d cap, body list constraints
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, transit_bodies=[])
     with pytest.raises(ValidationError):

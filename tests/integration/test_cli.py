@@ -949,11 +949,6 @@ def test_cli_batch_out_manifest_self_contained(
     hoisted_payload = json.loads(capsys.readouterr().out)
     assert "shared" in hoisted_payload
 
-    # --deref has been unified into --out and must no longer be accepted.
-    assert run(["batch", "--request-file", req_file, "--deref"]) == 2
-    deref_err = json.loads(capsys.readouterr().out)
-    assert deref_err["error_code"] == "usage_error"
-
     # --out writes 100% self-contained JSON (hoist_shared=False) and emits compact manifest
     out_file = tmp_path / "nested" / "batch_out.json"
     assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
@@ -965,7 +960,6 @@ def test_cli_batch_out_manifest_self_contained(
     assert receipt["status"] == "ok"
     assert receipt["output_file"] == str(out_file.resolve())
     assert receipt["output_bytes"] == len(written_bytes)
-    assert "dereferenced" not in receipt
     assert receipt["summary"] == {
         "total": 2,
         "ok": 2,

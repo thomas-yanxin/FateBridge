@@ -107,13 +107,7 @@ def test_active_childhood_limit_and_batch_horizons() -> None:
         assert set(cl["mutagen"]) == {"lu", "quan", "ke", "ji"}
         assert len(cl["mutagen_natal_links"]) == 4
 
-    h_batch = _horoscope_for(
-        BIRTH,
-        TARGET,
-        include_decadal_list=True,
-        include_yearly_list=True,
-        include_monthly_list=True,
-    )
+    h_batch = _horoscope_for(BIRTH, TARGET)
     assert len(h_batch["decadal_list"]) == 12
     assert len(h_batch["yearly_list"]) == 10
     assert len(h_batch["monthly_list"]) == 12

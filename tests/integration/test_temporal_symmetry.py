@@ -174,19 +174,19 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
 
     with pytest.raises(ValidationError) as exc_bad_order:
         LiunianAnalysisRequest.model_validate(
-            {**BIRTH_ARGS, "analysis_year": 2028, "end_year": 2026}
+            {**BIRTH_ARGS, "window_start": "2028-01-01", "window_end": "2026-12-31"}
         )
-    assert exc_bad_order.value.errors()[0]["type"] == "invalid_year_range"
+    assert exc_bad_order.value.errors()[0]["type"] == "invalid_time_window"
 
     with pytest.raises(ValidationError) as exc_too_wide:
         LiunianAnalysisRequest.model_validate(
-            {**BIRTH_ARGS, "analysis_year": 2020, "end_year": 2040}
+            {**BIRTH_ARGS, "window_start": "2020-01-01", "window_end": "2040-12-31"}
         )
-    assert exc_too_wide.value.errors()[0]["type"] == "year_range_too_large"
+    assert exc_too_wide.value.errors()[0]["type"] == "time_window_too_wide"
 
     yearly = _call_tool(
         "bazi_yearly_timing",
-        {**BIRTH_ARGS, "analysis_year": 2026, "end_year": 2030},
+        {**BIRTH_ARGS, "window_start": "2026-03-01", "window_end": "2030-06-01"},
     )
     assert context_calls == 1
     assert [row["year"] for row in yearly["yearly_timeline"]] == [
@@ -199,7 +199,7 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
 
     monthly = _call_tool(
         "bazi_monthly_timing",
-        {**BIRTH_ARGS, "analysis_year": 2026, "analysis_month": 2, "scan_months": 3},
+        {**BIRTH_ARGS, "window_start": "2026-02-05", "window_end": "2026-04-15"},
     )
     assert context_calls == 2
     assert [row["branch"] for row in monthly["monthly_timeline"]] == ["寅", "卯", "辰"]
@@ -226,10 +226,8 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
         "bazi_daily_timing",
         {
             **BIRTH_ARGS,
-            "analysis_year": 2026,
-            "analysis_month": 10,
-            "analysis_day": 12,
-            "scan_days": 5,
+            "window_start": "2026-10-12",
+            "window_end": "2026-10-16",
         },
     )
     assert context_calls == 3

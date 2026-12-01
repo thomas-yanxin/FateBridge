@@ -22,15 +22,6 @@ from fatebridge.core.public_output import (
 from fatebridge.utils.errors import ParameterError
 
 
-def validate_delivery_controls(
-    include: Iterable[str] | None,
-    fields: Iterable[str] | None,
-) -> None:
-    """Validate delivery controls (include and fields are composable)."""
-    del include, fields
-    return None
-
-
 def _segments_overlap(a: str, b: str) -> bool:
     return all(
         x == y or x == "*" or y == "*" for x, y in zip(a.split("."), b.split("."))
@@ -181,7 +172,6 @@ def deliver_response(
     failed: bool = False,
 ) -> dict[str, JsonValue]:
     """Deliver isomorphic canonical output with default_omit/audit pruning, composable include, and fields projection."""
-    validate_delivery_controls(include, fields)
     if failed:
         return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
 

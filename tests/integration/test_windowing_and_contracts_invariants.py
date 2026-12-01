@@ -18,7 +18,6 @@ from fatebridge.core.requests.base import AnalysisLocationMixin
 from fatebridge.core.requests.jyotish import VimshottariDashaRequest
 from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
 from fatebridge.core.requests.timing import (
-    LiunianAnalysisRequest,
     LiuriAnalysisRequest,
     LiushiAnalysisRequest,
     LiuyueAnalysisRequest,
@@ -95,21 +94,6 @@ def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
         window_end="2028-12-31",
     )
     assert ok_non_transit.window_end == "2028-12-31"
-
-    # Exclusive scan controls fail closed
-    for cls, extra in (
-        (LiunianAnalysisRequest, {"end_year": 2028}),
-        (LiuyueAnalysisRequest, {"scan_months": 6}),
-        (LiuriAnalysisRequest, {"scan_days": 5}),
-    ):
-        with pytest.raises(ValidationError) as exc:
-            cls(
-                **_BIRTH_BAZI,
-                window_start="2026-01-01",
-                window_end="2026-01-05",
-                **extra,
-            )
-        assert any(e["type"] == "conflicting_scan_controls" for e in exc.value.errors())
 
     # BaZi hourly 72h & daily 31d & monthly 36m fail at request boundary
     with pytest.raises(ValidationError):
@@ -433,22 +417,22 @@ def test_canonical_output_contracts_and_bazi_timeline_envelope() -> None:
     }
     overview = fatebridge.run("bazi_overview", **_BIRTH_BAZI)
     yearly = fatebridge.run(
-        "bazi_yearly_timing", **_BIRTH_BAZI, analysis_year=2026, end_year=2027
+        "bazi_yearly_timing",
+        **_BIRTH_BAZI,
+        window_start="2026-03-01",
+        window_end="2027-06-01",
     )
     monthly = fatebridge.run(
         "bazi_monthly_timing",
         **_BIRTH_BAZI,
-        analysis_year=2026,
-        analysis_month=5,
-        scan_months=2,
+        window_start="2026-05-01",
+        window_end="2026-06-30",
     )
     daily = fatebridge.run(
         "bazi_daily_timing",
         **_BIRTH_BAZI,
-        analysis_year=2026,
-        analysis_month=5,
-        analysis_day=15,
-        scan_days=2,
+        window_start="2026-05-15",
+        window_end="2026-05-16",
     )
     hourly = fatebridge.run(
         "bazi_hourly_timing",
