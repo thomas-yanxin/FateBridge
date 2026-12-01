@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.metaphysics.common import (
     BRANCH_SLUG_TO_ZH,
@@ -47,7 +47,11 @@ STAGES = (
     "胎",
     "养",
 )
-STAGE_STARTS = dict(zip("甲乙丙丁戊己庚辛壬癸", "亥午寅酉寅酉巳子申卯"))
+LifeStageSchool = Literal["five_element_forward", "ziping_yinyang"]
+DEFAULT_LIFE_STAGE_SCHOOL: LifeStageSchool = "five_element_forward"
+STAGE_STARTS = dict(zip("甲乙丙丁戊己庚辛壬癸", "亥亥寅寅寅寅巳巳申申"))
+ZIPING_STAGE_STARTS = dict(zip("甲乙丙丁戊己庚辛壬癸", "亥午寅酉寅酉巳子申卯"))
+DAY_LU = dict(zip(HEAVENLY_STEMS, "寅卯巳午巳午申酉亥子"))
 
 MONTH_ORDER = "寅卯辰巳午未申酉戌亥子丑"
 MONTH_PARTITION = {
@@ -121,19 +125,34 @@ DAY_PLACEMENT_RULES = (
 )
 
 
-def life_stage_cycle(day_stem: str) -> dict[str, str]:
+def life_stage_cycle(
+    day_stem: str,
+    *,
+    school: LifeStageSchool = DEFAULT_LIFE_STAGE_SCHOOL,
+) -> dict[str, str]:
     if day_stem not in STAGE_STARTS:
         raise ValueError("十二运需要有效日干")
-    start = EARTHLY_BRANCHES.index(STAGE_STARTS[day_stem])
-    direction = 1 if day_stem in "甲丙戊庚壬" else -1
+    if school == "five_element_forward":
+        start = EARTHLY_BRANCHES.index(STAGE_STARTS[day_stem])
+        direction = 1
+    elif school == "ziping_yinyang":
+        start = EARTHLY_BRANCHES.index(ZIPING_STAGE_STARTS[day_stem])
+        direction = 1 if day_stem in "甲丙戊庚壬" else -1
+    else:
+        raise ValueError(f"不支持的十二长生口径：{school!r}")
     return {
         branch: STAGES[((i - start) * direction) % 12]
         for i, branch in enumerate(EARTHLY_BRANCHES)
     }
 
 
-def build_life_stages(day_stem: str, sky_by_earth: dict[str, str]) -> dict[str, Any]:
-    cycle = life_stage_cycle(day_stem)
+def build_life_stages(
+    day_stem: str,
+    sky_by_earth: dict[str, str],
+    *,
+    school: LifeStageSchool = DEFAULT_LIFE_STAGE_SCHOOL,
+) -> dict[str, Any]:
+    cycle = life_stage_cycle(day_stem, school=school)
     branches = set(EARTHLY_BRANCHES)
     if set(sky_by_earth) != branches or set(sky_by_earth.values()) != branches:
         raise ValueError("十二运需要完整且不重复的天地盘")
@@ -164,9 +183,17 @@ def build_life_stages(day_stem: str, sky_by_earth: dict[str, str]) -> dict[str, 
         )
     return {
         "ruleset_id": "tanyuan_ten_stem_life_stages_v1",
-        "source_title": "大六壬探原·论墓（长生沐浴等附）",
+        "source_title": (
+            "六壬粹言·五行俱顺十二长生"
+            if school == "five_element_forward"
+            else "大六壬探原·论墓（长生沐浴等附）"
+        ),
         "day_stem": day_stem,
-        "direction": "顺" if day_stem in "甲丙戊庚壬" else "逆",
+        "direction": (
+            "顺"
+            if (school == "five_element_forward" or day_stem in "甲丙戊庚壬")
+            else "逆"
+        ),
         "changsheng_branch": by_stage["长生"],
         "linguan_branch": by_stage["临官"],
         "tomb_branch": by_stage["墓"],
@@ -213,7 +240,7 @@ def build_auxiliary_stars(
         ("month_de", "月德", "month_building", MONTH_DE[month_branch]),
         ("day_de", "日德", "day_stem", DAY_DE[stem]),
         ("branch_de", "日支德", "day_branch", BRANCH_DE[day_branch]),
-        ("day_lu", "日禄", "day_stem", stages["linguan_branch"]),
+        ("day_lu", "日禄", "day_stem", DAY_LU[stem]),
         ("day_horse", "驿马", "day_branch", DAY_HORSE[day_branch]),
         ("heaven_horse", "天马", "month_building", HEAVEN_HORSE[month_branch]),
         ("stem_tai", "日干胎神", "day_stem", stages["tai_branch"]),
@@ -527,7 +554,9 @@ def god_yin_spirits(
     )
 
 
-def add_year_fate_membership(board: dict[str, Any], year_fate: dict[str, Any]) -> None:
+def apply_year_fate_god_yin(
+    board: dict[str, Any], *, natal_upper: str | None, annual_upper: str | None
+) -> None:
     previous = board["god_yin"]
     inputs = {
         key: previous[key]
@@ -546,10 +575,16 @@ def add_year_fate_membership(board: dict[str, Any], year_fate: dict[str, Any]) -
     inputs["god_by_sky"] = {
         BRANCH_SLUG_TO_ZH[k]: v for k, v in previous["god_by_sky"].items()
     }
-    inputs["year_fate_uppers"] = {
-        role: year_fate[role]["sky_branch"] for role in ("natal", "annual")
-    }
+    inputs["year_fate_uppers"] = {"natal": natal_upper, "annual": annual_upper}
     board["god_yin"] = god_yin_spirits(**inputs)
+
+
+def add_year_fate_membership(board: dict[str, Any], year_fate: dict[str, Any]) -> None:
+    apply_year_fate_god_yin(
+        board,
+        natal_upper=year_fate["natal"]["sky_branch"],
+        annual_upper=year_fate["annual"]["sky_branch"],
+    )
 
 
 def seasonal_metadata() -> dict[str, Any]:

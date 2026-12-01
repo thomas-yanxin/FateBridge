@@ -60,6 +60,7 @@ from fatebridge.core.metaphysics.jinkou.patterns import (
     use_evidence,
     wuzidun_stem,
 )
+from fatebridge.core.metaphysics.liureng.stars import HEAVEN_DE, MONTH_DE
 from fatebridge.core.metaphysics.jinkou.year_fate import (
     confirmed_natal_branch,
     natal_course_metadata,
@@ -391,11 +392,57 @@ def align_branch_breaks(value: object, *, complete: bool = False) -> None:
         _compare_breaks(block, expected)
 
 
+JINKOU_STAR_NAMES = {
+    "tianxi": "天喜",
+    "tianma": "天马",
+    "yima": "驿马",
+    "sangche": "丧车",
+    "sangmen": "丧门",
+    "diaoke": "吊客",
+    "tianshe": "天赦",
+    "youdu": "游都",
+    "ludu": "鲁都",
+    "jiesha": "劫煞",
+    "zaisha": "灾煞",
+    "tiande": "天德",
+    "yuede": "月德",
+    "huagai": "华盖",
+    "taohua": "桃花",
+    "wugui": "五鬼",
+    "feifu": "飞符",
+}
+JINKOU_STAR_IDS = tuple(JINKOU_STAR_NAMES)
+
+
 class JinkouBranchStarCheck(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    id: Literal["tianxi", "tianma", "yima", "sangche", "sangmen", "diaoke", "tianshe"]
+    id: Literal[
+        "tianxi",
+        "tianma",
+        "yima",
+        "sangche",
+        "sangmen",
+        "diaoke",
+        "tianshe",
+        "youdu",
+        "ludu",
+        "jiesha",
+        "zaisha",
+        "tiande",
+        "yuede",
+        "huagai",
+        "taohua",
+        "wugui",
+        "feifu",
+    ]
     name: str
-    category: Literal["month_building", "year_branch", "season_and_day"]
+    category: Literal[
+        "month_building",
+        "year_branch",
+        "season_and_day",
+        "day_stem",
+        "day_branch",
+    ]
     target_kind: Literal["branch", "day_ganzhi"]
     target: str
     matched_positions: list[StarPosition]
@@ -413,24 +460,23 @@ class JinkouBranchStarCheck(BaseModel):
             != [p for p in STAR_POSITIONS if p in self.matched_positions]
         ):
             raise ValueError("京本神煞条目的目标、匹配范围或位置重复不一致")
-        names = dict(
-            zip(
-                ("tianxi", "tianma", "yima", "sangche", "sangmen", "diaoke", "tianshe"),
-                ("天喜", "天马", "驿马", "丧车", "丧门", "吊客", "天赦"),
-            )
-        )
-        category = (
-            "season_and_day"
-            if day
-            else "year_branch" if self.id in {"sangmen", "diaoke"} else "month_building"
-        )
+        if day:
+            category = "season_and_day"
+        elif self.id in {"sangmen", "diaoke", "feifu"}:
+            category = "year_branch"
+        elif self.id in {"youdu", "ludu"}:
+            category = "day_stem"
+        elif self.id in {"jiesha", "zaisha", "huagai", "taohua"}:
+            category = "day_branch"
+        else:
+            category = "month_building"
         page = (
             118
             if self.id in {"tianxi", "tianshe"}
             else 119 if self.id in {"tianma", "yima"} else 120
         )
         if (
-            self.name != names[self.id]
+            self.name != JINKOU_STAR_NAMES[self.id]
             or self.category != category
             or (self.original_pdf_page is not None and self.original_pdf_page != page)
         ):
@@ -440,15 +486,16 @@ class JinkouBranchStarCheck(BaseModel):
             not day and (len(self.target) != 1 or self.target not in EARTHLY_BRANCHES)
         ):
             raise ValueError("京本神煞目标需要有效支或完整日干支")
-        allowed = (
-            set(TIANSHE_TARGETS)
-            if day
-            else (
-                set(MONTH_TARGETS[self.id])
-                if self.id in MONTH_TARGETS
-                else set(EARTHLY_BRANCHES)
-            )
-        )
+        if day:
+            allowed = set(TIANSHE_TARGETS)
+        elif self.id in MONTH_TARGETS:
+            allowed = set(MONTH_TARGETS[self.id])
+        elif self.id == "tiande":
+            allowed = {v[-1] for v in HEAVEN_DE.values()}
+        elif self.id == "yuede":
+            allowed = {v[-1] for v in MONTH_DE.values()}
+        else:
+            allowed = set(EARTHLY_BRANCHES)
         if self.target not in allowed:
             raise ValueError("京本所选条目不存在该目标")
         return self
@@ -489,16 +536,8 @@ class JinkouBranchStars(PartialOutput):
             ):
                 raise ValueError("本节四季按三个月序分组，不借用土旺月五态分组")
         if self.checks is not None:
-            if [c.id for c in self.checks] != [
-                "tianxi",
-                "tianma",
-                "yima",
-                "sangche",
-                "sangmen",
-                "diaoke",
-                "tianshe",
-            ]:
-                raise ValueError("京本所选七项神煞须完整有序")
+            if [c.id for c in self.checks] != list(JINKOU_STAR_IDS):
+                raise ValueError("京本神煞条目须完整有序")
             for c in self.checks:
                 if c.target_kind == "branch" and self.input_branches is not None:
                     for p, b in self.input_branches.items():

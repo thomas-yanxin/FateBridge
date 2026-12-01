@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from functools import lru_cache
+from itertools import combinations
 from pathlib import Path
 from typing import Literal
 
@@ -598,7 +599,7 @@ class TaiyiFatePalaces(TypedDict):
     life_palace: str
     body_palace: str
     twelve_palaces: list[TaiyiFatePalaceEntry]
-    run_year_origin_branch: str
+    run_year_origin_branch: str | None
     birth_lunar_year: int
 
 
@@ -836,6 +837,46 @@ def principal_enclosures(core: TaiyiCoreSnapshot) -> list[TaiyiPattern]:
                     "variant": f"太乙与{label}夹{subject}于正宫",
                     "basis": [fact("taiyi_palace"), fact(field), fact(target)],
                     "traditional_meaning": f"太乙{taiyi}与{label}{end}从相邻两侧夹{subject}{middle}",
+                }
+            )
+    prev_palace = ring[(index - 1) % 8]
+    next_palace = ring[(index + 1) % 8]
+    adjacent_sides = {prev_palace, next_palace}
+    taiyi_ring_idx = RING.index(taiyi)
+    wenchang_palace = core["wenchang_palace"]
+    shiji_palace = core["shiji"]
+    if wenchang_palace in RING and shiji_palace in RING:
+        dw = (RING.index(wenchang_palace) - taiyi_ring_idx) % 16
+        ds = (RING.index(shiji_palace) - taiyi_ring_idx) % 16
+        if (dw in (1, 2) and ds in (14, 15)) or (ds in (1, 2) and dw in (14, 15)):
+            patterns.append(
+                {
+                    "name": "提挟",
+                    "subject": "太乙",
+                    "variant": "二目挟太乙",
+                    "basis": [
+                        fact("taiyi_palace"),
+                        fact("wenchang_palace"),
+                        fact("shiji"),
+                    ],
+                    "traditional_meaning": (
+                        f"文昌{wenchang_palace}与始击{shiji_palace}"
+                        f"分居太乙{taiyi}左右两侧，二目挟太乙"
+                    ),
+                }
+            )
+    for (f1, l1, n1), (f2, l2, n2) in combinations(general_vals, 2):
+        p1, p2 = PALACES[n1], PALACES[n2]
+        if {p1, p2} == adjacent_sides:
+            patterns.append(
+                {
+                    "name": "提挟",
+                    "subject": "太乙",
+                    "variant": f"{l1}与{l2}挟太乙",
+                    "basis": [fact("taiyi_palace"), fact(f1), fact(f2)],
+                    "traditional_meaning": (
+                        f"{l1}{p1}与{l2}{p2}分居太乙{taiyi}左右邻宫，二将挟太乙"
+                    ),
                 }
             )
     return patterns
@@ -2156,9 +2197,13 @@ def compute_taiyi_fate_palaces(
         {"palace": name, "branch": BRANCHES[(life_idx - i) % 12]}
         for i, name in enumerate(TWELVE_FATE_PALACE_NAMES)
     ]
-    yang_male = canonical_gender(gender) == "male"
-    # 行年起法：男从丙寅顺行、女从壬申逆行（含命宫起岁参照）
-    run_start_branch = "寅" if yang_male else "申"
+    norm_gender = canonical_gender(gender)
+    # 行年起法：男从丙寅顺行、女从壬申逆行（含命宫起岁参照）；未知性别不默认套用男/女式
+    run_start_branch = (
+        "寅"
+        if norm_gender == "male"
+        else ("申" if norm_gender == "female" else None)
+    )
     return {
         "month_general": month_general,
         "birth_hour_branch": birth_hour_branch,

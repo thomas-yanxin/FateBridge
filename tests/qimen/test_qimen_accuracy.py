@@ -271,11 +271,14 @@ def test_zhirun_continuous_across_2000_to_2029_boundaries() -> None:
         ]
         assert not diffs, (year, diffs)
 
-    # Known 2010-12-07..10 transition must agree across year-2010 and year-2011 maps.
+    # Known 2010-11-24..12-25 transitions under classical 9-day Zhirun must agree across 2010 and 2011 maps.
     m2010 = build_zhirun_map(2010, "Asia/Shanghai")
     m2011 = build_zhirun_map(2011, "Asia/Shanghai")
-    assert m2010["20101209"] == m2011["20101209"] == ("小雪", "癸巳")
+    assert m2010["20101124"] == m2011["20101124"] == ("小雪", "戊寅")
+    assert m2010["20101125"] == m2011["20101125"] == ("大雪", "己卯")
+    assert m2010["20101209"] == m2011["20101209"] == ("大雪", "癸巳")
     assert m2010["20101210"] == m2011["20101210"] == ("大雪", "甲午")
+    assert m2010["20101225"] == m2011["20101225"] == ("冬至", "己酉")
 
 
 def test_qimen_2024_12_23_zhirun_chaibu_maoshan_fei_and_lodging() -> None:

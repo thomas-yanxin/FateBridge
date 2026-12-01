@@ -36,6 +36,14 @@ PUNISHMENT = dict(zip("寅巳申丑戌未子卯辰午酉亥", "巳申寅戌未�
 
 TRINES = (("寅午戌", "火"), ("申子辰", "水"), ("巳酉丑", "金"), ("亥卯未", "木"))
 TRINE_NAMES = {"火": "炎上", "水": "润下", "金": "从革", "木": "曲直"}
+XUN_QI = {
+    "甲子": "丑",
+    "甲戌": "丑",
+    "甲申": "子",
+    "甲午": "子",
+    "甲辰": "亥",
+    "甲寅": "亥",
+}
 
 ORDERED_PATTERNS = (
     ("zhuolun", "斫轮", "卯戌巳"),
@@ -445,16 +453,26 @@ def classify_transmission_pattern(
         extra_names.append("四仲")
     if all(b in "辰戌丑未" for b in transmissions):
         extra_names.append("稼穑")
-    if initial in ("辰", "戌") and lessons[0]["lower_branch"] in ("辰", "戌"):
+    if initial in ("辰", "戌") and initial in (
+        lessons[0]["upper_branch"],
+        lessons[2]["upper_branch"],
+    ):
         extra_names.append("斩关")
-    if len(thieves) >= 3 or len(killers) >= 3:
-        extra_names.append("度厄")
+    if len(thieves) == 4:
+        extra_names.append("绝嗣")
+    elif len(killers) == 4:
+        extra_names.append("无禄")
+    elif len(thieves) == 3:
+        extra_names.append("幼度厄")
+    elif len(killers) == 3:
+        extra_names.append("长度厄")
     dun = xun_dun_stems(day_ganzhi)
     dun_set = {dun.get(b) for b in transmissions if b in dun}
-    for wonder in ("甲戊庚", "乙丙丁", "壬癸辛"):
-        if set(wonder) <= dun_set:
-            extra_names.append("三奇")
-            break
+    xun_qi = XUN_QI[xun_head_for_ganzhi(day_ganzhi)]
+    if xun_qi in transmissions or any(
+        set(wonder) <= dun_set for wonder in ("甲戊庚", "乙丙丁", "壬癸辛")
+    ):
+        extra_names.append("三奇")
     if xun_head_for_ganzhi(day_ganzhi)[1] in transmissions:
         extra_names.append("六仪")
     empty = set(kongwang_for_ganzhi(day_ganzhi)[:2])
@@ -464,8 +482,14 @@ def classify_transmission_pattern(
         extra_names.append("初中空")
     if (
         len(lessons) == 4
-        and len({lesson["upper_branch"] for lesson in lessons}) <= 2
-        and style == "别责"
+        and _controls(
+            branch_element_text(lessons[0]["upper_branch"]),
+            branch_element_text(day_ganzhi[1]),
+        )
+        and _controls(
+            branch_element_text(lessons[2]["upper_branch"]),
+            stem_element_text(day_ganzhi[0]),
+        )
     ):
         extra_names.append("芜淫")
     if set(transmissions) == {"酉"}:

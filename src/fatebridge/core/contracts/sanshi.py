@@ -649,6 +649,27 @@ def require_complete_ren_anchors(
             annual_earth = _get(
                 result, "runyear", "year_fate", "annual", "earth_branch"
             )
+        elif (
+            key == "liuren_chart"
+            and _get(result, "birth_year_derivation") is not None
+        ):
+            natal_branch = _get(result, "birth_year_derivation", "natal_branch")
+            natal_earth = natal_branch if isinstance(natal_branch, str) else None
+            twelve = _get(obj, "twelve_board")
+            expected_natal_upper = (
+                next(
+                    (
+                        _get(row, "sky_branch")
+                        for row in twelve
+                        if _get(row, "earth_branch") == natal_earth
+                    ),
+                    None,
+                )
+                if isinstance(twelve, list) and natal_earth is not None
+                else None
+            )
+            if yin_roles != {"natal": expected_natal_upper, "annual": None}:
+                raise ValueError("完整类神阴神须保留由 birth_date 推导的本命上神")
         elif yin_roles != {"natal": None, "annual": None}:
             raise ValueError("未提供六壬年命计算的入口不能给阴神编造年命上神")
 

@@ -42,6 +42,7 @@ def liuren_at_taiyi_palace(
     liureng: dict[str, Any],
     *,
     corner_lodging: CornerLodging = "both",
+    center_lodged_trigram: str = "坤",
 ) -> dict[str, Any]:
     """Resolve Liuren sky/god state for a Taiyi palace number."""
     if type(number) is not int or number not in PALACES:
@@ -64,22 +65,27 @@ def liuren_at_taiyi_palace(
 
     if number == 5:
         if corner_lodging == "unassessed":
-            return {"status": "not_assessed", "reason": "中宫无直接地支，不自动寄坤"}
-        # 中宫按奇门/太乙惯例寄坤二（未/申）
-        kun_branches = SECTOR_BRANCHES[7]
+            return {"status": "not_assessed", "reason": "中宫无直接地支，不自动寄宫"}
+        # 中宫按奇门/太乙寄宫策略寄坤二（未/申）或艮八（丑/寅）
+        if center_lodged_trigram == "艮":
+            center_branches = SECTOR_BRANCHES[3]
+            status = "center_lodged_gen8"
+        else:
+            center_branches = SECTOR_BRANCHES[7]
+            status = "center_lodged_kun2"
         if corner_lodging == "first_branch":
             return {
-                "status": "center_lodged_kun2",
-                **actual_row(kun_branches[0]),
+                "status": status,
+                **actual_row(center_branches[0]),
             }
         if corner_lodging == "second_branch":
             return {
-                "status": "center_lodged_kun2",
-                **actual_row(kun_branches[1]),
+                "status": status,
+                **actual_row(center_branches[1]),
             }
         return {
-            "status": "center_lodged_kun2",
-            "sector_candidates": [actual_row(b) for b in kun_branches],
+            "status": status,
+            "sector_candidates": [actual_row(b) for b in center_branches],
         }
 
     pair = SECTOR_BRANCHES[number]
@@ -99,6 +105,20 @@ def liuren_at_taiyi_palace(
     }
 
 
+def _qimen_center_lodged_trigram(qimen: dict[str, Any]) -> str | None:
+    if qimen.get("layout") == "fei":
+        return None
+    policy = qimen.get("lodging_policy")
+    if policy == "gen8":
+        return "艮"
+    if policy == "yin_gen_yang_kun":
+        return "艮" if "阴" in str(qimen.get("dun_type", "")) else "坤"
+    if policy == "kun2":
+        return "坤"
+    # Fallback when lodging_policy was projected out: check earth-plate center lodging
+    return "坤"
+
+
 def palace_correspondences(
     taiyi: dict[str, Any],
     qimen: dict[str, Any],
@@ -107,15 +127,27 @@ def palace_correspondences(
     corner_lodging: CornerLodging = "both",
 ) -> dict[str, Any]:
     """Join Taiyi markers against same-direction Qimen palaces and Liuren branches."""
+    qimen_center_lodged = _qimen_center_lodged_trigram(qimen)
     entries = []
     for label, field in MARKERS.items():
         number = taiyi["core_board"][field]
         trigram, qimen_number, direction = PHYSICAL[number]
         palace = PALACES[number]
-        qmatch = [
-            (i, p) for i, p in enumerate(qimen["palaces"]) if p["index"] == qimen_number
-        ]
-        if len(qmatch) != 1 or qmatch[0][1]["trigram"] != trigram:
+        if number == 5 and qimen_center_lodged is not None:
+            qmatch = [
+                (i, p)
+                for i, p in enumerate(qimen["palaces"])
+                if p["trigram"] == qimen_center_lodged
+            ]
+            expected_trigram = qimen_center_lodged
+        else:
+            qmatch = [
+                (i, p)
+                for i, p in enumerate(qimen["palaces"])
+                if p["index"] == qimen_number
+            ]
+            expected_trigram = trigram
+        if len(qmatch) != 1 or qmatch[0][1]["trigram"] != expected_trigram:
             raise ValueError("三式对应要求唯一且同方位的奇门实际宫")
         qi, qp = qmatch[0]
         qrow = {
@@ -127,7 +159,12 @@ def palace_correspondences(
             "god": qp["god"],
             "hosted_stars": qp.get("hosted_stars", []),
         }
-        lrow = liuren_at_taiyi_palace(number, liureng, corner_lodging=corner_lodging)
+        lrow = liuren_at_taiyi_palace(
+            number,
+            liureng,
+            corner_lodging=corner_lodging,
+            center_lodged_trigram=qimen_center_lodged or "坤",
+        )
         entries.append(
             {
                 "marker": label,

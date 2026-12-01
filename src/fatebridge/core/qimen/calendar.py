@@ -26,7 +26,7 @@ from fatebridge.utils.data import (
 )
 from fatebridge.utils.errors import ParameterError
 
-QIMEN_ZHIRUN_MIN_LEAD_DAYS = 8
+QIMEN_ZHIRUN_MIN_LEAD_DAYS = 9
 QIMEN_CONTINUOUS_LOOKBACK_YEARS = 8
 
 QIMEN_FUHEAD_HEAVEN_STEM: dict[str, str] = {
@@ -199,7 +199,7 @@ def build_continuous_zhirun_schedule(
 
     Every 15-day solar term block stays locked to the sexagenary Futou cycle.
     Intercalations (置闰) repeat 芒种 or 大雪 when the astronomical term falls
-    at least 8 days after the start of the running Qimen 芒种/大雪 block; any
+    at least 9 days after the start of the running Qimen 芒种/大雪 block; any
     resultant carry-over propagates seamlessly across year boundaries.
     """
     result: dict[str, tuple[str, str]] = {}

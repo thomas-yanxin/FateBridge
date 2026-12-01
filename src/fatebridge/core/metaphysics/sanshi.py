@@ -5,9 +5,13 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Any
 
-from fatebridge.core.metaphysics.common import MetaphysicsSeed
-from fatebridge.core.metaphysics.liureng import build_liureng_board
-from fatebridge.core.metaphysics.ren_calendar import require_ren_calendar
+from fatebridge.core.metaphysics.common import BRANCH_SLUG_TO_ZH, MetaphysicsSeed
+from fatebridge.core.metaphysics.liureng import ShehaiMethod, build_liureng_board
+from fatebridge.core.metaphysics.ren_calendar import (
+    MonthGeneralMode,
+    require_ren_calendar,
+)
+from fatebridge.core.metaphysics.ren_diurnal import DiurnalMode
 from fatebridge.core.metaphysics.ren_gods import DEFAULT_GUIREN_PROFILE, GuirenProfile
 from fatebridge.core.metaphysics.sanshi_correspondences import (
     CornerLodging,
@@ -17,9 +21,14 @@ from fatebridge.core.metaphysics.seed import (
     build_analysis_seed,
     build_metaphysics_analysis_context,
 )
-from fatebridge.core.metaphysics.taiyi import build_taiyi_board, noble_source_assessment
-from fatebridge.core.qimen import build_qimen_with_options
+from fatebridge.core.metaphysics.taiyi import (
+    build_taiyi_board,
+    civil_clock_resolution as taiyi_civil_clock_resolution,
+    noble_source_assessment,
+)
+from fatebridge.core.qimen import build_qimen_with_options, qimen_civil_clock_resolution
 from fatebridge.utils.coordinates import parse_geo_coordinate
+from fatebridge.utils.data import EARTHLY_BRANCHES
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
@@ -66,6 +75,16 @@ def _build_taiyi_with_options(
     return build_taiyi_board(seed, **kwargs)
 
 
+def _resolve_liuren_yue(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if value in BRANCH_SLUG_TO_ZH:
+        return BRANCH_SLUG_TO_ZH[value]
+    if value in EARTHLY_BRANCHES:
+        return value
+    raise ValueError(f"liuren_yue 须为英文地支枚举 (zi..hai)，收到: {value!r}")
+
+
 def build_sanshiunited_result(
     *,
     analysis_year: int,
@@ -83,6 +102,10 @@ def build_sanshiunited_result(
     liuren_yue: str | None = None,
     liuren_is_diurnal: bool | None = None,
     liuren_guiren_profile: GuirenProfile = DEFAULT_GUIREN_PROFILE,
+    liuren_diurnal_mode: DiurnalMode = "clock",
+    liuren_month_general_mode: MonthGeneralMode = "solar_term",
+    liuren_shehai_method: ShehaiMethod = "depth_first",
+    liuren_harm_include_terminal: bool = False,
     use_true_solar_time: bool = False,
     corner_lodging: CornerLodging = "both",
 ) -> dict[str, Any]:
@@ -91,6 +114,7 @@ def build_sanshiunited_result(
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     parsed_latitude = parse_geo_coordinate(analysis_latitude, axis="latitude")
     parsed_longitude = parse_geo_coordinate(analysis_longitude, axis="longitude")
+    liuren_yue_zh = _resolve_liuren_yue(liuren_yue)
     input_normalized: dict[str, Any] = {
         "analysis_year": analysis_year,
         "analysis_month": analysis_month,
@@ -104,9 +128,13 @@ def build_sanshiunited_result(
         "longitude": parsed_longitude,
         "qimen_options": qimen_options or {},
         "taiyi_options": taiyi_options or {},
-        "liuren_yue": liuren_yue,
+        "liuren_yue": liuren_yue_zh,
         "liuren_is_diurnal": liuren_is_diurnal,
         "liuren_guiren_profile": liuren_guiren_profile,
+        "liuren_diurnal_mode": liuren_diurnal_mode,
+        "liuren_month_general_mode": liuren_month_general_mode,
+        "liuren_shehai_method": liuren_shehai_method,
+        "liuren_harm_include_terminal": liuren_harm_include_terminal,
         "use_true_solar_time": bool(use_true_solar_time),
         "corner_lodging": corner_lodging,
     }
@@ -124,7 +152,8 @@ def build_sanshiunited_result(
     )
     ren_policy = require_ren_calendar(
         base_seed,
-        month_general_override=liuren_yue,
+        month_general_override=liuren_yue_zh,
+        month_general_mode=liuren_month_general_mode,
         analysis_utc_offset=analysis_utc_offset,
     )
     ren_seed = replace(
@@ -137,12 +166,23 @@ def build_sanshiunited_result(
 
     qimen = build_qimen_with_options(base_seed, qimen_options)
     taiyi = _build_taiyi_with_options(base_seed, taiyi_options)
+    if analysis_utc_offset is not None:
+        qimen["calendar_policy"]["civil_clock_resolution"] = (
+            qimen_civil_clock_resolution(base_seed, analysis_utc_offset)
+        )
+        taiyi_res = taiyi_civil_clock_resolution(base_seed, analysis_utc_offset)
+        taiyi["calendar_rules"]["civil_clock_resolution"] = taiyi_res
+        taiyi["calendar_summary"]["civil_clock_resolution"] = dict(taiyi_res)
     liureng = build_liureng_board(
         ren_seed,
         gender="unknown",
-        month_general_override=liuren_yue,
+        month_general_override=liuren_yue_zh,
         is_diurnal_override=liuren_is_diurnal,
         guiren_profile=liuren_guiren_profile,
+        shehai_method=liuren_shehai_method,
+        harm_include_terminal=liuren_harm_include_terminal,
+        diurnal_mode=liuren_diurnal_mode,
+        month_general_mode=liuren_month_general_mode,
         latitude=parsed_latitude,
     )
 

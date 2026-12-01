@@ -41,6 +41,7 @@ from fatebridge.core.qimen.patterns import (
     SEASON_PROFILES,
     STAR_ELEMENTS,
     god_evidence,
+    qimen_civil_clock_resolution,
     star_season_state,
 )
 
@@ -81,6 +82,7 @@ __all__ = [
     "build_zhirun_map",
     "build_zhirun_schedule",
     "god_evidence",
+    "qimen_civil_clock_resolution",
     "qimen_futou_for_ganzhi",
     "star_season_state",
 ]

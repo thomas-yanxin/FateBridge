@@ -10,6 +10,13 @@ from fatebridge.core.metaphysics.common import (
     LIURENG_GUIREN_DAY,
     LIURENG_GUIREN_NIGHT,
 )
+from fatebridge.core.metaphysics.liureng.stars import (
+    HEAVEN_DE,
+    HUAGAI_BY_BRANCH,
+    JIESHA_BY_BRANCH,
+    MONTH_DE,
+    TAOHUA_BY_BRANCH,
+)
 from fatebridge.utils.data import (
     BRANCH_CONFLICTS,
     EARTHLY_BRANCHES,
@@ -1002,8 +1009,12 @@ MONTH_STAR_TARGETS = {
     "tianma": "午申戌子寅辰午申戌子寅辰",
     "yima": "申巳寅亥申巳寅亥申巳寅亥",
     "sangche": "酉酉酉子子子卯卯卯午午午",
+    "wugui": "午寅辰酉卯申丑巳子亥未戌",
 }
 TIANSHE_TARGETS = ("戊寅", "甲午", "戊申", "甲子")
+YOUDU_BY_STEM = dict(zip(HEAVENLY_STEMS, "丑子寅巳申丑子寅巳申"))
+LUDU_BY_STEM = {s: BRANCH_CONFLTS_VAL for s, BRANCH_CONFLTS_VAL in zip(HEAVENLY_STEMS, "未午申亥寅未午申亥寅")}
+ZAISHA_BY_BRANCH = dict(zip(EARTHLY_BRANCHES, "午卯子酉午卯子酉午卯子酉"))
 
 
 def branch_stars(
@@ -1017,10 +1028,20 @@ def branch_stars(
         raise ValueError("京本神煞需要有效月建与日干支")
     m_idx = MONTHS_ORDER.index(month_branch)
     y_idx = EARTHLY_BRANCHES.index(year_branch)
+    day_stem, day_branch = day_ganzhi[0], day_ganzhi[1]
     targets = {k: v[m_idx] for k, v in MONTH_STAR_TARGETS.items()}
     targets["tianshe"] = TIANSHE_TARGETS[m_idx // 3]
     targets["sangmen"] = EARTHLY_BRANCHES[(y_idx + 2) % 12]
     targets["diaoke"] = EARTHLY_BRANCHES[(y_idx - 2) % 12]
+    targets["youdu"] = YOUDU_BY_STEM[day_stem]
+    targets["ludu"] = LUDU_BY_STEM[day_stem]
+    targets["jiesha"] = JIESHA_BY_BRANCH[day_branch]
+    targets["zaisha"] = ZAISHA_BY_BRANCH[day_branch]
+    targets["tiande"] = HEAVEN_DE[month_branch][-1]
+    targets["yuede"] = MONTH_DE[month_branch][-1]
+    targets["huagai"] = HUAGAI_BY_BRANCH[day_branch]
+    targets["taohua"] = TAOHUA_BY_BRANCH[day_branch]
+    targets["feifu"] = EARTHLY_BRANCHES[(y_idx + 4) % 12]
     positions = ("贵神", "将神", "地分")
     checks = []
     for star_id, name, category in (
@@ -1031,6 +1052,16 @@ def branch_stars(
         ("sangmen", "丧门", "year_branch"),
         ("diaoke", "吊客", "year_branch"),
         ("tianshe", "天赦", "season_and_day"),
+        ("youdu", "游都", "day_stem"),
+        ("ludu", "鲁都", "day_stem"),
+        ("jiesha", "劫煞", "day_branch"),
+        ("zaisha", "灾煞", "day_branch"),
+        ("tiande", "天德", "month_building"),
+        ("yuede", "月德", "month_building"),
+        ("huagai", "华盖", "day_branch"),
+        ("taohua", "桃花", "day_branch"),
+        ("wugui", "五鬼", "month_building"),
+        ("feifu", "飞符", "year_branch"),
     ):
         day_target = star_id == "tianshe"
         target = targets[star_id]
