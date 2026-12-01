@@ -311,20 +311,38 @@ def build_parser(
         "--out",
         metavar="PATH",
         default=None,
-        help="将完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
-    )
-    batch.add_argument(
-        "--deref",
-        action="store_true",
-        default=False,
-        help="禁用 #/shared/$ref 共享块提升，使每条 results[i].result 自包含",
+        help="将 100% 自包含的完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
     )
     _add_pretty_flag(batch)
+
+    reader = sub.add_parser(
+        "read",
+        help="读取批量或单工具 JSON，解析 $ref、按 --fields 投影并以无损列式紧凑 JSON 输出",
+    )
+    reader.add_argument(
+        "file",
+        metavar="FILE",
+        help="要读取的 JSON 文件路径，或传 - 从标准输入读取",
+    )
+    reader.add_argument(
+        "call_ids",
+        nargs="*",
+        metavar="call_id",
+        help="可选：从 batch 结果中按 call id 筛选一条或多条调用结果",
+    )
+    reader.add_argument(
+        "--fields",
+        nargs="*",
+        default=None,
+        metavar="KEY",
+        help=FIELDS_FLAG_DESC,
+    )
+    _add_pretty_flag(reader)
 
     target_specs: list[ToolSpec]
     if command is None or command == "__root__":
         target_specs = all_catalog()
-    elif command in {"list", "discover", "doctor", "batch"}:
+    elif command in {"list", "discover", "doctor", "batch", "read"}:
         target_specs = []
     else:
         matched_spec = get_spec(command)

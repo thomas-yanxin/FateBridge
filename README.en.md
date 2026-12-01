@@ -52,7 +52,7 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-Discover tools, expand views on demand, or batch single- and dual-subject calculations against a shared context (`fatebridge batch --request-file batch.json`, with `--out results.json` manifest mode, `--deref` self-contained output, and `fatebridge batch --schema` / `fatebridge discover batch`; equivalent to MCP `run_batch` and REST `POST /api/batch`):
+Discover tools, expand views on demand, or batch up to 64 single- and dual-subject calculations against a shared context (`fatebridge batch --request-file batch.json`, with `--out results.json` self-contained manifest mode, `fatebridge read results.json` lossless columnar reader, and `fatebridge batch --schema` / `fatebridge discover batch`; equivalent to MCP `run_batch` and REST `POST /api/batch`):
 
 ```bash
 fatebridge discover --input-mode event_clock

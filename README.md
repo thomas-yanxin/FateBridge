@@ -52,7 +52,7 @@ fatebridge bazi_birth_chart \
   --fields day_master.stem day_master.element day_master.polarity
 ```
 
-发现工具、增量展开视图或一次串联单/双主体多工具批处理（`fatebridge batch --request-file batch.json`，支持 `--out results.json` 落盘与 `--deref` 去引用，以及 `fatebridge batch --schema` / `fatebridge discover batch`，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
+发现工具、增量展开视图或一次串联单/双主体多工具批处理（单批最多 64 条；`fatebridge batch --request-file batch.json`，支持 `--out results.json` 自包含落盘与 `fatebridge read results.json` 无损列式精读，以及 `fatebridge batch --schema` / `fatebridge discover batch`，对应 MCP `run_batch` 与 REST `POST /api/batch`）：
 
 ```bash
 fatebridge discover --input-mode event_clock

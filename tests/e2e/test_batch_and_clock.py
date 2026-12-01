@@ -408,23 +408,23 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
 
 
 @pytest.mark.asyncio
-async def test_batch_max_calls_boundary_32_pass_vs_33_fail_422(
+async def test_batch_max_calls_boundary_64_pass_vs_65_fail_422(
     mcp_client: Client,
     rest_client: TestClient,
     e2e_as_of: str,
 ) -> None:
     import fatebridge
 
-    calls_32 = [
+    calls_64 = [
         {"id": f"c{i}", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}}
-        for i in range(32)
+        for i in range(64)
     ]
-    calls_33 = calls_32 + [
-        {"id": "c32", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}}
+    calls_65 = calls_64 + [
+        {"id": "c64", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}}
     ]
 
-    ok_payload = {"calls": calls_32, "as_of": e2e_as_of}
-    err_payload = {"calls": calls_33, "as_of": e2e_as_of}
+    ok_payload = {"calls": calls_64, "as_of": e2e_as_of}
+    err_payload = {"calls": calls_65, "as_of": e2e_as_of}
     empty_payload = {"calls": [], "as_of": e2e_as_of}
 
     for surface_out in (
@@ -433,10 +433,10 @@ async def test_batch_max_calls_boundary_32_pass_vs_33_fail_422(
         _call_cli_batch(ok_payload),
     ):
         assert surface_out.ok and surface_out.payload["status"] == "ok"
-        assert surface_out.payload["succeeded"] == 32
+        assert surface_out.payload["succeeded"] == 64
 
-    py_ok = fatebridge.batch(calls_32, as_of=e2e_as_of)
-    assert py_ok["status"] == "ok" and py_ok["succeeded"] == 32
+    py_ok = fatebridge.batch(calls_64, as_of=e2e_as_of)
+    assert py_ok["status"] == "ok" and py_ok["succeeded"] == 64
 
     for bad_payload in (empty_payload, err_payload):
         py_err = fatebridge.batch(bad_payload["calls"], as_of=e2e_as_of)

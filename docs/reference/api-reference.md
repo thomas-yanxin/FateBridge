@@ -32,7 +32,7 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.2 三端能力边界
 
-目录共有 82 条记录。REST 和 MCP 默认公开全量，CLI 可执行 82 条目录命令（另有 `list`、`discover`、`batch` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
+目录共有 82 条记录。REST 和 MCP 默认公开全量，CLI 可执行 82 条目录命令（另有 `list`、`discover`、`batch`、`read` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
@@ -67,7 +67,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
 | `include_output_schema` | bool | `false` | 仅在 `true` 时附加完整输出 JSON Schema |
 
-- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles` 共享参数速查表，每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数并内联展开短枚举与 `list[enum]` 及 `window` 条件上限徽章）、保留完整键名的 `output_shape` 骨架（含默认省略根标记）、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航（零信息丢失），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
+- `detail=brief`：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles` 共享参数速查表与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有可选参数并内联展开 `<=24` 项枚举与 `list[enum]` 及 `window` 条件上限徽章）、保留完整键名与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `omit_views`/`evidence_views` 导航（零信息丢失），适合多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou --detail brief`）。
 - `detail=summary`（默认）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；指定单个 `tool` 时直接解包返回该工具的 `input_schema`、`example_input`、`evidence_views`、`suggested_fields`、`default_omit`、`tier` 与 `input_modes`；指定多个 `tools` 时返回精简列表（共享输入属性自动提升至顶层 `shared_input_properties`）。
 - `detail=full`：返回完整契约（含 `output_fields`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）；**`output_schema` 默认不返回，仅当显式传入 `include_output_schema=true`（MCP `include_output_schema=True`，CLI `--include-output-schema`）时才会附带**。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
@@ -111,7 +111,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.3 `WesternTimingRequest` 家族（`/api/astrology/timing*`）
 
-`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（日期全缺省时按调用时钟补全；显式给出任一日期字段且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具）、`analysis_place/analysis_longitude/analysis_latitude/analysis_timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
+`birth_longitude` 与 `birth_latitude` 必填，并支持 `analysis_year/month/day/hour/minute`（日期全缺省时按调用时钟补全；显式给出任一日期字段且省略 `analysis_hour` / `analysis_minute` 时默认按 `00:00` 处理）、`window_start`/`window_end`（ISO 日期或时间戳区间过滤，应用于 `transit_chart` 行运过宫/精准相位范围扫描、`zodiacal_releasing`、`vimshottari_dasha` 及各时运工具；其中 `transit_chart` 范围扫描省略 `transit_bodies` 时默认扫描 9 颗非月天体、传入含 `'moon'` 的 `transit_bodies` 可含月亮、仅外行星可放宽至 5 年并显式返回 `scanned_bodies`）、`analysis_place/analysis_longitude/analysis_latitude/analysis_timezone`、`house_system`、`zodiac_type`，聚合入口及对应单项工具按各自契约提供 `pd_method/pd_time_key/pd_type/pd_aspects/show_pd_bounds`、`firdaria_night_order`（`nodes_at_end` / `nodes_after_mars`）、`firdaria_year_basis`（`fixed_365_2425` / `calendar_anniversary`）。
 
 ### 3.4 占卜、历法与三式复合请求约定
 
@@ -174,7 +174,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/api/ziwei/birth-chart` | 紫微斗数命盘 |
-| `POST` | `/api/ziwei/timing` | 紫微斗数运限（大限/小限/流年/流月/流日/流时与四化） |
+| `POST` | `/api/ziwei/timing` | 紫微斗数运限（大限/小限/流年/流月/流日/流时与四化；`decadal_list`/`yearly_list`/`monthly_list` 由 `omit_views` + `include`/`fields` 与时间窗口按需展开） |
 | `POST` | `/api/ziwei/rules` | 紫微规则库（详见[紫微参考](domains/ziwei.md)） |
 | `POST` | `/api/liuren/chart` | 六壬起课 |
 | `POST` | `/api/liuren/timing/yearly` | 六壬虚岁行年与分析课 |
@@ -251,7 +251,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
 | `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`/`include_output_schema`） |
-| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 `subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
+| `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 1–64 条调用、`subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
 
@@ -302,7 +302,7 @@ curl -X POST http://localhost:8010/api/astrology/timing/solar-return \
   }'
 ```
 
-`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`，支持 `--out` / `--deref` / `--schema`）可复用 `BatchRequest` JSON 一次串联单/双主体多个计算（业务选项放入 `calls[].arguments`，`context` 中的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，重复结果子树提升至顶层 `shared` `$ref`）：
+`POST /api/batch`（对应 MCP `run_batch` 与 CLI `fatebridge batch --request-file ...`，支持 1–64 条调用及 `--out` 自包含落盘 / `--schema` / `--example`，配合 `fatebridge read` 做 `$ref` 解析与无损列式精读）可复用 `BatchRequest` JSON 一次串联单/双主体多个计算（业务选项放入 `calls[].arguments`，`context` 中的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，重复结果子树提升至顶层 `shared` `$ref`）：
 
 ```json
 {
