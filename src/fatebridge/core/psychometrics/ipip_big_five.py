@@ -272,11 +272,6 @@ def list_ipip_big_five_items(
         }
         for item in selected
     ]
-    scope = (
-        f"维度 {domain}（{DOMAIN_METADATA[domain][2]}）{len(items)} 题"
-        if domain is not None
-        else f"全部 {len(items)} 题（每因子 10 题）"
-    )
     return {
         "mode": "list_items",
         "scale_id": SCALE_ID,
@@ -284,7 +279,6 @@ def list_ipip_big_five_items(
         "item_count": len(items),
         "items": items,
         "provenance": scale_provenance(),
-        "summary": f"IPIP 50题大五人格因子标记量表条目清单：{scope}，作答刻度 1-5 整数。",
     }
 
 
@@ -386,11 +380,6 @@ def score_ipip_big_five(
     else:
         overall_status = "partial"
 
-    summary = (
-        f"IPIP-50 计分（{overall_status}，作答 {total_answered}/{TOTAL_ITEMS} 题）："
-        + "；".join(domain_parts)
-        + "。"
-    )
     result: dict[str, JsonValue] = {
         "mode": "score",
         "scale_id": SCALE_ID,
@@ -401,6 +390,5 @@ def score_ipip_big_five(
         "domains": domains_payload,
         "item_breakdown": breakdown,
         "provenance": scale_provenance(),
-        "summary": summary,
     }
     return result

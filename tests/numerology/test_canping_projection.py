@@ -12,7 +12,7 @@ from pydantic import ValidationError
 from pytest import MonkeyPatch
 
 from fatebridge.core import almanac
-from fatebridge.core.contracts.numerology import (
+from fatebridge.core.contracts.canping import (
     CanpingInterval,
     CanpingSeries,
     CanpingTiming,

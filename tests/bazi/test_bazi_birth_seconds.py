@@ -11,8 +11,8 @@ from pydantic import ValidationError
 
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.requests.bazi import BaziBirthRequest
+from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.utils.birth_input import PersonInfo, create_person_info
-from fatebridge.utils.solar_time import normalize_birth_time
 from tests.fixtures.bazi_birth_clock import BASE, SPECS
 from tests.support.transports import inputs
 
@@ -82,7 +82,7 @@ def test_missing_minute_points_to_the_required_field_on_every_transport(
 def test_receipt_distinguishes_provided_zero_from_compatibility_defaults(
     minute: int | None, second: int | None, omitted
 ) -> None:
-    from fatebridge.utils.birth_clock import birth_clock_input_receipt
+    from fatebridge.core.birth_clock import birth_clock_input_receipt
 
     data = dict(BASE)
     if minute is not None:

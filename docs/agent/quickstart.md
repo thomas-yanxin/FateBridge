@@ -9,7 +9,7 @@ FateBridge 只返回干净、紧凑、确定性的结构化计算事实（符号
 按以下顺序逐级检索，避免把全量 Schema 塞进上下文：
 
 1. **0 跳直调**：已知 `tool` 与必填字段时直接调用；同一结果的后续追问直接复用已有输出，不重算。
-2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / `tier` / 多词 `q` 过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
+2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / 多词 `q` 过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
 3. **零盲猜 `brief` 预检（传 `tool`/`tools` 默认即为 `brief`）**：带过滤条件无损字典去重返回带类型/枚举/默认值的 `shared_profiles` 与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（默认值直出、`<=64` 项枚举与 `list[enum]` 全量内联展开）、递归展开的嵌套入参模型（`input_models` / `shared_input_models`）、`window` 条件上限徽章、保留全量键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `discover_tools(tool="batch")` / `fatebridge discover batch` 或 `fatebridge batch --schema`。
 4. **`detail="full"` 按需取完整 JSON Schema**：仅在需要完整字段说明或 JSON `output_schema` 时调用（必须带过滤条件）。
 

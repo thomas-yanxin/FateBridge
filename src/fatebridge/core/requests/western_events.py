@@ -292,6 +292,10 @@ class AstroHoraryRequest(WesternEventClockFields):
 class AstroElectionRequest(WesternEventClockFields):
     """Request model for the 择日 (electional) tool — chart cast at the candidate moment."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "max_candidate_windows requires search_window_hours > 0",
+    )
+
     topic_id: Literal[
         "marriage",
         "business",
@@ -307,7 +311,7 @@ class AstroElectionRequest(WesternEventClockFields):
         default="marriage",
         description=(
             "Undertaking type, selecting the rule pack: marriage/business/move_in/"
-            "buy_property/trade/buy_car/contract/travel/job_hunt/general; 不提供医疗择时"
+            "buy_property/trade/buy_car/contract/travel/job_hunt/general"
         ),
     )
     search_window_hours: int = Field(
@@ -322,10 +326,10 @@ class AstroElectionRequest(WesternEventClockFields):
         ),
     )
     max_candidate_windows: int | None = Field(
-        default=5,
+        default=None,
         ge=1,
         le=169,
-        description="Maximum candidate windows returned when search_window_hours > 0 (default 5; null returns all scanned windows).",
+        description="Optional cap on candidate windows returned when search_window_hours > 0 (default null returns all scanned windows).",
     )
 
     @model_validator(mode="after")

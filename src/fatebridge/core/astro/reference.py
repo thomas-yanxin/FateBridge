@@ -298,18 +298,15 @@ DEFAULT_PLANET_ORBS = {
 }
 
 
-# 关系取向（婚姻/恋爱）的解读侧重：强调宫位 + 关键星体，并据此过滤 synastry 相位。
 RELATIONSHIP_FOCUS_DEFS: dict[str, dict[str, Any]] = {
     "marriage": {
         "label_zh": "婚姻",
         "houses": [7],
         "bodies": ["sun", "moon", "venus", "saturn"],
-        "note": "婚姻取向：重点观察第7宫（夫妻宫）与日/月/金星/土星之间的 synastry 相位。",
     },
     "romance": {
         "label_zh": "恋爱",
         "houses": [5],
         "bodies": ["sun", "moon", "venus", "mars"],
-        "note": "恋爱取向：重点观察第5宫（恋爱宫）与日/月/金星/火星之间的 synastry 相位。",
     },
 }

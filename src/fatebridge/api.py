@@ -249,6 +249,15 @@ async def _request_validation_error_envelope(
     )
 
 
+_HTTP_STATUS_ERROR_CODES: dict[int, str] = {
+    400: "validation_error",
+    401: "unauthorized",
+    403: "forbidden",
+    404: "not_found",
+    429: "rate_limited",
+}
+
+
 @app.exception_handler(HTTPException)
 async def _http_error_envelope(
     _request: Request, exception: HTTPException
@@ -261,10 +270,8 @@ async def _http_error_envelope(
         response_body = _build_error_detail(
             {
                 "error": detail,
-                "error_code": (
-                    "validation_error"
-                    if exception.status_code == 400
-                    else "internal_error"
+                "error_code": _HTTP_STATUS_ERROR_CODES.get(
+                    exception.status_code, "internal_error"
                 ),
                 "retryable": False,
             }
@@ -352,7 +359,6 @@ async def list_tools(
     intent: str | None = None,
     tradition: str | None = None,
     input_mode: str | None = None,
-    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: str | None = None,
@@ -362,12 +368,11 @@ async def list_tools(
 ) -> ServiceResult:
     try:
         return discover_specs(
-            all_catalog(),
+            exposed_rest_specs,
             family=family,
             intent=intent,
             tradition=tradition,
             input_mode=input_mode,
-            tier=tier,
             q=q,
             tool=tool,
             tools=tools,

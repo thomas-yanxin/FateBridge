@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import types
 from datetime import datetime
-from typing import Annotated, Literal, Union, get_args, get_origin
+from typing import Annotated, ClassVar, Literal, Union, get_args, get_origin
 
 from pydantic import (
     BaseModel,
@@ -89,6 +89,7 @@ class FateBridgeBaseRequest(BaseModel):
     """Build request schemas on first use and reject undeclared fields."""
 
     model_config = ConfigDict(defer_build=True, extra="forbid")
+    input_constraints: ClassVar[tuple[str, ...]] = ()
 
     @model_validator(mode="after")
     def _validate_calendar_dates(self) -> "FateBridgeBaseRequest":

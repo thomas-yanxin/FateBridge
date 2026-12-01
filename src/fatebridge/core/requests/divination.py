@@ -166,6 +166,10 @@ class SixYaoLineRequest(FateBridgeBaseRequest):
 class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for sixyao."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "lines must have length 6; focus_kind in ('month','day') forbids focus_line; focus_kind in ('visible','changed','hidden') requires focus_line OR focus_kinship",
+    )
+
     analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
@@ -302,6 +306,10 @@ class _LocalChartSystemFields(OfflineHouseValidatorMixin, FateBridgeBaseRequest)
 class SuZhanRequest(_LocalChartSystemFields):
     """Request model for suzhan."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "calendar_day_part requires calendar_profile='hinoo_t1299_host27'",
+    )
+
     calendar_basis: SukuyoCalendarBasis = Field(
         default="chinese_hko_utc08",
         description="宿主历法独立于出生时区和配宿档案。默认现代中国农历UTC+08；japanese_hutime_1002_1_utc09用1872-02-09至2031-01-22的HuTime逐日参考、固定UTC+09；2015起为出版方参考推算，非历史地方时或逐年神宫原刊验收，范围外不回退其他历法。japanese_naoj_historical_utc09为公元0001-01-01至1872-12-31的NAOJ历史月朔参考、固定UTC+09；早期纪年属重建，改历末月仅两天，保留跨出版方异日，非历史地方时或全部颁历验收。",
@@ -397,19 +405,17 @@ class SuZhanRequest(_LocalChartSystemFields):
         le=180,
         description="星图所需经度，与纬度成对提供，0有效。",
     )
-    szchart: int = Field(
-        default=0, description="宿占盘模式开关（透传至宿曜引擎；默认 0）"
+    chart_variant: Literal["western", "guolao"] = Field(
+        default="western",
+        description="宿占星图变体：western（西占星盘，默认）或 guolao（果老盘）。",
     )
-    szshape: int = Field(
-        default=0, description="宿占盘形态开关（透传至宿曜引擎；默认 0）"
+    house_orientation: Literal["forward", "reverse"] = Field(
+        default="forward",
+        description="宫位排列方向：forward（顺排，默认）或 reverse（逆排）。",
     )
-    house_start_mode: int = Field(
-        default=1,
-        description="宫位起始模式（透传至宿曜引擎；默认 1）",
-    )
-    doubing_su28: bool = Field(
-        default=True,
-        description="是否按当日视赤经和已声明现代距星标注七曜的不等宽天文宿位；历日本命宿单独计算",
+    house_start_mode: Literal["cusp", "whole_sign"] = Field(
+        default="cusp",
+        description="宫位起始模式：cusp（宫头起宫，默认）或 whole_sign（上升所在星座整宫起宫）。",
     )
     distance_rule: DistanceRule = Field(
         default="symmetric",
@@ -429,15 +435,13 @@ class SuZhanRequest(_LocalChartSystemFields):
     @property
     def chart_requested(self) -> bool:
         chart_fields = {
-            "szchart",
-            "szshape",
+            "chart_variant",
+            "house_orientation",
             "house_start_mode",
             "house_system",
             "zodiac_type",
         }
-        return bool(chart_fields & self.model_fields_set) or (
-            "doubing_su28" in self.model_fields_set and self.doubing_su28
-        )
+        return bool(chart_fields & self.model_fields_set)
 
     def service_inputs(self) -> dict[str, object]:
         return {
@@ -600,6 +604,10 @@ class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
 class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
     """Request model for heluo (河洛理数)."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "month_index requires analysis_year; day_index requires month_index",
+    )
+
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
         unomit_paths=("dayun", "heluo_timing.annual_rows"),
@@ -648,6 +656,10 @@ class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
 
 class OtherBuRequest(_LocalChartSystemFields):
     """Three actual dice faces, optionally accompanied by a separate sky chart."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "partial analysis_* date requires full analysis_year/month/day/hour, timezone, and coordinates",
+    )
 
     analysis_year: int | None = Field(
         default=None,
@@ -707,9 +719,9 @@ class OtherBuRequest(_LocalChartSystemFields):
         le=180,
         description="Longitude in decimal degrees; no assumed location",
     )
-    tradition: bool = Field(
-        default=False,
-        description="Exclude outer planets only from the separate sky chart; never alter the rolled face",
+    planet_set: Literal["modern", "classical"] = Field(
+        default="modern",
+        description="Planet set for the separate sky chart only: 'modern' (default) or 'classical' (seven traditional planets); never alters the rolled face.",
     )
     sign: str = Field(
         description="Actual dice sign: canonical snake_case ('aries'..'pisces'), English/Chinese name, or zodiac glyph; never guessed"

@@ -7,6 +7,7 @@ All contacts use exact rational arithmetic on the supplied IEEE coordinates.
 
 from __future__ import annotations
 
+import bisect
 import math
 from datetime import datetime
 from fractions import Fraction
@@ -197,8 +198,6 @@ def biwheel_geometry(
                         layer_b="natal",
                     )
                 )
-        import bisect as _bisect
-
         sorted_axes = sorted(
             ((ax_f % period, a, b, axis, ax_f) for a, b, axis, ax_f in axes_f),
             key=lambda item: item[0],
@@ -228,7 +227,7 @@ def biwheel_geometry(
                     )
                 )
                 for r_start, r_end in ranges:
-                    idx = _bisect.bisect_left(
+                    idx = bisect.bisect_left(
                         sorted_axes, r_start, key=lambda item: item[0]
                     )
                     while idx < n_ax and sorted_axes[idx][0] <= r_end:
@@ -279,9 +278,7 @@ def biwheel_geometry(
                 )
             )
             for r_start, r_end in ranges:
-                idx = _bisect.bisect_left(
-                    sorted_axes, r_start, key=lambda item: item[0]
-                )
+                idx = bisect.bisect_left(sorted_axes, r_start, key=lambda item: item[0])
                 while idx < n_ax and sorted_axes[idx][0] <= r_end:
                     _ref_mod, c, d, reference, ref_f = sorted_axes[idx]
                     idx += 1
@@ -358,8 +355,8 @@ def enrich_solar_arc(
     analysis_datetime: datetime | None,
     *,
     sample_times: SpecialtySampleTimes | None = None,
-    max_higher_factor_contacts: int | None = 12,
-    max_mixed_pair_contacts: int | None = 2,
+    max_higher_factor_contacts: int | None = None,
+    max_mixed_pair_contacts: int | None = None,
 ) -> None:
     if analysis_datetime is None:
         return

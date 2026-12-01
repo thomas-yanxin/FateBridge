@@ -90,9 +90,7 @@ def _require_recorded_instant(birth: AstroBirthInfo) -> None:
     if physical.utcoffset() is None or recorded.utcoffset() is None:
         raise ValueError("印占的记录钟时与物理时刻必须带时区。")
     if utc_calendar(physical) != utc_calendar(recorded):
-        raise ValueError(
-            "印占须保留记录钟时所指的物理时刻；请以 preserve_instant=True 构造。"
-        )
+        raise ValueError("印占须保留记录钟时所指的物理时刻。")
 
 
 def moon_longitude(

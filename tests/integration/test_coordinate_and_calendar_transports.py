@@ -325,7 +325,7 @@ def test_bad_calendar_coordinates_fail_identically(
         (2024, 11, 3, 1, 30, "ambiguous local time"),
     ],
 )
-@pytest.mark.parametrize("time_alg", [0, 1])
+@pytest.mark.parametrize("use_true_solar_time", [True, False])
 def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
@@ -335,7 +335,7 @@ def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
     hour: int,
     minute: int,
     reason: str,
-    time_alg: int,
+    use_true_solar_time: bool,
 ) -> None:
     response, code, protocol, outputs = invoke(
         "lunar_calendar_time",
@@ -346,7 +346,7 @@ def test_nongli_rejects_unresolved_civil_clock_on_every_transport(
             "analysis_hour": hour,
             "analysis_minute": minute,
             "analysis_timezone": "America/New_York",
-            "time_alg": time_alg,
+            "use_true_solar_time": use_true_solar_time,
         },
         monkeypatch,
         capsys,
@@ -389,7 +389,7 @@ def test_lunar_calendar_separates_civil_season_and_solar_day_across_surfaces(
             "analysis_minute": minute,
             "analysis_timezone": "Asia/Shanghai",
             "analysis_longitude": 60,
-            "time_alg": 0,
+            "use_true_solar_time": True,
         },
         projection={
             "fields": [
@@ -424,7 +424,7 @@ def test_nongli_uses_selected_fold_for_seasonal_elapsed_time(surface_calls) -> N
         "analysis_hour": 1,
         "analysis_minute": 30,
         "analysis_timezone": "America/New_York",
-        "time_alg": 1,
+        "use_true_solar_time": False,
     }
     elapsed_days = []
     for offset in ("-04:00", "-05:00"):

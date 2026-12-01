@@ -24,11 +24,8 @@ from fatebridge.core.contracts.astro import (
     RelationshipProfile,
 )
 from fatebridge.core.contracts.jyotish import JyotishIndia, JyotishPoint, JyotishProfile
-from fatebridge.core.contracts.western import (
-    ElectionPlanet,
-    HoraryPlanet,
-    WesternPoint,
-)
+from fatebridge.core.contracts.western import WesternPoint
+from fatebridge.core.contracts.western_events import ElectionPlanet, HoraryPlanet
 from fatebridge.core.contracts.ziwei import ZiweiPalace, ZiweiReadingPalace
 from fatebridge.core.fengshui.xuankong import XuankongNatalResult
 from fatebridge.services.tool_catalog import all_catalog
@@ -94,7 +91,6 @@ FORBIDDEN_LEGACY_INPUT_FIELDS: frozenset[str] = frozenset(
         "person2_zone",
         "person1_date",
         "person2_date",
-        "natal_leap_month_policy",
         "require_swiss_files",
         "orb",
     }
@@ -113,10 +109,10 @@ FORBIDDEN_SINGLE_TOOL_WRAPPER_KEYS: dict[str, tuple[str, ...]] = {
     "liuren_chart": ("liuren",),
     "taiyi": ("taiyi",),
     "jinkou": ("jinkou",),
-    "combine_four_gua": ("tongshefa",),
+    "four_gua_combination": ("tongshefa",),
     "meihua_cast": ("meihua",),
     "meihua_time_cast": ("meihua",),
-    "evaluate_election_time": ("election",),
+    "election_chart": ("election",),
     "horary_chart": ("horary_chart",),
     "balbillus_periods": ("balbillus",),
     "planetary_arc_directions": ("planetary_arc",),
@@ -182,7 +178,7 @@ def _walk_json_schema(
 def test_input_schemas_strict_snake_case_keys_enums_and_no_legacy_fields() -> None:
     """Every registered ToolSpec input schema uses strict snake_case properties & enums and zero legacy fields."""
     catalog = all_catalog()
-    assert len(catalog) >= 82
+    assert len(catalog) >= 80
 
     non_snake_properties: list[tuple[str, str, str]] = []
     non_snake_enums: list[tuple[str, str, str]] = []

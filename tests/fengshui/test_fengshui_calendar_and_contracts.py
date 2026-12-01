@@ -58,7 +58,7 @@ from fatebridge.services.fengshui import (
         ("MingguaRequest", "birth_year"),
         ("MingguaRequest", "birth_at"),
         ("MonthlyRequest", "query_at"),
-        ("MonthlyRequest", "effective_solar_year"),
+        ("MonthlyRequest", "effective_year"),
         ("MonthlyRequest", "solar_month_number"),
     ],
 )

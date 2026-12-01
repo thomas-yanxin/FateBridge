@@ -224,7 +224,6 @@ class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=72,
-        max_items=50,
         default_span_days=1826,
         unomit_paths=("points",),
     )
@@ -285,4 +284,10 @@ class AstroJaynesProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
         ge=0,
         le=5,
         description="Declination orb limit (degrees) for parallels",
+    )
+    max_hits: int | None = Field(
+        default=None,
+        ge=1,
+        le=500,
+        description="Optional cap on returned parallel/contraparallel hits (default None returns all hits within orb_limit).",
     )

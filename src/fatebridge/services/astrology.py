@@ -13,40 +13,11 @@ from fatebridge.core.astro.opaque_solar import opaque_solar_positions
 from fatebridge.core.astro.relationship import build_relative_payload
 from fatebridge.core.astro.sensitivity import enrich_specialty_sensitivity
 from fatebridge.core.astro.solar_arc import enrich_solar_arc
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
 )
-
-
-def _chart_calculation_notes(payload: dict[str, Any]) -> list[str]:
-    notes: list[str] = []
-    for field in (
-        "ephemeris_reference_points",
-        "angle_definition",
-        "house_axis_convention",
-        "house_position_projection",
-        "orbital_fallback",
-        "fixed_stars",
-    ):
-        qualification = payload.get("chart_profile", {}).get(field) or {}
-        note = qualification.get("note_zh")
-        if field == "orbital_fallback" and not note:
-            fb = qualification.get("approximate_planets")
-            if fb:
-                note = f"轨道近似天体：{'、'.join(fb)}。"
-        if note and note not in notes:
-            notes.append(note)
-    return notes
-
-
-__all__ = [
-    "SUPPORTED_CHART_VARIANTS",
-    "calculate_core_chart_analysis",
-    "calculate_germany_chart_analysis",
-    "calculate_relative_chart_analysis",
-]
 
 SUPPORTED_CHART_VARIANTS = {
     "chart",
@@ -71,7 +42,6 @@ def _build_birth_info(payload: dict[str, Any]) -> AstroBirthInfo:
         name=payload.get("name"),
         birth_place=payload.get("birth_place"),
         use_true_solar_time=payload.get("use_true_solar_time", False),
-        preserve_instant=payload.get("preserve_instant", False),
         require_resolved_timezone=payload.get("require_resolved_timezone", True),
         solar_clock_ephemeris_policy=payload.get(
             "solar_clock_ephemeris_policy", "auto"
@@ -103,7 +73,6 @@ def calculate_core_chart_analysis(
     use_true_solar_time: bool = False,
     node_mode: str = "mean",
     high_latitude_fallback: str = "error",
-    include_minor_aspects: bool = False,
     max_aspects: int | None = None,
     extra_bodies: list[str] | tuple[str, ...] = (),
     birth_time_uncertainty_minutes: float | None = None,
@@ -119,15 +88,34 @@ def calculate_core_chart_analysis(
         "germany",
         "chart13",
     }:
-        raise ValueError(
-            "Noncivil birth_clock_basis requires chart_variant=germany or chart13"
+        raise ParameterError(
+            "Noncivil birth_clock_basis requires chart_variant=germany or chart13",
+            [
+                {
+                    "path": "birth_clock_basis",
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "allowed": ["civil"],
+                        "required_chart_variants": ["chart13", "germany"],
+                    },
+                }
+            ],
         )
     if birth_second and chart_variant not in {
         "germany",
         "chart13",
     }:
-        raise ValueError(
-            "nonzero birth_second requires chart_variant=germany or chart13"
+        raise ParameterError(
+            "nonzero birth_second requires chart_variant=germany or chart13",
+            [
+                {
+                    "path": "birth_second",
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "required_chart_variants": ["chart13", "germany"],
+                    },
+                }
+            ],
         )
     if chart_variant == "germany":
         return calculate_germany_chart_analysis(
@@ -158,11 +146,28 @@ def calculate_core_chart_analysis(
     )
 
     if analysis_datetime is not None:
-        raise ValueError("analysis_datetime requires chart_variant=germany")
+        raise ParameterError(
+            "analysis_datetime requires chart_variant=germany",
+            [
+                {
+                    "path": "analysis_datetime",
+                    "code": "invalid_parameter",
+                    "constraints": {"required_chart_variants": ["germany"]},
+                }
+            ],
+        )
     if chart_variant not in SUPPORTED_CHART_VARIANTS:
-        raise ValueError(
+        allowed_variants = sorted(SUPPORTED_CHART_VARIANTS)
+        raise ParameterError(
             f"不支持的 chart_variant: {chart_variant}。"
-            f"可选值：{', '.join(sorted(SUPPORTED_CHART_VARIANTS))}"
+            f"可选值：{', '.join(allowed_variants)}",
+            [
+                {
+                    "path": "chart_variant",
+                    "code": "enum",
+                    "constraints": {"allowed": allowed_variants},
+                }
+            ],
         )
 
     birth_info = _build_birth_info(
@@ -180,7 +185,6 @@ def calculate_core_chart_analysis(
             "name": name,
             "birth_place": birth_place,
             "use_true_solar_time": use_true_solar_time,
-            "preserve_instant": False,
             "require_resolved_timezone": True,
             "allow_native_solar_epoch": False,
             "birth_microsecond": 0,
@@ -194,16 +198,9 @@ def calculate_core_chart_analysis(
         zodiacal=zodiacal,
         node_mode=node_mode,
         high_latitude_fallback=high_latitude_fallback,
-        include_minor_aspects=include_minor_aspects,
         max_aspects=max_aspects,
         extra_bodies=extra_bodies,
     )
-    summary_parts = [
-        f"{chart_variant}：{len(result['planets'])} 个星体与虚点，"
-        f"{len(result['houses'])} 个宫位，{len(result['aspects'])} 条相位。",
-        *_chart_calculation_notes(result),
-    ]
-    result["summary"] = " ".join(summary_parts)
     if chart_variant == "chart13":
         enrich_specialty_sensitivity(
             result,
@@ -242,8 +239,8 @@ def calculate_germany_chart_analysis(
     high_latitude_fallback: str = "error",
     dial_degrees: str | None = None,
     sensitive_point_query: str | None = None,
-    max_higher_factor_contacts: int | None = 12,
-    max_mixed_pair_contacts: int | None = 2,
+    max_higher_factor_contacts: int | None = None,
+    max_mixed_pair_contacts: int | None = None,
 ) -> dict[str, Any]:
     """
     Build the FateBridge midpoint/germany chart payload.

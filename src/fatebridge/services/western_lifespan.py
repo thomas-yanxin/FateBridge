@@ -129,7 +129,6 @@ def _envelope(
     context: dict[str, object],
     natal_reference: dict[str, dict[str, Any]],
     payload: dict[str, object],
-    summary: str,
 ) -> dict[str, Any]:
     return {
         "analysis_type": analysis_type,
@@ -137,7 +136,6 @@ def _envelope(
         "analysis_context": context,
         "natal_reference": natal_reference,
         **payload,
-        "summary": summary,
     }
 
 
@@ -158,8 +156,6 @@ def calculate_harmonic_chart(
     payload = build_harmonic_payload(
         natal_reference, harmonic=harmonic, orb_limit=orb_limit
     )
-    conjunction_count = len(payload["resonant_conjunctions"])
-    summary = f"{harmonic} 调波盘：检出 {conjunction_count} 组同频合相（容许度 {orb_limit}°）。"
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -172,7 +168,6 @@ def calculate_harmonic_chart(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -208,18 +203,6 @@ def calculate_planetary_ages(
     payload = build_planetary_ages_payload(
         natal_reference, current_age_years=current_age
     )
-    if payload["status"] == "reference_date_unspecified":
-        summary = "托勒密七年龄段：未指定参照日期，仅列出全生命周期分段。"
-    elif payload["status"] == "pre_birth":
-        summary = (
-            f"托勒密七年龄段：参照日期早于出生时刻（年龄 {payload['current_age_years']} 岁），"
-            "尚未进入出生后行星年龄分段。"
-        )
-    else:
-        summary = (
-            f"托勒密七年龄段：约 {payload['current_age_years']} 岁，"
-            f"当前由{payload['active_planet_label']}主管。"
-        )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -234,7 +217,6 @@ def calculate_planetary_ages(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -255,11 +237,6 @@ def calculate_triplicity_rulers(
     payload = build_triplicity_rulers_payload(
         natal_reference, sect=sect, max_age_years=max_age_years, division=division
     )
-    rulers = "、".join(stage["ruler_label"] or "未定" for stage in payload["stages"])
-    summary = (
-        f"{payload['sect_label']}以{payload['sect_light_label']}为区间光体，"
-        f"{payload['element_label']}三分主星依次为 {rulers}。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -272,7 +249,6 @@ def calculate_triplicity_rulers(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -298,11 +274,6 @@ def calculate_lunation_phase(
         window_start=window_start,
         window_end=window_end,
     )
-    summary = (
-        f"次限月相推运：本命{payload['natal_phase_label']}"
-        f"（日月相位差 {payload['natal_elongation_degree']}°），"
-        f"{max_age_years} 岁内共 {len(payload['phase_ingresses'])} 次相位转换。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -315,7 +286,6 @@ def calculate_lunation_phase(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -343,16 +313,6 @@ def calculate_distributions(
         window_start=window_start,
         window_end=window_end,
     )
-    if payload.get("status") == "underdetermined_ascendant":
-        summary = (
-            f"界推运（{time_key} 时间钥匙）：本命上升未解析，"
-            "无法推算上升历经埃及界限分配。"
-        )
-    else:
-        summary = (
-            f"界推运（{time_key} 时间钥匙）：{max_age_years} 岁内"
-            f"上升历经 {len(payload['periods'])} 段界限分配。"
-        )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -365,7 +325,6 @@ def calculate_distributions(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -395,11 +354,6 @@ def calculate_balbillus(
         window_start=window_start,
         window_end=window_end,
     )
-    summary = (
-        f"Balbillus 129 年系统（{payload['mode_label']}）：自"
-        f"{payload['start_planet_label']}起，{max_age_years} 岁内"
-        f"共 {len(payload['periods'])} 段主限。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -412,7 +366,6 @@ def calculate_balbillus(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -440,16 +393,6 @@ def calculate_keypoints(
         window_start=window_start,
         window_end=window_end,
     )
-    if payload.get("status") == "underdetermined_ascendant":
-        summary = (
-            f"数字相位推运（释放点={payload['release_mode_label']}）："
-            "本命上升未解析，无法激活命（上升起）节点。"
-        )
-    else:
-        summary = (
-            f"数字相位推运（释放点={payload['release_mode_label']}）："
-            f"共 {len(payload['activations'])} 个激活年。"
-        )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -462,7 +405,6 @@ def calculate_keypoints(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -490,11 +432,6 @@ def calculate_yearsystem129(
         window_start=window_start,
         window_end=window_end,
     )
-    summary = (
-        f"129 年系统：自{payload['start_planet_label']}起，"
-        f"{max_age_years} 岁内共 {len(payload['periods'])} 段小年轮值"
-        f"（{payload['sequence_model_label']}）。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -507,7 +444,6 @@ def calculate_yearsystem129(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -545,13 +481,12 @@ def calculate_planetary_arc(
         zodiac_type=zodiac_type,
     )
     natal_longitudes = extract_reference_longitudes(natal_subject)
-    effective_hits_cap = 40 if max_hits is None else max_hits
     payload = build_planetary_arc_payload(
         natal_longitudes,
         extract_reference_longitudes(progression["subject"]),
         arc_source=arc_source,
         orb_limit=orb_limit,
-        max_hits=effective_hits_cap,
+        max_hits=max_hits,
     )
     payload["progressed_datetime"] = progression["progressed_datetime"]
     payload["progression_options"] = progression["calculation_options"]
@@ -567,15 +502,13 @@ def calculate_planetary_arc(
         )
         payload["aspect_events"] = arc_events
         payload["aspect_events_total_count"] = arc_events_total
+        if len(arc_events) < arc_events_total:
+            payload["aspect_events_truncated"] = True
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
     age_years = calculate_age_years(birth_info, analysis_datetime)
-    summary = (
-        f"行星弧方向：以{payload['arc_source_label']}次限弧 "
-        f"{payload['arc_degrees']}° 推动全盘（约 {round(age_years, 1)} 岁）。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -590,7 +523,6 @@ def calculate_planetary_arc(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -624,10 +556,6 @@ def calculate_persian_directed(
         window_start=window_start,
         window_end=window_end,
     )
-    summary = (
-        f"波斯向运：7 政向运星每年 +1° 推动，"
-        f"在 0–{round(max_age_years)} 岁内共 {payload['aspect_count']} 个应期。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -641,7 +569,6 @@ def calculate_persian_directed(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -673,10 +600,6 @@ def calculate_age_point(
         window_start=window_start,
         window_end=window_end,
     )
-    summary = (
-        f"年龄推进点：自上升点起沿 Koch 宫每宫 6 年推进，"
-        f"在 0–{round(max_age_years)} 岁内共 {len(payload['contacts'])} 次合本命。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -690,7 +613,6 @@ def calculate_age_point(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -727,12 +649,11 @@ def calculate_vedicprog(
         zodiac_type="sidereal",
     )
     natal_longitudes = extract_reference_longitudes(natal_subject)
-    effective_hits_cap = 40 if max_hits is None else max_hits
     payload = build_vedic_progression_payload(
         extract_reference_longitudes(progression["subject"]),
         natal_longitudes,
         orb_limit=orb_limit,
-        max_hits=effective_hits_cap,
+        max_hits=max_hits,
     )
     payload["progressed_datetime"] = progression["progressed_datetime"]
     payload["calculation_options"] = progression["calculation_options"]
@@ -746,14 +667,12 @@ def calculate_vedicprog(
         )
         payload["aspect_events"] = prog_events
         payload["aspect_events_total_count"] = prog_events_total
+        if len(prog_events) < prog_events_total:
+            payload["aspect_events_truncated"] = True
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
-    summary = (
-        f"恒星推运：恒星黄道二次推运（约 {round(age_years, 1)} 岁），"
-        f"检出 {len(payload['aspects'])} 个推运相位（容许度 {orb_limit}°）。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -769,7 +688,6 @@ def calculate_vedicprog(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )
 
 
@@ -791,6 +709,7 @@ def calculate_jaynesprog(
     analysis_month: int | None = None,
     analysis_day: int | None = None,
     orb_limit: float = 1.0,
+    max_hits: int | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     window_start: str | None = None,
@@ -824,7 +743,7 @@ def calculate_jaynesprog(
         _body_declinations(progressed_utc),
         natal_declinations,
         orb_limit=orb_limit,
-        max_hits=35,
+        max_hits=max_hits,
     )
     payload["progressed_datetime"] = progressed_utc.isoformat()
     payload["calculation_options"] = clock_options
@@ -835,17 +754,16 @@ def calculate_jaynesprog(
             bodies=DECLINATION_BODIES,
             window_start=window_start,
             window_end=window_end,
+            max_hits=max_hits,
         )
         payload["aspect_events"] = par_events
         payload["aspect_events_total_count"] = par_events_total
+        if len(par_events) < par_events_total:
+            payload["aspect_events_truncated"] = True
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
-    summary = (
-        f"赤纬推运：二次推运（约 {round(age_years, 1)} 岁）后，"
-        f"检出 {len(payload['parallels'])} 组赤纬平行/反平行（容许度 {orb_limit}°）。"
-    )
     context = _analysis_context(
         label=label,
         birth_info=birth_info,
@@ -860,5 +778,4 @@ def calculate_jaynesprog(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
-        summary=summary,
     )

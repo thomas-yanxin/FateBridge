@@ -3,7 +3,6 @@
 import pytest
 
 from fatebridge.core.heluo.texts import yao_text
-from fatebridge.services.knowledge import calculate_knowledge_read
 from tests.support.transports import rest as shared_rest
 
 rest = shared_rest
@@ -29,7 +28,3 @@ def test_annual_dayu_reference_keeps_whole_parent_and_does_not_invent_a_line() -
         and r["automatic_application"] is r["replaces_chart"] is False
     )
     assert r["target_lines"] == [1, 1, 1, 0, 0, 1]
-    out = calculate_knowledge_read(domain="heluo", key="山火賁:2")
-    notes = [s for s in out["lines"] if s.startswith("有条件引文说明：")]
-    assert len(notes) == 1 and r["source_context_text"] in notes[0]
-    assert "None" not in notes[0] and "不替代正式卦盘" in notes[0]

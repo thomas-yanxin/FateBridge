@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 
 import pytest
 
-from fatebridge.application.examples import suggested_fields
+from fatebridge.application.examples import evidence_views
 from fatebridge.core import almanac
 from fatebridge.core import ephemeris_runtime as runtime
 from fatebridge.core.bazi import calendar, timing
@@ -166,7 +166,7 @@ def test_bazi_calendar_views_publish_actual_bundled_model_on_three_surfaces(
 ) -> None:
     spec = SPECS[tool_name]
     payload = {**inputs(spec), "use_true_solar_time": False}
-    fields = suggested_fields(spec, view="calendar_basis")
+    fields = evidence_views(spec)["calendar_basis"]["fields"]
     with TemporaryDirectory(prefix="bazi-bundled-view-") as empty:
         select_provider(empty)
         response = rest.post(

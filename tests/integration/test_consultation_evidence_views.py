@@ -11,10 +11,8 @@ from fatebridge import cli
 from fatebridge.api import app
 from fatebridge.application.description import describe_spec
 from fatebridge.application.examples import (
-    call_guidance,
     evidence_views,
     example_input,
-    suggested_fields,
 )
 from fatebridge.mcp_server import create_mcp_app
 from fatebridge.services.tool_catalog import all_catalog
@@ -25,50 +23,6 @@ def spec_for(name):
     return next(s for s in all_catalog() if s.name == name)
 
 
-@pytest.mark.asyncio
-async def test_published_knowledge_query_can_resolve_an_actual_aspect_source() -> None:
-    guidance = call_guidance(spec_for("knowledge_read"))
-    registry = call_guidance(spec_for("knowledge_catalog"))
-    async with Client(create_mcp_app()) as client:
-        catalog = await original_payload(
-            client,
-            await call_calculation(
-                client,
-                "knowledge_catalog",
-                {
-                    "domain": "astro",
-                    "fields": registry["output_fields"],
-                },
-            ),
-        )
-        assert any(
-            category["name"] == "aspect"
-            for domain in catalog["domains"]
-            for category in domain["categories"]
-        )
-        payload = await original_payload(
-            client,
-            await call_calculation(
-                client,
-                "knowledge_read",
-                {
-                    **guidance["astro_aspect_query"],
-                    "fields": [
-                        "title",
-                        "lines",
-                        "source",
-                        "citation",
-                        "provenance.reference_only",
-                    ],
-                },
-            ),
-        )
-        assert "相位角：90°" in payload["lines"]
-        assert payload["source"] == "fatebridge_rule_references"
-        assert "Tetrabiblos I.13" in payload["citation"]
-        assert payload["provenance"]["reference_only"] is True
-
-
 async def original_payload(client, result):
     assert not result.is_error, result
     return result.structured_content
@@ -76,15 +30,20 @@ async def original_payload(client, result):
 
 async def call_view(client, name, view=None, **overrides):
     spec = spec_for(name)
+    payload = {
+        **example_input(spec),
+        "as_of": "2026-10-20T12:00:00+08:00",
+        **(
+            {"fields": evidence_views(spec)[view]["fields"]} if view is not None else {}
+        ),
+        **overrides,
+    }
+    if payload.get("fields") is None:
+        payload.pop("fields", None)
     return await call_calculation(
         client,
         spec.name,
-        {
-            **example_input(spec),
-            "as_of": "2026-10-20T12:00:00+08:00",
-            "fields": suggested_fields(spec, view=view),
-            **overrides,
-        },
+        payload,
     )
 
 
@@ -236,7 +195,9 @@ async def test_bazi_starter_and_evidence_views_preserve_structure_and_timing() -
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("view", ["classical_detail", "fixed_stars", "planetary_hours"])
+@pytest.mark.parametrize(
+    "view", ["classical_details", "fixed_stars", "planetary_hours"]
+)
 async def test_natal_deep_views_read_real_branches_without_other_details(
     view: str,
 ) -> None:
@@ -255,7 +216,7 @@ async def test_natal_deep_views_read_real_branches_without_other_details(
             ),
         )
     assert payload["person_info"] and payload["chart_profile"]
-    if view == "classical_detail":
+    if view == "classical_details":
         classical = payload["classical"]
         for name in [
             "sect",
@@ -268,7 +229,7 @@ async def test_natal_deep_views_read_real_branches_without_other_details(
         ]:
             assert classical[name]
         assert "fixed_stars" not in payload and "planetary_hours" not in payload
-        assert "classical_detail" not in (
+        assert "classical_details" not in (
             payload["run_metadata"].get("omitted_views") or []
         )
     elif view == "fixed_stars":
@@ -304,8 +265,7 @@ async def test_views_are_discoverable_on_demand_and_aliases_are_not_guessed() ->
                 json.loads(json.dumps(views))
             )
             assert describe_spec(spec)["evidence_views"] == views
-    with pytest.raises(ValueError, match="Unknown evidence view"):
-        suggested_fields(spec_for("qimen"), view="invented")
+    assert "invented" not in evidence_views(spec_for("qimen"))
 
 
 @pytest.mark.asyncio

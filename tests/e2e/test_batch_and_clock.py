@@ -513,7 +513,7 @@ async def test_multi_tradition_batch_consultation_workflow(
                 "id": "bazi_timing",
                 "tool": "bazi_timing",
                 "subject": "native",
-                "fields": ["dayun", "liunian", "summary"],
+                "fields": ["dayun", "liunian"],
             },
             {"id": "ziwei", "tool": "ziwei_birth_chart", "subject": "native"},
             {
@@ -539,19 +539,13 @@ async def test_multi_tradition_batch_consultation_workflow(
                 "tool": "ipip_big_five",
                 "arguments": AUGMENTED_TOOL_INPUTS["ipip_big_five"],
             },
-            {
-                "id": "ref",
-                "tool": "knowledge_read",
-                "arguments": AUGMENTED_TOOL_INPUTS["knowledge_read"],
-                "include": ["audit"],
-            },
         ],
     }
 
     out = await call_mcp_tool(mcp_client, "run_batch", batch_payload)
     assert out.ok, out.payload
     assert out.payload["status"] == "ok"
-    assert out.payload["succeeded"] == 9
+    assert out.payload["succeeded"] == 8
     assert out.payload["as_of"] == e2e_as_of
     for item in out.payload["results"]:
         res = item["result"]

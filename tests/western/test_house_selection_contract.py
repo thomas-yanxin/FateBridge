@@ -226,7 +226,7 @@ def test_offline_request_schema_advertises_strict_snake_case_enum_only() -> None
         assert enum_branch is not None, spec.name
         assert set(enum_branch["enum"]) == expected_enum, spec.name
 
-    spec = next(s for s in CODE_SPECS if s.name == "interpret_astrology_dice")
+    spec = next(s for s in CODE_SPECS if s.name == "astrology_dice")
     for accepted in ("placidus", "whole_sign", "equal_mc", "equal"):
         validated = spec.request_model.model_validate(
             {**inputs(spec), "house_system": accepted}

@@ -22,10 +22,10 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
-from fatebridge.utils.birth_clock import birth_clock_input_receipt
+from fatebridge.core.birth_clock import birth_clock_input_receipt
+from fatebridge.core.solar_time import NormalizedBirthTime, normalize_birth_time
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import Element
-from fatebridge.utils.solar_time import NormalizedBirthTime, normalize_birth_time
 
 
 @dataclass(frozen=True)

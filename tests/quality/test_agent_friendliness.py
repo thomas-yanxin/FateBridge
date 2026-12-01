@@ -23,7 +23,7 @@ from fatebridge.application.discovery import discover_specs
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.application.tool_spec import InputMode, Intent, ToolTier, Tradition
+from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import MCP_INSTRUCTIONS, create_mcp_app
 from fatebridge.services.tool_catalog import all_catalog
@@ -290,7 +290,7 @@ def _resolve_schema_property(schema: dict[str, object], name: str) -> dict[str, 
 
 def test_catalog_hygiene_across_all_tools() -> None:
     """Single canonical identity, valid examples, lean labels, and no cross-technique leakage."""
-    assert len(all_catalog()) == 82
+    assert len(all_catalog()) == 80
     assert len({spec.family for spec in all_catalog()}) == 12
     assert set(ExecutionOptions.model_fields) == {"as_of"}
 
@@ -439,11 +439,10 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
 @pytest.mark.parametrize(
     ("query", "expected_tools"),
     [
-        ("跳槽", {"qimen", "liuren_chart", "liuyao", "horary_chart"}),
+        ("六壬", {"liuren_chart", "liuren_yearly_timing", "jinkou"}),
         (
-            "性格",
+            "natal",
             {
-                "ipip_big_five",
                 "human_design",
                 "vedic_chart",
                 "astrology_chart",
@@ -452,48 +451,39 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
             },
         ),
         (
-            "感情",
+            "compatibility",
             {
                 "relationship_chart",
                 "sukuyo_compatibility",
                 "bazi_compatibility",
-                "liuyao",
-            },
-        ),
-        (
-            "合作",
-            {
                 "human_design",
-                "sukuyo_compatibility",
-                "bazi_compatibility",
-                "relationship_chart",
-                "qimen",
             },
         ),
-        ("买房", {"fengshui_assess", "fengshui_annual_stars"}),
         (
-            "搬家",
-            {"fengshui_assess", "fengshui_annual_stars", "evaluate_election_time"},
+            "flying stars",
+            {
+                "fengshui_annual_stars",
+                "fengshui_monthly_stars",
+                "fengshui_xuankong_house_chart",
+            },
         ),
         (
-            "今年运势",
+            "timing",
             {
                 "bazi_timing",
                 "ziwei_timing",
                 "western_timing",
                 "vimshottari_dasha",
-                "liuren_yearly_timing",
-                "taiyi",
                 "fengshui_annual_stars",
             },
         ),
-        ("career timing", {"western_timing", "ziwei_timing"}),
+        ("dasha", {"vimshottari_dasha", "vedic_chart"}),
     ],
 )
 def test_natural_query_recall_and_non_big3_representation(
     query: str, expected_tools: set[str]
 ) -> None:
-    """Natural user queries surface relevant non-Big-3 and multi-tradition tools."""
+    """Technical domain queries surface relevant multi-tradition tools without steering."""
     payload = discover_specs(all_catalog(), q=query)
     matched = {row["tool"] for row in payload["tools"]}
     assert expected_tools <= matched, (query, expected_tools - matched, matched)
@@ -546,4 +536,4 @@ async def test_mcp_instructions_and_discover_tools_schema_expose_all_facets_with
         assert props["intent"]["description"] == "|".join(get_args(Intent))
         assert props["tradition"]["description"] == "|".join(get_args(Tradition))
         assert props["input_mode"]["description"] == "|".join(get_args(InputMode))
-        assert props["tier"]["description"] == "|".join(get_args(ToolTier))
+        assert "tier" not in props

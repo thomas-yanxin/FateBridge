@@ -183,9 +183,4 @@ def build_canping_result(
         "liunian_series": series,
         "canping_timing": timing,
         "numerology_evidence": evidence,
-        "summary": (
-            f"年纳音：{result['element']}部，"
-            f"取法：{'原典日支' if normalized_method == 'gu' else '月支变法'}，"
-            f"配运：{dayun_method}。"
-        ),
     }

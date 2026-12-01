@@ -638,25 +638,21 @@ def build_topic_almutens(
 LOTS: dict[str, dict[str, Any]] = {
     "fortune": {
         "cn": "福点",
-        "use": "财富·失物·方位·身体",
         "day": ["asc", "moon", "sun"],
         "night": ["asc", "sun", "moon"],
     },
     "spirit": {
         "cn": "精神点",
-        "use": "心智·事业·名望",
         "day": ["asc", "sun", "moon"],
         "night": ["asc", "moon", "sun"],
     },
     "marriage": {
         "cn": "婚姻点",
-        "use": "婚姻（七宫）",
         "day": ["asc", "venus", "saturn"],
         "night": ["asc", "saturn", "venus"],
     },
     "children": {
         "cn": "子女点",
-        "use": "子嗣（五宫）",
         "day": ["asc", "jupiter", "saturn"],
         "night": ["asc", "saturn", "jupiter"],
     },

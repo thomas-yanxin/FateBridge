@@ -8,6 +8,7 @@ from time import perf_counter
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
+from fatebridge.application import replay_metadata, run_metadata
 from fatebridge.application.compute_limits import heavy_calculation_budget
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import (
@@ -20,7 +21,6 @@ from fatebridge.core.execution_context import ExecutionOptions, call_clock
 from fatebridge.core.public_output import public_payload
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.core.reproducibility import policy_for
-from fatebridge.services import replay_metadata, run_metadata
 from fatebridge.utils.errors import (
     DomainSourceError,
     ErrorEnvelope,

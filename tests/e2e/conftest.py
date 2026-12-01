@@ -37,17 +37,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 
 AUGMENTED_TOOL_INPUTS: dict[str, dict[str, Any]] = {
     "ipip_big_five": REST_POST_CASES["/api/psychometrics/ipip-big-five"](),
-    "knowledge_read": {"domain": "human_design", "category": "lines", "key": "1.1"},
-    "knowledge_catalog": {},
 }
 
 EXTRA_DOMAIN_INPUTS: dict[str, dict[str, Any]] = {
     "ipip_big_five_list": {"action": "list_items"},
-    "knowledge_read_numerology": {
-        "domain": "heluo",
-        "category": "line_texts",
-        "key": "乾為天:1",
-    },
     "fengshui_monthly_stars_instant": {
         "query_at": "2026-10-12T12:00:00+08:00",
     },
@@ -185,13 +178,6 @@ def assert_isomorphic_subset(
                 )
         for key, sub_val in subset_obj.items():
             if path == "" and key == "run_metadata":
-                continue
-            if (
-                path == ""
-                and key == "summary"
-                and isinstance(sub_val, str)
-                and isinstance(full_obj.get("summary"), str)
-            ):
                 continue
             child_path = f"{path}.{key}" if path else str(key)
             assert key in full_obj, f"Missing key {child_path!r} in full payload"

@@ -14,11 +14,11 @@ from datetime import datetime
 
 import pytest
 
-from fatebridge.services.astrology import calculate_core_chart_analysis
-from fatebridge.utils.solar_time import (
+from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
 )
+from fatebridge.services.astrology import calculate_core_chart_analysis
 
 pytestmark = pytest.mark.usefixtures("native_ephemeris_files_module")
 
@@ -100,11 +100,12 @@ def test_omitted_timezone_uses_birth_place_not_utc() -> None:
     assert result["person_info"]["utc_datetime"].startswith("2000-12-10T0")
 
 
-def test_true_solar_shifts_birth_instant_and_positions() -> None:
+def test_true_solar_preserves_birth_instant_and_positions() -> None:
     on = calculate_core_chart_analysis(**_BIRTH, use_true_solar_time=True)
     off = calculate_core_chart_analysis(**_BIRTH, use_true_solar_time=False)
-    # Corrected clock is later than the raw 09:55 (east of the standard meridian).
-    assert on["person_info"]["birth_datetime"] > off["person_info"]["birth_datetime"]
+    assert on["person_info"]["true_solar"]["applied"] is True
+    assert on["person_info"]["true_solar"]["correction_minutes"] != 0.0
+    assert on["person_info"]["utc_datetime"] == off["person_info"]["utc_datetime"]
     sun_on = next(p for p in on["planets"] if p["id"] == "sun")["longitude"]
     sun_off = next(p for p in off["planets"] if p["id"] == "sun")["longitude"]
-    assert sun_on != sun_off
+    assert sun_on == sun_off

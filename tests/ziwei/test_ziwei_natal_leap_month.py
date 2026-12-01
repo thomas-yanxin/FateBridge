@@ -72,7 +72,8 @@ def test_explicit_policies_change_only_the_placement_month_input(
     person = _person(civil)
     expected_date = dict(zip(("year", "month", "day", "is_leap_month"), lunar))
     charts = [
-        calculate_ziwei_birth(person, leap_month_policy=policy) for policy in POLICIES
+        calculate_ziwei_birth(person, natal_leap_month_policy=policy)
+        for policy in POLICIES
     ]
     for chart, policy, month in zip(charts, POLICIES, month_ordinals):
         assert chart["ruleset"]["leap_month_rule"] == policy
@@ -103,12 +104,12 @@ def test_omission_matches_each_profiles_original_rule(profile, default, month) -
     person = _person("2023-04-05")
     chart = calculate_ziwei_birth(person, rule_profile=profile)
     explicit = calculate_ziwei_birth(
-        person, rule_profile=profile, leap_month_policy=default
+        person, rule_profile=profile, natal_leap_month_policy=default
     )
     assert chart == explicit
     assert chart["calendar_rules"]["effective_birth_month"] == month
     overridden = calculate_ziwei_birth(
-        person, rule_profile=profile, leap_month_policy="all_current_month"
+        person, rule_profile=profile, natal_leap_month_policy="all_current_month"
     )
     assert overridden["ruleset"]["id"] == chart["ruleset"]["id"]
     assert "闰月全作下月" not in overridden["ruleset"]["overrides"]
@@ -146,7 +147,7 @@ def test_target_liuyue_respects_selected_leap_month_policy(
     for target_day, expected_stem in zip((8, 9), expected_stems):
         timing = calculate_ziwei_horoscope(
             person,
-            leap_month_policy=policy,
+            natal_leap_month_policy=policy,
             analysis_year=2025,
             analysis_month=8,
             analysis_day=target_day,
@@ -158,7 +159,7 @@ def test_target_liuyue_respects_selected_leap_month_policy(
         assert timing["nominal_age"] == 3
 
 
-def test_ziwei_request_uses_canonical_leap_month_policy() -> None:
+def test_ziwei_request_uses_canonical_natal_leap_month_policy() -> None:
     from pydantic import ValidationError
 
     from fatebridge.core.requests.ziwei import ZiweiBirthRequest
@@ -171,9 +172,9 @@ def test_ziwei_request_uses_canonical_leap_month_policy() -> None:
         birth_timezone="Asia/Shanghai",
         gender="male",
         use_true_solar_time=False,
-        leap_month_policy="all_next_month",
+        natal_leap_month_policy="all_next_month",
     )
-    assert req.leap_month_policy == "all_next_month"
+    assert req.natal_leap_month_policy == "all_next_month"
     with pytest.raises(ValidationError):
         ZiweiBirthRequest(
             birth_year=2023,
@@ -183,5 +184,5 @@ def test_ziwei_request_uses_canonical_leap_month_policy() -> None:
             birth_timezone="Asia/Shanghai",
             gender="male",
             use_true_solar_time=False,
-            natal_leap_month_policy="all_next_month",  # type: ignore[call-arg]
+            leap_month_policy="all_next_month",  # type: ignore[call-arg]
         )

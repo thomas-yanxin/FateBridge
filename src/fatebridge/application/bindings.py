@@ -17,11 +17,10 @@ from fatebridge.application.tool_spec import (
     ServicePositionalInput,
     ServiceResult,
 )
+from fatebridge.utils.birth_input import PersonInfo
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
-
-    from fatebridge.utils.birth_input import PersonInfo
 
 
 @dataclass(frozen=True)
@@ -116,8 +115,6 @@ def _build_person(
         person_arguments["birth_minute"] = birth_minute
     if birth_second is not None:
         person_arguments["birth_second"] = birth_second
-    from fatebridge.utils.birth_input import PersonInfo
-
     return PersonInfo.model_validate(person_arguments)
 
 

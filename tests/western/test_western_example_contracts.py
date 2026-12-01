@@ -51,7 +51,7 @@ KEYS = [
     "mundane_ingress_chart",
     "planetary_returns",
     "horary_chart",
-    "evaluate_election_time",
+    "election_chart",
 ]
 SPECS = {s.name: s for s in all_catalog()}
 AS_OF = "2026-10-12T12:00:00+08:00"
@@ -138,7 +138,7 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
                 ).json()
             assert record["example_input"]
             data = record["example_input"]
-            fields = record.get("suggested_fields")
+            fields = None
             values = []
             if spec.expose_mcp:
                 validate(data, record["input_schema"])
@@ -164,7 +164,7 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
 
     record, values = asyncio.run(public_call())
     data = record["example_input"]
-    fields = record.get("suggested_fields")
+    fields = None
     if spec.rest_path:
         params: dict[str, object] = {"as_of": AS_OF}
         if fields is not None:

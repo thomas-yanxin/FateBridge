@@ -13,7 +13,6 @@ from fatebridge.core.jyotish.dasha import (
     DashaGrid,
     ashtottari_dasha,
     chara_dasha,
-    summarize_vimshottari_payload,
     vimshottari,
     yogini_dasha,
 )
@@ -87,7 +86,6 @@ def calculate_vedic_chart(
         birth_longitude=eff_lon,
         birth_latitude=eff_lat,
         use_true_solar_time=False,
-        preserve_instant=True,
         require_resolved_timezone=True,
     )
     india = build_india(
@@ -112,9 +110,6 @@ def calculate_vedic_chart(
             "birth_latitude": birth.latitude,
             "birth_place": birth.birth_place,
         },
-        "summary": (
-            f"印占本命（{ayanamsa}）：上升{asc['sign_zh']}，月宿{india['moon_nakshatra']}；已包含分盘 {', '.join(india['charts'])}。"
-        ),
     }
 
 
@@ -133,7 +128,6 @@ class VimshottariBirthArguments(TypedDict, total=False):
     name: str | None
     birth_place: str | None
     use_true_solar_time: bool
-    preserve_instant: bool
     solar_clock_ephemeris_policy: str
     require_resolved_timezone: bool
     allow_native_solar_epoch: bool
@@ -167,14 +161,26 @@ def calculate_vimshottari(
         None if zodiac_type is None else normalize_offline_zodiac_code(zodiac_type)
     )
     if hsys not in {None, 0} or zodiacal not in {None, 1}:
-        raise ValueError("Vimshottari 使用恒星黄道与整宫制。")
+        field = "house_system" if hsys not in {None, 0} else "zodiac_type"
+        raise ParameterError(
+            "Vimshottari 使用恒星黄道与整宫制。",
+            [
+                {
+                    "path": field,
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "allowed_house_systems": ["whole_sign"],
+                        "allowed_zodiac_types": ["sidereal"],
+                    },
+                }
+            ],
+        )
 
     birth_args: dict[str, Any] = {
         k: v
         for k, v in birth_kwargs.items()
         if k in VimshottariBirthArguments.__annotations__
     }
-    birth_args["preserve_instant"] = True
     birth_args["solar_clock_ephemeris_policy"] = ephemeris_policy
     birth_args["require_resolved_timezone"] = True
     eff_lon, eff_lat = _default_delhi_if_no_place(
@@ -279,5 +285,4 @@ def calculate_vimshottari(
         window_start=window_start,
         window_end=window_end,
     )
-    output["summary"] = summarize_vimshottari_payload(output)
     return output

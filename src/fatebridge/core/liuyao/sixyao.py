@@ -31,7 +31,6 @@ from fatebridge.core.liuyao.najia import (
 )
 from fatebridge.core.liuyao.strength import (
     build_fanfu_evidence,
-    build_moving_focus_guidance,
     detect_sixyao_patterns,
 )
 from fatebridge.core.zhouyi import moving_text_evidence
@@ -315,9 +314,6 @@ def build_sixyao_result(
         day_branch=day_branch,
         lines=normalized_lines,
     )
-    moving_focus_guidance = build_moving_focus_guidance(
-        normalized_lines, shi_line=hexagram_info["shi_line"]
-    )
     evidence = build_liuyao_evidence(
         day_ganzhi=day_ganzhi,
         month_branch=context["pillars"]["month"][1],
@@ -330,7 +326,6 @@ def build_sixyao_result(
         timezone_name=context["timezone_name"],
         shensha=shensha_table,
         line_shensha=line_shensha,
-        moving_focus_guidance=moving_focus_guidance,
         focus_line=focus_line,
         focus_kinship=focus_kinship,
         focus_kind=focus_kind,
@@ -423,11 +418,4 @@ def build_sixyao_result(
         "descriptions": descriptions,
         "current_hexagram": current_payload["raw"],
         "changed_hexagram": changed_payload["raw"],
-        "summary": (
-            f"本卦{current_payload['name']}（{current_code}），"
-            f"之卦{changed_payload['name']}（{changed_hexagram_binary_code}），"
-            f"动爻{moving_lines or '无'}。"
-            f"卦身{hexagram_info['gua_shen']['branch']}，"
-            f"伏神{len(hidden)}项。"
-        ),
     }

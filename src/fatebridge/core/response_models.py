@@ -12,7 +12,7 @@ if TYPE_CHECKING:
 __all__ = ["output_model_for"]
 
 _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
-    "compare_bazi_sources": (
+    "bazi_source_comparison": (
         "fatebridge.core.contracts.bazi",
         "CompareBaziSourcesOutput",
     ),
@@ -49,13 +49,13 @@ _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
         "MeihuaTimeCastOutput",
     ),
     "meihua_cast": ("fatebridge.core.contracts.meihua", "MeihuaCastOutput"),
-    "combine_four_gua": (
+    "four_gua_combination": (
         "fatebridge.core.contracts.divination",
         "CombineFourGuaOutput",
     ),
     "liuyao": ("fatebridge.core.contracts.divination", "LiuyaoOutput"),
-    "canping": ("fatebridge.core.contracts.numerology", "CanpingOutput"),
-    "heluo": ("fatebridge.core.contracts.numerology", "HeluoOutput"),
+    "canping": ("fatebridge.core.contracts.canping", "CanpingOutput"),
+    "heluo": ("fatebridge.core.contracts.heluo", "HeluoOutput"),
     "liuren_chart": ("fatebridge.core.contracts.sanshi", "LiurenChartOutput"),
     "liuren_yearly_timing": (
         "fatebridge.core.contracts.sanshi",
@@ -68,12 +68,7 @@ _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
         "fatebridge.core.contracts.sanshi",
         "SanshiCombinedChartOutput",
     ),
-    "knowledge_catalog": (
-        "fatebridge.core.contracts.knowledge",
-        "KnowledgeCatalogOutput",
-    ),
-    "knowledge_read": ("fatebridge.core.contracts.knowledge", "KnowledgeReadOutput"),
-    "place_lookup": ("fatebridge.core.contracts.knowledge", "PlaceLookupOutput"),
+    "place_lookup": ("fatebridge.core.contracts.reference", "PlaceLookupOutput"),
     "human_design": ("fatebridge.core.contracts.human_design", "HumanDesignOutput"),
     "ipip_big_five": ("fatebridge.core.contracts.psychometrics", "IpipBigFiveOutput"),
     "astrology_chart": ("fatebridge.core.contracts.astro", "AstrologyChartOutput"),
@@ -82,9 +77,12 @@ _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
         "ThirteenSectorChartOutput",
     ),
     "hellenistic_chart": ("fatebridge.core.contracts.astro", "HellenisticChartOutput"),
-    "guolao_chart": ("fatebridge.core.contracts.astro", "GuolaoChartOutput"),
-    "vedic_chart": ("fatebridge.core.contracts.astro", "VedicChartOutput"),
-    "vimshottari_dasha": ("fatebridge.core.contracts.astro", "VimshottariDashaOutput"),
+    "guolao_chart": ("fatebridge.core.contracts.guolao", "GuolaoChartOutput"),
+    "vedic_chart": ("fatebridge.core.contracts.jyotish", "VedicChartOutput"),
+    "vimshottari_dasha": (
+        "fatebridge.core.contracts.jyotish",
+        "VimshottariDashaOutput",
+    ),
     "hamburg_midpoint_chart": (
         "fatebridge.core.contracts.astro",
         "HamburgMidpointChartOutput",
@@ -93,85 +91,97 @@ _OUTPUT_MODEL_REFS: dict[str, tuple[str, str]] = {
         "fatebridge.core.contracts.astro",
         "RelationshipChartOutput",
     ),
-    "interpret_astrology_dice": (
-        "fatebridge.core.contracts.astro",
+    "astrology_dice": (
+        "fatebridge.core.contracts.astrodice",
         "InterpretAstrologyDiceOutput",
     ),
-    "western_timing": ("fatebridge.core.contracts.western", "WesternTimingOutput"),
-    "solar_return": ("fatebridge.core.contracts.western", "SolarReturnOutput"),
-    "lunar_return": ("fatebridge.core.contracts.western", "LunarReturnOutput"),
-    "transit_chart": ("fatebridge.core.contracts.western", "TransitChartOutput"),
-    "solar_arc": ("fatebridge.core.contracts.western", "SolarArcOutput"),
-    "chart_for_year": ("fatebridge.core.contracts.western", "ChartForYearOutput"),
-    "profection": ("fatebridge.core.contracts.western", "ProfectionOutput"),
+    "western_timing": (
+        "fatebridge.core.contracts.western_timing",
+        "WesternTimingOutput",
+    ),
+    "solar_return": ("fatebridge.core.contracts.western_timing", "SolarReturnOutput"),
+    "lunar_return": ("fatebridge.core.contracts.western_timing", "LunarReturnOutput"),
+    "transit_chart": ("fatebridge.core.contracts.western_timing", "TransitChartOutput"),
+    "solar_arc": ("fatebridge.core.contracts.western_timing", "SolarArcOutput"),
+    "chart_for_year": (
+        "fatebridge.core.contracts.western_timing",
+        "ChartForYearOutput",
+    ),
+    "profection": ("fatebridge.core.contracts.western_timing", "ProfectionOutput"),
     "primary_directions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_timing",
         "PrimaryDirectionsOutput",
     ),
     "primary_directions_chart": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_timing",
         "PrimaryDirectionsChartOutput",
     ),
     "zodiacal_releasing": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_timing",
         "ZodiacalReleasingOutput",
     ),
-    "firdaria": ("fatebridge.core.contracts.western", "FirdariaOutput"),
-    "decennials": ("fatebridge.core.contracts.western", "DecennialsOutput"),
-    "harmonic_chart": ("fatebridge.core.contracts.western", "HarmonicChartOutput"),
-    "planetary_ages": ("fatebridge.core.contracts.western", "PlanetaryAgesOutput"),
+    "firdaria": ("fatebridge.core.contracts.western_timing", "FirdariaOutput"),
+    "decennials": ("fatebridge.core.contracts.western_timing", "DecennialsOutput"),
+    "harmonic_chart": (
+        "fatebridge.core.contracts.western_lifespan",
+        "HarmonicChartOutput",
+    ),
+    "planetary_ages": (
+        "fatebridge.core.contracts.western_lifespan",
+        "PlanetaryAgesOutput",
+    ),
     "triplicity_ruler_periods": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "TriplicityRulerPeriodsOutput",
     ),
     "lunar_phase_progressions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "LunarPhaseProgressionsOutput",
     ),
     "bounds_directions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "BoundsDirectionsOutput",
     ),
     "balbillus_periods": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "BalbillusPeriodsOutput",
     ),
     "numeric_aspect_periods": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "NumericAspectPeriodsOutput",
     ),
     "planetary_periods_129_years": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "PlanetaryPeriods129YearsOutput",
     ),
     "planetary_arc_directions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "PlanetaryArcDirectionsOutput",
     ),
     "persian_directions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "PersianDirectionsOutput",
     ),
-    "age_point": ("fatebridge.core.contracts.western", "AgePointOutput"),
+    "age_point": ("fatebridge.core.contracts.western_lifespan", "AgePointOutput"),
     "sidereal_progressions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "SiderealProgressionsOutput",
     ),
     "declination_progressions": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_lifespan",
         "DeclinationProgressionsOutput",
     ),
     "mundane_ingress_chart": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_events",
         "MundaneIngressChartOutput",
     ),
     "planetary_returns": (
-        "fatebridge.core.contracts.western",
+        "fatebridge.core.contracts.western_events",
         "PlanetaryReturnsOutput",
     ),
-    "horary_chart": ("fatebridge.core.contracts.western", "HoraryChartOutput"),
-    "evaluate_election_time": (
-        "fatebridge.core.contracts.western",
+    "horary_chart": ("fatebridge.core.contracts.western_events", "HoraryChartOutput"),
+    "election_chart": (
+        "fatebridge.core.contracts.western_events",
         "EvaluateElectionTimeOutput",
     ),
     "suzhan": ("fatebridge.core.contracts.sukuyo", "SuzhanOutput"),

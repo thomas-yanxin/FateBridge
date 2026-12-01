@@ -200,9 +200,4 @@ def build_sanshiunited_result(
             "palace_correspondences": correspondences,
             "noble_source_assessment": noble_assessment,
         },
-        "summary": (
-            f"奇门：{qimen['dun_type']}{qimen['ju_number']}局。"
-            f"太乙：{(taiyi.get('core_board') or {}).get('main_calculation', '无')}。"
-            f"六壬：{next((item.get('name') for item in liureng.get('patterns', []) if isinstance(item, dict)), '无')}。"
-        ),
     }

@@ -811,5 +811,4 @@ class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
     liuren: Liuren | None = None
     qimen: Qimen | None = None
     taiyi: Taiyi | None = None
-    summary: str | None = None
     synthesis: SanshiSynthesis | None = None

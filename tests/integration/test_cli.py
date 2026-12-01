@@ -113,16 +113,6 @@ def test_cli_fields_dotted_subpath_prunes_block(
     assert isinstance(payload.get("run_metadata"), dict)
 
 
-def test_cli_runs_knowledge_read(capsys: pytest.CaptureFixture[str]) -> None:
-    code = run(
-        ["knowledge_read", "--domain", "bazi", "--category", "wealth", "--key", "财库"]
-    )
-    out = capsys.readouterr().out
-    payload = json.loads(out)
-    assert code == 0
-    assert payload["title"].startswith("财库")
-
-
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -226,7 +216,7 @@ def test_discover_unknown_tool_returns_nonzero(
     code = run(["discover", "no_such_tool"])
     payload = json.loads(capsys.readouterr().out)
     assert code == 2
-    assert payload["error_code"] == "validation_error"
+    assert payload["error_code"] == "unknown_tool"
     assert payload["issues"][0]["code"] == "unknown_tool"
     assert "no_such_tool" in payload["error"]
 
@@ -761,7 +751,7 @@ def test_batch_self_description_and_discover_batch(
     assert run(["batch", "--schema"]) == 0
     schema_payload = json.loads(capsys.readouterr().out)
     assert schema_payload["tool"] == "batch"
-    assert schema_payload["surface"] == ["cli", "rest", "mcp"]
+    assert schema_payload["surface"] == ["cli", "rest", "mcp", "python"]
     assert schema_payload["rest_path"] == "/api/batch"
     assert schema_payload["mcp_tool"] == "run_batch"
     assert schema_payload["limits"] == {"max_calls": MAX_BATCH_CALLS}

@@ -12,7 +12,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.bazi import BaziBirthRequest, BaziOverviewRequest
-from fatebridge.core.requests.sanshi import LiuRengRunyearRequest
+from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
 from fatebridge.core.requests.timing import TimingAnalysisRequest
 from fatebridge.services.tool_catalog import get_specs
 
@@ -114,7 +114,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     runyear = deliver_response(
         execute_with_receipt(
             specs["liuren_yearly_timing"],
-            LiuRengRunyearRequest(
+            LiurenYearlyTimingRequest(
                 **base,
                 analysis_year=2026,
                 analysis_month=4,

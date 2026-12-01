@@ -78,4 +78,3 @@ class IpipBigFiveOutput(ProjectedOutput):
     domains: dict[str, IpipDomainScoreOutput] | None = None
     item_breakdown: list[IpipItemBreakdownOutput] | None = None
     provenance: IpipScaleProvenance | None = None
-    summary: str | None = None

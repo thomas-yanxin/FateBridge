@@ -9,13 +9,13 @@
 路径的一致性，不把一致性或秒级显示当成天文精度认证。
 """
 
-from fatebridge.services.ziwei import calculate_ziwei_birth
-from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.solar_time import (
+from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     SOLAR_TIME_STRATEGY_LONGITUDE_ONLY,
     normalize_birth_time,
 )
+from fatebridge.services.ziwei import calculate_ziwei_birth
+from fatebridge.utils.birth_input import PersonInfo
 
 # 12 月 10 日的均时差量级显著（约 +6 分钟），APPARENT 与 LONGITUDE_ONLY 两口径
 # 的校正结果明显不同——正是促成紫微与八字统一口径的那条差异。

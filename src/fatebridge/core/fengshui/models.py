@@ -12,6 +12,7 @@ from fractions import Fraction
 from numbers import Integral, Real
 from typing import Annotated, Any, ClassVar, Literal, get_args, get_origin
 
+from dateutil.tz import datetime_exists
 from pydantic import (
     BaseModel,
     BeforeValidator,
@@ -26,6 +27,7 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.fengshui.calendar import year_context
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
     SLUG_TO_MOUNTAIN,
@@ -237,8 +239,6 @@ class _AwareClockInput(FengshuiInput):
     @classmethod
     def existing_aware_clock(cls, value: datetime | None) -> datetime | None:
         if value is not None and value.utcoffset() is not None:
-            from dateutil.tz import datetime_exists
-
             if not datetime_exists(value):
                 raise ValueError("nonexistent local time：该地区时区不存在此钟时")
         return value
@@ -334,6 +334,9 @@ class GeomagneticReference(FengshuiInput):
 
 
 class DirectionsRequest(FengshuiInput):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "bearing_degrees requires north_reference",
+    )
     geomagnetic_reference: GeomagneticReference | None = Field(
         default=None,
         description="可选地磁参考（WMM2025/IGRF-14）；只给换算候选，不自动修改宅盘朝向",
@@ -361,6 +364,9 @@ class DirectionsRequest(FengshuiInput):
 
 
 class MingguaRequest(_AwareClockInput):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_year, birth_at, and birth_date are mutually exclusive (at most one)",
+    )
     birth_timezone: str = Field(
         default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
     )
@@ -760,6 +766,9 @@ class JinsuoRequest(FengshuiInput):
 
 
 class AnnualRequest(TimeWindowMixin, TimeInput):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "effective_year and query_at are mutually exclusive",
+    )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=50,
         require_both_bounds=True,
@@ -795,6 +804,9 @@ class AnnualRequest(TimeWindowMixin, TimeInput):
 
 
 class MonthlyRequest(TimeWindowMixin, TimeInput):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "effective_year and solar_month_number must be paired and are mutually exclusive with query_at",
+    )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,
         require_both_bounds=True,
@@ -805,29 +817,29 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
     query_at: datetime | None = Field(
         default=None, description="含时区的查询时刻；按十二节换月、同时计算日/时紫白"
     )
-    effective_solar_year: StrictInt | None = Field(default=None, ge=1800, le=2199)
+    effective_year: StrictInt | None = Field(default=None, ge=1800, le=2199)
     solar_month_number: StrictInt | None = Field(default=None, ge=1, le=12)
 
     @model_validator(mode="after")
     def selected_month_clock(self) -> "MonthlyRequest":
-        if (self.effective_solar_year is None) != (self.solar_month_number is None):
+        if (self.effective_year is None) != (self.solar_month_number is None):
             missing = (
-                "effective_solar_year"
-                if self.effective_solar_year is None
+                "effective_year"
+                if self.effective_year is None
                 else "solar_month_number"
             )
             present = (
                 "solar_month_number"
-                if self.effective_solar_year is None
-                else "effective_solar_year"
+                if self.effective_year is None
+                else "effective_year"
             )
             raise PydanticCustomError(
                 "incomplete_solar_month",
-                "effective_solar_year与solar_month_number必须成对",
+                "effective_year与solar_month_number必须成对",
                 {"path": missing, "required_with": [present]},
             )
         if self.query_at is not None:
-            if self.effective_solar_year is not None:
+            if self.effective_year is not None:
                 raise PydanticCustomError(
                     "conflicting_month_query",
                     "query_at与已确认有效年/节月不能同时提供",
@@ -1198,6 +1210,10 @@ class XuankongRequest(FengshuiInput):
 class AssessRequest(BazhaiRequest):
     """Multi-layer assessment decoupled from AnnualRequest mutual exclusion."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "built_year and period_number are mutually exclusive with each other and with xuankong.period",
+    )
+
     features: list[EnvironmentFeature] = Field(default_factory=list, max_length=500)
     effective_year: Year | None = Field(
         default=None,
@@ -1236,8 +1252,6 @@ class AssessRequest(BazhaiRequest):
     def valid_query_clock(cls, value: datetime | None) -> datetime | None:
         if value is not None:
             if value.utcoffset() is not None:
-                from dateutil.tz import datetime_exists
-
                 if not datetime_exists(value):
                     raise ValueError("nonexistent local time：该地区时区不存在此钟时")
             if value.tzinfo is None or value.utcoffset() is None:
@@ -1270,8 +1284,6 @@ class AssessRequest(BazhaiRequest):
     def _inferred_current_period(self) -> int | None:
         eval_year = self.effective_year
         if eval_year is None and self.query_at is not None:
-            from fatebridge.core.fengshui.calendar import year_context
-
             eval_year = year_context(
                 None, self.query_at, self.analysis_timezone, resolve_interval=False
             ).get("effective_year")

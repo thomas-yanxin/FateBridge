@@ -226,6 +226,11 @@ class AnalysisContext(PartialOutput):
     house_system: str | None = None
     zodiac_type: str | None = None
     orb_profile: str | None = None
+    planet_set: str | None = None
+    use_true_solar_time: bool | None = None
+    chart_variant: str | None = None
+    house_orientation: str | None = None
+    house_start_mode: str | None = None
     name: str | None = None
     birth_place: str | None = None
 

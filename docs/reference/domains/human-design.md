@@ -1,14 +1,14 @@
 # 人类图计算参考
 
-[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [调用合同](../../contracts/human_design.json)
+[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md)
 
 `human_design` 计算出生（人格）与设计（太阳黄经倒推 88°）两个时刻的激活、门/线/Color/Tone/Base、Variable、九大中心、36 通道、类型、权威、定义、桥接方案与 Profile，并返回来源分歧与可用解释。
 
 ## 工具速查
 
-| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 调用合同 |
-| --- | --- | --- | --- |
-| `human_design` | `/api/human-design/chart` | `birth_year`/`month`/`day`/`hour`（`birth_minute` 默认 `0`）、`birth_timezone` 或 `birth_place` | [human_design.json](../../contracts/human_design.json) |
+| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 |
+| --- | --- | --- |
+| `human_design` | `/api/human-design/chart` | `birth_year`/`month`/`day`/`hour`（`birth_minute` 默认 `0`）、`birth_timezone` 或 `birth_place` |
 
 ## 核心规则与口径
 

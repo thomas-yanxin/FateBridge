@@ -8,7 +8,7 @@ from pydantic import ValidationError
 import fatebridge
 from fatebridge.core.contracts import astro as astro_contracts
 from fatebridge.core.contracts import bazi as bazi_contracts
-from fatebridge.core.contracts import western as western_contracts
+from fatebridge.core.contracts import western_timing as western_contracts
 from fatebridge.core.fengshui.models import MonthlyRequest
 from fatebridge.core.requests.astrology import (
     AstroGermanyRequest,

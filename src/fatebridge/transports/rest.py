@@ -66,7 +66,6 @@ DISCOVER_ALLOWED_QUERY_PARAMS = (
     "intent",
     "tradition",
     "input_mode",
-    "tier",
     "q",
     "tool",
     "tools",

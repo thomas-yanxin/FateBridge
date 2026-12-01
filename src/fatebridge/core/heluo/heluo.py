@@ -246,8 +246,4 @@ def build_heluo_result(
         "judge": judgment,
         "solar_term": st,
         "numerology_evidence": evidence,
-        "summary": (
-            f"已生成河洛理数输出。先天卦：{chart['xian']['name']}，"
-            f"后天卦：{chart['hou']['name']}。综合葉否尚未完成原典验收。"
-        ),
     }

@@ -83,7 +83,7 @@ def test_default_delivery_determinism_and_clock_free_batch_across_all_82_tools()
 ):
     """Clock-free/seed-free tools are byte-identical without as_of; all seed-free tools are byte-identical with pinned as_of."""
     catalog = all_catalog()
-    assert len(catalog) == 82
+    assert len(catalog) == 80
 
     nondeterministic_unpinned: list[str] = []
     nondeterministic_pinned: list[str] = []
@@ -151,7 +151,7 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_82_t
 ):
     """All 82 tools stay telemetry/audit-free by default, round-trip losslessly via audit/*, and meet budgets."""
     catalog = all_catalog()
-    assert len(catalog) == 82
+    assert len(catalog) == 80
     options = ExecutionOptions(as_of=PINNED_AS_OF)
 
     telemetry_leaks: dict[str, list[str]] = {}
@@ -319,6 +319,11 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     )
     assert set(fields_with_audit) == {"four_pillars", "run_metadata"}
     assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
+
+    # 6b. fields=["audit"] alone returns only run_metadata (never leaks unrequested domain keys)
+    audit_only = fatebridge.run("bazi_overview", bazi_birth, fields=[AUDIT_VIEW_NAME])
+    assert set(audit_only) == {"run_metadata"}
+    assert FULL_RECEIPT_KEYS <= set(audit_only["run_metadata"])
 
     # 7. View-name fields + composable include + fields on bazi_timing and ziwei_timing
     timing_view_proj = fatebridge.run(

@@ -7,7 +7,7 @@ import pytest
 from fatebridge.core.sukuyo import texts as delivery
 from fatebridge.core.sukuyo.calendar import calendar_mansion
 from fatebridge.core.sukuyo.sanjiu import candidate_relation_analysis
-from fatebridge.services.divination import calculate_sukuyo_compatibility
+from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 
 
 @pytest.fixture(scope="module")

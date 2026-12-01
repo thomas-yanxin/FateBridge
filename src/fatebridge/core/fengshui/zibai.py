@@ -552,7 +552,7 @@ def _monthly_month_payload(
 def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
     if (
         req.query_at is None
-        and req.effective_solar_year is None
+        and req.effective_year is None
         and req.window_start is not None
         and req.window_end is not None
     ):
@@ -601,7 +601,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         }
 
     time = solar_month_context(
-        req.effective_solar_year,
+        req.effective_year,
         req.solar_month_number,
         req.query_at,
         req.analysis_timezone,
@@ -637,7 +637,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
                 (
                     "monthly_stars.confirmed_solar_month_due_to_boundary_precision"
                     if time.get("month_status") == "requires_confirmation"
-                    else "monthly_stars.query_at_or_confirmed_effective_solar_year_and_solar_month"
+                    else "monthly_stars.query_at_or_confirmed_effective_year_and_solar_month"
                 )
             ]
             if not complete

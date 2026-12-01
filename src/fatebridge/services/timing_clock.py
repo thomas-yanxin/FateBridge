@@ -131,9 +131,10 @@ def resolve_analysis_moment(
             raise
         except ValueError as exc:
             reason = str(exc).split("；", 1)[0]
-            raise ValueError(
+            raise ParameterError(
                 reason
-                + "；请更正分析钟时，或省略analysis_*日期分量并用含时区as_of提供已确认的目标瞬间；勿改出生时区来消歧。"
+                + "；请更正分析钟时，或省略analysis_*日期分量并用含时区as_of提供已确认的目标瞬间；勿改出生时区来消歧。",
+                [{"path": "analysis_hour", "code": "unresolved_local_time"}],
             ) from exc
         basis = (
             "declared_partial_components"

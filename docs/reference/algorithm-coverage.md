@@ -2,7 +2,7 @@
 
 [文档中心](../README.md) · [核心概念](../agent/concepts.md) · [API 参考](api-reference.md)
 
-本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 82 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
+本页按中央目录 `src/fatebridge/services/tool_catalog.py` 列出 FateBridge 的 12 个 family 与 80 项计算能力，说明实现状态、依赖条件与适用边界。输入字段与参数详情见 [API 参考](api-reference.md)。
 
 状态分类：
 
@@ -11,7 +11,7 @@
 - `Partial` / `Limited`：已实现明确子集，存在未覆盖或未裁定的规则范围。
 - `Excluded`：当前仓库不提供该能力。
 
-> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **82 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **82 项业务能力**，分为 **12 个 family**。目录共有 82 条记录，CLI 可执行 82 条。
+> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **80 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **80 项业务能力**，分为 **12 个 family**。目录共有 80 条记录，CLI 可执行 80 条。
 
 ## 怎样核对一次结果
 
@@ -22,7 +22,7 @@
 | 数值与时间精度 | `run_metadata.engine_is_approximate`、`time_adjustment` 及 `include=["audit"]` 下的 `chart_profile.ephemeris_model` | 依赖库可导入不代表已加载外部 `.se1` 星历文件，降级会在默认响应直接告警 |
 | 可追溯性 | 原输入、按需 `include=["audit"]` 完整回执、版本、来源与环境 | 默认仅输出可操作信号，重放需保留原输入、`replay_overrides`、`as_of` 与环境设置 |
 
-## 1. 总览：12 个 family / 82 个工具
+## 1. 总览：12 个 family / 80 个工具
 
 | family | 工具数 | 主题 | 总体状态 |
 | --- | --- | --- | --- |
@@ -35,7 +35,7 @@
 | `western_timing` | 12 | 西占推运总览与 11 项独立推运技法（返照/行运/主限/法达等） | Implemented（依赖 backend） |
 | `western_event` | 4 | 事件占星（世俗/卜卦/择日/多重回归） | Implemented（依赖 backend） |
 | `western_lifespan` | 13 | 传统阶段与周期技法（不用于寿命推断） | Implemented（依赖 backend） |
-| `knowledge` | 3 | 内置知识库目录、条目读取与离线地名解析 | Implemented |
+| `knowledge` | 1 | 离线地名解析 | Implemented |
 | `fengshui` | 8 | 公共方位与地磁、命卦、八宅三要、金锁 24 山、四层紫白、玄空宅盘、多层合参 | Implemented（明确版本） |
 | `psychometrics` | 1 | Goldberg (1992) IPIP 50 题大五人格因子标记量表 | Implemented |
 | 仓库内前端 | — | 内置 Web UI | Excluded |
@@ -51,7 +51,7 @@
 | --- | --- | --- |
 | `bazi_overview` | 综合命理分析（八字 + 喜用 + 格局） | Implemented |
 | `bazi_birth_chart` | 离线八字命盘（四柱、三元、十神、五行、神煞与大运流年概略） | Implemented |
-| `compare_bazi_sources` | 已明确的字面四柱与登记原典编释逐项核对，不反推生日 | Implemented |
+| `bazi_source_comparison` | 已明确的字面四柱与登记原典编释逐项核对，不反推生日 | Implemented |
 
 ### 2.2 `compatibility` —— 双人配合（Implemented）
 
@@ -62,7 +62,7 @@
 
 ### 2.3 `timing` —— 时运与历法（Implemented）
 
-基于本地历法算法（`fatebridge.core.almanac`）与共享太阳时归一化（`fatebridge.utils.solar_time`），年/月柱及交节采用实际民用时刻，日/时柱按规则应用真太阳时。
+基于本地历法算法（`fatebridge.core.almanac`）与共享太阳时归一化（`fatebridge.core.solar_time`），年/月柱及交节采用实际民用时刻，日/时柱按规则应用真太阳时。
 
 | 工具 | 说明 | 状态 |
 | --- | --- | --- |
@@ -83,12 +83,12 @@
 | `gua_lookup` | 八卦与六十四卦批量卦象、结构及义理查询（支持 `queries` 与 `lookup_mode`） | Implemented |
 | `meihua_time_cast` | 梅花易数时间取数、体用互变、季令与经文参照 | Implemented |
 | `meihua_cast` | 梅花物数、声音、尺寸、字占、端法、报数与已有卦起卦 | Implemented |
-| `combine_four_gua` | 统摄四卦组合分析 | Implemented，限定组合规则 |
+| `four_gua_combination` | 统摄四卦组合分析 | Implemented，限定组合规则 |
 | `liuyao` | 六爻纳甲与版本化《增删卜易》结构证据 | Implemented |
 | `canping` | 邵子参评数 / 金锁银匙（支持 `gu` / `ming` 取数与多种配运法） | Implemented |
 | `heluo` | 河洛理数（元堂、卦序、节候与原文对照） | Implemented |
 | `suzhan` | [二十七宿占](domains/sukuyo.md)分析 | Implemented |
-| `interpret_astrology_dice` | [占星骰](domains/astrodice.md)：十二骰面、七曜星座与喜乐宫符号解读 | Implemented |
+| `astrology_dice` | [占星骰](domains/astrodice.md)：十二骰面、七曜星座与喜乐宫符号解读 | Implemented |
 
 ### 2.5 `metaphysics` —— 中国术数独立盘（Implemented）
 
@@ -141,8 +141,8 @@
 | --- | --- | --- |
 | `mundane_ingress_chart` | 世俗入宫盘（二分二至） | Implemented（依赖 backend） |
 | `planetary_returns` | 多重回归 | Implemented（依赖 backend） |
-| `horary_chart` | 卜卦盘与 Lilly 条件证据（不支持生死/健康/妊娠主题） | Implemented（限定规则） |
-| `evaluate_election_time` | 择日盘（不支持医疗/手术择时） | Implemented（限定规则） |
+| `horary_chart` | 卜卦盘与 Lilly 条件证据 | Implemented（限定规则） |
+| `election_chart` | 择日盘 | Implemented（限定规则） |
 
 ### 2.9 `western_lifespan` —— 全生命周期技法（Implemented，依赖 backend）
 
@@ -162,12 +162,10 @@
 | `sidereal_progressions` | 恒星推运 | Implemented（依赖 backend） |
 | `declination_progressions` | 赤纬推运 | Implemented（依赖 backend） |
 
-### 2.10 `knowledge` —— 知识库（Implemented）
+### 2.10 `knowledge` —— 地名参考（Implemented）
 
 | 工具 | 说明 | 状态 |
 | --- | --- | --- |
-| `knowledge_catalog` | 列出内置知识域与分类（`astro`、`bazi`、`liureng`、`qimen` 等） | Implemented |
-| `knowledge_read` | 读取单条内置知识条目 | Implemented |
 | `place_lookup` | [离线地名表](place-catalog.md)解析出生地名、别名与经纬度/时区候选 | Implemented |
 
 ### 2.11 `fengshui` —— 家居风水（Implemented）
@@ -209,6 +207,6 @@
 
 ### 3.3 西占推运 / 事件 / 寿命（`western_*` families）
 
-这三个 family 依赖本地 `swisseph` 运行时，缺失时直接返回 `dependency_missing` 而不回退轨道近似。`primary_directions` / `primary_directions_chart` 会在输出中公开坐标与近似策略。`horary_chart` 与 `evaluate_election_time` 可显式选择 `ut1_source=iers_c04`（覆盖 1962-01-01 至 2026-09-19 UTC）或默认 `swiss_delta_t`。
+这三个 family 依赖本地 `swisseph` 运行时，缺失时直接返回 `dependency_missing` 而不回退轨道近似。`primary_directions` / `primary_directions_chart` 会在输出中公开坐标与近似策略。`horary_chart` 与 `election_chart` 可显式选择 `ut1_source=iers_c04`（覆盖 1962-01-01 至 2026-09-19 UTC）或默认 `swiss_delta_t`。
 
 如果你新增或修改了接口能力，请同步更新本页，确保工具列表与中央目录保持一致。

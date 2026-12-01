@@ -41,7 +41,6 @@ def compose_fengshui_result(
 ) -> dict[str, Any]:
     missing = [m for layer in layers.values() for m in layer["missing_inputs"]]
     status = "partial" if missing else "complete"
-    summary = "；".join(f"{name}: {layer['status']}" for name, layer in layers.items())
     natal_selected = "xuankong_natal" in layers
 
     coverage: dict[str, Any] = {
@@ -76,7 +75,6 @@ def compose_fengshui_result(
         "layers": layers,
         "coverage": coverage,
         "conflicts": conflicts,
-        "summary": summary,
     }
     if palace_overlay is not None:
         result["palace_overlay"] = palace_overlay
@@ -86,11 +84,6 @@ def compose_fengshui_result(
             "partial"
             if status == "partial" or layout["status"] == "partial"
             else "complete"
-        )
-        result["summary"] = (
-            f"{summary}；layout: {layout['status']}"
-            if layers
-            else f"layout: {layout['status']}"
         )
 
     interpretation = layers.get("xuankong_natal", {}).get("interpretation")
@@ -105,7 +98,6 @@ def compose_fengshui_result(
 
     city_gate = layers.get("xuankong_natal", {}).get("city_gate_analysis")
     if city_gate is not None:
-        result["summary"] += f"；city_gate: {city_gate['status']}"
         coverage["city_gate_status"] = city_gate["status"]
         coverage["requested_analysis_status"] = (
             "partial"

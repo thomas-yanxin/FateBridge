@@ -551,7 +551,7 @@ def build_midpoint_analysis(
     *,
     dial_degrees: str | None = None,
     sensitive_point_query: str | None = None,
-    max_higher_factor_contacts: int | None = 12,
+    max_higher_factor_contacts: int | None = None,
 ) -> dict[str, Any]:
     """Native Hamburg midpoint geometry without prose bloat."""
     sidereal = base["chart_profile"]["zodiac"] == "sidereal"

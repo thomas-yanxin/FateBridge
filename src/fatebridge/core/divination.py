@@ -327,10 +327,6 @@ def resolve_body_use(hexagram: dict[str, Any], moving_line: int) -> dict[str, An
         "body_trigram": body,
         "use_trigram": use,
         "body_use_relation": relation,
-        "body_use_summary": (
-            f"动爻落{moving_palace}，体卦{body['name']}、用卦{use['name']}，"
-            f"五行关系为{relation}。"
-        ),
     }
 
 
@@ -352,19 +348,12 @@ def build_meihua_interpretation(
     if interpretation_topic != "general":
         return build_topic_interpretation(meihua, interpretation_topic)
     base = meihua["base_hexagram"]
-    changed = meihua["changed_hexagram"]
     moving_line = meihua["seed"]["moving_line"]
     line_oracles = build_line_oracles(base, moving_line)
     moving_line_oracle = line_oracles[moving_line - 1]
     control_stages = meihua.get("stage_relations", [])
-    stage_readings, classical_reading = meihua_traditional_readings(
+    stage_readings, _ = meihua_traditional_readings(
         control_stages, meihua.get("seasonal_strength")
-    )
-    classical_reading = classical_reading or meihua["body_use_summary"]
-    comprehensive = (
-        f"本卦{base['name']}，动{moving_line}爻，变{changed['name']}。"
-        f"经文参照：{moving_line_oracle['judgement']}。"
-        f"传统体用解读：{classical_reading}"
     )
 
     return {
@@ -374,13 +363,11 @@ def build_meihua_interpretation(
         "line_oracles": line_oracles,
         "moving_line_oracle": moving_line_oracle,
         "traditional_stage_readings": stage_readings,
-        "traditional_judgement": classical_reading,
         "classical_text_reference": {
             "moving_yaoci": moving_line_oracle.get("classical_yaoci"),
             "moving_yaoci_rendering": moving_line_oracle["classical_yaoci_rendering"],
             "selection_policy": "actual_moving_line_reference_only",
         },
-        "comprehensive_judgement": comprehensive,
     }
 
 
@@ -568,10 +555,6 @@ def compose_meihua_hexagram(
         "zong_hexagram": build_inverted_hexagram(base),
         "element_relation": relation,
         **resolve_body_use(base, moving_line),
-        "summary": (
-            f"{label}得{base['name']}，动{moving_line}爻，之{changed['name']}；"
-            f"上卦{upper['name']}、下卦{lower['name']}，五行关系为{relation}。"
-        ),
     }
 
 

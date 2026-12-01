@@ -49,7 +49,7 @@ def _resolve_batch_refs(value: Any, shared: dict[str, Any]) -> Any:
 
 
 def test_every_tool_spec_has_valid_tradition_intent_and_plugin_family() -> None:
-    assert len(all_catalog()) == 82
+    assert len(all_catalog()) == 80
     for plugin in all_plugins():
         for spec in plugin.specs:
             assert (
@@ -69,79 +69,13 @@ def test_agent_examples_json_contains_no_dual_source_evidence_views() -> None:
         Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
     )
     assert "evidence_views" not in raw
+    assert "suggested_fields" not in raw
+    assert "call_guidance" not in raw
     for tool_name, entry in raw.items():
         if isinstance(entry, dict):
             assert (
                 "evidence_views" not in entry
             ), f"{tool_name} still carries dual-source evidence_views in agent_examples.json"
-
-
-def _iter_guidance_strings(value: Any) -> list[str]:
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for v in value.values() for s in _iter_guidance_strings(v)]
-    if isinstance(value, list):
-        return [s for item in value for s in _iter_guidance_strings(item)]
-    return []
-
-
-def test_call_guidance_references_only_live_omit_views_and_omitted_views_metadata() -> (
-    None
-):
-    raw = json.loads(
-        Path("src/fatebridge/data/agent_examples.json").read_text(encoding="utf-8")
-    )
-    spec_by_name = {spec.name: spec for spec in all_catalog()}
-    call_guidance = raw.get("call_guidance", {})
-    assert call_guidance
-
-    for tool_name, guidance in call_guidance.items():
-        assert tool_name in spec_by_name, f"Unknown tool {tool_name!r} in call_guidance"
-        valid_views = set(spec_by_name[tool_name].omit_views) | {AUDIT_VIEW_NAME}
-        for text in _iter_guidance_strings(guidance):
-            assert (
-                "first_view" not in text
-            ), f"{tool_name} call_guidance still references removed first_view: {text}"
-            if "run_metadata.omitted_fields" in text:
-                assert "omitted_views" in text, (
-                    f"{tool_name} call_guidance cites run_metadata.omitted_fields "
-                    f"without omitted_views: {text}"
-                )
-            for match in re.finditer(r"evidence_views\.([a-z0-9_/]+)", text):
-                for view_name in match.group(1).split("/"):
-                    assert view_name in valid_views, (
-                        f"{tool_name} call_guidance cites non-existent "
-                        f"evidence_views.{view_name} (live: {sorted(valid_views)})"
-                    )
-            for match in re.finditer(
-                r"evidence_views(?:\s*视图名)?[（(]([a-z0-9_、,/，\s]+)[）)]",
-                text,
-            ):
-                for view_name in re.findall(r"[a-z][a-z0-9_]*", match.group(1)):
-                    assert view_name in valid_views, (
-                        f"{tool_name} call_guidance lists non-existent view "
-                        f"{view_name!r} in evidence_views(...) "
-                        f"(live: {sorted(valid_views)})"
-                    )
-            for match in re.finditer(
-                r"(?:([a-z][a-z0-9_]*)\s*的\s*)?"
-                r"([a-z][a-z0-9_]*(?:\s*(?:/|与|和|、|或)\s*[a-z][a-z0-9_]*)*)\s*视图",
-                text,
-            ):
-                other_tool = match.group(1)
-                target_views = (
-                    set(spec_by_name[other_tool].omit_views) | {AUDIT_VIEW_NAME}
-                    if other_tool in spec_by_name
-                    else valid_views
-                )
-                for view_name in re.findall(r"[a-z][a-z0-9_]*", match.group(2)):
-                    if view_name == "evidence_views":
-                        continue
-                    assert view_name in target_views, (
-                        f"{tool_name} call_guidance cites non-existent view "
-                        f"{view_name!r} (live: {sorted(target_views)}) in: {text}"
-                    )
 
 
 # ---------------------------------------------------------------------------
@@ -185,7 +119,7 @@ def test_astrology_chart_partial_classical_include_has_no_contradiction() -> Non
     assert "classical" in res
     assert "sect" in res["classical"]
     meta = res["run_metadata"]
-    assert "classical_detail" not in meta.get("omitted_views", [])
+    assert "classical_details" not in meta.get("omitted_views", [])
     omitted_fields = meta.get("omitted_fields", [])
     assert "classical" not in omitted_fields
     assert any(path.startswith("classical.") for path in omitted_fields)
@@ -540,7 +474,10 @@ def test_bazi_timing_person_info_hoists_identically_with_natal_tools_in_batch() 
     assert ov_pi == tm_pi
     resolved_pi = _resolve_batch_refs(tm_pi, batch["shared"])
     assert "analysis_datetime" not in resolved_pi
-    assert "分析时刻" in batch["results"][1]["result"]["summary"]
+    assert batch["results"][1]["result"]["analysis_context"][
+        "analysis_datetime"
+    ].startswith("2026-06-15")
+    assert "summary" not in batch["results"][1]["result"]
 
 
 def test_batch_explicit_return_place_overrides_context_location_atomically() -> None:
@@ -597,11 +534,10 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
     ipip_full = fatebridge.run("ipip_big_five", ipip_base, include=["item_breakdown"])
     assert len(ipip_full["item_breakdown"]) == 50
 
-    # 2. vimshottari_dasha -> yogini / ashtottari / chara views + summary parity
+    # 2. vimshottari_dasha -> yogini / ashtottari / chara views
     vd_default = fatebridge.run("vimshottari_dasha", vedic_birth)
     for key in ("yogini", "ashtottari", "chara"):
         assert key not in vd_default
-        assert key not in vd_default["summary"].lower()
     vd_inc = fatebridge.run(
         "vimshottari_dasha", vedic_birth, include=["yogini", "ashtottari", "chara"]
     )

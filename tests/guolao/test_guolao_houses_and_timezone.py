@@ -98,7 +98,7 @@ def test_reference_house_choice_cannot_change_source_functional_palaces(
 @pytest.mark.parametrize("solar", [False, True])
 def test_explicit_timezone_including_utc_is_known_input(zone: str, solar: bool) -> None:
     birth = build_astro_birth_info(
-        **CASE, birth_timezone=zone, use_true_solar_time=solar, preserve_instant=True
+        **CASE, birth_timezone=zone, use_true_solar_time=solar
     )
     assert birth.timezone_source == "birth_timezone"
     assert birth.timezone == zone
@@ -161,18 +161,26 @@ def test_birth_place_resolves_its_own_coordinates_never_silent_beijing() -> None
     assert direct["person_info"]["birth_latitude"] == pytest.approx(shanghai.latitude)
     assert direct["person_info"]["birth_timezone"] == "Asia/Shanghai"
 
-    # Without birth_place or explicit coordinates, Beijing fallback still applies.
-    fallback_req = GuolaoChartRequest.model_validate(
-        {
-            "birth_year": 1990,
-            "birth_month": 5,
-            "birth_day": 15,
-            "birth_hour": 14,
-            "birth_timezone": "Asia/Shanghai",
-        }
+    # Without birth_place or explicit coordinates, reject rather than fabricating Beijing.
+    with pytest.raises(ValidationError):
+        GuolaoChartRequest.model_validate(
+            {
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 14,
+                "birth_timezone": "Asia/Shanghai",
+            }
+        )
+    missing_direct = calculate_guolao_chart(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_timezone="Asia/Shanghai",
     )
-    assert fallback_req.birth_longitude == pytest.approx(116.4074)
-    assert fallback_req.birth_latitude == pytest.approx(39.9042)
+    assert "error" in missing_direct
+    assert missing_direct["issues"][0]["code"] == "missing_coordinates"
 
 
 def test_legacy_tropic_zodiac_alias_is_rejected() -> None:
@@ -198,9 +206,7 @@ def test_unresolved_timezone_rejects_before_native_ephemeris_calls(
     monkeypatch: pytest.MonkeyPatch, place: str | None, solar: bool
 ) -> None:
     assert resolve_birth_place_context(place).timezone is None
-    birth = build_astro_birth_info(
-        **CASE, birth_place=place, use_true_solar_time=solar, preserve_instant=True
-    )
+    birth = build_astro_birth_info(**CASE, birth_place=place, use_true_solar_time=solar)
     assert birth.timezone_source == "default_utc"
 
     def forbidden(*args, **kwargs):

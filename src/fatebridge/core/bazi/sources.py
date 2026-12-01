@@ -1,4 +1,4 @@
-"""Literal classical-source index comparison for compare_bazi_sources (loaded on demand)."""
+"""Literal classical-source index comparison for bazi_source_comparison (loaded on demand)."""
 
 from __future__ import annotations
 

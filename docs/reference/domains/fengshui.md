@@ -1,6 +1,6 @@
 # 家居风水计算参考
 
-[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [合参调用合同](../../contracts/fengshui_assess.json) · [可运行示例](../../examples/README.md)
+[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [可运行示例](../../examples/README.md)
 
 FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆盖后天方位与地磁换算、命卦、八宅与阳宅三要、金锁玉关砂水、年/月/日/时紫白、中州派玄空宅盘以及多层合参评估。引擎只产出结构化计算事实与条件匹配状态。
 
@@ -13,7 +13,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | `fengshui_bazhai` | `/api/fengshui/bazhai` | `house`（`sitting_trigram` / `facing_degrees` / `facing_mountain`）、`occupants`、`placements` | `bazhai`（及 `conflicts`） | 坐山宅盘、逐人命盘、门床桌灶位置/朝向校验及阳宅三要（门/主/灶） |
 | `fengshui_jinsuo` | `/api/fengshui/jinsuo` | `features`（`direction`/`mountain`、`classification`，可选 `object_id`/`classification_basis`/`evidence`） | `jinsuo` | 金锁玉关八宫（1234 砂 / 6789 水）与 24 山砂水偏好逐项核对 |
 | `fengshui_annual_stars` | `/api/fengshui/annual-stars` | `effective_year` 或 `query_at`、`analysis_timezone` | `annual_stars` | 立春换年九宫紫白飞星、二十年元运及太岁/岁破/三煞/五黄/二黑 |
-| `fengshui_monthly_stars` | `/api/fengshui/monthly-stars` | `query_at` 或成对 `effective_solar_year` + `solar_month_number` | `monthly_stars` | 十二节换月中性月紫白；传入 `query_at` 时同步计算日紫白与时紫白 |
+| `fengshui_monthly_stars` | `/api/fengshui/monthly-stars` | `query_at` 或成对 `effective_year` + `solar_month_number` | `monthly_stars` | 十二节换月中性月紫白；传入 `query_at` 时同步计算日紫白与时紫白 |
 | `fengshui_xuankong_house_chart` | `/api/fengshui/xuankong-house-chart` | `house`（`facing_degrees` 默认 `magnetic`）、`period`、可选 `current_period_number`、`city_gate`、`interpretation` | `xuankong_natal` | 中州派历史定运、下卦/13 山替星宅盘、古典格局、城门与条件式解读 |
 | `fengshui_assess` | `/api/fengshui/assess` | `methods`（或由请求字段推断，含顶层 `built_year`/`period_number`、`query_at`）、各层参数及可选 `placements` | 所选各层 + `palace_overlay` + `layout_analysis` | 多层合参，支持四层紫白与宅盘叠宫及门床桌灶跨层布局评估 |
 

@@ -7,6 +7,7 @@ from fractions import Fraction
 from functools import lru_cache
 from typing import Any
 
+from fatebridge.core.almanac import get_bazi_year
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.lunar_mansions import (
@@ -55,8 +56,6 @@ def fast_lichun_year(local_dt: datetime, jd_tt: float) -> int:
     if runtime.swe is not None:
         lichun_tt = _lichun_jd_tt(year)
         return year if jd_tt >= lichun_tt else year - 1
-    from fatebridge.core.almanac import get_bazi_year
-
     return get_bazi_year(local_dt, "UTC")
 
 

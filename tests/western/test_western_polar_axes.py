@@ -36,17 +36,20 @@ POLAR_BIRTH = dict(
 )
 
 
-def test_service_summary_keeps_an_actual_geographic_pole_qualification() -> None:
+def test_service_keeps_actual_geographic_pole_qualification() -> None:
     result = calculate_core_chart_analysis(
         **{**BIRTH, "birth_latitude": 90.0},
         chart_variant="chart",
         house_system="whole_sign",
     )
-    note = result["chart_profile"]["angle_definition"]["note_zh"]
-    assert note in result["summary"]
+    assert (
+        result["chart_profile"]["angle_definition"]["status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert "summary" not in result
 
 
-def test_service_summary_keeps_an_actual_partial_orbital_fallback(
+def test_service_keeps_actual_partial_orbital_fallback(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     original = ephemeris._swisseph_planet_state
@@ -59,8 +62,7 @@ def test_service_summary_keeps_an_actual_partial_orbital_fallback(
         **BIRTH, chart_variant="chart", house_system="whole_sign"
     )
     assert "venus" in result["chart_profile"]["orbital_fallback"]["approximate_planets"]
-    assert isinstance(result["summary"], str)
-    assert "轨道近似天体" in result["summary"] and "venus" in result["summary"]
+    assert "summary" not in result
 
 
 @pytest.mark.parametrize("house_system", ["regiomontanus", "polich_page"])
@@ -91,7 +93,7 @@ def test_public_polar_mc_is_common_sky_point_while_tenth_cusp_retains_branch(
     assert separation(
         convention["native_house_midheaven"], convention["public_midheaven"]
     ) == pytest.approx(180 * 3600, abs=1e-6)
-    assert convention["note_zh"] in result["summary"]
+    assert "summary" not in result
 
 
 @pytest.mark.parametrize("code", ["R", "C", "T"])

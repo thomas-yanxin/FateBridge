@@ -239,7 +239,7 @@ def test_horary_contract_models_and_chart_almuten_view() -> None:
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.core.contracts.western import Horary, HoraryChartOutput
+    from fatebridge.core.contracts.western_events import Horary, HoraryChartOutput
     from fatebridge.core.execution_context import ExecutionOptions
 
     spec = SPECS["horary_chart"]
@@ -262,7 +262,7 @@ def test_horary_contract_models_and_chart_almuten_view() -> None:
 def test_horary_antiscia_canonical_keys_and_inapplicable_empty_dicts() -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.core.contracts.western import HoraryChartOutput
+    from fatebridge.core.contracts.western_events import HoraryChartOutput
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
 

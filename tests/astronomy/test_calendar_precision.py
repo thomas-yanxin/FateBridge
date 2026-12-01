@@ -113,7 +113,7 @@ def test_beijing_lichun_birth_and_metaphysics_paths_keep_civil_year_month() -> N
         analysis_minute=30,
         analysis_timezone="Asia/Shanghai",
         analysis_longitude=116.4074,
-        time_alg=0,
+        use_true_solar_time=True,
     )
     assert nongli["year_ganzhi"] == "甲辰"
     assert nongli["month_ganzhi"] == "丙寅"

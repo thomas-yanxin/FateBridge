@@ -14,7 +14,7 @@ from fatebridge.core.liuyao.strength import (
     classify_day_clash,
     month_strength,
 )
-from fatebridge.services.divination import calculate_sixyao_analysis
+from fatebridge.services.yijing import calculate_sixyao_analysis
 from tests.support.transports import SPECS, business
 
 
@@ -179,34 +179,6 @@ def test_advance_and_retreat_pairs() -> None:
     assert trans["advance"] is False
 
 
-@pytest.mark.parametrize(
-    ("base", "changed", "expected_mode"),
-    [
-        ("111111", "111111", "static"),
-        ("111111", "011111", "single_moving"),
-        ("111111", "001111", "two_moving"),
-        ("111111", "000111", "three_moving"),
-        ("111111", "000011", "four_moving"),
-        ("111111", "000001", "five_moving"),
-        ("111111", "000000", "all_moving"),
-    ],
-)
-def test_moving_focus_guidance_modes(
-    base: str, changed: str, expected_mode: str
-) -> None:
-    res = calculate_sixyao_analysis(
-        analysis_year=2024,
-        analysis_month=5,
-        analysis_day=20,
-        analysis_hour=14,
-        analysis_minute=30,
-        analysis_timezone="Asia/Shanghai",
-        gua_code=base,
-        changed_code=changed,
-    )
-    assert res["liuyao_evidence"]["moving_focus_guidance"]["mode"] == expected_mode
-
-
 def test_liuyao_audit_payload_budget_and_transports(surface_calls) -> None:
     payload = {
         "analysis_year": 2024,
@@ -231,7 +203,6 @@ def test_liuyao_audit_payload_budget_and_transports(surface_calls) -> None:
         "hexagram_info.gua_shen",
         "liuyao_evidence.hidden_spirits",
         "liuyao_evidence.shensha",
-        "liuyao_evidence.moving_focus_guidance",
     ]
     controls = {"fields": fields}
     http, mcp, code, cli = surface_calls(
@@ -377,7 +348,7 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     assert "visible" in bad_kind.value.issues[0]["constraints"]["allowed"]
 
 
-def test_liuyao_post_prune_summary_and_classical_view() -> None:
+def test_liuyao_classical_and_calendar_view_and_projection() -> None:
     from fatebridge.application.execution import run_tool
 
     spec = SPECS["liuyao"]
@@ -392,12 +363,12 @@ def test_liuyao_post_prune_summary_and_classical_view() -> None:
         "changed_code": "100100",
     }
     default_out = run_tool(spec, args).payload
+    assert "summary" not in default_out
+    assert "moving_focus_guidance" not in default_out["liuyao_evidence"]
     assert "hidden_spirits" not in default_out["liuyao_evidence"]
-    assert "伏神" not in default_out["summary"]
 
     full_out = run_tool(spec, args, include=["*"]).payload
     assert "hidden_spirits" in full_out["liuyao_evidence"]
-    assert "伏神" in full_out["summary"]
     assert set(full_out["descriptions"]) == {"current", "changed"}
     assert "guaci" in full_out["descriptions"]["current"]
     assert "daxiang" in full_out["descriptions"]["current"]
@@ -405,14 +376,10 @@ def test_liuyao_post_prune_summary_and_classical_view() -> None:
     view_out = run_tool(spec, args, include=["classical_and_calendar"]).payload
     assert "descriptions" in view_out and "calendar_context" in view_out
 
-    summary_only = run_tool(spec, args, fields=["summary"]).payload
-    assert summary_only["summary"] == "六爻纳甲结果已按所选字段返回。"
-
-    partial_summary = run_tool(
+    projected = run_tool(
         spec,
         args,
-        fields=["current_hexagram.name", "changed_hexagram.name", "summary"],
+        fields=["current_hexagram.name", "changed_hexagram.name"],
     ).payload
-    assert "动爻" not in partial_summary["summary"]
-    assert "地雷复" in partial_summary["summary"]
-    assert "震为雷" in partial_summary["summary"]
+    assert projected["current_hexagram"]["name"] == "地雷复"
+    assert projected["changed_hexagram"]["name"] == "震为雷"

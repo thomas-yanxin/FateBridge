@@ -14,7 +14,6 @@ from fatebridge.application.tool_spec import (
     OmitView,
     ServiceResult,
     ToolSpec,
-    ToolTier,
 )
 from fatebridge.core.reproducibility import ReproducibilityPolicy
 
@@ -37,44 +36,6 @@ def _load_fengshui_model(model_name: str) -> type[BaseModel]:
 
     model: type[BaseModel] = getattr(models, model_name)
     return model
-
-
-def _build_fengshui_summary(
-    delivered: ServiceResult, _request: BaseModel | None
-) -> str:
-    parts: list[str] = []
-    layers = delivered.get("layers")
-    if isinstance(layers, Mapping):
-        for name, layer in layers.items():
-            if not isinstance(layer, Mapping):
-                continue
-            layer_status = layer.get("status")
-            periods = layer.get("periods")
-            if isinstance(layer_status, str):
-                label = f"{name}: {layer_status}"
-                if isinstance(periods, list):
-                    label = f"{label} ({len(periods)} periods)"
-                parts.append(label)
-            else:
-                parts.append(str(name))
-    layout = delivered.get("layout_analysis")
-    if isinstance(layout, Mapping):
-        layout_status = layout.get("status")
-        parts.append(
-            f"layout: {layout_status}" if isinstance(layout_status, str) else "layout"
-        )
-    xuankong = layers.get("xuankong_natal") if isinstance(layers, Mapping) else None
-    if isinstance(xuankong, Mapping):
-        city_gate = xuankong.get("city_gate_analysis")
-        if isinstance(city_gate, Mapping):
-            cg_status = city_gate.get("status")
-            parts.append(
-                f"city_gate: {cg_status}" if isinstance(cg_status, str) else "city_gate"
-            )
-    if parts:
-        return "；".join(parts)
-    status = delivered.get("status")
-    return f"status: {status}" if isinstance(status, str) else "fengshui"
 
 
 _XUANKONG_OMIT_VIEWS: dict[str, OmitView] = {
@@ -111,7 +72,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             str,
             tuple[Intent, ...],
             tuple[InputMode, ...],
-            ToolTier,
             tuple[str, ...],
             dict[str, OmitView],
         ],
@@ -126,7 +86,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "后天八卦方位、空亡兼向细分；可选 WMM2025/IGRF-14(1900-2030) 地磁换算候选。",
             ("spatial", "reference"),
             ("spatial", "reference_lookup"),
-            "specialized",
             (
                 "风水",
                 "方位",
@@ -137,19 +96,12 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "兼向",
                 "地磁偏角",
                 "朝向",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "布局",
                 "无需生时",
                 "fengshui",
                 "directions",
                 "compass",
                 "house",
-                "moving",
             ),
             {},
         ),
@@ -162,7 +114,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "住户命卦及个人八方关系。",
             ("natal", "spatial"),
             ("birth_date_only", "spatial"),
-            "primary",
             (
                 "风水",
                 "命卦",
@@ -171,12 +122,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "个人八方",
                 "未知时辰",
                 "无需生时",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -184,7 +129,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "fengshui",
                 "minggua",
                 "house",
-                "moving",
             ),
             {
                 "time_context": OmitView(
@@ -202,7 +146,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "八宅坐山宅盘、逐人命盘、游年星宫生克与阳宅三要（门主灶）。",
             ("spatial",),
             ("spatial",),
-            "specialized",
             (
                 "风水",
                 "八宅",
@@ -213,12 +156,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "门主灶",
                 "东四宅",
                 "西四宅",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -227,7 +164,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "fengshui",
                 "bazhai",
                 "house",
-                "moving",
             ),
             {
                 "house_details": OmitView(
@@ -256,7 +192,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "金锁玉关八宫与二十四山砂水偏好及逐项特征判定。",
             ("spatial",),
             ("spatial",),
-            "specialized",
             (
                 "风水",
                 "金锁玉关",
@@ -264,12 +199,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "二十四山",
                 "砂水",
                 "阳宅",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -278,7 +207,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "fengshui",
                 "jinsuo",
                 "house",
-                "moving",
             ),
             {
                 "twenty_four_mountains": OmitView(
@@ -296,7 +224,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "立春换年的年度九宫紫白飞星及岁煞（太岁/岁破/三煞/五黄/二黑）。",
             ("spatial", "timing"),
             ("spatial", "event_clock"),
-            "primary",
             (
                 "风水",
                 "流年飞星",
@@ -307,15 +234,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "三煞",
                 "五黄",
                 "二黑",
-                "今年运势",
                 "流年",
-                "运势",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -325,7 +244,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "annual stars",
                 "flying stars",
                 "house",
-                "moving",
                 "timing",
             ),
             {
@@ -347,7 +265,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "十二节换月九宫紫白飞星，并支持日紫白、时紫白计算。",
             ("spatial", "timing"),
             ("spatial", "event_clock"),
-            "specialized",
             (
                 "风水",
                 "流月飞星",
@@ -355,14 +272,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "九宫飞星",
                 "日紫白",
                 "时紫白",
-                "今年运势",
                 "太岁",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -372,7 +282,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "monthly stars",
                 "flying stars",
                 "house",
-                "moving",
                 "timing",
             ),
             {
@@ -401,7 +310,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "中州派玄空运山向宅盘、空亡兼向、连珠三般卦、七星打劫、令星入囚与正副城门。",
             ("spatial",),
             ("spatial",),
-            "specialized",
             (
                 "风水",
                 "玄空",
@@ -412,12 +320,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "山向",
                 "九运",
                 "城门",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -427,7 +329,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "xuankong",
                 "flying stars",
                 "house",
-                "moving",
             ),
             _XUANKONG_OMIT_VIEWS,
         ),
@@ -440,7 +341,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             "家居风水多层合参工具（八宅/金锁/玄空/年/月/日/时紫白四层叠盘）。",
             ("spatial", "timing"),
             ("spatial",),
-            "primary",
             (
                 "风水",
                 "风水评估",
@@ -451,12 +351,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "金锁",
                 "玄空",
                 "紫白飞星",
-                "买房",
-                "搬家",
-                "租房",
-                "户型",
-                "办公",
-                "工位",
                 "朝向",
                 "方位",
                 "布局",
@@ -466,7 +360,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "assessment",
                 "layout",
                 "house",
-                "moving",
             ),
             {
                 "layout_details": OmitView(
@@ -526,7 +419,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
         summary,
         intent,
         input_modes,
-        tier,
         keywords,
         omit_views,
     ) in entries:
@@ -557,12 +449,10 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 tradition="fengshui",
                 intent=intent,
                 input_modes=input_modes,
-                tier=tier,
                 keywords=keywords,
                 rest_path="/api/fengshui/" + public_name.replace("_", "-"),
                 cli_request_file=True,
                 omit_views=omit_views,
-                summary_builder=_build_fengshui_summary,
                 reproducibility=ReproducibilityPolicy(),
                 approximate_record=detect_fengshui_approximate,
                 batch_policy=batch_policy,

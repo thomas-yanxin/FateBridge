@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fatebridge.core.contracts.astro import GuolaoBoundary, GuolaoMansion, LocalChart
+from fatebridge.core.contracts.astro import LocalChart
 from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
 from fatebridge.core.contracts.common import AnalysisContext
+from fatebridge.core.contracts.guolao import GuolaoBoundary, GuolaoMansion
 from fatebridge.core.receipt_models import Object, RunMetadata
 
 
@@ -789,7 +790,6 @@ class SuzhanOutput(ProjectedOutput):
     chart: LocalChart | None = None
     params: Object | None = None
     sukuyo: SukuyoDay | None = None
-    summary: str | None = None
     validation: Object | None = None
 
 
@@ -804,4 +804,3 @@ class SukuyoCompatibilityOutput(ProjectedOutput):
     person2_to_person1: SukuyoRelation | None = None
     status: str | None = None
     su27_basis: str | None = None
-    summary: str | None = None

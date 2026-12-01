@@ -157,8 +157,7 @@ def test_zodiacal_releasing_flags_hierarchical_windows_lots_max_level_and_views(
     assert "eros" not in fortune_full
     assert fortune_full["fortune"]["level_3_timeline"]
     assert "level_4_timeline" not in fortune_full["fortune"]
-    assert "Fortune" in fortune_full["summary"]
-    assert "Spirit" not in fortune_full["summary"]
+    assert "summary" not in fortune_full
 
     # 3. Unresolved ascendant (singular ascendant) sets start_sign_adjusted=False
     from tests.fixtures.surface_payloads import J2000_UNRESOLVED_ASC_SITE
@@ -306,7 +305,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert len(trunc_range_out["aspect_events"]) == 2
     assert trunc_range_out["aspect_events_total_count"] > 2
     assert trunc_range_out["aspect_events_truncated"] is True
-    assert "已截断" in trunc_range_out["summary"]
+    assert "hits_truncated" in trunc_range_out["run_metadata"]["warnings"]
 
     trunc_snap_req = spec.request_model.model_validate(
         {
@@ -329,7 +328,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert len(trunc_snap_out["aspects"]) == 2
     assert trunc_snap_out["aspects_total_count"] > 2
     assert trunc_snap_out["aspects_truncated"] is True
-    assert "已截断" in trunc_snap_out["summary"]
+    assert "hits_truncated" in trunc_snap_out["run_metadata"]["warnings"]
 
     # Validation checks: outer-only 5y vs inner 366d cap, body list constraints
     with pytest.raises(ValidationError):
@@ -428,16 +427,15 @@ def test_remaining_timing_tools_windows_pd_snake_case_and_views() -> None:
     )
     assert sa["aspect_events"]
 
-    # 5. Summary projection fallback when fields=["analysis_context", "summary"]
+    # 5. Projection onto analysis_context without summary
     wt_spec = SPECS["western_timing"]
     wt_req = wt_spec.request_model.model_validate(DEMO)
     wt_raw = execute_with_receipt(
         wt_spec, wt_req, options=ExecutionOptions(as_of=AS_OF)
     )
-    wt_proj = deliver_response(
-        wt_raw, spec=wt_spec, fields=["analysis_context", "summary"]
-    )
-    assert wt_proj["summary"].endswith("西占时运分析。")
+    wt_proj = deliver_response(wt_raw, spec=wt_spec, fields=["analysis_context"])
+    assert "summary" not in wt_proj
+    assert "analysis_context" in wt_proj
 
 
 def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
@@ -455,10 +453,10 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
         ct = payload["transits"]["current_transit"]
         assert "ingresses" in ct and "aspect_events" in ct
         assert "aspects" not in ct
-        assert "行运区间扫描" in payload["summary"]
+        assert "summary" not in payload
         assert _walk_non_snake_case(payload) == []
 
-    # Subset techniques with window_start/window_end + secondary_progression summary
+    # Subset techniques with window_start/window_end
     sp_req = wt_spec.request_model.model_validate(
         {
             **DEMO,
@@ -471,17 +469,17 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
         wt_spec, sp_req, options=ExecutionOptions(as_of=AS_OF)
     )
     sp_out = deliver_response(sp_raw, spec=wt_spec, include=["*"])
-    assert "次限太阳" in sp_out["summary"]
+    assert sp_out["directions"]["secondary_progression"]["sun"]["longitude"] >= 0
 
-    # Views (given_year/career) expand given_year cleanly without false "未解析"
+    # Views (given_year/career) expand given_year cleanly
     unwin_req = wt_spec.request_model.model_validate(DEMO)
     unwin_raw = execute_with_receipt(
         wt_spec, unwin_req, options=ExecutionOptions(as_of=AS_OF)
     )
     for view_name in ("given_year", "career"):
         view_out = deliver_response(unwin_raw, spec=wt_spec, include=[view_name])
-        assert "指定年盘上升 未解析" not in view_out["summary"]
-        assert "未解析" not in view_out["summary"]
+        assert "given_year" in view_out["directions"]
+        assert view_out["directions"]["given_year"]["ascendant"]
 
 
 def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:

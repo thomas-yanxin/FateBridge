@@ -10,7 +10,7 @@ from fatebridge.core.astro.angle_definitions import (
     geographic_pole_angle_definition,
     is_ascendant_resolved,
 )
-from fatebridge.core.astro.aspects import _build_aspects
+from fatebridge.core.astro.aspects import _build_aspects, _build_minor_aspects
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.astro.classical import (
@@ -44,7 +44,6 @@ from fatebridge.core.astro.parts import (
     _balance,
     _build_houses,
     _build_planet_record,
-    _summary,
 )
 from fatebridge.core.astro.physical_sources import (
     PhysicalEphemerisTrace,
@@ -92,7 +91,6 @@ def build_core_chart_payload(
     include_aspects: bool = True,
     node_mode: str = "mean",
     high_latitude_fallback: str = "error",
-    include_minor_aspects: bool = False,
     max_aspects: int | None = None,
     extra_bodies: tuple[str, ...] | list[str] = (),
 ) -> dict[str, Any]:
@@ -115,7 +113,6 @@ def build_core_chart_payload(
             include_aspects=include_aspects,
             node_mode=node_mode,
             high_latitude_fallback=high_latitude_fallback,
-            include_minor_aspects=include_minor_aspects,
             max_aspects=max_aspects,
             extra_bodies=extra_bodies,
         )
@@ -139,7 +136,6 @@ def _build_core_chart_payload(
     include_aspects: bool = True,
     node_mode: str = "mean",
     high_latitude_fallback: str = "error",
-    include_minor_aspects: bool = False,
     max_aspects: int | None = None,
     extra_bodies: tuple[str, ...] | list[str] = (),
 ) -> dict[str, Any]:
@@ -355,11 +351,11 @@ def _build_core_chart_payload(
         _build_aspects(
             planets,
             include_evidence=True,
-            include_minor_aspects=include_minor_aspects,
         )
         if include_aspects
         else []
     )
+    minor_aspects = _build_minor_aspects(planets) if include_aspects else []
     aspects_total_count = len(all_aspect_evidence)
     aspect_evidence = (
         all_aspect_evidence[:max_aspects]
@@ -428,11 +424,6 @@ def _build_core_chart_payload(
             "true_solar": {
                 "applied": birth_info.applied_true_solar,
                 "correction_minutes": birth_info.solar_correction_minutes,
-                **(
-                    {"time_reference": dict(birth_info.solar_time_reference)}
-                    if birth_info.solar_time_reference is not None
-                    else {}
-                ),
             },
         },
         "chart_profile": {
@@ -462,7 +453,6 @@ def _build_core_chart_payload(
                 "planet_orbs": {k.lower(): v for k, v in DEFAULT_PLANET_ORBS.items()},
                 "fallback_orb": 6.0,
                 "exact_angles": dict(ASPECTS),
-                "include_minor_aspects": include_minor_aspects,
             },
             **(
                 {
@@ -484,6 +474,7 @@ def _build_core_chart_payload(
         "houses": house_list,
         "planets": planets,
         "aspects": aspects,
+        "minor_aspects": minor_aspects,
         "aspect_evidence": aspect_evidence,
         "classical": (
             _build_classical_layer(
@@ -531,12 +522,6 @@ def _build_core_chart_payload(
         "element_balance": _balance(planets, "element"),
         "modality_balance": _balance(planets, "modality"),
         "balance_basis": BALANCE_BASIS,
-        "summary": _summary(
-            chart_variant,
-            planets,
-            aspects,
-            engine_precision=engine_precision,
-        ),
     }
     result["chart_profile"]["fixed_stars"] = {
         k: v
@@ -547,18 +532,10 @@ def _build_core_chart_payload(
         result["chart_profile"][
             "house_position_projection"
         ] = house_projection.metadata()
-        projection_note = result["chart_profile"]["house_position_projection"].get(
-            "note_zh"
-        )
-        if projection_note:
-            result["summary"] = f"{result['summary']} {projection_note}"
     if layout.get("house_axis_convention") is not None:
         result["chart_profile"]["house_axis_convention"] = layout[
             "house_axis_convention"
         ]
-        result["summary"] = (
-            f"{result['summary']} {layout['house_axis_convention']['note_zh']}"
-        )
     if approximate_planets:
         assert batch.fallback is not None
         result["chart_profile"]["planetary_models"] = planetary_models
@@ -568,9 +545,6 @@ def _build_core_chart_payload(
             "accuracy_certified": False,
             "note_zh": "轨道近似天体：" + "、".join(approximate_planets) + "。",
         }
-        result["summary"] = (
-            f"{result['summary']} 轨道近似天体：{'、'.join(approximate_planets)}。"
-        )
     elif include_physical_source:
         result["chart_profile"]["planetary_models"] = planetary_models
     if include_classical:
@@ -620,7 +594,6 @@ def _build_core_chart_payload(
 
     if angle_definition is not None:
         result["chart_profile"]["angle_definition"] = angle_definition
-        result["summary"] = f"{result['summary']} {angle_definition['note_zh']}"
 
     if include_context_geometry:
         result["context_geometry"] = build_context_geometry(
@@ -736,7 +709,7 @@ def build_midpoint_payload(
     high_latitude_fallback: str = "error",
     dial_degrees: str | None = None,
     sensitive_point_query: str | None = None,
-    max_higher_factor_contacts: int | None = 12,
+    max_higher_factor_contacts: int | None = None,
 ) -> dict[str, Any]:
     base_chart = build_core_chart_payload(
         birth_info,
@@ -759,7 +732,6 @@ def build_midpoint_payload(
             "angles",
             "houses",
             "planets",
-            "summary",
         }
     }
     engine_profile = _derive_engine_profile(base_chart.get("chart_profile", {}))
@@ -790,8 +762,6 @@ def build_midpoint_payload(
         coordinate_source = "approximate_raw_orbits"
     seven = seven_planet_view(raw_factors)
     midpoints, midpoint_aspects = seven["midpoints"], seven["midpoint_aspects"]
-    profile_info = midpoint_analysis.get("profile") or {}
-    factor_count = profile_info.get("factor_count", len(raw_factors))
     return {
         "chart_profile": {
             "chart_type": "germany",
@@ -812,8 +782,4 @@ def build_midpoint_payload(
         "midpoint_analysis": midpoint_analysis,
         "midpoints": midpoints,
         "midpoint_aspects": midpoint_aspects,
-        "summary": (
-            f"德国中点盘：{factor_count} 个因素，{len(midpoints)} 条七曜中点，"
-            f"{len(midpoint_aspects)} 条中点相位，计算状态 {midpoint_analysis['status']}。"
-        ),
     }

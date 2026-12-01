@@ -61,7 +61,7 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 编码与审查须遵循 [AGENTS.md 工程与代码审查原则](../../AGENTS.md)：
 
 - **依赖方向与边界**：领域计算保持在 `core/` 与 `analysis/`，禁止反向导入 `application/` 或传输层；`tests/quality/test_architecture_boundaries.py` 静态校验模块导入方向与无环约束。
-- **复用公共原语**：出生输入复用 `utils.birth_input.create_person_info`、`utils.solar_time.normalize_birth_time` 与 `utils.places.resolve_birth_place_context`；默认执行时钟读取 `core.execution_context.current_datetime`；Swiss Ephemeris 共享目录状态经 `core.ephemeris_runtime` 协调；书目元数据按来源维护一份。
+- **复用公共原语**：出生输入复用 `utils.birth_input.create_person_info`、`core.solar_time.normalize_birth_time` 与 `utils.places.resolve_birth_place_context`；默认执行时钟读取 `core.execution_context.current_datetime`；Swiss Ephemeris 共享目录状态经 `core.ephemeris_runtime` 协调；书目元数据按来源维护一份。
 - **不保留 1.0 前向后兼容**：直接删除过时接口、字段与旧实现，同步更新调用方、测试和文档，不为旧行为编写迁移脚本、兼容别名或回退分支。
 - **输入边界与显式错误**：外部输入在所属边界校验一次后传递具名类型，避免 `Any` 与静默吞错；计算失败返回明确错误或抛出受控领域异常，不用示例值或伪造结果兜底。
 - **测试原则**：测试从已安装的 `src` 包导入，依赖 `tests/support/` 中的共享夹具与独立权威参照，通过公开输入与输出锁定已知回归与可推导不变量，不将内部数据布局固定为测试要求。
@@ -73,11 +73,10 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 1. **核心计算（`core/` 或 `analysis/`）**：在 `src/fatebridge/core/<domain>/` 或 `src/fatebridge/analysis/` 实现纯确定性计算逻辑与规则追溯。
 2. **领域编排（`services/`）**：在 `src/fatebridge/services/<domain>.py` 编排结构化业务返回、规则来源与方法说明。
 3. **请求与输出契约（`core/requests/`、`core/contracts/` 与 `core/response_models.py`）**：在 `src/fatebridge/core/requests/` 定义或更新 Pydantic 请求模型；在 `src/fatebridge/core/contracts/` 声明输出模型（业务根继承 `core/contracts/base.py` 中的 `ProjectedOutput`，可投影嵌套对象继承 `PartialOutput`），并在 `src/fatebridge/core/response_models.py` 的 `_OUTPUT_MODEL_REFS` 注册映射。对于学术书目、规则版本、历法/星历工程依据等 Tier-2 审计字段或纯溯源子模型，在契约中直接使用 `AUDIT_FACT`、`audit_field(...)` 或继承 `AuditOutput` 声明一次即可——`core/public_output.py` 的 `schema_audit_paths` 与 `is_audit_entry` 会自动将其归入通用 `include=["audit"]` 视图并从默认核心层与 `output_shape` 中隐藏，**切勿在各目录 `omit_views` 中手写拷贝审计路径**。
-4. **工具目录声明（`services/catalog/`）**：在 `src/fatebridge/services/catalog/` 追加或更新 `ToolSpec`（新领域须接入 `services/tool_catalog.py`），声明 `intent`、`tradition`、`input_modes`、`tier` 以及仅针对重型领域次级块的 `default_omit` / `omit_views`（不得新建名为 `"audit"` 的视图，也不得将已由契约声明的审计字段重复列入 `omit_views`；通用 `"audit"` 视图由 `application/examples.py` 自动挂接）。所有 CLI 工具均支持 `--request-file`；复杂嵌套输入可设 `cli_request_file=True`，在 `discover` 示例中优先提示文件传参。
+4. **工具目录声明（`services/catalog/`）**：在 `src/fatebridge/services/catalog/` 追加或更新 `ToolSpec`（新领域须接入 `services/tool_catalog.py`），声明 `intent`、`tradition`、`input_modes` 以及仅针对重型领域次级块的 `default_omit` / `omit_views`（不得新建名为 `"audit"` 的视图，也不得将已由契约声明的审计字段重复列入 `omit_views`；通用 `"audit"` 视图由 `application/examples.py` 自动挂接）。所有 CLI 工具均支持 `--request-file`；复杂嵌套输入可设 `cli_request_file=True`，在 `discover` 示例中优先提示文件传参。
 5. **三端代表请求夹具（`tests/fixtures/surface_payloads.py`）**：为新增或变更字段的工具补充可独立执行的代表请求载荷，保证四端契约测试覆盖。
 6. **领域回归与三端契约测试**：编写对应领域测试及 `tests/e2e/test_delivery_and_contracts.py`、`tests/integration/test_output_projection_contracts.py` 等端到端校验。
 7. **参考文档同步**：同步更新 [API 参考](../reference/api-reference.md) 与 [算法覆盖矩阵](../reference/algorithm-coverage.md)（路由表、工具分组、family 与总计数），必要时更新对应领域参考文档。
-8. **按需调用合同重建**：运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 生成更新 `docs/contracts/`，并用 `--check` 验证无漂移（严禁手改生成文件）。
 
 ### Playbook B：修改传输层、交付管道、发现与批处理
 
@@ -93,7 +92,7 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 | `src/fatebridge/core/contracts/base.py` & `core/public_output.py` | `AUDIT_FACT` / `audit_field` / `AuditOutput` 声明、`schema_audit_paths` 与 `is_audit_entry` Tier-2 审计分类 |
 | `src/fatebridge/application/response_delivery.py` & `projection.py` | `default_omit` / `omit_views` 领域裁剪、通用 `audit` 视图裁剪、`run_metadata` 双模式精简、`include` 增量展开与严格点号路径 `fields` 投影 |
 | `src/fatebridge/application/batch.py` | 无状态多主体批处理、`context` 透传 `analysis_*`、请求内缓存与 `$ref` 提升 |
-| `src/fatebridge/application/discovery.py` | 二维 `by_intent` 索引、`input_mode` / `tier` / 多词 `q` 筛选、`detail` 级别与 `shared_input_properties` |
+| `src/fatebridge/application/discovery.py` | 二维 `by_intent` 索引、`input_mode` / 多词 `q` 筛选、`detail` 级别与 `shared_input_properties` |
 
 ## 4. 验证与质量门禁
 
@@ -106,9 +105,9 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 | 传输层（REST / MCP / CLI）或批处理 / 时钟 | `uv run --extra dev python -m pytest -q tests/integration/test_cli.py tests/integration/test_batch_execution.py tests/e2e/test_batch_and_clock.py` |
 | 能力发现、错误包络或运行时配置 | `uv run --extra dev python -m pytest -q tests/integration/test_capability_discovery.py tests/integration/test_runtime_and_errors.py tests/e2e/test_discovery_and_runtime.py` |
 | 模块拆分、导入边界或输出卫生 | `uv run --extra dev python -m pytest -q tests/quality/test_architecture_boundaries.py tests/quality/test_output_hygiene.py tests/quality/test_delivery_architecture_invariants.py` |
-| 文档、示例或按需调用合同 | `uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py tests/quality/test_doc_tool_counts.py tests/quality/test_codex_call_contracts.py` |
+| 文档或示例 | `uv run --extra dev python -m pytest -q tests/quality/test_documentation_integrity.py tests/quality/test_doc_tool_counts.py` |
 
-提交 PR 或推送前，用单一与 CI 同构的门禁入口完成全量校验（自动隔离本机 `ephe/` / `~/.fatebridge/`，串行运行手动阶段 `pre-commit`（含 `black`/`isort`/`mypy src/fatebridge/ scripts/`/`check_docs.py`/调用合同核验）与无外置星历自包含测试集）：
+提交 PR 或推送前，用单一与 CI 同构的门禁入口完成全量校验（自动隔离本机 `ephe/` / `~/.fatebridge/`，串行运行手动阶段 `pre-commit`（含 `black`/`isort`/`mypy src/fatebridge/ scripts/`/`check_docs.py`）与无外置星历自包含测试集）：
 
 ```bash
 uv run --extra dev python scripts/run_ci_checks.py --full
@@ -131,25 +130,23 @@ uv run --extra dev python -m pytest -q -m local_data tests/
 
 ### 文档写作与单一信源
 
-- **Diátaxis 四象限与双闭环分工**：[文档中心](../README.md)按使用角色与文档类型组织——Agent 消费闭环（[Agent 速查卡](../agent/quickstart.md)、[消费协议](../agent/protocol.md)、[MCP 部署](../agent/mcp-deployment.md)、[核心概念](../agent/concepts.md)）、开发者维护闭环（[快速入门](getting-started.md)、[架构说明](architecture.md)、本开发指南、[运行配置](configuration.md)、[星历说明](ephemeris.md)、[故障排除](troubleshooting.md)）以及事实参考（[API 参考](../reference/api-reference.md)、[算法覆盖矩阵](../reference/algorithm-coverage.md)、[离线城市目录](../reference/place-catalog.md)、各领域专题与 `docs/contracts/`）。
-- **单一信源（SSOT）**：同一协议约定、参数表、环境变量或错误恢复矩阵只在一个主文档中维护，其余文档通过 Markdown 链接引用，避免重复拷贝产生漂移；`docs/contracts/` 由脚本自动生成，严禁手改。
-- **可运行示例与格式**：散文段落保持单行不折行；并列字段用表格，顺序操作用列表；示例 JSON（`examples/`、`docs/examples/`）与文档中的 `json` batch 代码块须能通过对应 Pydantic 模型校验与 `execute_batch` 执行，文档中的 CLI/REST 示例须与当前公开参数及 `fields` 路径一致。删除文件或修改标题前须全局搜索引用，确保零断链。
+- **Diátaxis 四象限与双闭环分工**：[文档中心](../README.md)按使用角色与文档类型组织——Agent 消费闭环（[Agent 速查卡](../agent/quickstart.md)、[消费协议](../agent/protocol.md)、[MCP 部署](../agent/mcp-deployment.md)、[核心概念](../agent/concepts.md)）、开发者维护闭环（[快速入门](getting-started.md)、[架构说明](architecture.md)、本开发指南、[运行配置](configuration.md)、[星历说明](ephemeris.md)、[故障排除](troubleshooting.md)）以及事实参考（[API 参考](../reference/api-reference.md)、[算法覆盖矩阵](../reference/algorithm-coverage.md)、[离线城市目录](../reference/place-catalog.md)与各领域专题）。
+- **单一信源（SSOT）**：同一协议约定、参数表、环境变量或错误恢复矩阵只在一个主文档中维护，其余文档通过 Markdown 链接引用，避免重复拷贝产生漂移；接口发现以实时四端 `discover` 为唯一信源。
+- **可运行示例与格式**：散文段落保持单行不折行；并列字段用表格，顺序操作用列表；示例 JSON（`docs/examples/`）与文档中的 `json` batch 代码块须能通过对应 Pydantic 模型校验与 `execute_batch` 执行，文档中的 CLI/REST 示例须与当前公开参数及 `fields` 路径一致。删除文件或修改标题前须全局搜索引用，确保零断链。
 
 ### 文档验证命令
 
-修改文档、示例或工具契约后运行以下检查，确保零断链、计数准确、示例可执行且生成合同无漂移：
+修改文档、示例或工具契约后运行以下检查，确保零断链、计数准确且示例可执行：
 
 ```bash
 uv run --extra dev python scripts/check_docs.py
 uv run --extra dev python -m pytest -q \
   tests/quality/test_documentation_integrity.py \
-  tests/quality/test_doc_tool_counts.py \
-  tests/quality/test_codex_call_contracts.py
-uv run --extra dev python scripts/build_codex_call_contracts.py --check
+  tests/quality/test_doc_tool_counts.py
 git diff --check
 ```
 
-`scripts/check_docs.py` 校验根目录文档、`docs/` 以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。当工具参数或 `evidence_views` 变化时，先运行 `uv run --extra dev python scripts/build_codex_call_contracts.py` 更新 `docs/contracts/`，再以 `--check` 复核。
+`scripts/check_docs.py` 校验根目录文档、`docs/` 以及脚本与测试索引中的本地链接、标题锚点、代码围栏、JSON 代码块和示例 JSON 文件。`test_doc_tool_counts.py` 核对核心文档与实时中央目录的工具、路由、family 数量及全部公开路由覆盖。
 
 ### 清理本地临时产物
 

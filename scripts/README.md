@@ -15,7 +15,6 @@ uv run --extra dev python scripts/run_ci_checks.py
 | 任务 | 脚本入口 |
 | --- | --- |
 | 文档链接、锚点、代码块与示例 JSON 校验 | [check_docs.py](check_docs.py) |
-| 生成并核对按需调用合同（`docs/contracts/`） | [build_codex_call_contracts.py](build_codex_call_contracts.py)（支持 `--check`） |
 | 运行 CI 同构自包含测试集（默认隔离本机 `ephe/`；`--full` 串行完整质量门禁） | [run_ci_checks.py](run_ci_checks.py) |
 | 构建并校验内置离线地名 SQLite 索引 | [build_place_index.py](build_place_index.py) |
 | 清理可再生的本地构建、缓存与临时文件 | [clean_repository.py](clean_repository.py)（默认预览，`--apply` 执行） |

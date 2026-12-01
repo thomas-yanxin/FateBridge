@@ -44,6 +44,7 @@ from fatebridge.utils.errors import (
     handle_calculation_error,
     unknown_tool_error,
 )
+from fatebridge.utils.places import resolve_place_location
 
 MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
@@ -186,8 +187,6 @@ class AnalysisContext(BaseModel):
                 or self.analysis_timezone is None
             )
         ):
-            from fatebridge.utils.places import resolve_place_location
-
             resolved = resolve_place_location(place_text, place_field="analysis_place")
             if self.analysis_longitude is None:
                 self.analysis_longitude = resolved.longitude
@@ -348,8 +347,6 @@ class SubjectProfile(BaseModel):
                 or self.birth_timezone is None
             )
         ):
-            from fatebridge.utils.places import resolve_place_location
-
             resolved = resolve_place_location(place_text, place_field="birth_place")
             if self.birth_longitude is None:
                 self.birth_longitude = resolved.longitude
@@ -835,10 +832,7 @@ def _map_analysis_context(
     aware_dt = _context_aware_datetime_string(context)
     if aware_dt is not None:
         candidate_values["analysis_datetime"] = aware_dt
-        if (
-            explicit_args.get("effective_year") is None
-            and explicit_args.get("effective_solar_year") is None
-        ):
+        if explicit_args.get("effective_year") is None:
             candidate_values["query_at"] = aware_dt
 
     if not has_subject:
@@ -1022,9 +1016,10 @@ def _hoist_shared_blocks(results: list[JsonValue]) -> dict[str, JsonValue]:
         base_key, value = first_values[canonical]
         count = used_ids.get(base_key, 0) + 1
         used_ids[base_key] = count
-        shared_id = base_key if count == 1 else f"{base_key}#{count}"
+        shared_id = base_key if count == 1 else f"{base_key}_{count}"
         shared[shared_id] = value
-        ref_obj: dict[str, JsonValue] = {"$ref": f"#/shared/{shared_id}"}
+        escaped_id = shared_id.replace("~", "~0").replace("/", "~1")
+        ref_obj: dict[str, JsonValue] = {"$ref": f"#/shared/{escaped_id}"}
         for payload, key in targets:
             payload[key] = dict(ref_obj)
     return shared
@@ -1086,7 +1081,6 @@ def execute_batch(
                 unknown_payload = unknown_tool_error(
                     call.tool, allowed_tools
                 ).as_result()
-                unknown_payload["error_code"] = "unknown_tool"
                 results.append(
                     {
                         "id": call.id,

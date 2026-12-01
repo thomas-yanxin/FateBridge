@@ -47,7 +47,6 @@ class NumerologySourceError(DomainSourceError, RuntimeError):
         "invalid_canping_schedule_collation": "参评配运原句或版本出处未能通过来源一致性核对。",
         "invalid_canping_text_source": "参评文字来源缺失或无法解析，需维护者核查。",
         "invalid_canping_text_collation": "参评主本原文或校勘身份与已核修订不符，需维护者核查。",
-        "invalid_numerology_knowledge_sources": "河洛／参评知识来源目录或原文身份与所核修订不符，需维护者核查。",
         "runtime_canping_schedule_profile_conflict": "参评配运来源回执与实际方法不一致，需维护者核查。",
         "runtime_canping_schedule_binding_conflict": "参评配运释文、来源角色或时钟回执不一致，需维护者核查。",
         "invalid_heluo_clock_source": "河洛卷一百刻与寄时原句来源未能通过一致性核对。",
@@ -195,16 +194,22 @@ class ParameterError(ValueError):
     """A caller-correctable parameter failure with public field paths."""
 
     def __init__(
-        self, message: str, issues: list[dict[str, object]], *, status_code: int = 422
+        self,
+        message: str,
+        issues: list[dict[str, object]],
+        *,
+        status_code: int = 422,
+        error_code: str = VALIDATION_ERROR_CODE,
     ) -> None:
         super().__init__(message)
         self.issues = issues
         self.status_code = status_code
+        self.error_code = error_code
 
     def as_result(self) -> dict[str, Any]:
         return {
             "error": str(self),
-            "error_code": VALIDATION_ERROR_CODE,
+            "error_code": self.error_code,
             "status_code": self.status_code,
             "retryable": False,
             "issues": self.issues,
@@ -238,6 +243,7 @@ def unknown_tool_error(
         f"未知工具: {tool}",
         [unknown_tool_issue(tool, candidates, path=path)],
         status_code=404,
+        error_code="unknown_tool",
     )
 
 

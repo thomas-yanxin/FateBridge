@@ -49,7 +49,7 @@ from fatebridge.services.birth_context import build_unknown_hour_coverage
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import utc_calendar, utc_ordering_key
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
@@ -195,13 +195,22 @@ def calculate_liureng_runyear(
     # Birth/analysis chronology must instead compare physical UTC instants.
     analysis_civil = localize_datetime(seed.input_datetime, seed.timezone)
     if utc_ordering_key(analysis_civil) < utc_ordering_key(birth_moment):
-        raise ValueError("行年分析日期不能早于出生日期")
+        raise ParameterError(
+            "行年分析日期不能早于出生日期",
+            [{"path": "analysis_year", "code": "chronology_error"}],
+        )
     birth_lunar = get_lunar_context(birth_moment, timezone_name=birth_zone)
     if birth_lunar is None:
-        raise ValueError("行年需要出生日期的农历年")
+        raise ParameterError(
+            "行年需要出生日期的农历年",
+            [{"path": "birth_year", "code": "out_of_supported_range"}],
+        )
     birth_lunar_year = birth_lunar.get("year")
     if not isinstance(birth_lunar_year, int):
-        raise ValueError("行年需要出生日期的农历年")
+        raise ParameterError(
+            "行年需要出生日期的农历年",
+            [{"path": "birth_year", "code": "out_of_supported_range"}],
+        )
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -411,10 +420,26 @@ def calculate_jinkou_analysis(
     birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     if di_fen is not None and di_fen not in BRANCH_TO_ZH:
-        raise ValueError(f"di_fen 须为英文地支枚举 (zi..hai)，收到: {di_fen!r}")
+        raise ParameterError(
+            f"di_fen 须为英文地支枚举 (zi..hai)，收到: {di_fen!r}",
+            [
+                {
+                    "path": "di_fen",
+                    "code": "enum",
+                    "constraints": {"allowed": list(BRANCH_TO_ZH)},
+                }
+            ],
+        )
     if natal_branch is not None and natal_branch not in BRANCH_TO_ZH:
-        raise ValueError(
-            f"natal_branch 须为英文地支枚举 (zi..hai)，收到: {natal_branch!r}"
+        raise ParameterError(
+            f"natal_branch 须为英文地支枚举 (zi..hai)，收到: {natal_branch!r}",
+            [
+                {
+                    "path": "natal_branch",
+                    "code": "enum",
+                    "constraints": {"allowed": list(BRANCH_TO_ZH)},
+                }
+            ],
         )
     di_fen_zh = BRANCH_TO_ZH[di_fen] if di_fen is not None else None
     natal_branch_zh = BRANCH_TO_ZH[natal_branch] if natal_branch is not None else None
@@ -430,14 +455,41 @@ def calculate_jinkou_analysis(
             birth_year_ganzhi is not None
             and birth_year_ganzhi != derivation["birth_year_ganzhi"]
         ):
-            raise ValueError("birth_year_ganzhi 与按 birth_date 换算的出生年干支冲突")
+            raise ParameterError(
+                "birth_year_ganzhi 与按 birth_date 换算的出生年干支冲突",
+                [
+                    {
+                        "path": "birth_year_ganzhi",
+                        "code": "conflict_with_birth_date",
+                        "constraints": {"expected": derivation["birth_year_ganzhi"]},
+                    }
+                ],
+            )
         if (
             natal_branch_zh is not None
             and natal_branch_zh != derivation["natal_branch"]
         ):
-            raise ValueError("natal_branch 与按 birth_date 换算的本命年支冲突")
+            raise ParameterError(
+                "natal_branch 与按 birth_date 换算的本命年支冲突",
+                [
+                    {
+                        "path": "natal_branch",
+                        "code": "conflict_with_birth_date",
+                        "constraints": {"expected": derivation["natal_branch"]},
+                    }
+                ],
+            )
         if year_fate_age is not None and year_fate_age != derivation["year_fate_age"]:
-            raise ValueError("year_fate_age 与按 birth_date 换算的行年岁序冲突")
+            raise ParameterError(
+                "year_fate_age 与按 birth_date 换算的行年岁序冲突",
+                [
+                    {
+                        "path": "year_fate_age",
+                        "code": "conflict_with_birth_date",
+                        "constraints": {"expected": derivation["year_fate_age"]},
+                    }
+                ],
+            )
         birth_year_ganzhi = birth_year_ganzhi or derivation["birth_year_ganzhi"]
         if year_fate_age is None:
             year_fate_age = derivation["year_fate_age"]

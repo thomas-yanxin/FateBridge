@@ -595,20 +595,12 @@ def build_lunation_phase_payload(
         }
     )
     samples: dict[float, Fraction] = {}
-    from fatebridge.core.astro import runtime as _astro_rt
-    from fatebridge.core.ephemeris_runtime import EPHEMERIS_LOCK as _EPHEM_LOCK
-    from fatebridge.core.ephemeris_runtime import (
-        _ensure_thread_ephemeris_path as _ensure_ephem_path,
-    )
-    from fatebridge.core.ephemeris_runtime import ephemeris_call as _orig_ephem_call
-    from fatebridge.core.jpl_ephemeris import configured_jpl_file as _jpl_file
-
     use_fast_lunation = (
-        _astro_rt.ephemeris_call is _orig_ephem_call
-        and _jpl_file() is None
-        and _astro_rt.swe is not None
+        runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
+        and configured_jpl_file() is None
+        and runtime.swe is not None
     )
-    swe_mod = _astro_rt.swe
+    swe_mod = runtime.swe
     fast_lun_flags = (
         (swe_mod.FLG_SWIEPH | swe_mod.FLG_SPEED) if swe_mod is not None else 0
     )
@@ -665,8 +657,8 @@ def build_lunation_phase_payload(
     timeline: list[dict[str, Any]] = []
     if not pre_birth_window:
         if use_fast_lunation:
-            with _EPHEM_LOCK:
-                _ensure_ephem_path()
+            with EPHEMERIS_LOCK:
+                _ensure_thread_ephemeris_path()
                 crossings = phase_crossings_tt(
                     natal_subject.tt,
                     cap_tt,
@@ -977,9 +969,9 @@ def build_balbillus_payload(
     shares. The natal zodiacal sequence is a conditional reading of the text.
     """
     if mode not in BALBILLUS_MODES:
-        mode = "nearest"
+        raise ValueError(f"Unsupported mode: {mode}")
     if start_planet not in BALBILLUS_SMALL_YEARS:
-        start_planet = "sun"
+        raise ValueError(f"Unsupported start_planet: {start_planet}")
 
     is_windowed = window_start is not None or window_end is not None
     effective_max_age, pre_birth = _resolve_age_cap(
@@ -1233,7 +1225,6 @@ def build_keypoints_payload(
         activations.append(row)
 
     total_activations = len(activations)
-    selected_activations = activations[:35] if is_windowed else activations
     payload: dict[str, Any] = {
         "system": "keypoints_120",
         "system_label": "数字相位推运（120年关键点）",
@@ -1241,8 +1232,8 @@ def build_keypoints_payload(
         "release_mode_label": KEYPOINTS_RELEASE_MODES[release_mode],
         "release_sign_index": release_sign,
         "positions": positions,
-        "activations": selected_activations,
-        "activation_count": len(selected_activations),
+        "activations": activations,
+        "activation_count": total_activations,
     }
     if is_windowed:
         payload["activations_total_count"] = total_activations
@@ -1267,7 +1258,7 @@ def build_yearsystem129_payload(
     zodiacal order from start_planet, cycling until max_age_years.
     """
     if start_planet not in BALBILLUS_SMALL_YEARS:
-        start_planet = "sun"
+        raise ValueError(f"Unsupported start_planet: {start_planet}")
     is_windowed = window_start is not None or window_end is not None
     effective_max_age, pre_birth = _resolve_age_cap(
         max_age_years,
@@ -1351,7 +1342,7 @@ def build_planetary_arc_payload(
     progression: arc = progressed[arc_source] − natal[arc_source].
     """
     if arc_source not in natal_longitudes or arc_source not in progressed_longitudes:
-        arc_source = "moon"
+        raise ValueError(f"Unsupported arc_source: {arc_source}")
     arc_degrees, directed_points = source_arc_positions(
         natal_longitudes,
         natal_longitudes[arc_source],
@@ -1368,7 +1359,7 @@ def build_planetary_arc_payload(
         name: longitude_to_point_dict(name, longitude_float(degree))
         for name, degree in directed_points.items()
     }
-    return {
+    payload: dict[str, Any] = {
         "system": "planetary_arc",
         "system_label": "行星弧方向",
         "arc_source": arc_source,
@@ -1379,6 +1370,9 @@ def build_planetary_arc_payload(
         "aspects": selected_aspects,
         "aspects_total_count": aspects_total_count,
     }
+    if len(selected_aspects) < aspects_total_count:
+        payload["aspects_truncated"] = True
+    return payload
 
 
 # 10. 波斯向运 (Persian Directed).
@@ -1476,15 +1470,7 @@ def build_persian_directed_payload(
             if row["date"]
             and overlaps_window(row["date"], row["date"], window_start, window_end)
         ]
-    effective_limit = (
-        min(max_hits, 80)
-        if (is_windowed and max_hits is not None)
-        else (80 if is_windowed else max_hits)
-    )
-    selected = [
-        row
-        for _, row in (hits[:effective_limit] if effective_limit is not None else hits)
-    ]
+    selected = [row for _, row in (hits[:max_hits] if max_hits is not None else hits)]
     payload: dict[str, Any] = {
         "system": "persian_directed",
         "system_label": "波斯向运",
@@ -1494,6 +1480,8 @@ def build_persian_directed_payload(
         "aspects_total_count": len(hits),
         "aspects": selected,
     }
+    if len(selected) < len(hits):
+        payload["aspects_truncated"] = True
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:
@@ -1591,10 +1579,10 @@ def build_age_point_payload(
             arc = (Fraction(cusps[(house_index + 1) % 12]) - start) % 360
             longitude = longitude_float((start + within * arc) % 360)
             point = longitude_to_point_dict("age_point", longitude)
-            aspect_to = next(
-                (body for exact_age, body, _ in contacts if round(exact_age) == age),
-                None,
-            )
+            matching_bodies = [
+                body for exact_age, body, _ in contacts if round(exact_age) == age
+            ]
+            aspect_to = matching_bodies[0] if matching_bodies else None
             point_row: dict[str, Any] = {
                 "age": age,
                 "longitude": point["longitude"],
@@ -1605,6 +1593,8 @@ def build_age_point_payload(
                 "aspect_to": aspect_to,
                 "aspect_to_label": planet_label(aspect_to) if aspect_to else None,
             }
+            if len(matching_bodies) > 1:
+                point_row["aspect_contacts"] = matching_bodies
             if birth_datetime is not None:
                 point_row["date"] = _age_date_str(birth_datetime, float(age))
                 if is_windowed and not overlaps_window(
@@ -1612,8 +1602,6 @@ def build_age_point_payload(
                 ):
                     continue
             points.append(point_row)
-    if is_windowed and len(points) > 50:
-        points = points[:50]
 
     formatted_contacts: list[dict[str, Any]] = []
     for contact_age, body, longitude in contacts:
@@ -1681,7 +1669,7 @@ def build_vedic_progression_payload(
     )
     aspects_total_count = len(aspects)
     selected_aspects = aspects[:max_hits] if max_hits is not None else aspects
-    return {
+    payload: dict[str, Any] = {
         "system": "vedic_progression",
         "system_label": "恒星推运",
         "zodiac": "sidereal",
@@ -1690,6 +1678,9 @@ def build_vedic_progression_payload(
         "aspects": selected_aspects,
         "aspects_total_count": aspects_total_count,
     }
+    if len(selected_aspects) < aspects_total_count:
+        payload["aspects_truncated"] = True
+    return payload
 
 
 # 13. 赤纬推运 (Jayne declination progression).
@@ -1740,13 +1731,16 @@ def build_jaynes_declination_payload(
         parallel["orb"] = round(float(parallel["orb"]), 4)
     parallels_total_count = len(parallels)
     selected_parallels = parallels[:max_hits] if max_hits is not None else parallels
-    return {
+    payload: dict[str, Any] = {
         "system": "jaynes_declination",
         "system_label": "赤纬推运",
         "orb_limit": orb_limit,
         "parallels": selected_parallels,
         "parallels_total_count": parallels_total_count,
     }
+    if len(selected_parallels) < parallels_total_count:
+        payload["parallels_truncated"] = True
+    return payload
 
 
 def _can_use_fast_swe_angles(latitude: float) -> bool:
@@ -1981,7 +1975,7 @@ def scan_planetary_arc_events(
     target_specs.sort(key=lambda item: item[0])
     target_keys = [item[0] for item in target_specs]
 
-    cap = min(max_hits, 40) if max_hits is not None else 40
+    cap = max_hits
     events: list[dict[str, Any]] = []
     total = 0
     margin = 1e-7
@@ -2054,7 +2048,7 @@ def scan_planetary_arc_events(
                     + target_specs[: bisect_right(target_keys, hi_deg)]
                 )
             step_events: list[dict[str, Any]] = []
-            need_bisect = len(events) < cap
+            need_bisect = cap is None or len(events) < cap
             for (
                 _target_arc,
                 source_name,
@@ -2110,7 +2104,7 @@ def scan_planetary_arc_events(
         for i in range(steps):
             _scan_interval(ts[i], ts[i + 1], arcs[i], arcs[i + 1], i == 0)
     events.sort(key=lambda item: item["peak_at"])
-    return events[:cap], total
+    return (events[:cap] if cap is not None else events), total
 
 
 def scan_sidereal_progression_events(
@@ -2126,7 +2120,7 @@ def scan_sidereal_progression_events(
         return [], 0
     ws_utc, we_utc = bounds
     total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
-    steps = min(120, max(1, int(math.ceil((total_seconds / 86400.0) / 30.0))))
+    steps = max(1, int(math.ceil((total_seconds / 86400.0) / 30.0)))
     ts = [
         ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
     ]
@@ -2211,8 +2205,7 @@ def scan_sidereal_progression_events(
                             )
     events.sort(key=lambda item: item["peak_at"])
     total = len(events)
-    cap = min(max_hits, 40) if max_hits is not None else 40
-    return events[:cap], total
+    return (events[:max_hits] if max_hits is not None else events), total
 
 
 def scan_declination_parallel_events(
@@ -2229,7 +2222,7 @@ def scan_declination_parallel_events(
         return [], 0
     ws_utc, we_utc = bounds
     total_seconds = max((we_utc - ws_utc).total_seconds(), 1.0)
-    steps = min(120, max(1, int(math.ceil((total_seconds / 86400.0) / 30.0))))
+    steps = max(1, int(math.ceil((total_seconds / 86400.0) / 30.0)))
     ts = [
         ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
     ]
@@ -2308,8 +2301,7 @@ def scan_declination_parallel_events(
                         )
     events.sort(key=lambda item: item["peak_at"])
     total = len(events)
-    cap = min(max_hits, 40) if max_hits is not None else 40
-    return events[:cap], total
+    return (events[:max_hits] if max_hits is not None else events), total
 
 
 __all__ = [

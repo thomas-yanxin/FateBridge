@@ -134,15 +134,6 @@ class ShenshaTable(PartialOutput):
     huagai: ShenshaEntry | None = None
 
 
-class MovingFocusGuidance(PartialOutput):
-    moving_count: int | None = None
-    moving_positions: list[int] | None = None
-    static_positions: list[int] | None = None
-    mode: str | None = None
-    primary_focus_positions: list[int] | None = None
-    rule: str | None = None
-
-
 class MonthModelBoundary(PartialOutput):
     name: str | None = None
     month_branch: str | None = None
@@ -192,7 +183,6 @@ class LiuyaoEvidence(PartialOutput):
     hidden_policy: str | None = None
     shensha: ShenshaTable | None = None
     three_harmony: list[dict[str, OpenJsonValue]] | None = None
-    moving_focus_guidance: MovingFocusGuidance | None = None
     focus: dict[str, OpenJsonValue] | None = None
     timing_candidates: dict[str, OpenJsonValue] | None = None
 
@@ -285,7 +275,6 @@ class GuaLookupOutput(ProjectedOutput):
     lookup_mode: str | None = None
     queries: list[str] | None = None
     results: list[GuaLookupResult] | None = None
-    summary: str | None = None
 
 
 class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
@@ -295,7 +284,6 @@ class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
     interpretation: Object | None = None
-    summary: str | None = None
 
 
 class CombineFourGuaOutput(ProjectedOutput):
@@ -318,7 +306,6 @@ class CombineFourGuaOutput(ProjectedOutput):
     right_elem: str | None = None
     lower_left_elem: str | None = None
     lower_right_elem: str | None = None
-    summary: str | None = None
 
 
 class LiuyaoOutput(ProjectedOutput):
@@ -340,4 +327,3 @@ class LiuyaoOutput(ProjectedOutput):
     pattern_flags: SixyaoFlags | None = None
     patterns: Object | list[JsonValue] | None = None
     question: JsonValue | str | None = None
-    summary: str | None = None

@@ -434,7 +434,6 @@ def build_liuyao_evidence(
     timezone_name: str,
     shensha: dict[str, dict[str, Any]] | None = None,
     line_shensha: dict[int, list[str]] | None = None,
-    moving_focus_guidance: dict[str, Any] | None = None,
     focus_line: int | None = None,
     focus_kinship: str | None = None,
     focus_kind: str | None = None,
@@ -521,7 +520,6 @@ def build_liuyao_evidence(
         "hidden_policy": "仅按本卦缺失六亲取本宫纯卦同位伏神；变爻是否现该六亲另行标注，不掩盖本卦伏神。",
         "shensha": shensha or {},
         "three_harmony": three_harmony,
-        "moving_focus_guidance": moving_focus_guidance or {},
         "focus": focus,
     }
     if timing_days:

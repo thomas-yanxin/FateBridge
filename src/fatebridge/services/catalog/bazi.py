@@ -74,7 +74,6 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
-        tier="primary",
         keywords=(
             "八字",
             "四柱",
@@ -86,10 +85,6 @@ SPECS: list[ToolSpec] = [
             "未知时辰",
             "无需生时",
             "三柱",
-            "性格",
-            "事业",
-            "婚姻",
-            "财运",
             "bazi",
             "natal",
             "four pillars",
@@ -117,7 +112,6 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
-        tier="specialized",
         keywords=(
             "八字",
             "八字命盘",
@@ -143,7 +137,7 @@ SPECS: list[ToolSpec] = [
                 purpose="复核出生历法与节气上下文。",
             ),
             "analysis_calendar": OmitView(
-                paths=("analysis_calendar_context",),
+                paths=("analysis_calendar",),
                 purpose="复核分析日历法与节气上下文。",
             ),
             "patterns": _BAZI_COMMON_OMIT_VIEWS["patterns"],
@@ -155,7 +149,7 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
-        name="compare_bazi_sources",
+        name="bazi_source_comparison",
         bind=bind_kwargs(calculate_bazi_source_compare),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziSourceCompareRequest"),
         required_output_fields=(
@@ -170,7 +164,6 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("natal", "reference"),
         input_modes=("reference_lookup",),
-        tier="specialized",
         keywords=(
             "八字",
             "原典核对",
@@ -183,7 +176,7 @@ SPECS: list[ToolSpec] = [
             "source comparison",
             "reference",
         ),
-        rest_path="/api/bazi/compare-sources",
+        rest_path="/api/bazi/source-comparison",
         cpu_bound=True,
     ),
 ]

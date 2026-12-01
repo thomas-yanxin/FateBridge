@@ -1,15 +1,15 @@
 # 宿曜与宿占参考
 
-[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [宿占合同](../../contracts/suzhan.json) · [宿曜相性合同](../../contracts/sukuyo_compatibility.json)
+[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md)
 
 `suzhan`（宿占）与 `sukuyo_compatibility`（宿曜双人相性）保留实际所选宿主历法、配宿档案与原典条文。历日宿名、天文角距与行为条文各有适用条件，不能互换身份。
 
 ## 工具速查
 
-| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 调用合同 |
-| --- | --- | --- | --- |
-| `suzhan` | `/api/divination/suzhan` | `analysis_year`/`analysis_month`/`analysis_day`、`calendar_basis`、`calendar_profile`；已知钟时需 `analysis_hour`（可选 `analysis_minute`）、`analysis_timezone`、`analysis_latitude`、`analysis_longitude`（或 `analysis_place`） | [suzhan.json](../../contracts/suzhan.json) |
-| `sukuyo_compatibility` | `/api/compatibility/sukuyo` | `person1_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`person2_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`distance_rule` | [sukuyo_compatibility.json](../../contracts/sukuyo_compatibility.json) |
+| 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 |
+| --- | --- | --- |
+| `suzhan` | `/api/divination/suzhan` | `analysis_year`/`analysis_month`/`analysis_day`、`calendar_basis`、`calendar_profile`；已知钟时需 `analysis_hour`（可选 `analysis_minute`）、`analysis_timezone`、`analysis_latitude`、`analysis_longitude`（或 `analysis_place`） |
+| `sukuyo_compatibility` | `/api/compatibility/sukuyo` | `person1_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`person2_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`distance_rule` |
 
 ## 核心规则与口径
 

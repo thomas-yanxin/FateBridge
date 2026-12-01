@@ -149,7 +149,7 @@ def _planet_view(subject: Any, planet: str) -> dict[str, Any]:
 def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     """Return observable conditions for the requested candidate moment."""
     if topic_id not in TOPIC_MASTER:
-        raise ValueError("不支持的择日主题；医疗择时不开放")
+        raise ValueError("不支持的择日主题；请使用公开 topic_id 枚举")
     topic = TOPIC_MASTER[topic_id]
 
     views = {planet: _planet_view(subject, planet) for planet in PLANET_ATTRIBUTES}

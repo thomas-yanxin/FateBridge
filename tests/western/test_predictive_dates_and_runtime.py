@@ -67,7 +67,7 @@ def test_timing_aggregate_validates_age_and_preserves_far_future_layers(
         result["time_lords"]["zodiacal_releasing"]["spirit"]["current_level_1"] is None
     )
     assert result["time_lords"]["firdaria"]["current_major"] is not None
-    assert "Spirit 黄道释放 L1 未知" in result["summary"]
+    assert "summary" not in result
     assert (
         result["returns"]["solar_return"]["calculation_basis"]["ephemeris_model"]
         == "moshier"

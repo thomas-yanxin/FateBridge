@@ -1,17 +1,38 @@
-"""Explicit-source Mei Hua application service; never substitute the clock."""
+"""Mei Hua application services (time-cast and explicit-source casting)."""
 
+from __future__ import annotations
+
+from copy import deepcopy
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any
 
 from pydantic import JsonValue, TypeAdapter
 
+from fatebridge.core.almanac import (
+    LUNAR_SUPPORTED_SOLAR_END,
+    LUNAR_SUPPORTED_SOLAR_START,
+    build_calendar_context,
+    get_day_ganzhi,
+)
+from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.divination import build_meihua_interpretation
-from fatebridge.core.meihua.casting import cast_explicit_meihua
+from fatebridge.core.meihua.casting import (
+    MeihuaUnspecifiedClockError,
+    cast_explicit_meihua,
+    resolve_meihua_cast_datetime,
+    resolve_meihua_clock,
+)
 from fatebridge.core.meihua.relations import (
     build_meihua_evidence,
     ensure_observation_method_context,
 )
-from fatebridge.core.meihua.texts import explicit_ruleset
+from fatebridge.core.meihua.texts import (
+    calendar_label_precision,
+    explicit_ruleset,
+    solar_reference_notice,
+    solar_term_date_reference,
+)
 from fatebridge.core.meihua.topics import (
     apply_day_qi,
     apply_external_omens,
@@ -19,8 +40,8 @@ from fatebridge.core.meihua.topics import (
     apply_observation_context,
     apply_reputation_supplement,
     apply_situational_responses,
+    apply_stage_emphasis,
     build_general_casting_readings,
-    general_casting_summary,
     reported_day_qi_context,
 )
 from fatebridge.core.requests.base import BRANCH_TO_ZH, TRIGRAM_TO_ZH
@@ -30,7 +51,9 @@ from fatebridge.core.requests.meihua import (
     MeihuaInterpretationOptions,
 )
 from fatebridge.core.zhouyi import classical_hexagram
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.formatting import create_pillar_dict
+from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 _BRANCH_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in BRANCH_TO_ZH.items()}
 _TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
@@ -60,7 +83,16 @@ def normalize_day_qi_context(
     if context is None:
         return None
     if topic == "weather":
-        raise ValueError("所选日气体用条款仅用于人事分支，不能套用天时占")
+        raise ParameterError(
+            "所选日气体用条款仅用于人事分支，不能套用天时占",
+            [
+                {
+                    "path": "day_qi_context",
+                    "code": "incompatible_with_topic",
+                    "constraints": {"disallowed_topics": ["weather"]},
+                }
+            ],
+        )
     return MeihuaDayQiContext.model_validate(context).model_dump(mode="json")
 
 
@@ -84,8 +116,15 @@ def calculate_meihua_cast(
     season_month_branch_zh: str | None = None
     if season_month_branch is not None:
         if season_month_branch not in _BRANCH_ZH_BY_SLUG:
-            raise ValueError(
-                f"season_month_branch 必须为 {', '.join(_BRANCH_ZH_BY_SLUG)}"
+            raise ParameterError(
+                f"season_month_branch 必须为 {', '.join(_BRANCH_ZH_BY_SLUG)}",
+                [
+                    {
+                        "path": "season_month_branch",
+                        "code": "enum",
+                        "constraints": {"allowed": list(_BRANCH_ZH_BY_SLUG)},
+                    }
+                ],
             )
         season_month_branch_zh = _BRANCH_ZH_BY_SLUG[season_month_branch]
     normalized_day_qi = normalize_day_qi_context(day_qi_context, interpretation_topic)
@@ -156,10 +195,6 @@ def calculate_meihua_cast(
         interpretation.update(
             build_general_casting_readings(cast, season_month_branch_zh)
         )
-        if interpretation["casting_readings"]:
-            interpretation["comprehensive_judgement"] = general_casting_summary(
-                interpretation["casting_readings"]
-            )
 
     if cast["seed"].get("count_boundary_status") == "convention_changes_result":
         interpretation["status"] = "conditional_on_declared_convention"
@@ -287,5 +322,322 @@ def calculate_meihua_cast(
             ),
         },
         "interpretation": interpretation,
-        "summary": interpretation["comprehensive_judgement"],
+    }
+
+
+def _civil_day_qi_context(moment: datetime, *, bazi_day_ganzhi: str) -> dict[str, Any]:
+    """Build civil midnight vs. 23:00 zi-hour day-ganzhi candidates for Meihua."""
+    civil = moment.date()
+    selected = get_day_ganzhi(civil.year, civil.month, civil.day)
+    zi_date = civil + timedelta(days=int(moment.hour == 23))
+    zi = get_day_ganzhi(zi_date.year, zi_date.month, zi_date.day)
+    candidates = [
+        {
+            "id": "local_midnight",
+            "date": civil.isoformat(),
+            "ganzhi": selected,
+            "day_branch": selected[1],
+        }
+    ]
+    if moment.hour == 23:
+        candidates.append(
+            {
+                "id": "zi_start",
+                "date": zi_date.isoformat(),
+                "ganzhi": zi,
+                "day_branch": zi[1],
+            }
+        )
+    return {
+        "selected_candidate_id": "local_midnight",
+        "candidates": candidates,
+        "bazi_day_ganzhi": bazi_day_ganzhi,
+    }
+
+
+@calculation_guard("梅花时卦分析")
+def calculate_meihua_analysis(
+    *,
+    analysis_year: int,
+    analysis_month: int,
+    analysis_day: int,
+    analysis_hour: int,
+    analysis_minute: int | None = None,
+    analysis_second: int | None = None,
+    analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
+    analysis_longitude: float | None = None,
+    use_true_solar_time: bool = False,
+    question: str | None = None,
+    interpretation_topic: str = "general",
+    weather_context: dict[str, Any] | None = None,
+    external_observations: list[dict[str, Any]] | None = None,
+    matter_scenario: str | None = None,
+    observer_activity: str | None = None,
+    observation_context: dict[str, Any] | None = None,
+    response_context: dict[str, Any] | None = None,
+    reputation_context: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """梅花时卦分析工具 - 按指定时刻生成本卦、变卦、互卦、错卦、综卦与体用关系。"""
+    options = MeihuaInterpretationOptions.model_validate(
+        {
+            "interpretation_topic": interpretation_topic,
+            "weather_context": weather_context,
+            "reputation_context": reputation_context,
+            "response_context": response_context,
+            "observation_context": observation_context,
+            "observer_activity": observer_activity,
+            "matter_scenario": matter_scenario,
+            "external_observations": external_observations,
+        }
+    )
+    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    if analysis_minute is not None and (
+        type(analysis_minute) is not int or not 0 <= analysis_minute <= 59
+    ):
+        return ParameterError(
+            "analysis_minute须为已确认的0至59整数分钟；未知时省略。",
+            [{"path": "analysis_minute", "code": "invalid_civil_minute"}],
+        ).as_result()
+    if analysis_second is not None and (
+        type(analysis_second) is not int or not 0 <= analysis_second <= 59
+    ):
+        return ParameterError(
+            "analysis_second须为已确认的0至59整秒；未知时省略，不支持闰秒标签60。",
+            [{"path": "analysis_second", "code": "invalid_civil_second"}],
+        ).as_result()
+
+    analysis_datetime = datetime(
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        analysis_hour,
+        0 if analysis_minute is None else analysis_minute,
+        0 if analysis_second is None else analysis_second,
+    )
+    try:
+        analysis_datetime, clock_resolution = resolve_meihua_clock(
+            analysis_datetime,
+            timezone_name,
+            analysis_utc_offset,
+            seconds_supplied=analysis_second is not None,
+            minute_supplied=analysis_minute is not None,
+            component_provenance="direct_service_optional_components",
+        )
+    except MeihuaUnspecifiedClockError as error:
+        return ParameterError(
+            str(error),
+            [{"path": "analysis_timezone", "code": "unresolved_timezone_offset"}],
+        ).as_result()
+    except ParameterError as error:
+        return {**error.as_result(), "status_code": 422}
+    if (
+        not LUNAR_SUPPORTED_SOLAR_START
+        <= analysis_datetime.date()
+        <= LUNAR_SUPPORTED_SOLAR_END
+    ):
+        return {
+            "error": (
+                f"起卦日期超出农历支持区间{LUNAR_SUPPORTED_SOLAR_START.isoformat()}"
+                f"至{LUNAR_SUPPORTED_SOLAR_END.isoformat()}。"
+            ),
+            "error_code": "validation_error",
+            "status_code": 422,
+            "retryable": False,
+            "issues": [{"path": "analysis_date", "code": "unsupported_calendar_date"}],
+        }
+
+    cast_datetime, solar_meta = resolve_meihua_cast_datetime(
+        analysis_datetime,
+        timezone_name=timezone_name,
+        longitude=analysis_longitude,
+        use_true_solar_time=use_true_solar_time,
+    )
+    pillars = BaZiCalendar.get_four_pillars(
+        cast_datetime,
+        timezone_name=timezone_name,
+    )
+    calendar_context = build_calendar_context(
+        cast_datetime,
+        timezone_name=timezone_name,
+        pillars=pillars,
+    )
+    lunar_calendar = calendar_context.get("lunar_calendar") or {}
+    raw_meihua = lunar_calendar.get("meihua")
+    meihua = deepcopy(raw_meihua) if raw_meihua else None
+
+    if not meihua:
+        # A missing lunar context is a runtime-dependency problem, not a
+        # user-input problem, so surface it as 503 with an explicit
+        # error_code so clients and the HTTP layer can distinguish it.
+        return {
+            "error": "当前环境缺少农历上下文，无法生成梅花时卦。",
+            "analysis_type": "梅花时卦分析",
+            "error_code": "dependency_missing",
+            "status_code": 503,
+            "retryable": False,
+        }
+
+    meihua.update(
+        {
+            "ruleset_id": "meihua_lunar_time_v1",
+            "year_boundary": "lunar_new_year",
+            "leap_month_rule": "use_lunar_month_number_without_increment",
+            "mutual_rule": "qian_kun_use_changed_hexagram_otherwise_base",
+        }
+    )
+    for key in (
+        "base_hexagram",
+        "changed_hexagram",
+    ):
+        meihua[key]["classical"] = classical_hexagram(meihua[key]["binary_code"])
+    meihua.update(
+        build_meihua_evidence(
+            meihua,
+            lunar_year=lunar_calendar["year"],
+            is_leap_month=lunar_calendar["is_leap_month"],
+            timezone_name=timezone_name,
+            month_branch=calendar_context["bazi_month_boundary"]["branch"],
+        )
+    )
+    meihua["calendar_policy"]["true_solar_time_applied"] = solar_meta[
+        "true_solar_time_applied"
+    ]
+    meihua["calendar_policy"]["civil_clock_resolution"] = clock_resolution
+    label_precision = calendar_label_precision(analysis_datetime.date())
+    meihua["calendar_policy"]["label_precision"] = label_precision
+    solar_reference = solar_term_date_reference(calendar_context)
+    meihua["calendar_policy"]["solar_term_date_reference"] = solar_reference
+    calendar_context["lunar_calendar"] = {**lunar_calendar, "meihua": meihua}
+    interpretation = build_meihua_interpretation(
+        meihua,
+        interpretation_topic=interpretation_topic,
+        weather_context=weather_context,
+    )
+
+    apply_external_omens(
+        meihua,
+        interpretation,
+        (
+            [
+                item.model_dump(mode="json", exclude_none=True)
+                for item in options.external_observations
+            ]
+            if options.external_observations is not None
+            else None
+        ),
+    )
+
+    apply_stage_emphasis(
+        meihua,
+        interpretation,
+        matter_scenario=options.matter_scenario,
+        scenario_fact_path="analysis_context.matter_scenario",
+    )
+
+    apply_motion_context(
+        meihua,
+        interpretation,
+        observer_activity=options.observer_activity,
+        observer_fact_path="analysis_context.observer_activity",
+    )
+
+    normalized_observation = (
+        options.observation_context.model_dump(mode="json")
+        if options.observation_context is not None
+        else None
+    )
+    apply_observation_context(
+        meihua,
+        interpretation,
+        normalized_observation,
+        context_fact_path="analysis_context.observation_context",
+    )
+
+    apply_day_qi(
+        meihua,
+        interpretation,
+        (
+            _civil_day_qi_context(
+                analysis_datetime, bazi_day_ganzhi=str(lunar_calendar["day_ganzhi"])
+            )
+            if interpretation_topic != "weather"
+            else None
+        ),
+    )
+
+    normalized_response = (
+        options.response_context.model_dump(mode="json")
+        if options.response_context is not None
+        else None
+    )
+    apply_situational_responses(
+        meihua,
+        interpretation,
+        normalized_response,
+        context_fact_path="analysis_context.response_context",
+    )
+    reference_notice = solar_reference_notice(solar_reference)
+    if reference_notice is not None:
+        interpretation["solar_term_date_reference_notice"] = reference_notice
+
+    normalized_reputation = (
+        options.reputation_context.model_dump(mode="json", exclude_none=True)
+        if options.reputation_context is not None
+        else None
+    )
+    apply_reputation_supplement(
+        meihua,
+        interpretation,
+        context=normalized_reputation,
+        context_fact_path="analysis_context.reputation_context",
+    )
+
+    return {
+        **meihua,
+        "analysis_type": "梅花时卦分析",
+        "analysis_context": {
+            **(
+                {"reputation_context": normalized_reputation}
+                if reputation_context is not None
+                else {}
+            ),
+            **(
+                {"response_context": normalized_response}
+                if response_context is not None
+                else {}
+            ),
+            **(
+                {"observation_context": normalized_observation}
+                if observation_context is not None
+                else {}
+            ),
+            **(
+                {"observer_activity": observer_activity}
+                if observer_activity is not None
+                else {}
+            ),
+            **(
+                {"matter_scenario": matter_scenario}
+                if matter_scenario is not None
+                else {}
+            ),
+            "analysis_datetime": calendar_context["solar_datetime"],
+            "timezone": timezone_name,
+            "civil_utc_offset": clock_resolution["resolved_utc_offset"],
+            "civil_instant_utc": clock_resolution["instant_utc"],
+            "question": question or "",
+            "interpretation_topic": interpretation_topic,
+            **(
+                {"weather_context": weather_context}
+                if weather_context is not None
+                else {}
+            ),
+            "lunar_display": lunar_calendar.get("display"),
+            "current_jieqi": calendar_context["current_solar_term"]["name"],
+            "next_jieqi": calendar_context["next_solar_term"]["name"],
+        },
+        "four_pillars": create_pillar_dict(pillars),
+        "calendar_context": calendar_context,
+        "interpretation": interpretation,
     }

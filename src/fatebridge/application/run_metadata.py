@@ -3,6 +3,7 @@
 from collections import deque
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import TypeGuard
 from uuid import uuid4
 
 from pydantic import JsonValue
@@ -32,21 +33,39 @@ DOWNGRADED_EPHEMERIS_MODELS = frozenset(
 )
 
 
+_TRUNCATED_HIT_LIST_KEYS = (
+    "aspect_events",
+    "aspects",
+    "parallels",
+    "activations",
+    "candidate_windows",
+    "exact_aspects",
+    "ingresses",
+)
+
+
+def _is_int(value: JsonValue) -> TypeGuard[int]:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
 def _is_truncated_record(current: dict[str, JsonValue]) -> bool:
-    if (
-        current.get("aspect_events_truncated") is True
-        or current.get("aspects_truncated") is True
-        or current.get("truncated") is True
+    if current.get("truncated") is True or any(
+        key.endswith("_truncated") and value is True for key, value in current.items()
     ):
         return True
-    aspect_events = current.get("aspect_events")
-    aspect_events_total = current.get("aspect_events_total_count")
-    return (
-        isinstance(aspect_events, list)
-        and isinstance(aspect_events_total, int)
-        and not isinstance(aspect_events_total, bool)
-        and len(aspect_events) < aspect_events_total
-    )
+    for key, value in current.items():
+        if not key.endswith("_returned_count") or not _is_int(value):
+            continue
+        prefix = key.removesuffix("_returned_count")
+        total = current.get(f"{prefix}_total_count")
+        if _is_int(total) and value < total:
+            return True
+    for list_key in _TRUNCATED_HIT_LIST_KEYS:
+        items = current.get(list_key)
+        total = current.get(f"{list_key}_total_count")
+        if isinstance(items, list) and _is_int(total) and len(items) < total:
+            return True
+    return False
 
 
 def _inspect_runtime(

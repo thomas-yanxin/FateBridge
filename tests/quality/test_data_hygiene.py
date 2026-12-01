@@ -53,16 +53,3 @@ def test_every_packaged_data_file_is_referenced_by_source() -> None:
     assert (
         not unreferenced
     ), f"Unreferenced files in src/fatebridge/data/: {unreferenced}"
-
-
-def test_numerology_source_catalogue_paths_exist() -> None:
-    """Every entry in numerology-sources-v1.json must resolve to an existing file."""
-    catalogue = json.loads(
-        (DATA_DIR / "knowledge" / "numerology-sources-v1.json").read_bytes()
-    )
-    missing = [
-        entry["source_path"]
-        for entry in catalogue["sources"]
-        if not (DATA_DIR / entry["source_path"]).is_file()
-    ]
-    assert not missing, f"Missing numerology source files: {missing}"

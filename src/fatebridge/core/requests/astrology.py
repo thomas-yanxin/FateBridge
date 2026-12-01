@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from datetime import datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import (
     AwareDatetime,
@@ -102,17 +102,19 @@ class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
     use_true_solar_time: bool = Field(
         default=False,
         description=(
-            "Rebase the birth clock onto true solar time (longitude + equation of "
-            "time). Default OFF: western astrology conventionally casts on the "
-            "recorded civil (zone) clock time. Set true to align the western chart "
-            "with the BaZi engine's apparent-solar instant."
-            " Guolao and Indian charts preserve the recorded civil instant and report the solar clock separately."
+            "Compute apparent solar time adjustment (longitude + equation of time) while "
+            "preserving the recorded civil physical instant. Default OFF; set true to "
+            "report true_solar correction alongside the chart."
         ),
     )
 
 
 class SolarBirthClockFields(AstroChartRequest):
     """Shared birth clock basis and seconds for Germany and 13-sector charts."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_clock_basis != 'civil' requires omitting birth_timezone and use_true_solar_time=false",
+    )
 
     birth_clock_basis: Literal["civil", "local_mean_solar", "local_apparent_solar"] = (
         Field(
@@ -171,6 +173,10 @@ class AstroSpecialtyRequest(SolarBirthClockFields):
 class AstroGermanyRequest(AstroSpecialtyRequest):
     """Optional target instant enables the explicit true-solar-arc layer."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "max_mixed_pair_contacts requires analysis_datetime",
+    )
+
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",
         description="Fallback when quadrant houses fail at |lat| >= 66.5°: error (default), porphyry, or whole_sign.",
@@ -188,16 +194,16 @@ class AstroGermanyRequest(AstroSpecialtyRequest):
         description="Optional ISO target instant with timezone offset for true-solar-arc biwheel geometry and the explicitly named Witte-1924 ecliptic day-meridian equation. Uses a 365.25-day Julian symbolic year key, within 0..150 key years after effective birth. Omit for natal only. Symbolic directions/meridians are not physical target positions or event-success probabilities.",
     )
     max_higher_factor_contacts: int | None = Field(
-        default=12,
+        default=None,
         ge=1,
         le=500,
-        description="Maximum three-factor and four-factor contacts returned per dial, sorted by tightest orb; null returns all contacts within orb.",
+        description="Optional cap on three-factor and four-factor contacts returned per dial, sorted by tightest orb (default null returns all contacts within orb).",
     )
     max_mixed_pair_contacts: int | None = Field(
-        default=2,
+        default=None,
         ge=1,
         le=200,
-        description="Maximum arc-dependent and arc-invariant mixed-pair relation groups returned per dial when analysis_datetime is set; null returns all groups within orb.",
+        description="Optional cap on arc-dependent and arc-invariant mixed-pair relation groups returned per dial when analysis_datetime is set (default null returns all groups within orb).",
     )
 
     @model_validator(mode="after")
@@ -225,10 +231,6 @@ class AstroNatalChartRequest(AstroChartRequest):
         default="error",
         description="Fallback when quadrant houses fail at high latitudes (|lat| >= 66.5°): error (default), porphyry, or whole_sign.",
     )
-    include_minor_aspects: bool = Field(
-        default=False,
-        description="Include minor aspects (30° semisextile, 45° semisquare, 72° quintile, 135° sesquiquadrate, 150° quincunx).",
-    )
     max_aspects: int | None = Field(
         default=None,
         ge=1,
@@ -254,6 +256,10 @@ class AstroNatalChartRequest(AstroChartRequest):
 
 class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest):
     """Flat (non-nested) relative/synastry chart request for tool surfaces."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "inner and outer each require birth_place OR (birth_longitude and birth_latitude); composite_house_method requires relative_mode='composite'",
+    )
 
     davison_variant: Literal["uncorrected", "corrected", "spherical"] = Field(
         default="uncorrected",

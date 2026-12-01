@@ -9,14 +9,17 @@ from typing import Any, Literal, NamedTuple
 from pydantic_core import PydanticCustomError
 from typing_extensions import NotRequired, TypedDict
 
+from fatebridge.core.divination import compose_meihua_hexagram
 from fatebridge.core.meihua.relations import meihua_stage_relations
 from fatebridge.core.meihua.texts import load_meihua_json
+from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.utils.civil_clock import (
     format_utc_offset,
     resolve_civil_clock,
     utc_instant,
 )
 from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 from fatebridge.utils.timezones import LocalClockError, timezone_rules_metadata
 
 BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
@@ -224,9 +227,6 @@ def resolve_meihua_cast_datetime(
         }
     if longitude is None:
         raise ValueError("梅花真太阳时起卦需要提供经度 longitude。")
-    from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
-    from fatebridge.utils.solar_time import calculate_solar_time_adjustment
-
     tz_name = (
         timezone_name or getattr(moment.tzinfo, "key", None) or DEFAULT_BIRTH_TIMEZONE
     )
@@ -271,17 +271,6 @@ def clock_input_receipt(
         "calendar_stability": "not_assessed",
         "statement": statement,
     }
-
-
-def apply_clock_input_notice(
-    interpretation: dict[str, Any], clock: CivilClockEvidence
-) -> None:
-    """Attach clock_input binding notice when optional clock components are omitted."""
-    receipt = clock["input_components"]
-    if receipt["omitted_components"]:
-        for key in ("comprehensive_judgement", "traditional_judgement"):
-            if interpretation.get(key):
-                interpretation[key] = receipt["statement"] + " " + interpretation[key]
 
 
 def resolve_meihua_clock(
@@ -372,10 +361,6 @@ def _resolve_reported_observation(
             "trigram": direction["trigram"],
             "number": direction["number"],
         },
-        "summary": (
-            f"端法依所报{subject['label']}、{role_label}{direction['label']}方，"
-            f"取上{subject['trigram']}、下{direction['trigram']}。"
-        ),
     }
     return subject["number"], direction["number"], basis
 
@@ -419,8 +404,6 @@ def cast_explicit_meihua(
     casting: dict[str, Any],
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Cast an explicit Meihua hexagram across all 12 supported methods."""
-    from fatebridge.core.divination import compose_meihua_hexagram
-
     parameters = dict(casting)
     method = parameters["method"]
     hour = (

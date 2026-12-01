@@ -215,11 +215,9 @@ Japanese calendar candidate research fixtures
 
 SAT T2465 selected primary quotations and apparatus (2026-10-22)
 The Hinoo research addendum cites selected calendar passages and manuscript
-apparatus from the SAT Daizokyo Text Database, University of Tokyo. The
-complete publisher HTML response is kept only as a private local research
-capture; it is not redistributed in the source tree or package. Selected
-quotations, source URLs, fingerprints and a verification script document the
-research result. SAT terms: https://21dzk.l.u-tokyo.ac.jp/SAT/termsofuse.html
+apparatus from the SAT Daizokyo Text Database, University of Tokyo. Selected
+quotations and source URLs document the scholarly references. SAT terms:
+https://21dzk.l.u-tokyo.ac.jp/SAT/termsofuse.html
 This acknowledgement does not assert a grant for full database redistribution
 or a completed manuscript or facsimile collation.
 
@@ -244,8 +242,7 @@ Selected lunar-day rows and variant apparatus are attributed to CBETA TEI P5
 T21n1299 (header dated 2025-01-30) and the University of Tokyo SAT database.
 CBETA source: https://raw.githubusercontent.com/cbeta-org/xml-p5/master/T/T21/T21n1299.xml
 SAT selected response: https://21dzk.l.u-tokyo.ac.jp/SAT/ddb-sat2.php?mode=detail&useid=1299_,00,0399&nonum=&kaeri=
-Only selected quotations and fingerprints are redistributed here. Complete
-responses remain private research captures. The SAT response is a selected
+Only selected quotations and apparatus notes are redistributed here. The SAT response is a selected
 text window, not the complete T1299 work. Ming readings are reconstructed
 from the apparatus and are not an independently collated Ming edition.
 SAT terms: https://21dzk.l.u-tokyo.ac.jp/SAT/termsofuse.html

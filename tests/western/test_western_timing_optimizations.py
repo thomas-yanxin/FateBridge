@@ -159,7 +159,6 @@ def test_western_timing_selective_techniques_and_validate_output(
         "natal_reference",
         "transits",
         "time_lords",
-        "summary",
         "run_metadata",
     }
     assert list(raw["time_lords"].keys()) == ["firdaria"]
@@ -193,26 +192,25 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
         audited["time_lords"]["firdaria"]["current_sub"]
         == full["time_lords"]["firdaria"]["current_sub"]
     )
-    assert "月返" not in delivered["summary"]
-    assert "黄道释放" not in delivered["summary"]
-    assert "主限" not in delivered["summary"]
-    assert "太阳返照" in delivered["summary"]
-    assert "法达" in delivered["summary"]
-    assert "黄道释放" in full["summary"]
+    assert "summary" not in delivered
+    assert "summary" not in full
+    assert "lunar_return" not in delivered["returns"]
+    assert "zodiacal_releasing" not in delivered["time_lords"]
+    assert "primary_directions" not in delivered["directions"]
+    assert "solar_return" in delivered["returns"]
+    assert "firdaria" in delivered["time_lords"]
+    assert "zodiacal_releasing" in full["time_lords"]
     for view_name in ("lunar_return", "solar_arc", "career"):
         view_out = deliver_response(raw, spec=spec, include=[view_name])
-        assert isinstance(view_out["summary"], str) and view_out["summary"]
-        assert "黄道释放" not in view_out["summary"]
+        assert "zodiacal_releasing" not in view_out["time_lords"]
         if view_name == "lunar_return":
-            assert "月返" in view_out["summary"]
+            assert "lunar_return" in view_out["returns"]
         if view_name == "career":
-            assert "太阳弧" in view_out["summary"]
-            assert "主限" in view_out["summary"]
+            assert "solar_arc" in view_out["directions"]
+            assert "primary_directions" in view_out["directions"]
 
-    stage_proj = deliver_response(
-        raw, spec=spec, fields=["time_lords.firdaria", "summary"]
-    )
-    assert "法达" in stage_proj["summary"] and "行运太阳" not in stage_proj["summary"]
+    stage_proj = deliver_response(raw, spec=spec, fields=["time_lords.firdaria"])
+    assert "firdaria" in stage_proj["time_lords"] and "transits" not in stage_proj
 
 
 def test_western_timing_rejects_empty_or_invalid_techniques() -> None:
@@ -322,7 +320,7 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
         analysis_datetime=dt,
         pd_method="placidus",
         pd_time_key="ptolemy",
-        pd_type=0,
+        pd_type="direct",
         pd_aspects=None,
     )
     assert ea_calls == 1

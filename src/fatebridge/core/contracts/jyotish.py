@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from pydantic import Field
 
-from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput
+from fatebridge.core.contracts.astro import ChartPerson
+from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.common import AnalysisContext
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
@@ -13,7 +15,7 @@ from fatebridge.core.contracts.midpoints import (
     SolarEphemerisReference,
     SolarPositionBody,
 )
-from fatebridge.core.receipt_models import Object
+from fatebridge.core.receipt_models import Object, RunMetadata
 
 
 class JyotishDignity(PartialOutput):
@@ -523,3 +525,17 @@ class Vimshottari(PartialOutput):
     natal_ruler_context: list[Object] | None = None
     rule_ids: list[str] | None = AUDIT_FACT
     interpretation_scope: str | None = None
+
+
+class VedicChartOutput(JyotishIndia, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    person_info: ChartPerson | None = None
+
+
+class VimshottariDashaOutput(Vimshottari, ProjectedOutput):
+    run_metadata: RunMetadata | None = None
+    analysis_context: AnalysisContext | None = None
+    ashtottari: Object | None = None
+    chara: Object | None = None
+    person_info: ChartPerson | None = None
+    yogini: Object | None = None

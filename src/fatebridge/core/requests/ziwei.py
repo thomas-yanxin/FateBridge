@@ -51,9 +51,9 @@ class ZiweiSharedOptions(FateBridgeRequest):
         default=DEFAULT_ZIWEI_PROFILE,
         description="紫微规则配置：iztro_2_5_8（软件基线）或 quanshu_v2_excerpt（全书摘录）。",
     )
-    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = Field(
         default=None,
-        description="闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
+        description="本命盘闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
     )
     sihua_source: ZiweiSihuaSource = Field(
         default="rule_profile",

@@ -15,7 +15,11 @@ from typing import Any
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.ephemeris_integrity import _packaged_manifest
-from fatebridge.core.astro.native_identity import binding_distribution_version
+from fatebridge.core.astro.native_identity import (
+    PYSWISSEPH_VERSION,
+    SWISSEPH_VERSION_PAIR,
+    binding_distribution_version,
+)
 from fatebridge.core.astro.orbits import ORBITAL_MODEL
 from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
 from fatebridge.core.jpl_ephemeris import configured_jpl_file, jpl_header
@@ -181,7 +185,7 @@ def jpl_time_scale_policy() -> dict[str, Any]:
     """Describe the inspected native approximation; do not change an epoch."""
     native = str(getattr(runtime.swe, "version", "unavailable"))
     binding = binding_distribution_version(runtime.swe, version)
-    inspected = (native, binding) == ("2.10.03", "2.10.3.2")
+    inspected = (native, binding) == SWISSEPH_VERSION_PAIR
     return {
         "policy_id": "swiss_native_tt_as_tdb_argument_v1",
         "status": "source_inspected" if inspected else "unverified_native_version",
@@ -191,7 +195,7 @@ def jpl_time_scale_policy() -> dict[str, Any]:
         "raw_header_time_scale": "TDB",
         "tt_tdb_conversion_applied": False if inspected else None,
         "source_documented_maximum_difference_seconds": 0.002 if inspected else None,
-        "source_function": "pyswisseph2.10.3.2/libswe/sweph.c:jplplan",
+        "source_function": f"pyswisseph{PYSWISSEPH_VERSION}/libswe/sweph.c:jplplan",
         "scope": "Native source documents Teph approximately TDB approximately TT. The .002 second value is its documented estimate, not a new observational bound or an implemented time conversion. Numerical positions and rates are unchanged.",
     }
 

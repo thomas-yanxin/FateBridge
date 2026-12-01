@@ -8,18 +8,14 @@ from typing import Any, Literal
 
 from fatebridge.core.astro.birth_clock import resolve_solar_epoch
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
-from fatebridge.core.astro.solar_rebase import (
-    rebase_solar_datetime,
-    solar_rebase_adjustment,
-)
 from fatebridge.core.astro.time_scales import EphemerisTime, ephemeris_time
-from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
-from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.places import resolve_birth_place_context
-from fatebridge.utils.solar_time import (
+from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
 )
+from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
+from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.places import resolve_birth_place_context
 from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
 
 
@@ -46,7 +42,6 @@ class AstroBirthInfo:
     solar_datetime: datetime | None = None
     recorded_datetime: datetime | None = None
     clock_conversion: dict[str, Any] | None = None
-    solar_time_reference: dict[str, Any] | None = None
     timezone_source: Literal[
         "birth_timezone", "birth_place", "default_utc", "solar_clock_conversion"
     ] = "birth_timezone"
@@ -140,7 +135,6 @@ def build_astro_birth_info(
     name: str | None = None,
     birth_place: str | None = None,
     use_true_solar_time: bool = False,
-    preserve_instant: bool = False,
     solar_clock_ephemeris_policy: str = "auto",
     require_resolved_timezone: bool = False,
     allow_native_solar_epoch: bool = False,
@@ -225,50 +219,31 @@ def build_astro_birth_info(
     )
     validate_local_clock(local_datetime)
     recorded_datetime = local_datetime
-    # Legacy callers rebase onto the apparent Sun (longitude + equation of
-    # time). Physical-epoch callers preserve the civil instant and use
-    # solar_datetime only as a wall-clock label, never a new zone timestamp.
+    # Always preserve the physical civil instant; solar_datetime is a wall-clock
+    # label only, never a shifted zone timestamp.
     correction_minutes = 0.0
     solar_datetime = None
-    solar_time_reference = None
     if use_true_solar_time:
-        if not preserve_instant:
-            adjustment, solar_time_reference = solar_rebase_adjustment(
-                local_datetime, timezone_name, effective_longitude
-            )
-        else:
-            adjustment = calculate_solar_time_adjustment(
-                datetime(
-                    birth_year,
-                    birth_month,
-                    birth_day,
-                    birth_hour,
-                    birth_minute,
-                    birth_second,
-                    birth_microsecond,
-                ),
-                timezone_name,
-                effective_longitude,
-                strategy=SOLAR_TIME_STRATEGY_APPARENT,
-            )
+        adjustment = calculate_solar_time_adjustment(
+            datetime(
+                birth_year,
+                birth_month,
+                birth_day,
+                birth_hour,
+                birth_minute,
+                birth_second,
+                birth_microsecond,
+            ),
+            timezone_name,
+            effective_longitude,
+            strategy=SOLAR_TIME_STRATEGY_APPARENT,
+        )
         correction_minutes = adjustment["total_correction_minutes"]
         solar_delta = timedelta(minutes=correction_minutes)
         try:
-            solar_datetime = (
-                local_datetime + solar_delta
-                if preserve_instant
-                else rebase_solar_datetime(local_datetime, correction_minutes)
-            )
+            solar_datetime = local_datetime + solar_delta
         except OverflowError:
-            # A valid physical instant can have a solar wall label outside
-            # Python's year1..9999 representation. Presentation must not move
-            # or invalidate that instant; legacy rebasing still rejects it.
-            if not preserve_instant:
-                raise
             solar_datetime = None
-        if not preserve_instant:
-            assert solar_datetime is not None
-            local_datetime = solar_datetime
     utc_datetime = utc_calendar(local_datetime).as_datetime()
     return AstroBirthInfo(
         name=(name or "未提供").strip() or "未提供",
@@ -281,7 +256,6 @@ def build_astro_birth_info(
         applied_true_solar=use_true_solar_time,
         solar_correction_minutes=round(correction_minutes, 4),
         solar_datetime=solar_datetime,
-        solar_time_reference=solar_time_reference,
         recorded_datetime=recorded_datetime,
         timezone_source=timezone_source,
     )

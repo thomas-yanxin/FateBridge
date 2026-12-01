@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date
 
 from fatebridge.core.metaphysics.ren_calendar import derive_birth_year_fate_from_date
-from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiuRengGodsRequest
+from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiurenChartRequest
 from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liureng_gods
 
 
@@ -69,7 +69,7 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
     )
     assert "error" in conflict_res
 
-    lr_req = LiuRengGodsRequest(
+    lr_req = LiurenChartRequest(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,

@@ -554,15 +554,6 @@ class RecordedPhysicalGrid(PartialOutput):
     maximum_gap_si_seconds: float | None = None
 
 
-class SampleSolarRebase(PartialOutput):
-    nominal_utc_origin: str | None = None
-    shift_seconds: float | None = None
-    sun_apparent_ra_degrees: float | None = None
-    greenwich_apparent_sidereal_degrees: float | None = None
-    solar_ephemeris_model: str | None = None
-    utc_rule_state: str | None = None
-
-
 class PhysicalSampleTiming(PartialOutput):
     recorded_tt_jd_exact: str | None = Field(
         default=None,
@@ -573,7 +564,6 @@ class PhysicalSampleTiming(PartialOutput):
     effective_ut1_jd_exact: str | None = None
     recorded_label_status: str | None = None
     effective_label_status: str | None = None
-    solar_rebase: SampleSolarRebase | None = None
 
 
 class TimeSample(PartialOutput):

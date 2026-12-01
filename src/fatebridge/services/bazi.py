@@ -63,7 +63,7 @@ def _build_timing_overview(
     *,
     birth_context: BirthComputationContext,
     analysis_date: datetime,
-    analysis_calendar_context: dict[str, Any] | None = None,
+    analysis_calendar: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     timing_state = build_current_timing_state(
         birth_context,
@@ -81,14 +81,10 @@ def _build_timing_overview(
     liuri_info = liuri_result["liuri_info"]
     liushi_info = liushi_result["liushi_info"]
     current_solar_term_name = (
-        (analysis_calendar_context or {})
-        .get("current_solar_term", {})
-        .get("name", "unknown")
+        (analysis_calendar or {}).get("current_solar_term", {}).get("name", "unknown")
     )
     next_solar_term_name = (
-        (analysis_calendar_context or {})
-        .get("next_solar_term", {})
-        .get("name", "unknown")
+        (analysis_calendar or {}).get("next_solar_term", {}).get("name", "unknown")
     )
 
     return {
@@ -173,7 +169,7 @@ def calculate_bazi_birth(
         timezone_name=normalized.timezone,
         zi_hour_policy=zi_hour_policy,
     )
-    analysis_calendar_context = build_calendar_context(
+    analysis_calendar = build_calendar_context(
         analysis_date,
         timezone_name=normalized.timezone,
         pillars=analysis_pillars,
@@ -181,7 +177,7 @@ def calculate_bazi_birth(
     timing_overview = _build_timing_overview(
         birth_context=birth_context,
         analysis_date=analysis_date,
-        analysis_calendar_context=analysis_calendar_context,
+        analysis_calendar=analysis_calendar,
     )
     return {
         **base_analysis,
@@ -198,6 +194,6 @@ def calculate_bazi_birth(
         "shensha": shensha_profile["natal_entries"],
         "shensha_triggered": shensha_profile["triggered_natal"],
         "three_origins_shensha": shensha_profile["three_origins_entries"],
-        "analysis_calendar_context": analysis_calendar_context,
+        "analysis_calendar": analysis_calendar,
         "timing_overview": timing_overview,
     }

@@ -13,6 +13,10 @@ from importlib.metadata import PackageNotFoundError
 from pathlib import Path
 from typing import Protocol
 
+SWISSEPH_C_VERSION = "2.10.03"
+PYSWISSEPH_VERSION = "2.10.3.2"
+SWISSEPH_VERSION_PAIR = (SWISSEPH_C_VERSION, PYSWISSEPH_VERSION)
+
 
 class DistributionVersionResolver(Protocol):
     def __call__(self, distribution_name: str, /) -> str: ...

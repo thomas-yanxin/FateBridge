@@ -57,9 +57,13 @@ def test_profile_covers_public_birth_extrema_design_and_optional_cycle_horizon()
     schema = HumanDesignRequest.model_json_schema()["properties"]
     # Account conservatively for any legal civil UTC offset, the uncertainty
     # interval, and the actual existing Design search bracket/horizon.
-    margin = timedelta(
-        days=1, minutes=schema["birth_time_uncertainty_minutes"]["maximum"]
+    uncertainty_schema = schema["birth_time_uncertainty_minutes"]
+    max_uncertainty = max(
+        branch["maximum"]
+        for branch in uncertainty_schema.get("anyOf", [uncertainty_schema])
+        if "maximum" in branch
     )
+    margin = timedelta(days=1, minutes=max_uncertainty)
     first = (
         datetime(schema["birth_year"]["minimum"], 1, 1) - margin - timedelta(days=110)
     )

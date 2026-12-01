@@ -68,8 +68,7 @@ def test_core_chart_variants_expose_variant_specific_fields() -> None:
     assert india["moon_nakshatra"]
 
     assert "interpretation" not in chart
-    assert isinstance(chart["summary"], str)
-    assert "个星体与虚点" in chart["summary"]
+    assert "summary" not in chart
     assert all(
         set(item) >= {"source", "target", "aspect", "orb"}
         and "planet_a" not in item
@@ -1106,31 +1105,33 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
 
     specs = {s.name: s for s in all_catalog()}
 
-    # 1. Post-pruning summary truthfulness & canonical aspect/dignity on natal charts
-    for tool_name, omitted_terms, present_terms in (
-        ("astrology_chart", ("宫位",), ("星体与虚点", "相位")),
-        ("thirteen_sector_chart", ("宫位", "相位"), ("星体与虚点", "扇区")),
-        ("hellenistic_chart", (), ("星体与虚点", "宫位", "相位")),
+    # 1. Post-pruning structural layers & canonical aspect/dignity on natal charts
+    for tool_name, omitted_keys, present_keys in (
+        ("astrology_chart", ("houses",), ("planets", "aspects")),
+        (
+            "thirteen_sector_chart",
+            ("houses", "aspects"),
+            ("planets", "thirteen_sectors"),
+        ),
+        ("hellenistic_chart", (), ("planets", "houses", "aspects")),
     ):
         spec = specs[tool_name]
         req = spec.request_model.model_validate(example_input(spec))
         raw = execute_with_receipt(spec, req)
         delivered = deliver_response(deepcopy(raw), spec=spec)
-        assert isinstance(delivered["summary"], str)
-        for term in omitted_terms:
-            assert term not in delivered["summary"], (tool_name, delivered["summary"])
-        for term in present_terms:
-            assert term in delivered["summary"], (tool_name, delivered["summary"])
+        assert "summary" not in delivered
+        for key in omitted_keys:
+            assert key not in delivered, (tool_name, key)
+        for key in present_keys:
+            assert key in delivered, (tool_name, key)
 
-    # 2. Relationship chart canonical aspect/midpoint/antiscia schemas & truthful summary
+    # 2. Relationship chart canonical aspect/midpoint/antiscia schemas
     rel_spec = specs["relationship_chart"]
     rel_ex = example_input(rel_spec)
     rel_req = rel_spec.request_model.model_validate(rel_ex)
     rel_raw = execute_with_receipt(rel_spec, rel_req)
     rel_default = deliver_response(deepcopy(rel_raw), spec=rel_spec)
-    assert isinstance(rel_default["summary"], str)
-    for omitted_claim in ("中点相位命中", "映点命中", "影响图盘"):
-        assert omitted_claim not in rel_default["summary"]
+    assert "summary" not in rel_default
     assert all(
         set(item) == {"source", "target", "aspect", "orb"}
         for item in rel_raw["synastry_aspects"]
@@ -1164,9 +1165,7 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
             )
 
 
-def test_hellenistic_and_core_chart_summary_reflects_retained_layers_and_chart_type() -> (
-    None
-):
+def test_hellenistic_and_core_chart_layers_reflect_retained_structure() -> None:
     from copy import deepcopy
 
     from fatebridge.application.examples import example_input
@@ -1176,33 +1175,33 @@ def test_hellenistic_and_core_chart_summary_reflects_retained_layers_and_chart_t
 
     specs = {s.name: s for s in all_catalog()}
 
-    for tool_name, expected_label in (
-        ("astrology_chart", "chart。"),
-        ("thirteen_sector_chart", "chart13。"),
-        ("hellenistic_chart", "hellen_chart。"),
+    for tool_name, expected_type in (
+        ("astrology_chart", "chart"),
+        ("thirteen_sector_chart", "chart13"),
+        ("hellenistic_chart", "hellen_chart"),
     ):
         spec = specs[tool_name]
         req = spec.request_model.model_validate(example_input(spec))
         raw = execute_with_receipt(spec, req)
-        projected = deliver_response(deepcopy(raw), spec=spec, fields=["summary"])
-        assert projected["summary"] == expected_label
+        projected = deliver_response(
+            deepcopy(raw), spec=spec, fields=["chart_profile.chart_type"]
+        )
+        assert projected["chart_profile"]["chart_type"] == expected_type
 
     hellen_spec = specs["hellenistic_chart"]
     hellen_req = hellen_spec.request_model.model_validate(example_input(hellen_spec))
     hellen_raw = execute_with_receipt(hellen_spec, hellen_req)
     hellen_default = deliver_response(deepcopy(hellen_raw), spec=hellen_spec)
     assert "planets" not in hellen_default["classical"]
-    assert "含古典星体层" not in hellen_default["summary"]
-    assert "含古典昼夜与希腊签层" in hellen_default["summary"]
+    assert "hellenistic" in hellen_default
 
     hellen_detail = deliver_response(
-        deepcopy(hellen_raw), spec=hellen_spec, include=["classical_detail"]
+        deepcopy(hellen_raw), spec=hellen_spec, include=["classical_details"]
     )
     assert "planets" in hellen_detail["classical"]
-    assert "含古典星体层" in hellen_detail["summary"]
 
 
-def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> None:
+def test_relationship_chart_nested_layers_omit_and_restore_cleanly() -> None:
     from copy import deepcopy
 
     from fatebridge.application.examples import example_input
@@ -1218,19 +1217,18 @@ def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> Non
         req = rel_spec.request_model.model_validate({**rel_ex, "relative_mode": mode})
         raw = execute_with_receipt(rel_spec, req)
         default_res = deliver_response(deepcopy(raw), spec=rel_spec)
-        assert "条相位" not in default_res["summary"]
+        assert "summary" not in default_res
         if mode == "marks":
             assert "chart" not in default_res
             for role_chart in default_res["marks_charts"].values():
                 assert "aspects" not in role_chart
                 assert "houses" not in role_chart
-                assert "相位" not in role_chart["summary"]
+                assert "summary" not in role_chart
         else:
             assert "marks_charts" not in default_res
             assert "aspects" not in default_res["chart"]
             assert "houses" not in default_res["chart"]
-            assert "相位" not in default_res["chart"]["summary"]
-            assert "宫位" not in default_res["chart"]["summary"]
+            assert "summary" not in default_res["chart"]
 
         full_res = deliver_response(deepcopy(raw), spec=rel_spec, include=["*"])
         if mode == "marks":
@@ -1240,7 +1238,6 @@ def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> Non
         else:
             assert "marks_charts" not in full_res
             assert full_res["chart"]["aspects"]
-        assert "条相位" in full_res["summary"]
 
     inf_req = rel_spec.request_model.model_validate(
         {**rel_ex, "relative_mode": "influence"}
@@ -1248,13 +1245,10 @@ def test_relationship_chart_nested_summaries_do_not_claim_pruned_layers() -> Non
     inf_raw = execute_with_receipt(rel_spec, inf_req)
     inf_full = deliver_response(deepcopy(inf_raw), spec=rel_spec, include=["*"])
     for side in ("inner", "outer"):
-        assert "相位" not in inf_full[side]["summary"]
-        assert "星体数量" not in inf_full[side]["summary"]
-        assert "相位" not in inf_full[side]["chart"]["summary"]
-        assert "行星数量" not in inf_full[side]["chart"]["summary"]
+        assert "summary" not in inf_full[side]
+        assert "summary" not in inf_full[side]["chart"]
 
     inf_inner_only = deliver_response(
-        deepcopy(inf_raw), spec=rel_spec, fields=["summary", "inner"]
+        deepcopy(inf_raw), spec=rel_spec, fields=["inner"]
     )
-    assert "双方影响图盘" not in inf_inner_only["summary"]
-    assert "内方影响图盘" in inf_inner_only["summary"]
+    assert "inner" in inf_inner_only and "outer" not in inf_inner_only

@@ -86,11 +86,9 @@ class NongliTimeRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
             "规范值：male / female / unknown；省略则不回显。"
         ),
     )
-    time_alg: int = Field(
-        default=0,
-        ge=0,
-        le=1,
-        description="Time algorithm: 0=true solar time (requires analysis_longitude), 1=direct clock time",
+    use_true_solar_time: bool = Field(
+        default=True,
+        description="是否按分析经度折算真太阳时（True=真太阳时，False=直接地方时；未提供经度时自动使用直接时间）",
     )
     ad: int = Field(
         default=1,

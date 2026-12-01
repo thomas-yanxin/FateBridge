@@ -41,7 +41,7 @@ from fatebridge.utils.civil_time import (
     parse_strict_date_text,
     utc_calendar,
 )
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import format_birth_datetime_display
 from fatebridge.utils.timezones import parse_timezone_name
 
@@ -224,7 +224,7 @@ def calculate_ziwei_birth(
     day_divide: str = DEFAULT_ZIWEI_DAY_DIVIDE,
     year_divide: str = DEFAULT_ZIWEI_YEAR_DIVIDE,
     birth_utc_offset: str | None = None,
-    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
 ) -> dict[str, Any]:
     seed = build_ziwei_person_seed(person, birth_utc_offset=birth_utc_offset)
     ziwei_birth = build_ziwei_chart(
@@ -237,7 +237,7 @@ def calculate_ziwei_birth(
         brightness_source=brightness_source,
         day_divide=day_divide,
         year_divide=year_divide,
-        natal_leap_month_policy=leap_month_policy,
+        natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=True,
     )
     return {
@@ -278,7 +278,7 @@ def calculate_ziwei_horoscope(
     birth_utc_offset: str | None = None,
     school: str = DEFAULT_ZIWEI_SCHOOL,
     astro_type: str = DEFAULT_ZIWEI_ASTRO_TYPE,
-    leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
     rule_profile: str = DEFAULT_ZIWEI_PROFILE,
     sihua_source: str = "rule_profile",
     brightness_source: ZiweiBrightnessSource = "rule_profile",
@@ -333,7 +333,7 @@ def calculate_ziwei_horoscope(
         brightness_source=brightness_source,
         day_divide=day_divide,
         year_divide=year_divide,
-        natal_leap_month_policy=leap_month_policy,
+        natal_leap_month_policy=natal_leap_month_policy,
         include_calendar_basis=True,
     )
     target_seed = build_ziwei_analysis_seed(
@@ -411,7 +411,16 @@ def calculate_ziwei_rules(
     if year_stem is not None:
         canonical_stem = STEM_EN_TO_ZH.get(year_stem, year_stem)
         if canonical_stem not in set(GAN):
-            raise ValueError("year_stem 必须是单个天干（甲..癸 或 jia..gui）")
+            raise ParameterError(
+                "year_stem 必须是单个天干（甲..癸 或 jia..gui）",
+                [
+                    {
+                        "path": "year_stem",
+                        "code": "enum",
+                        "constraints": {"allowed": list(STEM_EN_TO_ZH)},
+                    }
+                ],
+            )
     payload = build_ziwei_rules(
         year_stem,
         school=school,

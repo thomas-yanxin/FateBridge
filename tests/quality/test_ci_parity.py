@@ -45,10 +45,7 @@ def test_pre_commit_manual_stage_is_single_source_of_truth_for_ci_quality() -> N
     assert "isort" in hooks
     assert "mypy src/fatebridge/ scripts/" in hooks["mypy"]["entry"]
     assert "scripts/check_docs.py" in hooks["check-docs"]["entry"]
-    assert (
-        "scripts/build_codex_call_contracts.py --check"
-        in hooks["codex-call-contracts"]["entry"]
-    )
+    assert "codex-call-contracts" not in hooks
 
     workflow = yaml.safe_load(
         (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")

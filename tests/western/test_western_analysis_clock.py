@@ -197,7 +197,6 @@ def _cli_arguments(tool, payload):
         AS_OF,
         "--fields",
         "analysis_context",
-        "summary",
     ]
 
 
@@ -214,7 +213,6 @@ def _all_transports(monkeypatch, capsys, tool, path, payload):
         params=[
             ("as_of", AS_OF),
             ("fields", "analysis_context"),
-            ("fields", "summary"),
         ],
     )
 
@@ -226,7 +224,7 @@ def _all_transports(monkeypatch, capsys, tool, path, payload):
                 {
                     **payload,
                     "as_of": AS_OF,
-                    "fields": ["analysis_context", "summary"],
+                    "fields": ["analysis_context"],
                 },
                 raise_on_error=False,
             )
@@ -315,7 +313,6 @@ def test_exact_clock_changes_computed_transit_and_matches_standalone() -> None:
         "analysis_context",
         "engine",
         "natal_reference",
-        "summary",
     }
     assert noon["transits"]["current_transit"] == {
         k: v for k, v in standalone.items() if k not in envelope_keys

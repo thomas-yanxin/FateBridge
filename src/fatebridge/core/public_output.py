@@ -107,10 +107,7 @@ _UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
 
 @lru_cache(maxsize=1024)
 def is_integrity_field(name: str) -> bool:
-    return (
-        name in {"first_record_identities", "pixel_firsts"}
-        or INTEGRITY_FIELD.search(name) is not None
-    )
+    return INTEGRITY_FIELD.search(name) is not None
 
 
 def public_value(value: JsonValue) -> JsonValue:

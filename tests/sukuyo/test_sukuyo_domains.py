@@ -19,7 +19,7 @@ from fatebridge.core.sukuyo.sanjiu import (
     relation_between_su27,
 )
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
-from fatebridge.services.divination import calculate_sukuyo_compatibility
+from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 
 
 @pytest.mark.parametrize(
@@ -153,7 +153,7 @@ def test_sukuyo_latency_and_audit_payload_budget() -> None:
 
 
 def test_unknown_dates_explain_all_four_directed_relationship_rows() -> None:
-    from fatebridge.services.divination import calculate_sukuyo_compatibility
+    from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 
     result = calculate_sukuyo_compatibility(
         person1_name="甲",
@@ -180,7 +180,7 @@ def test_unknown_dates_explain_all_four_directed_relationship_rows() -> None:
 
 
 def test_unresolved_leap_candidate_and_declared_half_matrix() -> None:
-    from fatebridge.services.divination import calculate_sukuyo_compatibility
+    from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 
     unresolved = calculate_sukuyo_compatibility(
         person1_birth_year=2025,
@@ -262,7 +262,7 @@ def test_unresolved_mansion_retains_candidate_list_and_palace(
 
 
 def test_pair_structured_data_preserves_date_candidates_and_resolved_palace() -> None:
-    from fatebridge.services.divination import calculate_sukuyo_compatibility
+    from fatebridge.services.sukuyo import calculate_sukuyo_compatibility
 
     r = calculate_sukuyo_compatibility(
         person1_name="甲",

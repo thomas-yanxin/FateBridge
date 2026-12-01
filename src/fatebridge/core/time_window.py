@@ -12,7 +12,9 @@ from dateutil.tz import resolve_imaginary
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.almanac import localize_datetime
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import parse_timezone_name
 
 WindowValue = date | datetime | str
@@ -201,8 +203,6 @@ def parse_local_window_bound(
     value: str, timezone_name: str, *, is_end: bool
 ) -> datetime:
     """Parse an ISO date/datetime string into a timezone-aware local datetime."""
-    from fatebridge.core.almanac import localize_datetime
-
     text = value.strip()
     zone = parse_timezone_name(timezone_name)
     if _ISO_DATE_RE.fullmatch(text):
@@ -302,8 +302,6 @@ def resolve_local_window_bounds(
     default_span: timedelta,
 ) -> tuple[datetime, datetime]:
     """Resolve optional ISO window_start/window_end in local timezone."""
-    from fatebridge.utils.errors import ParameterError
-
     try:
         win = TimeWindow.from_bounds(
             window_start,

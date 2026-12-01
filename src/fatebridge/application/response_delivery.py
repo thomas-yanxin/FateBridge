@@ -149,19 +149,6 @@ def _slim_run_metadata(
     return {**payload, "run_metadata": cleaned}
 
 
-def _apply_summary_builder(
-    delivered: dict[str, JsonValue],
-    *,
-    spec: ToolSpec | None,
-    request: BaseModel | None,
-) -> dict[str, JsonValue]:
-    if spec is None or spec.summary_builder is None:
-        return delivered
-    summary = spec.summary_builder(delivered, request)
-    summary_text = summary if isinstance(summary, str) else str(summary)
-    return {**delivered, "summary": summary_text}
-
-
 def deliver_response(
     payload: dict[str, JsonValue],
     *,
@@ -203,9 +190,23 @@ def deliver_response(
                 else:
                     unomit_patterns.append(item)
 
+    requested_audit_only = False
     if AUDIT_VIEW_NAME in field_items and AUDIT_VIEW_NAME not in payload:
         include_audit = True
         field_items = [item for item in field_items if item != AUDIT_VIEW_NAME]
+        requested_audit_only = not field_items
+
+    if requested_audit_only:
+        raw_meta = payload.get("run_metadata")
+        projected: dict[str, JsonValue] = {}
+        if isinstance(raw_meta, dict):
+            projected["run_metadata"] = raw_meta
+            projected = _slim_run_metadata(
+                projected,
+                include_receipt=True,
+                include_audit=True,
+            )
+        return projected
 
     if field_items:
         issues = projection_issues(
@@ -258,16 +259,10 @@ def deliver_response(
                 )
                 if meta_out:
                     projected = {**projected, "run_metadata": meta_out}
-        if "summary" in projected:
-            return _apply_summary_builder(projected, spec=spec, request=request)
         return projected
 
     if include_items and "*" in include_items:
-        return _apply_summary_builder(
-            _slim_run_metadata(payload, include_receipt=True, include_audit=True),
-            spec=spec,
-            request=request,
-        )
+        return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
 
     if omit_patterns:
         pruned, omitted_domain = prune_omitted_paths(
@@ -294,7 +289,7 @@ def deliver_response(
         for path in unomit_patterns
         if path.startswith("run_metadata.")
     )
-    delivered = _slim_run_metadata(
+    return _slim_run_metadata(
         pruned,
         omitted_views=omitted_views,
         omitted_fields=omitted_fields,
@@ -303,4 +298,3 @@ def deliver_response(
         extra_receipt_keys=extra_receipt_keys,
         audit_fields_pruned=audit_fields_pruned,
     )
-    return _apply_summary_builder(delivered, spec=spec, request=request)

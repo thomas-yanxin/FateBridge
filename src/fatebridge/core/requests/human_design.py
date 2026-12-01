@@ -41,11 +41,11 @@ class HumanDesignRequest(FateBridgeBaseRequest):
         default="auto",
         description="星历数据策略：auto 或 require_data_files",
     )
-    birth_time_uncertainty_minutes: int = Field(
-        default=0,
+    birth_time_uncertainty_minutes: int | None = Field(
+        default=None,
         ge=0,
-        le=60,
-        description="可选出生时间正负误差分钟（1–60）；0表示未评估",
+        le=120,
+        description="可选出生时间正负误差分钟（0–120）；None 或 0 表示未评估",
     )
     cycle_reference_datetime: str | None = Field(
         default=None,

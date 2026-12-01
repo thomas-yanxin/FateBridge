@@ -369,9 +369,7 @@ class LiurenAuxiliaryStar(PartialOutput):
 
 
 class LiurenAuxiliaryStars(PartialOutput):
-    ruleset_id: (
-        Literal["tanyuan_auxiliary_stars_v1", "tanyuan_auxiliary_stars_v2"] | None
-    ) = None
+    ruleset_id: Literal["tanyuan_auxiliary_stars_v2"] | None = None
     source_title: str | None = None
     source_url: str | None = None
     original_pdf_pages: list[int] | None = None

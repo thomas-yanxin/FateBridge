@@ -53,7 +53,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
         async with Client(create_mcp_app()) as client:
             result = await call_calculation(
                 client,
-                "interpret_astrology_dice",
+                "astrology_dice",
                 {
                     **inputs,
                     "fields": fields,
@@ -63,7 +63,7 @@ def test_native_extension_is_explained_without_rewriting_the_dice(
             return result.structured_content
 
     mcp = asyncio.run(invoke())
-    flags = ["interpret_astrology_dice"]
+    flags = ["astrology_dice"]
     for key, value in inputs.items():
         flags.extend(["--" + key.replace("_", "-"), str(value)])
     assert run([*flags, "--fields", *fields]) == 0

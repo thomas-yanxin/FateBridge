@@ -6,7 +6,7 @@ import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Any, SupportsAbs
+from typing import Any, Literal, SupportsAbs
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import CHALDEAN_ORDER
@@ -693,7 +693,7 @@ def build_primary_directions_payload(
     analysis_datetime: datetime,
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
     current_window_size: int = 6,
@@ -726,7 +726,7 @@ def build_primary_direction_analysis(
     analysis_datetime: datetime,
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
     current_window_size: int = 6,
@@ -753,9 +753,9 @@ def build_primary_direction_analysis(
         else PRIMARY_DIRECTION_TIME_KEY_RATES.get(pd_time_key, 1.0)
     )
     current_age = calculate_age_years(birth_info, analysis_datetime)
-    direction_label = "converse" if pd_type == 1 else "direct"
-    direction_label_zh = "逆推" if pd_type == 1 else "顺推"
-    sign_mult = -1.0 if pd_type == 1 else 1.0
+    direction_label = "converse" if pd_type == "converse" else "direct"
+    direction_label_zh = "逆推" if pd_type == "converse" else "顺推"
+    sign_mult = -1.0 if pd_type == "converse" else 1.0
     current_arc = (current_age * time_key_rate or 0.0) * sign_mult
 
     resolved_natal_lots = (
@@ -879,7 +879,9 @@ def build_primary_direction_analysis(
                             target_c = (c_sig + variant) % 360.0
                             direct_arc = (c_prom - target_c) % 360.0
                             arc_deg = (
-                                (-direct_arc) % 360.0 if pd_type == 1 else direct_arc
+                                (-direct_arc) % 360.0
+                                if pd_type == "converse"
+                                else direct_arc
                             )
                         else:
                             # Zodiacal aspect point on ecliptic (exact latitude on conjunction)
@@ -916,14 +918,14 @@ def build_primary_direction_analysis(
                                 continue
                             arc_deg = (
                                 (-spherical_arc) % 360.0
-                                if pd_type == 1
+                                if pd_type == "converse"
                                 else spherical_arc
                             )
                     else:
                         target_lon = (longitudes[sig] + variant) % 360.0
                         arc_deg = (
                             (prom_lon - target_lon) % 360.0
-                            if pd_type == 1
+                            if pd_type == "converse"
                             else (target_lon - prom_lon) % 360.0
                         )
 
@@ -944,7 +946,7 @@ def build_primary_direction_analysis(
                     ).require_datetime()
                     rel_years = age_years - current_age
                     phase, phase_lbl = primary_direction_timing_phase(rel_years)
-                    arc_applied = -arc_deg if pd_type == 1 else arc_deg
+                    arc_applied = -arc_deg if pd_type == "converse" else arc_deg
                     sig_lbl = (
                         f"第{HOUSE_NAME_TO_NUMBER[sig]}宫宫头"
                         if is_cusp_sig
@@ -1087,7 +1089,7 @@ def build_primary_direction_chart_payload(
     analysis_datetime: datetime,
     pd_method: str,
     pd_time_key: str,
-    pd_type: int,
+    pd_type: Literal["direct", "converse"],
     coordinate_system: str,
     coordinate_label: str,
     approximation: str,
@@ -1264,8 +1266,8 @@ def build_primary_direction_chart_payload(
         "time_key": pd_time_key,
         "time_key_label": pd_time_key,
         "pd_type": pd_type,
-        "direction_mode": "converse" if pd_type == 1 else "direct",
-        "direction_mode_label": "逆推" if pd_type == 1 else "顺推",
+        "direction_mode": "converse" if pd_type == "converse" else "direct",
+        "direction_mode_label": "逆推" if pd_type == "converse" else "顺推",
         "coordinate_system": coordinate_system,
         "coordinate_label": coordinate_label,
         "current_arc_degrees": arc_float,

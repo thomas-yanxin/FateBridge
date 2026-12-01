@@ -142,7 +142,7 @@ def test_solar_term_timeline_emits_analysis_context() -> None:
     assert audited["analysis_context"]["provided_fields"] == ["analysis_year"]
 
 
-def test_bazi_timing_summary_and_no_redundant_timelines_dump() -> None:
+def test_bazi_timing_no_redundant_timelines_dump() -> None:
     full_out = _call_tool(
         "bazi_timing",
         {**BIRTH_ARGS, "analysis_year": 2026, "analysis_month": 10},
@@ -150,9 +150,9 @@ def test_bazi_timing_summary_and_no_redundant_timelines_dump() -> None:
     )
     assert "liuyue_timeline" not in full_out["analysis_calendar"]
     assert "jieqi_timeline" not in full_out["analysis_calendar"]
-    assert isinstance(full_out["summary"], str)
-    assert full_out["liunian"]["pillar"] in full_out["summary"]
-    assert full_out["liuyue"]["pillar"] in full_out["summary"]
+    assert "summary" not in full_out
+    assert full_out["liunian"]["pillar"]
+    assert full_out["liuyue"]["pillar"]
 
 
 def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(

@@ -22,7 +22,7 @@ from tests.e2e.conftest import (
 )
 from tests.support.transports import cached_mcp_app
 
-EXPECTED_TOOL_COUNT = 82
+EXPECTED_TOOL_COUNT = 80
 EXPECTED_FAMILY_COUNT = 12
 DISCOVERY_DETAILS: tuple[Literal["brief", "summary", "full"], ...] = (
     "brief",
@@ -143,22 +143,22 @@ async def test_discovery_filtering_parity_across_surfaces(
 ) -> None:
     import fatebridge
 
-    # 1. family="knowledge"
-    py_fam = fatebridge.discover(family="knowledge", detail="summary")
+    # 1. family="psychometrics"
+    py_fam = fatebridge.discover(family="psychometrics", detail="summary")
     mcp_fam = await call_mcp_tool(
-        mcp_client, "discover_tools", {"family": "knowledge", "detail": "summary"}
+        mcp_client, "discover_tools", {"family": "psychometrics", "detail": "summary"}
     )
     rest_fam = call_rest(
         rest_client,
         "GET",
         "/api/tools",
-        params={"family": "knowledge", "detail": "summary"},
+        params={"family": "psychometrics", "detail": "summary"},
     )
-    cli_fam = call_cli(["discover", "--family", "knowledge", "--detail", "summary"])
+    cli_fam = call_cli(["discover", "--family", "psychometrics", "--detail", "summary"])
     assert mcp_fam.ok and rest_fam.ok and cli_fam.ok
-    expected_knowledge = {"knowledge_catalog", "knowledge_read", "place_lookup"}
+    expected_psychometrics = {"ipip_big_five"}
     for payload in (py_fam, mcp_fam.payload, rest_fam.payload, cli_fam.payload):
-        assert {item["tool"] for item in payload["tools"]} == expected_knowledge
+        assert {item["tool"] for item in payload["tools"]} == expected_psychometrics
 
     # 2. q="法达"
     py_q = fatebridge.discover(q="法达", detail="brief")
@@ -541,11 +541,7 @@ async def test_mcp_families_scoping_and_subprocess_cli_boundaries() -> None:
             scoped_client, "discover_tools", {"family": "knowledge", "detail": "brief"}
         )
         assert disc.ok
-        assert {item["tool"] for item in disc.payload["tools"]} == {
-            "knowledge_catalog",
-            "knowledge_read",
-            "place_lookup",
-        }
+        assert {item["tool"] for item in disc.payload["tools"]} == {"place_lookup"}
         blocked = await call_mcp_tool(
             scoped_client,
             "run_calculation",
@@ -572,4 +568,4 @@ async def test_mcp_families_scoping_and_subprocess_cli_boundaries() -> None:
     assert doctor_scoped.ok, doctor_scoped.raw_stdout or doctor_scoped.raw_stderr
     assert doctor_scoped.payload.get("mcp", {}).get("ok") is True
     assert doctor_scoped.payload.get("mcp_tool_count") == 3
-    assert doctor_scoped.payload.get("mcp_capability_count") == 3
+    assert doctor_scoped.payload.get("mcp_capability_count") == 1

@@ -16,6 +16,7 @@ from typing_extensions import NotRequired
 from fatebridge.core.almanac import SolarTerm, localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import DEFAULT_DAYUN_PERIODS, TimingAnalysis
+from fatebridge.core.solar_time import NormalizedBirthTime, rebase_birth_clock
 from fatebridge.services.birth_time_events import (
     BirthEventProbeRecord,
     BirthEventRecord,
@@ -34,7 +35,6 @@ from fatebridge.utils.civil_clock import (
     utc_instant,
 )
 from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar, utc_calendar
-from fatebridge.utils.solar_time import NormalizedBirthTime, rebase_birth_clock
 from fatebridge.utils.timezones import parse_timezone_name
 
 MICROSECOND = timedelta(microseconds=1)

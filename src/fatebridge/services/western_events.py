@@ -13,6 +13,12 @@ from fatebridge.core.astro.astrology_events import (
     CARDINAL_INGRESSES,
     RETURN_BODIES,
     LongitudeCrossing,
+)
+from fatebridge.core.astro.astrology_events import _julian_day as _events_jd_tt
+from fatebridge.core.astro.astrology_events import (
+    _planet_motion as _events_planet_motion,
+)
+from fatebridge.core.astro.astrology_events import (
     planet_motion_at_utc,
     resolve_cardinal_ingress,
     resolve_planet_returns,
@@ -36,7 +42,11 @@ from fatebridge.core.predictive._common import (
 from fatebridge.core.requests.base import CARDINAL_INGRESS_TO_ZH, CardinalIngress
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
-from fatebridge.utils.errors import EphemerisSourceError, calculation_guard
+from fatebridge.utils.errors import (
+    EphemerisSourceError,
+    ParameterError,
+    calculation_guard,
+)
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
@@ -111,20 +121,11 @@ def calculate_mundane(
         "midheaven": points["midheaven"],
         "points": {**points},
     }
-    if local_label is None:
-        clock_summary = f"{ingress_utc:%Y-%m-%d %H:%M} UTC（当地钟时未定义）"
-    else:
-        clock_summary = f"{local_label[:16].replace('T', ' ')}（当地）"
-    summary = (
-        f"{analysis_year} 年{ingress_term_zh}入宫盘：入宫时刻 {clock_summary}，"
-        f"上升 {points['ascendant']['sign_zh']}。"
-    )
     return {
         "analysis_type": "西占世俗入宫盘",
         "engine": calculation_basis["engine_backend"],
         "analysis_context": context,
         **payload,
-        "summary": summary,
     }
 
 
@@ -182,7 +183,16 @@ def calculate_extrareturns(
     label = "多重回归"
     normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
     if normalized_zodiac not in {"tropical", "sidereal"}:
-        raise ValueError("Unsupported zodiac_type; use tropical or sidereal")
+        raise ParameterError(
+            "Unsupported zodiac_type; use tropical or sidereal",
+            [
+                {
+                    "path": "zodiac_type",
+                    "code": "enum",
+                    "constraints": {"allowed": ["tropical", "sidereal"]},
+                }
+            ],
+        )
     sidereal = normalized_zodiac == "sidereal"
     house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
@@ -230,16 +240,11 @@ def calculate_extrareturns(
             ws_utc = birth_utc_dt
 
     returns: list[JsonValue] = []
-    return_summaries: list[str] = []
     chiron_errors: tuple[type[BaseException], ...] = (
         EphemerisSourceError,
         ValueError,
         RuntimeError,
     ) + runtime.native_ephemeris_errors()
-    from fatebridge.core.astro.astrology_events import _julian_day as _events_jd_tt
-    from fatebridge.core.astro.astrology_events import (
-        _planet_motion as _events_planet_motion,
-    )
 
     use_fast_motion = (
         planet_motion_at_utc.__module__ == "fatebridge.core.astro.astrology_events"
@@ -326,7 +331,6 @@ def calculate_extrareturns(
             most_recent = resolved.past[-1] if resolved.past else None
             upcoming = resolved.future[0] if resolved.future else None
             return_moments: dict[str, JsonValue] = {}
-            next_date = "—"
             for key, event in (
                 ("most_recent_return", most_recent),
                 ("next_return", upcoming),
@@ -334,10 +338,8 @@ def calculate_extrareturns(
                 if event is None:
                     return_moments[key] = None
                     continue
-                event_record, display_date = _format_return_crossing(event, local_tz)
+                event_record, _ = _format_return_crossing(event, local_tz)
                 return_moments[key] = event_record
-                if key == "next_return":
-                    next_date = display_date
             if is_windowed:
                 window_records: list[JsonValue] = []
                 for w_event in window_crossings:
@@ -359,7 +361,6 @@ def calculate_extrareturns(
                     **return_moments,
                 }
             )
-            return_summaries.append(f"{body_label}下次返照 {next_date}")
 
     house_fields = house_system_fields(house_system)
     context = {
@@ -383,11 +384,9 @@ def calculate_extrareturns(
         payload["window_start"] = window_start
     if window_end is not None:
         payload["window_end"] = window_end
-    summary = "多重回归：" + "；".join(return_summaries)
     return {
         "analysis_type": "西占多重回归",
         "engine": "fatebridge-offline",
         "analysis_context": context,
         **payload,
-        "summary": summary,
     }

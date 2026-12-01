@@ -61,12 +61,12 @@ def test_natal_chart_equal_e_poles_motion_oob_nodes_and_profile_size() -> None:
         chart_variant="chart",
         house_system="equal",
         node_mode="true",
-        include_minor_aspects=True,
         extra_bodies=["chiron", "ceres", "lilith", "pallas"],
     )
     assert "error" not in eq
     assert eq["chart_profile"]["house_system"] == "equal"
     assert eq["chart_profile"]["node_mode"] == "true"
+    assert "minor_aspects" in eq and isinstance(eq["minor_aspects"], list)
     profile_bytes = len(json.dumps(eq["chart_profile"], ensure_ascii=False).encode())
     assert profile_bytes < 1536, f"chart_profile too large: {profile_bytes} B"
 
@@ -117,7 +117,7 @@ def test_primary_directions_all_authentic_methods_direct_converse_and_circumpola
             tool_name="primary_directions",
             **NATAL_1990,
             pd_method=method,
-            pd_type=0,
+            pd_type="direct",
             pd_direction_mode="zodiacal",
             pd_time_key="naibod",
         )
@@ -128,7 +128,7 @@ def test_primary_directions_all_authentic_methods_direct_converse_and_circumpola
             tool_name="primary_directions",
             **NATAL_1990,
             pd_method=method,
-            pd_type=1,
+            pd_type="converse",
             pd_direction_mode="zodiacal",
             pd_time_key="naibod",
         )
@@ -222,6 +222,7 @@ def test_horary_election_hamburg_and_relationship_features_and_no_prose_bloat() 
         **NATAL_1990,
         dial_degrees="22.5",
         sensitive_point_query="sun+moon-ascendant",
+        max_higher_factor_contacts=12,
     )
     assert "error" not in hamburg
     assert "22.5" in hamburg["midpoint_analysis"]["dials"]
@@ -280,7 +281,7 @@ def test_warm_latencies_meet_realtime_budgets() -> None:
             600.0,
         ),
         (
-            "evaluate_election_time",
+            "election_chart",
             lambda: calculate_election(
                 analysis_year=2025,
                 analysis_month=3,

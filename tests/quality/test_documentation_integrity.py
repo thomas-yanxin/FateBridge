@@ -8,7 +8,7 @@ from fatebridge.services.tool_catalog import all_catalog
 from scripts import check_docs
 
 EXAMPLE_TOOL_MAP = {
-    "examples/demo-subject.json": "astrology_chart",
+    "docs/examples/demo-subject.json": "astrology_chart",
     "docs/examples/fengshui-home.json": "fengshui_assess",
     "docs/examples/fengshui-xuankong.json": "fengshui_xuankong_house_chart",
     "docs/examples/liuyao-conditional-demo.json": "liuyao",
@@ -20,8 +20,7 @@ def test_example_json_files_validate_against_live_request_models() -> None:
     root = check_docs.ROOT
     discovered = {
         path.relative_to(root).as_posix()
-        for folder in (root / "examples", root / "docs" / "examples")
-        for path in folder.rglob("*.json")
+        for path in (root / "docs" / "examples").rglob("*.json")
     }
     assert discovered == set(EXAMPLE_TOOL_MAP)
     specs = {spec.name: spec for spec in all_catalog()}

@@ -467,7 +467,6 @@ def test_latency_and_payload_and_schema_budgets() -> None:
                 "layers",
                 "palace_overlay",
                 "layout_analysis",
-                "summary",
                 "run_metadata",
             }
             audit_out = deliver_response(raw, spec=spec, include=["audit"])
@@ -481,7 +480,6 @@ def test_latency_and_payload_and_schema_budgets() -> None:
                 "layout_analysis",
                 "coverage",
                 "conflicts",
-                "summary",
                 "run_metadata",
             }
 
@@ -614,7 +612,7 @@ def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None
     # Monthly single-point mismatch
     m_unmatched = monthly_stars(
         MonthlyRequest(
-            effective_solar_year=2026,
+            effective_year=2026,
             solar_month_number=1,
             window_start="2026-06-01",
             window_end="2026-08-01",
@@ -816,19 +814,18 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
 
     proj_bazhai = cast(
         dict[str, Any],
-        deliver_response(
-            assess_raw, spec=assess_spec, fields=["summary", "layers.bazhai"]
-        ),
+        deliver_response(assess_raw, spec=assess_spec, fields=["layers.bazhai"]),
     )
-    assert proj_bazhai["summary"] == "bazhai: complete"
+    assert "summary" not in proj_bazhai
+    assert "bazhai" in proj_bazhai["layers"]
     for omitted_layer in ("jinsuo", "annual_stars", "layout"):
-        assert omitted_layer not in proj_bazhai["summary"]
+        assert omitted_layer not in proj_bazhai["layers"]
 
     proj_status = cast(
         dict[str, Any],
-        deliver_response(assess_raw, spec=assess_spec, fields=["status", "summary"]),
+        deliver_response(assess_raw, spec=assess_spec, fields=["status"]),
     )
-    assert proj_status["summary"] == "status: complete"
+    assert proj_status["status"] == "complete"
 
     annual_spec = next(s for s in all_catalog() if s.name == "fengshui_annual_stars")
     annual_scan_raw = execute_with_receipt(
@@ -842,4 +839,5 @@ def test_fengshui_evidence_views_and_summary_truthfulness() -> None:
         dict[str, Any], deliver_response(annual_scan_raw, spec=annual_spec)
     )
     # 2025 Lichun solar year ends at 2026-02-04 Lichun, overlapping 2026-01-01.
-    assert "4 periods" in annual_scan_out["summary"]
+    assert "summary" not in annual_scan_out
+    assert len(annual_scan_out["layers"]["annual_stars"]["periods"]) == 4

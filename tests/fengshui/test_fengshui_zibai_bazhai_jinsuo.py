@@ -151,9 +151,7 @@ def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
             yr = branch_to_year[branch]
             for month_num, expected_center in enumerate(group["centers"], start=1):
                 res = monthly_stars(
-                    MonthlyRequest(
-                        effective_solar_year=yr, solar_month_number=month_num
-                    )
+                    MonthlyRequest(effective_year=yr, solar_month_number=month_num)
                 )
                 assert res["center_star_number"] == expected_center
                 for d, offset in fixture["palace_offsets"].items():

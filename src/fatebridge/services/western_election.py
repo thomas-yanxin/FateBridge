@@ -12,7 +12,7 @@ from fatebridge.core.astro.astrology_election import (
 from fatebridge.core.astro.iers_ut1 import use_ut1_source
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
@@ -41,13 +41,22 @@ def calculate_election(
     analysis_hour_origin: str = "midnight",
     ut1_source: str = "swiss_delta_t",
     search_window_hours: int = 0,
-    max_candidate_windows: int | None = 5,
+    max_candidate_windows: int | None = None,
 ) -> dict[str, Any]:
-    """评估某候选时刻对某类用事（结婚/开业/签约等非医疗活动）是否吉利。"""
+    """评估某候选时刻对指定用事主题的客观天象条件。"""
     label = "择日"
     with use_ut1_source(ut1_source):
         if topic_id not in TOPIC_MASTER:
-            raise ValueError("未知的择日主题；请使用公开 topic_id 枚举")
+            raise ParameterError(
+                "未知的择日主题；请使用公开 topic_id 枚举",
+                [
+                    {
+                        "path": "topic_id",
+                        "code": "enum",
+                        "constraints": {"allowed": sorted(TOPIC_MASTER)},
+                    }
+                ],
+            )
         house_system = canonical_house_system_name(house_system)
         normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
         analysis_local, calendar_conversion, hour_origin_conversion = (
@@ -123,11 +132,14 @@ def calculate_election(
                 )
             windows.sort(key=lambda w: (-w["score"], w["offset_hours"]))
             payload["candidate_windows_total_count"] = len(windows)
-            payload["candidate_windows"] = (
+            selected_windows = (
                 windows[:max_candidate_windows]
                 if max_candidate_windows is not None
                 else windows
             )
+            payload["candidate_windows"] = selected_windows
+            if len(selected_windows) < len(windows):
+                payload["candidate_windows_truncated"] = True
 
         context = {
             "tool": label,
@@ -149,7 +161,6 @@ def calculate_election(
             "zodiac_type": normalized_zodiac,
             "engine": "fatebridge-offline",
         }
-        summary = f"择日（{payload['topic_label']}）候选盘，已核对星体及所选条件。"
         return {
             "analysis_type": "西占择日",
             "engine": "fatebridge-offline",
@@ -157,5 +168,4 @@ def calculate_election(
             "calendar_conversion": calendar_conversion,
             "clock_conversion": clock_conversion,
             **payload,
-            "summary": summary,
         }

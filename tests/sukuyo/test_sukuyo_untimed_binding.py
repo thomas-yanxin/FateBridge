@@ -165,35 +165,23 @@ def test_suzhan_empty_dict_acceptance_and_post_prune_summary() -> None:
     }
     default_out = run_tool(SPEC, timed_args).payload
     assert "chart" not in default_out and "astronomy" not in default_out
-    assert "已生成星图" not in default_out["summary"]
-    assert "默认省略" not in default_out["summary"]
-    assert default_out["summary"].startswith("历日宿")
+    assert "summary" not in default_out
     assert {"diagram", "astronomy", "audit"} <= set(
         default_out["run_metadata"]["omitted_views"]
     )
 
     diagram_out = run_tool(SPEC, timed_args, include=["diagram"]).payload
-    assert "已生成星图" in diagram_out["summary"]
-    assert "天文宿位" not in diagram_out["summary"]
+    assert "chart" in diagram_out and "astronomy" not in diagram_out
 
     full_out = run_tool(SPEC, timed_args, include=["*"]).payload
-    assert "已生成星图" in full_out["summary"]
-    assert "天文宿位" in full_out["summary"]
+    assert "chart" in full_out and "astronomy" in full_out
     assert set(full_out["astronomy"]["lunar_phase_reference"]["source_longitudes"]) == {
         "sun",
         "moon",
     }
 
-    summary_only = run_tool(SPEC, timed_args, fields=["summary"]).payload
-    assert summary_only["summary"] == "宿占结果已按所选字段返回。"
+    partial_cal = run_tool(SPEC, timed_args, fields=["sukuyo.calendar"]).payload
+    assert "calendar" in partial_cal["sukuyo"]
 
-    partial_cal = run_tool(
-        SPEC, timed_args, fields=["sukuyo.calendar", "summary"]
-    ).payload
-    assert partial_cal["summary"] == "宿占结果已按所选字段返回。"
-
-    partial_mansion = run_tool(
-        SPEC, timed_args, fields=["sukuyo.day_mansion", "summary"]
-    ).payload
-    assert "钟时未知" not in partial_mansion["summary"]
-    assert partial_mansion["summary"].startswith("历日宿")
+    partial_mansion = run_tool(SPEC, timed_args, fields=["sukuyo.day_mansion"]).payload
+    assert "day_mansion" in partial_mansion["sukuyo"]

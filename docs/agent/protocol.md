@@ -6,7 +6,7 @@
 
 | 环节 | 核心动作 | 跳转 |
 | --- | --- | --- |
-| 1. 发现 | 按 `intent`、`tradition`、`family`、`input_mode`、`tier`、`q`、`tool` 与按需 `output_schema` 检索 | [1. 发现](#1-发现) |
+| 1. 发现 | 按 `intent`、`tradition`、`family`、`input_mode`、`q`、`tool` 与按需 `output_schema` 检索 | [1. 发现](#1-发现) |
 | 2. 调用 | 选择通道，准备出生/问事上下文、正交控制项与 `batch` | [2. 调用](#2-调用) |
 | 3. 解读 | 控制输出投影，核对覆盖度、流派分歧、时间口径与星历精度 | [3. 解读](#3-解读) |
 | 4. 恢复 | 严格区分 `error_code` 与 `issues[].code` 并按回执复现 | [4. 恢复](#4-恢复) |
@@ -20,20 +20,19 @@
 | `detail` | 过滤条件要求 | 返回核心内容 | 适用场景 |
 | --- | --- | --- | --- |
 | `summary`（未指定 `tool`/`tools` 时默认） | 可不传 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；带分面筛选返回工具精简摘要列表 | 全局索引浏览或分面筛选 |
-| `brief`（指定 `tool`/`tools` 时默认） | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带带类型/枚举/默认值的 `shared_profiles` 速查表、`shared_input_models` 与 `shared_output_shapes`（`#s1`...）；每条返回完整 `input`（必填字段、`input_profiles`、全部工具自有及存在默认/枚举差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套模型的 `input_models`、`window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航 | 单工具或批量预检，零盲猜零重试拼装参数与视图 |
-| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `input_schema`、`output_fields`、`output_schema`、`tier`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`） | 需要完整字段说明或严格 JSON Output Schema |
+| `brief`（指定 `tool`/`tools` 时默认） | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带带类型/枚举/默认值的 `shared_profiles` 速查表、`shared_input_models` 与 `shared_output_shapes`（`#s1`...）；每条返回完整 `input`（必填字段、`input_profiles`、全部工具自有及存在默认/枚举差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套模型的 `input_models`、`window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航 | 单工具或批量预检，零盲猜零重试拼装参数与视图 |
+| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `input_schema`、`output_fields`、`output_schema`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`） | 需要完整字段说明或严格 JSON Output Schema |
 
 ### 检索分面与多词排序
 
-所有分面均支持逗号分隔多值（四端一致）；传入无效枚举统一返回 `validation_error`（如 `unknown_family`、`unknown_intent`、`unknown_tradition`、`unknown_input_mode`、`unknown_tier`）并在 `issues[].constraints.allowed` 给出合法候选：
+所有分面均支持逗号分隔多值（四端一致）；传入无效枚举统一返回 `validation_error`（如 `unknown_family`、`unknown_intent`、`unknown_tradition`、`unknown_input_mode`）并在 `issues[].constraints.allowed` 给出合法候选：
 
 | 分面 | 合法取值（全部枚举） | 说明 |
 | --- | --- | --- |
 | `intent`（6 类） | `natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` | 按咨询意图筛选；无参数发现时构成 `by_intent` 顶层键 |
 | `tradition`（12 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
-| `tier`（2 级） | `primary`（综合/核心）、`specialized`（专项/细分） | 区分主盘/综合入口与专项/细分工具 |
-| `family` | 12 个内部能力分类（如 `bazi`、`knowledge`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
+| `family` | 11 个内部能力分类（如 `bazi`、`astro`、`fengshui` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
 | `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
 
 ```bash
@@ -50,7 +49,7 @@ curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full'
 # CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；也可直接通过 python -m fatebridge 调用）
 fatebridge list
 fatebridge discover --input-mode birth_date_only
-fatebridge discover --intent compatibility --tier primary
+fatebridge discover --intent compatibility --tradition bazi
 fatebridge discover --q "奇门 方位"
 fatebridge discover qimen liuren_chart jinkou
 fatebridge discover bazi_birth_chart
@@ -144,7 +143,7 @@ MCP 仅暴露 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具�
 
 ```bash
 fatebridge ziwei_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 --birth-hour 10 --gender male
-fatebridge knowledge_read --domain bazi --category romance --key 桃花咸池
+fatebridge place_lookup --query 北京
 fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
 ```
 
@@ -300,11 +299,11 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 
 | 所属顶层 `error_code` | `issues[].code` | 典型触发原因与恢复动作 |
 | --- | --- | --- |
-| `validation_error` | `filter_required_for_full_detail` / `filter_required_for_brief_detail` | 调用 `detail="full"` 或 `detail="brief"` 时未传任何过滤参数；补传 `constraints.require_one_of` 列出的任一参数（如 `tool`/`tools`/`intent`/`tradition`/`input_mode`/`tier`/`q`） |
+| `validation_error` | `filter_required_for_full_detail` / `filter_required_for_brief_detail` | 调用 `detail="full"` 或 `detail="brief"` 时未传任何过滤参数；补传 `constraints.require_one_of` 列出的任一参数（如 `tool`/`tools`/`intent`/`tradition`/`input_mode`/`q`） |
 | `validation_error` | `unknown_projection_path` | `fields` 或 `include` 指定了不存在的键名或视图名；从 `constraints.available` 与 `suggestions` 选用合法键 |
 | `validation_error` | `non_object_projection_path` / `invalid_projection_path` | 投影路径试图索引非对象（如数组数字下标）或包含空段/首尾空白；改为投影父列表字段后在调用方处理 |
 | `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
-| `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` / `unknown_tier` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
+| `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
 | `validation_error` / `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`）或 CLI `discover` 将其包在 `validation_error`（HTTP 404 / 退出码 `2`）的 `issues[]` 中；MCP `run_calculation` 与 `batch` 单条调用将其提升为顶层 `error_code="unknown_tool"` |
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
@@ -325,8 +324,8 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 - [1 页速查（Quickstart）](quickstart.md)：100 余行可操作闭环速查表
 - [核心概念与结果阅读](concepts.md)：计算与对话分工、时间口径与覆盖状态语义
 - [MCP 部署指南](mcp-deployment.md)：stdio、Windows PowerShell 与 Streamable HTTP 部署模板
-- [API 参考](../reference/api-reference.md)：全部 82 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
-- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 82 项计算能力覆盖及精度边界
+- [API 参考](../reference/api-reference.md)：全部 80 条 REST 路由、FastMCP 工具、Python SDK 与共享请求族
+- [算法覆盖矩阵](../reference/algorithm-coverage.md)：12 个 family 与 80 项计算能力覆盖及精度边界
 - [离线地名目录](../reference/place-catalog.md)：内置 SQLite 地名索引与解析口径
 - [家居风水参考](../reference/domains/fengshui.md)：家居风水 8 工具速查、坐标系与可运行示例
 - [故障排除](../developer/troubleshooting.md)：环境、星历、投影与报错排错

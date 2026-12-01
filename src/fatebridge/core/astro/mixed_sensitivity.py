@@ -56,7 +56,6 @@ def mixed_pair_sensitivity(
         "status": uncertainty["status"],
         "uncertainty_minutes": uncertainty["uncertainty_minutes"],
         "continuous_interval_proven": False,
-        "summary": None,
         "sample_count": None,
         "computed_arc_sample_count": None,
         "unavailable_arc_sample_count": None,

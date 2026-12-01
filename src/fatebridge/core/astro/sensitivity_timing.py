@@ -14,9 +14,7 @@ from fatebridge.core.astro.sensitivity_grid import (
     recorded_birth_grid,
     sampling_radius,
 )
-from fatebridge.core.astro.solar_rebase import solar_rebase_correction
-from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.utils.civil_time import CivilPoint, utc_calendar
+from fatebridge.utils.civil_time import CivilPoint
 
 
 @dataclass(frozen=True)
@@ -24,16 +22,6 @@ class SpecialtySampleTime:
     recorded: RecordedBirthSample
     effective: PhysicalEpoch
     effective_calendar: CivilPoint | None
-    rebase: SolarRebaseSample | None = None
-
-
-class SolarRebaseSample(TypedDict):
-    nominal_utc_origin: str
-    shift_seconds: float
-    sun_apparent_ra_degrees: float
-    greenwich_apparent_sidereal_degrees: float
-    solar_ephemeris_model: str
-    utc_rule_state: str
 
 
 class PhysicalGridReceipt(TypedDict):
@@ -71,48 +59,9 @@ class SpecialtySampleTimes:
 
 
 def _effective_time(
-    birth: AstroBirthInfo, sample: RecordedBirthSample
+    _birth: AstroBirthInfo, sample: RecordedBirthSample
 ) -> SpecialtySampleTime:
-    epoch = sample.epoch
-    calendar = sample.nominal_calendar
-    if not birth.applied_true_solar:
-        return SpecialtySampleTime(sample, epoch, calendar)
-    if calendar is None:
-        raise ValueError(
-            "Solar clock rebase requires a defined nominal UTC calendar coordinate"
-        )
-    clock = calendar.as_calendar().as_datetime()
-    if clock is None:
-        raise ValueError("Solar clock rebase is outside the supported civil calendar")
-    # During :60 the rule state is the last ordinary second of that same UTC
-    # day. The Sun still uses the actual TT/UT1 and the label translation
-    # starts from the continuous nominal boundary, not this rule sample.
-    rule_clock = clock - timedelta(seconds=1) if epoch.utc_is_leap_second else clock
-    adjustment, sun = solar_rebase_correction(
-        epoch.time, rule_clock, birth.timezone, birth.longitude
-    )
-    shift = timedelta(minutes=adjustment["total_correction_minutes"])
-    receipt: SolarRebaseSample = {
-        "nominal_utc_origin": clock.isoformat(),
-        "shift_seconds": shift.total_seconds(),
-        "sun_apparent_ra_degrees": sun["sun_apparent_right_ascension_degrees"],
-        "greenwich_apparent_sidereal_degrees": sun[
-            "greenwich_apparent_sidereal_degrees"
-        ],
-        "solar_ephemeris_model": sun["solar_ephemeris_model"],
-        "utc_rule_state": (
-            "before_insert_end" if epoch.utc_is_leap_second else "ordinary_label"
-        ),
-    }
-    if not shift:
-        return SpecialtySampleTime(sample, epoch, calendar, receipt)
-    shifted = clock + shift
-    effective = PhysicalEpoch(
-        ephemeris_time(shifted), shifted.isoformat(), shifted, False
-    )
-    return SpecialtySampleTime(
-        sample, effective, CivilPoint(utc_calendar(shifted).julian_day_exact()), receipt
-    )
+    return SpecialtySampleTime(sample, sample.epoch, sample.nominal_calendar)
 
 
 def specialty_sample_times(
@@ -155,5 +104,4 @@ def sample_time_receipt(sample: SpecialtySampleTime) -> dict[str, object]:
         "effective_ut1_jd_exact": str(effective.time.ut1.days),
         "recorded_label_status": recorded.representation()["label_status"],
         "effective_label_status": effective.representation()["label_status"],
-        **({"solar_rebase": sample.rebase} if sample.rebase is not None else {}),
     }

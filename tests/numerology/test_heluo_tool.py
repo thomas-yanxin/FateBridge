@@ -13,7 +13,7 @@ from fatebridge.core.heluo.chart import (
     transform_houtian,
 )
 from fatebridge.core.heluo.heluo import build_heluo_result
-from fatebridge.services.divination import calculate_heluo_analysis
+from fatebridge.services.numerology import calculate_heluo_analysis
 
 _CASE1 = {"year": "甲子", "month": "丁卯", "day": "庚申", "hour": "庚辰"}
 
@@ -139,7 +139,6 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
     import re
 
     from fatebridge.application.execution import run_tool
-    from fatebridge.services.knowledge import calculate_knowledge_read
     from fatebridge.services.tool_catalog import all_catalog
 
     spec = next(s for s in all_catalog() if s.name == "heluo")
@@ -177,27 +176,6 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
     assert "yuan_tang" in windowed["judge"]
     assert "de_ti" in windowed["judge"]
     assert "de_sheng" in windowed["judge"]
-
-    snake_re = re.compile(r"^[a-z][a-z0-9_]*$")
-    for domain, key in (
-        ("heluo", "heluoTiaowen"),
-        ("heluo", "body_structure"),
-        ("canping", "canpingTiaowen"),
-    ):
-        rec = calculate_knowledge_read(
-            domain=domain, category="source_collections", key=key
-        )["reference_details"]["record"]
-
-        def _check(obj: object) -> None:
-            if isinstance(obj, dict):
-                for k, v in obj.items():
-                    assert isinstance(k, str) and snake_re.match(k), (key, k)
-                    _check(v)
-            elif isinstance(obj, list):
-                for item in obj[:5]:
-                    _check(item)
-
-        _check(rec)
 
 
 def test_heluo_annual_sequence_parity_1990_06_15_covers_all_years() -> None:

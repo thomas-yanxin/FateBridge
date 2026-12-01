@@ -8,6 +8,11 @@ from typing_extensions import NotRequired, TypedDict
 from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.solar_time import (
+    NormalizedBirthTime,
+    normalize_birth_time,
+    rebase_birth_clock,
+)
 from fatebridge.services.birth_time_events import (
     NatalEventPayload,
     collect_natal_event_probes,
@@ -17,11 +22,7 @@ from fatebridge.services.dayun_birth_events import (
     collect_dayun_birth_event_probes,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
-from fatebridge.utils.solar_time import (
-    NormalizedBirthTime,
-    normalize_birth_time,
-    rebase_birth_clock,
-)
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import validate_local_clock
 
 
@@ -96,9 +97,21 @@ def analyze_birth_time_range(
         or not isinstance(minutes, int)
         or not 0 <= minutes <= 120
     ):
-        raise ValueError("出生时间范围须为0至120的整数分钟")
+        raise ParameterError(
+            "出生时间范围须为0至120的整数分钟",
+            [
+                {
+                    "path": "birth_time_uncertainty_minutes",
+                    "code": "range",
+                    "constraints": {"ge": 0, "le": 120},
+                }
+            ],
+        )
     if analysis_moment is None and analysis_age is None:
-        raise ValueError("时间敏感性核对需要分析时刻或显式年龄")
+        raise ParameterError(
+            "时间敏感性核对需要分析时刻或显式年龄",
+            [{"path": "analysis_moment", "code": "missing_required_parameter"}],
+        )
     nominal = normalize_birth_time(person)
     zone = nominal.timezone
     center = localize_datetime(nominal.input_datetime, zone).astimezone(timezone.utc)

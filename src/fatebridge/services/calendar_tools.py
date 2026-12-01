@@ -5,14 +5,14 @@ from typing import Any
 
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.coordinates import parse_geo_coordinate
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
-from fatebridge.utils.solar_time import calculate_solar_time_adjustment
 
 
 @calculation_guard("全年节气盘")
@@ -41,10 +41,6 @@ def calculate_jieqi_year(
     )
     missing_terms = [name for name in requested_terms if name not in by_name]
 
-    summary = (
-        f"{normalized_year}年共生成{len(annual_grid)}个节气节点，"
-        f"当前返回{len(selected_terms)}个重点节气。"
-    )
     result: dict[str, Any] = {
         "analysis_type": "solar_terms_for_year",
         "analysis_context": {
@@ -57,7 +53,6 @@ def calculate_jieqi_year(
         },
         "year": normalized_year,
         "jieqi_year": selected_terms,
-        "summary": summary,
     }
     if missing_terms:
         result["warnings"] = [f"未识别的节气名称：{'、'.join(missing_terms)}"]
@@ -78,17 +73,23 @@ def calculate_nongli_time(
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
     gender: Any | None = None,
-    time_alg: int = 0,
+    use_true_solar_time: bool = True,
     ad: int = 1,
 ) -> dict[str, Any]:
     """
     农历换算辅助工具 - 输出农历、节气与干支上下文。
     """
     if ad != 1:
-        raise ValueError("离线农历换算当前仅支持公元日期（ad=1）。")
-
-    if time_alg not in (0, 1):
-        raise ValueError("time_alg 仅支持 0（真太阳时）或 1（直接时间）。")
+        raise ParameterError(
+            "离线农历换算当前仅支持公元日期（ad=1）。",
+            [
+                {
+                    "path": "ad",
+                    "code": "invalid_parameter",
+                    "constraints": {"allowed": [1]},
+                }
+            ],
+        )
 
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     input_datetime = datetime(
@@ -114,7 +115,7 @@ def calculate_nongli_time(
     time_algorithm_label = "direct_time"
     warnings: list[str] = []
 
-    if time_alg == 0:
+    if use_true_solar_time:
         if effective_longitude is not None:
             adjustment = calculate_solar_time_adjustment(
                 civil_datetime,
@@ -126,7 +127,7 @@ def calculate_nongli_time(
             time_algorithm_label = "true_solar_time"
         else:
             warnings.append(
-                "time_alg=0 需要 analysis_longitude 才能计算真太阳时，已回退为直接时间。"
+                "use_true_solar_time=True 需要 analysis_longitude 才能计算真太阳时，已回退为直接时间。"
             )
 
     pillars = BaZiCalendar.get_four_pillars(
@@ -143,14 +144,11 @@ def calculate_nongli_time(
     lunar_calendar = calendar_context.get("lunar_calendar") or {}
     lunar_support = calendar_context.get("lunar_calendar_support") or {}
     if not lunar_support.get("supported", bool(lunar_calendar)):
-        raise ValueError(
-            lunar_support.get("reason") or "离线农历换算当前不支持该日期。"
+        reason = lunar_support.get("reason") or "离线农历换算当前不支持该日期。"
+        raise ParameterError(
+            reason,
+            [{"path": "analysis_year", "code": "out_of_supported_range"}],
         )
-    summary = (
-        f"{clock.isoformat(sep=' ')} 对应农历"
-        f"{lunar_calendar.get('display', '未知')}，"
-        f"当前节气为{lunar_calendar.get('jieqi') or calendar_context['current_solar_term']['name']}。"
-    )
 
     year_ganzhi = f"{pillars['year'][0]}{pillars['year'][1]}"
     month_ganzhi = f"{pillars['month'][0]}{pillars['month'][1]}"
@@ -174,7 +172,7 @@ def calculate_nongli_time(
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": effective_longitude,
-        "time_alg": time_alg,
+        "use_true_solar_time": use_true_solar_time,
         "ad": ad,
         "input_datetime": input_datetime.isoformat(sep=" "),
         "corrected_datetime": clock.isoformat(sep=" "),
@@ -212,7 +210,6 @@ def calculate_nongli_time(
         "calendar_context": calendar_context,
         "lunar_calendar": lunar_calendar,
         "four_pillars": create_pillar_dict(pillars),
-        "summary": summary,
     }
     if warnings:
         result["warnings"] = warnings

@@ -155,9 +155,10 @@ def test_bazi_timing_slims_nested_nodes_and_stays_isomorphic() -> None:
         _business(default_payload, omit_summary=True),
         _business(full_payload, omit_summary=True),
     )
-    assert isinstance(default_payload["summary"], str)
-    assert "干支交互" not in default_payload["summary"]
-    assert "干支交互" in full_payload["summary"]
+    assert "summary" not in default_payload
+    assert "summary" not in full_payload
+    assert "interaction_analysis" not in default_payload
+    assert "interaction_analysis" in full_payload
 
 
 @pytest.mark.parametrize(
@@ -205,9 +206,10 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
         _business(default_payload, omit_summary=True),
         _business(full_payload, omit_summary=True),
     )
-    assert isinstance(default_payload["summary"], str)
-    assert "干支交互" not in default_payload["summary"]
-    assert "干支交互" in full_payload["summary"]
+    assert "summary" not in default_payload
+    assert "summary" not in full_payload
+    assert "interaction_analysis" not in default_payload
+    assert "interaction_analysis" in full_payload
 
     omitted_views = default_payload["run_metadata"]["omitted_views"]
     assert "analysis_calendar" in omitted_views
@@ -241,8 +243,8 @@ def test_bazi_timing_before_dayun_adversarial_budget_and_isomorphism(
         _business(restored, omit_summary=True),
         _business(full_payload, omit_summary=True),
     )
-    assert isinstance(restored["summary"], str)
-    assert "五行效应=" not in restored["summary"]
+    assert "summary" not in restored
+    assert "combined_effects" not in restored
 
 
 def test_bazi_birth_chart_and_monthly_timing_adversarial_budget_and_isomorphism() -> (

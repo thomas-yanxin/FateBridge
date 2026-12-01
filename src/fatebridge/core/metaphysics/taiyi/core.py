@@ -512,7 +512,6 @@ class ConditionAssessment(TypedDict):
     three_gates: ThreeGatesCheck
     menju_jiangfa: bool | None
     adjudication: str
-    summary: str
 
 
 class PalaceMarksRow(TypedDict):
@@ -1053,10 +1052,6 @@ def update_conjunction(
     assessment["menju_jiangfa"] = combined
     adjudication = _adjudication_label(five, gates, core or {})
     assessment["adjudication"] = adjudication
-    words = {True: "满足", False: "不满足", None: "未定"}
-    assessment["summary"] = (
-        f"五将三项{words[five]}，三门条件{words[gates]}；判定：{adjudication}。"
-    )
 
 
 def gate_cycle(accumulation: int) -> GateCycle:
@@ -2055,7 +2050,6 @@ def assemble_board(
             "three_gates": {"status": "pending", "conditions_satisfied": None},
             "menju_jiangfa": None,
             "adjudication": "待核三门",
-            "summary": "",
         },
         "shiji_derivation": shiji_derivation(core),
         "pattern_summary": {

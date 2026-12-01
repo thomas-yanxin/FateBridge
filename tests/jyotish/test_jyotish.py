@@ -17,7 +17,7 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.birth import build_astro_birth_info
-from fatebridge.core.contracts.astro import VedicChartOutput, VimshottariDashaOutput
+from fatebridge.core.contracts.jyotish import VedicChartOutput, VimshottariDashaOutput
 from fatebridge.core.jyotish.ashtakavarga import (
     calculate_aiyar,
     calculate_rao,
@@ -349,23 +349,18 @@ def test_five_ayanamsas_and_all_dasha_systems() -> None:
     assert {"yogini", "ashtottari", "chara"} <= set(
         dasha_default["run_metadata"]["omitted_views"]
     )
-    assert "Yogini" not in dasha_default["summary"]
-    assert "Ashtottari" not in dasha_default["summary"]
-    assert "Chara" not in dasha_default["summary"]
+    assert "summary" not in dasha_default
     dasha_full = deliver_response(deepcopy(dasha_raw), spec=dasha_spec, include=["*"])
     assert {k: v for k, v in dasha_full.items() if k != "run_metadata"} == {
         k: v for k, v in dasha_raw.items() if k != "run_metadata"
     }
-    assert "Yogini" in dasha_full["summary"]
-    assert "Ashtottari" in dasha_full["summary"]
-    assert "Chara" in dasha_full["summary"]
+    assert "summary" not in dasha_full
     dasha_yogini = deliver_response(
         deepcopy(dasha_raw), spec=dasha_spec, include=["yogini"]
     )
     assert dasha_yogini["yogini"] == dasha_raw["yogini"]
-    assert "Yogini" in dasha_yogini["summary"]
-    assert "Ashtottari" not in dasha_yogini["summary"]
-    assert "Chara" not in dasha_yogini["summary"]
+    assert "ashtottari" not in dasha_yogini
+    assert "chara" not in dasha_yogini
     dasha_timeline = deliver_response(
         deepcopy(dasha_raw), spec=dasha_spec, include=["timeline"]
     )
@@ -488,19 +483,17 @@ def test_parallel_native_positions_are_isolated() -> None:
         )
 
 
-def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
+def test_vedic_chart_views_contract_and_polar_gulika() -> None:
     vedic_spec = next(s for s in all_catalog() if s.name == "vedic_chart")
     brief = describe_brief_spec(vedic_spec)
-    assert brief["output_shape"]["summary"] == "str"
+    assert "summary" not in brief["output_shape"]
     assert "d9" in brief["evidence_views"]
     assert "d10" in brief["evidence_views"]
 
     payload = astro_payload()
     default_out = fatebridge.run("vedic_chart", payload)
     assert list(default_out["charts"].keys()) == ["d1"]
-    assert re.search(r"\bd1\b", default_out["summary"], re.ASCII)
-    assert not re.search(r"\bd9\b", default_out["summary"], re.ASCII)
-    assert not re.search(r"\bd10\b", default_out["summary"], re.ASCII)
+    assert "summary" not in default_out
     VedicChartOutput.model_validate(default_out)
 
     d10_out = fatebridge.run("vedic_chart", payload, include=["d10"])
@@ -509,16 +502,9 @@ def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
     )
     assert d10_bytes <= 20480
     assert set(d10_out["charts"].keys()) == {"d1", "d10"}
-    assert re.search(r"\bd1\b", d10_out["summary"], re.ASCII)
-    assert re.search(r"\bd10\b", d10_out["summary"], re.ASCII)
-    assert not re.search(r"\bd9\b", d10_out["summary"], re.ASCII)
 
     d9_d10_out = fatebridge.run("vedic_chart", payload, include=["d9", "d10"])
     assert set(d9_d10_out["charts"].keys()) == {"d1", "d9", "d10"}
-    assert all(
-        re.search(rf"\b{code}\b", d9_d10_out["summary"], re.ASCII)
-        for code in ("d1", "d9", "d10")
-    )
 
     d30_out = fatebridge.run(
         "vedic_chart",
@@ -526,16 +512,9 @@ def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
         include=["charts.d30"],
     )
     assert set(d30_out["charts"].keys()) == {"d1", "d30"}
-    assert re.search(r"\bd1\b", d30_out["summary"], re.ASCII)
-    assert re.search(r"\bd30\b", d30_out["summary"], re.ASCII)
-    assert not re.search(r"\bd9\b", d30_out["summary"], re.ASCII)
 
-    summary_only = fatebridge.run("vedic_chart", payload, fields=["summary"])
-    assert summary_only["summary"] == "印占本命。"
-    d10_proj = fatebridge.run("vedic_chart", payload, fields=["summary", "charts.d10"])
-    assert re.search(r"\bd10\b", d10_proj["summary"], re.ASCII)
-    assert not re.search(r"\bd1\b", d10_proj["summary"], re.ASCII)
-    assert not re.search(r"\bd9\b", d10_proj["summary"], re.ASCII)
+    d10_proj = fatebridge.run("vedic_chart", payload, fields=["charts.d10"])
+    assert set(d10_proj["charts"].keys()) == {"d10"}
 
     polar = upagrahas_and_special_lagnas(
         sun_longitude=25.0, ascendant=110.0, jd_ut1=2448027.0, solar_context={}
@@ -547,10 +526,10 @@ def test_vedic_chart_truthful_summary_views_contract_and_polar_gulika() -> None:
     assert polar_chart["upagrahas"]["gulika"] == {}
 
 
-def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
+def test_vimshottari_window_pratyantardasha() -> None:
     dasha_spec = next(s for s in all_catalog() if s.name == "vimshottari_dasha")
     brief = describe_brief_spec(dasha_spec)
-    assert brief["output_shape"]["summary"] == "str"
+    assert "summary" not in brief["output_shape"]
     assert "birth_time_sensitivity" in brief["evidence_views"]
     assert "_more_views" not in brief["evidence_views"]
 
@@ -563,7 +542,7 @@ def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
         )
     )
     assert default_bytes <= 10240
-    assert "次运已省略" in default_out["summary"]
+    assert "summary" not in default_out
     VimshottariDashaOutput.model_validate(default_out)
 
     # Unwindowed depth=3 only attaches pratyantardashas to the active AD
@@ -610,8 +589,6 @@ def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
     assert "timeline.*.antardashas" not in win_out.get("run_metadata", {}).get(
         "omitted_fields", []
     )
-    assert f"窗口 {w_start}..{w_end}" in win_out["summary"]
-    assert "子子运" in win_out["summary"]
     VimshottariDashaOutput.model_validate(win_out)
     mds = win_out["timeline"]
     assert mds and all(
@@ -684,13 +661,9 @@ def test_vimshottari_window_pratyantardasha_and_truthful_summary() -> None:
         "vimshottari_dasha",
         {**payload, "dasha_depth": 3, "window_start": w_start, "window_end": w_end},
         as_of=as_of,
-        fields=["timeline", "summary"],
+        fields=["timeline"],
     )
-    assert "子子运" in proj_tl["summary"]
-    proj_sum = fatebridge.run(
-        "vimshottari_dasha", payload, as_of=as_of, fields=["summary"]
-    )
-    assert proj_sum["summary"] == "印占 Vimshottari 分期。"
+    assert "timeline" in proj_tl and "summary" not in proj_tl
 
     # Secondary dasha systems also support window filtering
     analysis_dt = datetime(2026, 10, 12, tzinfo=UTC)

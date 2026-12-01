@@ -12,10 +12,8 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticUndefined
 
 from fatebridge.application.examples import (
-    call_guidance,
     evidence_views,
     example_input,
-    suggested_fields,
 )
 from fatebridge.application.tool_spec import (
     ServiceResult,
@@ -60,6 +58,7 @@ _PROFILE_ORDER: tuple[str, ...] = (
     "pair_birth_clock",
     "bazi_clock",
     "analysis_clock",
+    "analysis_date",
     "time_window",
     "analysis_location",
     "chart_system",
@@ -162,15 +161,8 @@ _BIRTH_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
     "birth_day": _ProfileFieldSpec("int"),
     "birth_hour": _ProfileFieldSpec("int"),
     "birth_minute": _ProfileFieldSpec("int", default=0),
-    "birth_second": _ProfileFieldSpec("int"),
     "birth_timezone": _ProfileFieldSpec("str"),
-    "birth_utc_offset": _ProfileFieldSpec("str"),
     "birth_place": _ProfileFieldSpec("str"),
-    "birth_longitude": _ProfileFieldSpec("float"),
-    "birth_latitude": _ProfileFieldSpec("float"),
-    "name": _ProfileFieldSpec("str"),
-    "gender": _ProfileFieldSpec("enum", default="unknown", enum=_GENDER_ENUM),
-    "use_true_solar_time": _ProfileFieldSpec("bool", default=True),
 }
 
 _PAIR_BIRTH_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
@@ -179,18 +171,8 @@ _PAIR_BIRTH_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
     "birth_day": _ProfileFieldSpec("int"),
     "birth_hour": _ProfileFieldSpec("int"),
     "birth_minute": _ProfileFieldSpec("int", default=0),
-    "birth_second": _ProfileFieldSpec("int"),
     "birth_timezone": _ProfileFieldSpec("str"),
-    "birth_utc_offset": _ProfileFieldSpec("str"),
-    "birth_place": _ProfileFieldSpec("str"),
-    "birth_longitude": _ProfileFieldSpec("float"),
-    "birth_latitude": _ProfileFieldSpec("float"),
     "name": _ProfileFieldSpec("str"),
-    "gender": _ProfileFieldSpec("enum", default="unknown", enum=_GENDER_ENUM),
-    "use_true_solar_time": _ProfileFieldSpec("bool", default=True),
-    "zi_hour_policy": _ProfileFieldSpec(
-        "enum", default="day_rollover_at_23", enum=_ZI_HOUR_POLICY_ENUM
-    ),
 }
 
 _BAZI_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
@@ -213,11 +195,12 @@ _ANALYSIS_CLOCK_FIELDS: dict[str, _ProfileFieldSpec] = {
     "analysis_day": _ProfileFieldSpec("int"),
     "analysis_hour": _ProfileFieldSpec("int"),
     "analysis_minute": _ProfileFieldSpec("int"),
-    "analysis_second": _ProfileFieldSpec("int", default=0),
-    "analysis_timezone": _ProfileFieldSpec("str"),
-    "analysis_utc_offset": _ProfileFieldSpec("str"),
-    "analysis_place": _ProfileFieldSpec("str"),
-    "analysis_longitude": _ProfileFieldSpec("float"),
+}
+
+_ANALYSIS_DATE_FIELDS: dict[str, _ProfileFieldSpec] = {
+    "analysis_year": _ProfileFieldSpec("int"),
+    "analysis_month": _ProfileFieldSpec("int"),
+    "analysis_day": _ProfileFieldSpec("int"),
 }
 
 _TIME_WINDOW_FIELDS: dict[str, _ProfileFieldSpec] = {
@@ -264,6 +247,7 @@ _PROFILE_FIELD_SPECS: dict[str, dict[str, _ProfileFieldSpec]] = {
     "birth_clock": _BIRTH_CLOCK_FIELDS,
     "bazi_clock": _BAZI_CLOCK_FIELDS,
     "analysis_clock": _ANALYSIS_CLOCK_FIELDS,
+    "analysis_date": _ANALYSIS_DATE_FIELDS,
     "time_window": _TIME_WINDOW_FIELDS,
     "analysis_location": _ANALYSIS_LOCATION_FIELDS,
     "chart_system": _CHART_SYSTEM_FIELDS,
@@ -327,30 +311,24 @@ def describe_spec(spec: ToolSpec) -> ServiceResult:
     """Describe one tool's full schemas, capabilities, and available transports."""
     example = example_input(spec)
     views = evidence_views(spec)
-    guidance = call_guidance(spec)
-    fields = suggested_fields(spec)
     root_fields = list(spec.output_fields)
     if not root_fields and spec.output_model:
         root_fields = list(spec.output_model.model_fields)
     record: ServiceResult = {
         **({"example_input": example} if example is not None else {}),
         **({"evidence_views": views} if views is not None else {}),
-        **({"call_guidance": guidance} if guidance is not None else {}),
         "tool": spec.name,
         "summary": spec.summary,
         "operation_label_zh": spec.operation_label_zh,
         "family": spec.family,
         "tradition": spec.tradition,
         "intent": list(spec.intent),
-        "tier": spec.tier,
         "input_modes": list(spec.input_modes),
         "full_result_required_fields": list(spec.required_output_fields),
         "surfaces": _surfaces(spec),
         "input_schema": model_schema(spec.request_model),
         "output_fields": root_fields,
     }
-    if fields is not None:
-        record["suggested_fields"] = fields
     if spec.default_omit:
         record["default_omit"] = list(spec.default_omit)
     record["output_schema"] = (
@@ -365,7 +343,6 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
         "family": spec.family,
         "tradition": spec.tradition,
         "intent": list(spec.intent),
-        "tier": spec.tier,
         "input_modes": list(spec.input_modes),
         "label": spec.operation_label_zh,
         "summary": spec.summary,
@@ -561,13 +538,15 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
         canon_map = _PROFILE_FIELD_SPECS.get(profile_name)
         if canon_map is None:
             return
+        candidate_set = set(candidate_names)
+        if not all(
+            fname in model_fields and fname in candidate_set for fname in canon_map
+        ):
+            return
         any_covered = False
         any_required = False
-        for fname in candidate_names:
-            fi = model_fields.get(fname)
-            fspec = canon_map.get(fname)
-            if fi is None or fspec is None:
-                continue
+        for fname, fspec in canon_map.items():
+            fi = model_fields[fname]
             if fi.is_required():
                 any_required = True
             elif _field_matches_profile_spec(fi, fspec):
@@ -582,36 +561,36 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
             _apply_profile(profile_name, cls.model_fields.keys())
 
     # Flat models that declare canonical clock/system fields directly on the leaf class
-    if {"birth_year", "birth_month", "birth_day"} <= set(model_fields):
+    if all(fname in model_fields for fname in _BIRTH_CLOCK_FIELDS):
         _apply_profile("birth_clock", _BIRTH_CLOCK_FIELDS.keys())
 
-    if {"analysis_year", "analysis_month", "analysis_day"} <= set(model_fields):
+    if all(fname in model_fields for fname in _ANALYSIS_CLOCK_FIELDS):
         _apply_profile("analysis_clock", _ANALYSIS_CLOCK_FIELDS.keys())
+    elif all(fname in model_fields for fname in _ANALYSIS_DATE_FIELDS):
+        _apply_profile("analysis_date", _ANALYSIS_DATE_FIELDS.keys())
 
-    if {"house_system", "zodiac_type"} <= set(model_fields):
+    if all(fname in model_fields for fname in _CHART_SYSTEM_FIELDS):
         _apply_profile("chart_system", _CHART_SYSTEM_FIELDS.keys())
 
     if spec.batch_policy.subject_mode == "pair" and spec.batch_policy.pair_prefixes:
-        pair_covered = False
-        pair_required = False
-        for fname, fi in model_fields.items():
-            matched_prefix = next(
-                (p for p in spec.batch_policy.pair_prefixes if fname.startswith(p)),
-                None,
-            )
-            if matched_prefix is None:
-                continue
-            suffix = fname[len(matched_prefix) :]
-            fspec = _PAIR_BIRTH_CLOCK_FIELDS.get(suffix)
-            if fspec is None:
-                continue
-            if fi.is_required():
-                pair_required = True
-            elif _field_matches_profile_spec(fi, fspec):
-                covered_fields.add(fname)
-                pair_covered = True
-        if pair_covered or pair_required:
-            matched_profiles.add("pair_birth_clock")
+        if all(
+            f"{p}{suffix}" in model_fields
+            for p in spec.batch_policy.pair_prefixes
+            for suffix in _PAIR_BIRTH_CLOCK_FIELDS
+        ):
+            pair_covered = False
+            pair_required = False
+            for p in spec.batch_policy.pair_prefixes:
+                for suffix, fspec in _PAIR_BIRTH_CLOCK_FIELDS.items():
+                    fname = f"{p}{suffix}"
+                    fi = model_fields[fname]
+                    if fi.is_required():
+                        pair_required = True
+                    elif _field_matches_profile_spec(fi, fspec):
+                        covered_fields.add(fname)
+                        pair_covered = True
+            if pair_covered or pair_required:
+                matched_profiles.add("pair_birth_clock")
 
     ordered_profiles = [p for p in _PROFILE_ORDER if p in matched_profiles]
     return ordered_profiles, covered_fields
@@ -634,10 +613,23 @@ def _leaf_first_field_names(request_model: type[BaseModel]) -> list[str]:
     return ordered
 
 
+def _collect_input_constraints(request_model: type[BaseModel]) -> list[str]:
+    """Collect deduplicated formal cross-field constraints across the request MRO."""
+    constraints: list[str] = []
+    for cls in reversed(request_model.__mro__):
+        raw = getattr(cls, "input_constraints", None)
+        if not isinstance(raw, tuple):
+            continue
+        for item in raw:
+            if isinstance(item, str) and item and item not in constraints:
+                constraints.append(item)
+    return constraints
+
+
 def _compact_input_signature(
     spec: ToolSpec,
 ) -> tuple[dict[str, object], dict[str, str]]:
-    """Emit required fields, MRO-derived shared input_profiles, window badge, tool-own optionals, and input_models."""
+    """Emit required fields, MRO-derived shared input_profiles, window badge, constraints, tool-own optionals, and input_models."""
     request_model = spec.request_model
     profiles, profiled_fields = _resolve_input_profiles(spec)
 
@@ -673,6 +665,10 @@ def _compact_input_signature(
         badge = compact_badge()
         if isinstance(badge, str) and badge:
             signature["window"] = badge
+
+    constraints = _collect_input_constraints(request_model)
+    if constraints:
+        signature["constraints"] = constraints
 
     if optional:
         signature["optional"] = ", ".join(optional)
@@ -900,7 +896,6 @@ def describe_brief_spec(spec: ToolSpec) -> ServiceResult:
         "family": spec.family,
         "tradition": spec.tradition,
         "intent": list(spec.intent),
-        "tier": spec.tier,
         "input_modes": list(spec.input_modes),
         "summary": spec.summary,
         "input": input_sig,

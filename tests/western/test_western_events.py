@@ -120,7 +120,7 @@ def test_mundane_keeps_the_ingress_when_local_clock_is_undefined() -> None:
     assert local["points"] == utc["points"]
     assert local["ascendant"] == utc["ascendant"]
     assert local["midheaven"] == utc["midheaven"]
-    assert "UTC（当地钟时未定义）" in local["summary"]
+    assert "summary" not in local
 
 
 def test_mundane_cast_consumes_the_solved_source_tt(
@@ -228,7 +228,7 @@ def test_extrareturns_preserves_utc_when_local_time_is_undefined() -> None:
     jupiter = next(item for item in result["returns"] if item["id"] == "jupiter")
     assert jupiter["next_return"]["datetime_local"] is None
     assert jupiter["next_return"]["datetime_utc"].startswith("1994-06-27T")
-    assert "木星下次返照 1994-06-27（UTC）" in result["summary"]
+    assert "summary" not in result
 
 
 def test_cardinal_ingress_cast_is_on_the_entered_side_of_each_sign_boundary() -> None:
@@ -263,7 +263,7 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
 
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.core.contracts.western import PlanetaryReturnsOutput
+    from fatebridge.core.contracts.western_events import PlanetaryReturnsOutput
     from fatebridge.core.execution_context import ExecutionOptions
     from fatebridge.services.tool_catalog import all_catalog
 
@@ -296,7 +296,7 @@ def test_extrareturns_window_filters_returns_and_respects_birth_floor() -> None:
         assert isinstance(win_list, list) and len(win_list) >= 1
         for m in win_list:
             assert w_start <= m["datetime_utc"][:10] <= w_end
-    assert "窗口内共" in delivered["summary"]
+    assert "summary" not in delivered
 
     # Pre-birth window returns empty list cleanly without pre-birth leakage.
     pre = calculate_extrareturns(

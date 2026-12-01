@@ -4,8 +4,10 @@ import pytest
 from pydantic import ValidationError
 
 from fatebridge.core.requests.meihua import MeihuaInterpretationOptions
-from fatebridge.services.divination import calculate_meihua_analysis
-from fatebridge.services.meihua import calculate_meihua_cast
+from fatebridge.services.meihua import (
+    calculate_meihua_analysis,
+    calculate_meihua_cast,
+)
 from tests.support.output_facts import canonical_json
 from tests.support.transports import AS_OF, SPECS, business
 

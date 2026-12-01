@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import TYPE_CHECKING
 
 from fatebridge.application.bindings import (
@@ -16,10 +15,7 @@ from fatebridge.application.tool_spec import (
     InputMode,
     Intent,
     OmitView,
-    ServiceResult,
-    SummaryBuilder,
     ToolSpec,
-    ToolTier,
     has_time_window,
 )
 
@@ -27,6 +23,7 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
 _REQ_MODULE = "fatebridge.core.requests.western_lifespan"
+
 
 calculate_age_point = service_ref(
     "fatebridge.services.western_lifespan", "calculate_age_point"
@@ -93,14 +90,6 @@ calculate_yearsystem129 = service_ref(
 )
 
 
-def _window_label(payload: Mapping[str, object]) -> str | None:
-    ws = payload.get("window_start")
-    we = payload.get("window_end")
-    if ws is None and we is None:
-        return None
-    return f"{ws or '..'}..{we or '..'}"
-
-
 _NATAL_REFERENCE_VIEW = OmitView(
     paths=("natal_reference",),
     purpose="查看本命参照盘与四轴/行星坐标。",
@@ -114,261 +103,6 @@ def _natal_omit_views(extra: dict[str, OmitView] | None = None) -> dict[str, Omi
     return views
 
 
-def _build_harmonic_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    harmonic = delivered.get("harmonic")
-    orb = delivered.get("orb_limit")
-    conjs = delivered.get("resonant_conjunctions")
-    h_text = f"{harmonic} " if isinstance(harmonic, int) else ""
-    if isinstance(conjs, list):
-        orb_text = f"（容许度 {orb}°）" if orb is not None else ""
-        return f"{h_text}调波盘：检出 {len(conjs)} 组同频合相{orb_text}。"
-    return f"{h_text}调波盘。"
-
-
-def _build_planetary_ages_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    status = delivered.get("status")
-    age = delivered.get("current_age_years")
-    if status == "reference_date_unspecified":
-        return "托勒密七年龄段：未指定参照日期，仅列出全生命周期分段。"
-    if status == "pre_birth":
-        return (
-            f"托勒密七年龄段：参照日期早于出生时刻（年龄 {age} 岁），"
-            "尚未进入出生后行星年龄分段。"
-        )
-    active = delivered.get("active_planet_label")
-    if age is not None and active:
-        return f"托勒密七年龄段：约 {age} 岁，当前由{active}主管。"
-    return "托勒密七年龄段。"
-
-
-def _build_triplicity_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    sect_lbl = delivered.get("sect_label") or ""
-    light_lbl = delivered.get("sect_light_label") or ""
-    elem_lbl = delivered.get("element_label") or ""
-    stages = delivered.get("stages")
-    if isinstance(stages, list) and stages:
-        rulers = "、".join(
-            (s.get("ruler_label") or "未定") if isinstance(s, Mapping) else "未定"
-            for s in stages
-        )
-        return f"{sect_lbl}以{light_lbl}为区间光体，{elem_lbl}三分主星依次为 {rulers}。"
-    return f"{sect_lbl}三分主星推运。".strip()
-
-
-def _build_lunation_phase_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    natal_phase = delivered.get("natal_phase_label")
-    elong = delivered.get("natal_elongation_degree")
-    head = (
-        f"次限月相推运：本命{natal_phase}（日月相位差 {elong}°）"
-        if natal_phase is not None and elong is not None
-        else "次限月相推运"
-    )
-    ingresses = delivered.get("phase_ingresses")
-    if not isinstance(ingresses, list):
-        return f"{head}。"
-    win = _window_label(delivered)
-    if win is not None:
-        return f"{head}，窗口（{win}）内共 {len(ingresses)} 次相位转换。"
-    max_age = delivered.get("max_age_years")
-    if max_age is not None:
-        return f"{head}，{max_age} 岁内共 {len(ingresses)} 次相位转换。"
-    return f"{head}，共 {len(ingresses)} 次相位转换。"
-
-
-def _build_bounds_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    time_key = delivered.get("time_key") or ""
-    tk_clause = f"（{time_key} 时间钥匙）" if time_key else ""
-    if delivered.get("status") == "underdetermined_ascendant":
-        return f"界推运{tk_clause}：本命上升未解析，无法推算上升历经埃及界限分配。"
-    periods = delivered.get("periods")
-    if not isinstance(periods, list):
-        return f"界推运{tk_clause}。"
-    win = _window_label(delivered)
-    if win is not None:
-        return f"界推运{tk_clause}：窗口（{win}）内上升历经 {len(periods)} 段界限分配。"
-    max_age = delivered.get("max_age_years")
-    if max_age is not None:
-        return f"界推运{tk_clause}：{max_age} 岁内上升历经 {len(periods)} 段界限分配。"
-    return f"界推运{tk_clause}：上升历经 {len(periods)} 段界限分配。"
-
-
-def _build_balbillus_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    mode_lbl = delivered.get("mode_label") or ""
-    start_lbl = delivered.get("start_planet_label") or ""
-    head = f"Balbillus 129 年系统（{mode_lbl}）" if mode_lbl else "Balbillus 129 年系统"
-    periods = delivered.get("periods")
-    if not isinstance(periods, list):
-        return f"{head}。"
-    win = _window_label(delivered)
-    if win is not None:
-        return f"{head}：自{start_lbl}起，窗口（{win}）内共 {len(periods)} 段主限。"
-    max_age = delivered.get("max_age_years")
-    return f"{head}：自{start_lbl}起，{max_age} 岁内共 {len(periods)} 段主限。"
-
-
-def _build_keypoints_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    mode_lbl = delivered.get("release_mode_label") or ""
-    head = f"数字相位推运（释放点={mode_lbl}）" if mode_lbl else "数字相位推运"
-    if delivered.get("status") == "underdetermined_ascendant":
-        return f"{head}：本命上升未解析，无法激活命（上升起）节点。"
-    activations = delivered.get("activations")
-    if isinstance(activations, list):
-        win = _window_label(delivered)
-        if win is not None:
-            return f"{head}：窗口（{win}）内共 {len(activations)} 个激活年。"
-        return f"{head}：共 {len(activations)} 个激活年。"
-    positions = delivered.get("positions")
-    if isinstance(positions, list):
-        return f"{head}：已核算 {len(positions)} 颗古典行星位置数与周期数。"
-    return f"{head}。"
-
-
-def _build_yearsystem129_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    start_lbl = delivered.get("start_planet_label") or ""
-    raw_seq_lbl = delivered.get("sequence_model_label")
-    seq_lbl = (
-        raw_seq_lbl.split("（", 1)[0].strip() if isinstance(raw_seq_lbl, str) else ""
-    )
-    periods = delivered.get("periods")
-    if not isinstance(periods, list):
-        return "129 年系统。"
-    win = _window_label(delivered)
-    if win is not None:
-        return f"129 年系统：自{start_lbl}起，窗口（{win}）内共 {len(periods)} 段小年轮值。"
-    max_age = delivered.get("max_age_years")
-    return (
-        f"129 年系统：自{start_lbl}起，{max_age} 岁内共 {len(periods)} 段小年轮值"
-        f"（{seq_lbl}）。"
-    )
-
-
-def _build_planetary_arc_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    src_lbl = delivered.get("arc_source_label") or ""
-    arc_deg = delivered.get("arc_degrees")
-    ctx = delivered.get("analysis_context")
-    age_years = ctx.get("age_years") if isinstance(ctx, Mapping) else None
-    if arc_deg is None:
-        return "行星弧方向。"
-    age_text = (
-        f"（约 {round(float(age_years), 1)} 岁）"
-        if isinstance(age_years, (int, float))
-        else ""
-    )
-    base = f"行星弧方向：以{src_lbl}次限弧 {arc_deg}° 推动全盘{age_text}"
-    aspect_events = delivered.get("aspect_events")
-    if isinstance(aspect_events, list):
-        win = _window_label(delivered) or ""
-        return f"{base}，窗口（{win}）内检出 {len(aspect_events)} 次精确弧角事件。"
-    return f"{base}。"
-
-
-def _build_persian_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    rate = delivered.get("rate_deg_per_year", 1.0)
-    max_age = delivered.get("max_age_years")
-    age_text = (
-        f"0–{round(float(max_age))} 岁" if isinstance(max_age, (int, float)) else ""
-    )
-    aspects = delivered.get("aspects")
-    if not isinstance(aspects, list):
-        return f"波斯向运：7 政向运星每年 +{rate}° 推动（{age_text}）。"
-    win = _window_label(delivered)
-    if win is not None:
-        total = delivered.get("aspects_total_count")
-        total_suffix = (
-            f"（共 {total} 个）"
-            if isinstance(total, int) and total > len(aspects)
-            else ""
-        )
-        return f"波斯向运：7 政向运星每年 +{rate}° 推动，窗口（{win}）内共 {len(aspects)} 个应期{total_suffix}。"
-    return f"波斯向运：7 政向运星每年 +{rate}° 推动，在 {age_text}内共 {len(aspects)} 个应期。"
-
-
-def _build_age_point_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    max_age = delivered.get("max_age_years")
-    age_text = (
-        f"0–{round(float(max_age))} 岁" if isinstance(max_age, (int, float)) else ""
-    )
-    contacts = delivered.get("contacts")
-    points = delivered.get("points")
-    win = _window_label(delivered)
-    if isinstance(points, list):
-        contact_clause = (
-            f"与 {len(contacts)} 次合本命" if isinstance(contacts, list) else ""
-        )
-        if win is not None:
-            return f"年龄推进点（{win}）：窗口内覆盖 {len(points)} 个岁数节点{contact_clause}。"
-        return f"年龄推进点：自上升点起沿 Koch 宫每宫 6 年推进，在 {age_text}内共 {len(points)} 个岁数节点{contact_clause}。"
-    if isinstance(contacts, list):
-        return f"年龄推进点：自上升点起沿 Koch 宫每宫 6 年推进，在 {age_text}内共 {len(contacts)} 次合本命。"
-    return "年龄推进点：自上升点起沿 Koch 宫每宫 6 年推进。"
-
-
-def _build_sidereal_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    ctx = delivered.get("analysis_context")
-    age_years = ctx.get("age_years") if isinstance(ctx, Mapping) else None
-    age_text = (
-        f"（约 {round(float(age_years), 1)} 岁）"
-        if isinstance(age_years, (int, float))
-        else ""
-    )
-    orb = delivered.get("orb_limit")
-    aspects = delivered.get("aspects")
-    base = f"恒星推运：恒星黄道二次推运{age_text}"
-    if isinstance(aspects, list):
-        base += f"，检出 {len(aspects)} 个推运相位（容许度 {orb}°）"
-    prog_events = delivered.get("aspect_events")
-    if isinstance(prog_events, list):
-        win = _window_label(delivered) or ""
-        base += f"，窗口（{win}）内共 {len(prog_events)} 次精确推运事件"
-    return base + "。"
-
-
-def _build_declination_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    ctx = delivered.get("analysis_context")
-    age_years = ctx.get("age_years") if isinstance(ctx, Mapping) else None
-    age_text = (
-        f"（约 {round(float(age_years), 1)} 岁）"
-        if isinstance(age_years, (int, float))
-        else ""
-    )
-    orb = delivered.get("orb_limit")
-    parallels = delivered.get("parallels")
-    base = f"赤纬推运：二次推运{age_text}"
-    if isinstance(parallels, list):
-        base += f"后，检出 {len(parallels)} 组赤纬平行/反平行（容许度 {orb}°）"
-    par_events = delivered.get("aspect_events")
-    if isinstance(par_events, list):
-        win = _window_label(delivered) or ""
-        base += f"，窗口（{win}）内共 {len(par_events)} 次精确赤纬事件"
-    return base + "。"
-
-
 def _western_lifespan_spec(
     name: str,
     service: ServiceRef,
@@ -380,10 +114,8 @@ def _western_lifespan_spec(
     rest_path: str | None = None,
     intent: tuple[Intent, ...] = ("timing",),
     input_modes: tuple[InputMode, ...] = ("birth_timed",),
-    tier: ToolTier = "specialized",
     keywords: tuple[str, ...] = (),
     omit_views: dict[str, OmitView] | None = None,
-    summary_builder: SummaryBuilder | None = None,
 ) -> ToolSpec:
     """Register a single-natal-chart western lifespan technique tool."""
     return ToolSpec(
@@ -397,12 +129,10 @@ def _western_lifespan_spec(
         tradition="western",
         intent=intent,
         input_modes=input_modes,
-        tier=tier,
         keywords=keywords,
         cpu_bound=True,
         rest_path=rest_path or "/api/astrology/timing/" + name.replace("_", "-"),
         omit_views=omit_views if omit_views is not None else _natal_omit_views(),
-        summary_builder=summary_builder,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     )
 
@@ -426,7 +156,6 @@ SPECS: list[ToolSpec] = [
             "harmonic chart",
             "natal",
         ),
-        summary_builder=_build_harmonic_summary,
     ),
     _western_lifespan_spec(
         "planetary_ages",
@@ -444,7 +173,6 @@ SPECS: list[ToolSpec] = [
             "lifespan",
             "timing",
         ),
-        summary_builder=_build_planetary_ages_summary,
     ),
     _western_lifespan_spec(
         "triplicity_ruler_periods",
@@ -463,7 +191,6 @@ SPECS: list[ToolSpec] = [
             "lifespan",
             "timing",
         ),
-        summary_builder=_build_triplicity_summary,
     ),
     _western_lifespan_spec(
         "lunar_phase_progressions",
@@ -492,7 +219,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_lunation_phase_summary,
     ),
     _western_lifespan_spec(
         "bounds_directions",
@@ -512,7 +238,6 @@ SPECS: list[ToolSpec] = [
             "distributions",
             "timing",
         ),
-        summary_builder=_build_bounds_summary,
     ),
     _western_lifespan_spec(
         "balbillus_periods",
@@ -540,7 +265,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_balbillus_summary,
     ),
     _western_lifespan_spec(
         "numeric_aspect_periods",
@@ -566,7 +290,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_keypoints_summary,
     ),
     _western_lifespan_spec(
         "planetary_periods_129_years",
@@ -585,7 +308,6 @@ SPECS: list[ToolSpec] = [
             "year system",
             "timing",
         ),
-        summary_builder=_build_yearsystem129_summary,
     ),
     _western_lifespan_spec(
         "planetary_arc_directions",
@@ -616,7 +338,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_planetary_arc_summary,
     ),
     _western_lifespan_spec(
         "persian_directions",
@@ -643,7 +364,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_persian_summary,
     ),
     _western_lifespan_spec(
         "age_point",
@@ -671,7 +391,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_age_point_summary,
     ),
     _western_lifespan_spec(
         "sidereal_progressions",
@@ -701,7 +420,6 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_sidereal_summary,
     ),
     _western_lifespan_spec(
         "declination_progressions",
@@ -730,6 +448,5 @@ SPECS: list[ToolSpec] = [
                 ),
             }
         ),
-        summary_builder=_build_declination_summary,
     ),
 ]

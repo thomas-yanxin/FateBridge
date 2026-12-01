@@ -11,13 +11,11 @@ from fatebridge.core.astro.aspects import (
     _build_directional_relative_antiscia,
     _build_directional_relative_aspects,
     _build_directional_relative_midpoints,
-    _count_directional_relative_midpoint_hits,
     _flatten_directional_relative_aspects,
 )
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.astro.profiles import (
     _derive_engine_profile,
-    _precision_label_zh,
     _resolve_relative_house_system,
     _resolve_relative_zodiacal_mode,
 )
@@ -40,7 +38,6 @@ class RelationshipFocusFacts(TypedDict):
     focus_label_zh: str
     emphasis_houses: list[int]
     emphasis_bodies: list[str]
-    note: str
     focused_synastry_aspects: list[dict[str, JsonValue]]
     focused_aspect_count: int
 
@@ -73,7 +70,6 @@ def relationship_focus_block(
             "focus_label_zh": "泛",
             "emphasis_houses": [],
             "emphasis_bodies": [],
-            "note": "未指定关系取向，未对 synastry 相位做意图过滤。",
             "focused_synastry_aspects": [],
             "focused_aspect_count": 0,
         }
@@ -90,7 +86,6 @@ def relationship_focus_block(
         "focus_label_zh": focus_definition["label_zh"],
         "emphasis_houses": list(focus_definition["houses"]),
         "emphasis_bodies": list(focus_definition["bodies"]),
-        "note": focus_definition["note"],
         "focused_synastry_aspects": focused_aspects,
         "focused_aspect_count": len(focused_aspects),
     }
@@ -213,57 +208,17 @@ def build_relative_payload(
         primary_chart_profile,
         *(mc.get("chart_profile", {}) for mc in marks_charts.values()),
     )
-    precision_label = _precision_label_zh(engine_profile["engine_precision"])
-
     if normalized_mode == "compare":
         primary_layer = "directional_synastry"
-        summary = [
-            "已生成 FateBridge 比较盘分析。",
-            f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            f"B对A相位主体数：{len(outer_to_inner_aspects)}。",
-            f"A对B中点相位命中：{_count_directional_relative_midpoint_hits(inner_to_outer_midpoint)}。",
-            f"A对B映点命中：{len(inner_to_outer_antiscia)}。",
-            "影响图盘、中点相位与映点/反映点均已提供" f"{precision_label}结果。",
-        ]
     elif normalized_mode == "composite":
         primary_layer = "composite_chart"
-        summary = [
-            "已生成 FateBridge 组合盘分析。",
-            f"合成盘行星数量：{len(primary_chart['planets'])}。",
-            f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            f"A对B中点相位命中：{_count_directional_relative_midpoint_hits(inner_to_outer_midpoint)}。",
-            f"A对B映点命中：{len(inner_to_outer_antiscia)}。",
-            "影响图盘、中点相位与映点/反映点均已提供" f"{precision_label}结果。",
-        ]
     elif normalized_mode == "influence":
         primary_layer = "influence_chart_pair"
-        summary = [
-            "已生成 FateBridge 影响盘分析。",
-            f"A视角影响图盘星体数：{len(inner_influence['chart']['planets'])}。",
-            f"B视角影响图盘星体数：{len(outer_influence['chart']['planets'])}。",
-            f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            "影响盘主层由 inner / outer 中双方视角图盘构成。",
-        ]
     elif normalized_mode == "timespace":
         primary_layer = "timespace_chart"
-        summary = [
-            "已生成 FateBridge 时空中点盘分析。",
-            f"时空中点盘行星数量：{len(primary_chart['planets'])}。",
-            f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            (
-                "主盘采用双方出生时间与地理位置中点生成的"
-                f"{_precision_label_zh(primary_chart_profile['engine_precision'])}盘。"
-            ),
-        ]
     else:
         assert normalized_mode == "marks"
         primary_layer = "marks_chart_pair"
-        summary = [
-            f"已生成{inner_birth.name}、{outer_birth.name}各自的马克斯盘。",
-            f"内方／外方星体数：{len(marks_charts['inner']['planets'])}／{len(marks_charts['outer']['planets'])}。",
-            f"A对B相位主体数：{len(inner_to_outer_aspects)}。",
-            "各个人盘由本人与双方Davison时空数据再次计算Davison得到。",
-        ]
 
     relationship_profile: dict[str, Any] = {
         "chart_type": "relative",
@@ -308,7 +263,6 @@ def build_relative_payload(
         "out_to_in_contra_antiscia": outer_to_inner_contra_antiscia,
         "inner": inner_influence,
         "outer": outer_influence,
-        "summary": " ".join(summary),
     }
     if normalized_mode == "marks":
         payload["marks_charts"] = marks_charts

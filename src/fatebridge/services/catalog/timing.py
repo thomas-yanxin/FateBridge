@@ -87,92 +87,6 @@ def _validate_jieqi_year_output(
         raise OutputContractError("全年节气输出缺少 jieqi_year 列表")
 
 
-def build_bazi_timing_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    """Synthesize a truthful post-pruning summary for bazi_timing."""
-    parts: list[str] = []
-    ctx = delivered.get("analysis_context")
-    if isinstance(ctx, dict):
-        dt = ctx.get("analysis_datetime")
-        if dt:
-            parts.append(f"分析时刻 {dt}")
-
-    pillars: list[str] = []
-    dayun = delivered.get("dayun")
-    if isinstance(dayun, dict):
-        if dayun.get("current_dayun"):
-            pillars.append(f"大运{dayun['current_dayun']}")
-        elif dayun.get("status") == "before_dayun":
-            xy = dayun.get("xiaoyun")
-            if isinstance(xy, dict) and xy.get("pillar"):
-                pillars.append(f"小运{xy['pillar']}")
-    for label, key in (
-        ("流年", "liunian"),
-        ("流月", "liuyue"),
-        ("流日", "liuri"),
-        ("流时", "liushi"),
-    ):
-        layer = delivered.get(key)
-        if isinstance(layer, dict) and layer.get("pillar"):
-            pillars.append(f"{label}{layer['pillar']}")
-    if pillars:
-        parts.append("，".join(pillars))
-
-    combined = delivered.get("combined_effects")
-    if isinstance(combined, dict) and combined.get("overall_effect"):
-        parts.append(f"五行效应={combined['overall_effect']}")
-
-    interactions = delivered.get("interaction_analysis")
-    if isinstance(interactions, dict) and isinstance(
-        interactions.get("relations"), list
-    ):
-        parts.append(f"干支交互{len(interactions['relations'])}项")
-
-    return "；".join(parts) + "。" if parts else "八字时运综合计算结果。"
-
-
-def _build_solar_terms_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    year = delivered.get("year")
-    terms = delivered.get("jieqi_year")
-    if isinstance(year, int) and isinstance(terms, list):
-        return f"{year}年节气时刻表，当前返回{len(terms)}个节气节点。"
-    if isinstance(year, int):
-        return f"{year}年节气时刻表结果已按所选字段返回。"
-    return "节气年表结果已按所选字段返回。"
-
-
-def _build_lunar_calendar_time_summary(
-    delivered: ServiceResult, _request: BaseModel | None, /
-) -> str:
-    ctx = delivered.get("analysis_context")
-    dt = ctx.get("corrected_datetime") if isinstance(ctx, dict) else None
-    lunar = delivered.get("lunar_calendar")
-    cal_ctx = delivered.get("calendar_context")
-    nongli = delivered.get("nongli") or (
-        lunar.get("display") if isinstance(lunar, dict) else None
-    )
-    jieqi = delivered.get("jieqi") or (
-        lunar.get("jieqi") if isinstance(lunar, dict) else None
-    )
-    if not jieqi and isinstance(cal_ctx, dict):
-        cur_term = cal_ctx.get("current_solar_term")
-        if isinstance(cur_term, dict):
-            jieqi = cur_term.get("name")
-    parts: list[str] = []
-    if isinstance(dt, str) and dt and isinstance(nongli, str) and nongli:
-        parts.append(f"{dt} 对应农历{nongli}")
-    elif isinstance(nongli, str) and nongli:
-        parts.append(f"对应农历{nongli}")
-    if isinstance(jieqi, str) and jieqi:
-        parts.append(f"当前节气为{jieqi}")
-    if parts:
-        return "，".join(parts) + "。"
-    return "农历时间换算结果已按所选字段返回。"
-
-
 _CALENDAR_BASIS_VIEW = OmitView(
     paths=("calendar_context",),
     purpose="复核同次出生历法与节气上下文。",
@@ -200,24 +114,16 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
-        tier="primary",
         keywords=(
             "八字",
-            "时运",
-            "运势",
-            "今年运势",
             "流年",
             "大运",
             "流月",
             "流日",
             "流时",
             "小运",
-            "转折",
             "未知时辰",
             "三柱",
-            "事业",
-            "感情",
-            "财运",
             "bazi",
             "timing",
             "luck cycles",
@@ -225,7 +131,6 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/bazi/timing",
         cpu_bound=True,
         resolve_time_defaults=resolve_bazi_analysis_time_defaults,
-        summary_builder=build_bazi_timing_summary,
         omit_views={
             "interactions": OmitView(
                 paths=("interaction_analysis",),
@@ -281,7 +186,6 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "大运",
@@ -289,9 +193,6 @@ SPECS: list[ToolSpec] = [
             "交运",
             "童限",
             "小运",
-            "阶段",
-            "转折",
-            "运势",
             "bazi",
             "dayun",
             "luck cycles",
@@ -320,14 +221,10 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "流年",
-            "今年运势",
-            "明年运势",
             "太岁",
-            "运势",
             "年度",
             "bazi",
             "liunian",
@@ -357,13 +254,10 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "流月",
-            "月运",
             "十二节",
-            "运势",
             "bazi",
             "liuyue",
             "monthly",
@@ -397,13 +291,10 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "流日",
-            "日运",
             "早晚子时",
-            "运势",
             "bazi",
             "liuri",
             "daily",
@@ -433,11 +324,9 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "流时",
-            "时运",
             "时辰",
             "bazi",
             "liushi",
@@ -468,7 +357,6 @@ SPECS: list[ToolSpec] = [
         tradition="bazi",
         intent=("timing", "reference"),
         input_modes=("birth_timed",),
-        tier="specialized",
         keywords=(
             "八字",
             "节气时间轴",
@@ -518,7 +406,6 @@ SPECS: list[ToolSpec] = [
         tradition="reference",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
-        tier="specialized",
         keywords=(
             "节气",
             "二十四节气",
@@ -532,7 +419,6 @@ SPECS: list[ToolSpec] = [
             "reference",
         ),
         rest_path="/api/calendar/solar-terms",
-        summary_builder=_build_solar_terms_summary,
     ),
     ToolSpec(
         name="lunar_calendar_time",
@@ -545,7 +431,6 @@ SPECS: list[ToolSpec] = [
         tradition="reference",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
-        tier="specialized",
         keywords=(
             "农历",
             "阴历",
@@ -567,7 +452,6 @@ SPECS: list[ToolSpec] = [
                 purpose="展开同次农历时间关联的梅花数理信息。",
             ),
         },
-        summary_builder=_build_lunar_calendar_time_summary,
         batch_policy=BatchInputPolicy(
             subject_mode="none", context_prefixes=("analysis_",)
         ),

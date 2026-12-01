@@ -1,7 +1,7 @@
 # FateBridge
 
 <p align="center">
-  <img src="asserts/fatebridge-banner.png" alt="FateBridge：银色莫比乌斯环与星轨横幅" width="100%">
+  <img src="assets/fatebridge-banner.png" alt="FateBridge：银色莫比乌斯环与星轨横幅" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ FateBridge 为 AI 应用提供本地术数、占星与心理测量计算，通�
 | 风水空间 | WMM2025/IGRF-14 地磁、八宅与阳宅三要、金锁砂水、年/月/日/时紫白、中州玄空宅盘与四层布局 | [家居风水](docs/reference/domains/fengshui.md) |
 | 心理测量 | IPIP 50 题大五人格因子标记量表（Goldberg 1992 公有领域） | [覆盖矩阵](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-当前源码提供 **82 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **82 项业务能力**，覆盖 **12 个 family**。目录共有 82 条记录，CLI 可执行 82 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/reference/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。
+当前源码提供 **80 个业务 REST 路由**（另提供 `/api/batch` 批处理入口）。MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 **80 项业务能力**，覆盖 **12 个 family**。目录共有 80 条记录，CLI 可执行 80 条。三端共用规范工具名（`spec.name`）、请求字段与领域计算，见[接口边界](docs/reference/api-reference.md#22-三端能力边界)和[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。
 
 ## 60 秒快速开始
 

@@ -10,8 +10,9 @@ from fatebridge.core.guolao.ephemeris import MansionFrame
 from fatebridge.core.guolao.guolao import LifeDegreeMethod, build_chart
 from fatebridge.core.guolao.guolao_timing import enrich_guolao_timing
 from fatebridge.core.time_window import overlaps_window
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import normalize_offline_zodiac_code
+from fatebridge.utils.places import resolve_birth_place_context
 
 
 def _fractional_year_to_utc(year_value: float) -> datetime:
@@ -49,12 +50,23 @@ def calculate_guolao_chart(
     window_end: str | None = None,
 ) -> dict[str, Any]:
     """Compute a complete Guolao Xingzong chart with optional timing and window pushdown."""
-    place_text = (birth_place or "").strip()
-    if not place_text or place_text == "未提供":
-        if birth_longitude is None:
-            birth_longitude = 116.4074
-        if birth_latitude is None:
-            birth_latitude = 39.9042
+    place_context = resolve_birth_place_context(birth_place)
+    eff_lon = (
+        birth_longitude if birth_longitude is not None else place_context.longitude
+    )
+    eff_lat = birth_latitude if birth_latitude is not None else place_context.latitude
+    if eff_lon is None or eff_lat is None:
+        missing_path = "birth_longitude" if eff_lon is None else "birth_latitude"
+        raise ParameterError(
+            "果老星宗计算缺少出生地坐标",
+            [
+                {
+                    "path": missing_path,
+                    "code": "missing_coordinates",
+                    "message": "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
+                }
+            ],
+        )
     birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
@@ -68,7 +80,6 @@ def calculate_guolao_chart(
         birth_longitude=birth_longitude,
         birth_latitude=birth_latitude,
         use_true_solar_time=use_true_solar_time,
-        preserve_instant=True,
         require_resolved_timezone=True,
     )
     if zodiacal is not None:
@@ -96,6 +107,7 @@ def calculate_guolao_chart(
     if window_start is not None or window_end is not None:
         dx = payload.get("dongwei_daxian")
         if isinstance(dx, dict) and isinstance(dx.get("periods"), list):
+            dx["unfiltered_periods_count"] = len(dx["periods"])
             dx["periods"] = [
                 period
                 for period in dx["periods"]
@@ -109,4 +121,8 @@ def calculate_guolao_chart(
                     window_end,
                 )
             ]
+            if window_start is not None:
+                dx["window_start"] = window_start
+            if window_end is not None:
+                dx["window_end"] = window_end
     return payload

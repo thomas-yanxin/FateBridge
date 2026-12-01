@@ -5,7 +5,7 @@ FateBridge western predictive timing services.
 from __future__ import annotations
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
@@ -48,7 +48,7 @@ def calculate_western_timing_analysis(
     zodiac_type: str = "tropical",
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     high_latitude_fallback: str = "error",
     pd_direction_mode: str = "zodiacal",
@@ -142,7 +142,7 @@ def _run_timing_tool(
     zodiac_type: str = "tropical",
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     high_latitude_fallback: str = "error",
     pd_direction_mode: str = "zodiacal",

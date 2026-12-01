@@ -1,7 +1,7 @@
 # FateBridge
 
 <p align="center">
-  <img src="asserts/fatebridge-banner.png" alt="FateBridge banner with a silver Möbius loop and star trails" width="100%">
+  <img src="assets/fatebridge-banner.png" alt="FateBridge banner with a silver Möbius loop and star trails" width="100%">
 </p>
 
 <p align="center">
@@ -33,7 +33,7 @@ FateBridge provides local Chinese metaphysics, astrology, and psychometrics calc
 | Feng Shui | WMM2025/IGRF-14 geomagnetic, Eight Mansions & Yangzhai Sanyao, Jinsuo sand/water, annual/monthly/daily/hourly Zi Bai, Zhongzhou Xuan Kong charts & 4-layer layout | [Home assessment](docs/reference/domains/fengshui.md) |
 | Psychometrics | IPIP 50-item Big Five factor markers (Goldberg 1992 public domain) | [Coverage](docs/reference/algorithm-coverage.md#212-psychometrics--心理测量量表implemented) |
 
-The current source exposes **82 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **82 capabilities** across **12 families**. The central catalog contains 82 entries, with 82 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/reference/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/reference/algorithm-coverage.md).
+The current source exposes **80 business REST routes** (plus `POST /api/batch` for multi-subject/multi-tool batching). Three MCP tools (`discover_tools`, `run_calculation`, and `run_batch`) provide access to **80 capabilities** across **12 families**. The central catalog contains 80 entries, with 80 available through the CLI. All three interfaces share canonical tool names (`spec.name`), request fields, and domain calculations; see [interface boundaries](docs/reference/api-reference.md#22-三端能力边界) and the [algorithm coverage matrix](docs/reference/algorithm-coverage.md).
 
 ## 60-second quick start
 

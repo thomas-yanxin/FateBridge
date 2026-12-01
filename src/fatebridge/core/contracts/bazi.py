@@ -515,7 +515,7 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
     shensha: list[dict[str, OpenJsonValue]] | None = None
     shensha_triggered: list[dict[str, OpenJsonValue]] | None = None
     three_origins_shensha: list[dict[str, OpenJsonValue]] | None = None
-    analysis_calendar_context: CalendarContext | None = None
+    analysis_calendar: CalendarContext | None = None
     timing_overview: dict[str, OpenJsonValue] | None = None
 
 
@@ -556,7 +556,6 @@ class BaziTimingOutput(ProjectedOutput):
     liushi: Object | None = None
     liuyue: Object | None = None
     person_info: PersonInfo | None = None
-    summary: str | None = None
 
 
 class DayunAgeRange(PartialOutput):
@@ -706,7 +705,6 @@ class SolarTermsForYearOutput(ProjectedOutput):
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     jieqi_year: list[SolarTerm] | None = None
-    summary: str | None = None
     year: int | str | None = None
 
 
@@ -728,6 +726,5 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     month_int: int | None = None
     nongli: Object | str | None = None
     person_info: PersonInfo | None = None
-    summary: str | None = None
     time_ganzhi: str | None = None
     year_ganzhi: str | None = None

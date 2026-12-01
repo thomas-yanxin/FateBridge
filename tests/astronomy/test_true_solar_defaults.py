@@ -24,7 +24,7 @@ from fatebridge.core.requests.divination import (
     HeluoRequest,
 )
 from fatebridge.core.requests.sanshi import (
-    LiuRengGodsRequest,
+    LiurenChartRequest,
     QimenAnalysisRequest,
     SanShiUnitedRequest,
 )
@@ -38,7 +38,7 @@ _CHINESE_MODELS = [
     CanpingRequest,
     HeluoRequest,
     SanShiUnitedRequest,
-    LiuRengGodsRequest,
+    LiurenChartRequest,
     QimenAnalysisRequest,
 ]
 

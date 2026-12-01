@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import datetime as _dt
+from typing import Any, Literal
 
 from fatebridge.core.astro.local_chart import (
     build_local_astro_birth_info,
@@ -15,6 +16,7 @@ from fatebridge.core.sukuyo.astronomy import (
 )
 from fatebridge.core.sukuyo.calendar import calendar_mansion, day_evidence
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.house_systems import (
@@ -57,10 +59,9 @@ def build_suzhan_result(
     analysis_utc_offset: str | None = None,
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
-    szchart: int = 0,
-    szshape: int = 0,
-    house_start_mode: int = 1,
-    doubing_su28: bool = True,
+    chart_variant: Literal["western", "guolao"] = "western",
+    house_orientation: Literal["forward", "reverse"] = "forward",
+    house_start_mode: Literal["cusp", "whole_sign"] = "cusp",
     house_system: OfflineHouseSystem = "equal_mc",
     zodiac_type: str = "tropical",
     leap_month_policy: str = "unresolved",
@@ -90,12 +91,11 @@ def build_suzhan_result(
         raise ValueError(
             "计算宿占星图需要完整经纬度，请提供analysis_latitude和analysis_longitude。"
         )
-    normalized_szchart = 1 if szchart else 0
-    normalized_szshape = 1 if szshape else 0
-    normalized_house_start_mode = 2 if house_start_mode == 2 else 1
-    include_su28 = bool(doubing_su28)
-    chart_variant = "guolao_chart" if normalized_szchart else "chart"
-    if compute_chart and normalized_szchart and (hsys != "equal_mc" or zodiacal != 0):
+    is_guolao_variant = chart_variant == "guolao"
+    local_chart_variant = "guolao_chart" if is_guolao_variant else "chart"
+    local_house_start_mode = 2 if house_start_mode == "whole_sign" else 1
+    local_shape_mode = 1 if house_orientation == "reverse" else 0
+    if compute_chart and is_guolao_variant and (hsys != "equal_mc" or zodiacal != 0):
         raise ValueError("宿占果老盘模式暂仅支持固定离线宫制 / 黄道语义。")
     date_text = normalize_date_text(
         f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
@@ -109,10 +109,6 @@ def build_suzhan_result(
     )
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     if analysis_utc_offset is not None and analysis_hour is not None:
-        from datetime import datetime as _dt
-
-        from fatebridge.utils.civil_clock import resolve_civil_clock
-
         resolve_civil_clock(
             _dt(
                 analysis_year,
@@ -132,10 +128,9 @@ def build_suzhan_result(
         "timezone": timezone_name,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
-        "szchart": normalized_szchart,
-        "szshape": normalized_szshape,
-        "house_start_mode": normalized_house_start_mode,
-        "doubing_su28": include_su28,
+        "chart_variant": chart_variant,
+        "house_orientation": house_orientation,
+        "house_start_mode": house_start_mode,
         "house_system": resolved_house_system,
         "zodiac_type": normalized_zodiac_type,
         "leap_month_policy": leap_month_policy,
@@ -209,7 +204,6 @@ def build_suzhan_result(
             "sukuyo": evidence,
             "astronomy": {},
             "validation": validation,
-            "summary": f"历日宿{evidence['day_mansion'] or '以候选为准'}。{reason}",
         }
     assert time_text is not None
     response = build_local_chart_response(
@@ -219,33 +213,29 @@ def build_suzhan_result(
         lat=parsed_latitude,
         lon=parsed_longitude,
         tradition=False,
-        chart_variant=chart_variant,
-        house_start_mode=normalized_house_start_mode,
-        shape_mode=normalized_szshape,
+        chart_variant=local_chart_variant,
+        house_start_mode=local_house_start_mode,
+        shape_mode=local_shape_mode,
         hsys=hsys,
         zodiacal=zodiacal,
-        allow_extended_hsys=not bool(normalized_szchart),
+        allow_extended_hsys=not is_guolao_variant,
         extra_params={
-            "szchart": normalized_szchart,
-            "szshape": normalized_szshape,
-            "house_start_mode": normalized_house_start_mode,
-            "doubing_su28": include_su28,
+            "house_orientation": house_orientation,
+            "house_start_mode": house_start_mode,
             "house_system": resolved_house_system,
             "zodiac_type": normalized_zodiac_type,
         },
     )
     chart = response["chart"]
-    astronomy: dict[str, Any] = {}
-    if include_su28:
-        birth, _, _ = build_local_astro_birth_info(
-            date_text=date_text,
-            time_text=time_text,
-            timezone_name=timezone_name,
-            lat=parsed_latitude,
-            lon=parsed_longitude,
-        )
-        astronomy = build_equatorial_mansions(birth)
-        apply_equatorial_mansions(chart, astronomy)
+    birth, _, _ = build_local_astro_birth_info(
+        date_text=date_text,
+        time_text=time_text,
+        timezone_name=timezone_name,
+        lat=parsed_latitude,
+        lon=parsed_longitude,
+    )
+    astronomy = build_equatorial_mansions(birth)
+    apply_equatorial_mansions(chart, astronomy)
     response["sukuyo"] = day_evidence(
         calendar_mansion(
             date_text,
@@ -278,7 +268,7 @@ def build_suzhan_result(
     validation = {
         "calculation_layers": calculation_layers,
     }
-    if normalized_szchart:
+    if is_guolao_variant:
         validation["chart_source"] = {
             "classical_acceptance_passed": False,
             "full_marks_established": False,
@@ -296,15 +286,4 @@ def build_suzhan_result(
         "sukuyo": response["sukuyo"],
         "astronomy": astronomy,
         "validation": validation,
-        "summary": f"历日宿{response['sukuyo']['day_mansion'] or '未定（见历法档案候选）'}；已生成星图。"
-        + (
-            "天文宿位采用现代距星不等宽研究口径。"
-            if astronomy
-            else "按请求关闭了天文28宿标注。"
-        )
-        + (
-            "所选参考宫位不可用，星体数据已保留。"
-            if params.get("house_geometry_status") == "unavailable_selected_reference"
-            else ""
-        ),
     }

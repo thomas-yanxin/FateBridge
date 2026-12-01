@@ -18,6 +18,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TypedDict
 
+from fatebridge.core.astro.native_identity import PYSWISSEPH_VERSION
 from fatebridge.core.ephemeris_installation import default_vsop2013_dir
 from fatebridge.core.vsop2013_solar import (
     MODEL_ID,
@@ -163,7 +164,7 @@ def _prepare_sources(
 ) -> SeriesPackingReceipt:
     target.mkdir()
     expected = set(profile["native_source_files"])
-    with tarfile.open(upstream / "pyswisseph-2.10.3.2.tar.gz") as archive:
+    with tarfile.open(upstream / f"pyswisseph-{PYSWISSEPH_VERSION}.tar.gz") as archive:
         for member in archive:
             parts = Path(member.name).parts
             if (

@@ -9,8 +9,7 @@ from fatebridge.core.numerology.canping import (
     lookup_record,
     nayin_element,
 )
-from fatebridge.services.divination import calculate_canping_analysis
-from fatebridge.services.knowledge import calculate_knowledge_read
+from fatebridge.services.numerology import calculate_canping_analysis
 from fatebridge.utils.data import get_nayin
 
 # horosa NAYIN_PAIRS (canpingLocal.js:18-29): (ganzhi_a, ganzhi_b, element).
@@ -179,13 +178,10 @@ def test_canping_gu_method_uses_day_branch() -> None:
     assert ming["day_palace_branch"] == "亥"
 
 
-def test_canping_lookup_and_knowledge_read_omit_witnesses() -> None:
+def test_canping_lookup_omits_witnesses() -> None:
     record = lookup_record("水", 2231, "male")
     assert record["text"] == "月在清波底，維舟向柳邊。"
     assert "witnesses" not in record["selection"]
-    knowledge = calculate_knowledge_read(domain="canping", key="水.2231.male")
-    assert knowledge["key"] == "水.2231.male"
-    assert "月在清波底" in knowledge["rendered_text"]
 
 
 def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
@@ -193,7 +189,7 @@ def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
     from pydantic import ValidationError
 
     from fatebridge.application.execution import run_tool
-    from fatebridge.core.contracts.numerology import CanpingOutput
+    from fatebridge.core.contracts.canping import CanpingOutput
     from fatebridge.core.requests.divination import CanpingRequest
     from fatebridge.services.tool_catalog import all_catalog
 

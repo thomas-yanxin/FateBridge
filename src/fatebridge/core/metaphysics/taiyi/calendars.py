@@ -42,6 +42,7 @@ from fatebridge.core.metaphysics.taiyi.core import (
     key_ten_jing,
 )
 from fatebridge.core.solar_model_policy import solar_context_input_years
+from fatebridge.core.solar_time import calculate_equation_of_time_minutes
 from fatebridge.utils.birth_input import gender_zh
 from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import (
@@ -50,7 +51,6 @@ from fatebridge.utils.civil_time import (
     utc_calendar,
 )
 from fatebridge.utils.data import SEXAGENARY_INDEX
-from fatebridge.utils.solar_time import calculate_equation_of_time_minutes
 from fatebridge.utils.timezones import timezone_rules_metadata, validate_local_clock
 
 TaiyiYearProfile = Literal[

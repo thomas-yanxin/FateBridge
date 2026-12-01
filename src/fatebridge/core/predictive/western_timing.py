@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
@@ -137,7 +137,7 @@ def _build_primary_direction_pair(
     analysis_datetime: datetime,
     pd_method: str,
     pd_time_key: str,
-    pd_type: int,
+    pd_type: Literal["direct", "converse"],
     pd_aspects: list[int] | None,
     pd_direction_mode: str = "zodiacal",
     pd_max_age_years: float = 100.0,
@@ -233,143 +233,6 @@ STANDALONE_TOOL_ANALYSIS_TYPES: dict[str, str] = {
 }
 
 
-def _return_event_label(payload: Mapping[str, Any]) -> str:
-    return (
-        payload["return_datetime"]
-        or payload["return_datetime_utc"]
-        or f"TT JD {payload['solver']['julian_day_tt']}"
-    )
-
-
-def _build_western_timing_tool_summary(
-    tool_name: str,
-    payload: Mapping[str, Any],
-    *,
-    analysis_datetime: datetime,
-) -> str:
-    prefix = analysis_datetime.strftime("%Y-%m-%d")
-
-    if tool_name in {"solar_return", "lunar_return"}:
-        body = "太阳" if tool_name == "solar_return" else "月亮"
-        event_label = _return_event_label(payload)
-        in_win = payload.get("returns_in_window")
-        if isinstance(in_win, list):
-            return f"{prefix} 西占{body}返照：返照发生于 {event_label}，窗口内共 {len(in_win)} 次返照。"
-        return f"{prefix} 西占{body}返照：返照发生于 {event_label}。"
-
-    if tool_name == "transit_chart":
-        if "ingresses" in payload or "aspect_events" in payload:
-            ing_count = int(
-                payload.get("ingresses_total_count")
-                or len(payload.get("ingresses") or ())
-            )
-            ev_count = int(
-                payload.get("aspect_events_total_count")
-                or len(payload.get("aspect_events") or ())
-            )
-            ws = payload.get("window_start", "")
-            we = payload.get("window_end", "")
-            trunc = (
-                "（相位事件已截断）" if payload.get("aspect_events_truncated") else ""
-            )
-            return (
-                f"{prefix} 西占行运区间扫描（{ws}..{we}）："
-                f"换座/换宫 {ing_count} 次，精确相位事件 {ev_count} 次{trunc}。"
-            )
-        top_hit = payload["aspects"][0] if payload.get("aspects") else None
-        summary = f"{prefix} 西占行运：行运太阳 {payload['sun']['sign_zh']}"
-        if top_hit:
-            summary += (
-                f"，最紧密命中 "
-                f"{top_hit['source_label']}{top_hit['aspect_label']}{top_hit['target_label']}"
-            )
-        if payload.get("aspects_truncated"):
-            summary += "（相位已截断）"
-        return summary + "。"
-
-    if tool_name == "solar_arc":
-        return f"{prefix} 西占太阳弧：当前太阳弧 {payload['arc_degrees']:.2f}°。"
-
-    if tool_name == "chart_for_year":
-        annual_profection = payload.get("annual_profection", {})
-        asc_label = (payload.get("ascendant") or {}).get("sign_zh") or "未解析"
-        activated_sign_label = annual_profection.get("activated_sign_label")
-        if activated_sign_label:
-            return (
-                f"{prefix} 西占指定年盘：上升 {asc_label}，"
-                f"年小限落第{annual_profection.get('activated_house')}宫"
-                f"{activated_sign_label}。"
-            )
-        return (
-            f"{prefix} 西占指定年盘：上升 {asc_label}，"
-            f"年小限落第{annual_profection.get('activated_house')}宫"
-            "（本命上升未解析，落座与主星待定）。"
-        )
-
-    if tool_name == "profection":
-        if (
-            payload.get("status") == "underdetermined_ascendant"
-            or payload.get("activated_sign_label") is None
-        ):
-            return (
-                f"{prefix} 西占年小限：落第{payload['activated_house']}宫"
-                "（本命上升未解析，落座与主星待定）。"
-            )
-        return (
-            f"{prefix} 西占年小限：落第{payload['activated_house']}宫"
-            f"{payload['activated_sign_label']}，主星 {payload['lord_label']}。"
-        )
-
-    if tool_name == "primary_directions":
-        return (
-            f"{prefix} 西占主限：{payload['direction_mode_label']} "
-            f"{payload['time_key_label']} {payload['coordinate_label']} "
-            f"{payload['current_arc_degrees']:.2f}°。"
-        )
-
-    if tool_name == "primary_directions_chart":
-        return (
-            f"{prefix} 西占主限法盘：{payload['direction_mode_label']} "
-            f"{payload['time_key_label']} {payload['coordinate_label']} "
-            f"{payload['current_arc_degrees']:.2f}°。"
-        )
-
-    if tool_name == "zodiacal_releasing":
-        if payload.get("status") == "underdetermined_ascendant":
-            return f"{prefix} 西占黄道释放：本命上升未解析，无法计算福点与精神点释放。"
-        lot_labels = {"spirit": "Spirit", "fortune": "Fortune", "eros": "Eros"}
-        for lot_key in ("spirit", "fortune", "eros"):
-            track = payload.get(lot_key)
-            if isinstance(track, dict):
-                l1 = track.get("current_level_1") or {}
-                return (
-                    f"{prefix} 西占黄道释放：{lot_labels[lot_key]} L1 "
-                    f"{l1.get('sign_zh', '未知')}。"
-                )
-        return f"{prefix} 西占黄道释放。"
-
-    if tool_name == "firdaria":
-        current_major = payload.get("current_major") or {}
-        current_sub = payload.get("current_sub") or {}
-        return (
-            f"{prefix} 西占法达星限："
-            f"{current_major.get('planet_label', '未知')}/"
-            f"{current_sub.get('planet_label', '未知')}。"
-        )
-
-    if tool_name == "decennials":
-        current_level_1 = payload.get("current_level_1") or {}
-        current_level_2 = payload.get("current_level_2") or {}
-        summary = (
-            f"{prefix} 西占十年星限：L1 {current_level_1.get('planet_label', '未知')}"
-        )
-        if current_level_2:
-            summary += f"，L2 {current_level_2.get('planet_label', '未知')}"
-        return summary + "。"
-
-    raise ValueError(f"Unsupported western timing tool: {tool_name}")
-
-
 def build_western_timing_tool_payload(
     birth_info: AstroBirthInfo,
     *,
@@ -384,7 +247,7 @@ def build_western_timing_tool_payload(
     zodiac_type: str = "tropical",
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     high_latitude_fallback: str = "error",
     pd_direction_mode: str = "zodiacal",
@@ -588,196 +451,7 @@ def build_western_timing_tool_payload(
         "analysis_context": analysis_context,
         "natal_reference": natal_reference,
         **payload,
-        "summary": _build_western_timing_tool_summary(
-            tool_name, payload, analysis_datetime=analysis_datetime
-        ),
     }
-
-
-def _build_aggregate_summary(
-    analysis_datetime: datetime,
-    *,
-    selected: frozenset[str],
-    returns_payload: dict[str, Any] | None,
-    transit_payload: dict[str, Any] | None,
-    secondary_progression_payload: dict[str, Any] | None = None,
-    solar_arc_payload: dict[str, Any] | None,
-    primary_directions_payload: dict[str, Any] | None,
-    primary_direction_chart_payload: dict[str, Any] | None,
-    given_year_payload: dict[str, Any] | None,
-    profection_payload: dict[str, Any] | None,
-    firdaria_payload: dict[str, Any] | None,
-    decennials_payload: Mapping[str, Any] | None,
-    zodiacal_releasing_payload: dict[str, Any] | None,
-) -> str:
-    prefix = analysis_datetime.strftime("%Y-%m-%d")
-    if selected == ALL_WESTERN_TIMING_TECHNIQUES:
-        assert returns_payload is not None
-        assert transit_payload is not None
-        assert solar_arc_payload is not None
-        assert primary_directions_payload is not None
-        assert given_year_payload is not None
-        assert profection_payload is not None
-        assert firdaria_payload is not None
-        assert zodiacal_releasing_payload is not None
-        firdaria_current = firdaria_payload.get("current_major")
-        zr_spirit_current = (zodiacal_releasing_payload.get("spirit") or {}).get(
-            "current_level_1"
-        )
-        zr_label = (
-            zr_spirit_current["sign_zh"]
-            if zr_spirit_current
-            else (
-                "未解析(ASC未定)"
-                if zodiacal_releasing_payload.get("status")
-                == "underdetermined_ascendant"
-                else "未知"
-            )
-        )
-        given_year_asc_label = (given_year_payload.get("ascendant") or {}).get(
-            "sign_zh"
-        ) or "未解析"
-        profection_sign_label = (
-            profection_payload.get("activated_sign_label") or "（ASC未定）"
-        )
-        if "ingresses" in transit_payload or "aspect_events" in transit_payload:
-            ing_count = int(
-                transit_payload.get("ingresses_total_count")
-                or len(transit_payload.get("ingresses") or ())
-            )
-            ev_count = int(
-                transit_payload.get("aspect_events_total_count")
-                or len(transit_payload.get("aspect_events") or ())
-            )
-            trunc = (
-                "（已截断）" if transit_payload.get("aspect_events_truncated") else ""
-            )
-            transit_clause = (
-                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次{trunc}"
-            )
-        else:
-            hits = transit_payload.get("aspects") or []
-            transit_top_hit = hits[0] if hits else None
-            sun_sign = (transit_payload.get("sun") or {}).get("sign_zh", "未知")
-            transit_clause = f"行运太阳 {sun_sign}"
-            if transit_top_hit:
-                transit_clause += (
-                    f"，最紧密命中 "
-                    f"{transit_top_hit['source_label']}"
-                    f"{transit_top_hit['aspect_label']}"
-                    f"{transit_top_hit['target_label']}"
-                )
-            if transit_payload.get("aspects_truncated"):
-                transit_clause += "（相位已截断）"
-        return (
-            f"{prefix} 西占时运："
-            f"太阳返照 {_return_event_label(returns_payload['solar_return'])}，"
-            f"月返 {_return_event_label(returns_payload['lunar_return'])}，"
-            f"主限 {primary_directions_payload['direction_mode_label']} "
-            f"{primary_directions_payload['time_key_label']} "
-            f"{primary_directions_payload['coordinate_label']}"
-            f" {primary_directions_payload['current_arc_degrees']:.2f}°，"
-            f"指定年盘上升 {given_year_asc_label}，"
-            f"年小限落第{profection_payload['activated_house']}宫"
-            f"{profection_sign_label}，"
-            f"法达 {firdaria_current['planet_label'] if firdaria_current else '未知'}"
-            f"/{(firdaria_payload.get('current_sub') or {}).get('planet_label', '无小运')}，"
-            f"Spirit 黄道释放 L1 {zr_label}，"
-            f"太阳弧 {solar_arc_payload['arc_degrees']:.2f}°，"
-            f"{transit_clause}。"
-        )
-
-    parts: list[str] = []
-    if returns_payload:
-        if "solar_return" in returns_payload:
-            parts.append(
-                f"太阳返照 {_return_event_label(returns_payload['solar_return'])}"
-            )
-        if "lunar_return" in returns_payload:
-            parts.append(f"月返 {_return_event_label(returns_payload['lunar_return'])}")
-    if primary_directions_payload is not None:
-        parts.append(
-            f"主限 {primary_directions_payload['direction_mode_label']} "
-            f"{primary_directions_payload['time_key_label']} "
-            f"{primary_directions_payload['coordinate_label']} "
-            f"{primary_directions_payload['current_arc_degrees']:.2f}°"
-        )
-    elif primary_direction_chart_payload is not None:
-        parts.append(
-            f"主限法盘 {primary_direction_chart_payload['direction_mode_label']} "
-            f"{primary_direction_chart_payload['time_key_label']} "
-            f"{primary_direction_chart_payload['current_arc_degrees']:.2f}°"
-        )
-    if given_year_payload is not None:
-        asc_label = (given_year_payload.get("ascendant") or {}).get(
-            "sign_zh"
-        ) or "未解析"
-        parts.append(f"指定年盘上升 {asc_label}")
-    if "profection" in selected and profection_payload is not None:
-        sign_lbl = profection_payload.get("activated_sign_label") or "（ASC未定）"
-        parts.append(f"年小限落第{profection_payload['activated_house']}宫{sign_lbl}")
-    if firdaria_payload is not None:
-        cm = firdaria_payload.get("current_major")
-        cs = firdaria_payload.get("current_sub")
-        parts.append(
-            f"法达 {cm['planet_label'] if cm else '未知'}"
-            f"/{(cs or {}).get('planet_label', '无小运')}"
-        )
-    if decennials_payload is not None:
-        l1 = (decennials_payload.get("current_level_1") or {}).get(
-            "planet_label", "未知"
-        )
-        parts.append(f"十年星限 L1 {l1}")
-    if zodiacal_releasing_payload is not None:
-        zr_spirit = (zodiacal_releasing_payload.get("spirit") or {}).get(
-            "current_level_1"
-        )
-        zr_lbl = (
-            zr_spirit["sign_zh"]
-            if zr_spirit
-            else (
-                "未解析(ASC未定)"
-                if zodiacal_releasing_payload.get("status")
-                == "underdetermined_ascendant"
-                else "未知"
-            )
-        )
-        parts.append(f"Spirit 黄道释放 L1 {zr_lbl}")
-    if secondary_progression_payload is not None:
-        sp_sun = (secondary_progression_payload.get("sun") or {}).get("sign_zh")
-        if sp_sun:
-            parts.append(f"次限太阳 {sp_sun}")
-    if solar_arc_payload is not None:
-        parts.append(f"太阳弧 {solar_arc_payload['arc_degrees']:.2f}°")
-    if transit_payload is not None:
-        if "ingresses" in transit_payload or "aspect_events" in transit_payload:
-            ing_count = int(
-                transit_payload.get("ingresses_total_count")
-                or len(transit_payload.get("ingresses") or ())
-            )
-            ev_count = int(
-                transit_payload.get("aspect_events_total_count")
-                or len(transit_payload.get("aspect_events") or ())
-            )
-            trunc = (
-                "（已截断）" if transit_payload.get("aspect_events_truncated") else ""
-            )
-            parts.append(
-                f"行运区间扫描 换座/换宫 {ing_count} 次，精确相位 {ev_count} 次{trunc}"
-            )
-        else:
-            hits = transit_payload.get("aspects") or []
-            top = hits[0] if hits else None
-            sun_sign = (transit_payload.get("sun") or {}).get("sign_zh", "未知")
-            text = f"行运太阳 {sun_sign}"
-            if top:
-                text += f"，最紧密命中 {top['source_label']}{top['aspect_label']}{top['target_label']}"
-            if transit_payload.get("aspects_truncated"):
-                text += "（相位已截断）"
-            parts.append(text)
-    if not parts:
-        return f"{prefix} 西占时运分析。"
-    return f"{prefix} 西占时运：" + "，".join(parts) + "。"
 
 
 def build_western_timing_payload(
@@ -793,7 +467,7 @@ def build_western_timing_payload(
     zodiac_type: str = "tropical",
     pd_method: str = "placidus",
     pd_time_key: str = "ptolemy",
-    pd_type: int = 0,
+    pd_type: Literal["direct", "converse"] = "direct",
     pd_aspects: list[int] | None = None,
     high_latitude_fallback: str = "error",
     pd_direction_mode: str = "zodiacal",
@@ -1024,22 +698,6 @@ def build_western_timing_payload(
         )
         time_lords_section["zodiacal_releasing"] = zodiacal_releasing_payload
 
-    summary = _build_aggregate_summary(
-        analysis_datetime,
-        selected=selected,
-        returns_payload=returns_payload,
-        transit_payload=transit_payload,
-        secondary_progression_payload=secondary_progression_payload,
-        solar_arc_payload=solar_arc_payload,
-        primary_directions_payload=primary_directions_payload,
-        primary_direction_chart_payload=primary_direction_chart_payload,
-        given_year_payload=given_year_payload,
-        profection_payload=profection_payload,
-        firdaria_payload=firdaria_payload,
-        decennials_payload=decennials_payload,
-        zodiacal_releasing_payload=zodiacal_releasing_payload,
-    )
-
     result: dict[str, Any] = {
         "analysis_type": "西占推运与返照分析",
         "analysis_context": _build_western_timing_analysis_context(
@@ -1059,5 +717,4 @@ def build_western_timing_payload(
         result["directions"] = directions_section
     if time_lords_section:
         result["time_lords"] = time_lords_section
-    result["summary"] = summary
     return result

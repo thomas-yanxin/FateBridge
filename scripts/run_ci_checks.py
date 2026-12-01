@@ -7,8 +7,8 @@ even when ``ephe/`` or ``~/.fatebridge/`` contains external ``.se1`` files.
 
 Pass ``--full`` before pushing to run the complete CI parity gate in one
 command (manual-stage ``pre-commit`` covering formatting, import order, mypy
-on ``src/fatebridge/`` + ``scripts/``, ``check_docs.py``, and generated call
-contracts, followed by the isolated self-contained pytest suite).
+on ``src/fatebridge/`` + ``scripts/``, and ``check_docs.py``, followed by the
+isolated self-contained pytest suite).
 """
 
 from __future__ import annotations

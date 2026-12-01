@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 import fatebridge.api as api_module
 import fatebridge.mcp_server as mcp
+from fatebridge.application import run_metadata
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.cli import run as cli_run
@@ -24,7 +25,6 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.predictive import _common as predictive_runtime
 from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.core.requests.bazi import BaziBirthRequest
-from fatebridge.services import run_metadata
 from fatebridge.utils.errors import (
     EphemerisSourceError,
     error_response_payload,

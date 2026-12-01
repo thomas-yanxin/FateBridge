@@ -2,6 +2,7 @@
 
 import pytest
 
+from fatebridge.application.run_metadata import attach_run_metadata
 from fatebridge.core.fengshui import calendar
 from fatebridge.core.fengshui.models import (
     AnnualRequest,
@@ -18,7 +19,6 @@ from fatebridge.services.fengshui import calculate_minggua as _calculate_minggua
 from fatebridge.services.fengshui import (
     calculate_xuankong_natal as _calculate_xuankong_natal,
 )
-from fatebridge.services.run_metadata import attach_run_metadata
 from tests.fixtures.fengshui import payload
 
 

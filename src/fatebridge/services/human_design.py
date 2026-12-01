@@ -24,7 +24,7 @@ from fatebridge.core.human_design.time import (
     chart_at_tt,
     resolve_birth_clock,
 )
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.places import resolve_place_location
 
 
@@ -37,16 +37,19 @@ def _resolve_timezone(
 ) -> str:
     if isinstance(birth_timezone, str) and birth_timezone.strip():
         return birth_timezone
-    if (
-        isinstance(birth_place, str)
-        and birth_place.strip()
-        and birth_place.strip() != "未提供"
-    ):
+    if isinstance(birth_place, str) and birth_place.strip():
         resolved = resolve_place_location(birth_place, place_field=place_field)
         if resolved.timezone is not None:
             return resolved.timezone
-    raise ValueError(
-        f"必须提供 {tz_label}（IANA 时区或 UTC 偏移），或提供支持的 {place_field} 自动解析时区"
+    raise ParameterError(
+        f"必须提供 {tz_label}（IANA 时区或 UTC 偏移），或提供支持的 {place_field} 自动解析时区",
+        [
+            {
+                "path": tz_label,
+                "code": "missing_required_parameter",
+                "constraints": {"required_any_of": [tz_label, place_field]},
+            }
+        ],
     )
 
 
@@ -104,14 +107,23 @@ def calculate_human_design(
     name: str | None = None,
     node_mode: str = "true",
     ephemeris_policy: Literal["auto", "require_data_files"] = "auto",
-    birth_time_uncertainty_minutes: int = 0,
+    birth_time_uncertainty_minutes: int | None = None,
     cycle_reference_datetime: str | None = None,
     transit_datetime: str | None = None,
     partner: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Compute a complete deterministic Human Design chart in-process (<10 ms)."""
     if ephemeris_policy not in ("auto", "require_data_files"):
-        raise ValueError("ephemeris_policy 必须为 auto 或 require_data_files")
+        raise ParameterError(
+            "ephemeris_policy 必须为 auto 或 require_data_files",
+            [
+                {
+                    "path": "ephemeris_policy",
+                    "code": "enum",
+                    "constraints": {"allowed": ["auto", "require_data_files"]},
+                }
+            ],
+        )
     require_swiss_files = ephemeris_policy == "require_data_files"
     resolved_timezone = _resolve_timezone(birth_timezone, birth_place)
     clock, chart = _single_chart(
@@ -171,17 +183,14 @@ def calculate_human_design(
             "ephemeris_policy": ephemeris_policy,
             "gate_41_start_degrees": 302.0,
         },
-        "summary": (
-            f"人类图：{bg['type']}"
-            + (f"（{bg['subtype']}）" if bg["subtype"] else "")
-            + f"，内在权威 {bg['authority']}，人生角色 {chart['profile']}，"
-            f"{chart['incarnation_cross']['name']}，Variable {chart['variables']['code']}。"
-        ),
     }
     if transit_datetime is not None:
         dt = datetime.fromisoformat(transit_datetime.replace("Z", "+00:00"))
         if dt.utcoffset() is None:
-            raise ValueError("transit_datetime 必须带时区")
+            raise ParameterError(
+                "transit_datetime 必须带时区",
+                [{"path": "transit_datetime", "code": "timezone_required"}],
+            )
         t_tt = ephemeris_time(dt.astimezone(timezone.utc)).jd_tt
         if t_tt is None:
             raise RuntimeError("行运时刻无可用 TT")

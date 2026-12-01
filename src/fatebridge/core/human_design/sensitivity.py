@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Callable
 
 from fatebridge.core.human_design.time import chart_at_tt
+from fatebridge.utils.errors import ParameterError
 
 LEVELS = ("gate", "line", "color", "tone", "base")
 GRID_STEP_SECONDS = 30
@@ -23,8 +24,17 @@ def assess_birth_interval(
     require_swiss_files: bool = False,
     _chart_reader: Callable[[float], dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    if type(plus_minus_minutes) is not int or not 1 <= plus_minus_minutes <= 60:
-        raise ValueError("人类图生时范围必须为1至60个整数分钟")
+    if type(plus_minus_minutes) is not int or not 1 <= plus_minus_minutes <= 120:
+        raise ParameterError(
+            "人类图生时范围必须为1至120个整数分钟",
+            [
+                {
+                    "path": "birth_time_uncertainty_minutes",
+                    "code": "range",
+                    "constraints": {"ge": 1, "le": 120},
+                }
+            ],
+        )
     center = nominal["time_scales"]["personality"]["jd_tt"]
     radius = plus_minus_minutes * 60
     grid = [

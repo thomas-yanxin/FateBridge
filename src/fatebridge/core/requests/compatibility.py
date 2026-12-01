@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -134,6 +134,10 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
 
 class SukuyoCompatibilityRequest(FateBridgeBaseRequest):
     """T1299望日定宿及三九法；宿主历法另选，经纬度不定宿。"""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "person1_calendar_day_part and person2_calendar_day_part require calendar_profile='hinoo_t1299_host27'",
+    )
 
     calendar_basis: SukuyoCalendarBasis = Field(
         default="chinese_hko_utc08",

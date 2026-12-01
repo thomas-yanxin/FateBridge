@@ -14,7 +14,10 @@ from typing import Any, Sequence
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.native_coordinates import COORDINATE_FLAGS
-from fatebridge.core.astro.native_identity import binding_distribution_version
+from fatebridge.core.astro.native_identity import (
+    SWISSEPH_VERSION_PAIR,
+    binding_distribution_version,
+)
 from fatebridge.core.astro.physical_sources import (
     PhysicalEphemerisTrace,
     assert_physical_configuration,
@@ -27,7 +30,7 @@ METHOD_ID = "native_apparent_solar_disc_conventions_v2"
 # SUN_RADIUS in the inspected source is an angular radius at one AU. This is
 # its physical model sphere, not a fitted radius or a measured solar limb.
 SOLAR_RADIUS_AU = math.radians(959.63 / 3600)
-SOURCE_VERSION = ("2.10.03", "2.10.3.2")
+SOURCE_VERSION = SWISSEPH_VERSION_PAIR
 TARGETS = frozenset(
     {"mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune", "pluto"}
 )

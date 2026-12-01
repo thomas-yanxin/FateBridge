@@ -92,7 +92,7 @@ def test_expensive_astronomical_and_interval_tools_declare_the_budget() -> None:
         "western_timing",
         "primary_directions",
         "horary_chart",
-        "evaluate_election_time",
+        "election_chart",
         "bounds_directions",
         "taiyi",
         "qimen",
@@ -102,5 +102,4 @@ def test_expensive_astronomical_and_interval_tools_declare_the_budget() -> None:
         "sanshi_combined_chart",
     ]:
         assert specs[key].cpu_bound, key
-    assert not specs["knowledge_read"].cpu_bound
     assert not specs["ziwei_rules"].cpu_bound

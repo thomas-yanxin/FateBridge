@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import MAXYEAR, MINYEAR
-from typing import Annotated
+from typing import Annotated, ClassVar
 
 from pydantic import BaseModel, Field, model_validator
 from pydantic_core import PydanticCustomError
@@ -70,6 +70,10 @@ class FateBridgeRequest(BirthClockBase):
 class BaziClockRequest(FateBridgeRequest):
     """Known clock components and explicit civil-offset selection for BaZi."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_second requires explicit birth_minute",
+    )
+
     birth_utc_offset: str | None = Field(
         default=None,
         strict=True,
@@ -88,7 +92,7 @@ class BaziClockRequest(FateBridgeRequest):
         strict=True,
         description=(
             "已知出生秒数0–59；提供时必须显式提供birth_minute。"
-            "未知请省略或传null；沿用00秒作为兼容计算参考，并返回省略分量说明，"
+            "未知请省略或传null；确定性计算按00秒处理并返回省略分量说明，"
             "不代表已知出生在整分、不推定误差区间或记录精度。不接受闰秒60。"
         ),
     )
@@ -137,6 +141,10 @@ OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD = Field(
 
 class OptionalUnknownBirthHourMixin(BaseModel):
     """Allow omitting birth_hour strictly when birth_time_unknown=True."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
+    )
 
     birth_hour: int | None
     birth_time_unknown: bool = Field(
@@ -193,6 +201,10 @@ class AstroBirthBase(BirthClockBase):
 
 class AstroBirthRequest(AstroBirthBase):
     """Base birth request model accepting coordinates or a supported birth_place."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "requires birth_place OR (birth_longitude and birth_latitude)",
+    )
 
     gender: Gender | None = Field(
         default="unknown",

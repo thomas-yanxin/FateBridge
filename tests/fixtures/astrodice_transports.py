@@ -15,7 +15,7 @@ from fatebridge.core.astro.local_chart import (
 from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.services.tool_catalog import all_catalog
 
-SPEC = next(spec for spec in all_catalog() if spec.name == "interpret_astrology_dice")
+SPEC = next(spec for spec in all_catalog() if spec.name == "astrology_dice")
 
 
 @pytest.fixture

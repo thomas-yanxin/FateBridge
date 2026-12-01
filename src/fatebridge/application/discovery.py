@@ -17,6 +17,7 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
+from fatebridge.application.batch import MAX_BATCH_CALLS, BatchRequest
 from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
@@ -30,7 +31,6 @@ from fatebridge.application.tool_spec import (
     Intent,
     ServiceResult,
     ToolSpec,
-    ToolTier,
     Tradition,
 )
 from fatebridge.utils.errors import (
@@ -39,7 +39,7 @@ from fatebridge.utils.errors import (
     validation_error_result,
 )
 
-ToolSurface = Literal["rest", "mcp", "cli"]
+ToolSurface = Literal["rest", "mcp", "cli", "python"]
 DiscoveryDetail = Literal["brief", "summary", "full"]
 
 _CANONICAL_INTENTS: tuple[str, ...] = tuple(get_args(Intent))
@@ -48,8 +48,6 @@ _CANONICAL_TRADITIONS: tuple[str, ...] = tuple(get_args(Tradition))
 _VALID_TRADITIONS: frozenset[str] = frozenset(_CANONICAL_TRADITIONS)
 _CANONICAL_INPUT_MODES: tuple[str, ...] = tuple(get_args(InputMode))
 _VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
-_CANONICAL_TIERS: tuple[str, ...] = tuple(get_args(ToolTier))
-_VALID_TIERS: frozenset[str] = frozenset(_CANONICAL_TIERS)
 
 _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
 
@@ -75,7 +73,6 @@ class DiscoveryQuery(BaseModel):
     intent: str | None = None
     tradition: str | None = None
     input_mode: str | None = None
-    tier: str | None = None
     q: str | None = None
     tool: str | None = None
     tools: list[str] | None = None
@@ -456,7 +453,6 @@ def select_specs(
     intent: str | None = None,
     tradition: str | None = None,
     input_mode: str | None = None,
-    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | None = None,
@@ -513,22 +509,12 @@ def select_specs(
         selected = [
             spec for spec in selected if input_mode_set.intersection(spec.input_modes)
         ]
-    if tier is not None:
-        tiers = _parse_csv_facet(
-            tier,
-            allowed=_VALID_TIERS,
-            ordered_allowed=list(_CANONICAL_TIERS),
-            path="tier",
-            code="unknown_tier",
-            message="工具层级分类无效",
-        )
-        tier_set = set(tiers)
-        selected = [spec for spec in selected if spec.tier in tier_set]
     if surface:
         available = {
             "rest": lambda spec: bool(spec.rest_path),
             "mcp": lambda spec: spec.expose_mcp,
             "cli": lambda _spec: True,
+            "python": lambda _spec: True,
         }
         selected = [spec for spec in selected if available[surface](spec)]
     if tool is not None:
@@ -561,7 +547,6 @@ def discover_specs(
     intent: str | None = None,
     tradition: str | None = None,
     input_mode: str | None = None,
-    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
@@ -576,7 +561,6 @@ def discover_specs(
                 intent=intent,
                 tradition=tradition,
                 input_mode=input_mode,
-                tier=tier,
                 q=q,
                 tool=tool,
                 tools=tools,
@@ -595,10 +579,9 @@ def discover_specs(
         and query.intent is None
         and query.tradition is None
         and query.input_mode is None
-        and query.tier is None
         and query.q is None
     ):
-        return describe_batch_interface()
+        return describe_batch_interface(detail=query.detail)
 
     effective_detail: DiscoveryDetail = (
         query.detail
@@ -619,7 +602,6 @@ def discover_specs(
             query.intent,
             query.tradition,
             query.input_mode,
-            query.tier,
             query.q,
         )
     )
@@ -630,7 +612,7 @@ def discover_specs(
             else "filter_required_for_brief_detail"
         )
         raise ParameterError(
-            f"detail={effective_detail} 需配合 tool、tools、family、intent、tradition、input_mode、tier 或 q 过滤，避免全量输出超出上下文预算",
+            f"detail={effective_detail} 需配合 tool、tools、family、intent、tradition、input_mode 或 q 过滤，避免全量输出超出上下文预算",
             [
                 {
                     "path": "detail",
@@ -643,7 +625,6 @@ def discover_specs(
                             "intent",
                             "tradition",
                             "input_mode",
-                            "tier",
                             "q",
                         ]
                     },
@@ -676,7 +657,6 @@ def discover_specs(
         and query.intent is None
         and query.tradition is None
         and query.input_mode is None
-        and query.tier is None
         and query.q is None
     ):
         single_record = describe(selected[0])
@@ -759,19 +739,35 @@ def discover_specs(
     return result
 
 
-def describe_batch_interface() -> ServiceResult:
-    """Return the shared self-description contract for batch execution across CLI, REST, and MCP."""
-    from fatebridge.application.batch import MAX_BATCH_CALLS, BatchRequest
-
+def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceResult:
+    """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
     example_input = batch_example_input()
     BatchRequest.model_validate(example_input)
-    return {
+    base: ServiceResult = {
         "tool": "batch",
         "summary": "在单次无状态调用中对一个或多个对象（subjects）批量执行多个计算工具（calls），共享冻结时刻 as_of 并按调用隔离错误。",
-        "surface": ["cli", "rest", "mcp"],
+        "surface": ["cli", "rest", "mcp", "python"],
         "rest_path": "/api/batch",
         "mcp_tool": "run_batch",
         "limits": {"max_calls": MAX_BATCH_CALLS},
+    }
+    if detail == "brief":
+        return {
+            **base,
+            "detail": "brief",
+            "input": {
+                "subjects": "dict[str, dict]",
+                "context": "dict",
+                "defaults": "dict",
+                "calls": "list[{id*, tool*, subject?, subjects?, arguments?, include?, fields?}]",
+                "as_of": "str",
+                "stop_on_error": "bool=false",
+            },
+            "example_input": example_input,
+            "cli_example": "fatebridge batch --request-file batch.json",
+        }
+    return {
+        **base,
         "input_schema": BatchRequest.model_json_schema(),
         "example_input": example_input,
         "cli_example": "fatebridge batch --request-file batch.json",

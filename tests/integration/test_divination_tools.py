@@ -6,15 +6,15 @@ from fatebridge.core.astro.local_chart import (
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.liuyao.sixyao import build_sixyao_result
 from fatebridge.core.public_output import public_payload
-from fatebridge.services.divination import (
+from fatebridge.services.astrodice import calculate_otherbu_analysis
+from fatebridge.services.meihua import calculate_meihua_analysis
+from fatebridge.services.sanshi import calculate_sanshiunited_analysis
+from fatebridge.services.sukuyo import calculate_suzhan_analysis
+from fatebridge.services.yijing import (
     calculate_gua_lookup,
-    calculate_meihua_analysis,
-    calculate_otherbu_analysis,
     calculate_sixyao_analysis,
-    calculate_suzhan_analysis,
     calculate_tongshefa_analysis,
 )
-from fatebridge.services.sanshi import calculate_sanshiunited_analysis
 from fatebridge.utils.civil_time import normalize_date_text as _normalize_date_text
 from fatebridge.utils.civil_time import normalize_time_text as _normalize_time_text
 from tests.support.transports import SPECS, business
@@ -65,10 +65,9 @@ def _local_golden_projection():
     sixyao_result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
     suzhan_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=1,
-        szshape=1,
-        house_start_mode=2,
-        doubing_su28=False,
+        chart_variant="guolao",
+        house_orientation="reverse",
+        house_start_mode="whole_sign",
     )
     otherbu_result = calculate_otherbu_analysis(
         **_ANALYSIS_GEO,
@@ -95,7 +94,6 @@ def _local_golden_projection():
             "base_left": tongshefa_result["base_left"]["name"],
             "base_right": tongshefa_result["base_right"]["name"],
             "main_relation": tongshefa_result["main_relation"],
-            "summary": tongshefa_result["summary"],
         },
         "sixyao": {
             "current_code": sixyao_result["current_code"],
@@ -209,7 +207,7 @@ def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
     assert meihua["body_trigram"]["name"] == "离"
     assert meihua["use_trigram"]["name"] == "乾"
     assert meihua["body_use_relation"] == "体克用"
-    assert "体卦离、用卦乾" in meihua["body_use_summary"]
+    assert "body_use_summary" not in meihua
     assert len(interpretation["line_oracles"]) == 6
     assert sum(1 for item in interpretation["line_oracles"] if item["is_active"]) == 1
     assert interpretation["moving_line_oracle"]["changed_hexagram"]["name"] == "火风鼎"
@@ -220,8 +218,7 @@ def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
     )
     assert interpretation["line_oracles"][0]["is_active"] is True
     assert interpretation["line_oracles"][-1]["changed_hexagram"]["name"] == "雷天大壮"
-    assert "无交害，匪咎，艱則无咎。" in result["summary"]
-    assert "传统体用解读" in result["summary"]
+    assert "summary" not in result
 
 
 def test_calculate_tongshefa_analysis_returns_expected_local_structure() -> None:
@@ -489,17 +486,15 @@ def test_calculate_suzhan_analysis_exposes_runtime_engine_metadata() -> None:
 def test_calculate_suzhan_analysis_applies_chart_modes_to_offline_output() -> None:
     default_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=0,
-        szshape=0,
-        house_start_mode=1,
-        doubing_su28=True,
+        chart_variant="western",
+        house_orientation="forward",
+        house_start_mode="cusp",
     )
     adjusted_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=1,
-        szshape=1,
-        house_start_mode=2,
-        doubing_su28=False,
+        chart_variant="guolao",
+        house_orientation="reverse",
+        house_start_mode="whole_sign",
     )
 
     assert any(item["id"] == "uranus" for item in default_result["chart"]["objects"])
@@ -529,7 +524,7 @@ def test_calculate_suzhan_analysis_applies_chart_modes_to_offline_output() -> No
         != adjusted_result["chart"]["houses"][1]["cusp_longitude"]
     )
     assert any("su28" in item for item in default_result["chart"]["objects"])
-    assert all("su28" not in item for item in adjusted_result["chart"]["objects"])
+    assert any("su28" in item for item in adjusted_result["chart"]["objects"])
 
 
 def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_modes() -> (
@@ -537,13 +532,13 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
 ):
     tropical_equal_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=0,
+        chart_variant="western",
         house_system="equal_mc",
         zodiac_type="tropical",
     )
     sidereal_whole_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=0,
+        chart_variant="western",
         house_system="whole_sign",
         zodiac_type="sidereal",
     )
@@ -576,13 +571,13 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
 def test_calculate_suzhan_analysis_supports_extended_offline_house_systems() -> None:
     placidus_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=0,
+        chart_variant="western",
         house_system="placidus",
         zodiac_type="tropical",
     )
     sripati_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
-        szchart=0,
+        chart_variant="western",
         house_system="sripati",
         zodiac_type="tropical",
     )
@@ -661,10 +656,10 @@ def test_calculate_suzhan_analysis_rejects_unsupported_offline_modes() -> None:
     }
 
 
-def test_calculate_otherbu_analysis_supports_traditional_mode() -> None:
+def test_calculate_otherbu_analysis_supports_classical_planet_set() -> None:
     result = calculate_otherbu_analysis(
         **_ANALYSIS_GEO,
-        tradition=True,
+        planet_set="classical",
         sign="aries",
         house=0,
         planet="sun",
@@ -977,7 +972,6 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "base_left": "风雷益",
             "base_right": "地雷复",
             "main_relation": "思克实",
-            "summary": "已运行本地统摄法算法。本卦：左风雷益，右地雷复。主关系：思克实。",
         },
         "sixyao": {
             "current_code": "010000",
@@ -996,7 +990,7 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
                 "sign_zh": "双子座",
             },
             "has_uranus": False,
-            "su28_count": 0,
+            "su28_count": 7,
         },
         "otherbu": {
             "planet": "sun",

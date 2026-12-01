@@ -1,4 +1,4 @@
-"""Contract tests for time_window, TimeWindowMixin, post-pruning summary_builder, and discovery budgets."""
+"""Contract tests for time_window, TimeWindowMixin, batch delivery isolation, and discovery budgets."""
 
 from __future__ import annotations
 
@@ -130,33 +130,21 @@ def test_overlaps_window_and_time_window_mixin_contracts() -> None:
     assert LiuqinKinship is not None and CardinalIngress is not None
 
 
-def test_post_pruning_summary_builder_hook_and_batch_cache_isolation(
+def test_delivery_view_pruning_and_batch_cache_isolation(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     import fatebridge.application.batch as batch_mod
-
-    seen_requests: list[object] = []
-
-    def _build_summary(delivered: dict[str, object], request: object) -> str:
-        seen_requests.append(request)
-        if "results" in delivered:
-            return "full:results_present"
-        return "pruned:results_omitted"
-
     from fatebridge.application.tool_spec import OmitView
 
     omitted_spec = replace(
         SPECS["gua_lookup"],
         omit_views={"results": OmitView(paths=("results",), purpose="test")},
-        summary_builder=_build_summary,
     )
 
-    # run_tool path: default vs include=["*"] vs fields excluding/including summary
     default_out = run_tool(
         omitted_spec, {"queries": ["乾"]}, as_of="2026-10-12T12:00:00+08:00"
     )
     assert not default_out.failed
-    assert default_out.payload["summary"] == "pruned:results_omitted"
     assert "results" not in default_out.payload
 
     full_out = run_tool(
@@ -166,42 +154,15 @@ def test_post_pruning_summary_builder_hook_and_batch_cache_isolation(
         as_of="2026-10-12T12:00:00+08:00",
     )
     assert not full_out.failed
-    assert full_out.payload["summary"] == "full:results_present"
     assert "results" in full_out.payload
 
-    proj_no_summary = run_tool(
+    proj_only = run_tool(
         omitted_spec,
         {"queries": ["乾"]},
         fields=["analysis_type"],
         as_of="2026-10-12T12:00:00+08:00",
     )
-    assert "summary" not in proj_no_summary.payload
-
-    proj_with_summary = run_tool(
-        omitted_spec,
-        {"queries": ["乾"]},
-        fields=["summary"],
-        as_of="2026-10-12T12:00:00+08:00",
-    )
-    assert proj_with_summary.payload["summary"] == "pruned:results_omitted"
-
-    proj_with_results = run_tool(
-        omitted_spec,
-        {"queries": ["乾"]},
-        fields=["summary", "results"],
-        as_of="2026-10-12T12:00:00+08:00",
-    )
-    assert proj_with_results.payload["summary"] == "full:results_present"
-
-    # failed=True never invokes summary_builder
-    count_before = len(seen_requests)
-    failed_delivered = deliver_response(
-        {"error": "boom", "error_code": "validation_error"},
-        spec=omitted_spec,
-        failed=True,
-    )
-    assert "summary" not in failed_delivered
-    assert len(seen_requests) == count_before
+    assert "results" not in proj_only.payload
 
     # execute_batch path: raw_call_cache hits stay isolated across different deliveries
     exec_calls = 0
@@ -240,9 +201,9 @@ def test_post_pruning_summary_builder_hook_and_batch_cache_isolation(
     batch_res = execute_batch({"gua_lookup": omitted_spec}, req)
     assert exec_calls == 1
     by_id = {item["id"]: item["result"] for item in batch_res["results"]}
-    assert by_id["default"]["summary"] == "pruned:results_omitted"
-    assert by_id["full"]["summary"] == "full:results_present"
-    assert "summary" not in by_id["proj"]
+    assert "results" not in by_id["default"]
+    assert "results" in by_id["full"]
+    assert set(by_id["proj"]) == {"analysis_type"}
 
 
 @pytest.mark.asyncio

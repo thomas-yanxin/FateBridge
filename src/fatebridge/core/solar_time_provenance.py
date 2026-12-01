@@ -4,8 +4,8 @@ import math
 from datetime import datetime
 from typing import Any
 
+from fatebridge.core.solar_time import EQUATION_OF_TIME_METHOD, SolarTimeAdjustment
 from fatebridge.utils.civil_time import NominalClockLabel, ZonedCalendar, utc_calendar
-from fatebridge.utils.solar_time import EQUATION_OF_TIME_METHOD, SolarTimeAdjustment
 from fatebridge.utils.timezones import parse_timezone_name
 
 

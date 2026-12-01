@@ -7,11 +7,11 @@ from pydantic import ValidationError
 
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.birth_clock import birth_clock_input_receipt
 from fatebridge.core.requests.bazi import BaziBirthRequest
+from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.tool_catalog import all_catalog
-from fatebridge.utils.birth_clock import birth_clock_input_receipt
 from fatebridge.utils.birth_input import PersonInfo, create_person_info
-from fatebridge.utils.solar_time import normalize_birth_time
 from tests.fixtures.bazi_birth_clock import SPECS
 from tests.support.transports import inputs
 
@@ -253,7 +253,7 @@ def test_ren_direct_known_second_is_used_before_chronology_comparison() -> None:
 def test_apparent_clock_uses_the_selected_instant_in_named_and_fixed_zone_controls(
     zone: str, wall: str, longitude, offsets, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    import fatebridge.utils.solar_time as module
+    import fatebridge.core.solar_time as module
 
     observed = []
     original = module.calculate_equation_of_time_minutes

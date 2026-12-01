@@ -123,11 +123,9 @@ class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
         default="zodiacal",
         description="Primary direction mode: 'zodiacal' (ecliptic aspect points) or 'mundane' (in mundo).",
     )
-    pd_type: int = Field(
-        default=0,
-        ge=0,
-        le=1,
-        description="Primary direction mode: 0 for direct, 1 for converse",
+    pd_type: Literal["direct", "converse"] = Field(
+        default="direct",
+        description="Primary direction mode: 'direct' (default) or 'converse'.",
     )
     pd_aspects: list[int] = Field(
         default_factory=lambda: [0, 60, 90, 120, 180],
@@ -194,6 +192,10 @@ _OUTER_TRANSIT_BODIES = frozenset({"jupiter", "saturn", "uranus", "neptune", "pl
 class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
     """Request model for zodiacal releasing timing with optional lot/level/window filters."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "max_level=4 limits window to <=90d; max_level=3 limits window to <=5y",
+    )
+
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
         unomit_paths=(
@@ -248,6 +250,10 @@ class WesternTransitRequest(
     AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
     """Request model for transit chart and optional multi-day or windowed transit scanning."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "window >366d (up to 5y) requires transit_bodies restricted to jupiter..pluto",
+    )
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=5,
@@ -319,6 +325,10 @@ class WesternTimingRequest(
     WesternAspectHitsFields,
 ):
     """Request model for aggregate western predictive timing analysis."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "window >366d requires omitting 'transit' from techniques",
+    )
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,

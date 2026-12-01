@@ -14,7 +14,11 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import BaZiCalendar, resolve_bazi_effective_date
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
-from fatebridge.utils.civil_time import gregorian_date_parts, utc_calendar
+from fatebridge.utils.civil_time import (
+    ZonedCalendar,
+    gregorian_date_parts,
+    utc_calendar,
+)
 from fatebridge.utils.data import (
     ganzhi_text,
     sexagenary_index_for,
@@ -332,8 +336,6 @@ def _maoshan_elapsed_days(seed: MetaphysicsSeed, current_term_info: dict) -> flo
         "datetime_utc"
     )
     if isinstance(term_iso, str):
-        from fatebridge.utils.civil_time import ZonedCalendar
-
         term_utc = ZonedCalendar.from_isoformat(term_iso).utc
         return float(at_utc.julian_day_exact() - term_utc.julian_day_exact())
     raise ValueError("茅山法需要当前节气精确时刻")

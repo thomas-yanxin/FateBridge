@@ -23,6 +23,12 @@ from fatebridge.core.almanac import (
 )
 from fatebridge.core.bazi.calendar import LATE_ZI_HOUR, BaZiCalendar
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
+from fatebridge.core.solar_time import (
+    SOLAR_TIME_STRATEGY_APPARENT,
+    NormalizedBirthTime,
+    calculate_solar_time_adjustment,
+    normalize_birth_time,
+)
 from fatebridge.core.ziwei.tables import (
     DEFAULT_ZIWEI_AGE_DIVIDE,
     DEFAULT_ZIWEI_PROFILE,
@@ -42,12 +48,6 @@ from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel, ZonedCalendar, utc_calendar
 from fatebridge.utils.data import year_ganzhi
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
-from fatebridge.utils.solar_time import (
-    SOLAR_TIME_STRATEGY_APPARENT,
-    NormalizedBirthTime,
-    calculate_solar_time_adjustment,
-    normalize_birth_time,
-)
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
     parse_timezone_name,

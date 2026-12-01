@@ -48,7 +48,6 @@ class TongSheFaResult(TypedDict):
     lower_relation: str
     mutual_relations: dict[str, str]
     opposite_relations: dict[str, str]
-    summary: str
 
 
 def _bagua(name: str) -> TrigramPayload:
@@ -162,8 +161,4 @@ def build_tongshefa_result(
         "lower_relation": lower_relation,
         "mutual_relations": mutual_relations,
         "opposite_relations": opposite_relations,
-        "summary": (
-            f"已运行本地统摄法算法。本卦：左{base_left['name']}，右{base_right['name']}。"
-            f"主关系：{main_relation}。"
-        ),
     }

@@ -13,7 +13,7 @@ from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError
 
 from fatebridge import __version__ as APP_VERSION
-from fatebridge.application.tool_spec import InputMode, Intent, ToolTier, Tradition
+from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.utils.errors import error_response_payload
 from fatebridge.utils.runtime import get_log_level, get_mcp_families, load_runtime_env
 
@@ -27,11 +27,10 @@ app: FastMCP
 _INTENT_HINT = "|".join(get_args(Intent))
 _TRADITION_HINT = "|".join(get_args(Tradition))
 _INPUT_MODE_HINT = "|".join(get_args(InputMode))
-_TIER_HINT = "|".join(get_args(ToolTier))
 
 MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 12 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
-    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）、tier（primary/specialized）或多词 q 筛选。"
+    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或多词 q 筛选。"
     "已知契约直接 run_calculation；未知参数传 tool/tools 默认返回零盲猜 brief 契约（含入参类型/默认值、input_models、窗口上限、output_shape 与视图），批量契约查 tool='batch'；仅需完整 JSON Schema（input_schema/output_schema）时传 detail='full'。"
     '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 return_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
@@ -82,7 +81,6 @@ class _ToolValidationFeedback(Middleware):
                             "intent",
                             "tradition",
                             "input_mode",
-                            "tier",
                             "q",
                             "tool",
                             "tools",
@@ -151,7 +149,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         intent: str | None = Field(default=None, description=_INTENT_HINT),
         tradition: str | None = Field(default=None, description=_TRADITION_HINT),
         input_mode: str | None = Field(default=None, description=_INPUT_MODE_HINT),
-        tier: str | None = Field(default=None, description=_TIER_HINT),
         q: str | None = Field(default=None, description="多词搜索"),
         tool: str | None = None,
         tools: str | list[str] | None = None,
@@ -164,7 +161,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
                 intent=intent,
                 tradition=tradition,
                 input_mode=input_mode,
-                tier=tier,
                 q=q,
                 tool=tool,
                 tools=tools,
@@ -197,7 +193,6 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         spec = exposed_by_name.get(tool)
         if spec is None:
             err = unknown_tool_error(tool, allowed_tools).as_result()
-            err["error_code"] = "unknown_tool"
             return _render_protocol_error(err, "run_calculation")
         outcome = run_tool(
             spec,

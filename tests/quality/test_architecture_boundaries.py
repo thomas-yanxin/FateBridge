@@ -189,6 +189,29 @@ def test_shared_execution_layer_has_no_domain_specific_imports(
         assert not violations, (orchestrator, sorted(violations))
 
 
+def test_utils_do_not_depend_on_core_or_analysis(dependency_graph) -> None:
+    forbidden = ("fatebridge.core", "fatebridge.analysis")
+    violations = [
+        f"{module} -> {dependency}"
+        for module, imports in dependency_graph.items()
+        if matches(module, ("fatebridge.utils",))
+        for dependency in imports
+        if matches(dependency, forbidden)
+    ]
+    assert not violations, "\n".join(sorted(violations))
+
+
+def test_application_does_not_depend_on_services(dependency_graph) -> None:
+    violations = [
+        f"{module} -> {dependency}"
+        for module, imports in dependency_graph.items()
+        if matches(module, ("fatebridge.application",))
+        for dependency in imports
+        if matches(dependency, ("fatebridge.services",))
+    ]
+    assert not violations, "\n".join(sorted(violations))
+
+
 def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
     allowed_shared_infra = (
         "fatebridge.application",
@@ -199,8 +222,6 @@ def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
         "fatebridge.core.receipt_models",
         "fatebridge.core.reproducibility",
         "fatebridge.core.schema_cache",
-        "fatebridge.services.replay_metadata",
-        "fatebridge.services.run_metadata",
     )
     violations: list[str] = []
     for module, imports in dependency_graph.items():
@@ -208,7 +229,7 @@ def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
             for dep in imports:
                 if (
                     dep.startswith("fatebridge.")
-                    and dep not in {"fatebridge.core", "fatebridge.services"}
+                    and dep != "fatebridge.core"
                     and not matches(dep, allowed_shared_infra)
                 ):
                     violations.append(f"{module} -> {dep}")
@@ -235,7 +256,7 @@ def test_shared_orchestrators_do_not_hardcode_domain_keys() -> None:
         "application/description.py",
         "application/examples.py",
         "application/response_delivery.py",
-        "services/run_metadata.py",
+        "application/run_metadata.py",
         "mcp_server.py",
     ):
         text = (SOURCE / rel).read_text(encoding="utf-8")
@@ -285,10 +306,6 @@ def test_core_cross_domain_imports_are_explicitly_allowlisted(
             (
                 "fatebridge.core.heluo.heluo",
                 "fatebridge.core.numerology.numerology_inputs",
-            ),
-            (
-                "fatebridge.core.numerology.numerology_knowledge",
-                "fatebridge.core.heluo.texts",
             ),
             ("fatebridge.core.metaphysics.seed", "fatebridge.core.ziwei.calendar"),
             ("fatebridge.core.metaphysics.sanshi", "fatebridge.core.qimen"),

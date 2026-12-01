@@ -15,7 +15,7 @@ from fastmcp import Client
 import fatebridge
 import fatebridge.mcp_server as mcp_server
 from fatebridge.application.description import describe_brief_spec, describe_spec
-from fatebridge.application.tool_spec import InputMode, ToolTier, Tradition
+from fatebridge.application.tool_spec import InputMode, Tradition
 from fatebridge.cli import run as cli_run
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.core.time_window import WindowPolicy
@@ -55,7 +55,7 @@ def _resolve_shared_input_props(
 
 def test_brief_never_hides_optional_params_or_omit_views_across_all_82_tools() -> None:
     """Zero (+N) input folding and zero _more_views view truncation across the entire catalog."""
-    assert len(all_catalog()) == 82
+    assert len(all_catalog()) == 80
     for spec in all_catalog():
         brief = describe_brief_spec(spec)
         input_sig = brief["input"]
@@ -273,19 +273,15 @@ def test_intent_and_tradition_discovery_parity_across_all_four_surfaces(
     assert mcp_bad_trad.structured_content["issues"][0]["code"] == "unknown_tradition"
 
 
-def test_all_82_tools_declare_valid_input_modes_tier_keywords_and_model_consistency() -> (
-    None
-):
-    """Every tool declares non-empty valid input_modes/keywords/tier consistent with request_model."""
+def test_all_tools_declare_valid_input_modes_keywords_and_model_consistency() -> None:
+    """Every tool declares non-empty valid input_modes/keywords consistent with request_model."""
     valid_modes = set(get_args(InputMode))
-    valid_tiers = set(get_args(ToolTier))
     catalog = all_catalog()
-    assert len(catalog) == 82
+    assert len(catalog) == 80
 
     for spec in catalog:
         assert spec.input_modes, f"{spec.name} missing input_modes"
         assert set(spec.input_modes) <= valid_modes, (spec.name, spec.input_modes)
-        assert spec.tier in valid_tiers, (spec.name, spec.tier)
         assert spec.keywords and all(
             isinstance(kw, str) and kw.strip() for kw in spec.keywords
         ), (spec.name, spec.keywords)
@@ -347,11 +343,9 @@ def test_default_discover_exposes_input_modes_and_tradition_profiles_within_budg
         assert profiles[trad].endswith(suffix), (trad, profiles[trad], suffix)
 
 
-def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> (
-    None
-):
-    """Primary timing discovery includes all timing traditions and brief stays <= 45 KiB."""
-    expected_primary_timing = {
+def test_timing_discovery_covers_all_timing_traditions_within_brief_budget() -> None:
+    """Timing discovery includes core timing traditions and brief stays within budget."""
+    expected_timing_tools = {
         "bazi_timing",
         "ziwei_timing",
         "western_timing",
@@ -363,16 +357,15 @@ def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budg
         "heluo",
         "canping",
         "fengshui_annual_stars",
-        "evaluate_election_time",
+        "election_chart",
     }
 
-    summary = fatebridge.discover(intent="timing", tier="primary")
-    assert all(row["tier"] == "primary" for row in summary["tools"])
-    assert expected_primary_timing <= {row["tool"] for row in summary["tools"]}
+    summary = fatebridge.discover(intent="timing")
+    assert expected_timing_tools <= {row["tool"] for row in summary["tools"]}
 
-    brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
-    assert _compact_bytes(brief) <= 55_296
-    assert expected_primary_timing <= {row["tool"] for row in brief["tools"]}
+    brief = fatebridge.discover(intent="timing", detail="brief")
+    assert _compact_bytes(brief) <= 130_000
+    assert expected_timing_tools <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
     referenced_profiles = {
         prof
@@ -382,11 +375,11 @@ def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budg
     assert set(brief["shared_profiles"]) == referenced_profiles
 
 
-def test_input_mode_and_tier_discovery_parity_across_all_four_surfaces(
+def test_input_mode_discovery_parity_across_all_four_surfaces(
     rest: TestClient,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Python SDK, CLI, REST, and MCP agree on input_mode/tier filtering and 422 errors."""
+    """Python SDK, CLI, REST, and MCP agree on input_mode filtering and 422 errors."""
     py_mode = fatebridge.discover(
         input_mode="birth_date_only", intent="compatibility", detail="brief"
     )
@@ -416,13 +409,6 @@ def test_input_mode_and_tier_discovery_parity_across_all_four_surfaces(
     )
     cli_mode = json.loads(capsys.readouterr().out)
 
-    py_tier = fatebridge.discover(tier="primary", detail="summary")
-    rest_tier = rest.get("/api/tools", params={"tier": "primary", "detail": "summary"})
-    assert rest_tier.status_code == 200
-    capsys.readouterr()
-    assert cli_run(["discover", "--tier", "primary", "--detail", "summary"]) == 0
-    cli_tier = json.loads(capsys.readouterr().out)
-
     async def mcp_checks():
         async with Client(cached_mcp_app()) as client:
             m_res = await client.call_tool(
@@ -433,50 +419,34 @@ def test_input_mode_and_tier_discovery_parity_across_all_four_surfaces(
                     "detail": "brief",
                 },
             )
-            t_res = await client.call_tool(
-                "discover_tools", {"tier": "primary", "detail": "summary"}
-            )
             bad_mode = await client.call_tool(
                 "discover_tools", {"input_mode": "bogus"}, raise_on_error=False
             )
-            bad_tier = await client.call_tool(
-                "discover_tools", {"tier": "bogus"}, raise_on_error=False
-            )
-            return m_res, t_res, bad_mode, bad_tier
+            return m_res, bad_mode
 
-    mcp_mode, mcp_tier, mcp_bad_mode, mcp_bad_tier = asyncio.run(mcp_checks())
-    assert not mcp_mode.is_error and not mcp_tier.is_error
+    mcp_mode, mcp_bad_mode = asyncio.run(mcp_checks())
+    assert not mcp_mode.is_error
     assert py_mode == rest_mode.json() == cli_mode == mcp_mode.structured_content
     assert [row["tool"] for row in py_mode["tools"]] == ["sukuyo_compatibility"]
 
-    assert py_tier == rest_tier.json() == cli_tier == mcp_tier.structured_content
-    assert py_tier["tools"] and all(
-        row["tier"] == "primary" for row in py_tier["tools"]
-    )
+    with pytest.raises(ParameterError) as py_err:
+        fatebridge.discover(input_mode="bogus")
+    assert py_err.value.status_code == 422
+    assert py_err.value.issues[0]["code"] == "unknown_input_mode"
 
-    for facet_key, expected_code, mcp_err_res in (
-        ("input_mode", "unknown_input_mode", mcp_bad_mode),
-        ("tier", "unknown_tier", mcp_bad_tier),
-    ):
-        with pytest.raises(ParameterError) as py_err:
-            fatebridge.discover(**{facet_key: "bogus"})
-        assert py_err.value.status_code == 422
-        assert py_err.value.issues[0]["code"] == expected_code
+    rest_err = rest.get("/api/tools", params={"input_mode": "bogus"})
+    assert rest_err.status_code == 422
+    assert rest_err.json()["issues"][0]["code"] == "unknown_input_mode"
 
-        rest_err = rest.get("/api/tools", params={facet_key: "bogus"})
-        assert rest_err.status_code == 422
-        assert rest_err.json()["issues"][0]["code"] == expected_code
+    capsys.readouterr()
+    assert cli_run(["discover", "--input-mode", "bogus"]) == 1
+    cli_err = json.loads(capsys.readouterr().out)
+    assert cli_err["status_code"] == 422
+    assert cli_err["issues"][0]["code"] == "unknown_input_mode"
 
-        cli_flag = f"--{facet_key.replace('_', '-')}"
-        capsys.readouterr()
-        assert cli_run(["discover", cli_flag, "bogus"]) == 1
-        cli_err = json.loads(capsys.readouterr().out)
-        assert cli_err["status_code"] == 422
-        assert cli_err["issues"][0]["code"] == expected_code
-
-        assert mcp_err_res.is_error
-        assert mcp_err_res.structured_content["status_code"] == 422
-        assert mcp_err_res.structured_content["issues"][0]["code"] == expected_code
+    assert mcp_bad_mode.is_error
+    assert mcp_bad_mode.structured_content["status_code"] == 422
+    assert mcp_bad_mode.structured_content["issues"][0]["code"] == "unknown_input_mode"
 
 
 def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
@@ -603,18 +573,13 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["western_timing"]["input"]["optional"]
     )
 
-    # Hole #1: Typed/defaulted shared_profiles + divergence safety
+    # Hole #1: Typed/defaulted shared_profiles + divergence safety (zero phantom fields)
     single_brief = fatebridge.discover(tool="bazi_overview", detail="brief")
     assert list(single_brief["shared_profiles"]) == ["birth_clock", "bazi_clock"]
     assert "birth_year:int" in single_brief["shared_profiles"]["birth_clock"]
-    assert (
-        "gender(male|female|unknown)=unknown"
-        in single_brief["shared_profiles"]["birth_clock"]
-    )
-    assert (
-        "use_true_solar_time:bool=true"
-        in single_brief["shared_profiles"]["birth_clock"]
-    )
+    bazi_opt = str(single_brief["input"].get("optional", ""))
+    assert "gender(male|female|unknown)=unknown" in bazi_opt
+    assert "use_true_solar_time:bool=true" in bazi_opt
     assert (
         "zi_hour_policy(day_rollover_at_23|"
         in single_brief["shared_profiles"]["bazi_clock"]
@@ -662,7 +627,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert all("input_models" not in row for row in fs_brief["tools"])
 
     # Default-omitted fields (fname*) reveal real structural skeletons and shared ones hoist into shared_output_shapes
-    timing_brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
+    timing_brief = fatebridge.discover(intent="timing", detail="brief")
     timing_shapes = timing_brief.get("shared_output_shapes", {})
     bazi_timing_rec = next(
         row for row in timing_brief["tools"] if row["tool"] == "bazi_timing"
@@ -756,3 +721,55 @@ def test_batch_discovery_parity_across_all_four_surfaces(
 
     assert py_batch["tool"] == "batch"
     assert py_batch == rest_batch == mcp_batch == cli_batch
+
+
+def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> None:
+    """Every field advertised in brief (including shared_profiles) exists on request_model, and constraints appear."""
+
+    def _parse_sig_names(sig_str: str) -> list[str]:
+        if not sig_str or sig_str == "none":
+            return []
+        names: list[str] = []
+        depth = 0
+        buf: list[str] = []
+        for ch in sig_str:
+            if ch in "([{":
+                depth += 1
+            elif ch in ")]}":
+                depth = max(0, depth - 1)
+            if ch == "," and depth == 0:
+                part = "".join(buf).strip()
+                if part:
+                    names.append(re.split(r"[:(=]", part, maxsplit=1)[0].strip())
+                buf = []
+            else:
+                buf.append(ch)
+        part = "".join(buf).strip()
+        if part:
+            names.append(re.split(r"[:(=]", part, maxsplit=1)[0].strip())
+        return names
+
+    for spec in all_catalog():
+        brief = fatebridge.discover(tool=spec.name, detail="brief")
+        allowed = set(spec.request_model.model_fields)
+        input_sig = brief["input"]
+        advertised = set(_parse_sig_names(str(input_sig.get("required", "")))) | set(
+            _parse_sig_names(str(input_sig.get("optional", "")))
+        )
+        profiles = brief.get("shared_profiles", {})
+        for pname in input_sig.get("input_profiles", []):
+            pstr = str(profiles[pname])
+            if pname == "pair_birth_clock":
+                body = pstr.split(" + ", 1)[1]
+                for fname in _parse_sig_names(body):
+                    for prefix in spec.batch_policy.pair_prefixes:
+                        advertised.add(f"{prefix}{fname}")
+            else:
+                advertised.update(_parse_sig_names(pstr))
+        phantom = sorted(advertised - allowed)
+        assert not phantom, f"{spec.name} advertised phantom fields: {phantom}"
+
+    ipip_brief = fatebridge.discover(tool="ipip_big_five", detail="brief")
+    assert ipip_brief["input"]["constraints"]
+    minggua_brief = fatebridge.discover(tool="fengshui_minggua", detail="brief")
+    assert minggua_brief["input"]["constraints"]

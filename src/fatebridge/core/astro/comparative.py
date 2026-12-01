@@ -211,7 +211,6 @@ def build_comparative_geometry(
         "uncertainty_minutes": uncertainty["uncertainty_minutes"],
         "sample_count": None,
         "continuous_interval_proven": False,
-        "summary": None,
         "point_spans": None,
         "samples": None,
         "interval": {

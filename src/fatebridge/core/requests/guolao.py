@@ -6,6 +6,7 @@ from datetime import datetime
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
@@ -20,6 +21,9 @@ from fatebridge.utils.house_systems import OfflineHouseSystem
 class GuolaoChartRequest(
     TimeWindowMixin, OfflineHouseValidatorMixin, FateBridgeBaseRequest
 ):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "requires birth_place OR (birth_longitude and birth_latitude)",
+    )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         unomit_paths=("dongwei_daxian.periods",),
@@ -78,10 +82,17 @@ class GuolaoChartRequest(
             lat_field="birth_latitude",
             tz_field="birth_timezone",
         )
-        place_text = (self.birth_place or "").strip()
-        if not place_text or place_text == "未提供":
-            if self.birth_longitude is None:
-                self.birth_longitude = 116.4074
-            if self.birth_latitude is None:
-                self.birth_latitude = 39.9042
+        if self.birth_longitude is None or self.birth_latitude is None:
+            place_text = (self.birth_place or "").strip()
+            if not place_text or place_text == "未提供":
+                missing_path = (
+                    "birth_longitude"
+                    if self.birth_longitude is None
+                    else "birth_latitude"
+                )
+                raise PydanticCustomError(
+                    "missing_coordinates",
+                    "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
+                    {"path": missing_path},
+                )
         return self

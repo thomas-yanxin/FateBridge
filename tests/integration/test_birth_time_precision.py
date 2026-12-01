@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 import pytest
 
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_overview
 from fatebridge.services.timing import (
     calculate_comprehensive_timing,
@@ -16,7 +17,6 @@ from fatebridge.services.timing import (
 from fatebridge.utils.birth_input import create_person_info
 from fatebridge.utils.place_catalog import get_place_catalog
 from fatebridge.utils.places import resolve_birth_place_context
-from fatebridge.utils.solar_time import normalize_birth_time
 from fatebridge.utils.timezones import parse_timezone_name
 
 

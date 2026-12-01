@@ -13,7 +13,7 @@ from fatebridge.core.astro.iers_ut1 import use_ut1_source
 from fatebridge.core.astro.lilly_orbs import DEFAULT_ORB_PROFILE, full_orbs
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
@@ -50,7 +50,16 @@ def calculate_horary(
     label = "卜卦证据"
     with use_ut1_source(ut1_source):
         if category not in HOUSE_BY_CATEGORY:
-            raise ValueError("未知的卜卦类别；请使用公开 category 枚举")
+            raise ParameterError(
+                "未知的卜卦类别；请使用公开 category 枚举",
+                [
+                    {
+                        "path": "category",
+                        "code": "enum",
+                        "constraints": {"allowed": sorted(HOUSE_BY_CATEGORY)},
+                    }
+                ],
+            )
         full_orbs(orb_profile)
         house_system = canonical_house_system_name(house_system)
         normalized_zodiac = str(normalize_zodiac_type(zodiac_type))
@@ -112,7 +121,6 @@ def calculate_horary(
             "radicality_context": payload["radicality"]["reported_context"],
             "engine": "fatebridge-offline",
         }
-        summary = f"卜卦（{payload['category_label']}），所问宫位为第{payload['quesited_house']}宫。"
         return {
             "analysis_type": "西占卜卦",
             "engine": "fatebridge-offline",
@@ -120,5 +128,4 @@ def calculate_horary(
             "calendar_conversion": calendar_conversion,
             "clock_conversion": clock_conversion,
             **payload,
-            "summary": summary,
         }

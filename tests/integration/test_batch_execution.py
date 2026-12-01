@@ -240,7 +240,7 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
                 {
                     "id": "lunar",
                     "tool": "lunar_calendar_time",
-                    "arguments": {"time_alg": 0},
+                    "arguments": {"use_true_solar_time": True},
                 },
                 {"id": "minggua", "tool": "fengshui_minggua", "subject": "alice"},
             ],
@@ -661,7 +661,7 @@ def test_single_tool_offline_place_resolution() -> None:
     from fatebridge.core.requests.divination import MeihuaAnalysisRequest
     from fatebridge.core.requests.sanshi import (
         JinkouAnalysisRequest,
-        LiuRengGodsRequest,
+        LiurenChartRequest,
         QimenAnalysisRequest,
         SanShiUnitedRequest,
     )
@@ -681,7 +681,7 @@ def test_single_tool_offline_place_resolution() -> None:
     assert qm.analysis_timezone == "Asia/Shanghai"
     assert "analysis_place" not in qm.service_inputs()
 
-    lr = LiuRengGodsRequest(
+    lr = LiurenChartRequest(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,

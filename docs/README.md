@@ -2,14 +2,14 @@
 
 FateBridge 提供确定性的术数、占星与心理测量结构化计算；接入应用或 AI Agent 负责对话交互、传统解释组织与界面呈现。本中心按 **Diátaxis 四象限** 与 **双闭环（Agent 消费闭环 × 开发者维护闭环）** 组织全部维护文档，并通过**单一信源（SSOT）**避免跨文档重复与漂移。
 
-文档对应当前开发分支（`0.1.1` 开发期）；已发布版本请查阅对应 [Git 标签](https://github.com/thomas-yanxin/FateBridge/tags)，未发布变更见 [CHANGELOG](../CHANGELOG.md#unreleased)。
+文档对应当前开发分支；已发布版本请查阅对应 [Git 标签](https://github.com/thomas-yanxin/FateBridge/tags)，未发布变更见 [CHANGELOG](../CHANGELOG.md#unreleased)。
 
 ## 双闭环快速入口
 
 | 闭环 / 角色 | 典型路径 | 核心文档 |
 | --- | --- | --- |
 | **首次体验**（60 秒本地试跑） | 安装校验 → 命令行首算 → 读懂回执 | [环境安装与首次运行](developer/getting-started.md) → [可运行请求示例](examples/README.md) → [核心概念与结果阅读](agent/concepts.md) |
-| **Agent 消费闭环**（发现 → 调用 → 解读 → 恢复） | 1 页速查 → 协议规范 → 接口边界 → 离线合同 | [Agent 快速上手](agent/quickstart.md) → [Agent 协议规范](agent/protocol.md) → [MCP 部署指南](agent/mcp-deployment.md) → [API 参考](reference/api-reference.md) → [按需调用合同](contracts/README.md) |
+| **Agent 消费闭环**（发现 → 调用 → 解读 → 恢复） | 1 页速查 → 协议规范 → 接口边界 | [Agent 快速上手](agent/quickstart.md) → [Agent 协议规范](agent/protocol.md) → [MCP 部署指南](agent/mcp-deployment.md) → [API 参考](reference/api-reference.md) |
 | **开发者维护闭环**（安装 → 复现 → 修改 → 验证 → 贡献） | 协作规范 → 开发流程 → 分层边界 → 环境/排查 | [贡献指南](../CONTRIBUTING.md) → [开发指南](developer/development-guide.md) → [架构说明](developer/architecture.md) → [运行配置](developer/configuration.md) · [星历数据](developer/ephemeris.md) · [故障排除](developer/troubleshooting.md) |
 
 ## Diátaxis × 角色导航
@@ -43,15 +43,14 @@ FateBridge 提供确定性的术数、占星与心理测量结构化计算；接
 
 | 文档 | 适用角色 | 内容说明 |
 | --- | --- | --- |
-| [API 参考](reference/api-reference.md) | Agent / 开发者 | 82 个 REST 路由、MCP 三工具面（`discover_tools` / `run_calculation` / `run_batch`）、[公共约定](reference/api-reference.md#2-公共约定)、[三端能力边界](reference/api-reference.md#22-三端能力边界)与[共享请求族](reference/api-reference.md#3-共享请求族) |
-| [算法与能力覆盖矩阵](reference/algorithm-coverage.md) | Agent / 开发者 | 12 个 family / 82 项计算能力清单、实现状态与依赖矩阵 |
+| [API 参考](reference/api-reference.md) | Agent / 开发者 | 80 个 REST 路由、MCP 三工具面（`discover_tools` / `run_calculation` / `run_batch`）、[公共约定](reference/api-reference.md#2-公共约定)、[三端能力边界](reference/api-reference.md#22-三端能力边界)与[共享请求族](reference/api-reference.md#3-共享请求族) |
+| [算法与能力覆盖矩阵](reference/algorithm-coverage.md) | Agent / 开发者 | 12 个 family / 80 项计算能力清单、实现状态与依赖矩阵 |
 | [离线城市与行政区坐标](reference/place-catalog.md) | Agent / 开发者 | 内置 `places.sqlite` 离线地名索引覆盖范围与时区解析说明 |
-| [按需 MCP 调用合同](contracts/README.md) | Agent 消费 | 由 `scripts/build_codex_call_contracts.py` 生成的离线工具输入 Schema 与 `evidence_views` 索引 |
 | [家居风水参考](reference/domains/fengshui.md) | 领域参考 | 8 个风水工具速查表、统一响应层、`WMM2025/IGRF-14` 地磁与四层紫白/玄空规则 |
 | [紫微斗数参考](reference/domains/ziwei.md) | 领域参考 | 命盘、运限与规则库参数及返回结构 |
 | [人类图参考](reference/domains/human-design.md) | 领域参考 | 太阳 88° 双时刻、门线、通道、类型与权威参考 |
 | [宿曜参考](reference/domains/sukuyo.md) | 领域参考 | 二十七宿宿占与三九之秘法相性参考 |
-| [占星骰参考](reference/domains/astrodice.md) | 领域参考 | `interpret_astrology_dice` 行星/星座/宫位参数规范 |
+| [占星骰参考](reference/domains/astrodice.md) | 领域参考 | `astrology_dice` 行星/星座/宫位参数规范 |
 | [脚本索引](../scripts/README.md) · [测试索引](../tests/README.md) | 开发者维护 | 仓库维护、校验脚本与按领域分组的测试目录索引 |
 
 ### 4. Explanation（原理与架构）
@@ -71,7 +70,6 @@ FateBridge 提供确定性的术数、占星与心理测量结构化计算；接
 | --- | --- | --- |
 | 工具计数、路由列表与三端边界 | `tool_catalog` + [API 参考](reference/api-reference.md) + [算法覆盖矩阵](reference/algorithm-coverage.md) | `README.md`、`README.en.md`、`docs/README.md`、[架构说明](developer/architecture.md) |
 | Agent 发现/调用/投影/错误恢复矩阵 | [Agent 协议规范](agent/protocol.md) | [Agent 快速上手](agent/quickstart.md)、[核心概念](agent/concepts.md)、[故障排除](developer/troubleshooting.md)、[API 参考](reference/api-reference.md) |
-| 离线工具 Schema 快照 | [按需调用合同](contracts/README.md)（脚本生成，禁手改） | [AGENTS.md](../AGENTS.md)、[开发指南](developer/development-guide.md) |
 | 环境变量、`.env` 加载与 REST 鉴权 | [运行配置](developer/configuration.md) | [环境安装](developer/getting-started.md)、[MCP 部署](agent/mcp-deployment.md)、[故障排除](developer/troubleshooting.md) |
 | 星历安装、模型优先级与系数核验 | [星历数据](developer/ephemeris.md) | `README.md`、`scripts/README.md`、`tests/README.md`、[故障排除](developer/troubleshooting.md) |
 | 开发流、测试命令与文档验证门禁 | [开发指南](developer/development-guide.md) + [AGENTS.md](../AGENTS.md) | `README.md`、[贡献指南](../CONTRIBUTING.md)、[脚本索引](../scripts/README.md)、[测试索引](../tests/README.md) |

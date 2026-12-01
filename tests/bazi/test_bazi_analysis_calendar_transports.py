@@ -56,7 +56,7 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
         "four_pillars",
         "calendar_context.lunar_calendar",
         "analysis_date",
-        "analysis_calendar_context",
+        "analysis_calendar",
         "timing_overview.liunian.pillar",
         "timing_overview.liuyue.pillar",
     ]
@@ -85,7 +85,7 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
         "己未",
         "己巳",
     ]
-    context = natal["analysis_calendar_context"]
+    context = natal["analysis_calendar"]
     assert natal["analysis_date"] == expected_date
     # A date-only natal query anchors at local midnight even when as_of is 23:59.
     assert context["solar_datetime"] == expected_date + " 00:00:00"
@@ -119,7 +119,7 @@ def test_natal_and_analysis_calendars_own_their_pillars_on_three_protocols(
             "analysis_hour": 0,
             "analysis_minute": 0,
             "analysis_timezone": "Asia/Shanghai",
-            "time_alg": 1,
+            "use_true_solar_time": False,
         },
         projection=controls,
     )
@@ -150,7 +150,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
         name="虚构D1",
         use_true_solar_time=True,
     )
-    fields = ["analysis_date", "analysis_calendar_context.solar_datetime"]
+    fields = ["analysis_date", "analysis_calendar.solar_datetime"]
     params = dict(fields=fields)
     http, protocol, code, output = surface_calls(
         spec,
@@ -167,9 +167,7 @@ def test_omitted_target_date_uses_person_timezone_at_frozen_utc_across_transport
         == business(output)
     )
     assert output["analysis_date"] == "2026-10-11"
-    assert (
-        output["analysis_calendar_context"]["solar_datetime"] == "2026-10-11 00:00:00"
-    )
+    assert output["analysis_calendar"]["solar_datetime"] == "2026-10-11 00:00:00"
 
 
 def test_lichun_boundary_day_keeps_midnight_and_noon_transitions_liunian() -> None:
@@ -189,8 +187,8 @@ def test_lichun_boundary_day_keeps_midnight_and_noon_transitions_liunian() -> No
         person, analysis_year=2027, analysis_month=2, analysis_day=4
     )
     assert birth["analysis_date"] == "2027-02-04"
-    assert birth["analysis_calendar_context"]["solar_datetime"] == "2027-02-04 00:00:00"
-    assert birth["analysis_calendar_context"]["next_solar_term"]["name"] == "立春"
+    assert birth["analysis_calendar"]["solar_datetime"] == "2027-02-04 00:00:00"
+    assert birth["analysis_calendar"]["next_solar_term"]["name"] == "立春"
     assert birth["timing_overview"]["liunian"]["pillar"] == "丙午"
     noon = TimingAnalysis.calculate_liunian(
         2027,

@@ -70,8 +70,6 @@ InputMode = Literal[
     "reference_lookup",
 ]
 
-ToolTier = Literal["primary", "specialized"]
-
 
 class EvidenceView(TypedDict):
     fields: list[str]
@@ -165,12 +163,6 @@ class ApproximationDetector(Protocol):
     def __call__(self, result: ServiceResult, /) -> bool: ...
 
 
-class SummaryBuilder(Protocol):
-    def __call__(
-        self, delivered: ServiceResult, request: BaseModel | None, /
-    ) -> str: ...
-
-
 class OutputContractError(RuntimeError):
     """A service bug, never a user-input error."""
 
@@ -227,7 +219,6 @@ class ToolSpec:
     tradition: Tradition | None = None
     intent: tuple[Intent, ...] = ()
     input_modes: tuple[InputMode, ...] = ()
-    tier: ToolTier = "primary"
     keywords: tuple[str, ...] = ()
     request_model: type[BaseModel] = _UNSET_REQUEST_MODEL
     request_model_loader: Callable[[], type[BaseModel]] | None = field(
@@ -254,7 +245,6 @@ class ToolSpec:
     uses_astronomy_runtime: bool = True
     execution_wrapper: ExecutionWrapper | None = None
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
-    summary_builder: SummaryBuilder | None = None
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
 
     @property

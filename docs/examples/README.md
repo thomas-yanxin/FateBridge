@@ -8,20 +8,20 @@
 
 | 示例文件 | 适用工具 | 用途说明 |
 | --- | --- | --- |
-| [demo-subject.json](../../examples/demo-subject.json) | `astrology_chart` 等含经纬度的出生盘工具 | 通用虚构人物出生档案模板 |
+| [demo-subject.json](demo-subject.json) | `astrology_chart` 等含经纬度的出生盘工具 | 通用虚构人物出生档案模板 |
 | [fengshui-home.json](fengshui-home.json) | `fengshui_assess` | 八宅、金锁砂水、年星与玄空分层住宅合参 |
 | [fengshui-xuankong.json](fengshui-xuankong.json) | `fengshui_xuankong_house_chart` | 中州派历史定运与宅向宅盘 |
 | [liuyao-conditional-demo.json](liuyao-conditional-demo.json) | `liuyao` | 旬空、动静与日级条件示例输入 |
 
 ## 运行示例
 
-按[快速入门](../developer/getting-started.md)安装后，在仓库根目录执行 CLI（所有 82 个目录命令均支持 `--request-file`）：
+按[快速入门](../developer/getting-started.md)安装后，在仓库根目录执行 CLI（所有 80 个目录命令均支持 `--request-file`）：
 
 ```bash
 uv run --extra dev fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json \
   --fields status layers palace_overlay layout_analysis coverage
 uv run --extra dev fatebridge fengshui_xuankong_house_chart --request-file docs/examples/fengshui-xuankong.json
-uv run --extra dev fatebridge astrology_chart --request-file examples/demo-subject.json
+uv run --extra dev fatebridge astrology_chart --request-file docs/examples/demo-subject.json
 uv run --extra dev fatebridge liuyao --request-file docs/examples/liuyao-conditional-demo.json
 ```
 

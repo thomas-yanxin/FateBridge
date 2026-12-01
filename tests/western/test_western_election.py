@@ -85,11 +85,14 @@ def test_election_contracts_summary_truthfulness_and_lunar_motion_view() -> None
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.core.contracts.western import Election, EvaluateElectionTimeOutput
+    from fatebridge.core.contracts.western_events import (
+        Election,
+        EvaluateElectionTimeOutput,
+    )
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.support.transports import AS_OF, SPECS
 
-    spec = SPECS["evaluate_election_time"]
+    spec = SPECS["election_chart"]
     req = spec.request_model.model_validate({**CANDIDATE, "topic_id": "marriage"})
     raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
     default_out = deliver_response(raw, spec=spec, request=req)
@@ -98,26 +101,28 @@ def test_election_contracts_summary_truthfulness_and_lunar_motion_view() -> None
     EvaluateElectionTimeOutput.model_validate(audited_default)
     EvaluateElectionTimeOutput.model_validate(full_out)
     Election.model_validate(full_out)
-    assert "星体" not in default_out["summary"]
-    assert "婚嫁主星" not in default_out["summary"]
-    assert "星体" in full_out["summary"]
-    assert "婚嫁主星" in full_out["summary"]
+    assert "summary" not in default_out
+    assert "summary" not in full_out
+    assert "planets" not in default_out
+    assert "marriage_significators" not in default_out
+    assert "planets" in full_out
+    assert "marriage_significators" in full_out
     assert "lunar_motion" in (evidence_views(spec) or {})
     motion_out = deliver_response(raw, spec=spec, request=req, include=["lunar_motion"])
     assert "motion_basis" in motion_out["moon"]
 
 
-def test_election_non_marriage_emits_empty_marriage_dict_and_truthful_summary() -> None:
+def test_election_non_marriage_emits_empty_marriage_dict() -> None:
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
-    from fatebridge.core.contracts.western import EvaluateElectionTimeOutput
+    from fatebridge.core.contracts.western_events import EvaluateElectionTimeOutput
     from fatebridge.core.execution_context import ExecutionOptions
     from tests.support.transports import AS_OF, SPECS
 
-    spec = SPECS["evaluate_election_time"]
+    spec = SPECS["election_chart"]
     req = spec.request_model.model_validate({**CANDIDATE, "topic_id": "general"})
     raw = execute_with_receipt(spec, req, options=ExecutionOptions(as_of=AS_OF))
     full_out = deliver_response(raw, spec=spec, request=req, include=["*"])
     EvaluateElectionTimeOutput.model_validate(full_out)
     assert full_out["marriage_significators"] == {}
-    assert "婚嫁主星" not in full_out["summary"]
+    assert "summary" not in full_out

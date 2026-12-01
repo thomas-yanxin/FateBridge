@@ -13,7 +13,9 @@ from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
     INCLUDE_FLAG_DESC,
 )
+from fatebridge.application.description import is_model_field, unwrap_optional
 from fatebridge.application.tool_spec import ServiceResult
+from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.services.tool_catalog import all_catalog, get_spec
 
 if TYPE_CHECKING:
@@ -146,8 +148,6 @@ def _parse_nullable_integer(value: str) -> int | None:
 
 
 def _is_nested_list(annotation: object) -> bool:
-    from fatebridge.application.description import is_model_field, unwrap_optional
-
     if get_origin(annotation) is not list:
         return False
     members = get_args(annotation)
@@ -164,8 +164,6 @@ def _add_field_argument(
     *,
     relax_required: bool = False,
 ) -> None:
-    from fatebridge.application.description import is_model_field
-
     annotation = _argument_type(field.annotation)
     origin = get_origin(annotation)
     required = field.is_required() and not relax_required
@@ -364,8 +362,6 @@ def build_parser(
 
 
 def _add_execution_flags(parser: argparse.ArgumentParser) -> None:
-    from fatebridge.core.execution_context import ExecutionOptions
-
     for name, definition in ExecutionOptions.model_fields.items():
         parser.add_argument(
             "--" + name.replace("_", "-"),
@@ -421,10 +417,6 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--input-mode",
         help="按输入形态筛选（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup，可逗号分隔）",
-    )
-    parser.add_argument(
-        "--tier",
-        help="按工具层级筛选（primary|specialized，可逗号分隔）",
     )
     parser.add_argument(
         "--q",

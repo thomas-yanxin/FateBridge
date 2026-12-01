@@ -31,6 +31,7 @@ from fatebridge.core.bazi.relations import (
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile, timing_shensha
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
+from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_birth
 from fatebridge.services.timing import calculate_comprehensive_timing
 from fatebridge.services.timing_periods import (
@@ -41,7 +42,6 @@ from fatebridge.services.timing_periods import (
 )
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.solar_time import normalize_birth_time
 
 SPECS = {spec.name: spec for spec in all_catalog()}
 

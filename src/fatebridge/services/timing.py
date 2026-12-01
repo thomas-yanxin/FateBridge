@@ -45,7 +45,7 @@ from fatebridge.services.timing_state import (
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import get_shishen
-from fatebridge.utils.errors import calculation_guard
+from fatebridge.utils.errors import ParameterError, calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 
 __all__ = [
@@ -84,7 +84,24 @@ def calculate_comprehensive_timing(
         analysis_minute,
     )
     if analysis_age is not None and any(part is not None for part in date_parts):
-        raise ValueError("analysis_age年龄参考不能与analysis_*分析日期同时使用")
+        raise ParameterError(
+            "analysis_age年龄参考不能与analysis_*分析日期同时使用",
+            [
+                {
+                    "path": "analysis_age",
+                    "code": "mutually_exclusive",
+                    "constraints": {
+                        "conflicts_with": [
+                            "analysis_year",
+                            "analysis_month",
+                            "analysis_day",
+                            "analysis_hour",
+                            "analysis_minute",
+                        ]
+                    },
+                }
+            ],
+        )
 
     birth_context = build_birth_computation_context(
         person,
@@ -123,7 +140,6 @@ def calculate_comprehensive_timing(
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
     result: dict[str, Any] = {
         "analysis_type": "bazi_timing",
-        "summary": "",
         "person_info": build_bazi_person_info(birth_context),
         "four_pillars": create_pillar_dict(birth_context.birth_pillars),
         "element_distribution": birth_context.element_analysis["element_distribution"],
@@ -255,7 +271,24 @@ def calculate_dayun_analysis(
         analysis_minute,
     )
     if analysis_age is not None and any(part is not None for part in date_parts):
-        raise ValueError("analysis_age年龄参考不能与analysis_*分析日期同时使用")
+        raise ParameterError(
+            "analysis_age年龄参考不能与analysis_*分析日期同时使用",
+            [
+                {
+                    "path": "analysis_age",
+                    "code": "mutually_exclusive",
+                    "constraints": {
+                        "conflicts_with": [
+                            "analysis_year",
+                            "analysis_month",
+                            "analysis_day",
+                            "analysis_hour",
+                            "analysis_minute",
+                        ]
+                    },
+                }
+            ],
+        )
     analysis_moment = None
     analysis_reference: AnalysisClockReference = age_only_reference()
     if analysis_age is None:

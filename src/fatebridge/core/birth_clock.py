@@ -6,9 +6,9 @@ from typing import TypedDict
 
 from typing_extensions import NotRequired
 
+from fatebridge.core.solar_time import NormalizedBirthTime
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import format_utc_offset, utc_instant
-from fatebridge.utils.solar_time import NormalizedBirthTime
 from fatebridge.utils.timezones import parse_timezone_name, timezone_rules_metadata
 
 
@@ -55,7 +55,7 @@ def birth_clock_input_receipt(
         omitted = [part for part in ("minute", "second") if part not in supplied]
         calc_defaults = {part: 0 for part in omitted}
         scope_text = (
-            "只声明输入分量及兼容计算参考；省略分量按既有00值计算，不表示实际出生"
+            "只声明输入分量及确定性计算参考；省略分量按00处理，不表示实际出生"
             "在整时或整分。显式秒数也不认证记录准确度。未从分量省略推定舍入方式、"
             "误差区间或分量之间的稳定性；另行提供的时间范围核对保持其声明的采样范围。"
         )

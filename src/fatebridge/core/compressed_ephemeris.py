@@ -20,7 +20,12 @@ from typing import Protocol, TypedDict, TypeGuard
 
 from typing_extensions import NotRequired
 
-from fatebridge.core.astro.native_identity import binding_distribution_version
+from fatebridge.core.astro.native_identity import (
+    PYSWISSEPH_VERSION,
+    SWISSEPH_C_VERSION,
+    SWISSEPH_VERSION_PAIR,
+    binding_distribution_version,
+)
 from fatebridge.utils.errors import EphemerisSourceError
 
 _BINDING_VERSIONS: dict[tuple[int, str, str], str] = {}
@@ -507,7 +512,7 @@ def _require_observer_windows(
     if (
         str(getattr(native, "version", "unavailable")),
         _cached_binding_version(native),
-    ) != ("2.10.03", "2.10.3.2"):
+    ) != SWISSEPH_VERSION_PAIR:
         return
     if (
         len(windows) != len(slots)
@@ -589,7 +594,7 @@ def _post_call_endpoint_guard(
     if (
         str(getattr(native, "version", "unavailable")),
         _cached_binding_version(native),
-    ) != ("2.10.03", "2.10.3.2"):
+    ) != SWISSEPH_VERSION_PAIR:
         raise EphemerisSourceError("compressed_endpoint_unverified")
     original = result
     anchors: list[float] = []
@@ -1235,8 +1240,8 @@ def compressed_endpoint_call(
         and isinstance(flags, int)
         and not isinstance(flags, bool)
         and flags & _model_mask(native) in {0, native.FLG_SWIEPH}
-        and str(getattr(native, "version", "unavailable")) == "2.10.03"
-        and _cached_binding_version(native) == "2.10.3.2"
+        and str(getattr(native, "version", "unavailable")) == SWISSEPH_C_VERSION
+        and _cached_binding_version(native) == PYSWISSEPH_VERSION
     )
     managed = audit is not None and state.dependency_context is None and eligible
     if not managed:

@@ -34,21 +34,6 @@ SUPPLEMENTAL_MODES: tuple[tuple[str, str, dict[str, Any]], ...] = (
     ("ipip_big_five_score", "ipip_big_five", AUGMENTED_TOOL_INPUTS["ipip_big_five"]),
     ("ipip_big_five_list", "ipip_big_five", EXTRA_DOMAIN_INPUTS["ipip_big_five_list"]),
     (
-        "knowledge_read_human_design",
-        "knowledge_read",
-        AUGMENTED_TOOL_INPUTS["knowledge_read"],
-    ),
-    (
-        "knowledge_read_numerology",
-        "knowledge_read",
-        EXTRA_DOMAIN_INPUTS["knowledge_read_numerology"],
-    ),
-    (
-        "knowledge_catalog_all",
-        "knowledge_catalog",
-        AUGMENTED_TOOL_INPUTS["knowledge_catalog"],
-    ),
-    (
         "fengshui_monthly_stars_instant",
         "fengshui_monthly_stars",
         EXTRA_DOMAIN_INPUTS["fengshui_monthly_stars_instant"],
@@ -492,16 +477,16 @@ def test_astro_and_western_scope_limits_and_total_counts(
         )
         assert not err.ok and err.status_code == 422
 
-    # 3. evaluate_election_time search_window_hours (0 vs 24 valid, -1/169 -> 422)
-    el_base = augmented_inputs_for("evaluate_election_time", all_tool_specs)
+    # 3. election_chart search_window_hours (0 vs 24 valid, -1/169 -> 422)
+    el_base = augmented_inputs_for("election_chart", all_tool_specs)
     el_0 = call_python_run(
-        "evaluate_election_time",
+        "election_chart",
         {**el_base, "search_window_hours": 0},
         as_of=e2e_as_of,
         include=["*"],
     )
     el_24 = call_python_run(
-        "evaluate_election_time",
+        "election_chart",
         {**el_base, "search_window_hours": 24},
         as_of=e2e_as_of,
         include=["*"],
@@ -513,7 +498,7 @@ def test_astro_and_western_scope_limits_and_total_counts(
     )
     for invalid in (-1, 169):
         err = call_python_run(
-            "evaluate_election_time",
+            "election_chart",
             {**el_base, "search_window_hours": invalid},
             as_of=e2e_as_of,
         )
@@ -648,14 +633,6 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         as_of=e2e_as_of,
     )
     assert not err.ok and err.status_code == 422
-
-    # knowledge_catalog keys_complete invariant
-    kc = call_python_run("knowledge_catalog", {}, as_of=e2e_as_of, include=["*"])
-    assert kc.ok
-    for dom in kc.payload["domains"]:
-        for cat in dom["categories"]:
-            sample = cat.get("keys_sample", cat.get("keys"))
-            assert cat["keys_complete"] is (len(sample) == cat["count"])
 
     # solar_terms_for_year jieqis filter
     st = call_python_run(

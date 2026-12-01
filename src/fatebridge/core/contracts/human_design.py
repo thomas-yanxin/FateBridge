@@ -179,4 +179,3 @@ class HumanDesignOutput(ProjectedOutput):
     birth_time_sensitivity: dict[str, JsonValue] | None = None
     transit_overlay: dict[str, JsonValue] | None = None
     composite: dict[str, JsonValue] | None = None
-    summary: str | None = None

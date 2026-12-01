@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from pydantic import Field, StrictInt, field_validator, model_validator
 from pydantic_core import PydanticCustomError
@@ -27,6 +27,10 @@ def _parse_item_id(key: object) -> int | None:
 
 class IpipBigFiveRequest(FateBridgeBaseRequest):
     """Shared request contract for administering or scoring IPIP Big-Five 50."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "action='score' requires responses XOR ratings and forbids domain; action='list_items' forbids responses and ratings",
+    )
 
     action: Literal["score", "list_items"] = Field(
         default="score",

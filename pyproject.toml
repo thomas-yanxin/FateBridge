@@ -82,7 +82,12 @@ path = "src/fatebridge/__init__.py"
 # The engines load these reference files at runtime from the installed package.
 [tool.hatch.build.targets.wheel]
 packages = ["src/fatebridge"]
-exclude = ["src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz"]
+exclude = [
+    "src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz",
+    "src/fatebridge/data/places/world.json",
+    "src/fatebridge/data/places/china.json",
+    "src/fatebridge/data/places/countries.json",
+]
 
 [tool.hatch.build.targets.sdist]
 include = [

@@ -35,6 +35,7 @@ from fatebridge.core.astro.mean_node import (
     SOURCE_NATIVE_VERSION as MEAN_NODE_SOURCE_VERSION,
 )
 from fatebridge.core.astro.mean_node import mean_lunar_node
+from fatebridge.core.astro.native_identity import SWISSEPH_C_VERSION
 from fatebridge.core.astro.nutation import nutation
 from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
 from fatebridge.core.astro.reference_frames import (
@@ -116,7 +117,7 @@ def fallback_factor_source(
         version = f"{PLANETARY_SOURCE_VERSION} {point}; losslessly retained original binary64 coefficient words on the bounded source grid; same-source receiving Earth/Sun; geocentric ERFA 2.0.1 TDB-TT and derivative; fixed ERFA mean-J2000 frame bias; native-TDB polynomial p/v/a, right-hand source-cell derivatives except final endpoint; local TT chain, not a derivative of binary rounding"
         method = MOTION_METHOD
     elif selected == "moshier":
-        swe_ver = str(getattr(runtime.swe, "version", "2.10.03"))
+        swe_ver = str(getattr(runtime.swe, "version", SWISSEPH_C_VERSION))
         version = (
             f"Swiss Ephemeris {swe_ver} Moshier DE404 analytical series (fallback)"
         )
@@ -302,7 +303,7 @@ class ApproximateEphemeris:
                 dependencies["geocentric ERFA TDB-TT coefficients"] = "2.0.1"
             elif self._backend == "moshier":
                 dependencies["Swiss Ephemeris Moshier"] = str(
-                    getattr(runtime.swe, "version", "2.10.03")
+                    getattr(runtime.swe, "version", SWISSEPH_C_VERSION)
                 )
             else:
                 dependencies["astronomy-engine"] = LIBRARY_VERSION

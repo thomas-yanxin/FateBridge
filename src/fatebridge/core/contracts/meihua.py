@@ -286,11 +286,9 @@ class Meihua(PartialOutput):
     body_trigram: Trigram | None = None
     use_trigram: Trigram | None = None
     body_use_relation: str | None = None
-    body_use_summary: str | None = None
     element_relation: str | None = None
     moving_palace: str | None = None
     party_counts: dict[str, JsonValue] | None = None
-    summary: str | None = None
 
 
 class MeihuaCastOutput(Meihua, ProjectedOutput):
@@ -298,4 +296,3 @@ class MeihuaCastOutput(Meihua, ProjectedOutput):
     analysis_type: str | None = None
     analysis_context: dict[str, JsonValue] | None = None
     interpretation: dict[str, JsonValue] | None = None
-    summary: str | None = None

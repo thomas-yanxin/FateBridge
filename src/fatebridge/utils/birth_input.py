@@ -219,7 +219,7 @@ def create_birth_datetime(
         birth_day: 出生日期
         birth_hour: 出生时辰
         birth_minute: 出生分钟
-        birth_second: 用于确定性运算的秒数；未知分量的兼容假设由输入回执声明
+        birth_second: 用于确定性运算的秒数；省略分量的默认规则由输入回执声明
 
     Returns:
         datetime对象

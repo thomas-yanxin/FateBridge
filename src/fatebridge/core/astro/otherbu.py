@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.context_geometry import FORTUNE_METHODS
@@ -55,7 +55,7 @@ def build_otherbu_result(
     timezone: str | None = None,
     latitude: float | str | None = None,
     longitude: float | str | None = None,
-    tradition: bool = False,
+    planet_set: Literal["modern", "classical"] = "modern",
     sign: str | None = None,
     house: int | None = None,
     planet: str | None = None,
@@ -89,7 +89,7 @@ def build_otherbu_result(
         "timezone": timezone,
         "latitude": parsed_latitude,
         "longitude": parsed_longitude,
-        "tradition": tradition,
+        "planet_set": planet_set,
         "sign": normalized_sign,
         "house": normalized_house,
         "planet": normalized_planet,
@@ -134,7 +134,7 @@ def build_otherbu_result(
             timezone_name=timezone,
             lat=parsed_latitude,
             lon=parsed_longitude,
-            tradition=tradition,
+            tradition=planet_set == "classical",
             hsys=hsys,
             zodiacal=zodiacal,
             allow_extended_hsys=True,
@@ -154,5 +154,4 @@ def build_otherbu_result(
         "chart": base_chart,
         "question": question,
         **evidence,
-        "summary": f"星骰符号：{normalized_planet} / {normalized_sign} / 第{normalized_house + 1}宫。",
     }

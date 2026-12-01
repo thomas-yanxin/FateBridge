@@ -146,7 +146,9 @@ def test_exact_pole_keeps_computable_sky_and_declares_meridian_convention(
 
 
 @pytest.mark.parametrize("latitude", [-90, 90])
-def test_shared_core_summary_keeps_the_same_pole_qualification(latitude) -> None:
+def test_shared_core_angle_definition_keeps_the_same_pole_qualification(
+    latitude,
+) -> None:
     birth, _, _ = _build_birth_info(
         date_text=SKY["date"],
         time_text=SKY["time"],
@@ -155,7 +157,11 @@ def test_shared_core_summary_keeps_the_same_pole_qualification(latitude) -> None
         lon=0,
     )
     result = build_core_chart_payload(birth, "chart", hsys="whole_sign")
-    assert result["chart_profile"]["angle_definition"]["note_zh"] in result["summary"]
+    assert (
+        result["chart_profile"]["angle_definition"]["status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert "summary" not in result
 
 
 @pytest.mark.parametrize("latitude", [-89.999999999, -80, 0, 80, 89.999999999])
@@ -181,9 +187,7 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
     from fatebridge.core.response_models import output_model_for
     from fatebridge.services.tool_catalog import all_catalog
 
-    spec = next(
-        entry for entry in all_catalog() if entry.name == "interpret_astrology_dice"
-    )
+    spec = next(entry for entry in all_catalog() if entry.name == "astrology_dice")
     req = spec.request_model.model_validate(
         {
             **dict(example_input(spec) or {}),
@@ -207,6 +211,6 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
 
     sky_out = deliver_response(raw, spec=spec, include=["astronomical_context"])
     assert "chart" in sky_out
-    model = output_model_for("interpret_astrology_dice")
+    model = output_model_for("astrology_dice")
     model.model_validate(default_out)
     model.model_validate(sky_out)

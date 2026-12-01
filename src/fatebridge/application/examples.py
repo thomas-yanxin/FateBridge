@@ -17,8 +17,6 @@ class AgentExamples(TypedDict):
     note: str
     subjects: dict[str, dict[str, JsonValue]]
     tools: dict[str, str | dict[str, JsonValue]]
-    suggested_fields: NotRequired[dict[str, list[str]]]
-    call_guidance: NotRequired[dict[str, dict[str, JsonValue]]]
 
 
 @lru_cache(maxsize=1)
@@ -43,19 +41,6 @@ def example_input(spec: ToolSpec) -> dict[str, JsonValue] | None:
     return inputs
 
 
-def suggested_fields(spec: ToolSpec, *, view: str | None = None) -> list[str] | None:
-    """Return the fields for a declared view or the default first response."""
-    if view is not None:
-        views = evidence_views(spec) or {}
-        if view not in views:
-            raise ValueError(f"Unknown evidence view for {spec.name}: {view}")
-        else:
-            return list(views[view]["fields"])
-    else:
-        fields = _examples().get("suggested_fields", {}).get(spec.name)
-        return list(fields) if fields is not None else None
-
-
 def evidence_views(spec: ToolSpec) -> EvidenceViews:
     """Derive published include views from ToolSpec.omit_views plus the universal audit view."""
     views: EvidenceViews = {
@@ -71,11 +56,6 @@ def evidence_views(spec: ToolSpec) -> EvidenceViews:
             "fields": [],
         }
     return views
-
-
-def call_guidance(spec: ToolSpec) -> dict[str, JsonValue] | None:
-    """Return an independent copy of the tool's published call guidance."""
-    return deepcopy(_examples().get("call_guidance", {}).get(spec.name))
 
 
 def batch_example_input() -> dict[str, JsonValue]:

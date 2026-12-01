@@ -216,30 +216,3 @@ def _balance(planets: Iterable[dict[str, Any]], key: str) -> dict[str, int]:
         str(item[key]).lower() for item in planets if item.get("id") not in NODE_BODIES
     )
     return dict(counter)
-
-
-def _summary(
-    chart_variant: str,
-    planets: list[dict[str, Any]],
-    aspects: list[dict[str, Any]],
-    *,
-    engine_precision: str,
-) -> str:
-    sun = next((item for item in planets if item["id"] == "sun"), None)
-    moon = next((item for item in planets if item["id"] == "moon"), None)
-    top_aspect = aspects[0] if aspects else None
-    chart_label = (
-        "离线高精度星盘"
-        if engine_precision == "ephemeris_runtime_model"
-        else "离线近似星盘"
-    )
-    lines = [f"已生成 {chart_variant} 的 {chart_label}。"]
-    if sun is not None:
-        lines.append(f"太阳落在 {sun['sign_zh']}，宫位 {sun['house']}。")
-    if moon is not None:
-        lines.append(f"月亮落在 {moon['sign_zh']}，宫位 {moon['house']}。")
-    if top_aspect is not None:
-        lines.append(
-            f"{top_aspect['source']} 与 {top_aspect['target']} 形成 {top_aspect['aspect']}，容许度 {top_aspect['orb']}。"
-        )
-    return " ".join(lines)

@@ -26,7 +26,6 @@ def discover(
     intent: str | None = None,
     tradition: str | None = None,
     input_mode: str | None = None,
-    tier: str | None = None,
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
@@ -57,7 +56,6 @@ def discover(
         and intent is None
         and tradition is None
         and input_mode is None
-        and tier is None
         and q is None
         and all(name in known for name in requested_exact)
     ):
@@ -71,7 +69,6 @@ def discover(
         intent=intent,
         tradition=tradition,
         input_mode=input_mode,
-        tier=tier,
         q=q,
         tool=tool,
         tools=tools,
@@ -86,16 +83,9 @@ def tools(
     intent: str | None = None,
     tradition: str | None = None,
     input_mode: str | None = None,
-    tier: str | None = None,
 ) -> list[ServiceResult]:
-    """Return tool summary records, optionally filtered by family, intent, tradition, input_mode, or tier."""
-    if (
-        family is None
-        and intent is None
-        and tradition is None
-        and input_mode is None
-        and tier is None
-    ):
+    """Return tool summary records, optionally filtered by family, intent, tradition, or input_mode."""
+    if family is None and intent is None and tradition is None and input_mode is None:
         from fatebridge.application.description import summarize_spec
         from fatebridge.services.tool_catalog import all_catalog
 
@@ -105,7 +95,6 @@ def tools(
         intent=intent,
         tradition=tradition,
         input_mode=input_mode,
-        tier=tier,
     )
     tool_rows = manifest.get("tools")
     if isinstance(tool_rows, list):

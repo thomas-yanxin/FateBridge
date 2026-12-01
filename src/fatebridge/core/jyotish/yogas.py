@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from fatebridge.core.astro import runtime
 from fatebridge.core.astro.astrology_tables import SIGNS
+from fatebridge.core.jyotish.panchanga import WEEK
 from fatebridge.core.jyotish.vargas import EXALTATION, GRAHAS, RASI_LORDS
 
 SEVEN_GRAHAS = ("sun", "moon", "mars", "mercury", "jupiter", "venus", "saturn")
@@ -85,8 +87,6 @@ def upagrahas_and_special_lagnas(
         ghatika_lagna = (sun_longitude + ghatis * 30.0) % 360.0
 
         # Gulika time: Saturn's portion of day/night divided into 8 parts
-        from fatebridge.core.jyotish.panchanga import WEEK
-
         day_lord = solar_context.get("day_lord")
         weekday_sun0 = WEEK.index(day_lord) if day_lord in WEEK else 0
         is_day = solar_context.get("is_day")
@@ -118,8 +118,6 @@ def upagrahas_and_special_lagnas(
 
     gulika_lon = None
     if gulika_jd is not None:
-        from fatebridge.core.astro import runtime
-
         if runtime.swe is not None:
             with runtime.preserve_ephemeris_path():
                 _, ascmc = runtime.ephemeris_call(

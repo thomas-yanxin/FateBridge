@@ -91,7 +91,7 @@ def test_confirmed_neither_and_pending_other_conditions_agree_on_all_surfaces(
             analysis_hour=6,
             analysis_timezone="Asia/Hong_Kong",
         )
-    fields = ["interpretation.weather", "summary"]
+    fields = ["interpretation.weather"]
     response, protocol, code, local = surface_calls(
         spec,
         payload,

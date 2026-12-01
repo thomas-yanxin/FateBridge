@@ -643,7 +643,6 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
             "status": "not_found",
             "resolved": None,
             "candidates": [],
-            "summary": "未提供有效查询地名。",
         }
 
     index = get_place_index()
@@ -662,11 +661,6 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
-                "summary": (
-                    f"已解析「{cleaned}」为 {' / '.join(resolved['admin_path'])}"
-                    f"（经度 {resolved['longitude']}，纬度 {resolved['latitude']}，"
-                    f"时区 {resolved['timezone']}，精度 {resolved['precision']}）。"
-                ),
             }
 
         preferred_id = index.get_preferred(normalized)
@@ -688,25 +682,15 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
-                "summary": (
-                    f"已按常用地名解析「{cleaned}」为 {' / '.join(resolved['admin_path'])}"
-                    f"（经度 {resolved['longitude']}，纬度 {resolved['latitude']}，"
-                    f"时区 {resolved['timezone']}，精度 {resolved['precision']}）。"
-                ),
             }
 
         sorted_entries = sorted((place_by_id[k] for k in exact_ids), key=_sort_key)
         candidates = [_candidate_record(e, index) for e in sorted_entries[:limit]]
-        preview = "、".join(" / ".join(c["admin_path"]) for c in candidates[:3])
         return {
             "query": cleaned,
             "status": "ambiguous",
             "resolved": None,
             "candidates": candidates,
-            "summary": (
-                f"地名「{cleaned}」匹配到 {len(sorted_entries)} 个同名地点"
-                f"（已列前 {len(candidates)} 项：{preview}）；请补充省/市/国家前缀消歧。"
-            ),
         }
 
     resolution = resolve_birth_place_context(cleaned)
@@ -734,26 +718,16 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
-                "summary": (
-                    f"已解析「{cleaned}」为 {' / '.join(resolved['admin_path'])}"
-                    f"（经度 {resolved['longitude']}，纬度 {resolved['latitude']}，"
-                    f"时区 {resolved['timezone']}，精度 {resolved['precision']}）。"
-                ),
             }
 
     qualified = _qualified_candidates(cleaned, index)
     if len(qualified) > 1:
         candidates = [_candidate_record(e, index) for e in qualified[:limit]]
-        preview = "、".join(" / ".join(c["admin_path"]) for c in candidates[:3])
         return {
             "query": cleaned,
             "status": "ambiguous",
             "resolved": None,
             "candidates": candidates,
-            "summary": (
-                f"地名「{cleaned}」存在 {len(qualified)} 个候选地点"
-                f"（已列前 {len(candidates)} 项：{preview}）；请补充更具体行政区划或直接提供经纬度。"
-            ),
         }
 
     return {
@@ -761,7 +735,6 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
         "status": "not_found",
         "resolved": None,
         "candidates": [],
-        "summary": f"离线地名库未收录「{cleaned}」；请改用省/市级名称或直接提供经纬度与时区。",
     }
 
 
@@ -788,8 +761,9 @@ def resolve_place_location(
         candidates = [
             " / ".join(c["admin_path"]) for c in (lookup.get("candidates") or [])
         ]
+        preview = "、".join(candidates[:3])
         raise ParameterError(
-            str(lookup["summary"]),
+            f"地名「{cleaned}」存在多个候选地点（{preview}）；请补充省/市/国家前缀消歧。",
             [
                 {
                     "path": place_field,
@@ -799,6 +773,6 @@ def resolve_place_location(
             ],
         )
     raise ParameterError(
-        str(lookup["summary"]),
+        f"离线地名库未收录「{cleaned}」；请改用省/市级名称或直接提供经纬度与时区。",
         [{"path": place_field, "code": "unknown_place"}],
     )

@@ -90,14 +90,6 @@ def _derive_engine_profile(
     }
 
 
-def _precision_label_zh(engine_precision: str) -> str:
-    if engine_precision == "ephemeris_runtime_model":
-        return "离线高精度"
-    if engine_precision == "mixed_precision_runtime_model":
-        return "离线混合精度"
-    return "离线近似"
-
-
 def _coerce_house_system_code(hsys: object) -> int | None:
     """Translate a user-facing house-system identifier into the internal 0-9 code."""
     if hsys is None:

@@ -4,7 +4,7 @@
 
 本文列出 FateBridge 的 REST 路由、FastMCP 工具面、Python SDK 入口、共享请求族与响应约定。安装步骤见[快速入门](../developer/getting-started.md)，端到端调用代码、错误恢复全表与 Agent 闭环见[接入协议](../agent/protocol.md)。
 
-OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 82 条记录，CLI 可执行 82 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 82 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
+OpenAPI 发布 80 个业务 REST 路由，另有 `/api/tools`（机读能力发现）、`/api/batch`（多主体多工具无状态批处理）、`/health`、`/ready`、`/metrics` 五个共享端点。目录共有 80 条记录，CLI 可执行 80 条目录命令，MCP 通过三个入口（`discover_tools`、`run_calculation`、`run_batch`）提供 80 项业务能力。字段约束以当前服务的 `/openapi.json`、MCP `discover_tools(tool=...)` 或 CLI `fatebridge discover <tool>` 为准。
 
 ## 阅读导航
 
@@ -32,14 +32,14 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.2 三端能力边界
 
-目录共有 82 条记录。REST 和 MCP 默认公开全量，CLI 可执行 82 条目录命令（另有 `list`、`discover`、`batch`、`read` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
+目录共有 80 条记录。REST 和 MCP 默认公开全量，CLI 可执行 80 条目录命令（另有 `list`、`discover`、`batch`、`read` 与 `doctor`），Python SDK（`fatebridge.discover`、`fatebridge.tools`、`fatebridge.run`、`fatebridge.batch`）与三端共用同一执行与交付管道。三端共用规范工具名（`spec.name`）和业务输入合同，部分主要命名映射如下：
 
 | 能力 | REST | MCP / CLI | 差异说明 |
 | --- | --- | --- | --- |
 | 独立八字命盘 | `/api/bazi/birth-chart` | `bazi_birth_chart` | 业务字段直接位于响应根（`four_pillars`、`day_master` 等） |
 | 综合命理分析 | `/api/bazi/overview` | `bazi_overview` | 提供出生盘、喜用与格局事实 |
 | 关系盘 | `/api/astrology/relationship-chart` | `relationship_chart` | 三端统一使用 `inner_birth_*` / `outer_birth_*` |
-| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 82 个 CLI 命令均支持 `--request-file` 传入 JSON |
+| 家居风水 | `/api/fengshui/*` | `fengshui_*` | 八个工具同名；全部 80 个 CLI 命令均支持 `--request-file` 传入 JSON |
 
 ### 2.3 输出控制与字段投影
 
@@ -51,24 +51,23 @@ OpenAPI 发布 82 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.5 渐进发现与按需 Schema
 
-REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--input-mode`、`--tier`、`--q`、`--tools`、`--detail brief|summary|full`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`，Python SDK 使用 `fatebridge.discover(...)` / `fatebridge.tools(...)`（四端分面参数对齐）。
+REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支持 `--intent`、`--tradition`、`--family`、`--input-mode`、`--q`、`--tools`、`--detail brief|summary|full`、`--pretty`，也可直接通过 `python -m fatebridge` 调用；CLI 默认输出紧凑单行 JSON），MCP 使用 `discover_tools`，Python SDK 使用 `fatebridge.discover(...)` / `fatebridge.tools(...)`（四端分面参数对齐）。
 
 | `/api/tools` 查询参数 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
 | `detail` | string | `null`（按 `tool`/`tools` 自动选 `brief`，其余选 `summary`） | 契约粒度：`brief`、`summary`、`full` |
 | `intent` | string | `null` | 逗号分隔计算意图：`natal`、`timing`、`compatibility`、`event_divination`、`spatial`、`reference` |
 | `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`psychometrics`、`reference` |
-| `family` | string | `null` | 逗号分隔目录族名（12 个 family 之一） |
+| `family` | string | `null` | 逗号分隔目录族名（11 个 family 之一） |
 | `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
-| `tier` | string | `null` | 逗号分隔工具层级：`primary`（综合/核心）、`specialized`（专项/细分） |
 | `q` | string | `null` | 多词排序检索（空格/标点分词，按权重与全词命中排序） |
 | `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief` |
 | `tools` | string | `null` | 逗号分隔工具名列表；省略 `detail` 时默认返回 `brief` |
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
 
-- `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`tier`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
+- `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
 - `detail=summary`（未指定 `tool`/`tools` 时的默认粒度）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；带筛选条件时返回精简工具摘要列表。
-- `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema`、`tier` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode`、`tier` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。
+- `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据
@@ -81,8 +80,8 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 | 函数 | 签名摘要 | 用途说明 |
 | --- | --- | --- |
-| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, tier=None, q=None, tool=None, tools=None, surface=None, detail=None)` | 发现工具、计数、入参 Schema 与输出契约 |
-| `fatebridge.tools` | `tools(family=None, *, intent=None, tradition=None, input_mode=None, tier=None)` | 返回按条件筛选的工具摘要记录列表 |
+| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, q=None, tool=None, tools=None, surface=None, detail=None)` | 发现工具、计数、入参 Schema 与输出契约 |
+| `fatebridge.tools` | `tools(family=None, *, intent=None, tradition=None, input_mode=None)` | 返回按条件筛选的工具摘要记录列表 |
 | `fatebridge.run` | `run(tool, arguments=None, *, include=None, fields=None, as_of=None, **kwargs)` | 校验输入、执行确定性单工具计算并按 `include` / `fields` 投影 |
 | `fatebridge.batch` | `batch(calls, *, subjects=None, context=None, defaults=None, as_of=None, stop_on_error=False)` | 校验并执行多主体、多工具无状态批处理计算 |
 
@@ -114,7 +113,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.4 占卜、历法与三式复合请求约定
 
-`solar_terms_for_year`、`lunar_calendar_time`、`liuyao`、`suzhan`、`interpret_astrology_dice` 与 `sanshi_combined_chart` 等事件/历法工具统一使用 `analysis_year`/`analysis_month`/`analysis_day`/`analysis_hour`/`analysis_minute`/`analysis_second` 与 `analysis_place`/`analysis_timezone`/`analysis_latitude`/`analysis_longitude`（`canping` 与 `heluo` 统一使用出生盘字段 `birth_year`..`birth_minute`、`birth_place`/`birth_timezone`/`birth_latitude`/`birth_longitude` 与 `gender`）。`suzhan` 在省略 `analysis_hour` 时仅做日期历法候选计算；已知钟时则需完整经纬度（或可解析 `analysis_place`）。`suzhan` 与 `interpret_astrology_dice` 同样支持严格 `snake_case` 的 `house_system` 与 `zodiac_type`（`tropical` / `sidereal`）。
+`solar_terms_for_year`、`lunar_calendar_time`、`liuyao`、`suzhan`、`astrology_dice` 与 `sanshi_combined_chart` 等事件/历法工具统一使用 `analysis_year`/`analysis_month`/`analysis_day`/`analysis_hour`/`analysis_minute`/`analysis_second` 与 `analysis_place`/`analysis_timezone`/`analysis_latitude`/`analysis_longitude`（`canping` 与 `heluo` 统一使用出生盘字段 `birth_year`..`birth_minute`、`birth_place`/`birth_timezone`/`birth_latitude`/`birth_longitude` 与 `gender`）。`suzhan` 在省略 `analysis_hour` 时仅做日期历法候选计算；已知钟时则需完整经纬度（或可解析 `analysis_place`）。`suzhan` 与 `astrology_dice` 同样支持严格 `snake_case` 的 `house_system` 与 `zodiac_type`（`tropical` / `sidereal`）。
 
 ### 3.5 双人关系请求
 
@@ -128,7 +127,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | --- | --- | --- |
 | `POST` | `/api/bazi/birth-chart` | 独立八字命盘（扁平根响应：`four_pillars`、`day_master` 等） |
 | `POST` | `/api/bazi/overview` | 综合命理分析 |
-| `POST` | `/api/bazi/compare-sources` | 明确四柱与已登记原典编释对照 |
+| `POST` | `/api/bazi/source-comparison` | 明确四柱与已登记原典编释对照 |
 | `POST` | `/api/bazi/compatibility` | 双人八字配合分析 |
 | `POST` | `/api/compatibility/sukuyo` | 宿曜双人相性分析（三九之秘法） |
 
@@ -149,10 +148,8 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | `POST` | `/api/calendar/solar-terms` | 全年节气时刻表（响应位于 `jieqi_year`） |
-| `POST` | `/api/calendar/lunar-time` | 农历与干支换算（`time_alg=0` 真太阳时 / `1` 直接时间） |
+| `POST` | `/api/calendar/lunar-time` | 农历与干支换算（`use_true_solar_time=true` 真太阳时 / `false` 直接地方时） |
 | `POST` | `/api/divination/gua` | 批量查询八卦/六十四卦结构与《周易》经文（`queries` / `lookup_mode`） |
-| `POST` | `/api/knowledge/catalog` | 内置知识目录 |
-| `POST` | `/api/knowledge/read` | 内置知识条目读取 |
 | `POST` | `/api/places/lookup` | [离线地名表](place-catalog.md)解析与经纬度/时区候选 |
 
 ### 4.4 占卜与本地技法
@@ -161,12 +158,12 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | --- | --- | --- |
 | `POST` | `/api/divination/meihua/time-cast` | 梅花时间取数、体用互变与经文参照 |
 | `POST` | `/api/divination/meihua/cast` | 梅花显式物数/声音/字占与单动爻起卦 |
-| `POST` | `/api/divination/combine-four-gua` | 统摄四卦组合 |
+| `POST` | `/api/divination/four-gua-combination` | 统摄四卦组合 |
 | `POST` | `/api/divination/liuyao` | 六爻纳甲与《增删卜易》结构证据 |
 | `POST` | `/api/divination/canping` | 邵子参评数 / 金锁银匙 |
 | `POST` | `/api/divination/heluo` | 河洛理数 |
 | `POST` | `/api/divination/suzhan` | 二十七宿占 |
-| `POST` | `/api/divination/astrology-dice/interpret` | [占星骰](domains/astrodice.md)：`planet`/`sign`/`house` 必填（`house=0..11`） |
+| `POST` | `/api/divination/astrology-dice` | [占星骰](domains/astrodice.md)：`planet`/`sign`/`house` 必填（`house=0..11`） |
 
 ### 4.5 中国术数独立盘
 
@@ -220,7 +217,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/events/mundane-ingress-chart` | 世俗入宫盘（`ingress_term` 仅限英文 `vernal_equinox` / `summer_solstice` / `autumnal_equinox` / `winter_solstice`） |
 | `POST` | `/api/astrology/events/planetary-returns` | 多重回归 |
 | `POST` | `/api/astrology/events/horary-chart` | 卜卦盘（支持 `orb_profile` 与 `radicality_context`） |
-| `POST` | `/api/astrology/events/evaluate-election-time` | 择日盘 |
+| `POST` | `/api/astrology/events/election-chart` | 择日盘 |
 
 事件工具统一支持 `analysis_calendar`（`proleptic_gregorian` / `julian`）、`analysis_clock_basis`（`civil` / `local_mean_solar` / `local_apparent_solar`）、`analysis_hour_origin`（`midnight` / `noon`）、整秒 `analysis_second` 及 `ut1_source`（`swiss_delta_t` / `iers_c04`）。
 
@@ -249,7 +246,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `GET` | `/health` | 存活检查，返回 `{"status":"healthy"}` |
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`tier`/`q`/`tool`/`tools`/`surface`） |
+| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`q`/`tool`/`tools`/`surface`） |
 | `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 1–64 条调用、`subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）
@@ -347,13 +344,13 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 ### 6.2 MCP 工具分组
 
-全部 82 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
+全部 80 项业务能力由 `discover_tools`、`run_calculation` 与 `run_batch` 三个协议工具暴露（不暴露 MCP 资源），按 `family` 分组如下：
 
 #### 基础命理（family `bazi`）
 
 - `bazi_overview`
 - `bazi_birth_chart`
-- `compare_bazi_sources`
+- `bazi_source_comparison`
 
 #### 双人配合（family `compatibility`）
 
@@ -377,14 +374,14 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `gua_lookup`
 - `meihua_time_cast`
 - `meihua_cast`
-- `combine_four_gua`
+- `four_gua_combination`
 - `liuyao`
 - `canping`
 - `heluo`
 - `suzhan`
-- `interpret_astrology_dice`
+- `astrology_dice`
 
-`heluo` 与 `canping` 的完整按需输入契约与视图字段见[河洛调用合同](../contracts/heluo.json)及[参评调用合同](../contracts/canping.json)。
+`heluo` 与 `canping` 的完整按需输入契约与视图字段可通过 `discover_tools`（或 `fatebridge discover <tool>`）查询。
 
 #### 中国术数独立盘（family `metaphysics`）
 
@@ -400,8 +397,6 @@ uv run --extra dev python -m fatebridge.mcp_server
 
 #### 知识库（family `knowledge`）
 
-- `knowledge_catalog`
-- `knowledge_read`
 - `place_lookup`
 
 #### 核心占星盘（family `astro`）
@@ -436,7 +431,7 @@ uv run --extra dev python -m fatebridge.mcp_server
 - `mundane_ingress_chart`
 - `planetary_returns`
 - `horary_chart`
-- `evaluate_election_time`
+- `election_chart`
 
 #### 全生命周期技法（family `western_lifespan`）
 

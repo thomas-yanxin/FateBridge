@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 from fastmcp import Client
 
 import fatebridge.api as api
-from fatebridge.application.examples import suggested_fields
+from fatebridge.application.examples import evidence_views
 from fatebridge.cli import run
 from fatebridge.core.contracts.taiyi import Taiyi
 from fatebridge.core.ephemeris_runtime import ephemeris_call
@@ -138,7 +138,7 @@ def test_actual_rest_mcp_cli_and_same_run_source_view(
     spec = next(s for s in all_catalog() if s.name == tool)
     values = inputs("taiyi" if tool == "taiyi" else "sanshiunited", mode, profile)
     fields = (
-        suggested_fields(spec, view="solar_anchors")
+        evidence_views(spec)["solar_anchors"]["fields"]
         if tool == "taiyi"
         else ["taiyi.solar_anchors", "taiyi.solar_anchor_scope"]
     )

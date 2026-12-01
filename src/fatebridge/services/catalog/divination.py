@@ -39,22 +39,20 @@ def _validate_suzhan_clock(
 
 
 calculate_canping_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_canping_analysis"
+    "fatebridge.services.numerology", "calculate_canping_analysis"
 )
 
 
-calculate_gua_lookup = service_ref(
-    "fatebridge.services.divination", "calculate_gua_lookup"
-)
+calculate_gua_lookup = service_ref("fatebridge.services.yijing", "calculate_gua_lookup")
 
 
 calculate_heluo_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_heluo_analysis"
+    "fatebridge.services.numerology", "calculate_heluo_analysis"
 )
 
 
 calculate_meihua_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_meihua_analysis"
+    "fatebridge.services.meihua", "calculate_meihua_analysis"
 )
 calculate_meihua_cast = service_ref(
     "fatebridge.services.meihua", "calculate_meihua_cast"
@@ -62,22 +60,22 @@ calculate_meihua_cast = service_ref(
 
 
 calculate_otherbu_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_otherbu_analysis"
+    "fatebridge.services.astrodice", "calculate_otherbu_analysis"
 )
 
 
 calculate_sixyao_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_sixyao_analysis"
+    "fatebridge.services.yijing", "calculate_sixyao_analysis"
 )
 
 
 calculate_suzhan_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_suzhan_analysis"
+    "fatebridge.services.sukuyo", "calculate_suzhan_analysis"
 )
 
 
 calculate_tongshefa_analysis = service_ref(
-    "fatebridge.services.divination", "calculate_tongshefa_analysis"
+    "fatebridge.services.yijing", "calculate_tongshefa_analysis"
 )
 
 
@@ -85,254 +83,6 @@ def _sixyao_needs_seed(data: dict[str, ServiceInput]) -> bool:
     from fatebridge.core.liuyao.casting import needs_random_coin_cast
 
     return needs_random_coin_cast(data)
-
-
-def _liuyao_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    curr = delivered.get("current_hexagram")
-    chgd = delivered.get("changed_hexagram")
-    if not (isinstance(curr, dict) and isinstance(chgd, dict)):
-        return "六爻纳甲结果已按所选字段返回。"
-    curr_name = curr.get("name")
-    chgd_name = chgd.get("name")
-    if not (isinstance(curr_name, str) and isinstance(chgd_name, str)):
-        return "六爻纳甲结果已按所选字段返回。"
-    curr_code = delivered.get("current_code")
-    chgd_code = delivered.get("changed_code")
-    curr_code_text = (
-        f"（{curr_code}）" if isinstance(curr_code, str) and curr_code else ""
-    )
-    chgd_code_text = (
-        f"（{chgd_code}）" if isinstance(chgd_code, str) and chgd_code else ""
-    )
-    moving = delivered.get("moving_lines")
-    moving_text = f"，动爻{moving or '无'}" if isinstance(moving, list) else ""
-    parts = [
-        f"本卦{curr_name}{curr_code_text}，"
-        f"之卦{chgd_name}{chgd_code_text}"
-        f"{moving_text}。"
-    ]
-    hex_info = delivered.get("hexagram_info")
-    if isinstance(hex_info, dict):
-        gua_shen = hex_info.get("gua_shen")
-        if isinstance(gua_shen, dict):
-            branch = gua_shen.get("branch")
-            if isinstance(branch, str) and branch:
-                parts.append(f"卦身{branch}。")
-    ev = delivered.get("liuyao_evidence")
-    if isinstance(ev, dict):
-        hidden = ev.get("hidden_spirits")
-        if isinstance(hidden, list):
-            parts.append(f"伏神{len(hidden)}项。")
-        timing = ev.get("timing_candidates")
-        if isinstance(timing, dict):
-            windows = timing.get("windows")
-            if isinstance(windows, list):
-                parts.append(f"日级候选{len(windows)}窗。")
-    return "".join(parts)
-
-
-def _meihua_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    interp = delivered.get("interpretation")
-    if not isinstance(interp, dict):
-        return "梅花易数结果已按所选字段返回。"
-    if interp.get("interpretation_topic") == "weather":
-        weather = interp.get("weather")
-        if isinstance(weather, dict) and weather:
-            matched = weather.get("matched_rule_ids") or []
-            pending = weather.get("pending_rule_ids") or []
-            return (
-                f"按卷二天时占，不以体用生克判断天气；"
-                f"命中{len(matched)}条，待条件{len(pending)}条。"
-            )
-        return "按卷二天时占，不以体用生克判断天气。"
-    parts: list[str] = []
-    base = delivered.get("base_hexagram")
-    changed = delivered.get("changed_hexagram")
-    seed = delivered.get("seed")
-    if (
-        isinstance(base, dict)
-        and isinstance(changed, dict)
-        and isinstance(seed, dict)
-        and seed.get("moving_line") is not None
-    ):
-        parts.append(
-            f"本卦{base.get('name', '')}，动{seed['moving_line']}爻，变{changed.get('name', '')}。"
-        )
-    if (
-        isinstance(delivered.get("body_use_summary"), str)
-        and delivered["body_use_summary"]
-    ):
-        parts.append(delivered["body_use_summary"])
-    moving_oracle = interp.get("moving_line_oracle")
-    if isinstance(moving_oracle, dict) and isinstance(
-        moving_oracle.get("judgement"), str
-    ):
-        parts.append(f"经文参照：{moving_oracle['judgement']}。")
-    elif isinstance(interp.get("classical_text_reference"), dict):
-        yaoci = interp["classical_text_reference"].get("moving_yaoci")
-        if isinstance(yaoci, dict) and isinstance(yaoci.get("text"), str):
-            parts.append(f"动爻经文：{yaoci.get('label', '')}：{yaoci['text']}。")
-    if (
-        isinstance(interp.get("traditional_judgement"), str)
-        and interp["traditional_judgement"]
-    ):
-        parts.append(f"传统体用解读：{interp['traditional_judgement']}")
-    topic_reading = interp.get("topic_reading")
-    if isinstance(topic_reading, dict) and topic_reading.get("quote"):
-        parts.append(
-            f"主题条款（{topic_reading.get('section', '')}）："
-            f"{topic_reading.get('reading', topic_reading['quote'])}。"
-        )
-    external_omens = interp.get("external_omens")
-    if isinstance(external_omens, dict) and isinstance(
-        external_omens.get("summary"), str
-    ):
-        parts.append(external_omens["summary"])
-    return " ".join(parts) if parts else "梅花易数结果已按所选字段返回。"
-
-
-def _suzhan_summary(delivered: ServiceResult, request: BaseModel | None) -> str:
-    sukuyo = delivered.get("sukuyo")
-    if not isinstance(sukuyo, dict):
-        return "宿占结果已按所选字段返回。"
-    has_day_mansion = "day_mansion" in sukuyo
-    day_mansion = sukuyo.get("day_mansion")
-    chart = delivered.get("chart")
-    if isinstance(chart, dict) and chart:
-        mansion_part = (
-            f"历日宿{day_mansion or '未定（见历法档案候选）'}；"
-            if has_day_mansion
-            else ""
-        )
-        msg = f"{mansion_part}已生成星图。"
-        astronomy = delivered.get("astronomy")
-        if isinstance(astronomy, dict) and astronomy:
-            msg += "天文宿位采用现代距星不等宽研究口径。"
-        elif request is not None and not getattr(request, "doubing_su28", True):
-            msg += "按请求关闭了天文28宿标注。"
-        params = delivered.get("params")
-        if (
-            isinstance(params, dict)
-            and params.get("house_geometry_status") == "unavailable_selected_reference"
-        ):
-            msg += "所选参考宫位不可用，星体数据已保留。"
-        return msg
-    validation = delivered.get("validation")
-    layers = (
-        validation.get("calculation_layers") if isinstance(validation, dict) else None
-    )
-    chart_layer = layers.get("chart") if isinstance(layers, dict) else None
-    if chart_layer == "not_computed_missing_coordinates":
-        prefix = f"历日宿{day_mansion or '以候选为准'}。" if has_day_mansion else ""
-        return (
-            f"{prefix}历日宿已按所给钟时和时区计算。排星图及天文宿位需提供完整经纬度。"
-        )
-    if chart_layer == "not_computed_birth_time_unknown":
-        prefix = f"历日宿{day_mansion or '以候选为准'}。" if has_day_mansion else ""
-        return (
-            f"{prefix}"
-            "钟时未知，已交付历法与候选证据。排星图及天文宿位需确认钟时和经纬度。"
-        )
-    if isinstance(day_mansion, str) and day_mansion:
-        return f"历日宿{day_mansion}。"
-    return "宿占结果已按所选字段返回。"
-
-
-def _gua_lookup_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    results = delivered.get("results")
-    if isinstance(results, list) and results:
-        names = [
-            f"{item['name']}（{item['code']}）"
-            for item in results
-            if isinstance(item, dict) and "name" in item and "code" in item
-        ]
-        if len(names) == 1:
-            return names[0]
-        if names:
-            return f"共查询{len(names)}项卦象：{'、'.join(names)}。"
-    return "卦象查询结果已按所选字段返回。"
-
-
-def _combine_four_gua_summary(
-    delivered: ServiceResult, _request: BaseModel | None
-) -> str:
-    left = delivered.get("base_left")
-    right = delivered.get("base_right")
-    if (
-        isinstance(left, dict)
-        and isinstance(right, dict)
-        and left.get("name")
-        and right.get("name")
-    ):
-        rel = delivered.get("main_relation")
-        rel_text = f"主关系：{rel}。" if isinstance(rel, str) and rel else ""
-        return (
-            f"已运行本地统摄法算法。本卦：左{left['name']}，右{right['name']}。"
-            f"{rel_text}"
-        )
-    return "统摄法四卦组合结果已按所选字段返回。"
-
-
-def _canping_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    element = delivered.get("element")
-    ctx = delivered.get("analysis_context")
-    parts: list[str] = []
-    if isinstance(element, str) and element:
-        parts.append(f"年纳音：{element}部")
-    if isinstance(ctx, dict):
-        method = ctx.get("method")
-        dayun_method = ctx.get("dayun_method")
-        if isinstance(method, str) and method:
-            method_label = "原典日支" if method == "gu" else "月支变法"
-            parts.append(f"取法：{method_label}")
-        if isinstance(dayun_method, str) and dayun_method:
-            parts.append(f"配运：{dayun_method}")
-    dayun = delivered.get("dayun")
-    if isinstance(dayun, list):
-        parts.append(f"大运{len(dayun)}段")
-    liunian = delivered.get("liunian_series")
-    if isinstance(liunian, dict) and isinstance(liunian.get("rows"), list):
-        parts.append(f"流年{len(liunian['rows'])}条")
-    if parts:
-        return "，".join(parts) + "。"
-    return "邵子参评数结果已按所选字段返回。"
-
-
-def _heluo_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    chart = delivered.get("chart")
-    if (
-        isinstance(chart, dict)
-        and isinstance(chart.get("xian"), dict)
-        and isinstance(chart.get("hou"), dict)
-        and chart["xian"].get("name")
-        and chart["hou"].get("name")
-    ):
-        parts = [
-            f"已生成河洛理数输出。先天卦：{chart['xian']['name']}，"
-            f"后天卦：{chart['hou']['name']}。"
-        ]
-        dayun = delivered.get("dayun")
-        if isinstance(dayun, dict) and isinstance(dayun.get("all"), list):
-            parts.append(f"大运{len(dayun['all'])}段。")
-        timing = delivered.get("heluo_timing")
-        if isinstance(timing, dict) and isinstance(timing.get("annual_rows"), list):
-            parts.append(f"流年{len(timing['annual_rows'])}条。")
-        return "".join(parts)
-    return "河洛理数结果已按所选字段返回。"
-
-
-def _astrodice_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    planet = delivered.get("planet")
-    sign = delivered.get("sign")
-    house = delivered.get("house")
-    if isinstance(planet, str) and isinstance(sign, str) and isinstance(house, int):
-        parts = [f"星骰符号：{planet} / {sign} / 第{house + 1}宫。"]
-        if isinstance(delivered.get("dice_chart"), dict) and delivered["dice_chart"]:
-            parts.append("含整宫示意盘。")
-        if isinstance(delivered.get("chart"), dict) and delivered["chart"]:
-            parts.append("含独立天象背景盘。")
-        return "".join(parts)
-    return "占星骰解读结果已按所选字段返回。"
 
 
 _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
@@ -345,9 +95,8 @@ _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
             "interpretation.line_oracles",
             "interpretation.moving_line_oracle",
             "interpretation.traditional_stage_readings",
-            "interpretation.traditional_judgement",
         ),
-        purpose="查看各爻假想变卦、实际动爻经文参照与传统体用解读。",
+        purpose="查看各爻假想变卦、实际动爻经文参照与阶段体用关系。",
     ),
 }
 
@@ -364,7 +113,6 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("reference",),
         input_modes=("reference_lookup",),
-        tier="specialized",
         keywords=(
             "卦象查询",
             "周易",
@@ -381,7 +129,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/divination/gua",
         uses_astronomy_runtime=False,
-        summary_builder=_gua_lookup_summary,
     ),
     ToolSpec(
         name="meihua_time_cast",
@@ -398,24 +145,16 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("event_clock",),
-        tier="primary",
         keywords=(
             "梅花易数",
             "梅花起卦",
             "时间起卦",
             "体用生克",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "meihua",
             "yijing",
-            "decision",
             "divination",
         ),
         rest_path="/api/divination/meihua/time-cast",
@@ -426,7 +165,6 @@ SPECS: list[ToolSpec] = [
                 purpose="复核起卦历法上下文。",
             ),
         },
-        summary_builder=_meihua_summary,
         cli_request_file=True,
     ),
     ToolSpec(
@@ -441,7 +179,6 @@ SPECS: list[ToolSpec] = [
             "base_hexagram",
             "changed_hexagram",
             "interpretation",
-            "summary",
         ),
         summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码。",
         operation_label_zh="梅花显式起卦",
@@ -449,34 +186,25 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
-        tier="primary",
         keywords=(
             "梅花易数",
             "显式起卦",
             "物数起卦",
             "字数起卦",
             "体用生克",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "meihua",
             "yijing",
-            "decision",
             "divination",
         ),
         rest_path="/api/divination/meihua/cast",
         omit_views=_MEIHUA_SHARED_OMIT_VIEWS,
-        summary_builder=_meihua_summary,
         cli_request_file=True,
     ),
     ToolSpec(
-        name="combine_four_gua",
+        name="four_gua_combination",
         bind=bind_kwargs(calculate_tongshefa_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "TongSheFaRequest"),
         required_output_fields=("base_left", "base_right", "main_relation"),
@@ -489,7 +217,6 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
-        tier="specialized",
         keywords=(
             "统摄法",
             "四卦组合",
@@ -501,9 +228,8 @@ SPECS: list[ToolSpec] = [
             "yijing",
             "hexagram",
         ),
-        rest_path="/api/divination/combine-four-gua",
+        rest_path="/api/divination/four-gua-combination",
         uses_astronomy_runtime=False,
-        summary_builder=_combine_four_gua_summary,
     ),
     ToolSpec(
         name="liuyao",
@@ -516,7 +242,6 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("event_clock", "explicit_casting"),
-        tier="primary",
         keywords=(
             "六爻",
             "纳甲",
@@ -524,18 +249,11 @@ SPECS: list[ToolSpec] = [
             "铜钱卦",
             "用神",
             "应期",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "liuyao",
             "yijing",
-            "decision",
             "divination",
         ),
         cpu_bound=True,
@@ -573,7 +291,6 @@ SPECS: list[ToolSpec] = [
             seed_condition="method=coin without coins/lines/binary hexagram codes",
         ),
         needs_random_seed=_sixyao_needs_seed,
-        summary_builder=_liuyao_summary,
     ),
     ToolSpec(
         name="canping",
@@ -586,7 +303,6 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
-        tier="primary",
         keywords=(
             "邵子参评数",
             "参评数",
@@ -623,7 +339,6 @@ SPECS: list[ToolSpec] = [
                 purpose="复核出生钟面、起月起时链路、配运原句依据与立春年界上下文。",
             ),
         },
-        summary_builder=_canping_summary,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -637,7 +352,6 @@ SPECS: list[ToolSpec] = [
         tradition="yijing",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
-        tier="primary",
         keywords=(
             "河洛理数",
             "河洛",
@@ -693,7 +407,6 @@ SPECS: list[ToolSpec] = [
             ),
         },
         reproducibility=ReproducibilityPolicy(),
-        summary_builder=_heluo_summary,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
@@ -705,7 +418,6 @@ SPECS: list[ToolSpec] = [
             "analysis_type",
             "params",
             "sukuyo",
-            "summary",
             "validation",
         ),
         summary="宿占：按日期定农历二十七宿、七曜与T1299事项条文；提供钟时和经纬度可排星图与现代天文28宿。",
@@ -714,7 +426,6 @@ SPECS: list[ToolSpec] = [
         tradition="sukuyo",
         intent=("natal", "event_divination"),
         input_modes=("birth_date_only", "event_clock"),
-        tier="primary",
         keywords=(
             "宿占",
             "宿曜",
@@ -722,8 +433,6 @@ SPECS: list[ToolSpec] = [
             "七曜",
             "日宿",
             "择日",
-            "今日运势",
-            "日常宜忌",
             "未知时辰",
             "无需生时",
             "suzhan",
@@ -763,10 +472,9 @@ SPECS: list[ToolSpec] = [
             ),
         },
         output_validators=(_validate_suzhan_clock,),
-        summary_builder=_suzhan_summary,
     ),
     ToolSpec(
-        name="interpret_astrology_dice",
+        name="astrology_dice",
         bind=bind_kwargs(calculate_otherbu_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "OtherBuRequest"),
         required_output_fields=("planet", "sign", "house"),
@@ -776,23 +484,18 @@ SPECS: list[ToolSpec] = [
         tradition="western",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
-        tier="primary",
         keywords=(
             "占星骰子",
             "骰子",
             "星骰",
             "占星",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
             "无需生辰",
             "astrodice",
             "western",
-            "decision",
             "divination",
         ),
-        rest_path="/api/divination/astrology-dice/interpret",
+        rest_path="/api/divination/astrology-dice",
         omit_views={
             "astronomical_context": OmitView(
                 paths=("chart",),
@@ -803,6 +506,5 @@ SPECS: list[ToolSpec] = [
                 purpose="查看星骰整宫示意盘与符号宫环（无真实度数与相位）。",
             ),
         },
-        summary_builder=_astrodice_summary,
     ),
 ]

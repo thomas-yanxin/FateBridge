@@ -117,7 +117,7 @@ def build_general_casting_readings(
         prefix = f"counting_variants.{index}"
         stages = deepcopy(variant["stage_relations"])
         seasonal = meihua_seasonal_strength(variant, month_branch, fact_prefix=prefix)
-        stage_readings, traditional = meihua_traditional_readings(stages, seasonal)
+        stage_readings, _ = meihua_traditional_readings(stages, seasonal)
         chapter = classical_hexagram(variant["base_code"])
         verse = next(
             row for row in chapter["yaoci"] if row["position"] == variant["moving_line"]
@@ -137,7 +137,6 @@ def build_general_casting_readings(
                 "stage_relations": stages,
                 "seasonal_strength": seasonal,
                 "traditional_stage_readings": stage_readings,
-                "traditional_judgement": traditional,
                 "classical_text_reference": {
                     "moving_yaoci": verse,
                     "moving_yaoci_rendering": render_yaoci_text(verse["text"]),
@@ -174,23 +173,6 @@ def build_general_casting_readings(
     }
 
 
-def general_casting_summary(readings: list[dict[str, Any]]) -> str:
-    """Summarize distinct counting candidates concisely."""
-    parts = ["各候选分列："]
-    for row in readings:
-        label = "原数口径" if row["line_sum_basis"] == "raw_counts" else "卦序数口径"
-        selected = "（本次所选）" if row["selected"] else ""
-        display = row["classical_text_reference"]["moving_yaoci_rendering"][
-            "display_text"
-        ]
-        verse_text = display if display is not None else "〔转录标记未解析〕"
-        parts.append(
-            f"{label}{selected}：动{row['moving_line']}爻，原体{row['body']}、用{row['use']}。"
-            f"{row['traditional_judgement']} 爻辞：{verse_text} "
-        )
-    return "".join(parts)
-
-
 def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, Any]:
     """Build compact topic clause reading without static 86 KB NLC1925 walls."""
     if topic not in ALL_TOPICS:
@@ -213,7 +195,6 @@ def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, An
         "relation": initial["relation"],
         "clause_id": rule["id"],
         "quote": rule["quote"],
-        "reading": rule["reading"],
     }
     if topic == "lost_property":
         lp = load_meihua_json("lost-property-nlc1925-v1.json")
@@ -234,23 +215,17 @@ def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, An
     reference = classical_hexagram(cast["base_hexagram"]["binary_code"])
     line = cast["seed"]["moving_line"]
     verse = next(v for v in reference["yaoci"] if v["position"] == line)
-    summary = (
-        f"按《{selected['section']}》，原体{selected['body']}、用{selected['use']}"
-        f"为{selected['relation']}；原文“{selected['quote']}”。{selected['reading']}。"
-    )
     return {
         "interpretation_topic": topic,
         "weather": {},
         "question_domain": {"key": topic, "label": selected["label"]},
         "topic_reading": selected,
         "traditional_stage_readings": stage_readings,
-        "traditional_judgement": summary,
         "classical_text_reference": {
             "moving_yaoci": verse,
             "moving_yaoci_rendering": render_yaoci_text(verse["text"]),
         },
         **alternatives,
-        "comprehensive_judgement": summary,
     }
 
 
@@ -481,10 +456,6 @@ def _build_weather_one(
 
     matched = [row for row in traces if row["status"] == "matched"]
     pending = [row["rule_id"] for row in traces if row["status"] == "pending_context"]
-    readings = "".join(row["effective_reading"] + "。" for row in matched)
-    summary = "按卷二天时占，不以体用生克判断天气；" + (
-        readings or "本次未命中已实现的条件条款。"
-    )
     return {
         "interpretation_topic": "weather",
         "question_domain": {"key": "weather", "label": "天时"},
@@ -500,7 +471,6 @@ def _build_weather_one(
             "pending_rule_ids": pending,
             "single_forecast": None,
         },
-        "comprehensive_judgement": summary,
     }
 
 
@@ -521,7 +491,6 @@ def _external_reading(
     profile = load_meihua_json("external-manifestations-nlc1925-v1.json")
     reversal = load_meihua_json("omen-reversal-nlc1925-v1.json")
     rows = []
-    parts = []
     for index, observation in enumerate(observations):
         kind = observation["manifestation"]
         category = profile["manifestations"].get(kind) or reversal[
@@ -555,15 +524,11 @@ def _external_reading(
                 "quote": rule["quote"] if rule else None,
             }
         )
-        parts.append(
-            f"外应{index + 1}({category['description']}，{category['element']})对原体{body['name']}为{raw}。"
-        )
     return {
         "ruleset_id": profile["id"],
         "version": profile["version"],
         "reported_observations": deepcopy(observations),
         "observations": rows,
-        "summary": "".join(parts),
     }
 
 
@@ -590,7 +555,6 @@ def apply_external_omens(
             fact_prefix=f"counting_variants.{index}",
             interpretation_prefix=f"interpretation.casting_readings.{index}",
         )
-    interpretation["comprehensive_judgement"] += selected["summary"]
 
 
 def _motion_reading(
@@ -662,7 +626,6 @@ def _motion_reading(
         },
         "observer": observer,
         "external_motion": rows,
-        "summary": "",
     }
 
 

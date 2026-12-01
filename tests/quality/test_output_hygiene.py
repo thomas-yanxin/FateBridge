@@ -9,7 +9,6 @@ from typing import Any
 from fatebridge import run as run_tool_api
 from fatebridge.application.examples import example_input
 from fatebridge.core.response_models import output_model_for
-from fatebridge.services.knowledge import calculate_knowledge_registry
 from fatebridge.services.tool_catalog import all_catalog
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -163,9 +162,9 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
             if cjk:
                 cjk_violations[f"{spec.name}({label})"] = cjk[:10]
 
-        if "summary" in default_out and not isinstance(default_out["summary"], str):
+        if "summary" in default_out:
             summary_violations.append(
-                f"{spec.name}: default summary must be str, got {type(default_out['summary']).__name__}"
+                f"{spec.name}: unexpected top-level prose summary in default payload"
             )
         omitted = default_out.get("run_metadata", {}).get("omitted_fields") or []
         for pattern in omitted:
@@ -174,25 +173,18 @@ def test_runtime_outputs_are_snake_case_without_cjk_keys_and_truthful_summary() 
                     f"{spec.name}: omitted path {pattern!r} leaked into default payload"
                 )
 
-    vedic_default = run_tool_api(
-        "vedic_chart",
-        example_input(next(s for s in all_catalog() if s.name == "vedic_chart")) or {},
-    )
-    assert "D9" not in vedic_default.get("summary", "")
-    assert "D10" not in vedic_default.get("summary", "")
-
     assert not snake_violations, f"Non-snake_case runtime keys: {snake_violations}"
     assert not cjk_violations, f"CJK runtime keys detected: {cjk_violations}"
     assert (
         not summary_violations
-    ), f"Post-prune summary/omission violations: {summary_violations}"
+    ), f"Post-prune omission violations: {summary_violations}"
 
 
-def test_interpret_astrology_dice_sky_context_keys_are_snake_case() -> None:
-    """interpret_astrology_dice with sky context emits snake_case source_contexts keys."""
+def test_astrology_dice_sky_context_keys_are_snake_case() -> None:
+    """astrology_dice with sky context emits snake_case source_contexts keys."""
     for zodiac_type in ("tropical", "sidereal"):
         payload = run_tool_api(
-            "interpret_astrology_dice",
+            "astrology_dice",
             {
                 "planet": "mars",
                 "sign": "aries",
@@ -219,13 +211,6 @@ def test_interpret_astrology_dice_sky_context_keys_are_snake_case() -> None:
             assert SNAKE_CASE_RE.match(key), key
 
 
-def test_knowledge_catalog_payload_is_concise() -> None:
-    """knowledge_catalog canonical response stays concise under 8 KiB."""
-    payload = calculate_knowledge_registry()
-    size = len(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
-    assert size < 8192, f"knowledge_catalog payload too large: {size} bytes"
-
-
 def _walk_gender_values(node: Any, path: str = "") -> list[tuple[str, Any]]:
     hits: list[tuple[str, Any]] = []
     if isinstance(node, dict):
@@ -240,17 +225,17 @@ def _walk_gender_values(node: Any, path: str = "") -> list[tuple[str, Any]]:
     return hits
 
 
-def test_gender_output_values_and_summary_builders_are_canonical() -> None:
-    """All gender-accepting tools emit canonical English gender enums and all summary tools define summary_builder."""
+def test_gender_output_values_and_summary_absent() -> None:
+    """All gender-accepting tools emit canonical English gender enums and omit top-level prose summary."""
     allowed_genders = {"male", "female", "unknown"}
     gender_leaks: list[tuple[str, str, str]] = []
-    missing_builders: list[str] = []
+    prose_summary_leaks: list[str] = []
 
     for spec in all_catalog():
         args = dict(example_input(spec) or {})
         default_out = run_tool_api(spec.name, args)
-        if "summary" in default_out and spec.summary_builder is None:
-            missing_builders.append(spec.name)
+        if "summary" in default_out:
+            prose_summary_leaks.append(spec.name)
 
         fields = spec.request_model.model_fields
         gender_keys = [
@@ -268,6 +253,6 @@ def test_gender_output_values_and_summary_builders_are_canonical() -> None:
                     gender_leaks.append((f"{spec.name}({label})", path, value))
 
     assert (
-        not missing_builders
-    ), f"Summary-emitting tools without summary_builder: {missing_builders}"
+        not prose_summary_leaks
+    ), f"Tools still emitting top-level prose summary: {prose_summary_leaks}"
     assert not gender_leaks, f"Non-canonical gender values emitted: {gender_leaks}"

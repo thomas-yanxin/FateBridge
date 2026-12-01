@@ -5,7 +5,7 @@ import copy
 import pytest
 
 import fatebridge.core.astro.astrology_election as election
-from fatebridge.core.contracts.western import Election
+from fatebridge.core.contracts.western_events import Election
 from tests.fixtures.western_event_cases import (
     event_result,
     synthetic_subject,

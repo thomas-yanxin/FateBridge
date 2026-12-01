@@ -77,10 +77,3 @@ repos:
         stages: [manual]
         pass_filenames: false
         always_run: true
-      - id: codex-call-contracts
-        name: Check generated call contracts
-        entry: uv run --extra dev python scripts/build_codex_call_contracts.py --check
-        language: system
-        stages: [manual]
-        pass_filenames: false
-        always_run: true

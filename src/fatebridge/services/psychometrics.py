@@ -12,6 +12,7 @@ from fatebridge.core.psychometrics.ipip_big_five import (
     list_ipip_big_five_items,
     score_ipip_big_five,
 )
+from fatebridge.utils.errors import ParameterError
 
 
 def calculate_ipip_big_five(
@@ -24,5 +25,14 @@ def calculate_ipip_big_five(
     if action == "list_items":
         return list_ipip_big_five_items(domain=domain)
     if answers is None:
-        raise ValueError("action=score 时必须提供有效作答映射")
+        raise ParameterError(
+            "action=score 时必须提供有效作答映射",
+            [
+                {
+                    "path": "answers",
+                    "code": "missing_required_parameter",
+                    "constraints": {"required_when": {"action": "score"}},
+                }
+            ],
+        )
     return score_ipip_big_five(answers)

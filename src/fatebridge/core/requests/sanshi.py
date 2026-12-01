@@ -125,7 +125,7 @@ class TaiyiOptions(FateBridgeBaseRequest):
         return self
 
 
-class LiuRengGodsRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
+class LiurenChartRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for Liu Ren divination."""
 
     guiren_profile: GuirenProfile = Field(
@@ -177,7 +177,7 @@ class LiuRengGodsRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     )
 
 
-class LiuRengRunyearRequest(
+class LiurenYearlyTimingRequest(
     TimeWindowMixin,
     OptionalUnknownBirthHourMixin,
     RequiredAnalysisClockFields,

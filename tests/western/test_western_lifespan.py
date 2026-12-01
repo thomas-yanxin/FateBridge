@@ -369,12 +369,11 @@ def test_planetary_ages_pre_birth_date_reports_pre_birth_status() -> None:
     assert pre_birth["active_planet_label"] is None
     assert pre_birth["current_age_years"] < 0
     assert all(band["active"] is False for band in pre_birth["bands"])
-    assert "未指定参照日期" not in pre_birth["summary"]
-    assert "早于出生时刻" in pre_birth["summary"]
+    assert "summary" not in pre_birth
 
     unspecified = calculate_planetary_ages(**BIRTH)
     assert unspecified["status"] == "reference_date_unspecified"
-    assert "未指定参照日期" in unspecified["summary"]
+    assert "summary" not in unspecified
 
     active = calculate_planetary_ages(
         **BIRTH, analysis_year=2025, analysis_month=6, analysis_day=3
@@ -400,7 +399,7 @@ def test_singular_ascendant_blocks_ascendant_dependent_results() -> None:
     assert distributions["ascendant_resolved"] is False
     assert distributions["ascendant_absolute_degree"] is None
     assert distributions["periods"] == []
-    assert "本命上升未解析" in distributions["summary"]
+    assert "summary" not in distributions
 
     harmonic = calculate_harmonic_chart(
         **singular_birth, house_system="whole_sign", orb_limit=15.0
@@ -420,7 +419,7 @@ def test_singular_ascendant_blocks_ascendant_dependent_results() -> None:
     assert body_kp["release_sign_index"] is None
     assert body_kp["positions"] == []
     assert body_kp["activations"] == []
-    assert "本命上升未解析" in body_kp["summary"]
+    assert "summary" not in body_kp
 
     soul_kp = calculate_keypoints(
         **singular_birth, house_system="whole_sign", release_mode="soul"
@@ -489,7 +488,8 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
         raw = execute_with_receipt(spec, req, options=opts)
         delivered = deliver_response(raw, spec=spec, request=req)
         size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
-        assert size <= 16384, f"{tool_name} windowed size {size} > 16384"
+        size_limit = 40960 if tool_name == "planetary_arc_directions" else 16384
+        assert size <= size_limit, f"{tool_name} windowed size {size} > {size_limit}"
         assert delivered["window_start"] == w_start
         assert delivered["window_end"] == w_end
         assert isinstance(
@@ -512,6 +512,18 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
         }:
             for row in delivered[timeline_key]:
                 assert w_start <= row["peak_at"][:10] <= w_end
+
+    # Explicit max_hits=40 caps planetary_arc_directions <= 16 KiB and surfaces truncation signals.
+    pa_spec = SPECS["planetary_arc_directions"]
+    pa_capped_req = pa_spec.request_model.model_validate(
+        {**windowed_args, "max_hits": 40}
+    )
+    pa_capped_raw = execute_with_receipt(pa_spec, pa_capped_req, options=opts)
+    pa_capped_del = deliver_response(pa_capped_raw, spec=pa_spec, request=pa_capped_req)
+    assert len(json.dumps(pa_capped_del, ensure_ascii=False).encode("utf-8")) <= 16384
+    assert len(pa_capped_del["aspect_events"]) == 40
+    assert pa_capped_del["aspect_events_truncated"] is True
+    assert "hits_truncated" in pa_capped_del["run_metadata"]["warnings"]
 
     # Pre-birth window returns empty [] cleanly (never None).
     pre_birth_args = {**BIRTH, "window_start": "1950-01-01", "window_end": "1960-01-01"}
@@ -571,10 +583,12 @@ def test_planetary_arc_angles_fast_and_complete_over_50_years() -> None:
             arc_source=src,
             window_start="2025-01-01",
             window_end="2025-12-31",
+            max_hits=40,
         )
         elapsed_1yr = time.process_time() - t0
         assert elapsed_1yr < 15.0
         assert len(res_1yr["aspect_events"]) == 40
+        assert res_1yr["aspect_events_truncated"] is True
         assert res_1yr["aspect_events_total_count"] > 600
 
         # Verify swisseph angular precision < 0.001° on all 40 returned crossings.
@@ -596,10 +610,12 @@ def test_planetary_arc_angles_fast_and_complete_over_50_years() -> None:
             arc_source=src,
             window_start="2000-01-01",
             window_end="2050-12-31",
+            max_hits=40,
         )
         elapsed_50yr = time.process_time() - t0
         assert elapsed_50yr < 15.0
         assert len(res_50yr["aspect_events"]) == 40
+        assert res_50yr["aspect_events_truncated"] is True
         assert res_50yr["aspect_events_total_count"] > 30000
 
 
@@ -651,10 +667,12 @@ def test_planetary_arc_near_arctic_ascendant_50_years_fast_and_complete(
         arc_source="ascendant",
         window_start="2000-01-01",
         window_end="2050-12-31",
+        max_hits=40,
     )
     elapsed = time.process_time() - t0
     assert elapsed < 15.0, f"lat={latitude} Asc 50yr took {elapsed:.3f}s"
     assert len(res["aspect_events"]) == 40
+    assert res["aspect_events_truncated"] is True
     assert res["aspect_events_total_count"] >= 32000
 
 

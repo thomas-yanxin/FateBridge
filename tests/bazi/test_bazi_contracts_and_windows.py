@@ -13,7 +13,6 @@ from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.examples import (
     evidence_views,
     example_input,
-    suggested_fields,
 )
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
@@ -25,7 +24,7 @@ BAZI_AND_CALENDAR_TOOLS = [
     "bazi_overview",
     "bazi_birth_chart",
     "bazi_compatibility",
-    "compare_bazi_sources",
+    "bazi_source_comparison",
     "bazi_timing",
     "bazi_luck_cycles",
     "bazi_yearly_timing",
@@ -165,10 +164,10 @@ def test_timing_tools_emit_top_level_element_distribution_and_natal_relations(
         for slot in ("liuyue", "liuri", "liushi"):
             assert "natal_relations" in full_out[slot]
             assert "branch_relations" not in full_out[slot]
-        assert isinstance(full_out["summary"], str)
+        assert "summary" not in full_out
 
 
-def test_bazi_timing_summary_reflects_omitted_vs_included_sections() -> None:
+def test_bazi_timing_omit_and_include_projections() -> None:
     spec = SPECS["bazi_timing"]
     payload = example_input(spec) or {}
     req = spec.request_model(**payload)
@@ -176,41 +175,24 @@ def test_bazi_timing_summary_reflects_omitted_vs_included_sections() -> None:
 
     default_out = deliver_response(canonical, spec=spec, request=req)
     full_out = deliver_response(canonical, spec=spec, include=["*"], request=req)
-    summary_only = deliver_response(
-        canonical, spec=spec, fields=["summary"], request=req
-    )
     projected = deliver_response(
         canonical,
         spec=spec,
-        fields=["summary", "liunian", "combined_effects"],
+        fields=["liunian", "combined_effects"],
         request=req,
-    )
-    inc_summary = deliver_response(
-        canonical, spec=spec, include=["summary"], request=req
     )
     inc_effects = deliver_response(
         canonical, spec=spec, include=["combined_effects"], request=req
     )
 
-    assert isinstance(default_out["summary"], str)
-    assert "五行效应=" not in default_out["summary"]
-    assert "干支交互" not in default_out["summary"]
-
-    assert isinstance(full_out["summary"], str)
-    assert "五行效应=" in full_out["summary"]
-    assert "干支交互" in full_out["summary"]
-
-    assert summary_only["summary"] == "八字时运综合计算结果。"
-    assert set(summary_only) == {"summary"}
-
-    assert "流年" in projected["summary"]
-    assert "五行效应=" in projected["summary"]
-    assert "分析时刻" not in projected["summary"]
-    assert "干支交互" not in projected["summary"]
-
-    assert inc_summary["summary"] == default_out["summary"]
-    assert "五行效应=" in inc_effects["summary"]
-    assert "干支交互" not in inc_effects["summary"]
+    assert "summary" not in default_out
+    assert "combined_effects" not in default_out
+    assert "interaction_analysis" not in default_out
+    assert "combined_effects" in full_out
+    assert "interaction_analysis" in full_out
+    assert set(projected) == {"liunian", "combined_effects"}
+    assert "combined_effects" in inc_effects
+    assert "interaction_analysis" not in inc_effects
 
 
 def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
@@ -329,7 +311,7 @@ def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> Non
         "analysis_day": 1,
         "analysis_hour": 9,
         "analysis_timezone": "Asia/Shanghai",
-        "time_alg": 1,
+        "use_true_solar_time": False,
     }
     canonical = execute_with_receipt(spec, spec.request_model(**payload))
     default_out = deliver_response(canonical, spec=spec)
@@ -364,7 +346,7 @@ def test_bazi_and_calendar_evidence_views_work_for_both_include_and_fields(
         included = deliver_response(view_canonical, spec=spec, include=[view_name])
         spec.output_model.model_validate(included)
         assert view_name not in (included["run_metadata"].get("omitted_views") or [])
-        fields = suggested_fields(spec, view=view_name) or []
+        fields = views[view_name]["fields"]
         if fields and not any("*" in path for path in fields):
             projected = deliver_response(view_canonical, spec=spec, fields=fields)
             spec.output_model.model_validate(projected)
@@ -456,10 +438,10 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
                 },
                 "calls": [
                     {
-                        "id": "timing_summary",
+                        "id": "timing_core",
                         "tool": "bazi_timing",
                         "subject": "p1",
-                        "fields": ["summary"],
+                        "fields": ["analysis_context", "four_pillars"],
                     },
                     {
                         "id": "compat",
@@ -477,8 +459,8 @@ def test_execute_batch_covers_bazi_timing_compatibility_and_lunar_calendar_dst()
     )
     assert batch_out["status"] == "ok", batch_out
     by_id = {row["id"]: row for row in batch_out["results"]}
-    assert by_id["timing_summary"]["ok"] is True
-    assert by_id["timing_summary"]["result"]["summary"] == "八字时运综合计算结果。"
+    assert by_id["timing_core"]["ok"] is True
+    assert set(by_id["timing_core"]["result"]) == {"analysis_context", "four_pillars"}
     assert by_id["compat"]["ok"] is True
     assert by_id["compat"]["result"]["relationship_type"] == "marriage"
     assert by_id["lunar_dst"]["ok"] is True

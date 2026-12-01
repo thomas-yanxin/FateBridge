@@ -222,7 +222,7 @@ def _birth_divination_base() -> dict:
 
 
 REST_POST_CASES = {
-    "/api/bazi/compare-sources": lambda: {
+    "/api/bazi/source-comparison": lambda: {
         "year_pillar": "甲子",
         "month_pillar": "丙寅",
         "day_pillar": "甲子",
@@ -275,16 +275,6 @@ REST_POST_CASES = {
         "analysis_timezone": "Asia/Shanghai",
         "analysis_longitude": 121 + 28 / 60,
     },
-    "/api/knowledge/catalog": lambda: {
-        "domain": "astro",
-    },
-    "/api/knowledge/read": lambda: {
-        "domain": "astro",
-        "category": "aspect",
-        "aspect_degree": 90,
-        "object_a": "sun",
-        "object_b": "jupiter",
-    },
     "/api/places/lookup": lambda: {
         "query": "北京",
         "limit": 5,
@@ -307,7 +297,7 @@ REST_POST_CASES = {
         },
         "question": "虚构声音起卦验收",
     },
-    "/api/divination/combine-four-gua": lambda: {
+    "/api/divination/four-gua-combination": lambda: {
         "taiyin": "xun",
         "taiyang": "kun",
         "shaoyang": "zhen",
@@ -336,10 +326,9 @@ REST_POST_CASES = {
     },
     "/api/divination/suzhan": lambda: {
         **_local_base(),
-        "szchart": 1,
-        "szshape": 1,
-        "house_start_mode": 2,
-        "doubing_su28": False,
+        "chart_variant": "guolao",
+        "house_orientation": "reverse",
+        "house_start_mode": "whole_sign",
     },
     "/api/compatibility/sukuyo": lambda: {
         "person1_birth_year": 1990,
@@ -353,7 +342,7 @@ REST_POST_CASES = {
         "person2_birth_hour": 14,
         "person2_birth_minute": 0,
     },
-    "/api/divination/astrology-dice/interpret": lambda: {
+    "/api/divination/astrology-dice": lambda: {
         **_local_base(),
         "sign": "aries",
         "house": 6,
@@ -460,7 +449,7 @@ REST_POST_CASES = {
     "/api/astrology/events/mundane-ingress-chart": _mundane_payload,
     "/api/astrology/events/planetary-returns": astro_payload,
     "/api/astrology/events/horary-chart": _horary_payload,
-    "/api/astrology/events/evaluate-election-time": _election_payload,
+    "/api/astrology/events/election-chart": _election_payload,
     "/api/bazi/timing/monthly": lambda: {
         **_birth_payload(),
         "analysis_year": 2028,
@@ -502,8 +491,8 @@ REST_GET_CASES = {
 }
 
 MCP_CASES = {
-    "compare_bazi_sources": (
-        "compare_bazi_sources",
+    "bazi_source_comparison": (
+        "bazi_source_comparison",
         lambda: {
             "year_pillar": "甲子",
             "month_pillar": "丙寅",
@@ -570,20 +559,6 @@ MCP_CASES = {
         },
     ),
     "hamburg_midpoint_chart": ("hamburg_midpoint_chart", astro_payload),
-    "knowledge_catalog": (
-        "knowledge_catalog",
-        lambda: {"domain": "astro"},
-    ),
-    "knowledge_read": (
-        "knowledge_read",
-        lambda: {
-            "domain": "astro",
-            "category": "aspect",
-            "aspect_degree": 90,
-            "object_a": "sun",
-            "object_b": "jupiter",
-        },
-    ),
     "place_lookup": (
         "place_lookup",
         lambda: {"query": "北京", "limit": 5},
@@ -640,8 +615,8 @@ MCP_CASES = {
             "question": "事业推进节奏",
         },
     ),
-    "combine_four_gua": (
-        "combine_four_gua",
+    "four_gua_combination": (
+        "four_gua_combination",
         lambda: {
             "taiyin": "xun",
             "taiyang": "kun",
@@ -679,10 +654,9 @@ MCP_CASES = {
             **_local_base(),
             "analysis_latitude": 31.2,
             "analysis_longitude": 121.4,
-            "szchart": 1,
-            "szshape": 1,
-            "house_start_mode": 2,
-            "doubing_su28": False,
+            "chart_variant": "guolao",
+            "house_orientation": "reverse",
+            "house_start_mode": "whole_sign",
         },
     ),
     "sukuyo_compatibility": (
@@ -700,8 +674,8 @@ MCP_CASES = {
             "person2_birth_minute": 0,
         },
     ),
-    "interpret_astrology_dice": (
-        "interpret_astrology_dice",
+    "astrology_dice": (
+        "astrology_dice",
         lambda: {
             **_local_base(),
             "sign": "aries",
@@ -852,7 +826,7 @@ MCP_CASES = {
     "mundane_ingress_chart": ("mundane_ingress_chart", _mundane_payload),
     "planetary_returns": ("planetary_returns", astro_payload),
     "horary_chart": ("horary_chart", _horary_payload),
-    "evaluate_election_time": ("evaluate_election_time", _election_payload),
+    "election_chart": ("election_chart", _election_payload),
     "ipip_big_five": (
         "ipip_big_five",
         lambda: {

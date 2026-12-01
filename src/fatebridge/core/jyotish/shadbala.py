@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import date
 from fractions import Fraction
 from itertools import combinations
 from typing import Any
@@ -279,8 +280,6 @@ def compute_kala_and_cheshta(
         for p in PLANETS
     }
     # Ahargana for Abda & Masa lords
-    from datetime import date
-
     ordinal = (
         math.floor(Fraction(jd_ut1) + Fraction(birth_longitude) / 360 + Fraction(1, 2))
         - 1_721_425

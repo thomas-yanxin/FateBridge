@@ -60,41 +60,6 @@ calculate_sanshiunited_analysis = service_ref(
 )
 
 
-def _sanshi_summary(delivered: ServiceResult, _request: BaseModel | None) -> str:
-    qimen = delivered.get("qimen")
-    taiyi = delivered.get("taiyi")
-    liuren = delivered.get("liuren")
-    if not any(isinstance(section, dict) for section in (qimen, taiyi, liuren)):
-        return "三式合参结果已按所选字段返回。"
-    parts: list[str] = []
-    if (
-        isinstance(qimen, dict)
-        and qimen.get("dun_type")
-        and qimen.get("ju_number") is not None
-    ):
-        parts.append(f"奇门：{qimen['dun_type']}{qimen['ju_number']}局。")
-    if isinstance(taiyi, dict):
-        core_board = taiyi.get("core_board")
-        main_calc = (
-            core_board.get("main_calculation") if isinstance(core_board, dict) else None
-        )
-        if main_calc is not None:
-            parts.append(f"太乙：{main_calc}。")
-    if isinstance(liuren, dict):
-        patterns = liuren.get("patterns")
-        if isinstance(patterns, list):
-            first_pattern = next(
-                (
-                    item.get("name")
-                    for item in patterns
-                    if isinstance(item, dict) and item.get("name")
-                ),
-                "无",
-            )
-            parts.append(f"六壬：{first_pattern}。")
-    return "".join(parts) if parts else "三式合参结果已按所选字段返回。"
-
-
 _LIUREN_CHART_OMIT_VIEWS: dict[str, OmitView] = {
     "board": OmitView(
         paths=(
@@ -158,7 +123,7 @@ SPECS: list[ToolSpec] = [
     ToolSpec(
         name="liuren_chart",
         bind=bind_kwargs(calculate_liureng_gods),
-        request_model_loader=request_model_ref(_SANSHI_REQ, "LiuRengGodsRequest"),
+        request_model_loader=request_model_ref(_SANSHI_REQ, "LiurenChartRequest"),
         required_output_fields=("four_lessons", "three_transmissions"),
         summary="六壬起课：输出四课、九宗门三传、天将、旬遁与细课名。",
         operation_label_zh="六壬课",
@@ -166,24 +131,16 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("event_divination",),
         input_modes=("event_clock",),
-        tier="primary",
         keywords=(
             "大六壬",
             "六壬",
             "四课",
             "三传",
             "天将",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "liuren",
-            "decision",
             "divination",
         ),
         cpu_bound=True,
@@ -198,7 +155,9 @@ SPECS: list[ToolSpec] = [
             calculate_liureng_runyear,
             also_pass=("use_true_solar_time", "birth_utc_offset"),
         ),
-        request_model_loader=request_model_ref(_SANSHI_REQ, "LiuRengRunyearRequest"),
+        request_model_loader=request_model_ref(
+            _SANSHI_REQ, "LiurenYearlyTimingRequest"
+        ),
         required_output_fields=("liuren", "runyear"),
         summary="六壬行年：按农历虚岁推男女行年并起课。",
         operation_label_zh="六壬流年",
@@ -206,15 +165,12 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
-        tier="primary",
         keywords=(
             "大六壬",
             "六壬",
             "行年",
             "流年",
             "大势",
-            "运势",
-            "今年运势",
             "未知时辰",
             "无需生时",
             "liuren",
@@ -237,25 +193,14 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("event_divination", "spatial"),
         input_modes=("event_clock", "spatial"),
-        tier="primary",
         keywords=(
             "奇门遁甲",
             "奇门",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
             "方位",
-            "出行",
-            "谈判",
-            "谋略",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "qimen",
-            "decision",
             "divination",
             "spatial",
         ),
@@ -301,15 +246,12 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("event_divination", "timing"),
         input_modes=("event_clock",),
-        tier="primary",
         keywords=(
             "太乙",
             "太乙神数",
             "年计",
             "大势",
             "流年",
-            "运势",
-            "今年运势",
             "行年",
             "无需生辰",
             "taiyi",
@@ -357,22 +299,14 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("event_divination",),
         input_modes=("event_clock",),
-        tier="primary",
         keywords=(
             "金口诀",
             "大六壬金口诀",
             "四位",
-            "问事",
-            "决策",
             "占卜",
-            "单事",
-            "跳槽",
-            "感情",
-            "合作",
             "择时",
             "无需生辰",
             "jinkou",
-            "decision",
             "divination",
         ),
         cpu_bound=True,
@@ -430,7 +364,6 @@ SPECS: list[ToolSpec] = [
         tradition="sanshi",
         intent=("event_divination",),
         input_modes=("event_clock",),
-        tier="specialized",
         keywords=(
             "三式合参",
             "奇门遁甲",
@@ -507,7 +440,6 @@ SPECS: list[ToolSpec] = [
             ),
         },
         output_validators=(validate_ren_anchors,),
-        summary_builder=_sanshi_summary,
         batch_policy=BatchInputPolicy(subject_mode="none"),
     ),
 ]

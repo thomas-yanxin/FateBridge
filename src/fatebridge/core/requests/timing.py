@@ -27,6 +27,10 @@ class TimingAnalysisRequest(
 ):
     """Request model for comprehensive timing analysis."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "analysis_age is mutually exclusive with analysis_* date fields",
+    )
+
     birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     analysis_year: int | None = Field(
@@ -72,6 +76,10 @@ class DayunAnalysisRequest(
     TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
 ):
     """Request model for dayun analysis."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "analysis_age is mutually exclusive with analysis_* date fields",
+    )
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,

@@ -14,12 +14,11 @@ from fatebridge.core.divination import lookup_gua
 from fatebridge.core.meihua.casting import resolve_meihua_cast_datetime
 from fatebridge.core.meihua.texts import lookup_trigram_wanwu
 from fatebridge.core.requests.meihua import MeihuaCasting
-from fatebridge.services.divination import (
+from fatebridge.services.meihua import calculate_meihua_analysis, calculate_meihua_cast
+from fatebridge.services.yijing import (
     calculate_gua_lookup,
-    calculate_meihua_analysis,
     calculate_tongshefa_analysis,
 )
-from fatebridge.services.meihua import calculate_meihua_cast
 from tests.support.transports import AS_OF, SPECS, business
 
 ALL_12_CAST_METHODS = [
@@ -204,7 +203,7 @@ def test_tongshefa_lower_mutual_opposite_relations_and_transports(
     assert res["opposite_relations"] == {"upper": "实克思", "lower": "思同实"}
 
     http, mcp, code, cli = surface_calls(
-        SPECS["combine_four_gua"],
+        SPECS["four_gua_combination"],
         payload,
         rest_as_of=AS_OF,
     )
@@ -212,7 +211,7 @@ def test_tongshefa_lower_mutual_opposite_relations_and_transports(
     assert business(http.json()) == business(cli) == business(mcp.structured_content)
 
 
-def test_meihua_post_prune_summary_weather_keys_and_line_oracles_view() -> None:
+def test_meihua_post_prune_weather_keys_and_line_oracles_view() -> None:
     from fatebridge.application.execution import run_tool
 
     time_spec = SPECS["meihua_time_cast"]
@@ -225,22 +224,16 @@ def test_meihua_post_prune_summary_weather_keys_and_line_oracles_view() -> None:
         "analysis_timezone": "Asia/Shanghai",
     }
     default_time = run_tool(time_spec, time_args).payload
+    assert "summary" not in default_time
     assert "moving_line_oracle" not in default_time["interpretation"]
     assert "traditional_judgement" not in default_time["interpretation"]
-    assert "经文参照：" not in default_time["summary"]
-    assert "传统体用解读：" not in default_time["summary"]
-    assert "钟时计算参考" not in default_time["summary"]
-
-    full_time = run_tool(time_spec, time_args, include=["*"]).payload
-    assert "经文参照：" in full_time["summary"]
-    assert "传统体用解读：" in full_time["summary"]
 
     view_time = run_tool(time_spec, time_args, include=["line_oracles"]).payload
     assert "line_oracles" in view_time["interpretation"]
     assert "moving_line_oracle" in view_time["interpretation"]
 
-    summary_only = run_tool(time_spec, time_args, fields=["summary"]).payload
-    assert summary_only["summary"] == "梅花易数结果已按所选字段返回。"
+    projected = run_tool(time_spec, time_args, fields=["base_hexagram.name"]).payload
+    assert projected["base_hexagram"]["name"]
 
     weather_out = run_tool(
         SPECS["meihua_cast"],

@@ -41,12 +41,13 @@ def _get_dynamic_orb(
     return base_orb
 
 
-def _build_aspects(
+def _build_aspects_from_candidates(
     planets: Iterable[dict[str, Any]],
-    orb: float = 6.0,
+    candidates: list[tuple[str, float]],
     *,
+    orb: float = 6.0,
     include_evidence: bool = False,
-    include_minor_aspects: bool = False,
+    minor: bool = False,
 ) -> list[dict[str, Any]]:
     _checked_orb(orb)
     items = list(planets)
@@ -59,11 +60,12 @@ def _build_aspects(
                 orb=orb,
                 source_id=first["id"],
                 target_id=second["id"],
-                include_minor_aspects=include_minor_aspects,
+                candidates=candidates,
+                minor=minor,
             )
             if matched is None:
                 continue
-            fact = {
+            fact: dict[str, Any] = {
                 "source": first["id"],
                 "target": second["id"],
                 "aspect": matched[0],
@@ -83,6 +85,28 @@ def _build_aspects(
     return [fact for _, fact in ranked]
 
 
+def _build_aspects(
+    planets: Iterable[dict[str, Any]],
+    orb: float = 6.0,
+    *,
+    include_evidence: bool = False,
+) -> list[dict[str, Any]]:
+    return _build_aspects_from_candidates(
+        planets, ASPECTS, orb=orb, include_evidence=include_evidence, minor=False
+    )
+
+
+def _build_minor_aspects(
+    planets: Iterable[dict[str, Any]],
+    orb: float = 6.0,
+    *,
+    include_evidence: bool = False,
+) -> list[dict[str, Any]]:
+    return _build_aspects_from_candidates(
+        planets, MINOR_ASPECTS, orb=orb, include_evidence=include_evidence, minor=True
+    )
+
+
 def _match_cross_aspect_fraction(
     longitude_a: Angle,
     longitude_b: Angle,
@@ -90,16 +114,15 @@ def _match_cross_aspect_fraction(
     source_id: str | None = None,
     target_id: str | None = None,
     *,
-    include_minor_aspects: bool = False,
+    candidates: list[tuple[str, float]] = ASPECTS,
+    minor: bool = False,
 ) -> AspectMatch | None:
     _checked_orb(orb)
     difference = angular_separation_fraction(longitude_a, longitude_b)
     matched: AspectMatch | None = None
-    candidates = ASPECTS + MINOR_ASPECTS if include_minor_aspects else ASPECTS
-    minor_names = {name for name, _ in MINOR_ASPECTS}
     for aspect_name, exact_angle in candidates:
         current_orb = abs(difference - Fraction(exact_angle))
-        if aspect_name in minor_names:
+        if minor:
             dynamic_max_orb = min(orb, 2.0)
         else:
             dynamic_max_orb = orb

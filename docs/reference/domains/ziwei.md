@@ -1,16 +1,16 @@
 # 紫微斗数参考
 
-[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md) · [按需调用合同](../../contracts/README.md)
+[文档中心](../../README.md) · [API 参考](../api-reference.md) · [算法覆盖](../algorithm-coverage.md)
 
-紫微斗数公开入口为 `ziwei_birth_chart`、`ziwei_timing` 与 `ziwei_rules`，完整输入与字段视图见 [ziwei_birth_chart 合同](../../contracts/ziwei_birth_chart.json)、[ziwei_timing 合同](../../contracts/ziwei_timing.json) 与 [ziwei_rules 合同](../../contracts/ziwei_rules.json)。
+紫微斗数公开入口为 `ziwei_birth_chart`、`ziwei_timing` 与 `ziwei_rules`，完整输入与字段视图可通过 `discover_tools`（或 `fatebridge discover <tool>`）查询。
 
 ## 工具速查
 
-| 工具名（MCP / CLI） | REST 路由（`POST`） | 用途 | 调用合同 |
-| --- | --- | --- | --- |
-| `ziwei_birth_chart` | `/api/ziwei/birth-chart` | 本命十二宫、星曜、五行局、飞星四化与古典格局 | [ziwei_birth_chart.json](../../contracts/ziwei_birth_chart.json) |
-| `ziwei_timing` | `/api/ziwei/timing` | 大限、童限、小限、流年、流月、流日、流时与批量运限 | [ziwei_timing.json](../../contracts/ziwei_timing.json) |
-| `ziwei_rules` | `/api/ziwei/rules` | 紫微斗数流派、四化与星曜亮度规则查询 | [ziwei_rules.json](../../contracts/ziwei_rules.json) |
+| 工具名（MCP / CLI） | REST 路由（`POST`） | 用途 |
+| --- | --- | --- |
+| `ziwei_birth_chart` | `/api/ziwei/birth-chart` | 本命十二宫、星曜、五行局、飞星四化与古典格局 |
+| `ziwei_timing` | `/api/ziwei/timing` | 大限、童限、小限、流年、流月、流日、流时与批量运限 |
+| `ziwei_rules` | `/api/ziwei/rules` | 紫微斗数流派、四化与星曜亮度规则查询 |
 
 ## 核心规则与口径
 
@@ -25,7 +25,7 @@
 
 - `day_divide` 支持 `current`（晚子 23:00–23:59 算当日）与 `forward`（晚子算次日早子，农历日序、流日/流时天干及虚岁换岁同步翻日）。
 - `year_divide` 支持 `normal`（正月初一换年，默认）与 `exact`（立春换年）。
-- `horoscope_divide` 支持 `normal`（农历月建，默认）与 `exact`（节气月建）；`leap_month_policy` 统一覆盖本命与目标流月闰月规则（`split_at_day_15` / `all_current_month` / `all_next_month`）。
+- `horoscope_divide` 支持 `normal`（农历月建，默认）与 `exact`（节气月建）；`natal_leap_month_policy` 统一覆盖本命与目标流月闰月规则（`split_at_day_15` / `all_current_month` / `all_next_month`）。
 - `age_divide` 支持 `normal`（农历新年换岁）与 `birthday`（农历生日换岁）；`birth_utc_offset` / `analysis_utc_offset` 可在夏令时重复钟时下消歧。
 
 ## 输出与视图
