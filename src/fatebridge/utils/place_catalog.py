@@ -332,6 +332,61 @@ class SqlitePlaceIndex:
         self._country_cache[code] = info
         return info
 
+    def iter_major_places(
+        self,
+        *,
+        country: str | None = None,
+        continent: str | None = None,
+        min_population: int = 1_000_000,
+    ) -> list[PlaceEntry]:
+        """Return major city/municipality/special_region records sorted by id.
+
+        China records in the catalog do not carry population counts, so all
+        matching China cities are included when ``country == 'CN'`` or when
+        ``country is None`` alongside world cities with ``population >= min_population``.
+        """
+        clauses = ["p.level IN ('city', 'municipality', 'special_region')"]
+        params: list[object] = []
+        joins = ""
+
+        if country is not None:
+            country_code = country.strip().upper()
+            if not country_code:
+                return []
+            clauses.append("p.country = ?")
+            params.append(country_code)
+            if country_code != "CN":
+                clauses.append("p.population >= ?")
+                params.append(int(min_population))
+        else:
+            clauses.append("(p.country = 'CN' OR p.population >= ?)")
+            params.append(int(min_population))
+
+        if continent is not None:
+            continent_code = continent.strip().upper()
+            if not continent_code:
+                return []
+            joins = "INNER JOIN countries c ON c.code = p.country"
+            clauses.append("c.continent = ?")
+            params.append(continent_code)
+
+        sql = (
+            f"SELECT p.id, p.payload_json FROM places p {joins} "
+            f"WHERE {' AND '.join(clauses)} ORDER BY p.id ASC"
+        )
+        rows = self._conn.execute(sql, params).fetchall()
+        results: list[PlaceEntry] = []
+        for pid, payload_json in rows:
+            cached = self._place_cache.get(pid)
+            if cached is not None:
+                results.append(cached)
+                continue
+            entry = cast(PlaceEntry, json.loads(payload_json))
+            entry["normalized_aliases"] = tuple(entry["normalized_aliases"])
+            self._place_cache[pid] = entry
+            results.append(entry)
+        return results
+
 
 @lru_cache(maxsize=1)
 def get_place_index() -> SqlitePlaceIndex:
