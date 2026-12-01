@@ -501,7 +501,7 @@ def test_lifespan_time_window_filtering_and_default_omit_resolver() -> None:
             for sp in delivered["periods"][0]["subperiods"]:
                 assert sp["end_date"] >= w_start and sp["start_date"] <= w_end
         elif tool_name == "persian_directions":
-            # BIRTH (1995) in 2025-2030 is ages 29.5..35.6; verify window filter ran BEFORE max_hits=120
+            # BIRTH (1995) in 2025-2030 is ages 29.5..35.6; verify window filter ran cleanly
             for row in delivered["aspects"]:
                 assert w_start <= row["date"] <= w_end
             assert delivered["aspect_count"] == len(delivered["aspects"])

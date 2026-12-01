@@ -265,7 +265,6 @@ def build_decennials_payload(
     order_type: str = DECENNIAL_ORDER_ZODIACAL,
     day_method: str = DECENNIAL_DAY_METHOD_VALENS,
     calendar_type: str = DECENNIAL_CALENDAR_TRADITIONAL,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> DecennialsPayload:
@@ -354,31 +353,29 @@ def build_decennials_payload(
                 display_zone,
                 analysis_utc,
                 calendar_scale,
-                include_sublevel=include_full_timelines,
             )
             if overlaps_window(
                 period["start"], period["end"], window_start, window_end
             ):
-                if include_full_timelines:
-                    sub_payloads = [
-                        child.payload(
-                            birth_utc,
-                            display_zone,
-                            analysis_utc,
-                            calendar_scale,
-                            include_sublevel=False,
-                        )
-                        for child in interval.children(base_order)
-                    ]
-                    period["sublevel"] = [
-                        sub
-                        for sub in sub_payloads
-                        if overlaps_window(
-                            sub["start"], sub["end"], window_start, window_end
-                        )
-                    ]
+                sub_payloads = [
+                    child.payload(
+                        birth_utc,
+                        display_zone,
+                        analysis_utc,
+                        calendar_scale,
+                        include_sublevel=False,
+                    )
+                    for child in interval.children(base_order)
+                ]
+                period["sublevel"] = [
+                    sub
+                    for sub in sub_payloads
+                    if overlaps_window(
+                        sub["start"], sub["end"], window_start, window_end
+                    )
+                ]
                 timeline.append(period)
-    elif include_full_timelines:
+    else:
         timeline = [
             interval.payload(birth_utc, display_zone, analysis_utc, calendar_scale)
             for interval in intervals[:7]
@@ -397,15 +394,13 @@ def build_decennials_payload(
             display_zone,
             analysis_utc,
             calendar_scale,
-            include_sublevel=include_full_timelines,
         )
         children = active.children(base_order)
         sublevel = [
             child.payload(birth_utc, display_zone, analysis_utc, calendar_scale)
             for child in children
         ]
-        if include_full_timelines:
-            node["sublevel"] = sublevel
+        node["sublevel"] = sublevel
         current[index] = node
         active = next(
             (child for child, output in zip(children, sublevel) if output["active"]),
@@ -418,6 +413,7 @@ def build_decennials_payload(
         "current_level_1": current[0],
         "current_level_2": current[1],
         "current_level_3": current[2],
+        "timeline": timeline,
         "calculation_options": {
             "start_mode": start_mode,
             "order_type": order_type,
@@ -429,8 +425,6 @@ def build_decennials_payload(
             "timezone": birth_info.timezone,
         },
     }
-    if include_full_timelines or is_windowed:
-        result["timeline"] = timeline
     if window_start is not None:
         result["window_start"] = window_start
     if window_end is not None:

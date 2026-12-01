@@ -287,10 +287,6 @@ class AstroHoraryRequest(WesternEventClockFields):
         le=12,
         description="Optional derived house offset (1-12) counted from turned_from_house (or quesited_house), e.g. 5th from 7th = 11th radical house.",
     )
-    include_inactive_fortitude_rows: bool = Field(
-        default=False,
-        description="Whether audit output expands all 0-contribution inactive fortitude rows per planet (default false keeps row_catalog + active/unknown rows + inactive_row_codes).",
-    )
 
 
 class AstroElectionRequest(WesternEventClockFields):

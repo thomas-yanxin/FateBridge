@@ -157,7 +157,6 @@ def evaluate_fortitudes(
     *,
     house_system: str | None,
     zodiac_type: str | None,
-    include_inactive_rows: bool = True,
 ) -> dict[str, Any]:
     """Evaluate every printed row; unknown required facts never contribute zero."""
     if not set(states) <= PLANETS:
@@ -507,22 +506,18 @@ def evaluate_fortitudes(
                         positive += contribution
                     elif contribution < 0:
                         negative += -contribution
-            if include_inactive_rows or status in {"satisfied", "unknown"}:
-                row_entry: dict[str, Any] = {
-                    "code": code,
-                    "applicable": applicable,
-                    "satisfied": holds if applicable else None,
-                    "contribution": contribution,
-                    "status": status,
-                    "inputs": facts,
-                    "source_pages": pages,
-                }
-                if include_inactive_rows:
-                    row_entry["group"] = group
-                    row_entry["condition"] = condition
-                    row_entry["label_zh"] = ROW_LABELS_ZH[code]
-                    row_entry["points"] = points
-                rows.append(row_entry)
+            if status in {"satisfied", "unknown"}:
+                rows.append(
+                    {
+                        "code": code,
+                        "applicable": applicable,
+                        "satisfied": holds if applicable else None,
+                        "contribution": contribution,
+                        "status": status,
+                        "inputs": facts,
+                        "source_pages": pages,
+                    }
+                )
             else:
                 inactive_row_codes.append(code)
         unknown = unknown_codes
@@ -546,9 +541,11 @@ def evaluate_fortitudes(
             "applied_conditions": applied_conditions,
             "row_count": len(ROW_SPECS),
         }
-        body_payload: dict[str, Any] = {**summary, "rows": rows}
-        if not include_inactive_rows:
-            body_payload["inactive_row_codes"] = inactive_row_codes
+        body_payload: dict[str, Any] = {
+            **summary,
+            "rows": rows,
+            "inactive_row_codes": inactive_row_codes,
+        }
         bodies[planet] = body_payload
         summaries[planet] = summary
     row_catalog = {
@@ -583,7 +580,6 @@ def evaluate_fortitudes(
             181,
         ],
         "row_count_per_planet": len(ROW_SPECS),
-        "include_inactive_rows": include_inactive_rows,
         "row_catalog": row_catalog,
         "planets": bodies,
         "summary": summaries,

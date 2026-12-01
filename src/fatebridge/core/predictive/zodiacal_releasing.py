@@ -350,7 +350,6 @@ def build_zodiacal_releasing_for_lot(
     display_timezone: tzinfo,
     start_sign: str,
     fortune_sign: str,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
     max_level: int | None = None,
@@ -583,14 +582,13 @@ def build_zodiacal_releasing_for_lot(
         else []
     )
 
-    if include_full_timelines:
-        track["level_1_timeline"] = cleaned_l1
-        if effective_max_level >= 2:
-            track["level_2_timeline"] = cleaned_l2
-        if effective_max_level >= 3:
-            track["level_3_timeline"] = cleaned_l3
-        if effective_max_level >= 4:
-            track["level_4_timeline"] = cleaned_l4
+    track["level_1_timeline"] = cleaned_l1
+    if effective_max_level >= 2:
+        track["level_2_timeline"] = cleaned_l2
+    if effective_max_level >= 3:
+        track["level_3_timeline"] = cleaned_l3
+    if effective_max_level >= 4:
+        track["level_4_timeline"] = cleaned_l4
     return track
 
 
@@ -613,7 +611,6 @@ def _unresolved_lot_payload(lot_key: str) -> dict[str, Any]:
 def _unresolved_releasing_track(
     lot_key: str,
     *,
-    include_full_timelines: bool = True,
     is_windowed: bool = False,
     effective_max_level: int = 4,
 ) -> dict[str, Any]:
@@ -637,14 +634,13 @@ def _unresolved_releasing_track(
         track["current_level_3"] = None
     if effective_max_level >= 4:
         track["current_level_4"] = None
-    if include_full_timelines:
-        track["level_1_timeline"] = []
-        if effective_max_level >= 2:
-            track["level_2_timeline"] = []
-        if effective_max_level >= 3:
-            track["level_3_timeline"] = []
-        if effective_max_level >= 4:
-            track["level_4_timeline"] = []
+    track["level_1_timeline"] = []
+    if effective_max_level >= 2:
+        track["level_2_timeline"] = []
+    if effective_max_level >= 3:
+        track["level_3_timeline"] = []
+    if effective_max_level >= 4:
+        track["level_4_timeline"] = []
     return track
 
 
@@ -670,7 +666,6 @@ def build_zodiacal_releasing_payload(
     *,
     analysis_datetime: datetime,
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
     lots: Sequence[str] | None = None,
@@ -711,7 +706,6 @@ def build_zodiacal_releasing_payload(
         for lot_name in selected_lots:
             unresolved_payload[lot_name] = _unresolved_releasing_track(
                 lot_key_map[lot_name],
-                include_full_timelines=include_full_timelines,
                 is_windowed=is_windowed,
                 effective_max_level=effective_max_level,
             )
@@ -752,7 +746,6 @@ def build_zodiacal_releasing_payload(
             display_timezone=display_timezone,
             start_sign=start_sign_map[lot_name],
             fortune_sign=fortune_sign,
-            include_full_timelines=include_full_timelines,
             window_start=window_start,
             window_end=window_end,
             max_level=max_level,

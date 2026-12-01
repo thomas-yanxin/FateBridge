@@ -7,6 +7,8 @@ significator assignment, source conditions and the snapshot.
 
 from fractions import Fraction
 
+import pytest
+
 from fatebridge.core.astro.astrology_horary import (
     CATEGORY_LABELS_ZH,
     HOUSE_BY_CATEGORY,
@@ -137,7 +139,26 @@ def test_horary_querent_is_ascendant_ruler_and_quesited_house_matches_topic() ->
     assert result["perfection"]["intervening_contacts_count"] == 19
     assert result["perfection"]["sequence_conditions_unverified"] is True
     assert result["fortitudes"]["row_catalog"]
-    assert result["fortitudes"]["include_inactive_rows"] is False
+    assert "include_inactive_rows" not in result["fortitudes"]
+    catalog_codes = set(result["fortitudes"]["row_catalog"])
+    for planet_payload in result["fortitudes"]["planets"].values():
+        assert "inactive_row_codes" in planet_payload
+        active_codes = {row["code"] for row in planet_payload["rows"]}
+        inactive_codes = set(planet_payload["inactive_row_codes"])
+        assert all(
+            row["status"] in {"satisfied", "unknown"} for row in planet_payload["rows"]
+        )
+        assert not (active_codes & inactive_codes)
+        assert active_codes | inactive_codes == catalog_codes
+
+
+def test_horary_rejects_removed_include_inactive_fortitude_rows() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.core.requests.western_events import AstroHoraryRequest
+
+    with pytest.raises(ValidationError):
+        AstroHoraryRequest(**QUESTION, include_inactive_fortitude_rows=True)  # type: ignore[call-arg]
 
 
 def test_horary_unknown_category_is_rejected() -> None:

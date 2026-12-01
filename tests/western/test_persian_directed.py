@@ -65,6 +65,7 @@ def test_independent_decimal_chronology_and_dates() -> None:
         _CAPTURE_LONGITUDES.copy(),
         _CAPTURE_CUSPS.copy(),
         birth_datetime=_CAPTURE_BIRTH,
+        max_hits=120,
     )
     assert payload["max_age_years"] == 90.0
     with localcontext() as context:
@@ -197,3 +198,23 @@ def test_persian_hit_limit_keeps_the_first_actual_age_with_equal_display_labels(
     assert result["aspect_count"] == 1
     assert result["aspects"][0]["age"] == 1
     assert result["aspects"][0]["significator"] == "neptune"
+
+
+def test_persian_default_max_hits_none_returns_all_hits() -> None:
+    from fatebridge.core.requests.western_lifespan import AstroPersianDirectedRequest
+
+    req = AstroPersianDirectedRequest(
+        name="PersianFull",
+        **{k: v for k, v in _BIRTH_1998.items() if k != "use_true_solar_time"},
+    )
+    assert req.max_hits is None
+    full_payload = build_persian_directed_payload(
+        _CAPTURE_LONGITUDES.copy(),
+        _CAPTURE_CUSPS.copy(),
+        birth_datetime=_CAPTURE_BIRTH,
+    )
+    assert full_payload["aspect_count"] == full_payload["aspects_total_count"] == 570
+    assert len(full_payload["aspects"]) == 570
+    service_res = calculate_persian_directed(**_BIRTH_1998)
+    assert service_res["aspect_count"] == service_res["aspects_total_count"]
+    assert service_res["aspect_count"] > 120
