@@ -31,7 +31,7 @@
 ## 输出与视图
 
 - **本命盘（`ziwei_birth_chart`）**：返回 `ming_gong`、`shen_gong`、`laiyin_gong`、`zidou_branch`、`wuxing_ju`、`daxian_direction`、`sihua`、`chart_masters`、`calendar_cycles`、`void_systems`、`flying_sihua`（十二宫飞星四化、离心自化、向心自化、忌冲与禄转忌/忌转忌）及 36 项确定性古典 `named_patterns`。
-- **运限盘（`ziwei_timing`）**：返回 `nominal_age`、`doujun_branch`（流年斗君）、1–6 岁激活态 `childhood_limit`（一命二财三疾厄，四岁夫妻五福德，六岁官禄）及 `scopes`（大限、小限、流年、流月、流日、流时）；另支持 `include_decadal_list`、`include_yearly_list`、`include_monthly_list` 一次性返回批量运限速览。
+- **运限盘（`ziwei_timing`）**：返回 `nominal_age`、`doujun_branch`（流年斗君）、1–6 岁激活态 `childhood_limit`（一命二财三疾厄，四岁夫妻五福德，六岁官禄）及 `scopes`（大限、小限、流年、流月、流日、流时）；并通过统一 `omit_views` 与 `include`/`fields` 提供 `decadal_list`、`yearly_list`、`monthly_list` 批量运限速览（传入时间窗时按跨度自动展开）。
 
 ## 调用示例
 

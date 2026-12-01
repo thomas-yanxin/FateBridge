@@ -154,8 +154,24 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
     month_years = {row["lunar_year"] for row in out["monthly_list"]}
     assert {2024, 2025, 2026}.issubset(month_years)
 
-    # Explicit include_monthly_list=False disables monthly_list
-    no_months = fatebridge.run(
+    # Long (>60m) window auto-enables decadal_list + yearly_list while keeping monthly_list omitted
+    long_win = fatebridge.run(
+        "ziwei_timing",
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        window_start="2020-01-01",
+        window_end="2026-12-31",
+    )
+    assert "monthly_list" not in long_win
+    assert long_win["yearly_list"]
+    assert long_win["decadal_list"]
+
+    # Explicit fields=["yearly_list"] projects strictly to yearly_list without extra switches
+    only_years = fatebridge.run(
         "ziwei_timing",
         birth_year=1990,
         birth_month=5,
@@ -165,10 +181,9 @@ def test_ziwei_timing_window_anchors_and_auto_enables_multi_year_lists() -> None
         birth_timezone="Asia/Shanghai",
         window_start="2025-01-01",
         window_end="2026-12-31",
-        include_monthly_list=False,
+        fields=["yearly_list"],
     )
-    assert "monthly_list" not in no_months
-    assert no_months["yearly_list"]
+    assert set(only_years) == {"yearly_list"}
 
 
 def test_zodiacal_releasing_no_window_periods_and_level_caps() -> None:

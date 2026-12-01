@@ -48,9 +48,9 @@ REST 可通过 `--data-binary @docs/examples/fengshui-home.json` 发送到对应
   "context": {"analysis_year": 2026, "analysis_month": 10, "analysis_day": 12, "analysis_hour": 12, "analysis_timezone": "Asia/Shanghai", "analysis_place": "北京"},
   "calls": [
     {"id": "bazi", "tool": "bazi_overview", "subject": "p1", "fields": ["four_pillars", "day_master"]},
-    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31", "include_yearly_list": true}, "include": ["mutagen_links"]}
+    {"id": "ziwei", "tool": "ziwei_timing", "subject": "p1", "arguments": {"window_start": "2026-01-01", "window_end": "2027-12-31"}, "include": ["mutagen_links"]}
   ]
 }
 ```
 
-核对响应时先检查协议状态与顶层错误包络，再查看各层 `status`、`coverage` 与 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）；`partial` 表示对应层范围受限但已有部分事实可解释。需要无损完整输出载荷时请省略 `--fields` 并传入 `include=["*"]`（CLI `--include "*"`），参见[输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
+核对响应时先检查协议状态与顶层错误包络，再查看各层 `status`、`coverage` 与 `run_metadata.omitted_views`（未归组或局部省略路径记入 `omitted_fields`）；`partial` 表示对应层范围受限但已有部分事实可解释。需要无损完整输出载荷时传入 `include=["*"]`（CLI `--include "*"`），或将 `include` 与 `fields` 组合用于精确投影，参见[输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。

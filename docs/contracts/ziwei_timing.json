@@ -306,27 +306,6 @@
         ],
         "type": "string"
       },
-      "include_decadal_list": {
-        "description": "是否返回十二步大限速览列表（decadal_list）；省略时无窗口默认 false，窗口跨度 > 60 个月自动开启。",
-        "type": [
-          "boolean",
-          "null"
-        ]
-      },
-      "include_monthly_list": {
-        "description": "是否返回流月速览列表（monthly_list）；省略时无窗口默认 false，窗口跨度 <= 60 个月时自动开启。",
-        "type": [
-          "boolean",
-          "null"
-        ]
-      },
-      "include_yearly_list": {
-        "description": "是否返回流年速览列表（yearly_list）；省略时无窗口默认 false，传入 window_start/window_end 时自动开启。",
-        "type": [
-          "boolean",
-          "null"
-        ]
-      },
       "leap_month_policy": {
         "description": "闰月月序口径：split_at_day_15（十五日前作当月、十六日起作下月）、all_current_month（全月作当月）、all_next_month（全月作下月）。",
         "enum": [
