@@ -30,6 +30,7 @@ from fatebridge.core.fengshui.models import (
 )
 from fatebridge.services.fengshui import (
     calculate_fengshui_assessment,
+    calculate_monthly_stars,
     calculate_xuankong_natal,
 )
 
@@ -144,7 +145,6 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
             "placements": [
                 {"object_id": "door", "purpose": "door", "location_direction": "se"}
             ],
-            "analyze_layout": True,
         }
     )
     out = calculate_fengshui_assessment(req)
@@ -239,7 +239,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
         with pytest.raises(ValidationError):
             cls.model_validate({"timezone_name": "Asia/Shanghai"})
 
-    # XuankongRequest & AssessRequest propagation + auto-methods + analyze_layout
+    # XuankongRequest & AssessRequest propagation + auto-methods + layout_analysis
     xk = XuankongRequest.model_validate(
         {
             "house": {"facing_degrees": 180},
@@ -275,7 +275,6 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             },
         }
     )
-    assert assess.analyze_layout is True
     assert set(assess.selected_methods) == {
         "xuankong_natal",
         "annual_stars",
@@ -294,3 +293,86 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
     assert assessed["status"] == "partial"
     assert "layout_analysis" in assessed
     assert "palace_overlay" in assessed
+
+
+def test_removed_switches_and_constant_ruleset_ids() -> None:
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.services.tool_catalog import all_catalog
+
+    for cls, bad_kwargs in (
+        (models.DirectionsRequest, {"ruleset_id": "houtian_directions_v1"}),
+        (models.MingguaRequest, {"ruleset_id": "bazhai_sitting_v1"}),
+        (models.Occupant, {"ruleset_id": "bazhai_sitting_v1"}),
+        (models.BazhaiRequest, {"ruleset_id": "bazhai_sitting_v1"}),
+        (models.JinsuoRequest, {"ruleset_id": "jinsuo_basic_fixed_v1"}),
+        (models.AnnualRequest, {"ruleset_id": "annual_zibai_lichun_v1"}),
+        (models.MonthlyRequest, {"ruleset_id": "monthly_zibai_jie_v1"}),
+        (models.MonthlyRequest, {"include_daily_hourly": False}),
+        (models.CityGateRequest, {"ruleset_id": "shen_city_gate_v1"}),
+        (models.FixedLingzhengRequest, {"ruleset_id": "shen_fixed_lingzheng_v1"}),
+        (
+            models.XuankongInterpretationRequest,
+            {"ruleset_id": "xuankong_conditioned_v1"},
+        ),
+        (models.XuankongRequest, {"ruleset_id": "xuankong_zhongzhou_v1"}),
+        (AssessRequest, {"analyze_layout": True, "effective_year": 2026}),
+        (
+            AssessRequest,
+            {"jinsuo_ruleset_id": "jinsuo_basic_fixed_v1", "effective_year": 2026},
+        ),
+        (
+            AssessRequest,
+            {"annual_ruleset_id": "annual_zibai_lichun_v1", "effective_year": 2026},
+        ),
+    ):
+        with pytest.raises(ValidationError):
+            cls.model_validate(bad_kwargs)
+
+    # MonthlyRequest with query_at always computes daily_stars & hourly_stars;
+    # daily_hourly_palaces stays omitted by default via omit_views.
+    monthly_raw = calculate_monthly_stars(
+        models.MonthlyRequest(query_at="2026-02-04T12:00:00+08:00")
+    )
+    assert "palaces" in monthly_raw["layers"]["monthly_stars"]["daily_stars"]
+    assert "palaces" in monthly_raw["layers"]["monthly_stars"]["hourly_stars"]
+
+    specs = {s.name: s for s in all_catalog() if s.family == "fengshui"}
+    options = ExecutionOptions(as_of="2026-10-12T12:00:00+08:00")
+    m_spec = specs["fengshui_monthly_stars"]
+    m_exec = execute_with_receipt(
+        m_spec,
+        m_spec.request_model.model_validate({"query_at": "2026-02-04T12:00:00+08:00"}),
+        options=options,
+    )
+    m_default = deliver_response(m_exec, spec=m_spec)
+    assert "daily_stars" in m_default["layers"]["monthly_stars"]
+    assert "palaces" not in m_default["layers"]["monthly_stars"]["daily_stars"]
+    assert "palaces" not in m_default["layers"]["monthly_stars"]["hourly_stars"]
+    assert "daily_hourly_palaces" in m_default["run_metadata"]["omitted_views"]
+
+    # Assess without placements skips layout_analysis
+    no_layout = calculate_fengshui_assessment(
+        AssessRequest.model_validate({"effective_year": 2026})
+    )
+    assert "layout_analysis" not in no_layout
+
+    # Xuankong interpretation keeps constant ruleset_id output and optional doctrine overlays
+    xk_res = calculate_xuankong_natal(
+        XuankongRequest.model_validate(
+            {
+                "house": {"facing_degrees": 180},
+                "period": {"period_number": 8},
+                "current_period_number": 9,
+                "interpretation": {
+                    "timeliness_ruleset_id": "wang_zhongzhou_timeliness_v1",
+                    "host_guest_ruleset_id": "shen_2011_host_guest_v1",
+                },
+            }
+        )
+    )
+    interp = xk_res["layers"]["xuankong_natal"]["interpretation"]
+    assert interp["ruleset_id"] == "xuankong_conditioned_v1"
+    assert interp["timeliness_ruleset_id"] == "wang_zhongzhou_timeliness_v1"
+    assert "host_guest_analysis" in interp

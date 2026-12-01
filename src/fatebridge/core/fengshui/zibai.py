@@ -658,7 +658,7 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
         result["flight_path"] = list(raw_rule_data("flight_path"))
         if has_window:
             result["window_matched"] = True
-    if req.query_at is not None and req.include_daily_hourly:
+    if req.query_at is not None:
         result["daily_stars"] = daily_stars(req.query_at, req.analysis_timezone)
         result["hourly_stars"] = hourly_stars(req.query_at, req.analysis_timezone)
     return result

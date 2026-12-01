@@ -99,12 +99,6 @@ _XUANKONG_OMIT_VIEWS: dict[str, OmitView] = {
 }
 
 
-def _explicit_daily_hourly(request: BaseModel) -> bool:
-    return "include_daily_hourly" in request.model_fields_set and bool(
-        getattr(request, "include_daily_hourly", False)
-    )
-
-
 def _build_fengshui_specs() -> list[ToolSpec]:
     specs: list[ToolSpec] = []
     entries: tuple[
@@ -395,7 +389,6 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                         "layers.monthly_stars.hourly_stars.palaces",
                     ),
                     purpose="日紫白与时紫白九宫完整飞星盘面。",
-                    unomit_when=_explicit_daily_hourly,
                 ),
             },
         ),

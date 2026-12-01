@@ -222,11 +222,7 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
     if "bazhai" in request.selected_methods:
         layers["bazhai"] = bazhai(request)
     if "jinsuo" in request.selected_methods:
-        layers["jinsuo"] = jinsuo(
-            JinsuoRequest(
-                features=request.features, ruleset_id=request.jinsuo_ruleset_id
-            )
-        )
+        layers["jinsuo"] = jinsuo(JinsuoRequest(features=request.features))
     if "annual_stars" in request.selected_methods:
         layers["annual_stars"] = annual_stars(
             AnnualRequest(
@@ -235,7 +231,6 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
                     None if request.effective_year is not None else request.query_at
                 ),
                 analysis_timezone=request.analysis_timezone,
-                ruleset_id=request.annual_ruleset_id,
             )
         )
     if "xuankong_natal" in request.selected_methods:
@@ -246,7 +241,6 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
                 house=request.house,
                 period=request.xuankong.period,
                 current_period_number=request.xuankong.current_period_number,
-                ruleset_id=request.xuankong.ruleset_id,
                 interpretation=request.xuankong.interpretation,
                 city_gate=request.xuankong.city_gate,
             )
@@ -260,7 +254,7 @@ def calculate_fengshui_assessment(request: AssessRequest) -> dict[str, Any]:
         layers["monthly_stars"] = monthly_stars(monthly)
 
     layers = {name: layers[name] for name in request.selected_methods}
-    layout = analyze_layout(request, layers) if request.analyze_layout else None
+    layout = analyze_layout(request, layers) if request.placements else None
     palace_overlay = build_palace_overlay(layers)
     return compose_fengshui_result(
         layers, _differences(layers), layout=layout, palace_overlay=palace_overlay
