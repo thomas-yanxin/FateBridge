@@ -358,8 +358,8 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
         ),
     )
     composite_house_method: Literal["cusp_midpoints", "mc_latitude"] = Field(
-        default="cusp_midpoints",
-        description="Composite house cusp method: 'cusp_midpoints' (default short-arc cusp midpoints) or 'mc_latitude' (Composite MC + mean latitude derived houses).",
+        default="mc_latitude",
+        description="Composite house cusp method: 'mc_latitude' (default, Composite MC + mean latitude derived houses) or 'cusp_midpoints' (short-arc cusp midpoints).",
     )
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
         default="error",

@@ -132,8 +132,8 @@ class TwoFactorContact(ReferenceAngleGeometry):
     equation: str | None = None
     orb: float | None = None
     signed_orb: float | None = None
-    factor_offset_degrees: int | None = None
-    aspect_degrees: int | None = None
+    factor_offset_degrees: int | float | None = None
+    aspect_degrees: int | float | None = None
     separation_degrees: float | None = None
     rule_id: str | None = None
     contains_hypothetical: bool | None = None

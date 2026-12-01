@@ -35,7 +35,9 @@ def _condition(
         status=(
             "unverified"
             if passed is None
-            else "satisfied" if passed else "not_satisfied"
+            else "satisfied"
+            if passed
+            else "not_satisfied"
         ),
     )
 
@@ -164,25 +166,28 @@ def evaluate_event_paths(
     if (
         direct
         and direct["phase"] == "applying"
-        and direct["aspect"] == "conjunction"
-        and all(v is not None and v > 0 for v in velocities)
-        and velocities[0] != velocities[1]
+        and all(v is not None and v != 0 for v in velocities)
+        and (abs(velocities[0]) != abs(velocities[1]) or velocities[0] != velocities[1])
     ):
         applicant, recipient = sorted(
             (querent, quesited),
-            key=lambda p: states[p]["longitude_speed"],
+            key=lambda p: (
+                abs(states[p]["longitude_speed"]),
+                LIGHT_WEIGHT_ORDER.index(p),
+            ),
             reverse=True,
         )
+        applicant_speed = states[applicant]["longitude_speed"]
         for event in transitions:
             if (
                 event["kind"] == "station"
                 and event["bodies"] == [applicant]
-                and event["direction"] < 0
+                and event["direction"] * applicant_speed < 0
             ):
-                # The recipient must still move forward when the applicant
-                # reverses (p111). Overlapping closed root brackets, including
-                # a station touching the question epoch, cannot establish this
-                # by sorting their rounded representative instants.
+                # The recipient must still move in its current direction when the
+                # applicant reverses (p111). Overlapping closed root brackets,
+                # including a station touching the question epoch, cannot establish
+                # this by sorting their rounded representative instants.
                 recipient_reversal_may_precede = any(
                     e["kind"] == "station"
                     and e["bodies"] == [recipient]
@@ -215,16 +220,16 @@ def evaluate_event_paths(
                             "recipient": recipient,
                             "station": event,
                             "source_pages": [111],
-                            "scope": "Prograde applicant turns retrograde before first principal contact in this window; recipient has no observed reversal before it. Not an assertion about all later contacts.",
+                            "scope": "Applicant reverses direction before first principal contact in this window; recipient has no observed reversal before it. Not an assertion about all later contacts.",
                         }
                     )
-        if future and future["aspect"] == "conjunction":
+        if future is not None:
             for third in LIGHT_WEIGHT_ORDER:
                 speed = states[third]["longitude_speed"]
                 if (
                     third in {querent, quesited}
                     or speed is None
-                    or speed <= states[applicant]["longitude_speed"]
+                    or abs(speed) <= abs(applicant_speed)
                 ):
                     continue
                 for a in intervention:
@@ -233,18 +238,17 @@ def evaluate_event_paths(
                     for b in intervention:
                         if (
                             event_involves(b, third, recipient)
-                            and a["aspect"] == b["aspect"]
                             and a["root_bracket_tt"][1] < b["root_bracket_tt"][0]
                             and b["root_bracket_tt"][1] < future["root_bracket_tt"][0]
                             and all(
-                                e["states"][p]["speed"] > 0
+                                e["states"][p]["speed"] != 0
                                 for e in (a, b)
                                 for p in e["bodies"]
                             )
-                            and a["states"][third]["speed"]
-                            > a["states"][applicant]["speed"]
-                            and b["states"][third]["speed"]
-                            > b["states"][recipient]["speed"]
+                            and abs(a["states"][third]["speed"])
+                            > abs(a["states"][applicant]["speed"])
+                            and abs(b["states"][third]["speed"])
+                            > abs(b["states"][recipient]["speed"])
                         ):
                             result["prohibition_patterns"].append(
                                 {

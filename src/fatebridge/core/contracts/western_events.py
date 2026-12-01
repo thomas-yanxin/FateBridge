@@ -356,11 +356,21 @@ class ProhibitionPattern(PartialOutput):
     scope: str | None = None
 
 
+class FrustrationPattern(PartialOutput):
+    applicant: str | None = None
+    recipient: str | None = None
+    intervening_planet: str | None = None
+    intervening_contact: PlanetaryEvent | None = None
+    principal_contact: PlanetaryEvent | None = None
+    source_pages: list[int] | None = None
+
+
 class LillyEventPaths(PartialOutput):
     status: str | None = None
     paths: list[LillyEventPath] | None = None
     refranation_patterns: list[RefranationPattern] | None = None
     prohibition_patterns: list[ProhibitionPattern] | None = None
+    frustration_patterns: list[FrustrationPattern] | None = None
     reception_epoch_policy: str | None = None
     source_pages: list[int] | None = None
     scope: str | None = None
@@ -823,6 +833,8 @@ class PlanetReturn(PartialOutput):
     most_recent_return: ReturnMoment | None = None
     next_return: ReturnMoment | None = None
     returns_in_window: list[ReturnMoment] | None = None
+    returns_total_count: int | None = None
+    returns_truncated: bool | None = None
 
 
 class ExtraReturns(SystemOutput):

@@ -9,6 +9,7 @@ physical fixed-star positions have their own owner and source receipts.
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from fractions import Fraction
 from typing import Any
 
@@ -315,16 +316,15 @@ def in_halb(
     above_horizon: bool | None,
     orientality_value: str | None,
 ) -> bool | None:
-    """The selected of-sect and hemisphere predicate, without sign gender.
+    """Classical hemisphere-by-sect predicate (halb/hayyiz without sign gender).
 
-    Matching sect is required; day planets are above by day and night planets
-    above by night. Missing sect, planetary sect or horizon stays unknown.
+    Day planets are in their proper hemisphere above the horizon by day and
+    below by night; night planets are below the horizon by day and above by
+    night. Missing planetary sect, chart sect or horizon stays unknown.
     """
     own = planet_sect(planet, orientality_value)
     if own is None or chart_sect is None or above_horizon is None:
         return None
-    if own != chart_sect:
-        return False
     if chart_sect == "day":
         return above_horizon if own == "day" else not above_horizon
     return not above_horizon if own == "day" else above_horizon
@@ -633,8 +633,16 @@ def build_topic_almutens(
 
 
 # Lot formulas: lon = (a + b − c) mod 360, with day/night reversal. Marker keys
-# index into the longitude table (asc / sun / moon / planets).
-# Ported verbatim from horosa data/lots.js (卜卦构建清单 §1.5).
+# index into the longitude table (asc / sun / moon / planets / derived lots).
+HERMETIC_LOT_ORDER: tuple[str, ...] = (
+    "fortune",
+    "spirit",
+    "eros",
+    "necessity",
+    "courage",
+    "victory",
+    "nemesis",
+)
 LOTS: dict[str, dict[str, Any]] = {
     "fortune": {
         "cn": "福点",
@@ -645,6 +653,31 @@ LOTS: dict[str, dict[str, Any]] = {
         "cn": "精神点",
         "day": ["asc", "sun", "moon"],
         "night": ["asc", "moon", "sun"],
+    },
+    "eros": {
+        "cn": "爱欲点",
+        "day": ["asc", "venus", "spirit"],
+        "night": ["asc", "spirit", "venus"],
+    },
+    "necessity": {
+        "cn": "必然点",
+        "day": ["asc", "fortune", "mercury"],
+        "night": ["asc", "mercury", "fortune"],
+    },
+    "courage": {
+        "cn": "勇气点",
+        "day": ["asc", "fortune", "mars"],
+        "night": ["asc", "mars", "fortune"],
+    },
+    "victory": {
+        "cn": "胜利点",
+        "day": ["asc", "jupiter", "spirit"],
+        "night": ["asc", "spirit", "jupiter"],
+    },
+    "nemesis": {
+        "cn": "报应点",
+        "day": ["asc", "fortune", "saturn"],
+        "night": ["asc", "saturn", "fortune"],
     },
     "marriage": {
         "cn": "婚姻点",
@@ -659,7 +692,7 @@ LOTS: dict[str, dict[str, Any]] = {
 }
 
 
-def lot_longitude(formula: list[str], lons: dict[str, float]) -> Fraction | None:
+def lot_longitude(formula: list[str], lons: Mapping[str, Angle]) -> Fraction | None:
     """Evaluate a lot on the exact supplied coordinates if all markers exist."""
     a = lons.get(formula[0])
     b = lons.get(formula[1])
@@ -669,25 +702,27 @@ def lot_longitude(formula: list[str], lons: dict[str, float]) -> Fraction | None
     return combine_longitudes_exact(a, b, -c)
 
 
-def compute_lot(formula: list[str], lons: dict[str, float]) -> float | None:
+def compute_lot(formula: list[str], lons: Mapping[str, Angle]) -> float | None:
     """Deliver the lot as a sign-preserving longitude if all markers exist."""
     longitude = lot_longitude(formula, lons)
     return longitude_float(longitude) if longitude is not None else None
 
 
 def build_lots_layer(
-    lons: dict[str, float],
+    lons: Mapping[str, Angle],
     is_day: bool,
     *,
     lot_longitudes: dict[str, Fraction] | None = None,
 ) -> dict[str, Any]:
     """Build lot records and optionally retain working angles for geometry."""
     out: dict[str, Any] = {}
+    work_lons: dict[str, Angle] = dict(lons)
     for lot_id, definition in LOTS.items():
         formula = definition["day"] if is_day else definition["night"]
-        lon = lot_longitude(formula, lons)
+        lon = lot_longitude(formula, work_lons)
         if lon is None:
             continue
+        work_lons[lot_id] = lon
         if lot_longitudes is not None:
             lot_longitudes[lot_id] = lon
         sign_index, degree = divmod(lon, 30)
@@ -879,8 +914,6 @@ def build_classical_patterns(
     besiegement: dict[str, str] = {}
     n = len(ordered)
     for index, planet in enumerate(ordered):
-        if planet["id"] in BENEFICS or planet["id"] in MALEFICS:
-            continue
         prev_p = ordered[(index - 1) % n]
         next_p = ordered[(index + 1) % n]
         within_orb = (
@@ -897,18 +930,23 @@ def build_classical_patterns(
             besiegement[planet["id"]] = "enclosed_by_benefics"
 
     # --- bonification / maltreatment by aspect to benefics / malefics ---
+    bonifying_aspects = frozenset({"conjunction", "sextile", "trine"})
+    maltreating_aspects = frozenset({"conjunction", "square", "opposition"})
     bonification: dict[str, dict[str, list[str]]] = {
         pid: {"bonified_by": [], "maltreated_by": []} for pid in ids
     }
     for aspect in aspects:
         a, b = aspect.get("source"), aspect.get("target")
+        aspect_name = aspect.get("aspect")
         for source, target in ((a, b), (b, a)):
             if target not in bonification:
                 continue
-            if source in BENEFICS:
-                bonification[target]["bonified_by"].append(source)
-            elif source in MALEFICS:
-                bonification[target]["maltreated_by"].append(source)
+            if source in BENEFICS and aspect_name in bonifying_aspects:
+                if source not in bonification[target]["bonified_by"]:
+                    bonification[target]["bonified_by"].append(source)
+            elif source in MALEFICS and aspect_name in maltreating_aspects:
+                if source not in bonification[target]["maltreated_by"]:
+                    bonification[target]["maltreated_by"].append(source)
 
     # --- translation & collection of light (need applying/separating) ---
     # Aspect angle between two traditional planets, keyed by the unordered pair.

@@ -91,6 +91,17 @@ def relationship_focus_block(
     }
 
 
+def _synastry_points(chart: dict[str, Any]) -> list[dict[str, Any]]:
+    """Combine chart planets with resolved Ascendant and Midheaven for modern synastry."""
+    points = list(chart.get("planets", []))
+    angles = chart.get("angles") or {}
+    for angle_id in ("ascendant", "midheaven"):
+        angle = angles.get(angle_id)
+        if isinstance(angle, dict) and angle.get("longitude") is not None:
+            points.append({"id": angle_id, "longitude": angle["longitude"]})
+    return points
+
+
 def build_relative_payload(
     inner_birth: AstroBirthInfo,
     outer_birth: AstroBirthInfo,
@@ -99,7 +110,7 @@ def build_relative_payload(
     zodiacal: int = 0,
     relationship_focus: str | None = None,
     davison_variant: str = "uncorrected",
-    composite_house_method: str = "midpoint",
+    composite_house_method: str = "mc_latitude",
     high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     """Calculate both natal charts and the selected relationship layer."""
@@ -120,11 +131,13 @@ def build_relative_payload(
         zodiacal_info=zodiacal_info,
         high_latitude_fallback=high_latitude_fallback,
     )
+    inner_synastry_points = _synastry_points(inner_chart)
+    outer_synastry_points = _synastry_points(outer_chart)
     inner_to_outer_aspects = _build_directional_relative_aspects(
-        inner_chart["planets"], outer_chart["planets"]
+        inner_synastry_points, outer_synastry_points
     )
     outer_to_inner_aspects = _build_directional_relative_aspects(
-        outer_chart["planets"], inner_chart["planets"]
+        outer_synastry_points, inner_synastry_points
     )
     synastry_aspects = _flatten_directional_relative_aspects(
         inner_to_outer_aspects, source_key="source", target_key="target"
@@ -149,6 +162,7 @@ def build_relative_payload(
             zodiacal_info=zodiacal_info,
             composite_house_method=composite_house_method,
             midpoint_latitude=(inner_birth.latitude + outer_birth.latitude) / 2.0,
+            high_latitude_fallback=high_latitude_fallback,
         )
     elif normalized_mode == "timespace":
         primary_chart = _build_timespace_chart(
@@ -157,6 +171,7 @@ def build_relative_payload(
             house_system_info=relative_house_system,
             zodiacal_info=zodiacal_info,
             davison_variant=davison_variant,
+            high_latitude_fallback=high_latitude_fallback,
         )
     elif normalized_mode == "marks":
         relationship_birth, _ = davison_birth(
@@ -169,6 +184,7 @@ def build_relative_payload(
                 house_system_info=relative_house_system,
                 zodiacal_info=zodiacal_info,
                 davison_variant=davison_variant,
+                high_latitude_fallback=high_latitude_fallback,
             )
             for role, person in (("inner", inner_birth), ("outer", outer_birth))
         }
@@ -182,10 +198,10 @@ def build_relative_payload(
         zodiacal_info=zodiacal_info,
     )
     inner_to_outer_midpoint = _build_directional_relative_midpoints(
-        inner_chart["planets"], outer_chart["planets"]
+        inner_synastry_points, outer_synastry_points
     )
     outer_to_inner_midpoint = _build_directional_relative_midpoints(
-        outer_chart["planets"], inner_chart["planets"]
+        outer_synastry_points, inner_synastry_points
     )
     inner_to_outer_antiscia = _build_directional_relative_antiscia(
         inner_chart["planets"], outer_chart["planets"]
@@ -269,10 +285,11 @@ def build_relative_payload(
     else:
         payload["chart"] = primary_chart
     if normalized_mode == "composite" and primary_chart.get("planets"):
+        primary_synastry_points = _synastry_points(primary_chart)
         payload["composite_to_inner_aspects"] = _build_directional_relative_aspects(
-            primary_chart["planets"], inner_chart["planets"]
+            primary_synastry_points, inner_synastry_points
         )
         payload["composite_to_outer_aspects"] = _build_directional_relative_aspects(
-            primary_chart["planets"], outer_chart["planets"]
+            primary_synastry_points, outer_synastry_points
         )
     return payload

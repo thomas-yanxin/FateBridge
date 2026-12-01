@@ -51,6 +51,10 @@ class AstroMundaneRequest(
     analysis_timezone: str = Field(
         default="+08:00", description="Observation timezone (IANA name or UTC offset)"
     )
+    high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
+        default="error",
+        description="Fallback when quadrant houses fail at high latitudes (|lat| >= 66.5°): error (default), porphyry, or whole_sign.",
+    )
 
     @model_validator(mode="after")
     def _resolve_mundane_place(self) -> "AstroMundaneRequest":
@@ -85,9 +89,28 @@ class AstroExtraReturnsRequest(
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=30,
-        max_items=10,
         default_span_days=3653,
     )
+    max_returns: int | None = Field(
+        default=None,
+        ge=1,
+        le=500,
+        description="Optional cap on returns_in_window per body when window_start or window_end is set (default null returns all passes in window).",
+    )
+
+    @model_validator(mode="after")
+    def _validate_extra_returns_window_options(self) -> "AstroExtraReturnsRequest":
+        if (
+            self.window_start is None
+            and self.window_end is None
+            and "max_returns" in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "max_returns 仅在传入 window_start 或 window_end 时生效，未传时间窗口时不能显式指定",
+                {"path": "max_returns"},
+            )
+        return self
 
 
 class LillyRadicalityContext(BaseModel):

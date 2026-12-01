@@ -310,6 +310,7 @@ SPECS: list[ToolSpec] = [
                     "classical.planets",
                     "classical.dispositors",
                     "classical.topic_almutens",
+                    "classical.lots",
                     "classical.solar_condition_policy",
                     "classical.orientality_policy",
                     "classical.syzygy",
@@ -616,7 +617,7 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_germany_chart_analysis),
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroGermanyRequest"),
         required_output_fields=("base_chart", "midpoints", "chart_profile"),
-        summary="德国中点盘：22因素、253中点轴、90/45/22.5度盘及可选真太阳弧。",
+        summary="德国中点盘：22因素、231中点轴、90/45/22.5度盘及可选真太阳弧。",
         operation_label_zh="德国盘",
         family="astro",
         tradition="western",
@@ -661,7 +662,7 @@ SPECS: list[ToolSpec] = [
                     "midpoint_analysis.factors",
                     "midpoint_analysis.midpoint_axes",
                 ),
-                purpose="展开 22 因素与 253 条完整中点轴明细。",
+                purpose="展开 22 因素与 231 条完整中点轴明细。",
             ),
             "dials": OmitView(
                 paths=(
@@ -730,6 +731,10 @@ SPECS: list[ToolSpec] = [
             "influence_charts": OmitView(
                 paths=("inner", "outer"),
                 purpose="展开影响盘双方向单方图盘。",
+            ),
+            "directional_synastry_groups": OmitView(
+                paths=("in_to_out_aspects", "out_to_in_aspects"),
+                purpose="展开按内/外盘星体分组的双向比较相位明细。",
             ),
             "midpoints": OmitView(
                 paths=("in_to_out_midpoint", "out_to_in_midpoint"),

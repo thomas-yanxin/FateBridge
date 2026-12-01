@@ -498,7 +498,7 @@ def _longitude_crossings(
                     next_sample,
                     next_diff,
                 )
-            has_station_near = min(abs(p_diff), abs(c_diff)) <= 8.0 and (
+            has_station_near = min(abs(p_diff), abs(c_diff)) <= 12.0 and (
                 previous[1] * current[1] < 0.0
                 or ((previous[1] == 0.0) != (current[1] == 0.0))
             )
@@ -806,17 +806,7 @@ def _return_step_days(period_days: float) -> float:
         return min(1.0, max(1e-3, period_days / 4.0))
     if period_days <= 1000.0:
         return 5.0
-    if period_days <= 5000.0:
-        return 50.0
-    if period_days <= 12000.0:
-        return 100.0
-    if period_days <= 25000.0:
-        return 150.0
-    if period_days <= 40000.0:
-        return 280.0
-    if period_days <= 70000.0:
-        return 360.0
-    return 560.0
+    return 25.0
 
 
 def resolve_planet_returns(
