@@ -144,15 +144,20 @@ def yangzhai_sanyao(
     directions = raw_rule_data("directions")
     role_dirs: dict[str, str] = {}
     for p in placements:
-        if p.location_direction is None:
-            continue
-        loc = p.location_direction
-        if p.purpose == "door" and "door" not in role_dirs:
-            role_dirs["door"] = loc
-        elif p.purpose == "bed" and "master_room" not in role_dirs:
-            role_dirs["master_room"] = loc
-        elif p.purpose == "stove" and "stove" not in role_dirs:
-            role_dirs["stove"] = loc
+        if p.purpose == "door" and p.location_direction is not None and "door" not in role_dirs:
+            role_dirs["door"] = p.location_direction
+        elif (
+            p.purpose == "bed"
+            and p.location_direction is not None
+            and "master_room" not in role_dirs
+        ):
+            role_dirs["master_room"] = p.location_direction
+        elif (
+            p.purpose == "stove"
+            and p.facing_direction is not None
+            and "stove" not in role_dirs
+        ):
+            role_dirs["stove"] = p.facing_direction
 
     if not role_dirs:
         return None
@@ -181,6 +186,17 @@ def yangzhai_sanyao(
         else "west_four_coherent" if groups == {"west"} else "east_west_mixed"
     )
     relations: dict[str, Any] = {}
+    if "house_sitting" in nodes and "door" in nodes:
+        relations["house_to_door"] = _trigram_pair_relation(
+            "宅", nodes["house_sitting"]["trigram"], "门", nodes["door"]["trigram"]
+        )
+    if "house_sitting" in nodes and "master_room" in nodes:
+        relations["house_to_master"] = _trigram_pair_relation(
+            "宅",
+            nodes["house_sitting"]["trigram"],
+            "主",
+            nodes["master_room"]["trigram"],
+        )
     if "door" in nodes and "master_room" in nodes:
         relations["door_to_master"] = _trigram_pair_relation(
             "门", nodes["door"]["trigram"], "主", nodes["master_room"]["trigram"]

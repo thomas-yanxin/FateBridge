@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -13,6 +13,7 @@ from fatebridge.core.fengshui.bazhai import bazhai, minggua, sectors, yangzhai_s
 from fatebridge.core.fengshui.jinsuo import jinsuo, jinsuo_24_mountains
 from fatebridge.core.fengshui.models import (
     AnnualRequest,
+    AssessRequest,
     BazhaiRequest,
     JinsuoRequest,
     MingguaRequest,
@@ -24,6 +25,11 @@ from fatebridge.core.fengshui.zibai import (
     daily_stars,
     hourly_stars,
     monthly_stars,
+)
+from fatebridge.services.fengshui import (
+    calculate_bazhai,
+    calculate_fengshui_assessment,
+    calculate_jinsuo,
 )
 
 MONTHLY_FIXTURE = Path(__file__).parent / "fixtures" / "monthly-integrity-v1.json"
@@ -126,6 +132,22 @@ def test_annual_zibai_and_afflictions(year: int, expected_center: int) -> None:
         assert aff["taisui"] == {"branch": "午", "direction": "s"}
         assert aff["suipo"] == {"branch": "子", "direction": "n"}
         assert aff["sansha"]["direction"] == "n"
+        assert aff["sansha"]["mountains"] == [
+            {"role": "jiesha", "mountain": "亥", "direction": "nw"},
+            {"role": "zaisha", "mountain": "子", "direction": "n"},
+            {"role": "suisha", "mountain": "丑", "direction": "ne"},
+        ]
+        assert aff["lishi"] == {"direction": "sw", "trigram": "坤"}
+        assert aff["suixing"] == {
+            "branch": "午",
+            "direction": "s",
+            "self_punishment": True,
+        }
+        assert aff["anjiansha"] == {
+            "direction": "c",
+            "trigger_star_number": 5,
+            "taisui_direction": "s",
+        }
         assert aff["wuhuang"]["direction"] == "s"
         assert aff["erhei"]["direction"] == "nw"
 
@@ -191,13 +213,57 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     assert h2["progression_direction"] == "ascending"
     assert h2["center_star_number"] == 4  # wrap9(7 + 6) == 4
 
-    # Summer solstice yin_dun descending check (2026-07-15T12:00:00+08:00)
+    # Summer solstice yin_dun descending + reverse 9-palace flight (2026-07-15T12:00:00+08:00)
     t3 = datetime.fromisoformat("2026-07-15T12:00:00+08:00")
     d3 = daily_stars(t3, "Asia/Shanghai")
     assert d3["segment"]["dun_half"] == "yin_dun"
     assert d3["segment"]["progression_direction"] == "descending"
+    assert d3["within_palace_flight"] == "reverse"
+    assert d3["palaces"]["nw"]["daily_star_number"] == (d3["center_star_number"] - 2) % 9 + 1
     h3 = hourly_stars(t3, "Asia/Shanghai")
     assert h3["dun_half"] == "yin_dun" and h3["progression_direction"] == "descending"
+    assert h3["within_palace_flight"] == "reverse"
+    assert h3["palaces"]["nw"]["hourly_star_number"] == (h3["center_star_number"] - 2) % 9 + 1
+
+
+def test_daily_zibai_2026_365_day_continuity_and_no_intraday_flip() -> None:
+    start = datetime.fromisoformat("2026-01-01T00:05:00+08:00")
+    prev_center: int | None = None
+    turnarounds = 0
+    for offset in range(365):
+        day_start = start + timedelta(days=offset)
+        day_noon = day_start.replace(hour=12, minute=0)
+        day_late = day_start.replace(hour=23, minute=30)
+        d_start = daily_stars(day_start, "Asia/Shanghai")
+        d_noon = daily_stars(day_noon, "Asia/Shanghai")
+        d_late = daily_stars(day_late, "Asia/Shanghai")
+        # 0 intra-day flips
+        assert d_start["center_star_number"] == d_noon["center_star_number"] == d_late["center_star_number"]
+        assert d_start["segment"] == d_noon["segment"] == d_late["segment"]
+        cur = d_noon["center_star_number"]
+        if prev_center is not None:
+            step = (cur - prev_center) % 9
+            if d_noon["segment"]["dun_half"] == "yang_dun":
+                assert step in (1, 0), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
+            else:
+                assert step in (8, 0), f"Discontinuous jump on {day_noon.date()}: {prev_center}->{cur}"
+            if step == 0:
+                turnarounds += 1
+        prev_center = cur
+    # Two solstice Jiazi turnarounds in 2026 (2026-06-18->19: 9->9, 2026-12-15->16: 1->1)
+    assert turnarounds == 2
+
+
+def test_hourly_zibai_late_zi_day_rollover() -> None:
+    # 2026-02-04 is 己酉; 23:30 advances to 庚戌 (戌 ∈ 辰戌丑未 -> 4) matching 2026-02-05 00:30
+    late_zi = hourly_stars(datetime.fromisoformat("2026-02-04T23:30:00+08:00"), "Asia/Shanghai")
+    early_zi = hourly_stars(datetime.fromisoformat("2026-02-05T00:30:00+08:00"), "Asia/Shanghai")
+    assert late_zi["hour_branch"] == "子"
+    assert late_zi["day_ganzhi"] == "庚戌"
+    assert late_zi["day_branch"] == "戌"
+    assert late_zi["zi_anchor_star"] == 4
+    assert late_zi["center_star_number"] == early_zi["center_star_number"] == 4
+    assert late_zi["palaces"] == early_zi["palaces"]
 
 
 def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
@@ -220,7 +286,7 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     assert m_five_female["candidates"][0]["substitution"] is True
     assert m_five_female["candidates"][0]["trigram"] == "艮"
 
-    # 阳宅三要: East 4-house coherence (坎/离/震/巽)
+    # 阳宅三要: East 4-house coherence (坎/离/震/巽); stove uses facing_direction (火门向吉)
     sanyao = yangzhai_sanyao(
         "坎",
         [
@@ -229,15 +295,34 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
             ),  # 巽木
             Placement(object_id="bed", purpose="bed", location_direction="n"),  # 坎水
             Placement(
-                object_id="stove", purpose="stove", location_direction="e"
-            ),  # 震木
+                object_id="stove",
+                purpose="stove",
+                location_direction="ne",  # 灶压凶方 (艮土 West-4)
+                facing_direction="e",     # 火门向吉 (震木 East-4)
+            ),
         ],
     )
     assert sanyao is not None
     assert sanyao["complete_sanyao"] is True
     assert sanyao["east_west_coherence"] == "east_four_coherent"
+    assert sanyao["nodes"]["stove"]["direction"] == "e"
+    assert sanyao["relations"]["house_to_door"]["younian_star"]["name"] == "生气"
+    assert sanyao["relations"]["house_to_master"]["younian_star"]["name"] == "伏位"
     assert sanyao["relations"]["door_to_master"]["younian_star"]["name"] == "生气"
     assert sanyao["relations"]["door_to_master"]["element_label"] == "主生门"
+
+    # Stove with only location_direction (no facing_direction) does not enter sanyao stove node
+    sanyao_no_fire_mouth = yangzhai_sanyao(
+        "坎",
+        [
+            Placement(object_id="door", purpose="door", location_direction="se"),
+            Placement(object_id="bed", purpose="bed", location_direction="n"),
+            Placement(object_id="stove", purpose="stove", location_direction="ne"),
+        ],
+    )
+    assert sanyao_no_fire_mouth is not None
+    assert sanyao_no_fire_mouth["complete_sanyao"] is False
+    assert "stove" not in sanyao_no_fire_mouth["nodes"]
 
     full = bazhai(
         BazhaiRequest.model_validate(
@@ -341,3 +426,134 @@ def test_jinsuo_8_palaces_and_24_mountains() -> None:
                 ]
             }
         )
+
+
+def test_fengshui_jinsuo_golden_values() -> None:
+    empty_out = calculate_jinsuo(JinsuoRequest(features=[]))
+    assert empty_out["status"] == "partial"
+    assert empty_out["layers"]["jinsuo"]["missing_inputs"] == [
+        "confirmed_environment_features"
+    ]
+
+    full_out = calculate_jinsuo(
+        JinsuoRequest.model_validate(
+            {
+                "features": [
+                    {"object_id": "north_hill", "direction": "n", "classification": "sand"},
+                    {"object_id": "south_hill", "direction": "s", "classification": "sand"},
+                    {"object_id": "east_pond", "mountain": "jia", "classification": "water"},
+                    {"object_id": "west_pond", "mountain": "you", "classification": "water"},
+                    {"object_id": "sw_mixed", "direction": "sw", "classification": "mixed"},
+                    {"object_id": "nw_unknown", "direction": "nw", "classification": "unknown"},
+                ]
+            }
+        )
+    )
+    assert full_out["status"] == "partial"
+    layer = full_out["layers"]["jinsuo"]
+    assert layer["missing_inputs"] == [
+        "features.sw_mixed.single_confirmed_classification",
+        "features.nw_unknown.single_confirmed_classification",
+    ]
+    by_id = {f["object_id"]: f for f in layer["feature_findings"]}
+    assert by_id["north_hill"]["preferred_classification"] == "sand"
+    assert by_id["north_hill"]["finding"] == "matches_preference"
+    assert by_id["south_hill"]["preferred_classification"] == "water"
+    assert by_id["south_hill"]["finding"] == "opposes_preference"
+    assert by_id["east_pond"]["preferred_classification"] == "sand"
+    assert by_id["east_pond"]["finding"] == "opposes_preference"
+    assert by_id["west_pond"]["preferred_classification"] == "water"
+    assert by_id["west_pond"]["finding"] == "matches_preference"
+    assert by_id["sw_mixed"]["finding"] == "undetermined"
+    assert by_id["nw_unknown"]["finding"] == "undetermined"
+    assert {
+        d: info["preferred_classification"]
+        for d, info in layer["preferences"].items()
+    } == {
+        "n": "sand",
+        "ne": "water",
+        "e": "sand",
+        "se": "sand",
+        "s": "water",
+        "sw": "sand",
+        "w": "water",
+        "nw": "water",
+    }
+
+
+def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() -> None:
+    # Golden Bazhai: 坐坎向离 (180°), 1990 male (坎1 East) + 1990 female (艮8 West),
+    # door@se(巽木), bed@n(坎水, facing e 震木), stove@ne(艮土, facing s 离火火门).
+    req = BazhaiRequest.model_validate(
+        {
+            "house": {"object_id": "home", "facing_degrees": 180.0},
+            "occupants": [
+                {"subject_id": "husband", "birth_year": 1990, "gender": "male"},
+                {"subject_id": "wife", "birth_year": 1990, "gender": "female"},
+            ],
+            "placements": [
+                {"object_id": "door", "purpose": "door", "location_direction": "se"},
+                {
+                    "object_id": "bed",
+                    "purpose": "bed",
+                    "location_direction": "n",
+                    "facing_direction": "e",
+                    "subject_id": "husband",
+                },
+                {
+                    "object_id": "stove",
+                    "purpose": "stove",
+                    "location_direction": "ne",
+                    "facing_direction": "s",
+                    "subject_id": "husband",
+                },
+            ],
+        }
+    )
+    out = calculate_bazhai(req)
+    assert out["status"] == "complete"
+    bz = out["layers"]["bazhai"]
+    assert bz["house"]["sitting_trigram"] == "坎"
+    sanyao = bz["yangzhai_sanyao"]
+    # Stove sits at ne (West-4, 五鬼凶方) but faces s (离 East-4) -> east_four_coherent!
+    assert sanyao["complete_sanyao"] is True
+    assert sanyao["east_west_coherence"] == "east_four_coherent"
+    assert sanyao["nodes"]["stove"]["direction"] == "s"
+    assert sanyao["relations"]["house_to_door"]["younian_star"]["name"] == "生气"
+    assert sanyao["relations"]["house_to_master"]["younian_star"]["name"] == "伏位"
+    assert sanyao["relations"]["door_to_master"]["younian_star"]["name"] == "生气"
+    assert sanyao["relations"]["master_to_stove"]["younian_star"]["name"] == "延年"
+    assert sanyao["relations"]["door_to_stove"]["younian_star"]["name"] == "天医"
+
+    stove_findings = [
+        f for f in bz["placement_findings"] if f["object_id"] == "stove"
+    ]
+    stove_loc = next(
+        f for f in stove_findings if f["subject_id"] == "home" and f["aspect"] == "location"
+    )
+    stove_face = next(
+        f for f in stove_findings if f["subject_id"] == "home" and f["aspect"] == "facing"
+    )
+    assert stove_loc["expected_polarity"] == "inauspicious"
+    assert stove_loc["matches_convention"] is True  # 五鬼 inauspicious at ne
+    assert stove_face["expected_polarity"] == "auspicious"
+    assert stove_face["matches_convention"] is True  # 延年 auspicious at s
+    assert any(c["kind"] == "personal_direction_difference" for c in out["conflicts"])
+    assert any(c["kind"] == "house_person_scope_difference" for c in out["conflicts"])
+
+    # Assess wires monthly_stars, daily_stars, and hourly_stars into layout_analysis
+    assess_req = AssessRequest.model_validate(
+        {
+            "methods": ["monthly_stars"],
+            "query_at": "2026-02-04T12:00:00+08:00",
+            "placements": [
+                {"object_id": "desk", "purpose": "desk", "location_direction": "nw"}
+            ],
+        }
+    )
+    assess_out = calculate_fengshui_assessment(assess_req)
+    layout = assess_out["layout_analysis"]
+    methods_in_findings = {f["method"] for f in layout["placement_findings"]}
+    assert methods_in_findings == {"monthly_stars", "daily_stars", "hourly_stars"}
+    methods_in_elements = {e["method"] for e in layout["element_relationships"]}
+    assert methods_in_elements == {"monthly_stars", "daily_stars", "hourly_stars"}

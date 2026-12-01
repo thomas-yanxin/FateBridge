@@ -12,11 +12,17 @@ from fatebridge.core.fengshui.directions import (
     MOUNTAINS_24,
     bearing_context,
     classify_facing_band,
+    classify_fenjin_120,
     sitting_from_facing,
     sitting_support,
 )
-from fatebridge.core.fengshui.geomagnetic import geomagnetic_reference
+from fatebridge.core.fengshui.geomagnetic import (
+    _select_model,
+    _wmm_bundle,
+    geomagnetic_reference,
+)
 from fatebridge.core.fengshui.models import DirectionsRequest, GeomagneticReference
+from fatebridge.core.geomagnetic_field import wmm2025_field
 from fatebridge.services.fengshui import calculate_directions
 
 
@@ -25,7 +31,6 @@ from fatebridge.services.fengshui import calculate_directions
     [
         (40.5, -105.5, -1.0, 2027.0, 7.815, 66.354, 20594.3),
         (-72.0, 127.0, 10.0, 2025.0, -147.651, -83.093, 7674.5),
-        (25.0, 17.0, 464.0, 2030.0, 2.779, 33.538, 26424.0),
     ],
 )
 def test_wmm2025_noaa_official_checkpoints(
@@ -52,6 +57,26 @@ def test_wmm2025_noaa_official_checkpoints(
     assert abs(field["declination_degrees_east"] - exp_d) < 0.005
     assert abs(field["inclination_degrees_down"] - exp_i) < 0.005
     assert abs(field["horizontal_intensity_nt"] - exp_h) < 1.0
+
+
+def test_wmm2025_strict_exclusive_2030_upper_bound() -> None:
+    _, coeffs = _wmm_bundle()
+    field = wmm2025_field(25.0, 17.0, 464.0, 2030.0, coeffs)
+    assert abs(field.d - 2.779) < 0.005
+    assert abs(field.i - 33.538) < 0.005
+    assert abs(field.h - 26424.0) < 1.0
+
+    with pytest.raises(ValidationError):
+        GeomagneticReference(
+            model_id="wmm2025_v1",
+            latitude=25.0,
+            longitude=17.0,
+            height_km_wgs84=464.0,
+            decimal_year=2030.0,
+            evidence="Out of WMM2025 half-open range",
+        )
+    with pytest.raises(ValueError):
+        _select_model("wmm2025_v1", 2030.0)
 
 
 def test_igrf14_historical_and_auto_dispatch() -> None:
@@ -143,7 +168,9 @@ def test_geomagnetic_pole_and_blackout_guard_and_speed() -> None:
         (82.5, "jianxiang_replacement", "yinyang_chacuo", "甲"),
         (172.5, "jianxiang_replacement", "yinyang_chacuo", "丙"),
         (262.5, "jianxiang_replacement", "yinyang_chacuo", "庚"),
-        (7.5, "jianxiang_replacement", "xiao_kongwang", "子"),
+        (7.5, "jianxiang_lower", "xiao_kongwang", "子"),
+        (185.0, "jianxiang_lower", None, "丁"),
+        (64.5, "jianxiang_replacement", None, "甲"),
     ],
 )
 def test_kongwang_and_subband_classifier(
@@ -162,8 +189,18 @@ def test_directions_service_and_interval_support() -> None:
     assert len(MOUNTAINS_24) == 24
     ctx = bearing_context(360.0, "magnetic")
     assert ctx["direction"] == "n" and ctx["mountain"] == "子"
+    assert ctx["fenjin_120"]["ganzhi"] == "戊子"
+    assert ctx["fenjin_120"]["classification"] == "guijia"
+    assert ctx["fenjin_120"]["usable"] is False
+
     sit = sitting_from_facing(0.0, "magnetic")
     assert sit["direction"] == "s" and sit["mountain"] == "午"
+    sit_182 = sitting_from_facing(182.0, "magnetic")
+    assert sit_182["bearing_degrees"] == 2.0
+    assert sit_182["direction"] == "n"
+    assert sit_182["mountain"] == "子"
+    assert sit_182["adjacent_mountain"] == "癸"
+
     sup = sitting_support(22.5, 1.0, "magnetic")
     assert {row["sitting_trigram"] for row in sup} == {"离", "坤"}
 
@@ -172,3 +209,17 @@ def test_directions_service_and_interval_support() -> None:
     )
     assert res["status"] == "complete"
     assert res["layers"]["directions"]["bearing"]["kongwang"] == "da_kongwang"
+    assert res["layers"]["directions"]["bearing"]["fenjin_120"]["ganzhi"] == "乙丑"
+
+
+def test_fenjin_120_all_120_divisions() -> None:
+    slots = [classify_fenjin_120(i * 3.0 + 1.5) for i in range(120)]
+    assert sum(1 for s in slots if s["usable"]) == 48
+    assert sum(1 for s in slots if s["classification"] == "guijia") == 24
+    assert sum(1 for s in slots if s["classification"] == "guxu") == 48
+    assert all(s["stem"] in {"丙", "丁", "庚", "辛"} for s in slots if s["usable"])
+    # 182° (午 +2°) -> 庚午 (xiang, usable=True); 177° (午 -3°) -> 丙午 (wang, usable=True)
+    assert classify_fenjin_120(182.0)["ganzhi"] == "庚午"
+    assert classify_fenjin_120(182.0)["usable"] is True
+    assert classify_fenjin_120(177.0)["ganzhi"] == "丙午"
+    assert classify_fenjin_120(177.0)["usable"] is True

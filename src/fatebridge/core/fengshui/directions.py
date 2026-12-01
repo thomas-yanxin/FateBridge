@@ -11,6 +11,8 @@ from typing import Literal, overload
 from pydantic import TypeAdapter
 from typing_extensions import TypedDict
 
+from fatebridge.utils.data import get_nayin
+
 _Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 
 ELEMENT_TO_EN: dict[str, str] = {
@@ -142,6 +144,21 @@ class FacingBandResult(TypedDict):
     kongwang_seam_degrees: float | None
 
 
+class Fenjin120Entry(TypedDict):
+    ganzhi: str
+    stem: str
+    branch: str
+    twin_mountain: str
+    nayin: str
+    nayin_element: str
+    classification: Literal["wangxiang", "guijia", "guxu"]
+    subclassification: Literal["wang", "xiang", "guijia", "gu", "xu"]
+    usable: bool
+    slot_index: int
+    from_degrees: float
+    until_degrees: float
+
+
 class BearingContextResult(TypedDict):
     bearing_degrees: float
     north_reference: str
@@ -152,6 +169,7 @@ class BearingContextResult(TypedDict):
     adjacent_mountain: str | None
     kongwang: str | None
     kongwang_seam_degrees: float | None
+    fenjin_120: Fenjin120Entry
     boundary_policy: str
 
 
@@ -175,6 +193,28 @@ _ZHENGXIANG_HALF_WIDTH = 1.5
 _JIANXIANG_LOWER_HALF_WIDTH = 4.5
 _DIRECTION_BOUNDARIES = [22.5 + 45 * i for i in range(8)]
 _MOUNTAIN_BOUNDARIES = [7.5 + 15 * i for i in range(24)]
+_FENJIN_BRANCHES = tuple("子丑寅卯辰巳午未申酉戌亥")
+_FENJIN_YANG_STEMS = ("甲", "丙", "戊", "庚", "壬")
+_FENJIN_YIN_STEMS = ("乙", "丁", "己", "辛", "癸")
+_FENJIN_STEM_META: dict[
+    str,
+    tuple[
+        Literal["wangxiang", "guijia", "guxu"],
+        Literal["wang", "xiang", "guijia", "gu", "xu"],
+        bool,
+    ],
+] = {
+    "甲": ("guxu", "gu", False),
+    "乙": ("guxu", "gu", False),
+    "丙": ("wangxiang", "wang", True),
+    "丁": ("wangxiang", "wang", True),
+    "戊": ("guijia", "guijia", False),
+    "己": ("guijia", "guijia", False),
+    "庚": ("wangxiang", "xiang", True),
+    "辛": ("wangxiang", "xiang", True),
+    "壬": ("guxu", "xu", False),
+    "癸": ("guxu", "xu", False),
+}
 
 # 24 mountains in clockwise order starting at 0° (子 center), with 3-yuan & polarity.
 MOUNTAINS_24: tuple[MountainEntry, ...] = (
@@ -458,32 +498,33 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
     offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
     abs_offset = abs(offset)
 
+    adjacent_mountain: str | None = None
+    kongwang: str | None = None
+    seam_degrees: float | None = None
+    same_palace_same_polarity = False
+    if abs_offset > _ZHENGXIANG_HALF_WIDTH:
+        step = -1 if offset <= 0 else 1
+        neighbour = MOUNTAINS_24[(index + step) % 24]
+        adjacent_mountain = neighbour["name"]
+        same_palace_same_polarity = (
+            mountain["direction"] == neighbour["direction"]
+            and mountain["polarity"] == neighbour["polarity"]
+        )
+        if 7.5 - abs_offset <= _KONGWANG_SEAM_HALF_WIDTH:
+            seam_degrees = (mountain["center_degrees"] + step * 7.5) % 360.0
+            if mountain["direction"] != neighbour["direction"]:
+                kongwang = "da_kongwang"
+            elif mountain["polarity"] != neighbour["polarity"]:
+                kongwang = "yinyang_chacuo"
+            else:
+                kongwang = "xiao_kongwang"
+
     if abs_offset <= _ZHENGXIANG_HALF_WIDTH:
         subband = "zhengxiang"
-    elif abs_offset <= _JIANXIANG_LOWER_HALF_WIDTH:
+    elif abs_offset < _JIANXIANG_LOWER_HALF_WIDTH or same_palace_same_polarity:
         subband = "jianxiang_lower"
     else:
         subband = "jianxiang_replacement"
-
-    adjacent_mountain: str | None = None
-    if abs_offset > _ZHENGXIANG_HALF_WIDTH or abs_offset == 7.5:
-        step = -1 if offset <= 0 else 1
-        adjacent_mountain = MOUNTAINS_24[(index + step) % 24]["name"]
-
-    kongwang: str | None = None
-    seam_degrees: float | None = None
-    seam_dist = 7.5 - abs_offset
-    if seam_dist <= _KONGWANG_SEAM_HALF_WIDTH:
-        step = -1 if offset <= 0 else 1
-        neighbour = MOUNTAINS_24[(index + step) % 24]
-        seam_degrees = (mountain["center_degrees"] + step * 7.5) % 360.0
-        if mountain["direction"] != neighbour["direction"]:
-            kongwang = "da_kongwang"
-        elif mountain["polarity"] != neighbour["polarity"]:
-            kongwang = "yinyang_chacuo"
-        else:
-            kongwang = "xiao_kongwang"
-        adjacent_mountain = neighbour["name"]
 
     return {
         "mountain_index": index,
@@ -493,6 +534,40 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
         "adjacent_mountain": adjacent_mountain,
         "kongwang": kongwang,
         "kongwang_seam_degrees": seam_degrees,
+    }
+
+
+def classify_fenjin_120(degrees: float | Fraction) -> Fenjin120Entry:
+    """Classify the 120 FenJin (3-degree) subdivision under 正针百二十分金."""
+    angle = float(degrees % 360) % 360
+    index = bisect_right(_MOUNTAIN_BOUNDARIES, angle) % 24
+    mountain = MOUNTAINS_24[index]
+    offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
+    slot = min(4, max(0, int((offset + 7.5) // 3.0)))
+    twin_idx = ((index + 1) // 2) % 12
+    branch = _FENJIN_BRANCHES[twin_idx]
+    twin_mountain = (
+        f"{MOUNTAINS_24[(2 * twin_idx - 1) % 24]['name']}"
+        f"{MOUNTAINS_24[(2 * twin_idx) % 24]['name']}"
+    )
+    stems = _FENJIN_YANG_STEMS if twin_idx % 2 == 0 else _FENJIN_YIN_STEMS
+    stem = stems[slot]
+    ganzhi = f"{stem}{branch}"
+    nayin = get_nayin(stem, branch)
+    classification, subclassification, usable = _FENJIN_STEM_META[stem]
+    return {
+        "ganzhi": ganzhi,
+        "stem": stem,
+        "branch": branch,
+        "twin_mountain": twin_mountain,
+        "nayin": nayin,
+        "nayin_element": ELEMENT_TO_EN[nayin[-1]],
+        "classification": classification,
+        "subclassification": subclassification,
+        "usable": usable,
+        "slot_index": slot,
+        "from_degrees": (mountain["center_degrees"] - 7.5 + 3.0 * slot) % 360.0,
+        "until_degrees": (mountain["center_degrees"] - 7.5 + 3.0 * (slot + 1)) % 360.0,
     }
 
 
@@ -514,29 +589,13 @@ def bearing_context(
         "adjacent_mountain": band["adjacent_mountain"],
         "kongwang": band["kongwang"],
         "kongwang_seam_degrees": band["kongwang_seam_degrees"],
+        "fenjin_120": classify_fenjin_120(angle),
         "boundary_policy": "left_closed_right_open",
     }
 
 
 def sitting_from_facing(degrees: float, north_reference: str) -> BearingContextResult:
-    # Derive opposite sectors before adding 180 to avoid rounding edge flips.
-    facing = bearing_context(degrees, north_reference)
-    directions = _bundle()["directions"]
-    dir_keys = list(directions)
-    direction = dir_keys[(dir_keys.index(facing["direction"]) + 4) % 8]
-    facing_m_idx = _bundle()["mountains"].index(facing["mountain"])
-    return {
-        "bearing_degrees": (degrees + 180) % 360,
-        "north_reference": facing["north_reference"],
-        "direction": direction,
-        "trigram": directions[direction]["trigram"],
-        "mountain": _bundle()["mountains"][(facing_m_idx + 12) % 24],
-        "facing_subband": facing["facing_subband"],
-        "adjacent_mountain": facing["adjacent_mountain"],
-        "kongwang": facing["kongwang"],
-        "kongwang_seam_degrees": facing["kongwang_seam_degrees"],
-        "boundary_policy": facing["boundary_policy"],
-    }
+    return bearing_context((degrees + 180.0) % 360.0, north_reference)
 
 
 def sitting_support(

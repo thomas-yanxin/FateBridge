@@ -657,33 +657,55 @@ ZIBAI_DAY_SEGMENTS: tuple[tuple[str, int, int, str], ...] = (
     ("处暑", 3, -1, "yin_dun"),
     ("霜降", 6, -1, "yin_dun"),
 )
-_ZIBAI_ANCHOR_NAMES = frozenset(seg[0] for seg in ZIBAI_DAY_SEGMENTS)
-_ZIBAI_SEGMENT_BY_TERM = {seg[0]: seg for seg in ZIBAI_DAY_SEGMENTS}
+_ZIBAI_SOLSTICE_NAMES = frozenset({"冬至", "夏至"})
+_ZIBAI_GANZHI_60 = tuple(
+    f"{stem}{branch}"
+    for i in range(60)
+    for stem, branch in (("甲乙丙丁戊己庚辛壬癸"[i % 10], "子丑寅卯辰巳午未申酉戌亥"[i % 12]),)
+)
+
+
+def _nearest_jiazi_date(term_date: date) -> date:
+    day_gz = almanac.get_day_ganzhi(term_date.year, term_date.month, term_date.day)
+    idx = _ZIBAI_GANZHI_60.index(day_gz)
+    if idx <= 30:
+        return term_date - timedelta(days=idx)
+    return term_date + timedelta(days=60 - idx)
 
 
 def zibai_solar_segment(moment: datetime, timezone_name: str) -> dict[str, Any]:
-    """Locate the ZiBai anchor segment (冬至/雨水/谷雨/夏至/处暑/霜降) for moment."""
+    """Locate the ZiBai 60-day Yuan segment anchored on nearest 甲子 day to 冬至/夏至."""
     local = almanac.localize_datetime(moment, timezone_name)
-    key = utc_calendar(local).julian_day_exact()
-    year = local.year
-    terms: list[almanac.SolarTerm] = []
-    for y in (year - 1, year):
+    target_date = local.date()
+    anchors: list[tuple[date, str, almanac.SolarTerm]] = []
+    for y in range(
+        max(BASE_SOFTWARE_YEARS[0], target_date.year - 1),
+        min(BASE_SOFTWARE_YEARS[1], target_date.year + 1) + 1,
+    ):
         for term in almanac.get_solar_terms_for_year(y, timezone_name):
-            if term.name in _ZIBAI_ANCHOR_NAMES:
-                terms.append(term)
-    terms.sort(key=lambda t: t.point.day)
-    active = None
-    for term in terms:
-        if term.point.day <= key:
-            active = term
+            if term.name in _ZIBAI_SOLSTICE_NAMES:
+                term_date = datetime.fromisoformat(term.calendar.isoformat()).date()
+                anchors.append((_nearest_jiazi_date(term_date), term.name, term))
+    anchors.sort(key=lambda item: item[0])
+    active: tuple[date, str, almanac.SolarTerm] | None = None
+    for item in anchors:
+        if item[0] <= target_date:
+            active = item
         else:
             break
     if active is None:
-        raise ValueError("Unable to locate ZiBai solstice/jieqi segment")
-    term_name, jiazi_anchor, step, dun_half = _ZIBAI_SEGMENT_BY_TERM[active.name]
+        raise ValueError("Unable to locate ZiBai solstice Jiazi anchor")
+    anchor_date, solstice_name, active_term = active
+    days_since = (target_date - anchor_date).days
+    yuan_offset = (days_since // 60) % 3
+    seg_index = yuan_offset if solstice_name == "冬至" else 3 + yuan_offset
+    term_name, jiazi_anchor, step, dun_half = ZIBAI_DAY_SEGMENTS[seg_index]
     return {
         "anchor_term": term_name,
-        "anchor_moment": active.calendar.isoformat(),
+        "solstice_term": solstice_name,
+        "anchor_moment": active_term.calendar.isoformat(),
+        "anchor_jiazi_date": anchor_date.isoformat(),
+        "days_since_solstice_jiazi": days_since,
         "jiazi_anchor_star": jiazi_anchor,
         "progression_direction": "ascending" if step > 0 else "descending",
         "step": step,

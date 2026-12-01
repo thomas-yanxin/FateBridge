@@ -124,28 +124,50 @@ def test_lianzhu_consecutive_triples_oracle() -> None:
 
 
 def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
-    # §6 #2: Period 8, 225° (艮山坤向, lower)
-    res = xuankong_natal(_natal_req(8, 225.0))
-    assert len(res["candidates"]) == 1
-    chart = res["candidates"][0]
-    assert chart["sitting"]["name"] == "艮"
-    assert chart["facing"]["name"] == "坤"
-    patterns = chart["structure"]["classical_patterns"]
-    assert patterns["parental_triples"]["all_nine_match"] is True
-    robbery = patterns["qixing_dajie"]
-    assert robbery["matched"] is True
-    assert robbery["li_gong_dajie"]["matched"] is True
-    assert robbery["li_gong_dajie"]["palace_triples"] == {
-        "s": [3, 6, 9],
-        "e": [6, 9, 3],
-        "nw": [9, 3, 6],
+    # Canonical 离宫真打劫: Period 7, 165° (壬山丙向, lower) -> 双星到向 at s, (s, e, nw) parental triples
+    res_li = xuankong_natal(_natal_req(7, 165.0))
+    assert len(res_li["candidates"]) == 1
+    chart_li = res_li["candidates"][0]
+    assert chart_li["sitting"]["name"] == "壬"
+    assert chart_li["facing"]["name"] == "丙"
+    robbery_li = chart_li["structure"]["classical_patterns"]["qixing_dajie"]
+    assert robbery_li["matched"] is True
+    assert robbery_li["double_star_to_facing"] is True
+    assert robbery_li["li_gong_dajie"]["matched"] is True
+    assert robbery_li["li_gong_dajie"]["period_group"] == [2, 5, 8]
+    assert robbery_li["li_gong_dajie"]["facing_group"] == [1, 4, 7]
+    assert robbery_li["li_gong_dajie"]["palace_triples"] == {
+        "s": [2, 7, 7],
+        "e": [5, 1, 4],
+        "nw": [8, 4, 1],
     }
-    assert robbery["kan_gong_dajie"]["matched"] is True
-    assert robbery["kan_gong_dajie"]["palace_triples"] == {
-        "n": [4, 7, 1],
-        "se": [7, 1, 4],
-        "w": [1, 4, 7],
+    assert robbery_li["kan_gong_dajie"]["matched"] is False
+
+    # Canonical 坎宫假打劫: Period 7, 0° (午山子向, lower) -> 双星到向 at n, (n, se, w) parental triples
+    res_kan = xuankong_natal(_natal_req(7, 0.0))
+    assert len(res_kan["candidates"]) == 1
+    chart_kan = res_kan["candidates"][0]
+    assert chart_kan["sitting"]["name"] == "午"
+    assert chart_kan["facing"]["name"] == "子"
+    robbery_kan = chart_kan["structure"]["classical_patterns"]["qixing_dajie"]
+    assert robbery_kan["matched"] is True
+    assert robbery_kan["double_star_to_facing"] is True
+    assert robbery_kan["kan_gong_dajie"]["matched"] is True
+    assert robbery_kan["kan_gong_dajie"]["period_group"] == [3, 6, 9]
+    assert robbery_kan["kan_gong_dajie"]["facing_group"] == [1, 4, 7]
+    assert robbery_kan["kan_gong_dajie"]["palace_triples"] == {
+        "n": [3, 7, 7],
+        "se": [6, 1, 4],
+        "w": [9, 4, 1],
     }
+    assert robbery_kan["li_gong_dajie"]["matched"] is False
+
+    # Period 8, 225° (艮山坤向, lower) is parental_triples (全局父母三般卦) but NOT 双星到向 -> qixing_dajie=False
+    res_non = xuankong_natal(_natal_req(8, 225.0))
+    patterns_non = res_non["candidates"][0]["structure"]["classical_patterns"]
+    assert patterns_non["parental_triples"]["all_nine_match"] is True
+    assert patterns_non["qixing_dajie"]["double_star_to_facing"] is False
+    assert patterns_non["qixing_dajie"]["matched"] is False
 
 
 def test_lingxing_ruqiu_and_eval_period_distribution_oracle() -> None:
@@ -253,3 +275,49 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
     assert interp["fixed_lingzheng_analysis"]["candidates"][0]["zheng_direction"] == "s"
     assert interp["fixed_lingzheng_analysis"]["candidates"][0]["ling_direction"] == "n"
     assert interp["candidates"][0]["eval_lingxing_ruqiu"]["eval_period_number"] == 9
+
+
+def test_city_gate_shengqi_star_usability() -> None:
+    # Period 8, 315° (巽山乾向): primary gate n (1-6 HeTu) flies 4 forward -> star 9 (生气星) at n -> usable=True
+    res = xuankong_natal(
+        _natal_req(
+            8,
+            315.0,
+            city_gate={
+                "reference_period_number": 8,
+                "period_evidence": "Period 8 shengqi city gate check",
+            },
+        )
+    )
+    gates = {g["direction"]: g for g in res["city_gate_analysis"]["candidates"][0]["gates"]}
+    assert gates["n"]["gate_type"] == "primary"
+    assert gates["n"]["flight"] == "forward"
+    assert gates["n"]["star_at_gate"] == 9
+    assert gates["n"]["reference_star_reaches_gate_by_reverse_flight"] is False
+    assert gates["n"]["shengqi_star_reaches_gate"] is True
+    assert gates["n"]["usable"] is True
+
+
+def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None:
+    # Check 0.5° increments across 360°: facing_subband never contradicts chart_mode
+    for step in range(720):
+        deg = step * 0.5
+        res = xuankong_natal(_natal_req(8, deg))
+        for cand in res["candidates"]:
+            if cand["chart_mode"] == "lower":
+                assert cand["facing_subband"] in {"zhengxiang", "jianxiang_lower"}
+            else:
+                assert cand["facing_subband"] == "jianxiang_replacement"
+
+    # P7 壬山丙向(lower): facing center star = 2 -> (5-2)%9+1 = 4 periods = 80 years
+    res_p7 = xuankong_natal(_natal_req(7, 165.0))
+    st_p7 = res_p7["candidates"][0]["structure"]
+    assert st_p7["diyun"]["facing_center_star"] == 2
+    assert st_p7["diyun"]["periods"] == 4
+    assert st_p7["diyun"]["years"] == 80
+    assert st_p7["diyun"]["ruqiu_period_number"] == 1
+    combos = {c["direction"]: c["code"] for c in st_p7["classical_patterns"]["double_star_combinations"]}
+    assert combos["s"] == "qi_chi_die_lin"
+    assert combos["e"] == "si_yi_tong_gong"
+    assert combos["nw"] == "si_yi_tong_gong"
+    assert combos["c"] == "dou_niu_sha"

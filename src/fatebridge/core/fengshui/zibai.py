@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -24,6 +24,7 @@ from fatebridge.core.fengshui.directions import (
 )
 from fatebridge.core.fengshui.models import AnnualRequest, MonthlyRequest
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.utils.data import BRANCH_PUNISHMENT_TARGETS
 
 _BRANCHES = tuple("子丑寅卯辰巳午未申酉戌亥")
 _STEMS = tuple("甲乙丙丁戊己庚辛壬癸")
@@ -59,6 +60,27 @@ _SANSHA_BY_BRANCH: dict[str, tuple[str, tuple[str, ...]]] = {
     "卯": ("w", ("申", "酉", "戌")),
     "未": ("w", ("申", "酉", "戌")),
 }
+
+# 年家力士四维方位: 亥子丑->艮(ne), 寅卯辰->巽(se), 巳午未->坤(sw), 申酉戌->乾(nw)
+_LISHI_BY_BRANCH: dict[str, str] = {
+    "亥": "ne",
+    "子": "ne",
+    "丑": "ne",
+    "寅": "se",
+    "卯": "se",
+    "辰": "se",
+    "巳": "sw",
+    "午": "sw",
+    "未": "sw",
+    "申": "nw",
+    "酉": "nw",
+    "戌": "nw",
+}
+_SANSHA_ROLES: tuple[Literal["jiesha", "zaisha", "suisha"], ...] = (
+    "jiesha",
+    "zaisha",
+    "suisha",
+)
 
 # Hourly ZiBai: (yang_dun_zi_star, yin_dun_zi_star)
 _HOURLY_ANCHOR_BY_BRANCH: dict[str, tuple[int, int]] = {
@@ -141,9 +163,33 @@ class BranchDirection(TypedDict):
     direction: str
 
 
+class SanshaMountain(TypedDict):
+    role: Literal["jiesha", "zaisha", "suisha"]
+    mountain: str
+    direction: str
+
+
 class SanshaInfo(TypedDict):
     direction: str
     branches: list[str]
+    mountains: list[SanshaMountain]
+
+
+class LishiInfo(TypedDict):
+    direction: str
+    trigram: str
+
+
+class SuixingInfo(TypedDict):
+    branch: str
+    direction: str
+    self_punishment: bool
+
+
+class AnjianshaInfo(TypedDict):
+    direction: str
+    trigger_star_number: int
+    taisui_direction: str
 
 
 class StarDirection(TypedDict):
@@ -158,6 +204,9 @@ class AnnualAfflictions(TypedDict):
     sansha: SanshaInfo
     wuhuang: StarDirection
     erhei: StarDirection
+    lishi: LishiInfo
+    suixing: SuixingInfo
+    anjiansha: AnjianshaInfo
 
 
 class PeriodWindow(TypedDict):
@@ -206,7 +255,7 @@ class DailyStarsResult(TypedDict):
     segment: DailySegment
     center_star_number: int
     palaces: dict[str, DailyPalaceEntry]
-    within_palace_flight: Literal["forward"]
+    within_palace_flight: Literal["forward", "reverse"]
 
 
 class HourlyStarsResult(TypedDict):
@@ -221,7 +270,7 @@ class HourlyStarsResult(TypedDict):
     progression_direction: Literal["ascending", "descending"]
     center_star_number: int
     palaces: dict[str, HourlyPalaceEntry]
-    within_palace_flight: Literal["forward"]
+    within_palace_flight: Literal["forward", "reverse"]
 
 
 class MonthlyPeriodItem(TypedDict):
@@ -279,13 +328,16 @@ def _monthly_bundle() -> MonthlyBundle:
 
 def _fly_palace_steps(
     center: int,
+    *,
+    reverse: bool = False,
 ) -> list[tuple[str, int, str | None, int, AnnualStarInfo]]:
     directions = raw_rule_data("directions")
     stars = raw_rule_data("annual_stars")
     flight_path = raw_rule_data("flight_path")
+    step = -1 if reverse else 1
     steps: list[tuple[str, int, str | None, int, AnnualStarInfo]] = []
     for index, direction in enumerate(flight_path):
-        number = wrap9(center + index)
+        number = wrap9(center + step * index)
         info = directions.get(direction)
         palace_number = (
             info["palace_number"]
@@ -302,20 +354,52 @@ def _fly_palace_steps(
 def annual_afflictions(
     year: int, palaces: Mapping[str, AnnualPalaceEntry]
 ) -> AnnualAfflictions:
-    """Compute classical annual afflictions: 太岁, 岁破, 三煞, 五黄, 二黑."""
+    """Compute classical annual afflictions: 太岁, 岁破, 三煞, 五黄, 二黑, 力士, 岁刑, 暗建煞."""
+    directions = raw_rule_data("directions")
+    flight_path = raw_rule_data("flight_path")
     b_idx = (year - 4) % 12
     branch = _BRANCHES[b_idx]
     opp_branch = _BRANCHES[(b_idx + 6) % 12]
+    taisui_dir = _BRANCH_TO_DIRECTION[branch]
     sansha_dir, sansha_branches = _SANSHA_BY_BRANCH[branch]
     wuhuang_dir = next(d for d, p in palaces.items() if p["annual_star_number"] == 5)
     erhei_dir = next(d for d, p in palaces.items() if p["annual_star_number"] == 2)
+    lishi_dir = _LISHI_BY_BRANCH[branch]
+    suixing_branch = BRANCH_PUNISHMENT_TARGETS[branch]
+    taisui_star = palaces[taisui_dir]["annual_star_number"]
+    anjian_dir = flight_path[(5 - taisui_star) % 9]
     return {
         "year_branch": branch,
-        "taisui": {"branch": branch, "direction": _BRANCH_TO_DIRECTION[branch]},
+        "taisui": {"branch": branch, "direction": taisui_dir},
         "suipo": {"branch": opp_branch, "direction": _BRANCH_TO_DIRECTION[opp_branch]},
-        "sansha": {"direction": sansha_dir, "branches": list(sansha_branches)},
+        "sansha": {
+            "direction": sansha_dir,
+            "branches": list(sansha_branches),
+            "mountains": [
+                {
+                    "role": role,
+                    "mountain": b,
+                    "direction": _BRANCH_TO_DIRECTION[b],
+                }
+                for role, b in zip(_SANSHA_ROLES, sansha_branches)
+            ],
+        },
         "wuhuang": {"star_number": 5, "direction": wuhuang_dir},
         "erhei": {"star_number": 2, "direction": erhei_dir},
+        "lishi": {
+            "direction": lishi_dir,
+            "trigram": directions[lishi_dir]["trigram"],
+        },
+        "suixing": {
+            "branch": suixing_branch,
+            "direction": _BRANCH_TO_DIRECTION[suixing_branch],
+            "self_punishment": suixing_branch == branch,
+        },
+        "anjiansha": {
+            "direction": anjian_dir,
+            "trigger_star_number": taisui_star,
+            "taisui_direction": taisui_dir,
+        },
     }
 
 
@@ -457,12 +541,13 @@ def annual_stars(req: AnnualRequest) -> AnnualStarsResult:
 
 
 def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
-    """Compute 《紫白诀》 Daily ZiBai center and 9-palace forward flight."""
+    """Compute 《紫白诀》 Daily ZiBai center and 9-palace flight (forward yang_dun, reverse yin_dun)."""
     local = almanac.localize_datetime(moment, timezone_name)
     day_gz = almanac.get_day_ganzhi(local.year, local.month, local.day)
     jiazi_index = _GANZHI_60.index(day_gz)
     segment = zibai_solar_segment(local, timezone_name)
     center = wrap9(segment["jiazi_anchor_star"] + segment["step"] * jiazi_index)
+    is_yin = segment["dun_half"] == "yin_dun"
     palaces: dict[str, DailyPalaceEntry] = {
         direction: {
             "direction": direction,
@@ -471,7 +556,9 @@ def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
             "daily_star_number": number,
             "daily_star": star,
         }
-        for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
+        for direction, palace_number, trigram, number, star in _fly_palace_steps(
+            center, reverse=is_yin
+        )
     }
     return {
         "status": "complete",
@@ -487,18 +574,22 @@ def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
         },
         "center_star_number": center,
         "palaces": palaces,
-        "within_palace_flight": "forward",
+        "within_palace_flight": "reverse" if is_yin else "forward",
     }
 
 
 def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
-    """Compute 《紫白诀》 Hourly ZiBai center and 9-palace forward flight."""
+    """Compute 《紫白诀》 Hourly ZiBai with 晚子时 rollover and 9-palace yang/yin flight."""
     local = almanac.localize_datetime(moment, timezone_name)
-    day_gz = almanac.get_day_ganzhi(local.year, local.month, local.day)
+    # 子初换日: 23:00-23:59 (晚子时) advances day pillar to the next civil day.
+    effective_local = local + timedelta(days=1) if local.hour >= 23 else local
+    day_gz = almanac.get_day_ganzhi(
+        effective_local.year, effective_local.month, effective_local.day
+    )
     day_branch = day_gz[1]
     hour_index = ((local.hour + 1) // 2) % 12
     hour_branch = _BRANCHES[hour_index]
-    segment = zibai_solar_segment(local, timezone_name)
+    segment = zibai_solar_segment(effective_local, timezone_name)
     yang_anchor, yin_anchor = _HOURLY_ANCHOR_BY_BRANCH[day_branch]
     is_yang = segment["dun_half"] == "yang_dun"
     zi_anchor = yang_anchor if is_yang else yin_anchor
@@ -512,7 +603,9 @@ def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
             "hourly_star_number": number,
             "hourly_star": star,
         }
-        for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
+        for direction, palace_number, trigram, number, star in _fly_palace_steps(
+            center, reverse=not is_yang
+        )
     }
     return {
         "status": "complete",
@@ -526,7 +619,7 @@ def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
         "progression_direction": "ascending" if is_yang else "descending",
         "center_star_number": center,
         "palaces": palaces,
-        "within_palace_flight": "forward",
+        "within_palace_flight": "forward" if is_yang else "reverse",
     }
 
 

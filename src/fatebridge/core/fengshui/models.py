@@ -301,10 +301,10 @@ class GeomagneticReference(FengshuiInput):
                 {"path": "model_date"},
             )
         year = self.year_value()
-        if self.model_id == "wmm2025_v1" and not (2025.0 <= year <= 2030.0):
+        if self.model_id == "wmm2025_v1" and not (2025.0 <= year < 2030.0):
             raise PydanticCustomError(
                 "geomagnetic_model_out_of_range",
-                "wmm2025_v1 仅支持 [2025.0, 2030.0]；历史年份请用 auto 或 igrf14_v1",
+                "wmm2025_v1 仅支持 [2025.0, 2030.0)；其余年份请用 auto 或 igrf14_v1",
                 {"path": "model_id"},
             )
         if not (1900.0 <= year <= 2030.0):
