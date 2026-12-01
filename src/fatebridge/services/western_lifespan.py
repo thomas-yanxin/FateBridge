@@ -5,7 +5,9 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
+from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_lifespan import (
+    _true_obliquity_tt,
     build_age_point_payload,
     build_balbillus_payload,
     build_distributions_payload,
@@ -19,6 +21,7 @@ from fatebridge.core.astro.astrology_lifespan import (
     build_triplicity_rulers_payload,
     build_vedic_progression_payload,
     build_yearsystem129_payload,
+    scan_declination_oob_ingresses,
     scan_declination_parallel_events,
     scan_planetary_arc_events,
     scan_sidereal_progression_events,
@@ -28,7 +31,10 @@ from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
 from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.astro.western_points import point_absolute_position
+from fatebridge.core.astro.western_points import (
+    TRANSIT_POINT_NAMES,
+    point_absolute_position,
+)
 from fatebridge.core.predictive._common import (
     build_analysis_datetime,
     build_natal_subject,
@@ -36,9 +42,13 @@ from fatebridge.core.predictive._common import (
     calculate_age_years,
     determine_sect,
     extract_named_longitudes,
+    extract_named_points,
     extract_reference_longitudes,
     extract_reference_points,
     sect_label,
+)
+from fatebridge.core.predictive.primary_directions import (
+    build_primary_direction_equatorial_context,
 )
 from fatebridge.core.predictive.progressions import (
     build_secondary_progression_payload,
@@ -153,8 +163,9 @@ def calculate_harmonic_chart(
     birth_info, _subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
+    harmonic_reference = extract_named_points(_subject, TRANSIT_POINT_NAMES)
     payload = build_harmonic_payload(
-        natal_reference, harmonic=harmonic, orb_limit=orb_limit
+        harmonic_reference, harmonic=harmonic, orb_limit=orb_limit
     )
     context = _analysis_context(
         label=label,
@@ -302,9 +313,15 @@ def calculate_distributions(
 ) -> dict[str, Any]:
     """生成界推运（上升历经埃及界限）的分配主星时间轴。"""
     label = "界推运"
-    birth_info, _subject, natal_reference, sect = _prepare_chart(
+    birth_info, subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
+    pd_context = (
+        build_primary_direction_equatorial_context(birth_info)
+        if birth_info.time_scales.tt is not None
+        else None
+    )
+    offset = float(subject.calculation_basis.get("ayanamsa_degrees", 0.0) or 0.0)
     payload = build_distributions_payload(
         natal_reference,
         time_key=time_key,
@@ -312,6 +329,10 @@ def calculate_distributions(
         birth_datetime=birth_info.local_datetime,
         window_start=window_start,
         window_end=window_end,
+        birth_latitude=birth_info.latitude,
+        obliquity=pd_context.obliquity if pd_context is not None else None,
+        longitude_origin=pd_context.longitude_origin if pd_context is not None else 0.0,
+        zodiac_offset=offset,
     )
     context = _analysis_context(
         label=label,
@@ -481,9 +502,14 @@ def calculate_planetary_arc(
         zodiac_type=zodiac_type,
     )
     natal_longitudes = extract_reference_longitudes(natal_subject)
+    progressed_longitudes = {
+        name: float(pt["longitude"])
+        for name, pt in progression["positions"].items()
+        if pt.get("longitude") is not None
+    }
     payload = build_planetary_arc_payload(
         natal_longitudes,
-        extract_reference_longitudes(progression["subject"]),
+        progressed_longitudes,
         arc_source=arc_source,
         orb_limit=orb_limit,
         max_hits=max_hits,
@@ -542,7 +568,10 @@ def calculate_persian_directed(
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
-    natal_longitudes = extract_named_longitudes(natal_subject, PERSIAN_TARGET_BODIES)
+    persian_targets = [*PERSIAN_TARGET_BODIES, "midheaven"]
+    if is_ascendant_resolved(natal_subject):
+        persian_targets.append("ascendant")
+    natal_longitudes = extract_named_longitudes(natal_subject, persian_targets)
     house_cusps = [
         point_absolute_position(natal_subject, point_name)
         for point_name in HOUSE_CUSP_POINTS
@@ -587,7 +616,10 @@ def calculate_age_point(
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
-    natal_longitudes = extract_named_longitudes(natal_subject, PERSIAN_TARGET_BODIES)
+    age_point_targets = [*PERSIAN_TARGET_BODIES, "north_node", "midheaven"]
+    if is_ascendant_resolved(natal_subject):
+        age_point_targets.append("ascendant")
+    natal_longitudes = extract_named_longitudes(natal_subject, age_point_targets)
     koch_cusps = [
         point_absolute_position(natal_subject, point_name)
         for point_name in HOUSE_CUSP_POINTS
@@ -649,8 +681,13 @@ def calculate_vedicprog(
         zodiac_type="sidereal",
     )
     natal_longitudes = extract_reference_longitudes(natal_subject)
+    progressed_longitudes = {
+        name: float(pt["longitude"])
+        for name, pt in progression["positions"].items()
+        if pt.get("longitude") is not None
+    }
     payload = build_vedic_progression_payload(
-        extract_reference_longitudes(progression["subject"]),
+        progressed_longitudes,
         natal_longitudes,
         orb_limit=orb_limit,
         max_hits=max_hits,
@@ -739,11 +776,15 @@ def calculate_jaynesprog(
     }
     if len(natal_declinations) < len(DECLINATION_BODIES):
         natal_declinations = _body_declinations(birth_info.utc_calendar)
+    prog_obl = _true_obliquity_tt(ephemeris_time(progressed_utc).jd_tt)
+    nat_obl = _true_obliquity_tt(natal_subject.tt.as_float())
     payload = build_jaynes_declination_payload(
         _body_declinations(progressed_utc),
         natal_declinations,
         orb_limit=orb_limit,
         max_hits=max_hits,
+        progressed_obliquity=prog_obl,
+        natal_obliquity=nat_obl,
     )
     payload["progressed_datetime"] = progressed_utc.isoformat()
     payload["calculation_options"] = clock_options
@@ -760,6 +801,12 @@ def calculate_jaynesprog(
         payload["aspect_events_total_count"] = par_events_total
         if len(par_events) < par_events_total:
             payload["aspect_events_truncated"] = True
+        payload["out_of_bounds_events"] = scan_declination_oob_ingresses(
+            birth_info,
+            bodies=DECLINATION_BODIES,
+            window_start=window_start,
+            window_end=window_end,
+        )
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:

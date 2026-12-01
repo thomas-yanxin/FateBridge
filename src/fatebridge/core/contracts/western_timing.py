@@ -6,6 +6,7 @@ from typing import Literal
 
 from pydantic import Field
 
+from fatebridge.core.contracts.astro import ChartHouse
 from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
 from fatebridge.core.contracts.common import AnalysisContext
 from fatebridge.core.contracts.western import (
@@ -164,6 +165,7 @@ class PrimaryDirections(PartialOutput):
     bounds_overlay: BoundsOverlay | None = None
     directed_points: dict[str, WesternPoint] | None = None
     directed_lots: dict[str, WesternPoint] | None = None
+    directed_houses: list[ChartHouse] | None = None
     directed_ascendant: WesternPoint | None = None
     directed_midheaven: WesternPoint | None = None
     sign_changes: list[SignChange] | None = None
@@ -252,9 +254,20 @@ class TransitAspectEvent(PartialOutput):
     orb: float | None = None
     is_exact: bool | None = None
     retrograde: bool | None = None
+    applying: bool | None = None
     peak_at: str | None = None
     entry_at: str | None = None
     exit_at: str | None = None
+
+
+class ReturnMuntha(PartialOutput):
+    sign: str | None = None
+    sign_zh: str | None = None
+    profected_age: int | None = None
+    natal_house: int | None = None
+    return_house: int | None = None
+    lord: str | None = None
+    lord_label: str | None = None
 
 
 class ReturnWindowEntry(PartialOutput):
@@ -264,6 +277,16 @@ class ReturnWindowEntry(PartialOutput):
     moon: WesternPoint | None = None
     ascendant: WesternPoint | None = None
     midheaven: WesternPoint | None = None
+    planets: dict[str, WesternPoint] | None = None
+    houses: list[ChartHouse] | None = None
+    ascendant_natal_house: int | None = None
+    ascendant_natal_house_label: str | None = None
+    aspects: list[AspectHit] | None = None
+    aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
+    muntha: ReturnMuntha | None = None
+    lord_of_year: str | None = None
+    lord_of_year_label: str | None = None
     solver: ReturnSolver | None = None
 
 
@@ -276,9 +299,21 @@ class ReturnChart(PartialOutput):
     midheaven: WesternPoint | None = None
     sun: WesternPoint | None = None
     moon: WesternPoint | None = None
+    planets: dict[str, WesternPoint] | None = None
+    houses: list[ChartHouse] | None = None
+    ascendant_natal_house: int | None = None
+    ascendant_natal_house_label: str | None = None
+    aspects: list[AspectHit] | None = None
+    aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
+    muntha: ReturnMuntha | None = None
+    lord_of_year: str | None = None
+    lord_of_year_label: str | None = None
     window_start: str | None = None
     window_end: str | None = None
     returns_in_window: list[ReturnWindowEntry] | None = None
+    returns_total_count: int | None = None
+    returns_truncated: bool | None = None
 
 
 class TransitChart(PartialOutput):
@@ -317,12 +352,15 @@ class SolarArcChart(PartialOutput):
     midheaven: WesternPoint | None = None
     sun: WesternPoint | None = None
     moon: WesternPoint | None = None
+    positions: dict[str, WesternPoint] | None = None
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
     window_start: str | None = None
     window_end: str | None = None
     aspect_events: list[SolarArcEvent] | None = None
     aspect_events_total_count: int | None = None
+    aspect_events_truncated: bool | None = None
 
 
 class ChartForYear(PartialOutput):
@@ -350,8 +388,10 @@ class SecondaryProgressionChart(PartialOutput):
     midheaven: WesternPoint | None = None
     sun: WesternPoint | None = None
     moon: WesternPoint | None = None
+    positions: dict[str, WesternPoint] | None = None
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
 
 
 class FirdariaPeriod(PartialOutput):

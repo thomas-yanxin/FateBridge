@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any
 
+from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import (
@@ -13,10 +14,22 @@ from fatebridge.core.astro.time_scales import (
     ProgressionClockOptions,
     secondary_progression_clock_options,
 )
-from fatebridge.core.astro.western_points import collect_aspect_hits, point_to_dict
+from fatebridge.core.astro.western_points import (
+    TRANSIT_POINT_NAMES,
+    collect_aspect_hits,
+    longitude_to_point_dict,
+)
+from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.predictive._common import (
     build_subject,
-    extract_reference_longitudes,
+    extract_named_longitudes,
+    extract_named_points,
+)
+from fatebridge.core.predictive.primary_directions import (
+    PRIMARY_DIRECTION_TIME_KEY_RATES,
+    build_primary_direction_equatorial_context,
+    primary_direction_houses_armc,
+    project_equatorial_to_ecliptic,
 )
 from fatebridge.utils.civil_time import UTCCalendar, ZonedCalendar, utc_calendar
 from fatebridge.utils.timezones import format_local_time_or_utc, parse_timezone_name
@@ -73,29 +86,93 @@ def build_secondary_progression_payload(
         house_system=house_system,
         zodiac_type=zodiac_type,
     )
+    positions = extract_named_points(progressed_subject, TRANSIT_POINT_NAMES)
+
+    if swe is not None and birth_info.time_scales.tt is not None:
+        pd_ctx = build_primary_direction_equatorial_context(birth_info)
+        delta = utc_calendar(analysis_datetime).elapsed_since(birth_info.utc_calendar)
+        elapsed_us = (
+            delta.days * 86400 + delta.seconds
+        ) * 1_000_000 + delta.microseconds
+        age_years = float(
+            Fraction(elapsed_us) / (SECONDARY_PROGRESSION_YEAR_KEY * 86_400_000_000)
+        )
+        prog_armc = (
+            pd_ctx.armc + age_years * PRIMARY_DIRECTION_TIME_KEY_RATES["naibod"]
+        ) % 360.0
+        offset = float(
+            progressed_subject.calculation_basis.get(
+                "ayanamsa_degrees",
+                progressed_subject.calculation_basis.get("ayanamsha_degrees", 0.0),
+            )
+            or 0.0
+        )
+        if is_ascendant_resolved(natal_subject):
+            asc_lon, mc_lon, _ = primary_direction_houses_armc(
+                armc=prog_armc,
+                latitude=birth_info.latitude,
+                obliquity=pd_ctx.obliquity,
+                house_code=natal_subject.houses_system_identifier.encode("ascii"),
+                longitude_origin=pd_ctx.longitude_origin,
+                zodiac_offset=offset,
+            )
+            asc_dict = {
+                **longitude_to_point_dict("ascendant", asc_lon),
+                "house": 1,
+                "house_label": "第1宫",
+            }
+        else:
+            mc_lon, _ = project_equatorial_to_ecliptic(
+                prog_armc,
+                0.0,
+                obliquity=pd_ctx.obliquity,
+                longitude_origin=pd_ctx.longitude_origin,
+                zodiac_offset=offset,
+            )
+            asc_dict = positions["ascendant"]
+        mc_dict = {
+            **longitude_to_point_dict("midheaven", mc_lon),
+            "house": 10,
+            "house_label": "第10宫",
+        }
+        positions["ascendant"] = asc_dict
+        positions["midheaven"] = mc_dict
+        house_method = "naibod_in_ra"
+    else:
+        asc_dict = positions["ascendant"]
+        mc_dict = positions["midheaven"]
+        house_method = "quotidian_at_progressed_UTC"
+
+    prog_longitudes = {
+        name: float(pt["longitude"])
+        for name, pt in positions.items()
+        if pt.get("longitude") is not None
+    }
+    natal_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
     hits = collect_aspect_hits(
-        source_longitudes=extract_reference_longitudes(progressed_subject),
-        target_longitudes=extract_reference_longitudes(natal_subject),
+        source_longitudes=prog_longitudes,
+        target_longitudes=natal_longitudes,
         orb_limit=orb_limit,
     )
     hits_total_count = len(hits)
     selected_hits = hits[:max_hits] if max_hits is not None else hits
     calculation_options: ProgressionCalculationOptions = {
         **clock_options,
-        "house_method": "quotidian_at_progressed_UTC",
+        "house_method": house_method,
     }
-    return {
+    payload: dict[str, Any] = {
         "calculation_options": calculation_options,
         "calculation_basis": progressed_subject.calculation_basis,
         "progressed_datetime": format_local_time_or_utc(progressed_local),
-        "sun": point_to_dict("sun", progressed_subject.sun),
-        "moon": point_to_dict("moon", progressed_subject.moon),
-        "ascendant": point_to_dict("ascendant", progressed_subject.ascendant),
-        "midheaven": point_to_dict(
-            "midheaven",
-            progressed_subject.medium_coeli,
-        ),
+        "sun": positions["sun"],
+        "moon": positions["moon"],
+        "ascendant": asc_dict,
+        "midheaven": mc_dict,
+        "positions": positions,
         "aspects": selected_hits,
         "aspects_total_count": hits_total_count,
         "subject": progressed_subject,
     }
+    if len(selected_hits) < hits_total_count:
+        payload["aspects_truncated"] = True
+    return payload

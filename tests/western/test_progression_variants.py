@@ -96,7 +96,10 @@ def test_declination_dual_orb_uses_the_nonzero_hemispheres() -> None:
     rows = build_jaynes_declination_payload(
         {"sun": 0.125}, {"moon": -0.25}, orb_limit=0.5
     )["parallels"]
-    assert [(row["kind"], row["orb"]) for row in rows] == [("contraparallel", 0.125)]
+    assert [(row["kind"], row["orb"]) for row in rows] == [
+        ("contraparallel", 0.125),
+        ("parallel", 0.375),
+    ]
 
 
 def test_declination_orb_uses_the_exact_supplied_coordinates() -> None:

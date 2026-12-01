@@ -389,6 +389,11 @@ SPECS: list[ToolSpec] = [
                     purpose="展开 Huber 年龄推进点逐年宫位与度数轨迹。",
                     unomit_when=has_time_window,
                 ),
+                "aspects": OmitView(
+                    paths=("aspects",),
+                    purpose="展开 Huber 年龄推进点全部七类相位（0/30/60/90/120/150/180°）命中列表。",
+                    unomit_when=has_time_window,
+                ),
             }
         ),
     ),

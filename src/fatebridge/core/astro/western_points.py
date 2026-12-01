@@ -57,6 +57,7 @@ POINT_ATTRIBUTE_NAMES = {
     "uranus": "uranus",
     "neptune": "neptune",
     "pluto": "pluto",
+    "north_node": "mean_north_lunar_node",
     "ascendant": "ascendant",
     "midheaven": "medium_coeli",
     "descendant": "descendant",
@@ -236,7 +237,7 @@ def point_to_dict(point_name: str, point: NativePoint) -> dict[str, Any]:
 def longitude_to_point_dict(point_name: str, absolute_degree: Angle) -> dict[str, Any]:
     body_id = canonical_body_id(point_name)
     if isinstance(absolute_degree, Fraction):
-        sign_index, degree = divmod(absolute_degree % 30, 30)
+        sign_index, degree = divmod(absolute_degree % 360, 30)
         normalized_degree = longitude_float(absolute_degree)
         displayed_degree = float(degree)
         # Preserve ownership of whole-degree table intervals in the public record.
@@ -271,11 +272,31 @@ def source_arc_positions(
     return arc, directed
 
 
+def _is_aspect_applying(
+    source_lon: float,
+    target_lon: float,
+    aspect_degree: float,
+    relative_speed: float,
+) -> bool:
+    """Return True when the aspect orb is decreasing under instantaneous relative speed."""
+    if relative_speed == 0.0:
+        return False
+    delta = math.remainder(source_lon - target_lon, 360.0)
+    separation = abs(delta)
+    if separation == 0.0 or separation == 180.0 or separation == aspect_degree:
+        return False
+    d_sep_dt = relative_speed if delta > 0.0 else -relative_speed
+    d_orb_dt = d_sep_dt if separation > aspect_degree else -d_sep_dt
+    return d_orb_dt < 0.0
+
+
 def collect_aspect_hits(
     *,
     source_longitudes: Mapping[str, Angle],
     target_longitudes: Mapping[str, Angle],
     orb_limit: float = 1.5,
+    source_speeds: Mapping[str, float] | None = None,
+    target_speeds: Mapping[str, float] | None = None,
 ) -> list[dict[str, Any]]:
     if not math.isfinite(orb_limit) or not 0 <= orb_limit <= 180:
         raise ValueError("Aspect orb must be finite and within 0..180 degrees")
@@ -283,25 +304,38 @@ def collect_aspect_hits(
     hits = []
     for source_name, source_longitude in source_longitudes.items():
         source_id = canonical_body_id(source_name)
+        src_speed = (
+            source_speeds.get(source_name, source_speeds.get(source_id))
+            if source_speeds is not None
+            else None
+        )
         for target_name, target_longitude in target_longitudes.items():
             target_id = canonical_body_id(target_name)
+            tgt_speed = (
+                target_speeds.get(target_name, target_speeds.get(target_id, 0.0))
+                if target_speeds is not None
+                else 0.0
+            )
             difference = angular_separation_fraction(source_longitude, target_longitude)
             for aspect_key, aspect_label_text, aspect_degree in ASPECT_DEGREES:
                 orb = abs(difference - Fraction(aspect_degree))
                 if orb <= limit:
-                    hits.append(
-                        (
-                            orb,
-                            {
-                                "source": source_id,
-                                "source_label": planet_label(source_id),
-                                "target": target_id,
-                                "target_label": planet_label(target_id),
-                                "aspect": aspect_key,
-                                "aspect_label": aspect_label_text,
-                                "orb": float(orb),
-                            },
+                    hit: dict[str, Any] = {
+                        "source": source_id,
+                        "source_label": planet_label(source_id),
+                        "target": target_id,
+                        "target_label": planet_label(target_id),
+                        "aspect": aspect_key,
+                        "aspect_label": aspect_label_text,
+                        "orb": float(orb),
+                    }
+                    if src_speed is not None and math.isfinite(src_speed) and math.isfinite(tgt_speed):
+                        hit["applying"] = _is_aspect_applying(
+                            float(source_longitude),
+                            float(target_longitude),
+                            aspect_degree,
+                            float(src_speed) - float(tgt_speed),
                         )
-                    )
+                    hits.append((orb, hit))
     hits.sort(key=lambda item: item[0])
     return [row for _, row in hits]

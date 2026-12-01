@@ -537,19 +537,18 @@ def build_zodiacal_releasing_for_lot(
             current_level_1, display_timezone=display_timezone
         ),
     }
-    if not is_windowed:
-        if effective_max_level >= 2:
-            track["current_level_2"] = clean_releasing_period(
-                current_level_2, display_timezone=display_timezone
-            )
-        if effective_max_level >= 3:
-            track["current_level_3"] = clean_releasing_period(
-                current_level_3, display_timezone=display_timezone
-            )
-        if effective_max_level >= 4:
-            track["current_level_4"] = clean_releasing_period(
-                current_level_4, display_timezone=display_timezone
-            )
+    if effective_max_level >= 2:
+        track["current_level_2"] = clean_releasing_period(
+            current_level_2, display_timezone=display_timezone
+        )
+    if effective_max_level >= 3:
+        track["current_level_3"] = clean_releasing_period(
+            current_level_3, display_timezone=display_timezone
+        )
+    if effective_max_level >= 4:
+        track["current_level_4"] = clean_releasing_period(
+            current_level_4, display_timezone=display_timezone
+        )
 
     cleaned_l1 = clean_releasing_timeline(
         level_one_timeline, display_timezone=display_timezone, omit_labels=is_windowed

@@ -24,6 +24,16 @@ class HarmonicConjunction(PartialOutput):
     orb: float | None = None
 
 
+class HarmonicAspect(PartialOutput):
+    points: list[str] | None = None
+    points_label: list[str] | None = None
+    aspect: str | None = None
+    aspect_label: str | None = None
+    aspect_degree: float | None = None
+    separation_degree: float | None = None
+    orb: float | None = None
+
+
 class HarmonicChart(PartialOutput):
     harmonic: int | None = None
     orb_limit: float | None = None
@@ -31,6 +41,8 @@ class HarmonicChart(PartialOutput):
     method_label: str | None = None
     positions: dict[str, WesternPoint] | None = None
     resonant_conjunctions: list[HarmonicConjunction] | None = None
+    aspects: list[HarmonicAspect] | None = None
+    aspects_total_count: int | None = None
 
 
 class AgeBand(PartialOutput):
@@ -214,12 +226,21 @@ class PersianHit(PartialOutput):
     significator: str | None = None
 
 
+class PersianCalculationOptions(PartialOutput):
+    rate_deg_per_year: float | None = None
+    tropical_year_days: float | None = None
+    aspect_angles: list[int] | None = None
+
+
 class PersianDirected(SystemOutput):
     aspect_count: int | None = None
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
     max_age_years: float | None = None
     rate_deg_per_year: float | None = None
+    promissors: list[str] | None = None
+    target_bodies: list[str] | None = None
+    calculation_options: PersianCalculationOptions | None = None
     aspects: list[PersianHit] | None = None
     window_start: str | None = None
     window_end: str | None = None
@@ -246,6 +267,29 @@ class AgePointContact(PartialOutput):
     longitude: float | None = None
 
 
+class AgePointAspect(PartialOutput):
+    age: float | None = None
+    date: str | None = None
+    id: str | None = None
+    label_zh: str | None = None
+    aspect: str | None = None
+    aspect_label: str | None = None
+    aspect_degree: int | None = None
+    age_point_longitude: float | None = None
+
+
+class AgePointLowPoint(PartialOutput):
+    house: int | None = None
+    house_label: str | None = None
+    age: float | None = None
+    date: str | None = None
+    ratio: float | None = None
+    longitude: float | None = None
+    sign: str | None = None
+    sign_zh: str | None = None
+    degree_in_sign: float | None = None
+
+
 class AgePoint(SystemOutput):
     cycle_years: float | None = None
     max_age_years: float | None = None
@@ -253,6 +297,9 @@ class AgePoint(SystemOutput):
     points: list[AgePointPosition] | None = None
     point_count: int | None = None
     contacts: list[AgePointContact] | None = None
+    aspects: list[AgePointAspect] | None = None
+    aspect_count: int | None = None
+    low_points: list[AgePointLowPoint] | None = None
     window_start: str | None = None
     window_end: str | None = None
 
@@ -282,14 +329,35 @@ class DeclinationParallel(PartialOutput):
     progressed: str | None = None
     progressed_label: str | None = None
     progressed_declination: float | None = None
+    progressed_out_of_bounds: bool | None = None
+    natal_out_of_bounds: bool | None = None
     orb: float | None = None
     peak_at: str | None = None
+
+
+class DeclinationOutOfBounds(PartialOutput):
+    obliquity_degrees: float | None = None
+    natal_obliquity_degrees: float | None = None
+    natal: list[str] | None = None
+    progressed: list[str] | None = None
+
+
+class OutOfBoundsEvent(PartialOutput):
+    id: str | None = None
+    label_zh: str | None = None
+    transition: str | None = None
+    hemisphere: str | None = None
+    declination: float | None = None
+    obliquity_degrees: float | None = None
+    at: str | None = None
 
 
 class JaynesDeclination(SystemOutput):
     progressed_datetime: str | None = None
     calculation_options: ProgressionClockOptions | None = None
     orb_limit: float | None = None
+    out_of_bounds: DeclinationOutOfBounds | None = None
+    out_of_bounds_events: list[OutOfBoundsEvent] | None = None
     parallels: list[DeclinationParallel] | None = None
     parallels_total_count: int | None = None
     parallels_truncated: bool | None = None

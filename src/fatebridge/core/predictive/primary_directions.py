@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from bisect import bisect_right
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -16,6 +17,7 @@ from fatebridge.core.astro.earth_attitude import earth_attitude
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import (
     Angle,
+    native_lahiri_ayanamsha,
     normalize_angle,
 )
 from fatebridge.core.astro.reference_frames import rotate_spherical
@@ -261,6 +263,80 @@ def project_equatorial_to_ecliptic(
     )
 
 
+def oblique_ascension_for_declination(
+    right_ascension: float,
+    declination: float,
+    latitude: float,
+) -> float | None:
+    """Return Oblique Ascension [0, 360) for equatorial (RA, dec) at latitude, or None if circumpolar."""
+    term = math.tan(math.radians(latitude)) * math.tan(math.radians(declination))
+    if abs(term) >= 1.0:
+        return None
+    return (right_ascension - math.degrees(math.asin(term))) % 360.0
+
+
+def oblique_ascension_for_longitude(
+    absolute_degree: float,
+    *,
+    latitude: float,
+    obliquity: float,
+    longitude_origin: float = 0.0,
+    zodiac_offset: float = 0.0,
+    ecliptic_latitude: float = 0.0,
+) -> float | None:
+    """Return Oblique Ascension [0, 360) for an ecliptic longitude at birth latitude."""
+    ra, dec = project_absolute_degree_to_equatorial(
+        absolute_degree + zodiac_offset,
+        obliquity=obliquity,
+        longitude_origin=longitude_origin,
+        ecliptic_latitude=ecliptic_latitude,
+    )
+    return oblique_ascension_for_declination(ra, dec, latitude)
+
+
+def primary_direction_houses_armc(
+    *,
+    armc: float,
+    latitude: float,
+    obliquity: float,
+    house_code: bytes = b"P",
+    longitude_origin: float = 0.0,
+    zodiac_offset: float = 0.0,
+) -> tuple[float, float, list[float]]:
+    """Compute (ascendant, midheaven, 12 house cusps) at a directed ARMC via swe.houses_armc."""
+    if swe is None:
+        raise ModuleNotFoundError("Swiss Ephemeris is required for primary direction houses")
+    code = house_code.upper()
+    query_code = b"E" if code == b"W" else house_code
+    try:
+        cusp_values, angle_values = swe.houses_armc(
+            armc % 360.0,
+            latitude,
+            obliquity,
+            query_code,
+            0.0,
+        )
+    except Exception:
+        cusp_values, angle_values = swe.houses_armc(
+            armc % 360.0,
+            latitude,
+            obliquity,
+            b"O",
+            0.0,
+        )
+    asc_lon = normalize_angle(float(angle_values[0]) + longitude_origin - zodiac_offset)
+    mc_lon = normalize_angle(float(angle_values[1]) + longitude_origin - zodiac_offset)
+    if code == b"W":
+        first_cusp = float((int(asc_lon // 30.0) % 12) * 30.0)
+        cusps = [normalize_angle(first_cusp + i * 30.0) for i in range(12)]
+    else:
+        cusps = [
+            normalize_angle(float(c) + longitude_origin - zodiac_offset)
+            for c in cusp_values[:12]
+        ]
+    return asc_lon, mc_lon, cusps
+
+
 def semiarc_degrees_for_declination(latitude: float, declination: float) -> float:
     horizon_term = -math.tan(math.radians(latitude)) * math.tan(
         math.radians(declination)
@@ -319,6 +395,109 @@ def hour_angle_from_mundane_coordinate(
             ((normalized_coordinate - 180.0) / 90.0) * nocturnal_semiarc
         )
     return -180.0 + (((normalized_coordinate - 270.0) / 90.0) * nocturnal_semiarc)
+
+
+def _solar_time_key_coord(
+    pd_time_key: str,
+    tt_jd: float,
+    *,
+    sidereal: bool = False,
+) -> float:
+    flags = swe.FLG_SWIEPH | (swe.FLG_EQUATORIAL if pd_time_key == "van_dam" else 0)
+    coords, retflag = fast_swe_call("calc", tt_jd, swe.SUN, flags)
+    if retflag < 0:
+        raise ValueError("Primary direction solar time-key ephemeris failed")
+    coord = float(coords[0]) % 360.0
+    if pd_time_key == "solar_arc" and sidereal:
+        coord = (coord - native_lahiri_ayanamsha(julian_day_tt=tt_jd)) % 360.0
+    return coord
+
+
+def _solar_time_key_motion(
+    pd_time_key: str,
+    tt0: float,
+    t_days: float,
+    *,
+    sidereal: bool = False,
+) -> float:
+    """Return accumulated solar motion (RA for van_dam, longitude for solar_arc) over t_days."""
+    if t_days == 0.0:
+        return 0.0
+    chunks = max(1, int(math.ceil(abs(t_days) / 90.0)))
+    step = t_days / chunks
+    total = 0.0
+    prev = _solar_time_key_coord(pd_time_key, tt0, sidereal=sidereal)
+    for k in range(1, chunks + 1):
+        curr = _solar_time_key_coord(pd_time_key, tt0 + step * k, sidereal=sidereal)
+        total += normalize_signed_angle(curr - prev)
+        prev = curr
+    return total
+
+
+def _build_solar_time_key_solver(
+    pd_time_key: str,
+    tt0: float,
+    max_age_years: float,
+    *,
+    sidereal: bool = False,
+) -> tuple[list[float], list[float]]:
+    """Precompute a 5-day monotonic grid of solar motion up to max_age_years."""
+    step = 5.0
+    n_steps = max(1, int(math.ceil(max_age_years / step)))
+    grid_t = [min(max_age_years, i * step) for i in range(n_steps + 1)]
+    if grid_t[-1] < max_age_years:
+        grid_t.append(max_age_years)
+    grid_arc = [0.0]
+    prev_coord = _solar_time_key_coord(pd_time_key, tt0, sidereal=sidereal)
+    acc = 0.0
+    for t in grid_t[1:]:
+        curr_coord = _solar_time_key_coord(pd_time_key, tt0 + t, sidereal=sidereal)
+        acc += normalize_signed_angle(curr_coord - prev_coord)
+        grid_arc.append(acc)
+        prev_coord = curr_coord
+    return grid_t, grid_arc
+
+
+def _solve_solar_time_key_age(
+    pd_time_key: str,
+    tt0: float,
+    arc_deg: float,
+    grid_t: list[float],
+    grid_arc: list[float],
+    *,
+    sidereal: bool = False,
+) -> float:
+    """Solve RA/Lon(Sun(birth+t)) - RA/Lon(Sun(birth)) = arc_deg via bracketed bisection."""
+    if arc_deg <= 0.0:
+        return 0.0
+    if arc_deg > grid_arc[-1]:
+        return grid_t[-1] + 1.0
+    idx = bisect_right(grid_arc, arc_deg)
+    if idx <= 0:
+        return 0.0
+    if idx >= len(grid_t):
+        return grid_t[-1]
+    lo = grid_t[idx - 1]
+    hi = grid_t[idx]
+    f_lo = grid_arc[idx - 1] - arc_deg
+    base_coord = _solar_time_key_coord(pd_time_key, tt0, sidereal=sidereal)
+    # Within [lo, hi] (< 5 days) and cumulative arc <= grid_arc[idx] (well under 360° per lap),
+    # track exact continuous motion relative to grid_arc[idx - 1].
+    coord_lo = _solar_time_key_coord(pd_time_key, tt0 + lo, sidereal=sidereal)
+    arc_at_lo = grid_arc[idx - 1]
+    for _ in range(36):
+        mid = 0.5 * (lo + hi)
+        coord_mid = _solar_time_key_coord(pd_time_key, tt0 + mid, sidereal=sidereal)
+        arc_mid = arc_at_lo + normalize_signed_angle(coord_mid - coord_lo)
+        f_mid = arc_mid - arc_deg
+        if f_mid == 0.0:
+            return mid
+        if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
+            lo, f_lo, coord_lo, arc_at_lo = mid, f_mid, coord_mid, arc_mid
+        else:
+            hi = mid
+    _ = base_coord
+    return 0.5 * (lo + hi)
 
 
 def _dynamic_time_key_rate(
@@ -549,6 +728,46 @@ def _mundane_circle_coordinate(
     return pos
 
 
+def _mundane_direct_arc(
+    prom_ra: float,
+    prom_dec: float,
+    target_c: float,
+    *,
+    method: str,
+    armc: float,
+    latitude: float,
+) -> float | None:
+    """Return exact direct equatorial ΔRAMC [0, 360) for promissor to reach target_c in mundo."""
+    canon = _canonical_pd_method(method)
+    if canon == "regiomontanus":
+        m_rad = math.radians(90.0 - target_c)
+        tan_phi = math.tan(math.radians(latitude))
+        u_p = tan_phi * math.sin(m_rad) * math.tan(math.radians(prom_dec))
+        if abs(u_p) >= 1.0:
+            return None
+        e_p_deg = math.degrees(m_rad + math.asin(u_p))
+        return (prom_ra - armc - e_p_deg) % 360.0
+    if canon == "campanus":
+        c_rad = math.radians(90.0 - target_c)
+        phi = math.radians(latitude)
+        cos_c = math.cos(c_rad)
+        sin_c = math.sin(c_rad)
+        r_den = math.hypot(cos_c, sin_c * math.cos(phi))
+        if r_den < 1e-12:
+            return None
+        theta = math.atan2(sin_c * math.cos(phi), cos_c)
+        u_p = (sin_c * math.sin(phi) * math.tan(math.radians(prom_dec))) / r_den
+        if abs(u_p) >= 1.0:
+            return None
+        e_p_deg = math.degrees(theta + math.asin(u_p))
+        return (prom_ra - armc - e_p_deg) % 360.0
+    dsa_p = semiarc_degrees_for_declination(latitude, prom_dec)
+    if dsa_p <= 0.0 or dsa_p >= 180.0:
+        return None
+    hour_target = hour_angle_from_mundane_coordinate(target_c, semiarc_degrees=dsa_p)
+    return (prom_ra + hour_target - armc) % 360.0
+
+
 def primary_direction_aspect_meta(aspect_degree: int) -> tuple[str, str]:
     meta = ASPECT_DEGREE_TO_META.get(aspect_degree)
     if meta is not None:
@@ -756,7 +975,32 @@ def build_primary_direction_analysis(
     direction_label = "converse" if pd_type == "converse" else "direct"
     direction_label_zh = "逆推" if pd_type == "converse" else "顺推"
     sign_mult = -1.0 if pd_type == "converse" else 1.0
-    current_arc = (current_age * time_key_rate or 0.0) * sign_mult
+    is_sidereal = str(getattr(natal_subject, "zodiac_type", "tropical")).casefold() == "sidereal"
+    uses_solar_bisection = (
+        pd_time_key in {"van_dam", "solar_arc"}
+        and context is not None
+        and swe is not None
+    )
+    if uses_solar_bisection:
+        assert context is not None
+        current_arc = (
+            _solar_time_key_motion(
+                pd_time_key,
+                context.tt.as_float(),
+                current_age,
+                sidereal=is_sidereal,
+            )
+            * sign_mult
+        )
+        solar_grid_t, solar_grid_arc = _build_solar_time_key_solver(
+            pd_time_key,
+            context.tt.as_float(),
+            max_age_years,
+            sidereal=is_sidereal,
+        )
+    else:
+        current_arc = (current_age * time_key_rate or 0.0) * sign_mult
+        solar_grid_t, solar_grid_arc = [], []
 
     resolved_natal_lots = (
         dict(natal_lots)
@@ -794,22 +1038,24 @@ def build_primary_direction_analysis(
                 "circumpolar": dsa <= 0.0 or dsa >= 180.0,
             }
             base_val = ra
+            point_coord_sys, point_coord_lbl = "right_ascension", "赤经"
         else:
             base_val = longitudes[name]
+            point_coord_sys, point_coord_lbl = "ecliptic_longitude", "黄经"
         lbl = LOT_LABELS.get(LOT_KEY_BY_POINT_NAME.get(name, ""), planet_label(name))
         entry_n = build_primary_direction_coordinate_entry(
             item_key=name,
             item_label=lbl,
             coordinate_degrees=base_val,
-            coordinate_system=coordinate_system,
-            coordinate_label=coordinate_label,
+            coordinate_system=point_coord_sys,
+            coordinate_label=point_coord_lbl,
         )
         entry_c = build_primary_direction_coordinate_entry(
             item_key=name,
             item_label=lbl,
             coordinate_degrees=base_val + current_arc,
-            coordinate_system=coordinate_system,
-            coordinate_label=coordinate_label,
+            coordinate_system=point_coord_sys,
+            coordinate_label=point_coord_lbl,
             arc_applied_degrees=current_arc,
         )
         if name in LOT_KEY_BY_POINT_NAME:
@@ -875,9 +1121,25 @@ def build_primary_direction_analysis(
                                     }
                                 )
                                 continue
-                            # In mundane mode, 90° equals 1 quadrant (semi-arc)
+                            # In mundane mode, 90° equals 1 quadrant (semi-arc); invert to exact ΔRAMC
                             target_c = (c_sig + variant) % 360.0
-                            direct_arc = (c_prom - target_c) % 360.0
+                            direct_arc = _mundane_direct_arc(
+                                prom_ra,
+                                prom_dec,
+                                target_c,
+                                method=canon_method,
+                                armc=context.armc,
+                                latitude=birth_info.latitude,
+                            )
+                            if direct_arc is None:
+                                skipped_circumpolar.append(
+                                    {
+                                        "promissor": prom,
+                                        "significator": sig,
+                                        "reason": "circumpolar",
+                                    }
+                                )
+                                continue
                             arc_deg = (
                                 (-direct_arc) % 360.0
                                 if pd_type == "converse"
@@ -931,7 +1193,18 @@ def build_primary_direction_analysis(
 
                     if arc_deg is None:
                         continue
-                    age_years = arc_deg / time_key_rate
+                    if uses_solar_bisection:
+                        assert context is not None
+                        age_years = _solve_solar_time_key_age(
+                            pd_time_key,
+                            context.tt.as_float(),
+                            arc_deg,
+                            solar_grid_t,
+                            solar_grid_arc,
+                            sidereal=is_sidereal,
+                        )
+                    else:
+                        age_years = arc_deg / time_key_rate
                     if age_years <= 0.05 or age_years > max_age_years:
                         continue
                     dedupe = (prom, sig, aspect_key, round(age_years, 5))
@@ -1082,6 +1355,99 @@ def build_primary_direction_analysis(
     )
 
 
+def _direct_point_ecliptic_longitude(
+    *,
+    pt_name: str,
+    natal_lon: float,
+    natal_lat: float,
+    natal_ra: float,
+    natal_dec: float,
+    arc_float: float,
+    canon_method: str,
+    context: PrimaryDirectionEquatorialContext,
+    latitude: float,
+    zodiac_offset: float,
+) -> float:
+    if abs(arc_float) <= 1e-12:
+        return normalize_angle(natal_lon)
+    eq_guess, _ = project_equatorial_to_ecliptic(
+        natal_ra + arc_float,
+        natal_dec,
+        obliquity=context.obliquity,
+        longitude_origin=context.longitude_origin,
+        zodiac_offset=zodiac_offset,
+    )
+    if canon_method == "equatorial":
+        return eq_guess
+    arc_target = arc_float % 360.0
+
+    def _residual(test_lon: float) -> float | None:
+        p_ra, p_dec = project_absolute_degree_to_equatorial(
+            normalize_angle(test_lon) + zodiac_offset,
+            obliquity=context.obliquity,
+            longitude_origin=context.longitude_origin,
+            ecliptic_latitude=natal_lat,
+        )
+        solved_arc, _ = _spherical_direct_arc(
+            p_ra,
+            p_dec,
+            natal_ra,
+            natal_dec,
+            method=canon_method,
+            armc=context.armc,
+            latitude=latitude,
+            sig_name=pt_name,
+        )
+        if solved_arc is None:
+            return None
+        return normalize_signed_angle(solved_arc - arc_target)
+
+    for half_width in (15.0, 35.0, 75.0):
+        lo = eq_guess - half_width
+        hi = eq_guess + half_width
+        f_lo = _residual(lo)
+        f_hi = _residual(hi)
+        if f_lo is not None and f_hi is not None and f_lo * f_hi <= 0.0:
+            for _ in range(40):
+                mid = 0.5 * (lo + hi)
+                f_mid = _residual(mid)
+                if f_mid is None:
+                    break
+                if f_mid == 0.0:
+                    return normalize_angle(mid)
+                if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
+                    lo, f_lo = mid, f_mid
+                else:
+                    hi = mid
+            return normalize_angle(0.5 * (lo + hi))
+    prev_lon = 0.0
+    prev_f = _residual(prev_lon)
+    for deg in range(10, 361, 10):
+        curr_lon = float(deg)
+        curr_f = _residual(curr_lon)
+        if (
+            prev_f is not None
+            and curr_f is not None
+            and abs(curr_f - prev_f) < 90.0
+            and (prev_f == 0.0 or curr_f == 0.0 or prev_f * curr_f < 0.0)
+        ):
+            lo, hi, f_lo = prev_lon, curr_lon, prev_f
+            for _ in range(40):
+                mid = 0.5 * (lo + hi)
+                f_mid = _residual(mid)
+                if f_mid is None:
+                    break
+                if f_mid == 0.0:
+                    return normalize_angle(mid)
+                if (f_lo < 0.0 and f_mid < 0.0) or (f_lo > 0.0 and f_mid > 0.0):
+                    lo, f_lo = mid, f_mid
+                else:
+                    hi = mid
+            return normalize_angle(0.5 * (lo + hi))
+        prev_lon, prev_f = curr_lon, curr_f
+    return eq_guess
+
+
 def build_primary_direction_chart_payload(
     birth_info: AstroBirthInfo,
     natal_subject: Any,
@@ -1143,21 +1509,72 @@ def build_primary_direction_chart_payload(
         "ayanamsa_degrees",
         getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
+    canon_method = _canonical_pd_method(pd_method)
+    asc_resolved = is_ascendant_resolved(natal_subject)
+
+    directed_asc_lon: float | None = None
+    directed_mc_lon: float | None = None
+    directed_houses: list[dict[str, Any]] = []
+    if resolved_context is not None and swe is not None:
+        directed_armc = (resolved_context.armc + arc_float) % 360.0
+        if asc_resolved:
+            h_code = getattr(natal_subject, "houses_system_identifier", "P").encode(
+                "ascii"
+            )
+            directed_asc_lon, directed_mc_lon, directed_cusp_lons = (
+                primary_direction_houses_armc(
+                    armc=directed_armc,
+                    latitude=birth_info.latitude,
+                    obliquity=resolved_context.obliquity,
+                    house_code=h_code,
+                    longitude_origin=resolved_context.longitude_origin,
+                    zodiac_offset=offset,
+                )
+            )
+            for idx, cusp_lon in enumerate(directed_cusp_lons):
+                cusp_pt = longitude_to_point_dict(f"house_{idx + 1}", cusp_lon)
+                directed_houses.append(
+                    {
+                        "house": idx + 1,
+                        "cusp_longitude": cusp_pt["longitude"],
+                        "sign": cusp_pt["sign"],
+                        "sign_zh": cusp_pt["sign_zh"],
+                    }
+                )
+        else:
+            directed_mc_lon, _ = project_equatorial_to_ecliptic(
+                directed_armc,
+                0.0,
+                obliquity=resolved_context.obliquity,
+                longitude_origin=resolved_context.longitude_origin,
+                zodiac_offset=offset,
+            )
 
     directed_points: dict[str, dict[str, Any]] = {}
     for pt_name in extract_reference_longitudes(natal_subject):
-        if resolved_context is not None and swe is not None:
+        if pt_name == "ascendant" and directed_asc_lon is not None:
+            lon = directed_asc_lon
+        elif pt_name == "midheaven" and directed_mc_lon is not None:
+            lon = directed_mc_lon
+        elif resolved_context is not None and swe is not None:
             if equatorial is not None and pt_name in equatorial:
                 ra, dec = equatorial[pt_name]
             else:
                 ra, dec = point_equatorial_position(
                     pt_name, natal_subject, context=resolved_context
                 )
-            lon, _ = project_equatorial_to_ecliptic(
-                ra + arc_float,
-                dec,
-                obliquity=resolved_context.obliquity,
-                longitude_origin=resolved_context.longitude_origin,
+            pt_obj = getattr(natal_subject, point_attribute_name(pt_name), None)
+            pt_lat = float(getattr(pt_obj, "latitude", 0.0) or 0.0)
+            lon = _direct_point_ecliptic_longitude(
+                pt_name=pt_name,
+                natal_lon=point_absolute_position(natal_subject, pt_name),
+                natal_lat=pt_lat,
+                natal_ra=ra,
+                natal_dec=dec,
+                arc_float=arc_float,
+                canon_method=canon_method,
+                context=resolved_context,
+                latitude=birth_info.latitude,
                 zodiac_offset=offset,
             )
         else:
@@ -1179,11 +1596,16 @@ def build_primary_direction_chart_payload(
                     obliquity=resolved_context.obliquity,
                     longitude_origin=resolved_context.longitude_origin,
                 )
-            lon, _ = project_equatorial_to_ecliptic(
-                ra + arc_float,
-                dec,
-                obliquity=resolved_context.obliquity,
-                longitude_origin=resolved_context.longitude_origin,
+            lon = _direct_point_ecliptic_longitude(
+                pt_name=lot_point_name,
+                natal_lon=base_lon,
+                natal_lat=0.0,
+                natal_ra=ra,
+                natal_dec=dec,
+                arc_float=arc_float,
+                canon_method=canon_method,
+                context=resolved_context,
+                latitude=birth_info.latitude,
                 zodiac_offset=offset,
             )
         else:
@@ -1285,6 +1707,7 @@ def build_primary_direction_chart_payload(
         "bounds_overlay": bounds_overlay,
         "directed_points": directed_points,
         "directed_lots": directed_lots,
+        "directed_houses": directed_houses,
         "sign_changes": sign_changes,
         "directed_ascendant": directed_points.get("ascendant"),
         "directed_midheaven": directed_points.get("midheaven"),
