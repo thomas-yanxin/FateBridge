@@ -241,12 +241,12 @@ def test_zero_telemetry_and_audit_leakage_and_lossless_roundtrip_across_all_82_t
     assert not telemetry_leaks, f"Default receipt telemetry leaks: {telemetry_leaks}"
     assert not audit_leaks, f"Default audit-field leaks: {audit_leaks}"
     assert not budget_breaches, f"Tools exceeding 10 KiB default cap: {budget_breaches}"
-    assert total_default_bytes <= 305_000, (
-        f"Aggregate 82-tool default bytes exceeded 305 KB guardrail: {total_default_bytes}"
-    )
-    assert total_default_bytes < total_audit_bytes, (
-        f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
-    )
+    assert (
+        total_default_bytes <= 305_000
+    ), f"Aggregate 82-tool default bytes exceeded 305 KB guardrail: {total_default_bytes}"
+    assert (
+        total_default_bytes < total_audit_bytes
+    ), f"Default ({total_default_bytes}) should be smaller than audit ({total_audit_bytes})"
 
 
 def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggestion() -> (

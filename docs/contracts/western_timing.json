@@ -477,7 +477,7 @@
         ]
       },
       "window_end": {
-        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 20 years; default single-bound span: 366 days.",
+        "description": "Optional inclusive window end (ISO date YYYY-MM-DD or ISO-8601 datetime). Max span: 20 years; default single-bound span: 366 days; <=366d with transit.",
         "type": [
           "string",
           "null"
@@ -508,6 +508,7 @@
     ],
     "type": "object",
     "x-window-policy": {
+      "conditional_note": "<=366d with transit",
       "default_span_days": 366,
       "max_span_years": 20
     }

@@ -85,9 +85,9 @@ def test_bazi_and_calendar_tools_have_zero_chinese_dict_keys_and_pass_validation
             "utf-8"
         )
     )
-    assert compact_bytes <= 10240, (
-        f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
-    )
+    assert (
+        compact_bytes <= 10240
+    ), f"{tool_name} default payload exceeded 10 KiB: {compact_bytes} B"
 
     chinese_keys = [
         p for p in _collect_dict_keys(full_out) if _CHINESE_RE.search(p.split(".")[-1])
@@ -229,9 +229,9 @@ def test_bazi_monthly_timing_twelve_months_density_and_size_budget() -> None:
             "utf-8"
         )
     )
-    assert compact_bytes <= 18432, (
-        f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
-    )
+    assert (
+        compact_bytes <= 18432
+    ), f"bazi_monthly_timing(scan_months=12) exceeded 18 KiB: {compact_bytes} B"
 
     timeline = default_out["monthly_timeline"]
     assert len(timeline) == 12

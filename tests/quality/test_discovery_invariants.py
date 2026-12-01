@@ -67,9 +67,9 @@ def test_brief_never_hides_optional_params_or_omit_views_across_all_82_tools() -
         views = brief.get("evidence_views")
         assert isinstance(views, dict), spec.name
         assert "_more_views" not in views, spec.name
-        assert set(views.keys()) == set(spec.omit_views.keys()) | {AUDIT_VIEW_NAME}, (
-            spec.name
-        )
+        assert set(views.keys()) == set(spec.omit_views.keys()) | {
+            AUDIT_VIEW_NAME
+        }, spec.name
         assert all(isinstance(p, str) and p for p in views.values()), spec.name
         for vname, view_obj in spec.omit_views.items():
             for path in view_obj.paths:
@@ -82,8 +82,11 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
     # Window badges from WindowPolicy SSoT
-    assert by_name["bazi_monthly_timing"]["input"]["window"] == "<=24m"
-    assert by_name["transit_chart"]["input"]["window"] == "<=366d"
+    assert by_name["bazi_monthly_timing"]["input"]["window"] == "<=36m"
+    assert (
+        by_name["transit_chart"]["input"]["window"]
+        == "<=5y (<=366d unless outer-only transit_bodies)"
+    )
     assert by_name["ziwei_timing"]["input"]["window"] == "<=10y"
     assert by_name["solar_return"]["input"]["window"] == "<=15y"
 

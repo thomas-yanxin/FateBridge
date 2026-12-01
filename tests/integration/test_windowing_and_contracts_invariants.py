@@ -111,7 +111,7 @@ def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
             )
         assert any(e["type"] == "conflicting_scan_controls" for e in exc.value.errors())
 
-    # BaZi hourly 72h & daily 31d & monthly 24m fail at request boundary
+    # BaZi hourly 72h & daily 31d & monthly 36m fail at request boundary
     with pytest.raises(ValidationError):
         LiushiAnalysisRequest(
             **_BIRTH_BAZI,
@@ -128,7 +128,7 @@ def test_window_policy_fail_fast_limits_and_exclusivity() -> None:
         LiuyueAnalysisRequest(
             **_BIRTH_BAZI,
             window_start="2026-01-01",
-            window_end="2028-06-30",
+            window_end="2029-06-30",
         )
 
 

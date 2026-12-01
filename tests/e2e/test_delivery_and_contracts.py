@@ -584,7 +584,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     )
     assert not yt_err.ok and yt_err.status_code == 422
 
-    # bazi_monthly_timing scan_months (1..24)
+    # bazi_monthly_timing scan_months (1..36)
     mt_base = augmented_inputs_for("bazi_monthly_timing", all_tool_specs)
     assert (
         len(
@@ -597,12 +597,12 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
     assert (
         len(
             call_python_run(
-                "bazi_monthly_timing", {**mt_base, "scan_months": 24}, as_of=e2e_as_of
+                "bazi_monthly_timing", {**mt_base, "scan_months": 36}, as_of=e2e_as_of
             ).payload["monthly_timeline"]
         )
-        == 24
+        == 36
     )
-    for bad_m in (0, 25):
+    for bad_m in (0, 37):
         err = call_python_run(
             "bazi_monthly_timing", {**mt_base, "scan_months": bad_m}, as_of=e2e_as_of
         )

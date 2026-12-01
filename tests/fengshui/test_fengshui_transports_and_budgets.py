@@ -453,9 +453,9 @@ def test_latency_and_payload_and_schema_budgets() -> None:
             "conventions",
         ):
             assert removed_key not in full_out, f"{spec.name} full leaked {removed_key}"
-            assert removed_key not in default_out, (
-                f"{spec.name} default leaked {removed_key}"
-            )
+            assert (
+                removed_key not in default_out
+            ), f"{spec.name} default leaked {removed_key}"
         for layer in full_out["layers"].values():
             assert "ruleset" not in layer
         for layer in default_out["layers"].values():
