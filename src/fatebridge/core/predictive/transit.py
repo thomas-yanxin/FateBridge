@@ -228,8 +228,6 @@ def _build_transit_range_scan(
     window_end: str | None,
     scan_days: int | None = None,
     analysis_datetime: datetime | None = None,
-    include_lunar_aspects: bool,
-    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None,
 ) -> dict[str, Any]:
     if scan_days is not None:
@@ -268,22 +266,7 @@ def _build_transit_range_scan(
     if body_set is not None:
         scan_bodies = [b for b in _SCAN_PLANET_SEQUENCE if b in body_set]
     else:
-        scan_bodies = list(_SCAN_PLANET_SEQUENCE)
-
-    aspect_bodies = {
-        b
-        for b in scan_bodies
-        if b != "moon"
-        or include_lunar_aspects
-        or (body_set is not None and "moon" in body_set)
-    }
-    ingress_bodies = {
-        b
-        for b in scan_bodies
-        if b != "moon"
-        or include_lunar_ingresses
-        or (body_set is not None and "moon" in body_set)
-    }
+        scan_bodies = [b for b in _SCAN_PLANET_SEQUENCE if b != "moon"]
 
     target_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
     houses_resolved = is_ascendant_resolved(natal_subject) or (
@@ -330,87 +313,77 @@ def _build_transit_range_scan(
 
     span_days = max(jd_end - jd_start, 1e-6)
     for body in scan_bodies:
-        if body not in ingress_bodies and body not in aspect_bodies:
-            continue
         step = _SCAN_STEP_DAYS[body]
         steps = max(1, int(math.ceil(span_days / step)))
         ts = [jd_start + span_days * i / steps for i in range(steps + 1)]
         states = [_body_lon_speed_tt(body, t, sidereal=sidereal) for t in ts]
 
-        if body in ingress_bodies:
-            for i in range(steps):
-                lon0, _ = states[i]
-                lon1, _ = states[i + 1]
-                s0 = int(lon0 // 30.0) % 12
-                s1 = int(lon1 // 30.0) % 12
-                if s0 != s1:
-                    if (s1 - s0) % 12 == 1:
-                        boundary = float(s1 * 30.0)
-                    elif (s0 - s1) % 12 == 1:
-                        boundary = float(s0 * 30.0)
+        for i in range(steps):
+            lon0, _ = states[i]
+            lon1, _ = states[i + 1]
+            s0 = int(lon0 // 30.0) % 12
+            s1 = int(lon1 // 30.0) % 12
+            if s0 != s1:
+                if (s1 - s0) % 12 == 1:
+                    boundary = float(s1 * 30.0)
+                elif (s0 - s1) % 12 == 1:
+                    boundary = float(s0 * 30.0)
+                else:
+                    boundary = float(s1 * 30.0)
+                t_cross = _bisect_target_crossing(
+                    body, boundary, ts[i], ts[i + 1], sidereal=sidereal
+                )
+                _, spd_cross = _body_lon_speed_tt(body, t_cross, sidereal=sidereal)
+                ingresses.append(
+                    {
+                        "kind": "sign",
+                        "id": body,
+                        "from_sign": SIGNS[s0],
+                        "to_sign": SIGNS[s1],
+                        "at": _format_tt_utc(t_cross),
+                        "retrograde": spd_cross < 0.0,
+                    }
+                )
+
+            if houses_resolved:
+                h0 = _house_at(lon0, ts[i])
+                h1 = _house_at(lon1, ts[i + 1])
+                if h0 != h1:
+                    if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
+                        cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)
+                        t_cross = _bisect_target_crossing(
+                            body,
+                            natal_cusps[cusp_idx],
+                            ts[i],
+                            ts[i + 1],
+                            sidereal=sidereal,
+                        )
                     else:
-                        boundary = float(s1 * 30.0)
-                    t_cross = _bisect_target_crossing(
-                        body, boundary, ts[i], ts[i + 1], sidereal=sidereal
-                    )
+                        lo, hi = ts[i], ts[i + 1]
+                        for _ in range(32):
+                            mid = 0.5 * (lo + hi)
+                            if (
+                                _house_at(
+                                    _body_lon_speed_tt(body, mid, sidereal=sidereal)[0],
+                                    mid,
+                                )
+                                == h0
+                            ):
+                                lo = mid
+                            else:
+                                hi = mid
+                        t_cross = 0.5 * (lo + hi)
                     _, spd_cross = _body_lon_speed_tt(body, t_cross, sidereal=sidereal)
                     ingresses.append(
                         {
-                            "kind": "sign",
+                            "kind": "house",
                             "id": body,
-                            "from_sign": SIGNS[s0],
-                            "to_sign": SIGNS[s1],
+                            "from_house": h0,
+                            "to_house": h1,
                             "at": _format_tt_utc(t_cross),
                             "retrograde": spd_cross < 0.0,
                         }
                     )
-
-                if houses_resolved:
-                    h0 = _house_at(lon0, ts[i])
-                    h1 = _house_at(lon1, ts[i + 1])
-                    if h0 != h1:
-                        if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
-                            cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)
-                            t_cross = _bisect_target_crossing(
-                                body,
-                                natal_cusps[cusp_idx],
-                                ts[i],
-                                ts[i + 1],
-                                sidereal=sidereal,
-                            )
-                        else:
-                            lo, hi = ts[i], ts[i + 1]
-                            for _ in range(32):
-                                mid = 0.5 * (lo + hi)
-                                if (
-                                    _house_at(
-                                        _body_lon_speed_tt(
-                                            body, mid, sidereal=sidereal
-                                        )[0],
-                                        mid,
-                                    )
-                                    == h0
-                                ):
-                                    lo = mid
-                                else:
-                                    hi = mid
-                            t_cross = 0.5 * (lo + hi)
-                        _, spd_cross = _body_lon_speed_tt(
-                            body, t_cross, sidereal=sidereal
-                        )
-                        ingresses.append(
-                            {
-                                "kind": "house",
-                                "id": body,
-                                "from_house": h0,
-                                "to_house": h1,
-                                "at": _format_tt_utc(t_cross),
-                                "retrograde": spd_cross < 0.0,
-                            }
-                        )
-
-        if body not in aspect_bodies:
-            continue
 
         for target_name, target_lon in target_longitudes.items():
             for aspect_key, _, aspect_deg in ASPECT_DEGREES:
@@ -544,8 +517,7 @@ def _build_transit_range_scan(
             "timezone": transit_timezone,
         },
         "orb_limit": orb_limit,
-        "lunar_ingresses_included": "moon" in ingress_bodies,
-        "lunar_aspects_included": "moon" in aspect_bodies,
+        "scanned_bodies": scan_bodies,
         "ingresses": ingresses,
         "ingresses_total_count": len(ingresses),
         "aspect_events": selected_events,
@@ -578,8 +550,6 @@ def build_transit_analysis(
     high_latitude_fallback: str = "error",
     window_start: str | None = None,
     window_end: str | None = None,
-    include_lunar_aspects: bool = False,
-    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     if scan_days is not None or window_start is not None or window_end is not None:
@@ -598,8 +568,6 @@ def build_transit_analysis(
                 window_end=window_end,
                 scan_days=scan_days,
                 analysis_datetime=analysis_datetime,
-                include_lunar_aspects=include_lunar_aspects,
-                include_lunar_ingresses=include_lunar_ingresses,
                 transit_bodies=transit_bodies,
             ),
             [],
@@ -703,8 +671,6 @@ def build_transit_payload(
     high_latitude_fallback: str = "error",
     window_start: str | None = None,
     window_end: str | None = None,
-    include_lunar_aspects: bool = False,
-    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     payload, _ = build_transit_analysis(
@@ -724,8 +690,6 @@ def build_transit_payload(
         high_latitude_fallback=high_latitude_fallback,
         window_start=window_start,
         window_end=window_end,
-        include_lunar_aspects=include_lunar_aspects,
-        include_lunar_ingresses=include_lunar_ingresses,
         transit_bodies=transit_bodies,
     )
     return payload

@@ -338,7 +338,18 @@ def test_silent_mode_conflicts_fail_closed() -> None:
     with pytest.raises(ValidationError):
         AstroGermanyRequest(**_BIRTH_ASTRO, max_mixed_pair_contacts=5)
     with pytest.raises(ValidationError):
-        WesternTransitRequest(**_BIRTH_ASTRO, include_lunar_aspects=True)
+        WesternTransitRequest(
+            **_BIRTH_ASTRO,
+            window_start="2025-01-01",
+            window_end="2027-01-01",
+            transit_bodies=["sun", "jupiter"],
+        )
+    assert WesternTransitRequest(
+        **_BIRTH_ASTRO,
+        window_start="2025-01-01",
+        window_end="2029-12-31",
+        transit_bodies=["jupiter", "saturn", "uranus", "neptune", "pluto"],
+    ).transit_bodies == ["jupiter", "saturn", "uranus", "neptune", "pluto"]
     with pytest.raises(ValidationError):
         WesternTimingRequest(
             **_BIRTH_ASTRO,

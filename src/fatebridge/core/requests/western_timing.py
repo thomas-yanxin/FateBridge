@@ -323,44 +323,21 @@ class WesternTransitRequest(
             "window_start/window_end."
         ),
     )
-    include_lunar_aspects: bool = Field(
-        default=False,
-        description=(
-            "Whether to include Moon aspect events in range scans (default False; "
-            "always included if 'moon' is explicitly listed in transit_bodies)."
-        ),
-    )
-    include_lunar_ingresses: bool = Field(
-        default=False,
-        description=(
-            "Whether to include Moon sign/house ingresses in range scans (default False; "
-            "always included if 'moon' is explicitly listed in transit_bodies)."
-        ),
-    )
     transit_bodies: list[TransitBodyName] | None = Field(
         default=None,
         min_length=1,
         description=(
-            "Optional subset of transiting planets (sun..pluto) to evaluate. "
-            "When restricted strictly to outer planets (jupiter..pluto), range scans support up to 5 years."
+            "Optional subset of transiting planets (sun..pluto). "
+            "In single-instant snapshot mode, omitting transit_bodies evaluates all 10 bodies (sun..pluto). "
+            "In range scan mode (window_start/window_end or scan_days), omitting transit_bodies defaults "
+            "to the 9 non-lunar bodies (sun, mercury, venus, mars, jupiter, saturn, uranus, neptune, pluto) — "
+            "pass transit_bodies containing 'moon' to include Moon aspects & ingresses, or restrict strictly "
+            "to outer planets (jupiter..pluto) for up to 5-year range scans."
         ),
     )
 
     @model_validator(mode="after")
     def _validate_transit_mode_options(self) -> WesternTransitRequest:
-        is_range_mode = (
-            self.scan_days is not None
-            or self.window_start is not None
-            or self.window_end is not None
-        )
-        if not is_range_mode:
-            for opt_field in ("include_lunar_aspects", "include_lunar_ingresses"):
-                if opt_field in self.model_fields_set:
-                    raise PydanticCustomError(
-                        "invalid_mode_parameters",
-                        f"{opt_field} 仅在范围扫描模式（scan_days 或 window_start/window_end）下生效；单时刻快照默认包含全部本命/行运相位",
-                        {"path": opt_field},
-                    )
         if self.window_start is not None and self.window_end is not None:
             outer_only = self.transit_bodies is not None and all(
                 body in _OUTER_TRANSIT_BODIES for body in self.transit_bodies

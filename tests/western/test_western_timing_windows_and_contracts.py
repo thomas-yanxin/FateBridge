@@ -196,8 +196,19 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     tc = delivered
     assert tc["ingresses"]
     assert tc["aspect_events"]
-    assert tc["lunar_ingresses_included"] is False
-    assert tc["lunar_aspects_included"] is False
+    assert tc["scanned_bodies"] == [
+        "sun",
+        "mercury",
+        "venus",
+        "mars",
+        "jupiter",
+        "saturn",
+        "uranus",
+        "neptune",
+        "pluto",
+    ]
+    assert "lunar_ingresses_included" not in tc
+    assert "lunar_aspects_included" not in tc
     assert "aspect_events_truncated" not in tc
     assert all(ing["id"] != "moon" for ing in tc["ingresses"])
     assert all(ev["source"] != "moon" for ev in tc["aspect_events"])
@@ -235,39 +246,24 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
         )
         assert err < 0.01
 
-    # Opt-in lunar ingresses without lunar aspects
-    lunar_ing_res = calculate_timing_tool(
-        "transit_chart",
-        **DEMO,
-        window_start="2026-06-01",
-        window_end="2026-06-30",
-        include_lunar_ingresses=True,
-    )
-    assert lunar_ing_res["lunar_ingresses_included"] is True
-    assert lunar_ing_res["lunar_aspects_included"] is False
-    assert any(
-        ing["kind"] == "sign" and ing["id"] == "moon"
-        for ing in lunar_ing_res["ingresses"]
-    )
-    assert any(
-        ing["kind"] == "house" and ing["id"] == "moon"
-        for ing in lunar_ing_res["ingresses"]
-    )
-    assert all(ev["source"] != "moon" for ev in lunar_ing_res["aspect_events"])
-
-    # Opt-in lunar aspects & transit_bodies filter
+    # Opt-in Moon scanning via transit_bodies=["sun", "moon"] scans both aspects & ingresses
     lunar_res = calculate_timing_tool(
         "transit_chart",
         **DEMO,
         window_start="2026-06-01",
         window_end="2026-06-05",
-        include_lunar_aspects=True,
-        transit_bodies=["moon"],
+        transit_bodies=["sun", "moon"],
     )
-    assert lunar_res["lunar_ingresses_included"] is True
-    assert lunar_res["lunar_aspects_included"] is True
+    assert lunar_res["scanned_bodies"] == ["sun", "moon"]
+    assert any(
+        ing["kind"] == "sign" and ing["id"] == "moon" for ing in lunar_res["ingresses"]
+    )
+    assert any(
+        ing["kind"] == "house" and ing["id"] == "moon" for ing in lunar_res["ingresses"]
+    )
     assert any(ev["source"] == "moon" for ev in lunar_res["aspect_events"])
-    assert all(ing["id"] == "moon" for ing in lunar_res["ingresses"])
+    assert all(ing["id"] in {"sun", "moon"} for ing in lunar_res["ingresses"])
+    assert all(ev["source"] in {"sun", "moon"} for ev in lunar_res["aspect_events"])
 
     # Outer-planet-only 5-year window succeeds and produces clean outer-only events
     outer_bodies = ["jupiter", "saturn", "uranus", "neptune", "pluto"]
@@ -284,8 +280,7 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     )
     outer_tc = deliver_response(outer_raw, spec=spec, request=outer_req)
     spec.output_model.model_validate(outer_tc)
-    assert outer_tc["lunar_ingresses_included"] is False
-    assert outer_tc["lunar_aspects_included"] is False
+    assert outer_tc["scanned_bodies"] == outer_bodies
     assert "aspect_events_truncated" not in outer_tc
     assert outer_tc["aspect_events"]
     assert all(ing["id"] in set(outer_bodies) for ing in outer_tc["ingresses"])
@@ -336,11 +331,11 @@ def test_transit_chart_range_scan_accuracy_budget_and_validations() -> None:
     assert trunc_snap_out["aspects_truncated"] is True
     assert "已截断" in trunc_snap_out["summary"]
 
-    # Validation checks: mutex, non-range mode, outer-only 5y vs inner 366d cap
+    # Validation checks: mutex, outer-only 5y vs inner 366d cap, body list constraints
     with pytest.raises(ValidationError):
         WesternTransitRequest(**DEMO, scan_days=7, window_start="2026-06-01")
     with pytest.raises(ValidationError):
-        WesternTransitRequest(**DEMO, include_lunar_ingresses=True)
+        WesternTransitRequest(**DEMO, transit_bodies=[])
     with pytest.raises(ValidationError):
         WesternTransitRequest(
             **DEMO, window_start="2026-01-01", window_end="2027-06-01"

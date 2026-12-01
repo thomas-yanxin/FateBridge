@@ -409,8 +409,6 @@ def build_western_timing_tool_payload(
     window_end: str | None = None,
     lots: Sequence[str] | None = None,
     max_level: int | None = None,
-    include_lunar_aspects: bool = False,
-    include_lunar_ingresses: bool = False,
     transit_bodies: Sequence[str] | None = None,
 ) -> dict[str, Any]:
     if tool_name not in STANDALONE_TOOL_ANALYSIS_TYPES:
@@ -475,8 +473,6 @@ def build_western_timing_tool_payload(
             high_latitude_fallback=high_latitude_fallback,
             window_start=window_start,
             window_end=window_end,
-            include_lunar_aspects=include_lunar_aspects,
-            include_lunar_ingresses=include_lunar_ingresses,
             transit_bodies=transit_bodies,
         )
     elif tool_name == "solar_arc":

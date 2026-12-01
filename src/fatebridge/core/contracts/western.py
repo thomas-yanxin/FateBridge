@@ -756,8 +756,7 @@ class TransitChart(PartialOutput):
     scan_days: int | None = None
     window_start: str | None = None
     window_end: str | None = None
-    lunar_ingresses_included: bool | None = None
-    lunar_aspects_included: bool | None = None
+    scanned_bodies: list[str] | None = None
     ingresses: list[TransitIngress] | None = None
     ingresses_total_count: int | None = None
     aspect_events: list[TransitAspectEvent] | None = None
