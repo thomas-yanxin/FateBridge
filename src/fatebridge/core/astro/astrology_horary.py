@@ -442,12 +442,16 @@ def _antiscia_contacts(
 
 
 def _direct_ingress_and_intervening_info(
-    lilly_conditions: dict[str, Any],
+    lilly_conditions: dict[str, Any] | None,
 ) -> tuple[bool | None, int, bool]:
     """Inspect event_paths for direct contact sign-ingress order, intervening hits, and sequence verification."""
-    event_paths = lilly_conditions.get("event_paths") or {}
+    event_paths = (lilly_conditions or {}).get("event_paths") or {}
     direct_path = next(
-        (p for p in (event_paths.get("paths") or []) if p.get("mode") == "direct"),
+        (
+            p
+            for p in (event_paths.get("paths") or [])
+            if isinstance(p, dict) and p.get("mode") == "direct"
+        ),
         None,
     )
     if not isinstance(direct_path, dict):
@@ -456,13 +460,15 @@ def _direct_ingress_and_intervening_info(
     transitions = direct_path.get("transitions") or []
     intervening = direct_path.get("intervening_contacts") or []
     seq_unverified = direct_path.get("sequence_conditions_satisfied") is not True
-    if not isinstance(future, dict) or not future.get("root_bracket_tt"):
+    bracket = future.get("root_bracket_tt") if isinstance(future, dict) else None
+    if not isinstance(bracket, list | tuple) or not bracket or bracket[0] is None:
         return None, len(intervening), seq_unverified
-    future_start = future["root_bracket_tt"][0]
+    future_start = bracket[0]
     ingress_before = any(
         t.get("kind") == "ingress"
-        and isinstance(t.get("root_bracket_tt"), list)
+        and isinstance(t.get("root_bracket_tt"), list | tuple)
         and len(t["root_bracket_tt"]) >= 2
+        and t["root_bracket_tt"][1] is not None
         and t["root_bracket_tt"][1] < future_start
         for t in transitions
         if isinstance(t, dict)
@@ -473,10 +479,12 @@ def _direct_ingress_and_intervening_info(
 def _summarize_perfection(
     querent_planet: str,
     quesited_planet: str,
-    lilly_conditions: dict[str, Any],
-    moon_voc: dict[str, Any],
+    lilly_conditions: dict[str, Any] | None,
+    moon_voc: dict[str, Any] | None,
 ) -> dict[str, Any]:
-    event_paths = lilly_conditions.get("event_paths") or {}
+    conditions_map = lilly_conditions or {}
+    moon_map = moon_voc or {}
+    event_paths = conditions_map.get("event_paths") or {}
     paths = event_paths.get("paths") or []
     refranations = event_paths.get("refranation_patterns") or []
     prohibitions = event_paths.get("prohibition_patterns") or []
@@ -491,11 +499,11 @@ def _summarize_perfection(
         obstructions.append("frustration")
 
     before_ingress, intervening_count, seq_unverified = (
-        _direct_ingress_and_intervening_info(lilly_conditions)
+        _direct_ingress_and_intervening_info(conditions_map)
     )
 
     event_path_summary: list[dict[str, Any]] = []
-    for ep in event_paths.get("paths") or []:
+    for ep in paths:
         if not isinstance(ep, dict):
             continue
         fc = ep.get("future_contact")
@@ -525,17 +533,19 @@ def _summarize_perfection(
 
     active_routes: list[str] = []
     for row in paths:
+        if not isinstance(row, dict):
+            continue
         mode = row.get("mode")
         if mode == "direct":
             if row.get("future_contact") is not None and not obstructions:
                 active_routes.append("direct")
         elif mode == "translation":
-            conds = row.get("conditions") or []
+            conds = [c for c in (row.get("conditions") or []) if isinstance(c, dict)]
             ok = all(c.get("passed") is not False for c in conds)
             if ok and row.get("future_contact") is not None:
                 active_routes.append("translation")
         elif mode == "collection":
-            conds = row.get("conditions") or []
+            conds = [c for c in (row.get("conditions") or []) if isinstance(c, dict)]
             ok = all(c.get("passed") is not False for c in conds)
             if ok and row.get("collection_contacts"):
                 active_routes.append("collection")
@@ -544,7 +554,7 @@ def _summarize_perfection(
         "before_ingress": before_ingress,
         "intervening_contacts_count": intervening_count,
         "sequence_conditions_unverified": seq_unverified,
-        "principal_reception": lilly_conditions.get("principal_reception"),
+        "principal_reception": conditions_map.get("principal_reception"),
         "event_path_summary": event_path_summary,
     }
 
@@ -564,6 +574,14 @@ def _summarize_perfection(
                     **base,
                     "perfected": False,
                     "status": "post_ingress_contact_unverified",
+                    "perfection_routes": active_routes,
+                    "obstructions": obstructions,
+                }
+            if before_ingress is None:
+                return {
+                    **base,
+                    "perfected": None,
+                    "status": "direct_ingress_unverified",
                     "perfection_routes": active_routes,
                     "obstructions": obstructions,
                 }
@@ -590,11 +608,11 @@ def _summarize_perfection(
             "obstructions": obstructions,
         }
     if querent_planet == quesited_planet:
-        voc = moon_voc.get("void_of_course")
+        voc = moon_map.get("void_of_course")
         return {
             **base,
-            "perfected": voc is False,
-            "status": "same_ruler",
+            "perfected": None if voc is None else (voc is False),
+            "status": "same_ruler_unverified" if voc is None else "same_ruler",
             "perfection_routes": ["co_significator_moon"] if voc is False else [],
             "obstructions": [],
         }

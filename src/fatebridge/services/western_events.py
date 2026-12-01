@@ -50,6 +50,7 @@ from fatebridge.utils.errors import (
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
+    house_system_name_for_letter,
     normalize_zodiac_type,
 )
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
@@ -66,6 +67,7 @@ def calculate_mundane(
     name: str | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     """在某年某节气（vernal_equinox/summer_solstice/autumnal_equinox/winter_solstice）的精确入宫时刻排世俗盘。"""
     label = "世俗入宫盘"
@@ -85,11 +87,15 @@ def calculate_mundane(
         timezone_name=analysis_timezone,
         house_system=house_system,
         zodiac_type=normalized_zodiac,
+        high_latitude_fallback=high_latitude_fallback,
     )
     local_label = subject.iso_formatted_local_datetime
     points = extract_reference_points(subject)
     calculation_basis = subject.calculation_basis
-    house_fields = house_system_fields(house_system)
+    effective_house_system = (
+        house_system_name_for_letter(subject.houses_system_identifier) or house_system
+    )
+    house_fields = house_system_fields(effective_house_system)
 
     context: dict[str, JsonValue] = {
         "tool": label,
@@ -177,6 +183,7 @@ def calculate_extrareturns(
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
+    max_returns: int | None = None,
     **birth_kwargs: Any,
 ) -> dict[str, Any]:
     """求土星 / 木星 / 月交点回到本命黄经的最近一次与下一次返照时刻。"""
@@ -310,7 +317,7 @@ def calculate_extrareturns(
                         natal_motion=natal_motion,
                         not_before_utc=birth_info.utc_calendar,
                         not_before_tt=birth_tt,
-                        max_returns=10,
+                        max_returns=None,
                     )
             except chiron_errors as body_err:
                 if body_name == "chiron":
@@ -325,6 +332,8 @@ def calculate_extrareturns(
                     }
                     if is_windowed:
                         chiron_entry["returns_in_window"] = []
+                        chiron_entry["returns_total_count"] = 0
+                        chiron_entry["returns_truncated"] = False
                     returns.append(chiron_entry)
                     continue
                 raise
@@ -349,7 +358,15 @@ def calculate_extrareturns(
                         if not overlaps_window(w_utc, w_utc, window_start, window_end):
                             continue
                     window_records.append(w_record)
-                return_moments["returns_in_window"] = window_records
+                total_count = len(window_records)
+                if max_returns is not None:
+                    return_moments["returns_in_window"] = window_records[:max_returns]
+                    return_moments["returns_total_count"] = total_count
+                    return_moments["returns_truncated"] = total_count > max_returns
+                else:
+                    return_moments["returns_in_window"] = window_records
+                    return_moments["returns_total_count"] = total_count
+                    return_moments["returns_truncated"] = False
             body_label = "凯龙星" if body_name == "chiron" else planet_label(body_name)
             returns.append(
                 {

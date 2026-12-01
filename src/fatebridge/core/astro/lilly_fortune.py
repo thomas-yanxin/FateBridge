@@ -177,13 +177,18 @@ def evaluate_fortune(
             )
         put(
             code,
-            _any([None if gap is None else gap == angle for gap in gaps.values()]),
+            _any(
+                [
+                    None if gap is None else abs(gap - angle) <= 1
+                    for gap in gaps.values()
+                ]
+            ),
             planet_to_fortune_rays=True,
             angle=angle,
             exact_separations={
                 p: None if g is None else str(g) for p, g in gaps.items()
             },
-            aspect_policy="Strict exact supplied longitude ray; p145 non-partile/orb variants not adjudicated; Fortune emits no ray",
+            aspect_policy="Lilly1647 p106 partile ray (within 1 degree); p145 wider orb variants not adjudicated; Fortune emits no ray",
         )
     node = physical_inputs.get("north_node_longitude")
     for code, delta in [("P08", 0), ("N03", 180)]:
@@ -193,11 +198,11 @@ def evaluate_fortune(
             (
                 None
                 if lon is None or node_lon is None
-                else angular_separation_fraction(lon, node_lon) == 0
+                else angular_separation_fraction(lon, node_lon) <= 1
             ),
             node_longitude=None if node_lon is None else float(node_lon),
             node_model=physical_inputs.get("node_model"),
-            exact_longitude_policy=True,
+            partile_one_degree_policy=True,
         )
     for code, houses in [
         ("P09", [1, 10]),
@@ -266,14 +271,18 @@ def evaluate_fortune(
                 status=(
                     "unknown"
                     if holds is None
-                    else "satisfied" if holds else "not_satisfied"
+                    else "satisfied"
+                    if holds
+                    else "not_satisfied"
                 ),
                 contribution=None if holds is None else points if holds else 0,
                 inputs=facts,
                 source_pages=(
                     [145, 179]
                     if code in {"P14", "P15"}
-                    else [115, 145] if code == "N10" else [145]
+                    else [115, 145]
+                    if code == "N10"
+                    else [145]
                 ),
             )
         )

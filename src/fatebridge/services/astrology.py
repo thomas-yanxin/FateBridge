@@ -4,16 +4,32 @@ FateBridge astrology services.
 
 from __future__ import annotations
 
+import math
 from datetime import datetime
 from typing import Any, Literal
 
+from fatebridge.core.astro import runtime
+from fatebridge.core.astro.aspects import (
+    build_declination_aspects,
+    build_natal_antiscia,
+    compute_lunar_phase,
+    detect_aspect_patterns,
+)
+from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import AstroBirthInfo, build_astro_birth_info
 from fatebridge.core.astro.chart import build_core_chart_payload, build_midpoint_payload
+from fatebridge.core.astro.ephemeris import fast_swe_call
+from fatebridge.core.astro.geometry import _sign_name, normalize_angle
 from fatebridge.core.astro.opaque_solar import opaque_solar_positions
 from fatebridge.core.astro.relationship import build_relative_payload
 from fatebridge.core.astro.sensitivity import enrich_specialty_sensitivity
 from fatebridge.core.astro.solar_arc import enrich_solar_arc
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
+from fatebridge.utils.errors import (
+    EphemerisSourceError,
+    ParameterError,
+    calculation_guard,
+)
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
@@ -48,6 +64,97 @@ def _build_birth_info(payload: dict[str, Any]) -> AstroBirthInfo:
         ),
         allow_native_solar_epoch=payload.get("allow_native_solar_epoch", False),
     )
+
+
+def _angle_entry(longitude: float) -> dict[str, Any]:
+    norm = normalize_angle(longitude)
+    sign = _sign_name(norm)
+    return {"longitude": norm, "sign": sign, "sign_zh": SIGN_LABELS_ZH[sign]}
+
+
+def _enrich_natal_extras(
+    result: dict[str, Any], birth_info: AstroBirthInfo, *, chart_variant: str
+) -> None:
+    """Attach Vertex/East Point, Aspect Patterns, Declination Parallels, Antiscia, Lunar Phase, and Hermetic Lots."""
+    angles = result.get("angles") or {}
+    asc_lon = (angles.get("ascendant") or {}).get("longitude")
+    mc_lon = (angles.get("midheaven") or {}).get("longitude")
+    if asc_lon is not None and abs(birth_info.latitude) < 90.0:
+        ayan = float(result.get("chart_profile", {}).get("ayanamsha") or 0.0)
+        is_sidereal = result.get("chart_profile", {}).get("zodiac") == "sidereal"
+        vertex_lon: float | None = None
+        east_point_lon: float | None = None
+        if runtime.swe is not None:
+            try:
+                times = birth_info.time_scales
+                with runtime.preserve_ephemeris_path():
+                    _, ascmc = fast_swe_call(
+                        "houses_ex",
+                        times.ut1,
+                        birth_info.latitude,
+                        birth_info.longitude,
+                        b"P",
+                        _julian_day_tt=times.tt,
+                    )
+                vertex_lon = float(ascmc[3])
+                east_point_lon = float(ascmc[4])
+            except EphemerisSourceError:
+                raise
+            except runtime.native_ephemeris_errors():
+                vertex_lon = None
+                east_point_lon = None
+        if east_point_lon is None and mc_lon is not None:
+            mc_trop = (
+                normalize_angle(float(mc_lon) + ayan) if is_sidereal else float(mc_lon)
+            )
+            eps_rad = math.radians(23.43929)
+            mc_rad = math.radians(mc_trop)
+            armc_rad = math.atan2(
+                math.sin(mc_rad) * math.cos(eps_rad), math.cos(mc_rad)
+            )
+            east_point_lon = math.degrees(
+                math.atan2(math.cos(armc_rad), -math.sin(armc_rad) * math.cos(eps_rad))
+            )
+            colat_rad = math.radians(90.0 - abs(birth_info.latitude)) * (
+                1.0 if birth_info.latitude >= 0.0 else -1.0
+            )
+            vertex_lon = math.degrees(
+                math.atan2(
+                    math.cos(armc_rad + math.pi),
+                    -math.sin(armc_rad + math.pi) * math.cos(eps_rad)
+                    - math.tan(colat_rad) * math.sin(eps_rad),
+                )
+            )
+        if vertex_lon is not None:
+            angles["vertex"] = _angle_entry(
+                vertex_lon - ayan if is_sidereal else vertex_lon
+            )
+        if east_point_lon is not None:
+            angles["east_point"] = _angle_entry(
+                east_point_lon - ayan if is_sidereal else east_point_lon
+            )
+
+    planets = result.get("planets") or []
+    result["aspect_patterns"] = detect_aspect_patterns(
+        planets, result.get("aspects") or [], result.get("minor_aspects") or ()
+    )
+    result["declination_aspects"] = build_declination_aspects(planets)
+    result["antiscia_contacts"] = build_natal_antiscia(planets)
+    lunar_phase = compute_lunar_phase(planets)
+    if lunar_phase is not None:
+        result["lunar_phase"] = lunar_phase
+
+    if chart_variant == "hellen_chart" and isinstance(result.get("hellenistic"), dict):
+        lots = (result.get("classical") or {}).get("lots") or {}
+        hermetic_lots: dict[str, Any] = {}
+        for lot_id in HERMETIC_LOT_ORDER:
+            lot = lots.get(lot_id)
+            if isinstance(lot, dict):
+                hermetic_lots[lot_id] = {
+                    **lot,
+                    "sign_zh": SIGN_LABELS_ZH.get(str(lot.get("sign") or "")),
+                }
+        result["hellenistic"]["hermetic_lots"] = hermetic_lots
 
 
 @calculation_guard("核心星盘分析")
@@ -212,6 +319,7 @@ def calculate_core_chart_analysis(
         result["apparent_model_positions"] = opaque_solar_positions(
             result["chart_profile"]["julian_day_tt"]
         )
+    _enrich_natal_extras(result, birth_info, chart_variant=chart_variant)
     return result
 
 
@@ -304,7 +412,7 @@ def calculate_relative_chart_analysis(
     zodiac_type: str = "tropical",
     relationship_focus: Any = None,
     davison_variant: str = "uncorrected",
-    composite_house_method: str = "cusp_midpoints",
+    composite_house_method: str = "mc_latitude",
     high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     """

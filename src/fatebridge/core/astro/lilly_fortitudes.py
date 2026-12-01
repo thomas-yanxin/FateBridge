@@ -290,7 +290,9 @@ def evaluate_fortitudes(
         displacement = (
             Fraction(exact)
             if exact is not None
-            else None if daily is None else angle_fraction(daily)
+            else None
+            if daily is None
+            else angle_fraction(daily)
         )
         if (
             exact is not None
@@ -384,13 +386,14 @@ def evaluate_fortitudes(
                     if lon is None or other_lon is None
                     else angular_separation_fraction(lon, other_lon)
                 )
-                holds = None if gap is None else gap == ray
+                holds = None if gap is None else abs(gap - ray) <= 1
                 values.append(holds)
                 candidates.append(
                     {
                         "other": other,
                         "separation_degrees": None if gap is None else float(gap),
-                        "exact_ray": holds,
+                        "partile_ray": holds,
+                        "exact_ray": None if gap is None else gap == ray,
                     }
                 )
             return _any(values), candidates
@@ -410,7 +413,7 @@ def evaluate_fortitudes(
                 {
                     "ray_degrees": ray,
                     "candidates": contact_rows,
-                    "partile_policy": "exact_supplied_longitude_ray_no_one_degree_band",
+                    "partile_policy": "lilly1647_p106_within_one_degree",
                     "grouped_targets_count_once_self_excluded": True,
                 },
                 [106, 115],
@@ -429,11 +432,11 @@ def evaluate_fortitudes(
             )
             put(
                 code,
-                None if gap is None else gap == 0,
+                None if gap is None else gap <= 1,
                 {
                     "node_longitude": None if node is None else float(node),
                     "node_model": physical_inputs.get("node_model"),
-                    "partile_policy": "exact_supplied_longitude_ray",
+                    "partile_policy": "lilly1647_p106_within_one_degree",
                 },
                 [106, 115],
             )
@@ -489,13 +492,17 @@ def evaluate_fortitudes(
                 else (
                     "unknown"
                     if holds is None
-                    else "satisfied" if holds else "not_satisfied"
+                    else "satisfied"
+                    if holds
+                    else "not_satisfied"
                 )
             )
             contribution = (
                 0
                 if not applicable or holds is False
-                else points if holds is True else None
+                else points
+                if holds is True
+                else None
             )
             if status == "unknown":
                 unknown_codes.append(code)

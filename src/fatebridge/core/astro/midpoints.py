@@ -220,7 +220,17 @@ def midpoint_geometry(
                 delta_out = float(delta_val)
             else:
                 delta_out = delta_f
-            offset = int(round((points_f[a] - points_f[b] - delta_out) % 360.0))
+            raw_offset = (points_f[a] - points_f[b] - delta_out) % 360.0
+            rounded_int = round(raw_offset)
+            offset: int | float = (
+                int(rounded_int)
+                if abs(raw_offset - rounded_int) < 1e-6
+                else round(raw_offset, 4)
+            )
+            raw_aspect = min(offset, 360 - offset)
+            aspect_degrees: int | float = (
+                raw_aspect if isinstance(offset, int) else round(raw_aspect, 4)
+            )
             sep_f = abs((points_f[a] - points_f[b] + 180.0) % 360.0 - 180.0)
             doubles.append(
                 {
@@ -230,7 +240,7 @@ def midpoint_geometry(
                     "orb": abs(delta_out),
                     "signed_orb": delta_out,
                     "factor_offset_degrees": offset,
-                    "aspect_degrees": min(offset, 360 - offset),
+                    "aspect_degrees": aspect_degrees,
                     "separation_degrees": sep_f,
                 }
             )
@@ -431,7 +441,9 @@ def _native_factors(
                     "kind": (
                         "hypothetical"
                         if hypothetical
-                        else "lunar_node" if name == "north_node" else "physical_body"
+                        else "lunar_node"
+                        if name == "north_node"
+                        else "physical_body"
                     ),
                     "model": (
                         "swisseph_fictitious_elements"

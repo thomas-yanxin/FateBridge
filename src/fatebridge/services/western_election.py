@@ -115,6 +115,8 @@ def calculate_election(
                     score -= 3
                 if "moon_combust" in c_codes or "moon_via_combusta" in c_codes:
                     score -= 2
+                if "moon_under_beams" in c_codes:
+                    score -= 1
                 if (
                     "mercury_retrograde" in c_codes
                     or "significator_retrograde" in c_codes

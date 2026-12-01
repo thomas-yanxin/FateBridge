@@ -16,9 +16,15 @@ from fatebridge.core.astro.reference import (
     ASPECTS,
     DEFAULT_PLANET_ORBS,
     MINOR_ASPECTS,
+    PHYSICAL_BODIES,
     TRADITIONAL_PLANET_IDS,
 )
+
 from fatebridge.core.astro.relationship_geometry import midpoint_candidates_fraction
+
+MODERN_SYNASTRY_IDS = frozenset(
+    (*PHYSICAL_BODIES, "north_node", "ascendant", "midheaven")
+)
 
 AspectMatch = tuple[str, Fraction, float, float, Fraction]
 
@@ -36,7 +42,7 @@ def _get_dynamic_orb(
     orb_b = DEFAULT_PLANET_ORBS.get(target_id, default_orb)
     base_orb = (orb_a + orb_b) / 2.0
 
-    if aspect_name in {"sextile", "square"}:
+    if aspect_name == "sextile":
         return base_orb * 0.8
     return base_orb
 
@@ -154,12 +160,12 @@ def _build_directional_relative_aspects(
     grouped: list[dict[str, Any]] = []
 
     for source_planet in source_planets:
-        if source_planet["id"] not in TRADITIONAL_PLANET_IDS:
+        if source_planet["id"] not in MODERN_SYNASTRY_IDS:
             continue
 
         matches: list[tuple[Fraction, dict[str, Any]]] = []
         for target_planet in target_planets:
-            if target_planet["id"] not in TRADITIONAL_PLANET_IDS:
+            if target_planet["id"] not in MODERN_SYNASTRY_IDS:
                 continue
             matched = _match_cross_aspect_fraction(
                 source_planet["longitude"],
@@ -229,7 +235,7 @@ def _relative_midpoint_catalog_fraction(
     target_planets: list[dict[str, Any]],
 ) -> list[tuple[Fraction, dict[str, Any]]]:
     midpoint_bodies = [
-        item for item in target_planets if item["id"] in TRADITIONAL_PLANET_IDS
+        item for item in target_planets if item["id"] in MODERN_SYNASTRY_IDS
     ]
     catalog: list[tuple[Fraction, dict[str, Any]]] = []
     for index, first in enumerate(midpoint_bodies):
@@ -262,7 +268,7 @@ def _build_directional_relative_midpoints(
     midpoint_hits: dict[str, list[dict[str, Any]]] = {}
 
     for source_planet in source_planets:
-        if source_planet["id"] not in TRADITIONAL_PLANET_IDS:
+        if source_planet["id"] not in MODERN_SYNASTRY_IDS:
             continue
 
         hits: list[tuple[Fraction, dict[str, Any]]] = []
@@ -311,7 +317,7 @@ def _build_directional_relative_antiscia(
     aspect_name = "contra_antiscia" if contra else "antiscia"
 
     for source_planet in source_planets:
-        if source_planet["id"] not in TRADITIONAL_PLANET_IDS:
+        if source_planet["id"] not in MODERN_SYNASTRY_IDS:
             continue
 
         for target_planet in target_planets:
@@ -349,3 +355,269 @@ def _count_directional_relative_midpoint_hits(
     midpoint_hits: dict[str, list[dict[str, Any]]],
 ) -> int:
     return sum(len(items) for items in midpoint_hits.values())
+
+
+def detect_aspect_patterns(
+    planets: Iterable[dict[str, Any]],
+    aspects: Iterable[dict[str, Any]],
+    minor_aspects: Iterable[dict[str, Any]] = (),
+) -> dict[str, list[dict[str, Any]]]:
+    """Detect Grand Trine, T-Square, Grand Cross, Yod, Kite, and Stellium."""
+    physical = [item for item in planets if item.get("id") in PHYSICAL_BODIES]
+    by_id = {item["id"]: item for item in physical}
+    adj: dict[str, dict[str, set[str]]] = {
+        name: {pid: set() for pid in by_id}
+        for name in ("trine", "sextile", "square", "opposition", "quincunx")
+    }
+    for row in (*aspects, *minor_aspects):
+        kind = row.get("aspect")
+        a, b = row.get("source"), row.get("target")
+        if (
+            isinstance(kind, str)
+            and isinstance(a, str)
+            and isinstance(b, str)
+            and kind in adj
+            and a in by_id
+            and b in by_id
+            and a != b
+        ):
+            adj[kind][a].add(b)
+            adj[kind][b].add(a)
+
+    grand_trines: list[dict[str, Any]] = []
+    seen_trines: set[tuple[str, str, str]] = set()
+    ids = sorted(by_id)
+    for a in ids:
+        for b in sorted(adj["trine"][a]):
+            if b <= a:
+                continue
+            for c in sorted(adj["trine"][a] & adj["trine"][b]):
+                if c <= b:
+                    continue
+                tri = (a, b, c)
+                if tri in seen_trines:
+                    continue
+                seen_trines.add(tri)
+                elements = sorted(
+                    {str(by_id[p].get("element") or "") for p in tri} - {""}
+                )
+                grand_trines.append(
+                    {
+                        "bodies": list(tri),
+                        "element": elements[0] if len(elements) == 1 else None,
+                        "elements": elements,
+                    }
+                )
+
+    kites: list[dict[str, Any]] = []
+    for tri in seen_trines:
+        tri_set = set(tri)
+        for d in ids:
+            if d in tri_set:
+                continue
+            for apex in tri:
+                wings = sorted(p for p in tri if p != apex)
+                if (
+                    d in adj["opposition"][apex]
+                    and d in adj["sextile"][wings[0]]
+                    and d in adj["sextile"][wings[1]]
+                ):
+                    kites.append(
+                        {
+                            "bodies": sorted([*tri, d]),
+                            "apex": apex,
+                            "focus": d,
+                            "wings": wings,
+                        }
+                    )
+
+    t_squares: list[dict[str, Any]] = []
+    opp_pairs: list[tuple[str, str]] = []
+    for a in ids:
+        for b in sorted(adj["opposition"][a]):
+            if b <= a:
+                continue
+            opp_pairs.append((a, b))
+            for apex in sorted(adj["square"][a] & adj["square"][b]):
+                t_squares.append(
+                    {
+                        "bodies": sorted([a, b, apex]),
+                        "apex": apex,
+                        "opposition": [a, b],
+                    }
+                )
+
+    grand_crosses: list[dict[str, Any]] = []
+    seen_crosses: set[tuple[str, str, str, str]] = set()
+    for idx, (a, c) in enumerate(opp_pairs):
+        for b, d in opp_pairs[idx + 1 :]:
+            if len({a, b, c, d}) < 4:
+                continue
+            if (
+                b in adj["square"][a]
+                and d in adj["square"][a]
+                and b in adj["square"][c]
+                and d in adj["square"][c]
+            ):
+                key = tuple(sorted((a, b, c, d)))
+                if len(key) == 4 and key not in seen_crosses:
+                    seen_crosses.add((key[0], key[1], key[2], key[3]))
+                    grand_crosses.append(
+                        {
+                            "bodies": list(key),
+                            "oppositions": [[a, c], [b, d]],
+                        }
+                    )
+
+    yods: list[dict[str, Any]] = []
+    for a in ids:
+        for b in sorted(adj["sextile"][a]):
+            if b <= a:
+                continue
+            for apex in sorted(adj["quincunx"][a] & adj["quincunx"][b]):
+                yods.append(
+                    {
+                        "bodies": sorted([a, b, apex]),
+                        "apex": apex,
+                        "base": [a, b],
+                    }
+                )
+
+    by_sign: dict[str, list[dict[str, Any]]] = {}
+    for item in physical:
+        sign = item.get("sign")
+        if isinstance(sign, str) and sign:
+            by_sign.setdefault(sign, []).append(item)
+    stelliums: list[dict[str, Any]] = []
+    for sign, group in by_sign.items():
+        if len(group) >= 3:
+            degrees = [float(item["degree_in_sign"]) for item in group]
+            stelliums.append(
+                {
+                    "sign": sign,
+                    "bodies": [str(item["id"]) for item in group],
+                    "count": len(group),
+                    "span_degrees": round(max(degrees) - min(degrees), 4),
+                }
+            )
+
+    return {
+        "grand_trines": grand_trines,
+        "t_squares": t_squares,
+        "grand_crosses": grand_crosses,
+        "yods": yods,
+        "kites": kites,
+        "stelliums": stelliums,
+    }
+
+
+def build_declination_aspects(
+    planets: Iterable[dict[str, Any]], *, orb: float = 1.0
+) -> list[dict[str, Any]]:
+    """Compute natal declination parallels and contra-parallels within orb."""
+    _checked_orb(orb)
+    items = [
+        item
+        for item in planets
+        if item.get("declination") is not None
+        and math.isfinite(float(item["declination"]))
+    ]
+    hits: list[tuple[float, dict[str, Any]]] = []
+    for idx, first in enumerate(items):
+        d_a = float(first["declination"])
+        for second in items[idx + 1 :]:
+            d_b = float(second["declination"])
+            diff_p = abs(d_a - d_b)
+            diff_c = abs(d_a + d_b)
+            if diff_p <= orb and (d_a * d_b >= 0 or diff_p <= diff_c):
+                hits.append(
+                    (
+                        diff_p,
+                        {
+                            "source": first["id"],
+                            "target": second["id"],
+                            "aspect": "parallel",
+                            "orb": round(diff_p, 4),
+                        },
+                    )
+                )
+            elif diff_c <= orb:
+                hits.append(
+                    (
+                        diff_c,
+                        {
+                            "source": first["id"],
+                            "target": second["id"],
+                            "aspect": "contra_parallel",
+                            "orb": round(diff_c, 4),
+                        },
+                    )
+                )
+    hits.sort(key=lambda row: (row[0], row[1]["source"], row[1]["target"]))
+    return [row for _, row in hits]
+
+
+def build_natal_antiscia(
+    planets: Iterable[dict[str, Any]], *, orb: float = 1.5
+) -> list[dict[str, Any]]:
+    """Compute natal antiscia (solstice axis) and contra-antiscia contacts."""
+    limit = _checked_orb(orb)
+    items = [item for item in planets if item.get("longitude") is not None]
+    matched: list[tuple[Fraction, dict[str, Any]]] = []
+    for idx, first in enumerate(items):
+        lon_a = first["longitude"]
+        for second in items[idx + 1 :]:
+            target = angle_fraction(second["longitude"])
+            for aspect_name, reference in (
+                ("antiscia", 180 - target),
+                ("contra_antiscia", -target),
+            ):
+                diff = angular_separation_fraction(lon_a, reference)
+                if diff <= limit:
+                    matched.append(
+                        (
+                            diff,
+                            {
+                                "source": first["id"],
+                                "target": second["id"],
+                                "aspect": aspect_name,
+                                "orb": float(diff),
+                            },
+                        )
+                    )
+    matched.sort(key=lambda row: (row[0], row[1]["source"], row[1]["target"]))
+    return [row for _, row in matched]
+
+
+_LUNAR_PHASES: tuple[tuple[float, str, str], ...] = (
+    (45.0, "new_moon", "新月"),
+    (90.0, "waxing_crescent", "娥眉月"),
+    (135.0, "first_quarter", "上弦月"),
+    (180.0, "waxing_gibbous", "盈凸月"),
+    (225.0, "full_moon", "满月"),
+    (270.0, "waning_gibbous", "亏凸月"),
+    (315.0, "last_quarter", "下弦月"),
+    (360.0, "waning_crescent", "残月"),
+)
+
+
+def compute_lunar_phase(planets: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
+    """Compute the 8-fold natal Sun-Moon phase from ecliptic longitudes."""
+    by_id = {item.get("id"): item for item in planets}
+    sun = by_id.get("sun")
+    moon = by_id.get("moon")
+    if not sun or not moon:
+        return None
+    elongation = (float(moon["longitude"]) - float(sun["longitude"])) % 360.0
+    phase_key, phase_zh = next(
+        (key, label) for upper, key, label in _LUNAR_PHASES if elongation < upper
+    )
+    return {
+        "phase": phase_key,
+        "phase_label_zh": phase_zh,
+        "elongation_degrees": round(elongation, 4),
+        "waxing": elongation < 180.0,
+        "illumination_fraction": round(
+            (1.0 - math.cos(math.radians(elongation))) / 2.0, 4
+        ),
+    }

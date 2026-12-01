@@ -80,6 +80,8 @@ class ChartPlanet(ChartPoint):
     nakshatra: str | None = None
     sector13: int | None = None
     sector13_evidence: SectorEvidence | None = None
+    antipodal_midpoint: bool | None = None
+    flipped_for_sun_elongation: bool | None = None
 
 
 PlanetsField = Annotated[
@@ -894,6 +896,7 @@ class ClassicalLot(PartialOutput):
     dispositor: str | None = None
     longitude: float | None = None
     sign: str | None = None
+    sign_zh: str | None = None
 
 
 class EssentialDignities(PartialOutput):
@@ -1239,10 +1242,72 @@ class ClassicalPatterns(PartialOutput):
     translation_of_light: list[Translation] | None = None
 
 
+class GrandTrinePattern(PartialOutput):
+    bodies: list[str] | None = None
+    element: str | None = None
+    elements: list[str] | None = None
+
+
+class KitePattern(PartialOutput):
+    bodies: list[str] | None = None
+    apex: str | None = None
+    focus: str | None = None
+    wings: list[str] | None = None
+
+
+class TSquarePattern(PartialOutput):
+    bodies: list[str] | None = None
+    apex: str | None = None
+    opposition: list[str] | None = None
+
+
+class GrandCrossPattern(PartialOutput):
+    bodies: list[str] | None = None
+    oppositions: list[list[str]] | None = None
+
+
+class YodPattern(PartialOutput):
+    bodies: list[str] | None = None
+    apex: str | None = None
+    base: list[str] | None = None
+
+
+class StelliumPattern(PartialOutput):
+    sign: str | None = None
+    bodies: list[str] | None = None
+    count: int | None = None
+    span_degrees: float | None = None
+
+
+class AspectPatterns(PartialOutput):
+    grand_trines: list[GrandTrinePattern] | None = None
+    t_squares: list[TSquarePattern] | None = None
+    grand_crosses: list[GrandCrossPattern] | None = None
+    yods: list[YodPattern] | None = None
+    kites: list[KitePattern] | None = None
+    stelliums: list[StelliumPattern] | None = None
+
+
+class DeclinationAspect(PartialOutput):
+    source: str | None = None
+    target: str | None = None
+    aspect: Literal["parallel", "contra_parallel"] | None = None
+    orb: float | None = None
+
+
+class LunarPhase(PartialOutput):
+    phase: str | None = None
+    phase_label_zh: str | None = None
+    elongation_degrees: float | None = None
+    waxing: bool | None = None
+    illumination_fraction: float | None = None
+
+
 class Hellenistic(PartialOutput):
     angular_planets: list[str] | None = None
     ascendant_ruler: str | None = None
     lot_of_fortune: ChartPoint | None = None
+    hermetic_lots: dict[str, ClassicalLot] | None = None
     sect: str | None = None
 
 
@@ -1567,17 +1632,21 @@ class FortuneDefinition(PartialOutput):
 class AstrologyChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     angles: dict[str, ChartAngle] | None = None
+    antiscia_contacts: list[RelativeAntiscia] | None = None
     apparent_model_positions: OpaqueSolarPositions | None = None
     aspect_evidence: list[ChartAspect] | None = None
+    aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: ChartProfile | None = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
+    declination_aspects: list[DeclinationAspect] | None = None
     element_balance: dict[str, float] | None = None
     fixed_stars: list[FixedStar] | None = None
     houses: list[ChartHouse] | None = None
+    lunar_phase: LunarPhase | None = None
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
@@ -1587,16 +1656,20 @@ class AstrologyChartOutput(ProjectedOutput):
 class ThirteenSectorChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     angles: dict[str, ChartAngle] | None = None
+    antiscia_contacts: list[RelativeAntiscia] | None = None
     aspect_evidence: list[ChartAspect] | None = None
+    aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: ChartProfile | None = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
+    declination_aspects: list[DeclinationAspect] | None = None
     element_balance: dict[str, float] | None = None
     fixed_stars: list[FixedStar] | None = None
     houses: list[ChartHouse] | None = None
+    lunar_phase: LunarPhase | None = None
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
@@ -1609,17 +1682,21 @@ class ThirteenSectorChartOutput(ProjectedOutput):
 class HellenisticChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     angles: dict[str, ChartAngle] | None = None
+    antiscia_contacts: list[RelativeAntiscia] | None = None
     aspect_evidence: list[ChartAspect] | None = None
+    aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: ChartProfile | None = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
+    declination_aspects: list[DeclinationAspect] | None = None
     element_balance: dict[str, float] | None = None
     fixed_stars: list[FixedStar] | None = None
     hellenistic: Hellenistic | None = None
     houses: list[ChartHouse] | None = None
+    lunar_phase: LunarPhase | None = None
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None

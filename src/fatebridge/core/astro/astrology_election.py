@@ -193,25 +193,42 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
     phase = (
         "new"
         if elongation == 0
-        else "full" if elongation == 180 else "waxing" if elongation < 180 else "waning"
+        else "full"
+        if elongation == 180
+        else "waxing"
+        if elongation < 180
+        else "waning"
     )
     solar_state = combustion_state(moon["longitude"], sun["longitude"])
     if solar_state == "combust":
         factors.append({"code": "moon_combust", "id": "moon"})
-    if Fraction(195) <= Fraction(moon["longitude"]) <= Fraction(225):
+    elif solar_state == "under_beams":
+        factors.append({"code": "moon_under_beams", "id": "moon"})
+    if Fraction(195) <= Fraction(moon["longitude"]) < Fraction(225):
         factors.append({"code": "moon_via_combusta", "id": "moon"})
 
+    ic_lon = normalize_angle(mc_lon + 180.0)
+    dsc_lon = None if asc_lon is None else normalize_angle(asc_lon + 180.0)
+    backend_dsc = normalize_angle(backend_asc + 180.0)
     for planets, kind in ((MALEFICS, "malefic"), (BENEFICS, "benefic")):
         for planet in planets:
             longitude = views[planet]["longitude"]
             code = f"{kind}_on_angle_{planet}"
-            on_midheaven = angular_separation_fraction(longitude, mc_lon) <= ANGLE_ORB
-            hit_axes = ["midheaven"] if on_midheaven else []
+            hit_axes: list[str] = []
+            if angular_separation_fraction(longitude, mc_lon) <= ANGLE_ORB:
+                hit_axes.append("midheaven")
+            if angular_separation_fraction(longitude, ic_lon) <= ANGLE_ORB:
+                hit_axes.append("imum_coeli")
             if (
                 asc_lon is not None
                 and angular_separation_fraction(longitude, asc_lon) <= ANGLE_ORB
             ):
                 hit_axes.append("ascendant")
+            if (
+                dsc_lon is not None
+                and angular_separation_fraction(longitude, dsc_lon) <= ANGLE_ORB
+            ):
+                hit_axes.append("descendant")
             if hit_axes:
                 factors.append(
                     {"code": code, "id": planet, "resolved_hit_axes": hit_axes}
@@ -220,13 +237,19 @@ def build_election_payload(subject: Any, *, topic_id: str) -> dict[str, Any]:
                 unresolved.append(
                     {
                         "code": code,
-                        "reason": "No MC hit; physical ASC remains unresolved",
+                        "reason": "No MC/IC hit; physical ASC/DSC remains unresolved",
                     }
                 )
             if unresolved_reference:
-                backend_axes = ["midheaven"] if on_midheaven else []
+                backend_axes: list[str] = []
+                if angular_separation_fraction(longitude, mc_lon) <= ANGLE_ORB:
+                    backend_axes.append("midheaven")
+                if angular_separation_fraction(longitude, ic_lon) <= ANGLE_ORB:
+                    backend_axes.append("imum_coeli")
                 if angular_separation_fraction(longitude, backend_asc) <= ANGLE_ORB:
                     backend_axes.append("ascendant")
+                if angular_separation_fraction(longitude, backend_dsc) <= ANGLE_ORB:
+                    backend_axes.append("descendant")
                 if backend_axes:
                     backend_reference_factors.append(
                         {

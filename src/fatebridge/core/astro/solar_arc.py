@@ -166,6 +166,10 @@ def biwheel_geometry(
             **refs,
         }
 
+    orb_f = float(orb_degrees)
+    boundary_lo = orb_f - 1e-8
+    boundary_hi = orb_f + 1e-8
+    orb_guard = boundary_hi
     for period in (90, 45):
         half_p_f = period * 0.5
         two, three, four = [], [], []
@@ -177,10 +181,10 @@ def biwheel_geometry(
             vf = directed_f[a]
             for b, reference in natal.items():
                 delta_f = (vf - natal_f[b] + half_p_f) % period - half_p_f
-                if abs(delta_f) > 1.0 + 1e-8:
+                if abs(delta_f) > boundary_hi:
                     continue
                 delta: float | Fraction
-                if abs(delta_f) >= 1.0 - 1e-8:
+                if abs(delta_f) >= boundary_lo:
                     delta = _residual(value, reference, period)
                     if abs(delta) > orb:
                         continue
@@ -203,7 +207,6 @@ def biwheel_geometry(
             key=lambda item: item[0],
         )
         n_ax = len(sorted_axes)
-        orb_guard = 1.0 + 1e-8
         for point in natal:
             p_natal_f = natal_f[point]
             p_dir_f = directed_f[point]
@@ -238,7 +241,7 @@ def biwheel_geometry(
                         if abs(delta_f) > orb_guard:
                             continue
                         delta_three: float | Fraction
-                        if abs(delta_f) >= 1.0 - 1e-8:
+                        if abs(delta_f) >= boundary_lo:
                             if is_solar_point:
                                 delta_three = _residual(directed[point], axis, period)
                             else:
@@ -286,7 +289,7 @@ def biwheel_geometry(
                     if abs(delta_f) > orb_guard:
                         continue
                     delta_four: float | Fraction
-                    if abs(delta_f) >= 1.0 - 1e-8:
+                    if abs(delta_f) >= boundary_lo:
                         delta_four = _residual(axis + arc, reference, period)
                         if abs(delta_four) > orb:
                             continue
