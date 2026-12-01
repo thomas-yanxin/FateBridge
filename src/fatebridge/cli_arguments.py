@@ -424,4 +424,4 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
         help="按工具名、关键词、体系、意图、输入形态、视图与描述多词搜索",
     )
     parser.add_argument("--tool", help="精确选择一个工具")
-    parser.add_argument("--surface", choices=("rest", "mcp", "cli"))
+    parser.add_argument("--surface", choices=("rest", "mcp", "cli", "python"))

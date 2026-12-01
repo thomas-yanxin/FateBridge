@@ -33,14 +33,14 @@ def _assert_python_parameter_error(
     include: Sequence[str] | None = None,
     fields: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
-    with pytest.raises(ValueError) as exc_info:
-        call_python_run(tool_name, payload, as_of=as_of, include=include, fields=fields)
-    exc = exc_info.value
-    assert type(exc).__name__ == "ParameterError"
-    assert getattr(exc, "status_code", None) == 422
-    issues = getattr(exc, "issues", None)
-    assert isinstance(issues, list) and len(issues) > 0
-    return [dict(item) for item in issues if isinstance(item, dict)]
+    out = call_python_run(tool_name, payload, as_of=as_of, include=include, fields=fields)
+    assert not out.ok
+    assert out.status_code == 422
+    assert out.payload.get("error_code") == "validation_error"
+    assert out.payload.get("retryable") is False
+    issues = extract_error_issues(out.payload)
+    assert issues
+    return issues
 
 
 # ---------------------------------------------------------------------------
@@ -624,3 +624,132 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
             assert resp.json().get("error_code") == "authentication_required"
     finally:
         api._reset_runtime_state_for_tests()
+
+
+@pytest.mark.parametrize(
+    "tool_name",
+    (
+        "bazi_overview",
+        "bazi_birth_chart",
+        "bazi_timing",
+        "bazi_luck_cycles",
+        "bazi_yearly_timing",
+        "bazi_monthly_timing",
+        "bazi_daily_timing",
+        "bazi_hourly_timing",
+        "solar_term_timeline",
+        "ziwei_birth_chart",
+        "ziwei_timing",
+        "liuren_yearly_timing",
+    ),
+)
+def test_unknown_birth_place_rejected_422_across_12_bazi_ziwei_tools(
+    e2e_as_of: str,
+    tool_name: str,
+) -> None:
+    base: dict[str, Any] = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "gender": "male",
+        "birth_place": "火星基地",
+    }
+    if tool_name == "liuren_yearly_timing":
+        base.update(
+            {
+                "analysis_year": 2026,
+                "analysis_month": 4,
+                "analysis_day": 6,
+                "analysis_hour": 9,
+            }
+        )
+    err = call_python_run(tool_name, base, as_of=e2e_as_of)
+    assert not err.ok
+    assert err.status_code == 422
+    assert err.payload.get("error_code") == "validation_error"
+    issues = extract_error_issues(err.payload)
+    assert issues and issues[0]["code"] == "unknown_place"
+    assert issues[0]["path"] == "birth_place"
+
+
+@pytest.mark.asyncio
+async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
+    mcp_client: Client,
+) -> None:
+    import fatebridge
+
+    # 1. Python SDK run() returns structured envelopes for unknown tool & non-mapping arguments
+    unk = fatebridge.run("bazi_overveiw")
+    assert unk["error_code"] == "unknown_tool"
+    assert unk["status_code"] == 404
+    assert unk["retryable"] is False
+    assert "bazi_overview" in unk["issues"][0]["constraints"]["suggestions"]
+
+    non_map = fatebridge.run("bazi_overview", "bad-arguments")  # type: ignore[arg-type]
+    assert non_map["error_code"] == "validation_error"
+    assert non_map["status_code"] == 422
+    assert non_map["retryable"] is False
+    assert non_map["issues"][0]["code"] == "dict_type"
+
+    # 2. run_calculation vs run_batch stray domain parameter hints
+    mcp_calc_stray = await call_mcp_tool(
+        mcp_client,
+        "run_calculation",
+        {"tool": "qimen", "ju_method": "zhirun"},
+    )
+    assert not mcp_calc_stray.ok and mcp_calc_stray.status_code == 422
+    calc_issue = extract_error_issues(mcp_calc_stray.payload)[0]
+    assert calc_issue["constraints"]["hint"] == "工具专属参数应放在 arguments 对象内"
+
+    mcp_batch_stray = await call_mcp_tool(
+        mcp_client,
+        "run_batch",
+        {"calls": [{"tool": "qimen", "ju_method": "zhirun"}]},
+    )
+    assert not mcp_batch_stray.ok and mcp_batch_stray.status_code == 422
+    batch_issue = extract_error_issues(mcp_batch_stray.payload)[0]
+    assert (
+        batch_issue["constraints"]["hint"]
+        == "工具专属参数应放在 calls[].arguments 对象内"
+    )
+
+    # 3. Unknown birth_place allowed when explicit coordinates or timezone or "未提供" is given
+    ok_coord = fatebridge.run(
+        "bazi_overview",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "gender": "male",
+            "birth_place": "火星基地",
+            "birth_longitude": 116.4,
+        },
+    )
+    assert "error" not in ok_coord
+    ok_tz = fatebridge.run(
+        "bazi_overview",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "gender": "male",
+            "birth_place": "火星基地",
+            "birth_timezone": "Asia/Shanghai",
+        },
+    )
+    assert "error" not in ok_tz
+    ok_unprovided = fatebridge.run(
+        "bazi_overview",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "gender": "male",
+            "birth_place": "未提供",
+        },
+    )
+    assert "error" not in ok_unprovided

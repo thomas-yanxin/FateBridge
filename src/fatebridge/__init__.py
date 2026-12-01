@@ -118,10 +118,10 @@ def run(
 
     spec = get_spec(tool)
     if spec is None:
-        raise unknown_tool_error(tool, known_tool_names())
+        return unknown_tool_error(tool, known_tool_names()).as_result()
 
     if arguments is not None and not isinstance(arguments, Mapping):
-        raise ParameterError(
+        return ParameterError(
             "请求参数无效",
             [
                 {
@@ -130,7 +130,7 @@ def run(
                     "message": "Input should be a valid dictionary",
                 }
             ],
-        )
+        ).as_result()
     merged: dict[str, object] = {
         **({} if arguments is None else arguments),
         **kwargs,
@@ -141,7 +141,6 @@ def run(
         include=include,
         fields=fields,
         as_of=as_of,
-        raise_parameter_error=True,
     ).payload
 
 

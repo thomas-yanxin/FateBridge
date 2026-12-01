@@ -290,10 +290,12 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     assert meta["as_of"] == "2026-10-12T04:00:00Z"
     assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
 
-    # 4. Typo on include=["audi"] raises ParameterError suggesting "audit"
-    with pytest.raises(ParameterError) as typo_exc:
-        fatebridge.run("bazi_overview", bazi_birth, include=["audi"])
-    issue = typo_exc.value.issues[0]
+    # 4. Typo on include=["audi"] returns unified error envelope suggesting "audit"
+    typo_err = fatebridge.run("bazi_overview", bazi_birth, include=["audi"])
+    assert typo_err["error_code"] == "validation_error"
+    assert typo_err["status_code"] == 422
+    assert typo_err["retryable"] is False
+    issue = typo_err["issues"][0]
     assert issue["code"] == "unknown_projection_path"
     assert AUDIT_VIEW_NAME in issue["constraints"]["available"]
     assert AUDIT_VIEW_NAME in issue["constraints"]["suggestions"]
@@ -363,13 +365,41 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     )
 
     # 9. Unknown field path reports root keys + view names in constraints.available
-    with pytest.raises(ParameterError) as bad_field_exc:
-        fatebridge.run("bazi_overview", bazi_birth, fields=["patternz"])
-    bad_issue = bad_field_exc.value.issues[0]
+    bad_field_err = fatebridge.run("bazi_overview", bazi_birth, fields=["patternz"])
+    assert bad_field_err["error_code"] == "validation_error"
+    assert bad_field_err["status_code"] == 422
+    assert bad_field_err["retryable"] is False
+    bad_issue = bad_field_err["issues"][0]
     assert bad_issue["code"] == "unknown_projection_path"
     assert "patterns" in bad_issue["constraints"]["available"]
     assert "calendar_basis" in bad_issue["constraints"]["available"]
     assert "patterns" in bad_issue["constraints"]["suggestions"]
+
+
+def test_time_adjustment_resolution_advisory_stays_in_tier1() -> None:
+    """Degradation advisory on time_adjustment is never stripped into Tier-2 audit."""
+    from fatebridge.core.public_output import is_audit_entry
+
+    assert not is_audit_entry(
+        "time_adjustment",
+        {"applied": False, "resolution_advisory": "未提供出生地"},
+        depth=1,
+    )
+    assert is_audit_entry("time_adjustment", {"applied": False}, depth=1)
+
+    res = fatebridge.run(
+        "bazi_overview",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "gender": "male",
+        },
+    )
+    adj = res["person_info"].get("time_adjustment")
+    assert isinstance(adj, dict) and adj.get("applied") is False
+    assert adj.get("resolution_advisory")
 
 
 def test_hits_truncated_and_ephemeris_model_metadata_invariants() -> None:

@@ -66,6 +66,25 @@ class FateBridgeRequest(BirthClockBase):
         ),
     )
 
+    @model_validator(mode="after")
+    def _validate_birth_place_lookup(self) -> FateBridgeRequest:
+        place_text = (self.birth_place or "").strip()
+        has_explicit_timezone = (
+            "birth_timezone" in self.model_fields_set
+            and isinstance(self.birth_timezone, str)
+            and bool(self.birth_timezone.strip())
+        )
+        if (
+            place_text
+            and place_text != "未提供"
+            and self.birth_longitude is None
+            and not has_explicit_timezone
+        ):
+            from fatebridge.utils.places import resolve_place_location
+
+            resolve_place_location(place_text, place_field="birth_place")
+        return self
+
 
 class BaziClockRequest(FateBridgeRequest):
     """Known clock components and explicit civil-offset selection for BaZi."""

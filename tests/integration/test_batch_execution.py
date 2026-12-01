@@ -159,17 +159,39 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert heluo_args["birth_latitude"] == 39.9042
     assert heluo_args["gender"] == "male"
 
-    # Fengshui minggua avoids sending both birth_date and birth_year
+    # Fengshui minggua synthesizes aware birth_at when birth_hour & tz are known (avoiding Lichun truncation)
     minggua_args = resolve_call_arguments(
         SPECS["fengshui_minggua"],
         BatchCall(tool="fengshui_minggua", subject="alice"),
         subjects=subjects,
         defaults=defaults,
     )
-    assert minggua_args["birth_date"] == "1990-05-15"
+    # 1990-05-15 in Asia/Shanghai observed China DST (+09:00)
+    assert minggua_args["birth_at"] == "1990-05-15T10:30:00+09:00"
+    assert "birth_date" not in minggua_args
     assert "birth_year" not in minggua_args
     assert "effective_birth_year" not in minggua_args
     assert minggua_args["birth_timezone"] == "Asia/Shanghai"
+
+    # Unknown birth hour / date-only subject still falls back to birth_date
+    unknown_hour_subjects = {
+        "u": SubjectProfile.model_validate(
+            {
+                "birth_date": "1990-05-15",
+                "birth_time_unknown": True,
+                "birth_timezone": "Asia/Shanghai",
+                "gender": "male",
+            }
+        )
+    }
+    minggua_date_only = resolve_call_arguments(
+        SPECS["fengshui_minggua"],
+        BatchCall(tool="fengshui_minggua", subject="u"),
+        subjects=unknown_hour_subjects,
+        defaults={},
+    )
+    assert minggua_date_only["birth_date"] == "1990-05-15"
+    assert "birth_at" not in minggua_date_only
 
     # Dynamic inspection works for renamed fengshui-ergo fields (gender / birth_year) too
     from dataclasses import replace
@@ -894,3 +916,98 @@ def test_batch_hoist_shared_false_keeps_results_self_contained() -> None:
         )
         assert "four_pillars" in entry["result"]
         assert "stem" in entry["result"]["four_pillars"]["year"]
+
+
+def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy() -> None:
+    """Lichun-boundary fengshui, human_design transit_datetime context, and optional pair name."""
+    lichun_req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p_after": {
+                    "gender": "male",
+                    "birth_year": 2024,
+                    "birth_month": 2,
+                    "birth_day": 4,
+                    "birth_hour": 17,
+                    "birth_minute": 15,
+                    "birth_second": 30,
+                    "birth_timezone": "Asia/Shanghai",
+                },
+                "p_anon": {
+                    "gender": "female",
+                    "birth_year": 1992,
+                    "birth_month": 3,
+                    "birth_day": 2,
+                    "birth_hour": 8,
+                    "birth_timezone": "Asia/Shanghai",
+                },
+            },
+            "context": {
+                "analysis_year": 2026,
+                "analysis_month": 10,
+                "analysis_day": 12,
+                "analysis_hour": 12,
+                "analysis_minute": 30,
+                "analysis_timezone": "Asia/Shanghai",
+                "analysis_place": "北京",
+            },
+            "as_of": "2026-10-12T04:00:00Z",
+            "calls": [
+                {"id": "mg", "tool": "fengshui_minggua", "subject": "p_after"},
+                {
+                    "id": "bz",
+                    "tool": "fengshui_bazhai",
+                    "subjects": ["p_after"],
+                    "arguments": {"house": {"sitting_trigram": "kan"}},
+                },
+                {
+                    "id": "as",
+                    "tool": "fengshui_assess",
+                    "subjects": ["p_after"],
+                    "arguments": {"house": {"sitting_trigram": "kan"}},
+                },
+                {"id": "hd_ctx", "tool": "human_design", "subject": "p_after"},
+                {
+                    "id": "hd_ovr",
+                    "tool": "human_design",
+                    "subject": "p_after",
+                    "arguments": {"transit_datetime": "2027-01-01T00:00:00+08:00"},
+                },
+                {
+                    "id": "sk",
+                    "tool": "sukuyo_compatibility",
+                    "subjects": ["p_after", "p_anon"],
+                },
+            ],
+        }
+    )
+    out = execute_batch(SPECS, lichun_req, hoist_shared=False)
+    assert out["status"] == "ok", out
+    by_id = {entry["id"]: entry["result"] for entry in out["results"]}
+
+    assert by_id["mg"]["status"] == "complete"
+    assert by_id["mg"]["layers"]["minggua"]["time_context"]["effective_year"] == 2024
+    assert by_id["bz"]["layers"]["bazhai"]["occupants"][0]["time_context"]["effective_year"] == 2024
+    assert by_id["as"]["layers"]["bazhai"]["occupants"][0]["time_context"]["effective_year"] == 2024
+
+    hd_ctx_args = resolve_call_arguments(
+        SPECS["human_design"],
+        lichun_req.calls[3],
+        subjects=lichun_req.subjects,
+        defaults={},
+        context=lichun_req.context,
+    )
+    assert hd_ctx_args["transit_datetime"] == "2026-10-12T12:30:00+08:00"
+    assert "transit_overlay" in by_id["hd_ctx"]
+
+    hd_ovr_args = resolve_call_arguments(
+        SPECS["human_design"],
+        lichun_req.calls[4],
+        subjects=lichun_req.subjects,
+        defaults={},
+        context=lichun_req.context,
+    )
+    assert hd_ovr_args["transit_datetime"] == "2027-01-01T00:00:00+08:00"
+
+    assert by_id["sk"]["person1"]["name"] == "甲方"
+    assert by_id["sk"]["person2"]["name"] == "乙方"

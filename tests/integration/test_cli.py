@@ -751,7 +751,12 @@ def test_batch_self_description_and_discover_batch(
     assert run(["batch", "--schema"]) == 0
     schema_payload = json.loads(capsys.readouterr().out)
     assert schema_payload["tool"] == "batch"
-    assert schema_payload["surface"] == ["cli", "rest", "mcp", "python"]
+    assert schema_payload["surfaces"] == {
+        "cli": True,
+        "rest": "/api/batch",
+        "mcp": True,
+        "python": True,
+    }
     assert schema_payload["rest_path"] == "/api/batch"
     assert schema_payload["mcp_tool"] == "run_batch"
     assert schema_payload["limits"] == {"max_calls": MAX_BATCH_CALLS}
@@ -765,7 +770,17 @@ def test_batch_self_description_and_discover_batch(
 
     assert run(["discover", "batch"]) == 0
     discover_payload = json.loads(capsys.readouterr().out)
-    assert discover_payload == schema_payload
+    assert discover_payload["detail"] == "brief"
+    assert discover_payload["surfaces"] == schema_payload["surfaces"]
+    assert discover_payload["input"]["calls"].startswith("list[{id?, tool*")
+    assert "input_schema" not in discover_payload
+
+    assert run(["discover", "--tool", "batch", "--detail", "full"]) == 0
+    discover_full_payload = json.loads(capsys.readouterr().out)
+    assert discover_full_payload["detail"] == "full"
+    assert (
+        discover_full_payload["input_schema"] == schema_payload["input_schema"]
+    )
 
     assert run(["batch"]) == 2
     usage_payload = json.loads(capsys.readouterr().out)
@@ -1165,6 +1180,29 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
         "tr": {"four_pillars": {"year": {"stem": "庚", "branch": "午"}}},
     }
 
+    # 3b) Multiple call_ids + inner field projection without *. prefix (homogeneous and heterogeneous)
+    assert run(["read", batch_file, "b1", "tr", "--fields", "four_pillars"]) == 0
+    inner_multi = json.loads(capsys.readouterr().out)
+    assert inner_multi == {
+        "b1": {"four_pillars": shared_pillars},
+        "tr": {"four_pillars": shared_pillars},
+    }
+    assert run(["read", batch_file, "b1", "tr", "--fields", "day_master"]) == 0
+    het_multi = json.loads(capsys.readouterr().out)
+    assert het_multi == {
+        "b1": {"day_master": {"stem": "庚", "element": "金"}},
+        "tr": {},
+    }
+    assert run(["read", batch_file, "b1", "tr", "--fields", "no_such_field"]) == 1
+    multi_err = json.loads(capsys.readouterr().out)
+    assert multi_err["error_code"] == "validation_error"
+    assert multi_err["issues"][0]["code"] == "unknown_projection_path"
+
+    # 3c) Multiple call_ids + explicit call_id.field projection
+    assert run(["read", batch_file, "b1", "tr", "--fields", "b1.day_master"]) == 0
+    outer_prefixed = json.loads(capsys.readouterr().out)
+    assert outer_prefixed == {"b1": {"day_master": {"stem": "庚", "element": "金"}}}
+
     # 4) Stdin '-' support and single-tool JSON containing "results" (not confused with batch)
     single_tool = {
         "results": [
@@ -1213,3 +1251,17 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert run(["read", str(tmp_path / "does_not_exist.json")]) == 2
     missing_err = json.loads(capsys.readouterr().out)
     assert missing_err["error_code"] == "usage_error"
+
+
+def test_cli_unknown_command_and_discover_surface_python(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    assert run(["bazi_overveiw"]) == 2
+    err = json.loads(capsys.readouterr().out)
+    assert err["error_code"] == "unknown_tool"
+    assert err["status_code"] == 404
+    assert "bazi_overview" in err["issues"][0]["constraints"]["suggestions"]
+
+    assert run(["discover", "--surface", "python", "--detail", "summary"]) == 0
+    disc = json.loads(capsys.readouterr().out)
+    assert disc["matched_count"] > 0

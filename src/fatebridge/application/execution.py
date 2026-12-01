@@ -205,7 +205,6 @@ def run_tool(
     fields: list[str] | None = None,
     as_of: str | None = None,
     options: ExecutionOptions | None = None,
-    raise_parameter_error: bool = False,
     executor: Callable[..., ServiceResult] | None = None,
 ) -> ToolRunOutcome:
     """Canonical pipeline: request/options validation -> execution -> delivery."""
@@ -250,8 +249,6 @@ def run_tool(
             failed=failed,
         )
     except ParameterError as exc:
-        if raise_parameter_error and not failed:
-            raise
         failure = exc.as_result()
         return ToolRunOutcome(
             payload=failure,
