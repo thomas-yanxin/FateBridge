@@ -89,7 +89,6 @@ def _build_calendar_payload(
     sect: str,
     analysis_datetime: datetime,
     *,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -128,17 +127,13 @@ def _build_calendar_payload(
 
     for planet, years in cycle(sequence):
         if start_utc > horizon or (
-            not is_windowed
-            and start_utc > target
-            and (not include_full_timelines or len(timeline) >= 12)
+            not is_windowed and start_utc > target and len(timeline) >= 12
         ):
             break
         end_age = age + years
         if birth.year + end_age > datetime.max.year:
             # Earlier preview periods and the current period are already complete.
-            if start_utc > target and (
-                not include_full_timelines or is_windowed or len(timeline) >= 12
-            ):
+            if start_utc > target and (is_windowed or len(timeline) >= 12):
                 break
             raise ValueError(
                 "Civil calendar label is outside Python datetime's year range"
@@ -152,7 +147,7 @@ def _build_calendar_payload(
             window_start,
             window_end,
         )
-        in_preview = not is_windowed and include_full_timelines and len(timeline) < 12
+        in_preview = not is_windowed and len(timeline) < 12
         if not (current or in_preview or in_window):
             start, start_utc, age = end, end_utc, end_age
             continue
@@ -194,9 +189,8 @@ def _build_calendar_payload(
         "sect_label": sect_label(sect),
         "current_major": current_major,
         "current_sub": current_sub,
+        "timeline": timeline,
     }
-    if include_full_timelines or is_windowed:
-        payload["timeline"] = timeline
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:
@@ -211,7 +205,6 @@ def build_firdaria_payload(
     analysis_datetime: datetime,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -221,7 +214,6 @@ def build_firdaria_payload(
         analysis_datetime=analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
-        include_full_timelines=include_full_timelines,
         window_start=window_start,
         window_end=window_end,
     )
@@ -234,7 +226,6 @@ def build_firdaria_for_sect(
     analysis_datetime: datetime,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -260,7 +251,6 @@ def build_firdaria_for_sect(
             sequence,
             sect,
             analysis_datetime,
-            include_full_timelines=include_full_timelines,
             window_start=window_start,
             window_end=window_end,
         )
@@ -270,7 +260,6 @@ def build_firdaria_for_sect(
             sequence,
             sect,
             analysis_datetime,
-            include_full_timelines=include_full_timelines,
             window_start=window_start,
             window_end=window_end,
         )
@@ -289,7 +278,6 @@ def _build_fixed_year_payload(
     sect: str,
     analysis_datetime: datetime,
     *,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -331,9 +319,7 @@ def _build_fixed_year_payload(
 
     for planet, years in cycle(sequence):
         if cursor > horizon or (
-            not is_windowed
-            and cursor > target
-            and (not include_full_timelines or len(timeline) == 12)
+            not is_windowed and cursor > target and len(timeline) == 12
         ):
             break
         start = cursor
@@ -345,7 +331,7 @@ def _build_fixed_year_payload(
         in_window = is_windowed and overlaps_window(
             start_label, end_label, window_start, window_end
         )
-        in_preview = not is_windowed and include_full_timelines and len(timeline) < 12
+        in_preview = not is_windowed and len(timeline) < 12
         if not (current or in_preview or in_window):
             continue
 
@@ -388,9 +374,8 @@ def _build_fixed_year_payload(
         "sect_label": sect_label(sect),
         "current_major": current_major,
         "current_sub": current_sub,
+        "timeline": timeline,
     }
-    if include_full_timelines or is_windowed:
-        payload["timeline"] = timeline
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:

@@ -616,7 +616,6 @@ def build_horary_payload(
     clock_basis: str = "civil",
     turned_from_house: int | None = None,
     turned_house: int | None = None,
-    include_inactive_fortitude_rows: bool = True,
 ) -> dict[str, Any]:
     """Build horary chart facts, lunar motion, radicality, fortitudes, and perfection."""
     if category not in HOUSE_BY_CATEGORY:
@@ -640,7 +639,6 @@ def build_horary_payload(
         collect_fortitude_inputs(subject),
         house_system=_subject_house_system(subject),
         zodiac_type=getattr(subject, "zodiac_type", None),
-        include_inactive_rows=include_inactive_fortitude_rows,
     )
     moon_state = states["moon"]
 

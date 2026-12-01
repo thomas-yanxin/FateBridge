@@ -511,6 +511,11 @@ SPECS: list[ToolSpec] = [
                 purpose="展开十年星限主星与子限。",
                 unomit_when=_technique_requested("decennials"),
             ),
+            "firdaria_timeline": OmitView(
+                paths=("time_lords.firdaria.timeline",),
+                purpose="法达全周期完整时间线",
+                unomit_when=has_time_window,
+            ),
             "career": OmitView(
                 paths=(
                     "directions.solar_arc",

@@ -213,10 +213,10 @@ class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
         description="Upper age bound (years) for the symbolic 1°/year aspect list",
     )
     max_hits: int | None = Field(
-        default=120,
+        default=None,
         ge=1,
         le=2000,
-        description="Maximum aspects returned in chronological order (default 120; null returns all hits up to max_age_years).",
+        description="Optional cap on returned aspect hits in chronological order (default None returns all hits up to max_age_years).",
     )
 
 

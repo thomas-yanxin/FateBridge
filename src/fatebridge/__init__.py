@@ -31,8 +31,7 @@ def discover(
     tool: str | None = None,
     tools: list[str] | str | None = None,
     surface: ToolSurface | None = None,
-    detail: DiscoveryDetail = "summary",
-    include_output_schema: bool = False,
+    detail: DiscoveryDetail | None = None,
 ) -> ServiceResult:
     """Discover tools, counts, input schemas, and field contracts."""
     from fatebridge.application.discovery import discover_specs
@@ -78,7 +77,6 @@ def discover(
         tools=tools,
         surface=surface,
         detail=detail,
-        include_output_schema=include_output_schema,
     )
 
 

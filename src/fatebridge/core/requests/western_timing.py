@@ -147,34 +147,7 @@ class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
     )
 
 
-class WesternPrimaryDirectionsTimelineFields(BaseModel):
-    """Timeline scope controls shared where primary directions timeline is emitted."""
-
-    pd_nearby_years: float = Field(
-        default=5.0,
-        gt=0.0,
-        le=100.0,
-        description="Year radius around current age when include_full_timelines is false.",
-    )
-    pd_timeline_limit: int = Field(
-        default=25,
-        ge=1,
-        le=500,
-        description="Maximum nearby timeline entries when include_full_timelines is false.",
-    )
-    include_full_timelines: bool = Field(
-        default=False,
-        description=(
-            "Whether to include full multi-decade timelines; default False returns "
-            "active states and bounded nearby windows."
-        ),
-    )
-
-
-class WesternPrimaryDirectionsRequest(
-    WesternPrimaryDirectionsTimelineFields,
-    WesternPrimaryDirectionsBaseRequest,
-):
+class WesternPrimaryDirectionsRequest(WesternPrimaryDirectionsBaseRequest):
     """Request model for primary directions timing."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
@@ -182,39 +155,9 @@ class WesternPrimaryDirectionsRequest(
         unomit_paths=("timeline",),
     )
 
-    @model_validator(mode="after")
-    def _validate_pd_timeline_controls(self) -> WesternPrimaryDirectionsRequest:
-        has_window = self.window_start is not None or self.window_end is not None
-        if has_window:
-            for conflict in (
-                "include_full_timelines",
-                "pd_nearby_years",
-                "pd_timeline_limit",
-            ):
-                if conflict in self.model_fields_set:
-                    raise PydanticCustomError(
-                        "conflicting_scan_controls",
-                        f"{conflict} 与 window_start/window_end 互斥，请仅指定其一",
-                        {"path": conflict},
-                    )
-        elif self.include_full_timelines:
-            for conflict in ("pd_nearby_years", "pd_timeline_limit"):
-                if conflict in self.model_fields_set:
-                    raise PydanticCustomError(
-                        "invalid_mode_parameters",
-                        f"include_full_timelines=true 时 {conflict} 不生效，请省略",
-                        {"path": conflict},
-                    )
-        return self
-
 
 class WesternPrimaryDirectionsChartRequest(WesternPrimaryDirectionsBaseRequest):
     """Request model for primary directions chart."""
-
-    show_pd_bounds: bool = Field(
-        default=True,
-        description="Whether to expose the bounds overlay preference for the primary direction chart",
-    )
 
 
 class WesternAspectHitsFields(BaseModel):
@@ -367,17 +310,12 @@ _PD_SHARED_FIELDS = frozenset(
         "pd_window_size",
     }
 )
-_PD_TIMELINE_FIELDS = frozenset({"pd_nearby_years", "pd_timeline_limit"})
-_FULL_TIMELINE_TECHNIQUES = frozenset(
-    {"primary_directions", "firdaria", "decennials", "zodiacal_releasing"}
-)
 
 
 class WesternTimingRequest(
     WesternReturnTimingRequest,
     WesternFirdariaRequest,
     WesternPrimaryDirectionsChartRequest,
-    WesternPrimaryDirectionsTimelineFields,
     WesternAspectHitsFields,
 ):
     """Request model for aggregate western predictive timing analysis."""
@@ -452,29 +390,4 @@ class WesternTimingRequest(
                     f"{bad[0]} 仅在 techniques 包含 primary_directions 或 primary_direction_chart 时生效",
                     {"path": bad[0]},
                 )
-        if "primary_directions" not in effective_techniques:
-            bad = sorted(fields_set & _PD_TIMELINE_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 primary_directions 时生效",
-                    {"path": bad[0]},
-                )
-        if (
-            "show_pd_bounds" in fields_set
-            and "primary_direction_chart" not in effective_techniques
-        ):
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "show_pd_bounds 仅在 techniques 包含 primary_direction_chart 时生效",
-                {"path": "show_pd_bounds"},
-            )
-        if "include_full_timelines" in fields_set and not (
-            effective_techniques & _FULL_TIMELINE_TECHNIQUES
-        ):
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "include_full_timelines 仅在 techniques 包含 primary_directions / firdaria / decennials / zodiacal_releasing 时生效",
-                {"path": "include_full_timelines"},
-            )
         return self

@@ -126,16 +126,29 @@ def test_cli_runs_knowledge_read(capsys: pytest.CaptureFixture[str]) -> None:
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    code = run(["discover", "bazi_overview"])
+    # Default `fatebridge discover <tool>` returns smart-default brief contract.
+    brief_code = run(["discover", "bazi_overview"])
+    brief_info = json.loads(capsys.readouterr().out)
+    assert brief_code == 0
+    assert "tools" not in brief_info
+    assert brief_info["tool"] == "bazi_overview"
+    assert brief_info["detail"] == "brief"
+    assert "input" in brief_info and "output_shape" in brief_info
+    assert "input_schema" not in brief_info
+
+    # `--detail full` emits complete input_schema, output_fields, output_schema, surfaces, and cli_example.
+    code = run(["discover", "bazi_overview", "--detail", "full"])
     out = capsys.readouterr().out
     info = json.loads(out)
     assert code == 0
     assert "tools" not in info
     assert info["tool"] == "bazi_overview"
+    assert info["detail"] == "full"
     assert info["surfaces"]["cli"] is True
     assert info["surfaces"]["rest"] == "/api/bazi/overview"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
     assert "birth_year" in info["input_schema"]["required"]
+    assert isinstance(info["output_schema"], dict)
     assert info["cli_example"].startswith("fatebridge bazi_overview")
     assert "--birth-year" in info["cli_example"]
 
@@ -143,7 +156,7 @@ def test_discover_flat_tool_emits_schema_and_example(
 def test_discover_relationship_tool_lists_shared_surface(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    code = run(["discover", "relationship_chart"])
+    code = run(["discover", "relationship_chart", "--detail", "full"])
     out = capsys.readouterr().out
     info = json.loads(out)
     assert code == 0
@@ -821,12 +834,12 @@ def test_discover_bazi_timing_examples_include_analysis_date_fields(
         ("solar_term_timeline", ("--analysis-year",)),
         ("bazi_luck_cycles", ("--analysis-year",)),
     ):
-        assert run(["discover", tool_name]) == 0
+        assert run(["discover", tool_name, "--detail", "full"]) == 0
         info = json.loads(capsys.readouterr().out)
         assert "analysis_year" in info["example_input"]
         for flag in expected_flags:
             assert flag in info["cli_example"], (tool_name, flag)
-    assert run(["discover", "bazi_monthly_timing"]) == 0
+    assert run(["discover", "bazi_monthly_timing", "--detail", "full"]) == 0
     monthly_info = json.loads(capsys.readouterr().out)
     assert "analysis_month" in monthly_info["example_input"]
 

@@ -42,9 +42,6 @@ Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
 Trigram = Literal["kan", "gen", "zhen", "xun", "li", "kun", "dui", "qian"]
 NorthReference = Literal["magnetic", "true"]
 Basis = Literal["measured", "user_confirmed"]
-BazhaiRuleset = Literal["bazhai_sitting_v1"]
-JinsuoRuleset = Literal["jinsuo_basic_fixed_v1"]
-AnnualRuleset = Literal["annual_zibai_lichun_v1"]
 Method = Literal["bazhai", "jinsuo", "annual_stars", "monthly_stars", "xuankong_natal"]
 Mountain = Literal[
     "zi",
@@ -351,7 +348,6 @@ class DirectionsRequest(FengshuiInput):
     north_reference: NorthReference | None = Field(
         default=None, description="角度参考北：magnetic 或 true；提供角度时必填"
     )
-    ruleset_id: Literal["houtian_directions_v1"] = "houtian_directions_v1"
 
     @model_validator(mode="after")
     def validate_reference(self) -> "DirectionsRequest":
@@ -382,7 +378,6 @@ class MingguaRequest(_AwareClockInput):
     year_boundary: Literal["lichun", "january_1"] = Field(
         default="lichun", description="命卦换年约定"
     )
-    ruleset_id: BazhaiRuleset = "bazhai_sitting_v1"
 
     @field_validator("birth_timezone")
     @classmethod
@@ -627,7 +622,6 @@ class BazhaiRequest(FengshuiInput):
     house: House | None = None
     occupants: list[Occupant] = Field(default_factory=list, max_length=50)
     placements: list[Placement] = Field(default_factory=list, max_length=200)
-    ruleset_id: BazhaiRuleset = "bazhai_sitting_v1"
 
     @model_validator(mode="after")
     def unique_ids(self) -> "BazhaiRequest":
@@ -752,7 +746,6 @@ def _assign_feature_ids(features: list[EnvironmentFeature]) -> list[str]:
 
 class JinsuoRequest(FengshuiInput):
     features: list[EnvironmentFeature] = Field(default_factory=list, max_length=500)
-    ruleset_id: JinsuoRuleset = "jinsuo_basic_fixed_v1"
 
     @model_validator(mode="after")
     def unique_features(self) -> "JinsuoRequest":
@@ -776,7 +769,6 @@ class AnnualRequest(TimeWindowMixin, TimeInput):
 
     effective_year: Year | None = Field(default=None, ge=1800, le=2199)
     query_at: datetime | None = None
-    ruleset_id: AnnualRuleset = "annual_zibai_lichun_v1"
 
     @model_validator(mode="after")
     def validate_query(self) -> "AnnualRequest":
@@ -815,10 +807,6 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
     )
     effective_solar_year: StrictInt | None = Field(default=None, ge=1800, le=2199)
     solar_month_number: StrictInt | None = Field(default=None, ge=1, le=12)
-    include_daily_hourly: StrictBool = Field(
-        default=True, description="传入 query_at 时同步计算日紫白与时紫白"
-    )
-    ruleset_id: Literal["monthly_zibai_jie_v1"] = "monthly_zibai_jie_v1"
 
     @model_validator(mode="after")
     def selected_month_clock(self) -> "MonthlyRequest":
@@ -857,12 +845,6 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
                     "query_at支持1801–2199年",
                     {"path": "query_at"},
                 )
-        elif "include_daily_hourly" in self.model_fields_set:
-            raise PydanticCustomError(
-                "invalid_mode_parameters",
-                "include_daily_hourly 仅在传入 query_at 时生效，未传 query_at 时不能显式指定",
-                {"path": "include_daily_hourly"},
-            )
         return self
 
 
@@ -989,7 +971,6 @@ class CityGateObservation(FengshuiInput):
 
 
 class CityGateRequest(FengshuiInput):
-    ruleset_id: Literal["shen_city_gate_v1"] = "shen_city_gate_v1"
     reference_period_number: StrictInt | None = Field(default=None, ge=1, le=9)
     period_evidence: str | None = Field(
         default=None, min_length=1, max_length=2000, pattern=r"\S"
@@ -1039,7 +1020,6 @@ class LingzhengObservation(FengshuiInput):
 
 
 class FixedLingzhengRequest(FengshuiInput):
-    ruleset_id: Literal["shen_fixed_lingzheng_v1"] = "shen_fixed_lingzheng_v1"
     five_period_half: Literal["first_decade", "second_decade"] | None = None
     half_evidence: str | None = Field(
         default=None, min_length=1, max_length=1000, pattern=r"\S"
@@ -1086,7 +1066,6 @@ class ExternalFormObservation(FengshuiInput):
 
 
 class XuankongInterpretationRequest(FengshuiInput):
-    ruleset_id: Literal["xuankong_conditioned_v1"] = "xuankong_conditioned_v1"
     timeliness_ruleset_id: Literal["wang_zhongzhou_timeliness_v1"] | None = None
     host_guest_ruleset_id: Literal["shen_2011_host_guest_v1"] | None = None
     fixed_lingzheng: FixedLingzhengRequest | None = None
@@ -1138,7 +1117,6 @@ class XuankongRequest(FengshuiInput):
     current_period_number: StrictInt | None = Field(
         default=None, ge=1, le=9, description="可选当前评价运，计算当令分布与令星入囚"
     )
-    ruleset_id: Literal["xuankong_zhongzhou_v1"] = "xuankong_zhongzhou_v1"
     interpretation: XuankongInterpretationRequest | None = None
     city_gate: CityGateRequest | None = None
 
@@ -1220,10 +1198,6 @@ class XuankongRequest(FengshuiInput):
 class AssessRequest(BazhaiRequest):
     """Multi-layer assessment decoupled from AnnualRequest mutual exclusion."""
 
-    analyze_layout: bool | None = Field(
-        default=None,
-        description="是否计算跨层布局落宫与四层叠盘；默认有 placements 时自动启用",
-    )
     features: list[EnvironmentFeature] = Field(default_factory=list, max_length=500)
     effective_year: Year | None = Field(
         default=None,
@@ -1248,8 +1222,6 @@ class AssessRequest(BazhaiRequest):
         description="住宅元运 1–9（扁平简写，等效于 xuankong.period.period_number）",
     )
     methods: list[Method] | None = None
-    jinsuo_ruleset_id: JinsuoRuleset = "jinsuo_basic_fixed_v1"
-    annual_ruleset_id: AnnualRuleset = "annual_zibai_lichun_v1"
     xuankong: XuankongRequest | None = None
     monthly: MonthlyRequest | None = None
 
@@ -1309,8 +1281,6 @@ class AssessRequest(BazhaiRequest):
 
     @model_validator(mode="after")
     def validate_layers(self) -> "AssessRequest":
-        if self.analyze_layout is None:
-            self.analyze_layout = bool(self.placements)
         if self.built_year is not None and self.period_number is not None:
             raise PydanticCustomError(
                 "conflicting_period_fields",
@@ -1330,7 +1300,7 @@ class AssessRequest(BazhaiRequest):
                 {"path": "methods"},
             )
         _assign_feature_ids(self.features)
-        JinsuoRequest(features=self.features, ruleset_id=self.jinsuo_ruleset_id)
+        JinsuoRequest(features=self.features)
         flat_period: HousePeriod | None = None
         if self.built_year is not None or self.period_number is not None:
             if self.xuankong is not None and self.xuankong.period is not None:

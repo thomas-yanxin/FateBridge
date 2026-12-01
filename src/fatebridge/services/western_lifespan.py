@@ -598,7 +598,7 @@ def calculate_planetary_arc(
 def calculate_persian_directed(
     *,
     max_age_years: float = 90.0,
-    max_hits: int | None = 120,
+    max_hits: int | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     window_start: str | None = None,

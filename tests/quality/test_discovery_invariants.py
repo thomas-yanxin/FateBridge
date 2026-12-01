@@ -369,7 +369,7 @@ def test_primary_timing_discovery_covers_all_timing_traditions_within_brief_budg
     assert expected_primary_timing <= {row["tool"] for row in summary["tools"]}
 
     brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")
-    assert _compact_bytes(brief) <= 46_080
+    assert _compact_bytes(brief) <= 55_296
     assert expected_primary_timing <= {row["tool"] for row in brief["tools"]}
     assert "shared_profiles" in brief
     referenced_profiles = {
@@ -512,38 +512,60 @@ def test_mcp_families_env_scopes_tradition_profiles_and_input_modes(
 def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_shapes_losslessly() -> (
     None
 ):
-    """brief expands enums <= 24 items, keeps huge catalogs (>24) compact, reveals omitted skeletons, and factors shared shapes losslessly."""
+    """brief closes all 5 blind-guess holes: 100% inline enums (<=64), defaults, nested input_models, divergence-safe shared_profiles, and 0 +N output truncation."""
     by_name = {spec.name: describe_brief_spec(spec) for spec in all_catalog()}
 
-    # Zero lossy "omit" placeholders in output_shape across all 82 tools
+    # Hole #4 & #5 & #3: Zero lossy "omit", zero "+N" in output_shape, zero opaque obj()/list[obj]/union/:enum(N) across all 82 tools
     for spec_name, brief_rec in by_name.items():
         for field_key, shape_val in brief_rec["output_shape"].items():
             assert shape_val != "omit", (spec_name, field_key)
+            assert "+" not in shape_val, (spec_name, field_key, shape_val)
+        for txt in (
+            str(brief_rec["input"].get("required", "")),
+            str(brief_rec["input"].get("optional", "")),
+        ):
+            assert "obj(" not in txt, (spec_name, txt)
+            assert "list[obj]" not in txt, (spec_name, txt)
+            assert ":enum(" not in txt, (spec_name, txt)
+            assert "list[enum(" not in txt, (spec_name, txt)
+        for mname, msig in brief_rec.get("input_models", {}).items():
+            assert "obj(" not in msig, (spec_name, mname, msig)
+            assert "list[obj]" not in msig, (spec_name, mname, msig)
+            assert ":enum(" not in msig, (spec_name, mname, msig)
+            assert "list[enum(" not in msig, (spec_name, mname, msig)
 
-    # Inline Literal enums (<= 24 items) and counted huge lookup catalogs (> 24 items)
+    # Hole #2 & #4: Inline Literal enums (<= 64 items) WITH defaults
     assert (
-        "relationship_type(general|marriage|friendship|business|family)"
+        "relationship_type(general|marriage|friendship|business|family)=general"
         in by_name["bazi_compatibility"]["input"]["optional"]
     )
     assert (
-        "relative_mode(compare|composite|influence|timespace|marks)"
+        "relative_mode(compare|composite|influence|timespace|marks)=compare"
         in by_name["relationship_chart"]["input"]["optional"]
     )
     assert (
         "relationship_focus(general|marriage|romance)"
         in by_name["relationship_chart"]["input"]["optional"]
     )
+    assert (
+        "inner_use_true_solar_time:bool=false"
+        in by_name["relationship_chart"]["input"]["optional"]
+    )
+    assert (
+        "outer_use_true_solar_time:bool=false"
+        in by_name["relationship_chart"]["input"]["optional"]
+    )
     assert "ayanamsa(lahiri|" in by_name["vedic_chart"]["input"]["optional"]
     assert (
-        "pd_method(placidus|regiomontanus|campanus|alcabitius|equatorial|astroapp_alchabitius|fatebridge_mundane_semiarc)"
+        "pd_method(placidus|regiomontanus|campanus|alcabitius|equatorial|astroapp_alchabitius|fatebridge_mundane_semiarc)=placidus"
         in by_name["western_timing"]["input"]["optional"]
     )
     assert (
-        "brightness_source(rule_profile|iztro_2_5_8|quanshu_v2_selected_table|ziwei_doushu_qs|ziwei_doushu_xd1|ziwei_doushu_zz|ziwei_doushu_xd2)"
+        "brightness_source(rule_profile|iztro_2_5_8|quanshu_v2_selected_table|ziwei_doushu_qs|ziwei_doushu_xd1|ziwei_doushu_zz|ziwei_doushu_xd2)=rule_profile"
         in by_name["ziwei_birth_chart"]["input"]["optional"]
     )
     assert (
-        "interpretation_topic(general|weather|planning|reputation|wealth|transaction|travel|meeting|lost_property|traveler|household|dwelling|marriage|dining)"
+        "interpretation_topic(general|weather|planning|reputation|wealth|transaction|travel|meeting|lost_property|traveler|household|dwelling|marriage|dining)=general"
         in by_name["meihua_cast"]["input"]["optional"]
     )
     assert (
@@ -551,9 +573,18 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["sidereal_progressions"]["input"]["optional"]
     )
     assert "|pullen_sr)" in by_name["sidereal_progressions"]["input"]["optional"]
-    assert "activity_details:list[enum(48)]" in by_name["suzhan"]["input"]["optional"]
+    # suzhan.activity_details (48 items) is 100% inlined
+    assert (
+        "activity_details:list(tailoring_garments|"
+        in by_name["suzhan"]["input"]["optional"]
+    )
+    assert "orb_limit:float=1.5" in by_name["western_timing"]["input"]["optional"]
+    assert (
+        "pd_aspects:list[int]=[0,60,90,120,180]"
+        in by_name["western_timing"]["input"]["optional"]
+    )
 
-    # Inline list[Literal[...]] enums (<= 24 items)
+    # Inline list[Literal[...]] enums
     assert (
         "transit_bodies:list(sun|moon|mercury|venus|mars|jupiter|saturn|uranus|neptune|pluto)"
         in by_name["transit_chart"]["input"]["optional"]
@@ -571,11 +602,63 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["western_timing"]["input"]["optional"]
     )
 
-    # Single-tool brief includes only its own shared_profiles
+    # Hole #1: Typed/defaulted shared_profiles + divergence safety
     single_brief = fatebridge.discover(tool="bazi_overview", detail="brief")
     assert list(single_brief["shared_profiles"]) == ["birth_clock", "bazi_clock"]
-    assert "birth_year" in single_brief["shared_profiles"]["birth_clock"]
-    assert "zi_hour_policy" in single_brief["shared_profiles"]["bazi_clock"]
+    assert "birth_year:int" in single_brief["shared_profiles"]["birth_clock"]
+    assert (
+        "gender(male|female|unknown)=unknown"
+        in single_brief["shared_profiles"]["birth_clock"]
+    )
+    assert (
+        "use_true_solar_time:bool=true"
+        in single_brief["shared_profiles"]["birth_clock"]
+    )
+    assert (
+        "zi_hour_policy(day_rollover_at_23|"
+        in single_brief["shared_profiles"]["bazi_clock"]
+    )
+    assert "=day_rollover_at_23" in single_brief["shared_profiles"]["bazi_clock"]
+
+    # Divergence safety: astrology_chart has use_true_solar_time=False and 10-value house_system=None
+    astro_opt = str(by_name["astrology_chart"]["input"].get("optional", ""))
+    assert "use_true_solar_time:bool=false" in astro_opt
+    assert "house_system(whole_sign|" in astro_opt
+    assert "zodiac_type(tropical|sidereal)" in astro_opt
+    # horary_chart has house_system=regiomontanus
+    horary_opt = str(by_name["horary_chart"]["input"].get("optional", ""))
+    assert "=regiomontanus" in horary_opt
+    # fengshui_annual_stars has analysis_timezone=Asia/Shanghai (does not emit misleading location profile)
+    fs_ann = by_name["fengshui_annual_stars"]
+    assert "location" not in fs_ann["input"].get("input_profiles", [])
+    assert "analysis_timezone:str=Asia/Shanghai" in str(
+        fs_ann["input"].get("optional", "")
+    )
+
+    # Hole #3: Nested input_models (single-tool) & shared_input_models (multi-tool)
+    assert "qimen_options:QimenOptions" in str(
+        by_name["qimen"]["input"].get("optional", "")
+    )
+    assert "QimenOptions" in by_name["qimen"]["input_models"]
+    assert (
+        "layout(direct|rotating|fei)=direct"
+        in by_name["qimen"]["input_models"]["QimenOptions"]
+    )
+    assert "House" in by_name["fengshui_assess"]["input_models"]
+    assert (
+        "FixedLingzhengRequest"
+        in by_name["fengshui_xuankong_house_chart"]["input_models"]
+    )
+    assert (
+        "LingzhengObservation"
+        in by_name["fengshui_xuankong_house_chart"]["input_models"]
+    )
+    assert "SoundGroups" in by_name["meihua_cast"]["input_models"]
+
+    fs_brief = fatebridge.discover(family="fengshui", detail="brief")
+    assert "shared_input_models" in fs_brief
+    assert "House" in fs_brief["shared_input_models"]
+    assert all("input_models" not in row for row in fs_brief["tools"])
 
     # Default-omitted fields (fname*) reveal real structural skeletons and shared ones hoist into shared_output_shapes
     timing_brief = fatebridge.discover(intent="timing", tier="primary", detail="brief")

@@ -697,11 +697,8 @@ def build_primary_directions_payload(
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
     current_window_size: int = 6,
-    nearby_years: float = 5.0,
-    timeline_limit: int = 25,
     direction_mode: str = "zodiacal",
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -715,11 +712,8 @@ def build_primary_directions_payload(
         pd_aspects=pd_aspects,
         max_age_years=max_age_years,
         current_window_size=current_window_size,
-        nearby_years=nearby_years,
-        timeline_limit=timeline_limit,
         direction_mode=direction_mode,
         natal_lots=natal_lots,
-        include_full_timelines=include_full_timelines,
         window_start=window_start,
         window_end=window_end,
     ).payload
@@ -736,11 +730,8 @@ def build_primary_direction_analysis(
     pd_aspects: list[int] | None = None,
     max_age_years: float = PRIMARY_DIRECTION_MAX_AGE_YEARS,
     current_window_size: int = 6,
-    nearby_years: float = 5.0,
-    timeline_limit: int = 25,
     direction_mode: str = "zodiacal",
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
-    include_full_timelines: bool = True,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> PrimaryDirectionAnalysis:
@@ -1013,25 +1004,8 @@ def build_primary_direction_analysis(
                 window_end,
             )
         ]
-    elif include_full_timelines:
-        timeline = full_timeline
     else:
-        nearby = [
-            item
-            for item in full_timeline
-            if abs(item["relative_years_from_current"]) <= nearby_years
-        ]
-        if len(nearby) > timeline_limit:
-            closest_indices = sorted(
-                range(len(nearby)),
-                key=lambda idx: (
-                    nearby[idx]["distance_from_current_years"],
-                    nearby[idx]["event_age_years"],
-                    idx,
-                ),
-            )[:timeline_limit]
-            nearby = [nearby[idx] for idx in sorted(closest_indices)]
-        timeline = nearby
+        timeline = full_timeline
     all_proximity = sorted(events, key=lambda item: item.proximity_key)
     current_window = [e.payload for e in all_proximity[:current_window_size]]
     current_window_total_count = len(all_proximity)
@@ -1093,8 +1067,6 @@ def build_primary_direction_analysis(
         "total_timeline_count": total_timeline_count,
         "skipped_circumpolar_count": len(skipped_circumpolar),
     }
-    if not include_full_timelines and not is_windowed:
-        payload["timeline_truncated"] = len(timeline) < total_timeline_count
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:
@@ -1129,7 +1101,6 @@ def build_primary_direction_chart_payload(
     current_coordinate_lots: dict[str, dict[str, Any]],
     current_arc_degrees: Angle,
     current_hits: list[dict[str, Any]],
-    show_pd_bounds: bool,
     exact_hits: list[dict[str, Any]] | None = None,
     hits_total_count: int | None = None,
     exact_hits_total_count: int | None = None,
@@ -1240,12 +1211,8 @@ def build_primary_direction_chart_payload(
     bounds_overlay: dict[str, Any] = {
         "system": PRIMARY_DIRECTION_BOUNDS_SYSTEM,
         "system_label": PRIMARY_DIRECTION_BOUNDS_LABEL,
-        "enabled": show_pd_bounds,
-        "points": {},
-        "lots": {},
-    }
-    if show_pd_bounds:
-        bounds_overlay["points"] = {
+        "enabled": True,
+        "points": {
             name_key: {
                 "id": p.get("id", name_key),
                 "label_zh": p.get("label_zh"),
@@ -1254,8 +1221,8 @@ def build_primary_direction_chart_payload(
                 **resolve_egyptian_bound(p["sign"], p["degree_in_sign"]),
             }
             for name_key, p in directed_points.items()
-        }
-        bounds_overlay["lots"] = {
+        },
+        "lots": {
             lk: {
                 "id": lk,
                 "label_zh": lot_entry.get("lot_label"),
@@ -1266,7 +1233,8 @@ def build_primary_direction_chart_payload(
                 ),
             }
             for lk, lot_entry in directed_lots.items()
-        }
+        },
+    }
 
     resolved_exact_hits = (
         list(exact_hits)
@@ -1302,7 +1270,6 @@ def build_primary_direction_chart_payload(
         "coordinate_label": coordinate_label,
         "current_arc_degrees": arc_float,
         "current_arc_absolute_degrees": abs(arc_float),
-        "show_pd_bounds": show_pd_bounds,
         "approximation": approximation,
         "approximation_label": approximation_label,
         "coordinate_precision": coordinate_precision,

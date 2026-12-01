@@ -1398,7 +1398,7 @@ def build_persian_directed_payload(
     *,
     birth_datetime: datetime | None = None,
     max_age_years: float = 90.0,
-    max_hits: int | None = 120,
+    max_hits: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:

@@ -234,7 +234,6 @@ def _cached_full_specs() -> dict[str, dict[str, Any]]:
         manifest = fatebridge.discover(
             family=family,
             detail="full",
-            include_output_schema=True,
         )
         for record in manifest.get("tools", []):
             specs[record["tool"]] = record
@@ -449,7 +448,7 @@ def e2e_as_of() -> str:
 
 @pytest.fixture(scope="session")
 def all_tool_specs() -> dict[str, dict[str, Any]]:
-    """All 82 public tool discovery records (detail='full', include_output_schema=True)."""
+    """All 82 public tool discovery records (detail='full')."""
     return get_all_full_specs()
 
 

@@ -46,6 +46,8 @@ _KAN_TRINE = ("n", "se", "w")
 _CONSECUTIVE_TRIPLES = frozenset(
     frozenset((wrap9(a), wrap9(a + 1), wrap9(a + 2))) for a in range(1, 10)
 )
+_XUANKONG_INTERPRETATION_RULESET_ID = "xuankong_conditioned_v1"
+
 _HOST_GUEST_LABELS = {
     "same_element": "比和",
     "guest_generates_host": "生入",
@@ -1893,7 +1895,7 @@ def analyze_natal_interpretation(
 
     result: NatalInterpretationResult = {
         "status": "partial" if missing or not charts else "complete",
-        "ruleset_id": config.ruleset_id,
+        "ruleset_id": _XUANKONG_INTERPRETATION_RULESET_ID,
         "current_period_context": {
             "number": current,
             "evidence": config.period_evidence,

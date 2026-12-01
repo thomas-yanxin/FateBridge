@@ -11,6 +11,8 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.western_timing import (
+    WesternPrimaryDirectionsChartRequest,
+    WesternPrimaryDirectionsRequest,
     WesternTimingRequest,
     WesternTransitRequest,
 )
@@ -48,22 +50,21 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
     assert "natal_reference" not in default_res["transits"]["current_transit"]
     assert default_res["natal_reference"]["lots"]
 
-    # Primary directions keep windows + bounded nearby timeline (<= 25 entries within ±5y).
+    # Primary directions always compute full timeline without timeline_truncated flag.
     pd = default_res["directions"]["primary_directions"]
     assert pd["current_window"]
     assert pd["past_window"]
     assert pd["future_window"]
     assert "exact_window" in pd
-    assert pd["timeline_truncated"] is True
-    assert pd["total_timeline_count"] > len(pd["timeline"])
-    assert len(pd["timeline"]) <= 25
-    assert all(
-        abs(item["relative_years_from_current"]) <= 5.0 for item in pd["timeline"]
-    )
+    assert "timeline_truncated" not in pd
+    assert len(pd["timeline"]) == pd["total_timeline_count"] > 50
 
-    # Primary direction chart omits verbatim duplicated coordinate blocks when embedded.
+    # Primary direction chart always populates bounds_overlay and omits duplicated coordinates when embedded.
     pdc = default_res["directions"]["primary_direction_chart"]
     assert pdc["aspects"]
+    assert "show_pd_bounds" not in pdc
+    assert pdc["bounds_overlay"]["enabled"] is True
+    assert pdc["bounds_overlay"]["points"]
     for dup_key in (
         "coordinate_hits",
         "coordinate_aspects",
@@ -75,53 +76,60 @@ def test_western_timing_default_bounds_timelines_and_deduplicates_blocks() -> No
     ):
         assert dup_key not in pdc
 
-    # Zodiacal releasing omits level_1..4 timelines by default.
+    # Time lords always compute full timelines in raw domain output (omit_views trims default delivery).
     zr = default_res["time_lords"]["zodiacal_releasing"]
     for track_name in ("spirit", "fortune", "eros"):
         track = zr[track_name]
         assert track["lot"]
         assert track["current_level_1"] is not None
-        for tl_key in (
-            "level_1_timeline",
-            "level_2_timeline",
-            "level_3_timeline",
-            "level_4_timeline",
-        ):
-            assert tl_key not in track
+        assert len(track["level_1_timeline"]) > 0
+        assert len(track["level_4_timeline"]) > 0
 
-    # Firdaria omits full timeline by default while keeping current major/sub + subperiods.
     fird = default_res["time_lords"]["firdaria"]
-    assert "timeline" not in fird
+    assert len(fird["timeline"]) == 12
     assert fird["current_major"]["subperiods"]
     assert fird["current_sub"] is not None
 
-    # Decennials omit full sublevel trees and timeline by default.
     dec = default_res["time_lords"]["decennials"]
-    assert "timeline" not in dec
+    assert len(dec["timeline"]) == 7
     for lvl in ("current_level_1", "current_level_2", "current_level_3"):
         assert dec[lvl] is not None
-        assert "sublevel" not in dec[lvl]
+        assert len(dec[lvl]["sublevel"]) == 7
 
 
-def test_western_timing_include_full_timelines_restores_full_output() -> None:
-    full_res = calculate_western_timing_analysis(**DEMO, include_full_timelines=True)
-    assert "error" not in full_res, full_res
+def test_western_timing_rejects_removed_switches_and_exposes_firdaria_timeline_view() -> (
+    None
+):
+    for bad_key, bad_val in (
+        ("include_full_timelines", True),
+        ("pd_nearby_years", 5.0),
+        ("pd_timeline_limit", 25),
+        ("show_pd_bounds", True),
+    ):
+        with pytest.raises(ValidationError):
+            WesternTimingRequest(**DEMO, **{bad_key: bad_val})  # type: ignore[arg-type]
+    for bad_key, bad_val in (
+        ("include_full_timelines", True),
+        ("pd_nearby_years", 5.0),
+        ("pd_timeline_limit", 25),
+    ):
+        with pytest.raises(ValidationError):
+            WesternPrimaryDirectionsRequest(**DEMO, **{bad_key: bad_val})  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        WesternPrimaryDirectionsChartRequest(**DEMO, show_pd_bounds=True)  # type: ignore[call-arg]
 
-    pd = full_res["directions"]["primary_directions"]
-    assert "timeline_truncated" not in pd
-    assert len(pd["timeline"]) > 50
-
-    zr = full_res["time_lords"]["zodiacal_releasing"]
-    for track_name in ("spirit", "fortune", "eros"):
-        assert len(zr[track_name]["level_1_timeline"]) > 0
-        assert len(zr[track_name]["level_4_timeline"]) > 0
-
-    fird = full_res["time_lords"]["firdaria"]
-    assert len(fird["timeline"]) == 12
-
-    dec = full_res["time_lords"]["decennials"]
-    assert len(dec["timeline"]) == 7
-    assert len(dec["current_level_1"]["sublevel"]) == 7
+    spec = next(s for s in all_catalog() if s.name == "western_timing")
+    req = spec.request_model.model_validate(DEMO)
+    raw = execute_with_receipt(
+        spec,
+        req,
+        options=ExecutionOptions(as_of="2026-10-14T12:00:00+08:00"),
+    )
+    delivered = deliver_response(raw, spec=spec)
+    assert "firdaria_timeline" in delivered["run_metadata"]["omitted_views"]
+    assert "timeline" not in delivered["time_lords"]["firdaria"]
+    expanded = deliver_response(raw, spec=spec, include=["firdaria_timeline"])
+    assert len(expanded["time_lords"]["firdaria"]["timeline"]) == 12
 
 
 def test_western_timing_selective_techniques_and_validate_output(
@@ -176,7 +184,15 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "omitted_fields" not in full["run_metadata"]
     audited = deliver_response(raw, spec=spec, include=["audit"])
     assert audited["analysis_context"] == full["analysis_context"]
-    assert audited["time_lords"]["firdaria"] == full["time_lords"]["firdaria"]
+    assert "timeline" not in audited["time_lords"]["firdaria"]
+    assert (
+        audited["time_lords"]["firdaria"]["current_major"]
+        == full["time_lords"]["firdaria"]["current_major"]
+    )
+    assert (
+        audited["time_lords"]["firdaria"]["current_sub"]
+        == full["time_lords"]["firdaria"]["current_sub"]
+    )
     assert "月返" not in delivered["summary"]
     assert "黄道释放" not in delivered["summary"]
     assert "主限" not in delivered["summary"]
@@ -308,7 +324,6 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
         pd_time_key="ptolemy",
         pd_type=0,
         pd_aspects=None,
-        show_pd_bounds=True,
     )
     assert ea_calls == 1
 
@@ -327,7 +342,6 @@ def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
         natal_subject,
         analysis_datetime=dt,
         firdaria_year_basis="calendar_anniversary",
-        include_full_timelines=True,
     )
     assert len(fird_res["timeline"]) == 12
     assert anniv_calls == 12

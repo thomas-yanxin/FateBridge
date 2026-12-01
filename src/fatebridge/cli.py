@@ -528,7 +528,6 @@ def run(argv: list[str] | None = None) -> int:
 
     if args.command in {"list", "discover"}:
         from fatebridge.application.discovery import (
-            describe_batch_interface,
             discover_specs,
             select_specs,
         )
@@ -565,19 +564,6 @@ def run(argv: list[str] | None = None) -> int:
         }
         try:
             if args.command == "discover":
-                if (
-                    tool_name == "batch"
-                    and tools_csv is None
-                    and args.family is None
-                    and args.intent is None
-                    and args.tradition is None
-                    and args.input_mode is None
-                    and args.tier is None
-                    and args.q is None
-                    and args.surface is None
-                ):
-                    _emit_json(describe_batch_interface(), pretty=args.pretty)
-                    return 0
                 requested_exact: list[str] = []
                 if tool_name is not None:
                     requested_exact = [tool_name]
@@ -603,13 +589,11 @@ def run(argv: list[str] | None = None) -> int:
                     source_specs,
                     tools=tools_csv,
                     detail=args.detail,
-                    include_output_schema=args.include_output_schema,
                     **filters,
                 )
-                if args.detail != "brief" and (
-                    tool_name is not None
-                    or tools_csv is not None
-                    or args.detail == "full"
+                if catalog.get("detail") == "full" or (
+                    catalog.get("detail") == "summary"
+                    and (tool_name is not None or tools_csv is not None)
                 ):
                     _attach_cli_examples(
                         catalog,

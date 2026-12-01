@@ -238,7 +238,6 @@ class PrimaryDirections(PartialOutput):
     promissors: list[str] | None = None
     timeline: list[PrimaryDirectionHit] | None = None
     total_timeline_count: int | None = None
-    timeline_truncated: bool | None = None
     current_window: list[PrimaryDirectionHit] | None = None
     current_window_total_count: int | None = None
     exact_window: list[PrimaryDirectionHit] | None = None
@@ -255,7 +254,6 @@ class PrimaryDirections(PartialOutput):
     approximation: str | None = None
     approximation_label: str | None = None
     analysis_datetime: str | None = None
-    show_pd_bounds: bool | None = None
     bounds_overlay: BoundsOverlay | None = None
     directed_points: dict[str, WesternPoint] | None = None
     directed_lots: dict[str, WesternPoint] | None = None
