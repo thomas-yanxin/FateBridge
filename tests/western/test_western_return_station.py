@@ -379,3 +379,90 @@ def test_return_longitude_matches_native_sidereal_coordinates_at_the_same_tt(
     actual = _longitude_tt(body, tt, sidereal=True)
     difference = (actual - coordinates[0] + 180) % 360 - 180
     assert abs(difference) < 1e-10
+
+
+def test_adaptive_return_scan_matches_fixed_step_scan_across_bodies_and_retrogrades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cases = [
+        # Outer planet multi-century past+future returns (tropical and sidereal)
+        ("pluto", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
+        ("neptune", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), True),
+        ("uranus", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
+        ("saturn", datetime(1990, 5, 15, 2, 30, tzinfo=timezone.utc), False),
+        # Near-0 deg Aries wrap-around and retrograde triple-pass window
+        ("mercury", datetime(2024, 3, 10, 0, 0, tzinfo=timezone.utc), False),
+    ]
+    reference = datetime(2025, 1, 1, 0, 0, tzinfo=timezone.utc)
+    for body_name, birth_dt, sidereal in cases:
+        spec = astrology_events.RETURN_BODIES[body_name]
+        pid = int(spec["planet_id"])
+        period = float(spec["period_days"])
+        natal_lon = astrology_events.planet_longitude_at_utc(
+            pid, birth_dt, sidereal=sidereal
+        )
+        fast_res = astrology_events.resolve_planet_returns(
+            pid,
+            natal_lon,
+            period_days=period,
+            reference_utc=reference,
+            past=1,
+            future=1,
+            sidereal=sidereal,
+            not_before_utc=birth_dt,
+        )
+        with monkeypatch.context() as mp:
+            mp.setattr(astrology_events, "MAX_GEOCENTRIC_SPEED_DEG_PER_DAY", {})
+            fixed_res = astrology_events.resolve_planet_returns(
+                pid,
+                natal_lon,
+                period_days=period,
+                reference_utc=reference,
+                past=1,
+                future=1,
+                sidereal=sidereal,
+                not_before_utc=birth_dt,
+            )
+        for side_name in ("past", "future"):
+            fast_events = getattr(fast_res, side_name)
+            fixed_events = getattr(fixed_res, side_name)
+            assert len(fast_events) == len(fixed_events), (body_name, side_name)
+            for fast_ev, fixed_ev in zip(fast_events, fixed_events):
+                delta_sec = abs(
+                    (
+                        fast_ev.require_utc_datetime() - fixed_ev.require_utc_datetime()
+                    ).total_seconds()
+                )
+                assert delta_sec < 0.01, (body_name, side_name, delta_sec)
+
+    # Triple retrograde window for Pluto must match fixed-step scan identically.
+    pluto_spec = astrology_events.RETURN_BODIES["pluto"]
+    pluto_lon = astrology_events.planet_longitude_at_utc(
+        int(pluto_spec["planet_id"]), datetime(1778, 6, 1, tzinfo=timezone.utc)
+    )
+    fast_window = astrology_events.resolve_planet_returns_in_window(
+        int(pluto_spec["planet_id"]),
+        pluto_lon,
+        period_days=float(pluto_spec["period_days"]),
+        start_utc=datetime(2024, 1, 1, tzinfo=timezone.utc),
+        end_utc=datetime(2028, 12, 31, tzinfo=timezone.utc),
+    )
+    with monkeypatch.context() as mp:
+        mp.setattr(astrology_events, "MAX_GEOCENTRIC_SPEED_DEG_PER_DAY", {})
+        fixed_window = astrology_events.resolve_planet_returns_in_window(
+            int(pluto_spec["planet_id"]),
+            pluto_lon,
+            period_days=float(pluto_spec["period_days"]),
+            start_utc=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            end_utc=datetime(2028, 12, 31, tzinfo=timezone.utc),
+        )
+    assert len(fast_window) == len(fixed_window) >= 3
+    for fast_ev, fixed_ev in zip(fast_window, fixed_window):
+        assert (
+            abs(
+                (
+                    fast_ev.require_utc_datetime() - fixed_ev.require_utc_datetime()
+                ).total_seconds()
+            )
+            < 0.01
+        )
