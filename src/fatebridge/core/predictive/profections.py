@@ -189,8 +189,6 @@ def build_annual_profection_payload(
                     lord_label=planet_label(y_lord),
                 )
             profections.append(row)
-            if len(profections) >= 20:
-                break
         payload["profections"] = profections
         if window_start is not None:
             payload["window_start"] = window_start
@@ -320,7 +318,6 @@ def build_given_year_payload(
         start_nom = max(birth_year, ws_local.year - 1)
         end_nom = min(birth_year + 150, we_local.year + 1)
         monthly_profections: list[dict[str, Any]] = []
-        years_scanned = 0
         for nom_year in range(start_nom, end_nom + 1):
             y_start_birth = (
                 birth_info.local_datetime
@@ -345,9 +342,6 @@ def build_given_year_payload(
                 window_end,
             ):
                 continue
-            years_scanned += 1
-            if years_scanned > 10:
-                break
             y_house = ((nom_year - birth_year) % 12) + 1
             y_start_disp = ZonedCalendar(
                 utc_calendar(y_start_birth), zone

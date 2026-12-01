@@ -94,6 +94,7 @@ class AspectHit(PartialOutput):
     aspect: str | None = None
     aspect_label: str | None = None
     orb: float | None = None
+    applying: bool | None = None
 
 
 class SystemOutput(PartialOutput):

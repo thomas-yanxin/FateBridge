@@ -58,13 +58,64 @@ class WesternTimingBaseRequest(
     )
 
 
-class WesternReturnTimingRequest(AnalysisLocationMixin, WesternTimingBaseRequest):
+class WesternAspectHitsFields(BaseModel):
+    """Shared aspect-orb and optional hit-count cap fields."""
+
+    orb_limit: float = Field(
+        default=1.5,
+        ge=0.0,
+        le=15.0,
+        description="Maximum aspect orb in degrees (0..15, default 1.5).",
+    )
+    max_hits: int | None = Field(
+        default=None,
+        ge=1,
+        le=200,
+        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
+    )
+
+
+class WesternReturnTimingRequest(
+    AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
+):
     """Request model for solar and lunar return timing techniques."""
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=15,
-        max_items=24,
         default_span_days=366,
+    )
+
+    max_returns: int | None = Field(
+        default=None,
+        ge=1,
+        le=500,
+        description="Optional cap on returned solar/lunar return entries in window mode (default None returns all passes).",
+    )
+
+
+class WesternDecennialsRequest(WesternTimingBaseRequest):
+    """Request model for Hellenistic Decennials planetary periods."""
+
+    decennial_start_mode: Literal[
+        "sect_light",
+        "saturn",
+        "jupiter",
+        "mars",
+        "sun",
+        "venus",
+        "mercury",
+        "moon",
+    ] = Field(
+        default="sect_light",
+        description="Starting planet selection: sect_light (default) or explicit traditional planet.",
+    )
+    decennial_order_type: Literal["zodiacal", "chaldean"] = Field(
+        default="zodiacal",
+        description="Subperiod planetary sequence: zodiacal (default) or chaldean.",
+    )
+    decennial_calendar_type: Literal["calendar_360", "calendar_365_25"] = Field(
+        default="calendar_360",
+        description="Year length basis: calendar_360 (360-day schematic year, default) or calendar_365_25 (365.25-day Julian year).",
     )
 
 
@@ -156,23 +207,6 @@ class WesternPrimaryDirectionsRequest(WesternPrimaryDirectionsBaseRequest):
 
 class WesternPrimaryDirectionsChartRequest(WesternPrimaryDirectionsBaseRequest):
     """Request model for primary directions chart."""
-
-
-class WesternAspectHitsFields(BaseModel):
-    """Shared aspect-orb and optional hit-count cap fields."""
-
-    orb_limit: float = Field(
-        default=1.5,
-        ge=0.0,
-        le=15.0,
-        description="Maximum aspect orb in degrees (0..15, default 1.5).",
-    )
-    max_hits: int | None = Field(
-        default=None,
-        ge=1,
-        le=200,
-        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
-    )
 
 
 class WesternAspectTimingRequest(
@@ -305,6 +339,10 @@ _ANALYSIS_LOCATION_TECHNIQUES = frozenset(
     {"solar_return", "lunar_return", "transit", "given_year"}
 )
 _FIRDARIA_FIELDS = frozenset({"firdaria_night_order", "firdaria_year_basis"})
+_DECENNIALS_FIELDS = frozenset(
+    {"decennial_start_mode", "decennial_order_type", "decennial_calendar_type"}
+)
+_RETURN_FIELDS = frozenset({"max_returns"})
 _PD_SHARED_FIELDS = frozenset(
     {
         "pd_method",
@@ -321,6 +359,7 @@ _PD_SHARED_FIELDS = frozenset(
 class WesternTimingRequest(
     WesternReturnTimingRequest,
     WesternFirdariaRequest,
+    WesternDecennialsRequest,
     WesternPrimaryDirectionsChartRequest,
     WesternAspectHitsFields,
 ):
@@ -388,6 +427,22 @@ class WesternTimingRequest(
                 raise PydanticCustomError(
                     "invalid_mode_parameters",
                     f"{bad[0]} 仅在 techniques 包含 firdaria 时生效",
+                    {"path": bad[0]},
+                )
+        if "decennials" not in effective_techniques:
+            bad = sorted(fields_set & _DECENNIALS_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 decennials 时生效",
+                    {"path": bad[0]},
+                )
+        if not (effective_techniques & {"solar_return", "lunar_return"}):
+            bad = sorted(fields_set & _RETURN_FIELDS)
+            if bad:
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    f"{bad[0]} 仅在 techniques 包含 solar_return 或 lunar_return 时生效",
                     {"path": bad[0]},
                 )
         if not (

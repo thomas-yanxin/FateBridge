@@ -112,6 +112,15 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/astrology/timing",
         omit_views={
             "natal_reference": _NATAL_REFERENCE_VIEW,
+            "solar_return_detail": OmitView(
+                paths=(
+                    "returns.solar_return.planets",
+                    "returns.solar_return.houses",
+                    "returns.solar_return.aspects",
+                ),
+                purpose="展开当年太阳返照全部行星、十二宫宫头与返照对本命相位。",
+                unomit_when=_technique_requested("solar_return"),
+            ),
             "lunar_return": OmitView(
                 paths=("returns.lunar_return",),
                 purpose="展开当月月亮返照盘与相位。",
@@ -441,6 +450,7 @@ SPECS: list[ToolSpec] = [
         "decennials",
         "西占十年星限",
         required_output_fields=("resolved_start_planet", "current_level_1"),
+        request_model_name="WesternDecennialsRequest",
         keywords=(
             "十年星限",
             "希腊占星",

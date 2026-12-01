@@ -13,6 +13,7 @@ from fatebridge.core.astro.native_chart import NativeSubject
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
+    TRANSIT_POINT_NAMES,
     collect_aspect_hits,
     longitude_to_point_dict,
     planet_label,
@@ -20,7 +21,7 @@ from fatebridge.core.astro.western_points import (
     source_arc_positions,
     swe_body_key,
 )
-from fatebridge.core.predictive._common import extract_reference_longitudes
+from fatebridge.core.predictive._common import extract_named_longitudes
 from fatebridge.core.predictive.progressions import (
     ProgressionCalculationOptions,
     calculate_secondary_progression_clock,
@@ -72,7 +73,7 @@ def _scan_solar_arc_events(
     window_start: str | None,
     window_end: str | None,
     max_hits: int | None,
-) -> list[dict[str, Any]]:
+) -> tuple[list[dict[str, Any]], int]:
     if window_start is not None and window_end is not None:
         ws_utc = parse_window_bound(window_start, is_end=False)
         we_utc = parse_window_bound(window_end, is_end=True)
@@ -87,7 +88,7 @@ def _scan_solar_arc_events(
     birth_dt = birth_info.utc_calendar.as_datetime()
     if birth_dt is not None:
         if we_utc < birth_dt:
-            return []
+            return [], 0
         if ws_utc < birth_dt:
             ws_utc = birth_dt
 
@@ -104,6 +105,8 @@ def _scan_solar_arc_events(
     for source_name, source_lon in natal_longitudes.items():
         for target_name, target_lon in natal_longitudes.items():
             for aspect_key, aspect_label_text, aspect_deg in ASPECT_DEGREES:
+                if source_name == target_name and aspect_deg == 0.0:
+                    continue
                 angles = (
                     [(target_lon + aspect_deg) % 360.0]
                     if aspect_deg in (0.0, 180.0)
@@ -160,7 +163,9 @@ def _scan_solar_arc_events(
                                 }
                             )
     events.sort(key=lambda item: item["peak_at"])
-    return events[:max_hits] if max_hits is not None else events
+    total = len(events)
+    selected = events[:max_hits] if max_hits is not None else events
+    return selected, total
 
 
 def build_solar_arc_payload(
@@ -174,7 +179,7 @@ def build_solar_arc_payload(
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
-    natal_longitudes = extract_reference_longitudes(natal_subject)
+    natal_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
     arc_degrees, directed_points = source_arc_positions(
         natal_longitudes,
         point_absolute_position(natal_subject, "sun"),
@@ -185,8 +190,18 @@ def build_solar_arc_payload(
         target_longitudes=natal_longitudes,
         orb_limit=orb_limit,
     )
+    if abs(math.remainder(float(arc_degrees), 360.0)) <= 0.05:
+        hits = [
+            h
+            for h in hits
+            if not (h["source"] == h["target"] and h["aspect"] == "conjunction")
+        ]
     hits_total_count = len(hits)
     selected_hits = hits[:max_hits] if max_hits is not None else hits
+    positions = {
+        name: longitude_to_point_dict(name, longitude_float(deg))
+        for name, deg in directed_points.items()
+    }
     calculation_options: dict[str, object] = {
         "arc_method": "true_progressed_Sun_ecliptic_longitude",
         "angle_method": "rigid_natal_longitude_rotation",
@@ -196,26 +211,22 @@ def build_solar_arc_payload(
     payload: dict[str, Any] = {
         "calculation_options": calculation_options,
         "arc_degrees": round(float(arc_degrees), 4),
-        "sun": longitude_to_point_dict("sun", longitude_float(directed_points["sun"])),
-        "moon": longitude_to_point_dict(
-            "moon", longitude_float(directed_points["moon"])
-        ),
+        "sun": positions["sun"],
+        "moon": positions["moon"],
         "ascendant": (
-            longitude_to_point_dict(
-                "ascendant", longitude_float(directed_points["ascendant"])
-            )
-            if "ascendant" in directed_points
+            positions["ascendant"]
+            if "ascendant" in positions
             else _unresolved_ascendant_point()
         ),
-        "midheaven": longitude_to_point_dict(
-            "midheaven",
-            longitude_float(directed_points["midheaven"]),
-        ),
+        "midheaven": positions["midheaven"],
+        "positions": positions,
         "aspects": selected_hits,
         "aspects_total_count": hits_total_count,
     }
+    if len(selected_hits) < hits_total_count:
+        payload["aspects_truncated"] = True
     if (window_start is not None or window_end is not None) and birth_info is not None:
-        payload["aspect_events"] = _scan_solar_arc_events(
+        aspect_events, aspect_events_total = _scan_solar_arc_events(
             birth_info,
             natal_subject,
             natal_longitudes=natal_longitudes,
@@ -223,6 +234,10 @@ def build_solar_arc_payload(
             window_end=window_end,
             max_hits=max_hits,
         )
+        payload["aspect_events"] = aspect_events
+        payload["aspect_events_total_count"] = aspect_events_total
+        if len(aspect_events) < aspect_events_total:
+            payload["aspect_events_truncated"] = True
         if window_start is not None:
             payload["window_start"] = window_start
         if window_end is not None:

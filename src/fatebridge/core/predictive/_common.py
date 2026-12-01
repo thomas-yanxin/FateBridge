@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import datetime
@@ -19,11 +20,16 @@ from fatebridge.core.astro.birth import (
 from fatebridge.core.astro.event_reference import ASC_INDEPENDENT_HOUSES
 from fatebridge.core.astro.geometry import (
     Angle,
+    _house_for_longitude,
     combine_longitudes_exact,
+    is_prograde_house_partition,
     longitude_float,
+    native_lahiri_ayanamsha,
     normalize_angle,
 )
+from fatebridge.core.astro.house_positions import build_ecliptic_house_projection
 from fatebridge.core.astro.native_chart import (
+    HOUSE_ATTRIBUTES,
     NativeSubject,
     build_native_subject,
 )
@@ -414,6 +420,52 @@ def extract_named_longitudes(
         if ascendant_resolved or canonical != "ascendant":
             result[canonical] = point_absolute_position(subject, canonical)
     return result
+
+
+def build_natal_house_locator(subject: NativeSubject | None) -> Callable[[float], int] | None:
+    """Return a house(longitude) projector using subject's natal cusps and natal-epoch ayanamsa."""
+    if subject is None:
+        return None
+    houses_resolved = is_ascendant_resolved(subject) or (
+        subject.houses_system_identifier in ASC_INDEPENDENT_HOUSES
+    )
+    if not houses_resolved:
+        return None
+    cusps = [float(getattr(subject, attr).abs_pos) for attr in HOUSE_ATTRIBUTES]
+    is_whole_sign = subject.houses_system_identifier == "W"
+    if is_prograde_house_partition(cusps):
+        kind = "whole_sign" if is_whole_sign else "cusps"
+        first_cusp = cusps[0]
+
+        def _locate_prograde(lon: float) -> int:
+            return _house_for_longitude(lon, first_cusp, kind, cusps)
+
+        return _locate_prograde
+
+    basis = subject.calculation_basis
+    house_projection = build_ecliptic_house_projection(
+        julian_day_ut1=basis["julian_day_ut1"],
+        julian_day_tt=basis["julian_day_tt"],
+        geographic_latitude=subject.lat,
+        geographic_longitude=subject.lng,
+        house_code=subject.houses_system_identifier.encode("ascii"),
+    )
+    sidereal = str(subject.zodiac_type).casefold() == "sidereal"
+    natal_ayanamsa = (
+        float(
+            basis.get("ayanamsa_degrees")
+            or basis.get("ayanamsha_degrees")
+            or native_lahiri_ayanamsha(julian_day_tt=basis["julian_day_tt"])
+        )
+        if sidereal
+        else 0.0
+    )
+
+    def _locate_nonprograde(lon: float) -> int:
+        trop_lon = (lon + natal_ayanamsa) % 360.0 if sidereal else lon
+        return int(house_projection.position(trop_lon))
+
+    return _locate_nonprograde
 
 
 def normalize_signed_angle(angle: float) -> float:

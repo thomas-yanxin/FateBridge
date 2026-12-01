@@ -255,11 +255,15 @@ def build_western_timing_tool_payload(
     pd_window_size: int = 6,
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     lots: Sequence[str] | None = None,
     max_level: int | None = None,
     transit_bodies: Sequence[str] | None = None,
+    decennial_start_mode: str = "sect_light",
+    decennial_order_type: str = "zodiacal",
+    decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
     if tool_name not in STANDALONE_TOOL_ANALYSIS_TYPES:
         raise ValueError(f"Unsupported western timing tool: {tool_name}")
@@ -302,6 +306,9 @@ def build_western_timing_tool_payload(
             analysis_latitude=analysis_location["latitude"],
             analysis_timezone=analysis_location["timezone"],
             include=[tool_name],
+            orb_limit=orb_limit,
+            max_hits=max_hits,
+            max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
         )
@@ -436,6 +443,9 @@ def build_western_timing_tool_payload(
                 birth_info,
                 natal_subject,
                 analysis_datetime=analysis_datetime,
+                start_mode=decennial_start_mode,
+                order_type=decennial_order_type,
+                calendar_type=decennial_calendar_type,
                 window_start=window_start,
                 window_end=window_end,
             )
@@ -475,9 +485,13 @@ def build_western_timing_payload(
     pd_window_size: int = 6,
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    max_returns: int | None = None,
     techniques: Sequence[str] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    decennial_start_mode: str = "sect_light",
+    decennial_order_type: str = "zodiacal",
+    decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
     if techniques is None:
         selected = ALL_WESTERN_TIMING_TECHNIQUES
@@ -521,6 +535,9 @@ def build_western_timing_payload(
             analysis_latitude=analysis_location["latitude"],
             analysis_timezone=analysis_location["timezone"],
             include=returns_include,
+            orb_limit=orb_limit,
+            max_hits=max_hits,
+            max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
         )
@@ -682,6 +699,9 @@ def build_western_timing_payload(
             birth_info,
             natal_subject,
             analysis_datetime=analysis_datetime,
+            start_mode=decennial_start_mode,
+            order_type=decennial_order_type,
+            calendar_type=decennial_calendar_type,
             window_start=window_start,
             window_end=window_end,
         )

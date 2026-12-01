@@ -56,9 +56,13 @@ def calculate_western_timing_analysis(
     pd_window_size: int = 6,
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    max_returns: int | None = None,
     techniques: list[str] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    decennial_start_mode: str = "sect_light",
+    decennial_order_type: str = "zodiacal",
+    decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
     """
     Build a western astrology predictive package with returns, progressions,
@@ -109,9 +113,13 @@ def calculate_western_timing_analysis(
         pd_window_size=pd_window_size,
         orb_limit=orb_limit,
         max_hits=max_hits,
+        max_returns=max_returns,
         techniques=techniques,
         window_start=window_start,
         window_end=window_end,
+        decennial_start_mode=decennial_start_mode,
+        decennial_order_type=decennial_order_type,
+        decennial_calendar_type=decennial_calendar_type,
     )
 
 
@@ -150,11 +158,15 @@ def _run_timing_tool(
     pd_window_size: int = 6,
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     lots: Sequence[str] | None = None,
     max_level: int | None = None,
     transit_bodies: Sequence[str] | None = None,
+    decennial_start_mode: str = "sect_light",
+    decennial_order_type: str = "zodiacal",
+    decennial_calendar_type: str = "calendar_360",
 ) -> dict[str, Any]:
     house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
@@ -200,11 +212,15 @@ def _run_timing_tool(
         pd_window_size=pd_window_size,
         orb_limit=orb_limit,
         max_hits=max_hits,
+        max_returns=max_returns,
         window_start=window_start,
         window_end=window_end,
         lots=lots,
         max_level=max_level,
         transit_bodies=transit_bodies,
+        decennial_start_mode=decennial_start_mode,
+        decennial_order_type=decennial_order_type,
+        decennial_calendar_type=decennial_calendar_type,
     )
 
 

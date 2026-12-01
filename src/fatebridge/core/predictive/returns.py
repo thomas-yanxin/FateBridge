@@ -3,23 +3,45 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.astro import runtime
+from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
+from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGNS
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state, fast_swe_call
-from fatebridge.core.astro.geometry import native_lahiri_ayanamsha
-from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.event_reference import ASC_INDEPENDENT_HOUSES
+from fatebridge.core.astro.geometry import native_lahiri_ayanamsha, normalize_angle
+from fatebridge.core.astro.native_chart import HOUSE_ATTRIBUTES, NativeSubject
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.reference import PHYSICAL_BODIES
 from fatebridge.core.astro.time_scales import ephemeris_time
-from fatebridge.core.astro.western_points import point_to_dict, swe_body_key
+from fatebridge.core.astro.western_points import (
+    TRANSIT_POINT_NAMES,
+    collect_aspect_hits,
+    longitude_to_point_dict,
+    normalize_sign_name,
+    planet_label,
+    point_attribute_name,
+    point_to_dict,
+    sign_label,
+    swe_body_key,
+)
 from fatebridge.core.ephemeris_runtime import ephemeris_call as _ORIG_EPHEMERIS_CALL
 from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path, swe
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.predictive._common import build_subject
+from fatebridge.core.predictive._common import (
+    build_natal_house_locator,
+    build_subject,
+    extract_named_longitudes,
+)
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.civil_time import utc_calendar
 from fatebridge.utils.house_systems import house_system_name_for_letter
+
+_RETURN_TROPICAL_YEAR_DAYS = 365.24219
+_MAX_WINDOW_RETURN_GUARD = 500
 
 
 def _longitude_tt(
@@ -109,6 +131,161 @@ def governing_return_tt(
     )
 
 
+def _build_return_entry(
+    *,
+    key: str,
+    planet: str,
+    solved: float,
+    target: float,
+    analysis_tt: float,
+    epoch: PhysicalEpoch,
+    chart: NativeSubject,
+    natal_subject: NativeSubject,
+    natal_longitudes: dict[str, float],
+    natal_house_locator: Callable[[float], int] | None,
+    orb_limit: float,
+    max_hits: int | None,
+    include_basis: bool,
+) -> dict[str, Any]:
+    actual = float(getattr(chart, planet).abs_pos)
+    chart_asc_resolved = is_ascendant_resolved(chart)
+    chart_houses_resolved = chart_asc_resolved or (
+        chart.houses_system_identifier in ASC_INDEPENDENT_HOUSES
+    )
+    return_house_locator = build_natal_house_locator(chart)
+
+    planets: dict[str, dict[str, Any]] = {}
+    source_longitudes: dict[str, float] = {}
+    source_speeds: dict[str, float] = {}
+    for pt_name in (*PHYSICAL_BODIES, "north_node"):
+        pt_obj = getattr(chart, point_attribute_name(pt_name))
+        pt_dict = point_to_dict(pt_name, pt_obj)
+        if not chart_houses_resolved:
+            pt_dict["house"] = None
+            pt_dict["house_label"] = None
+        planets[pt_name] = pt_dict
+        source_longitudes[pt_name] = float(pt_obj.abs_pos)
+        source_speeds[pt_name] = float(pt_obj.speed)
+
+    nn_obj = chart.mean_north_lunar_node
+    sn_lon = normalize_angle(float(nn_obj.abs_pos) + 180.0)
+    sn_dict = longitude_to_point_dict("south_node", sn_lon)
+    if return_house_locator is not None:
+        sn_house = return_house_locator(sn_lon)
+        sn_dict["house"] = sn_house
+        sn_dict["house_label"] = f"第{sn_house}宫"
+    else:
+        sn_dict["house"] = None
+        sn_dict["house_label"] = None
+    sn_dict["retrograde"] = nn_obj.retrograde
+    planets["south_node"] = sn_dict
+    source_longitudes["south_node"] = sn_lon
+    source_speeds["south_node"] = float(nn_obj.speed)
+
+    houses: list[dict[str, Any]] = []
+    if chart_houses_resolved:
+        for idx, attr in enumerate(HOUSE_ATTRIBUTES):
+            cusp_obj = getattr(chart, attr)
+            cusp_sign = normalize_sign_name(cusp_obj.sign)
+            houses.append(
+                {
+                    "house": idx + 1,
+                    "cusp_longitude": float(cusp_obj.abs_pos),
+                    "sign": cusp_sign,
+                    "sign_zh": sign_label(cusp_sign),
+                }
+            )
+
+    if chart_asc_resolved:
+        source_longitudes["ascendant"] = float(chart.ascendant.abs_pos)
+    source_longitudes["midheaven"] = float(chart.medium_coeli.abs_pos)
+
+    hits = collect_aspect_hits(
+        source_longitudes=source_longitudes,
+        target_longitudes=natal_longitudes,
+        orb_limit=orb_limit,
+        source_speeds=source_speeds,
+    )
+    selected_hits = hits[:max_hits] if max_hits is not None else hits
+
+    asc_natal_house: int | None = None
+    asc_natal_house_label: str | None = None
+    if chart_asc_resolved and natal_house_locator is not None:
+        asc_natal_house = natal_house_locator(float(chart.ascendant.abs_pos))
+        asc_natal_house_label = f"第{asc_natal_house}宫"
+
+    asc_dict = point_to_dict("ascendant", chart.ascendant)
+    if not chart_asc_resolved:
+        asc_dict = {
+            k: v if k in {"id", "label_zh"} else None for k, v in asc_dict.items()
+        }
+        asc_dict["status"] = "underdetermined_ascendant"
+
+    entry: dict[str, Any] = {
+        "return_datetime": chart.iso_formatted_local_datetime,
+        "return_datetime_utc": epoch.utc_label,
+        "sun": planets["sun"],
+        "moon": planets["moon"],
+        "ascendant": asc_dict,
+        "midheaven": point_to_dict("midheaven", chart.medium_coeli),
+        "planets": planets,
+        "houses": houses,
+        "ascendant_natal_house": asc_natal_house,
+        "ascendant_natal_house_label": asc_natal_house_label,
+        "aspects": selected_hits,
+        "aspects_total_count": len(hits),
+        "solver": {
+            "method_id": "bracketed_tt_longitude_return_v1",
+            "julian_day_tt": solved,
+            "target_longitude": target,
+            "solved_longitude": actual,
+            "residual_arcseconds": abs(_signed_offset(actual, target)) * 3600,
+            "event_not_after_analysis": solved <= analysis_tt,
+        },
+    }
+    if len(selected_hits) < len(hits):
+        entry["aspects_truncated"] = True
+
+    if key == "solar_return":
+        if is_ascendant_resolved(natal_subject):
+            profected_age = max(
+                0,
+                int(
+                    round(
+                        (solved - natal_subject.tt.as_float())
+                        / _RETURN_TROPICAL_YEAR_DAYS
+                    )
+                ),
+            )
+            natal_asc_sign = normalize_sign_name(natal_subject.ascendant.sign)
+            muntha_sign = SIGNS[(SIGNS.index(natal_asc_sign) + profected_age) % 12]
+            lord = RULER_BY_SIGN[muntha_sign]
+            muntha_return_house: int | None = None
+            if return_house_locator is not None:
+                muntha_return_house = return_house_locator(
+                    float(SIGNS.index(muntha_sign) * 30.0 + 15.0)
+                )
+            entry["muntha"] = {
+                "sign": muntha_sign,
+                "sign_zh": sign_label(muntha_sign),
+                "profected_age": profected_age,
+                "natal_house": (profected_age % 12) + 1,
+                "return_house": muntha_return_house,
+                "lord": lord,
+                "lord_label": planet_label(lord),
+            }
+            entry["lord_of_year"] = lord
+            entry["lord_of_year_label"] = planet_label(lord)
+        else:
+            entry["muntha"] = None
+            entry["lord_of_year"] = None
+            entry["lord_of_year_label"] = None
+
+    if include_basis:
+        entry["calculation_basis"] = chart.calculation_basis
+    return entry
+
+
 @preserve_ephemeris_path()
 def build_return_payload(
     natal_subject: NativeSubject,
@@ -118,6 +295,9 @@ def build_return_payload(
     analysis_latitude: float,
     analysis_timezone: str,
     include: list[str] | None = None,
+    orb_limit: float = 1.5,
+    max_hits: int | None = None,
+    max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
 ) -> dict[str, Any]:
@@ -126,6 +306,17 @@ def build_return_payload(
     if times.jd_tt is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for planetary returns")
     is_windowed = window_start is not None or window_end is not None
+    natal_longitudes = extract_named_longitudes(
+        natal_subject, [*TRANSIT_POINT_NAMES, "north_node"]
+    )
+    if hasattr(natal_subject, "mean_north_lunar_node"):
+        natal_longitudes["south_node"] = normalize_angle(
+            float(natal_subject.mean_north_lunar_node.abs_pos) + 180.0
+        )
+    natal_house_locator = build_natal_house_locator(natal_subject)
+    house_system_name = house_system_name_for_letter(
+        natal_subject.houses_system_identifier
+    )
     payload: dict[str, Any] = {}
     for key, planet, body_id in [
         ("solar_return", "sun", swe.SUN),
@@ -151,32 +342,26 @@ def build_return_payload(
             longitude=analysis_longitude,
             latitude=analysis_latitude,
             timezone_name=analysis_timezone,
-            house_system=house_system_name_for_letter(
-                natal_subject.houses_system_identifier
-            ),
+            house_system=house_system_name,
             zodiac_type=natal_subject.zodiac_type,
         )
-        actual = float(getattr(chart, planet).abs_pos)
-        entry: dict[str, Any] = {
-            "return_datetime": chart.iso_formatted_local_datetime,
-            "return_datetime_utc": epoch.utc_label,
-            "sun": point_to_dict("sun", chart.sun),
-            "moon": point_to_dict("moon", chart.moon),
-            "ascendant": point_to_dict("ascendant", chart.ascendant),
-            "midheaven": point_to_dict("midheaven", chart.medium_coeli),
-            "solver": {
-                "method_id": "bracketed_tt_longitude_return_v1",
-                "julian_day_tt": solved,
-                "target_longitude": target,
-                "solved_longitude": actual,
-                "residual_arcseconds": abs(_signed_offset(actual, target)) * 3600,
-                "event_not_after_analysis": solved <= times.jd_tt,
-            },
-            "calculation_basis": chart.calculation_basis,
-        }
+        entry = _build_return_entry(
+            key=key,
+            planet=planet,
+            solved=solved,
+            target=target,
+            analysis_tt=times.jd_tt,
+            epoch=epoch,
+            chart=chart,
+            natal_subject=natal_subject,
+            natal_longitudes=natal_longitudes,
+            natal_house_locator=natal_house_locator,
+            orb_limit=orb_limit,
+            max_hits=max_hits,
+            include_basis=True,
+        )
         if is_windowed:
             default_days = 366 if body_id == swe.SUN else 60
-            max_returns = 15 if body_id == swe.SUN else 24
             if window_start is not None and window_end is not None:
                 ws_utc = parse_window_bound(window_start, is_end=False)
                 we_utc = parse_window_bound(window_end, is_end=True)
@@ -196,7 +381,7 @@ def build_return_payload(
             assert ws_tt is not None and we_tt is not None
             returns_in_window: list[dict[str, Any]] = []
             cursor_tt = we_tt
-            for _ in range(max_returns):
+            for _ in range(_MAX_WINDOW_RETURN_GUARD):
                 r_tt = governing_return_tt(
                     body_id, target, cursor_tt, sidereal=sidereal
                 )
@@ -209,34 +394,38 @@ def build_return_payload(
                     longitude=analysis_longitude,
                     latitude=analysis_latitude,
                     timezone_name=analysis_timezone,
-                    house_system=house_system_name_for_letter(
-                        natal_subject.houses_system_identifier
-                    ),
+                    house_system=house_system_name,
                     zodiac_type=natal_subject.zodiac_type,
                 )
-                r_actual = float(getattr(r_chart, planet).abs_pos)
                 returns_in_window.append(
-                    {
-                        "return_datetime": r_chart.iso_formatted_local_datetime,
-                        "return_datetime_utc": r_epoch.utc_label,
-                        "sun": point_to_dict("sun", r_chart.sun),
-                        "moon": point_to_dict("moon", r_chart.moon),
-                        "ascendant": point_to_dict("ascendant", r_chart.ascendant),
-                        "midheaven": point_to_dict("midheaven", r_chart.medium_coeli),
-                        "solver": {
-                            "method_id": "bracketed_tt_longitude_return_v1",
-                            "julian_day_tt": r_tt,
-                            "target_longitude": target,
-                            "solved_longitude": r_actual,
-                            "residual_arcseconds": abs(_signed_offset(r_actual, target))
-                            * 3600,
-                            "event_not_after_analysis": r_tt <= times.jd_tt,
-                        },
-                    }
+                    _build_return_entry(
+                        key=key,
+                        planet=planet,
+                        solved=r_tt,
+                        target=target,
+                        analysis_tt=times.jd_tt,
+                        epoch=r_epoch,
+                        chart=r_chart,
+                        natal_subject=natal_subject,
+                        natal_longitudes=natal_longitudes,
+                        natal_house_locator=natal_house_locator,
+                        orb_limit=orb_limit,
+                        max_hits=max_hits,
+                        include_basis=False,
+                    )
                 )
                 cursor_tt = r_tt - 1.0
             returns_in_window.reverse()
-            entry["returns_in_window"] = returns_in_window
+            total_returns = len(returns_in_window)
+            selected_returns = (
+                returns_in_window[:max_returns]
+                if max_returns is not None
+                else returns_in_window
+            )
+            entry["returns_in_window"] = selected_returns
+            entry["returns_total_count"] = total_returns
+            if len(selected_returns) < total_returns:
+                entry["returns_truncated"] = True
             if window_start is not None:
                 entry["window_start"] = window_start
             if window_end is not None:

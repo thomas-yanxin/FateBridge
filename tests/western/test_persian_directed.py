@@ -163,7 +163,7 @@ def test_end_to_end_runs_and_is_bounded() -> None:
         in {"sun", "moon", "mercury", "venus", "mars", "jupiter", "saturn"}
         for h in hits
     )
-    # FateBridge scope: only the 10 planets + 12 cusps appear as targets.
+    # FateBridge scope: 10 planets + Asc/MC + 12 cusps appear as targets.
     for h in hits:
         sig = h["significator"]
         assert sig.startswith("house_") or sig in {
@@ -177,6 +177,8 @@ def test_end_to_end_runs_and_is_bounded() -> None:
             "uranus",
             "neptune",
             "pluto",
+            "ascendant",
+            "midheaven",
         }
 
 

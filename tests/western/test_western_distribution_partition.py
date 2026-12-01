@@ -7,9 +7,17 @@ import pytest
 
 from fatebridge.core.astro.astrology_lifespan import (
     _bound_segments_from,
+    _true_obliquity_tt,
     build_distributions_payload,
 )
 from fatebridge.core.astro.western_points import resolve_egyptian_bound
+from fatebridge.core.predictive._common import (
+    build_natal_subject,
+    build_predictive_birth_info,
+)
+from fatebridge.core.predictive.primary_directions import (
+    oblique_ascension_for_longitude,
+)
 from tests.support.transports import SPECS, business
 
 ASCENDANT = 3.038038378856752
@@ -115,7 +123,12 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
         time_key=time_key,
         max_age_years=90,
     )
-    fields = ["periods", "rate_deg_per_year", "natal_reference.ascendant.longitude"]
+    fields = [
+        "direction_model",
+        "periods",
+        "rate_deg_per_year",
+        "natal_reference.ascendant.longitude",
+    ]
     query = [("fields", field) for field in fields]
     http, protocol, code, cli = surface_calls(
         spec,
@@ -128,7 +141,19 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
     assert code == 0 and not protocol.is_error
     values = [http.json(), cli, protocol.structured_content]
     assert business(values[0]) == business(values[1]) == business(values[2])
+    birth_info = build_predictive_birth_info(**{k: v for k, v in inputs.items() if k in {
+        "birth_year", "birth_month", "birth_day", "birth_hour", "birth_minute",
+        "birth_timezone", "birth_longitude", "birth_latitude",
+    }})
+    natal_subject = build_natal_subject(birth_info)
+    obl = _true_obliquity_tt(natal_subject.tt.as_float())
+    asc_lon = values[0]["natal_reference"]["ascendant"]["longitude"]
+    oa_asc = oblique_ascension_for_longitude(asc_lon, latitude=40.0, obliquity=obl)
+    oa_20 = oblique_ascension_for_longitude(20.0, latitude=40.0, obliquity=obl)
+    assert oa_asc is not None and oa_20 is not None
+    expected_oa_arc = (oa_20 - oa_asc) % 360.0
     for value in values:
+        assert value["direction_model"] == "oblique_ascension"
         aries = [row for row in value["periods"] if row["sign"] == "aries"]
         assert [row["distributor"] for row in aries] == [
             "jupiter",
@@ -138,9 +163,8 @@ def test_correct_bound_sequence_reaches_rest_mcp_cli(
             "saturn",
         ]
         rate = value["rate_deg_per_year"]
-        assert aries[3]["start_age_years"] == round(
-            (20 - value["natal_reference"]["ascendant"]["longitude"]) / rate, 3
-        )
+        assert aries[3]["start_age_years"] == round(expected_oa_arc / rate, 3)
+        assert aries[3]["start_age_years"] != round((20 - asc_lon) / rate, 3)
 
 
 @pytest.mark.parametrize("degree", [-1.0, 30.0, math.inf, -math.inf, math.nan])

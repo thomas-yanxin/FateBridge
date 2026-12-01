@@ -8,20 +8,16 @@ from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
-from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.astrology_tables import SIGNS
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
-from fatebridge.core.astro.event_reference import ASC_INDEPENDENT_HOUSES
 from fatebridge.core.astro.geometry import (
     is_prograde_house_partition,
     native_lahiri_ayanamsha,
 )
-from fatebridge.core.astro.house_positions import build_ecliptic_house_projection
 from fatebridge.core.astro.native_chart import (
     HOUSE_ATTRIBUTES,
     NativeSubject,
-    _house_for_longitude,
 )
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.time_scales import ephemeris_time
@@ -29,9 +25,11 @@ from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
     TRANSIT_POINT_NAMES,
     collect_aspect_hits,
+    point_attribute_name,
     swe_body_key,
 )
 from fatebridge.core.predictive._common import (
+    build_natal_house_locator,
     build_subject,
     extract_named_longitudes,
     extract_named_points,
@@ -227,6 +225,7 @@ def _build_transit_range_scan(
     window_start: str | None,
     window_end: str | None,
     transit_bodies: Sequence[str] | None,
+    analysis_datetime: datetime | None = None,
 ) -> dict[str, Any]:
     if window_start is not None and window_end is not None:
         ws_utc = parse_window_bound(window_start, is_end=False)
@@ -244,6 +243,11 @@ def _build_transit_range_scan(
     jd_end = ephemeris_time(utc_calendar(we_utc)).jd_tt
     if jd_start is None or jd_end is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for transit range scan")
+    analysis_tt = (
+        ephemeris_time(utc_calendar(analysis_datetime)).jd_tt
+        if analysis_datetime is not None
+        else None
+    )
 
     sidereal = str(zodiac_type).casefold() == "sidereal"
     body_set = (
@@ -257,43 +261,18 @@ def _build_transit_range_scan(
         scan_bodies = [b for b in _SCAN_PLANET_SEQUENCE if b != "moon"]
 
     target_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
-    houses_resolved = is_ascendant_resolved(natal_subject) or (
-        natal_subject.houses_system_identifier in ASC_INDEPENDENT_HOUSES
+    house_locator = build_natal_house_locator(natal_subject)
+    houses_resolved = house_locator is not None
+    natal_cusps: list[float] = (
+        [float(getattr(natal_subject, attr).abs_pos) for attr in HOUSE_ATTRIBUTES]
+        if houses_resolved
+        else []
     )
-    natal_cusps: list[float] = []
-    is_whole_sign = natal_subject.houses_system_identifier == "W"
-    is_prograde = False
-    house_projection = None
-    if houses_resolved:
-        natal_cusps = [
-            float(getattr(natal_subject, attr).abs_pos) for attr in HOUSE_ATTRIBUTES
-        ]
-        is_prograde = is_prograde_house_partition(natal_cusps)
-        if not is_prograde:
-            basis = natal_subject.calculation_basis
-            house_projection = build_ecliptic_house_projection(
-                julian_day_ut1=basis["julian_day_ut1"],
-                julian_day_tt=basis["julian_day_tt"],
-                geographic_latitude=birth_info.latitude,
-                geographic_longitude=birth_info.longitude,
-                house_code=natal_subject.houses_system_identifier.encode("ascii"),
-            )
+    is_prograde = houses_resolved and is_prograde_house_partition(natal_cusps)
 
-    def _house_at(lon: float, jd_tt: float) -> int:
-        if is_prograde:
-            return _house_for_longitude(
-                lon,
-                natal_cusps[0],
-                "whole_sign" if is_whole_sign else "cusps",
-                natal_cusps,
-            )
-        assert house_projection is not None
-        trop_lon = (
-            (lon + native_lahiri_ayanamsha(julian_day_tt=jd_tt)) % 360.0
-            if sidereal
-            else lon
-        )
-        return int(house_projection.position(trop_lon))
+    def _house_at(lon: float) -> int:
+        assert house_locator is not None
+        return house_locator(lon)
 
     ingresses: list[dict[str, Any]] = []
     aspect_events: list[dict[str, Any]] = []
@@ -334,8 +313,8 @@ def _build_transit_range_scan(
                 )
 
             if houses_resolved:
-                h0 = _house_at(lon0, ts[i])
-                h1 = _house_at(lon1, ts[i + 1])
+                h0 = _house_at(lon0)
+                h1 = _house_at(lon1)
                 if h0 != h1:
                     if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
                         cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)
@@ -352,8 +331,7 @@ def _build_transit_range_scan(
                             mid = 0.5 * (lo + hi)
                             if (
                                 _house_at(
-                                    _body_lon_speed_tt(body, mid, sidereal=sidereal)[0],
-                                    mid,
+                                    _body_lon_speed_tt(body, mid, sidereal=sidereal)[0]
                                 )
                                 == h0
                             ):
@@ -419,6 +397,8 @@ def _build_transit_range_scan(
                                 "retrograde": spd_p < 0.0,
                                 "peak_at": _format_tt_utc(t_peak),
                             }
+                            if analysis_tt is not None:
+                                ev["applying"] = bool(t_peak >= analysis_tt)
                             if entry_at is not None:
                                 ev["entry_at"] = entry_at
                             if exit_at is not None:
@@ -474,6 +454,8 @@ def _build_transit_range_scan(
                                     "retrograde": spd1 < 0.0,
                                     "peak_at": _format_tt_utc(t_stat),
                                 }
+                                if analysis_tt is not None:
+                                    ev["applying"] = bool(t_stat >= analysis_tt)
                                 if entry_at is not None:
                                     ev["entry_at"] = entry_at
                                 if exit_at is not None:
@@ -552,6 +534,7 @@ def build_transit_analysis(
                 window_start=window_start,
                 window_end=window_end,
                 transit_bodies=transit_bodies,
+                analysis_datetime=analysis_datetime,
             ),
             [],
         )
@@ -569,6 +552,17 @@ def build_transit_analysis(
         high_latitude_fallback=high_latitude_fallback,
     )
     transit_reference = extract_named_points(subject, TRANSIT_POINT_NAMES)
+    natal_house_locator = build_natal_house_locator(natal_subject)
+    for point in transit_reference.values():
+        lon = point.get("longitude")
+        if lon is not None and natal_house_locator is not None:
+            natal_house = natal_house_locator(float(lon))
+            point["house"] = natal_house
+            point["house_label"] = f"第{natal_house}宫"
+        else:
+            point["house"] = None
+            point["house_label"] = None
+
     source_names: list[str] = (
         [
             canonical_body_id(name)
@@ -579,11 +573,19 @@ def build_transit_analysis(
         else TRANSIT_POINT_NAMES
     )
     source_longitudes = extract_named_longitudes(subject, source_names)
+    source_speeds = {
+        name: float(pt_obj.speed)
+        for name in source_longitudes
+        if name not in {"ascendant", "midheaven"}
+        and (pt_obj := getattr(subject, point_attribute_name(name), None)) is not None
+        and getattr(pt_obj, "speed", None) is not None
+    }
     target_longitudes = extract_named_longitudes(natal_subject, TRANSIT_POINT_NAMES)
     hits = collect_aspect_hits(
         source_longitudes=source_longitudes,
         target_longitudes=target_longitudes,
         orb_limit=orb_limit,
+        source_speeds=source_speeds,
     )
     house_counter = Counter(
         point["house"]
