@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from fatebridge.application.bindings import (
     ServiceRef,
     bind_kwargs,
@@ -19,10 +17,8 @@ from fatebridge.application.tool_spec import (
     has_time_window,
 )
 
-if TYPE_CHECKING:
-    from pydantic import BaseModel
-
 _REQ_MODULE = "fatebridge.core.requests.western_lifespan"
+_OUT_MODULE = "fatebridge.core.contracts.western_lifespan"
 
 
 calculate_age_point = service_ref(
@@ -107,6 +103,7 @@ def _western_lifespan_spec(
     name: str,
     service: ServiceRef,
     model_name: str,
+    output_model_name: str,
     label: str,
     *,
     required_output_fields: tuple[str, ...],
@@ -122,10 +119,10 @@ def _western_lifespan_spec(
         name=name,
         bind=bind_kwargs(service),
         request_model_loader=request_model_ref(_REQ_MODULE, model_name),
+        output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
         required_output_fields=required_output_fields,
         summary=summary or f"{label}：古典全生命周期技法（不需目标时刻）。",
         operation_label_zh=label,
-        family="western_lifespan",
         tradition="western",
         intent=intent,
         input_modes=input_modes,
@@ -143,6 +140,7 @@ SPECS: list[ToolSpec] = [
         "harmonic_chart",
         calculate_harmonic_chart,
         "AstroHarmonicRequest",
+        "HarmonicChartOutput",
         "调波盘",
         required_output_fields=("harmonic", "positions", "resonant_conjunctions"),
         rest_path="/api/astrology/harmonic-chart",
@@ -161,6 +159,7 @@ SPECS: list[ToolSpec] = [
         "planetary_ages",
         calculate_planetary_ages,
         "AstroPlanetaryAgesRequest",
+        "PlanetaryAgesOutput",
         "行星年龄",
         required_output_fields=("system", "bands"),
         keywords=(
@@ -178,6 +177,7 @@ SPECS: list[ToolSpec] = [
         "triplicity_ruler_periods",
         calculate_triplicity_rulers,
         "AstroTriplicityRulersRequest",
+        "TriplicityRulerPeriodsOutput",
         "三分主星推运",
         required_output_fields=("system", "stages"),
         keywords=(
@@ -196,6 +196,7 @@ SPECS: list[ToolSpec] = [
         "lunar_phase_progressions",
         calculate_lunation_phase,
         "AstroLunationPhaseRequest",
+        "LunarPhaseProgressionsOutput",
         "月相推运",
         required_output_fields=("system", "natal_phase"),
         summary="月相推运：按出生后实际日月八相交点推演象征年龄阶段。",
@@ -224,6 +225,7 @@ SPECS: list[ToolSpec] = [
         "bounds_directions",
         calculate_distributions,
         "AstroDistributionsRequest",
+        "BoundsDirectionsOutput",
         "界推运",
         required_output_fields=("system", "periods"),
         keywords=(
@@ -243,6 +245,7 @@ SPECS: list[ToolSpec] = [
         "balbillus_periods",
         calculate_balbillus,
         "AstroBalbillusRequest",
+        "BalbillusPeriodsOutput",
         "Balbillus 129年系统",
         required_output_fields=("system", "periods"),
         keywords=(
@@ -270,6 +273,7 @@ SPECS: list[ToolSpec] = [
         "numeric_aspect_periods",
         calculate_keypoints,
         "AstroKeypointsRequest",
+        "NumericAspectPeriodsOutput",
         "数字相位推运",
         required_output_fields=("system", "positions"),
         keywords=(
@@ -295,6 +299,7 @@ SPECS: list[ToolSpec] = [
         "planetary_periods_129_years",
         calculate_yearsystem129,
         "AstroYearSystem129Request",
+        "PlanetaryPeriods129YearsOutput",
         "129年系统",
         required_output_fields=("system", "periods"),
         keywords=(
@@ -313,6 +318,7 @@ SPECS: list[ToolSpec] = [
         "planetary_arc_directions",
         calculate_planetary_arc,
         "AstroPlanetaryArcRequest",
+        "PlanetaryArcDirectionsOutput",
         "行星弧方向",
         required_output_fields=("system", "arc_degrees"),
         keywords=(
@@ -343,6 +349,7 @@ SPECS: list[ToolSpec] = [
         "persian_directions",
         calculate_persian_directed,
         "AstroPersianDirectedRequest",
+        "PersianDirectionsOutput",
         "波斯向运",
         required_output_fields=("system", "rate_deg_per_year"),
         keywords=(
@@ -369,6 +376,7 @@ SPECS: list[ToolSpec] = [
         "age_point",
         calculate_age_point,
         "AstroAgePointRequest",
+        "AgePointOutput",
         "年龄推进点",
         required_output_fields=("system", "contacts"),
         keywords=(
@@ -401,6 +409,7 @@ SPECS: list[ToolSpec] = [
         "sidereal_progressions",
         calculate_vedicprog,
         "AstroVedicProgRequest",
+        "SiderealProgressionsOutput",
         "恒星推运",
         required_output_fields=("system", "zodiac"),
         keywords=(
@@ -430,6 +439,7 @@ SPECS: list[ToolSpec] = [
         "declination_progressions",
         calculate_jaynesprog,
         "AstroJaynesProgRequest",
+        "DeclinationProgressionsOutput",
         "赤纬推运",
         required_output_fields=("system", "orb_limit"),
         keywords=(

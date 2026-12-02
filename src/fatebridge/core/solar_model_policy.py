@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from functools import lru_cache
 from typing import Any
 
@@ -15,6 +14,7 @@ from fatebridge.core.de440_solar import EXTENDED_MODEL_ID
 from fatebridge.core.de440_solar import MODEL_ID as DE440_MODEL_ID
 from fatebridge.core.de440_solar import cache_key as de440_cache_key
 from fatebridge.core.de441_solar import CACHE_IDENTITY
+from fatebridge.core.de441_solar import MODEL_ID as DE441_MODEL_ID
 from fatebridge.core.ephemeris_download import auto_download_policy_token
 from fatebridge.core.ephemeris_runtime import ephemeris_generation, has_swiss_data_files
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
@@ -25,6 +25,7 @@ from fatebridge.core.vsop2013_solar import cache_key as vsop2013_cache_key
 from fatebridge.utils.runtime import (
     get_de440_solar_dir,
     get_de441_dir,
+    get_home_env_key,
     get_solar_term_model,
 )
 
@@ -35,6 +36,22 @@ MODES = frozenset(
 VALIDATED_SOFTWARE_YEARS = (1800, 2200)
 DE440_SOFTWARE_YEARS = (1700, 2300)
 VSOP2013_SOFTWARE_YEARS = (1700, 2300)
+FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL = "fengshui_approximate_solar"
+DOWNGRADED_EPHEMERIS_MODELS: frozenset[str] = frozenset(
+    {
+        "moshier",
+        "mixed",
+        MODEL_ID,
+        # note (ephemeris): Bounded DE441 source coverage keeps the downgraded status.
+        DE441_MODEL_ID,
+        FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL,
+    }
+)
+
+
+def is_downgraded_ephemeris_model(model: str) -> bool:
+    """Return True when the reported ephemeris model is approximate or bounded."""
+    return model.strip().lower() in DOWNGRADED_EPHEMERIS_MODELS
 
 
 def solar_model_policy() -> str:
@@ -47,11 +64,7 @@ def solar_model_policy() -> str:
 
 
 def _home_env_key() -> tuple[str | None, str | None, str | None]:
-    return (
-        os.environ.get("FATEBRIDGE_HOME"),
-        os.environ.get("HOME"),
-        os.environ.get("USERPROFILE"),
-    )
+    return get_home_env_key()
 
 
 @lru_cache(maxsize=16)

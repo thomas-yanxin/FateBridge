@@ -55,7 +55,6 @@ from fatebridge.core.predictive.progressions import (
     calculate_secondary_progression_clock,
 )
 from fatebridge.utils.civil_time import UTCCalendar
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
@@ -149,7 +148,6 @@ def _envelope(
     }
 
 
-@calculation_guard("调波盘")
 def calculate_harmonic_chart(
     *,
     harmonic: int = 9,
@@ -182,7 +180,6 @@ def calculate_harmonic_chart(
     )
 
 
-@calculation_guard("行星年龄")
 def calculate_planetary_ages(
     *,
     analysis_year: int | None = None,
@@ -231,7 +228,6 @@ def calculate_planetary_ages(
     )
 
 
-@calculation_guard("三分主星推运")
 def calculate_triplicity_rulers(
     *,
     max_age_years: float = 75.0,
@@ -263,7 +259,6 @@ def calculate_triplicity_rulers(
     )
 
 
-@calculation_guard("月相推运")
 def calculate_lunation_phase(
     *,
     max_age_years: float = 90.0,
@@ -300,7 +295,6 @@ def calculate_lunation_phase(
     )
 
 
-@calculation_guard("界推运")
 def calculate_distributions(
     *,
     time_key: str = "ptolemy",
@@ -349,7 +343,6 @@ def calculate_distributions(
     )
 
 
-@calculation_guard("Balbillus 129年系统")
 def calculate_balbillus(
     *,
     start_planet: str = "sun",
@@ -390,7 +383,6 @@ def calculate_balbillus(
     )
 
 
-@calculation_guard("数字相位推运")
 def calculate_keypoints(
     *,
     release_mode: str = "soul",
@@ -429,7 +421,6 @@ def calculate_keypoints(
     )
 
 
-@calculation_guard("129年系统")
 def calculate_yearsystem129(
     *,
     start_planet: str = "sun",
@@ -468,7 +459,6 @@ def calculate_yearsystem129(
     )
 
 
-@calculation_guard("行星弧方向")
 def calculate_planetary_arc(
     *,
     arc_source: str = "moon",
@@ -552,7 +542,6 @@ def calculate_planetary_arc(
     )
 
 
-@calculation_guard("波斯向运")
 def calculate_persian_directed(
     *,
     max_age_years: float = 90.0,
@@ -601,7 +590,6 @@ def calculate_persian_directed(
     )
 
 
-@calculation_guard("年龄推进点")
 def calculate_age_point(
     *,
     max_age_years: float = 72.0,
@@ -648,7 +636,6 @@ def calculate_age_point(
     )
 
 
-@calculation_guard("恒星推运")
 def calculate_vedicprog(
     *,
     analysis_year: int | None = None,
@@ -739,7 +726,6 @@ def _body_declinations(utc: datetime | UTCCalendar) -> dict[str, float]:
     return declinations
 
 
-@calculation_guard("赤纬推运")
 def calculate_jaynesprog(
     *,
     analysis_year: int | None = None,

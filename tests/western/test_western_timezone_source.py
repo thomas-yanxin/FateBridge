@@ -7,6 +7,7 @@ from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.predictive import _common
 from fatebridge.core.predictive._common import build_predictive_birth_info
 from fatebridge.services.astrology import calculate_core_chart_analysis
+from fatebridge.utils.errors import ParameterError
 
 CASE = dict(
     birth_year=2000,
@@ -33,16 +34,18 @@ def test_western_service_rejects_unresolved_zone_before_sky_work(
         pytest.fail("An unconfirmed civil timezone must not reach native calculations")
 
     monkeypatch.setattr(runtime, "ephemeris_call", forbidden)
-    result = calculate_core_chart_analysis(
-        **CASE,
-        birth_place=place,
-        chart_variant=variant,
-        use_true_solar_time=solar,
-        zodiac_type=zodiac_type,
-    )
-    assert result["error_code"] == "validation_error"
-    assert result["status_code"] == 400 and not result["retryable"]
-    assert "birth_timezone" in result["error"]
+    with pytest.raises((ValueError, ParameterError)) as exc_info:
+        calculate_core_chart_analysis(
+            **CASE,
+            birth_place=place,
+            chart_variant=variant,
+            zodiac_type=zodiac_type,
+            use_true_solar_time=solar,
+        )
+    if solar and variant in {"chart13", "germany"}:
+        assert "use_true_solar_time" in str(exc_info.value)
+    else:
+        assert "birth_timezone" in str(exc_info.value)
 
 
 @pytest.mark.parametrize("variant", ["chart", "hellen_chart", "chart13"])

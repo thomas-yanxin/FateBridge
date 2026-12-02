@@ -446,25 +446,31 @@ def test_birth_place_resolves_beijing_not_new_delhi_and_empty_place_falls_back()
 def test_dst_nonexistent_and_ambiguous_birth_clocks_rejected(
     year: int, month: int, day: int, hour: int
 ) -> None:
-    result = calculate_vimshottari(
-        **{
-            **astro_payload(),
-            "birth_year": year,
-            "birth_month": month,
-            "birth_day": day,
-            "birth_hour": hour,
-            "birth_timezone": "America/New_York",
-        },
-        analysis_year=2026,
-    )
-    assert result["error_code"] == "validation_error"
+    from fatebridge.utils.timezones import LocalClockError
+
+    with pytest.raises(LocalClockError):
+        calculate_vimshottari(
+            **{
+                **astro_payload(),
+                "birth_year": year,
+                "birth_month": month,
+                "birth_day": day,
+                "birth_hour": hour,
+                "birth_timezone": "America/New_York",
+            },
+            analysis_year=2026,
+        )
 
 
 @pytest.mark.native_engine_fault
 def test_missing_ephemeris_fails_honestly(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(runtime, "swe", None)
-    result = calculate_vimshottari(**astro_payload(), analysis_year=2026)
-    assert "error" in result and "timeline" not in result
+    with pytest.raises((ValueError, RuntimeError)):
+        calculate_vimshottari(**astro_payload(), analysis_year=2026)
+    err = fatebridge.run(
+        "vimshottari_dasha", {**astro_payload(), "analysis_year": 2026}
+    )
+    assert "error" in err and "timeline" not in err
 
 
 def test_parallel_native_positions_are_isolated() -> None:

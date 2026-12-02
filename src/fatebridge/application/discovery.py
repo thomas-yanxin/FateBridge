@@ -24,6 +24,7 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
+    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )
@@ -35,13 +36,13 @@ from fatebridge.application.tool_spec import (
     ToolSpec,
     Tradition,
 )
+from fatebridge.core.schema_cache import model_schema
 from fatebridge.utils.errors import (
     ParameterError,
     unknown_tool_error,
     validation_error_result,
 )
 
-ToolSurface = Literal["rest", "mcp", "cli", "python"]
 DiscoveryDetail = Literal["brief", "summary", "full"]
 
 _CANONICAL_INTENTS: tuple[str, ...] = tuple(get_args(Intent))
@@ -466,7 +467,6 @@ class DiscoveryQuery(BaseModel):
     q: str | None = None
     tool: str | None = None
     tools: list[str] | None = None
-    surface: ToolSurface | None = None
     detail: DiscoveryDetail | None = None
 
     @field_validator("q", mode="before")
@@ -866,7 +866,7 @@ def select_mcp_specs(
     family: str | None = None,
 ) -> list[ToolSpec]:
     """Select an explicit MCP loading profile without changing domain contracts."""
-    return select_specs(specs, family=family, surface="mcp")
+    return select_specs(specs, family=family)
 
 
 def select_specs(
@@ -879,7 +879,6 @@ def select_specs(
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | None = None,
-    surface: ToolSurface | None = None,
     allowed_names: set[str] | None = None,
 ) -> list[ToolSpec]:
     """Filter declarations before materializing any expensive schemas."""
@@ -932,14 +931,6 @@ def select_specs(
         selected = [
             spec for spec in selected if input_mode_set.intersection(spec.input_modes)
         ]
-    if surface:
-        available = {
-            "rest": lambda spec: bool(spec.rest_path),
-            "mcp": lambda spec: spec.expose_mcp,
-            "cli": lambda _spec: True,
-            "python": lambda _spec: True,
-        }
-        selected = [spec for spec in selected if available[surface](spec)]
     if tool is not None:
         resolved = resolve_spec(selected, tool)
         if resolved is None:
@@ -1019,7 +1010,6 @@ def _resolve_requested_tools(
         tradition=query.tradition,
         input_mode=query.input_mode,
         q=query.q,
-        surface=query.surface,
         allowed_names=allowed_names,
     )
     requested_names = list(
@@ -1037,6 +1027,13 @@ def _resolve_requested_tools(
     suggestion_candidates = sorted(
         set(filtered_by_name) | ({"batch"} if batch_allowed else set())
     )
+
+    if effective_detail == "brief":
+        register_request_profiles(
+            filtered_by_name[name]
+            for name in requested_names
+            if name in filtered_by_name
+        )
 
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
@@ -1109,7 +1106,6 @@ def discover_specs(
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
-    surface: str | None = None,
     detail: str | None = None,
     allowed_names: set[str] | None = None,
 ) -> ServiceResult:
@@ -1123,7 +1119,6 @@ def discover_specs(
                 q=q,
                 tool=tool,
                 tools=tools,
-                surface=surface,
                 detail=detail,
             )
         )
@@ -1215,7 +1210,7 @@ def discover_specs(
     )
     counts = {
         "rest": sum(bool(spec.rest_path) for spec in pool),
-        "mcp": sum(spec.expose_mcp for spec in pool),
+        "mcp": len(pool),
         "total": len(pool),
     }
     if effective_detail == "summary" and not has_filter:
@@ -1230,6 +1225,8 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
+    if effective_detail == "brief":
+        register_request_profiles(selected)
     records = [describe(spec) for spec in selected]
     return _build_tool_list_envelope(
         records,
@@ -1277,7 +1274,7 @@ def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceRe
     return {
         **base,
         **({"detail": detail} if detail is not None else {}),
-        "input_schema": BatchRequest.model_json_schema(),
+        "input_schema": model_schema(BatchRequest),
         "example_input": example_input,
         "cli_example": "fatebridge batch --request-file batch.json",
     }

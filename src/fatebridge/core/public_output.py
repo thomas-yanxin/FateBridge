@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from types import UnionType
-from typing import Annotated, get_args, get_origin
+from typing import get_args, get_origin
 
 from pydantic import BaseModel, JsonValue
 from pydantic.fields import FieldInfo
+
+from fatebridge.utils.typing_utils import non_none_branches
 
 INTEGRITY_FIELD = re.compile(
     r"(?:^|_)(?:sha\d*|md5|hash(?:es)?|digest(?:s)?|fingerprint(?:s)?)(?:_|$)",
@@ -22,10 +23,6 @@ AUDIT_VIEW_PURPOSE = (
 )
 AUDIT_TIER_EXTRA_KEY = "x-fatebridge-tier"
 AUDIT_TIER_VALUE = "audit"
-
-RECEIPT_TELEMETRY_KEYS: frozenset[str] = frozenset(
-    {"run_id", "generated_at", "duration_ms", "engine", "tool_name"}
-)
 
 # Unambiguous scholarly provenance and engineering/ephemeris/solver keys.
 # Never include ambiguous domain keys ("source", "basis", "meta", "note");
@@ -102,8 +99,6 @@ AUDIT_EXACT_KEYS: frozenset[str] = frozenset(
     }
 )
 
-_UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
-
 
 @lru_cache(maxsize=1024)
 def is_integrity_field(name: str) -> bool:
@@ -132,24 +127,6 @@ def public_payload(payload: dict[str, JsonValue]) -> dict[str, JsonValue]:
     }
 
 
-def _unwrap_annotated(annotation: object) -> object:
-    while get_origin(annotation) is Annotated:
-        annotation = get_args(annotation)[0]
-    return annotation
-
-
-def _non_none_branches(annotation: object) -> list[object]:
-    unwrapped = _unwrap_annotated(annotation)
-    if get_origin(unwrapped) in _UNION_ORIGINS:
-        branches: list[object] = []
-        for member in get_args(unwrapped):
-            if member is type(None):
-                continue
-            branches.extend(_non_none_branches(member))
-        return branches
-    return [unwrapped]
-
-
 def is_audit_model(model: object) -> bool:
     """Return True when a Pydantic BaseModel subclass is declared audit-tier."""
     if not (isinstance(model, type) and issubclass(model, BaseModel)):
@@ -161,7 +138,7 @@ def is_audit_model(model: object) -> bool:
 
 
 def _annotation_is_audit_tier(annotation: object) -> bool:
-    branches = _non_none_branches(annotation)
+    branches = non_none_branches(annotation)
     if not branches:
         return False
     for branch in branches:
@@ -211,12 +188,12 @@ def _walk_schema_audit_paths(
         ) or _annotation_is_audit_tier(field_info.annotation):
             collected.append(path)
             continue
-        for branch in _non_none_branches(field_info.annotation):
+        for branch in non_none_branches(field_info.annotation):
             origin = get_origin(branch)
             if origin is list:
                 args = get_args(branch)
                 if args:
-                    for elem in _non_none_branches(args[0]):
+                    for elem in non_none_branches(args[0]):
                         if isinstance(elem, type) and issubclass(elem, BaseModel):
                             _walk_schema_audit_paths(
                                 elem, f"{path}.*", next_visiting, collected
@@ -224,7 +201,7 @@ def _walk_schema_audit_paths(
             elif origin is dict:
                 args = get_args(branch)
                 if len(args) == 2:
-                    for val in _non_none_branches(args[1]):
+                    for val in non_none_branches(args[1]):
                         if isinstance(val, type) and issubclass(val, BaseModel):
                             _walk_schema_audit_paths(
                                 val, f"{path}.*", next_visiting, collected

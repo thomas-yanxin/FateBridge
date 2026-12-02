@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+from functools import lru_cache
 from pathlib import Path
 
 LOGGER = logging.getLogger(__name__)
@@ -43,6 +44,12 @@ def load_runtime_env(
             loaded[key] = value
 
     return loaded
+
+
+@lru_cache(maxsize=1)
+def ensure_runtime_env_loaded() -> None:
+    """Load the default .env file at most once per process."""
+    load_runtime_env()
 
 
 def get_log_level(default: str = "INFO") -> str:
@@ -182,10 +189,19 @@ def get_solar_term_model(default: str = "auto") -> str:
     return os.getenv("FATEBRIDGE_SOLAR_TERM_MODEL", default).strip().lower()
 
 
-def get_codex_cli_path() -> str | None:
-    raw = os.getenv("CODEX_CLI_PATH", "").strip()
+def get_vsop2013_manifest() -> str | None:
+    raw = os.getenv("FATEBRIDGE_VSOP2013_MANIFEST", "").strip()
     return raw or None
 
 
-def is_codex_desktop_originator() -> bool:
-    return os.getenv("CODEX_INTERNAL_ORIGINATOR_OVERRIDE") == "Codex Desktop"
+def get_aa1996_manifest() -> str | None:
+    raw = os.getenv("FATEBRIDGE_AA1996_MANIFEST", "").strip()
+    return raw or None
+
+
+def get_home_env_key() -> tuple[str | None, str | None, str | None]:
+    return (
+        os.environ.get("FATEBRIDGE_HOME"),
+        os.environ.get("HOME"),
+        os.environ.get("USERPROFILE"),
+    )

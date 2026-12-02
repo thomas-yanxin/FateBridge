@@ -221,9 +221,8 @@ def test_vedic_native_offset_failure_never_succeeds_with_linear_approximation(
         return (-1, 23.0) if failure == "negative_flags" else (2, float("nan"))
 
     monkeypatch.setattr(geometry.runtime, "ephemeris_call", unavailable)
-    result = calculate_vedicprog(**BIRTH_INPUTS)
-    assert result.get("error"), result
-    assert "positions" not in result
+    with pytest.raises(RuntimeError):
+        calculate_vedicprog(**BIRTH_INPUTS)
 
 
 @pytest.mark.parametrize("tool", ["sidereal_progressions", "declination_progressions"])

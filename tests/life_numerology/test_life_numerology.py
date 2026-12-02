@@ -444,7 +444,6 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     assert spec.name == "numerology"
     assert spec.tradition == "numerology"
     assert spec.rest_path == "/api/numerology/profile"
-    assert spec.uses_astronomy_runtime is False
 
     # Invalid calendar dates and mismatched groups rejected
     with pytest.raises(ValidationError):
@@ -527,9 +526,18 @@ def test_request_validation_and_strict_output_contract_and_omit_views(
     assert not proj_outcome.failed
     assert set(proj_outcome.payload.keys()) == {"life_path", "natal_grid"}
 
-    # Direct service call with non-ASCII full_name returns 422 envelope
-    err_result = calculate_numerology(
-        birth_year=1990, birth_month=5, birth_day=15, full_name="张三"
+    # Direct service call with non-ASCII full_name raises ParameterError; SDK run returns 422 envelope
+    import fatebridge
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError) as exc_info:
+        calculate_numerology(
+            birth_year=1990, birth_month=5, birth_day=15, full_name="张三"
+        )
+    assert exc_info.value.status_code == 422
+    err_result = fatebridge.run(
+        "numerology",
+        {"birth_year": 1990, "birth_month": 5, "birth_day": 15, "full_name": "张三"},
     )
     assert err_result["error_code"] == "validation_error"
     assert err_result["status_code"] == 422

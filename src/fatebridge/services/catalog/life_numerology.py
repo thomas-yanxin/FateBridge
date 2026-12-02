@@ -36,7 +36,6 @@ SPECS: list[ToolSpec] = [
             "五层倒三角生命密码、高峰/挑战/生命周期）、姓名数字、个人流年流月流日及双人合盘。"
         ),
         operation_label_zh="生命灵数",
-        family="numerology",
         tradition="numerology",
         intent=("natal", "timing", "compatibility"),
         input_modes=("birth_date_only", "pair_birth"),
@@ -63,7 +62,6 @@ SPECS: list[ToolSpec] = [
             "compatibility",
         ),
         rest_path="/api/numerology/profile",
-        uses_astronomy_runtime=False,
         omit_views={
             "letter_breakdown": OmitView(
                 paths=(
@@ -80,6 +78,9 @@ SPECS: list[ToolSpec] = [
                 purpose="展开四期高峰、四期挑战与三大生命周期的精确起止年龄边界。",
             ),
         },
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            optional_pair_prefix="person2_",
+        ),
     )
 ]

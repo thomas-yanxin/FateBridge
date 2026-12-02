@@ -79,7 +79,6 @@ class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("phase_ingresses",),
     )
 
     max_age_years: float = Field(
@@ -115,7 +114,6 @@ class AstroBalbillusRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("periods.*.subperiods",),
     )
 
     start_planet: ClassicalPlanet = Field(
@@ -140,7 +138,6 @@ class AstroKeypointsRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("activations",),
     )
 
     release_mode: Literal["soul", "body"] = Field(
@@ -202,7 +199,6 @@ class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=1826,
-        unomit_paths=("aspects",),
     )
 
     max_age_years: float = Field(
@@ -225,7 +221,6 @@ class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=72,
         default_span_days=1826,
-        unomit_paths=("points",),
     )
 
     zodiac_type: ZodiacType = Field(

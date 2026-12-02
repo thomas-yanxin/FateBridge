@@ -20,10 +20,8 @@ from fatebridge.services.birth_context import build_birth_computation_context
 from fatebridge.services.birth_payload import build_destiny_payload
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import Element
-from fatebridge.utils.errors import calculation_guard
 
 
-@calculation_guard("双人八字合婚/关系分析")
 def calculate_compatibility_analysis(
     person1: PersonInfo,
     person2: PersonInfo,

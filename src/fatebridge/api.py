@@ -21,24 +21,23 @@ from starlette.responses import Response
 from starlette.routing import Match, Mount, Route, WebSocketRoute
 
 from fatebridge.utils.runtime import (
+    ensure_runtime_env_loaded,
     get_api_host,
     get_api_key_header_name,
     get_api_port,
     get_log_level,
-    load_runtime_env,
     parse_allowed_origins,
     parse_api_keys,
 )
 
 # note (startup): Load dotenv before importing code that configures Swiss Ephemeris.
-load_runtime_env()
+ensure_runtime_env_loaded()
 
 # isort: split
 
 from fatebridge import __version__ as APP_VERSION  # noqa: E402
 from fatebridge.application.discovery import (  # noqa: E402
     DiscoveryDetail,
-    ToolSurface,
     discover_specs,
 )
 from fatebridge.application.execution import (  # noqa: E402
@@ -46,7 +45,7 @@ from fatebridge.application.execution import (  # noqa: E402
     run_tool,
 )
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec  # noqa: E402
-from fatebridge.services.tool_catalog import all_catalog, rest_specs  # noqa: E402
+from fatebridge.services.tool_catalog import all_catalog  # noqa: E402
 from fatebridge.transports.http_runtime import (  # noqa: E402
     API_KEY_EXEMPT_PATHS,
     READINESS_METRICS_MEDIA_TYPE,
@@ -60,6 +59,7 @@ from fatebridge.transports.rest import (  # noqa: E402
     register_rest,
 )
 from fatebridge.utils.errors import (  # noqa: E402
+    AUTH_ERROR_CODE,
     ErrorEnvelope,
     ParameterError,
     handle_calculation_error,
@@ -174,7 +174,7 @@ async def instrument_request_lifecycle(
                 status_code=401,
                 content={
                     "error": "缺少或无效的 API key",
-                    "error_code": "authentication_required",
+                    "error_code": AUTH_ERROR_CODE,
                     "retryable": False,
                 },
                 headers={"WWW-Authenticate": "APIKey"},
@@ -251,7 +251,7 @@ async def _request_validation_error_envelope(
 
 _HTTP_STATUS_ERROR_CODES: dict[int, str] = {
     400: "validation_error",
-    401: "unauthorized",
+    401: AUTH_ERROR_CODE,
     403: "forbidden",
     404: "not_found",
     429: "rate_limited",
@@ -331,7 +331,7 @@ async def metrics_endpoint() -> PlainTextResponse:
     )
 
 
-exposed_rest_specs = rest_specs()
+exposed_rest_specs = all_catalog()
 register_rest(app, exposed_rest_specs, execute_service=_execute_service)
 register_batch_route(app, exposed_rest_specs)
 
@@ -362,7 +362,6 @@ async def list_tools(
     q: str | None = None,
     tool: str | None = None,
     tools: str | None = None,
-    surface: ToolSurface | None = None,
     detail: DiscoveryDetail | None = None,
     _: None = Depends(DISCOVER_QUERY_GUARD),
 ) -> ServiceResult:
@@ -376,7 +375,6 @@ async def list_tools(
             q=q,
             tool=tool,
             tools=tools,
-            surface=surface,
             detail=detail,
         )
     except ParameterError as exception:

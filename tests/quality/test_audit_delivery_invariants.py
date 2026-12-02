@@ -15,10 +15,9 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import (
     AUDIT_EXACT_KEYS,
     AUDIT_VIEW_NAME,
-    RECEIPT_TELEMETRY_KEYS,
     is_audit_entry,
 )
-from fatebridge.core.receipt_models import RunMetadata
+from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 

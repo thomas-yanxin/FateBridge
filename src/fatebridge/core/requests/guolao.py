@@ -26,7 +26,6 @@ class GuolaoChartRequest(
     )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
-        unomit_paths=("dongwei_daxian.periods",),
     )
     name: str | None = Field(default=None, description="姓名或备注标签，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")

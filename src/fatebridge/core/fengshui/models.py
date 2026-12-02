@@ -214,6 +214,8 @@ class FengshuiInput(BaseModel):
     """Attach strict numeric/calendar guards to Feng Shui inputs."""
 
     model_config = ConfigDict(defer_build=True, extra="forbid")
+    input_profile: ClassVar[str | None] = None
+    profile_fields: ClassVar[tuple[str, ...] | None] = None
 
     @classmethod
     def __pydantic_init_subclass__(cls, **kwargs: Any) -> None:
@@ -245,6 +247,8 @@ class _AwareClockInput(FengshuiInput):
 
 
 class TimeInput(_AwareClockInput):
+    input_profile: ClassVar[str | None] = "location"
+
     analysis_timezone: str = Field(
         default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
     )
@@ -459,7 +463,6 @@ class House(FengshuiInput):
         default=None, description="参考北：magnetic 或 true；提供角度时默认 magnetic"
     )
     orientation_basis: Basis = "user_confirmed"
-    division_method: Literal["confirmed_angular_sectors"] = "confirmed_angular_sectors"
 
     @model_validator(mode="after")
     def bearing_reference(self) -> "House":
@@ -1078,8 +1081,6 @@ class ExternalFormObservation(FengshuiInput):
 
 
 class XuankongInterpretationRequest(FengshuiInput):
-    timeliness_ruleset_id: Literal["wang_zhongzhou_timeliness_v1"] | None = None
-    host_guest_ruleset_id: Literal["shen_2011_host_guest_v1"] | None = None
     fixed_lingzheng: FixedLingzhengRequest | None = None
     current_period_number: StrictInt | None = Field(default=None, ge=1, le=9)
     period_evidence: str | None = Field(

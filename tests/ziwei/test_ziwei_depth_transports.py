@@ -15,10 +15,9 @@ from fatebridge.application.examples import (
     example_input,
 )
 from fatebridge.cli import run
-from fatebridge.core.response_models import output_model_for
 from fatebridge.core.ziwei.tables import FLOWING_STAR_ZH_TO_EN
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.services.tool_catalog import all_catalog, get_spec
 from tests.support.transports import call_calculation
 
 BIRTH = dict(
@@ -292,10 +291,10 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
             if scope["scope"] != "minor_limit":
                 assert scope["flowing_stars"]
 
-    output_model_for("ziwei_birth_chart").model_validate(birth_json)
-    output_model_for("ziwei_birth_chart").model_validate(birth_full.json())
-    output_model_for("ziwei_timing").model_validate(timing_json)
-    output_model_for("ziwei_timing").model_validate(timing_full.json())
+    get_spec("ziwei_birth_chart").output_model.model_validate(birth_json)
+    get_spec("ziwei_birth_chart").output_model.model_validate(birth_full.json())
+    get_spec("ziwei_timing").output_model.model_validate(timing_json)
+    get_spec("ziwei_timing").output_model.model_validate(timing_full.json())
 
     rules_resp = client.post("/api/ziwei/rules", json={"year_stem": "壬"})
     assert rules_resp.status_code == 200
@@ -312,8 +311,8 @@ def test_default_horoscope_and_birth_include_essential_fields_within_budget(
         {k: v for k, v in rules_json.items() if k != "run_metadata"},
         {k: v for k, v in rules_full.json().items() if k != "run_metadata"},
     )
-    output_model_for("ziwei_rules").model_validate(rules_json)
-    output_model_for("ziwei_rules").model_validate(rules_full.json())
+    get_spec("ziwei_rules").output_model.model_validate(rules_json)
+    get_spec("ziwei_rules").output_model.model_validate(rules_full.json())
 
 
 @pytest.mark.parametrize(
@@ -761,7 +760,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> 
             <= 10240
         )
         assert bad_keys(payload) == []
-        output_model_for("ziwei_timing").model_validate(payload)
+        get_spec("ziwei_timing").output_model.model_validate(payload)
     assert qm_stars["scopes"]["monthly"]["flowing_star_basis"]["solar_year"] == 2023
     assert (
         qm_stars["scopes"]["monthly"]["flowing_star_basis"]["solar_month_ordinal"] == 3
@@ -805,8 +804,8 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> 
     )
     assert bad_keys(pre_cny) == []
     assert bad_keys(post_cny) == []
-    output_model_for("ziwei_timing").model_validate(pre_cny)
-    output_model_for("ziwei_timing").model_validate(post_cny)
+    get_spec("ziwei_timing").output_model.model_validate(pre_cny)
+    get_spec("ziwei_timing").output_model.model_validate(post_cny)
     assert pre_cny["monthly_list"] == post_cny["monthly_list"]
     assert len(pre_cny["monthly_list"]) == 1
     assert pre_cny["monthly_list"][0]["month_ganzhi"] == "丙寅"
@@ -830,4 +829,4 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> 
         include=["*"],
     )
     assert bad_keys(full) == []
-    output_model_for("ziwei_timing").model_validate(full)
+    get_spec("ziwei_timing").output_model.model_validate(full)

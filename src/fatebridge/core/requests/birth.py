@@ -24,6 +24,17 @@ from fatebridge.utils.birth_input import (
 class BirthClockBase(FateBridgeBaseRequest):
     """Shared birth clock and optional place/longitude fields across domains."""
 
+    input_profile: ClassVar[str | None] = "birth_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "birth_year",
+        "birth_month",
+        "birth_day",
+        "birth_hour",
+        "birth_minute",
+        "birth_timezone",
+        "birth_place",
+    )
+
     name: str | None = Field(
         default=None,
         description="姓名（可选，仅用于结果标识，不参与计算）",
@@ -89,6 +100,14 @@ class FateBridgeRequest(BirthClockBase):
 class BaziClockRequest(FateBridgeRequest):
     """Known clock components and explicit civil-offset selection for BaZi."""
 
+    input_profile: ClassVar[str | None] = "bazi_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "birth_second",
+        "birth_utc_offset",
+        "zi_hour_policy",
+        "changsheng_school",
+        "duty_profile",
+    )
     input_constraints: ClassVar[tuple[str, ...]] = (
         "birth_second requires explicit birth_minute",
     )
@@ -225,10 +244,6 @@ class AstroBirthRequest(AstroBirthBase):
         "requires birth_place OR (birth_longitude and birth_latitude)",
     )
 
-    gender: Gender | None = Field(
-        default="unknown",
-        description="性别（可选：male / female / unknown，用于批量/跨工具参数对称；西方推运计算不使用性别）。",
-    )
     birth_second: int | None = Field(
         default=None,
         ge=0,

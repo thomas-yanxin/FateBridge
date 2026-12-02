@@ -7,16 +7,14 @@ from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.solar_time import calculate_solar_time_adjustment
 from fatebridge.services.birth_context import apply_civil_utc8_lunar_calendar
-from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.coordinates import parse_geo_coordinate
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
-@calculation_guard("全年节气盘")
 def calculate_jieqi_year(
     *,
     analysis_year: int,
@@ -60,7 +58,6 @@ def calculate_jieqi_year(
     return result
 
 
-@calculation_guard("农历换算")
 def calculate_nongli_time(
     *,
     analysis_year: int,
@@ -73,25 +70,11 @@ def calculate_nongli_time(
     analysis_utc_offset: str | None = None,
     analysis_latitude: float | str | None = None,
     analysis_longitude: float | str | None = None,
-    gender: Any | None = None,
     use_true_solar_time: bool = True,
-    ad: int = 1,
 ) -> dict[str, Any]:
     """
     农历换算辅助工具 - 输出农历、节气与干支上下文。
     """
-    if ad != 1:
-        raise ParameterError(
-            "离线农历换算当前仅支持公元日期（ad=1）。",
-            [
-                {
-                    "path": "ad",
-                    "code": "invalid_parameter",
-                    "constraints": {"allowed": [1]},
-                }
-            ],
-        )
-
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
     input_datetime = datetime(
         analysis_year,
@@ -167,7 +150,6 @@ def calculate_nongli_time(
         f"{lunar_calendar.get('day_cn', '')}"
     ).strip() or lunar_calendar.get("display", "")
 
-    normalized_gender = canonical_gender(gender) if gender is not None else None
     analysis_ctx: dict[str, Any] = {
         "analysis_year": analysis_year,
         "analysis_month": analysis_month,
@@ -180,7 +162,6 @@ def calculate_nongli_time(
         "latitude": parsed_latitude,
         "longitude": effective_longitude,
         "use_true_solar_time": use_true_solar_time,
-        "ad": ad,
         "input_datetime": input_datetime.isoformat(sep=" "),
         "corrected_datetime": clock.isoformat(sep=" "),
         "time_algorithm": time_algorithm_label,
@@ -194,9 +175,6 @@ def calculate_nongli_time(
         "birth_latitude": parsed_latitude,
         "time_algorithm": time_algorithm_label,
     }
-    if normalized_gender is not None:
-        analysis_ctx["gender"] = normalized_gender
-        person_payload["gender"] = normalized_gender
 
     result: dict[str, Any] = {
         "analysis_type": "lunar_calendar_time",

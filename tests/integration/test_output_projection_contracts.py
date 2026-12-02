@@ -170,7 +170,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
             }
 
     published = asyncio.run(native_schemas())
-    assert set(published) == {spec.name for spec in all_catalog() if spec.expose_mcp}
+    assert set(published) == {spec.name for spec in all_catalog()}
     for spec in all_catalog():
         central = model_schema(spec.output_model)
         assert (
@@ -187,9 +187,10 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
         )
         cli = json.loads(capsys.readouterr().out)["tools"][0]["output_schema"]
         assert central == cli == manifest[spec.name]
-        roots = [(central, central)]
-        if spec.expose_mcp:
-            roots.append((published[spec.name], published[spec.name]))
+        roots = [
+            (central, central),
+            (published[spec.name], published[spec.name]),
+        ]
         if spec.rest_path:
             response = openapi["paths"][spec.rest_path]["post"]["responses"]["200"][
                 "content"

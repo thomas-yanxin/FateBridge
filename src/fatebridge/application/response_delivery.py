@@ -1,6 +1,6 @@
 """Prepare shared output before transport-specific JSON serialization."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 
 from pydantic import BaseModel, JsonValue
 
@@ -13,12 +13,10 @@ from fatebridge.application.projection import (
     prune_audit_fields,
     prune_omitted_paths,
 )
+from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import ToolSpec
-from fatebridge.core.public_output import (
-    AUDIT_VIEW_NAME,
-    RECEIPT_TELEMETRY_KEYS,
-    schema_audit_paths,
-)
+from fatebridge.core.public_output import AUDIT_VIEW_NAME, schema_audit_paths
+from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS
 from fatebridge.utils.errors import ParameterError
 
 
@@ -73,15 +71,13 @@ def _build_slim_run_metadata(
     *,
     include_receipt: bool = False,
     extra_receipt_keys: Iterable[str] = (),
+    suppress_default_metadata_keys: Collection[str] = (),
 ) -> tuple[dict[str, JsonValue], bool]:
     """Build deterministic action-only or full-receipt run_metadata and report telemetry omission."""
-    warnings = metadata.get("warnings")
-    clock_timezones = metadata.get("clock_timezones")
-    clock_was_read = (isinstance(clock_timezones, list) and bool(clock_timezones)) or (
-        isinstance(warnings, list) and "current_time_frozen" in warnings
-    )
+    clock_was_read = receipt_read_clock(metadata)
     is_approximate = metadata.get("engine_is_approximate") is True
     kept_extra = set(extra_receipt_keys)
+    suppressed = set(suppress_default_metadata_keys)
     cleaned: dict[str, JsonValue] = {}
     receipt_slimmed = False
 
@@ -92,25 +88,17 @@ def _build_slim_run_metadata(
             continue
         if key in {"warnings", "clock_timezones", "replay_overrides"} and not value:
             continue
-        if not include_receipt:
-            if key in RECEIPT_TELEMETRY_KEYS:
-                if key in kept_extra:
-                    cleaned[key] = value
-                else:
-                    receipt_slimmed = True
-                continue
-            if key == "ephemeris_model" and not is_approximate:
-                if key in kept_extra:
-                    cleaned[key] = value
-                else:
-                    receipt_slimmed = True
-                continue
-            if key == "as_of" and not clock_was_read:
-                if key in kept_extra:
-                    cleaned[key] = value
-                else:
-                    receipt_slimmed = True
-                continue
+        if not include_receipt and (
+            key in RECEIPT_TELEMETRY_KEYS
+            or key in suppressed
+            or (key == "ephemeris_model" and not is_approximate)
+            or (key == "as_of" and not clock_was_read)
+        ):
+            if key in kept_extra:
+                cleaned[key] = value
+            else:
+                receipt_slimmed = True
+            continue
         cleaned[key] = value
     return cleaned, receipt_slimmed
 
@@ -124,6 +112,7 @@ def _slim_run_metadata(
     include_audit: bool = False,
     extra_receipt_keys: Iterable[str] = (),
     audit_fields_pruned: bool = False,
+    suppress_default_metadata_keys: Collection[str] = (),
 ) -> dict[str, JsonValue]:
     metadata = payload.get("run_metadata")
     if not isinstance(metadata, dict):
@@ -132,6 +121,7 @@ def _slim_run_metadata(
         metadata,
         include_receipt=include_receipt,
         extra_receipt_keys=extra_receipt_keys,
+        suppress_default_metadata_keys=suppress_default_metadata_keys,
     )
     final_views: list[JsonValue] = list(omitted_views)
     if (
@@ -157,6 +147,7 @@ def deliver_response(
     include: list[str] | None = None,
     fields: list[str] | None = None,
     failed: bool = False,
+    suppress_default_metadata_keys: Collection[str] = (),
 ) -> dict[str, JsonValue]:
     """Deliver isomorphic canonical output with default_omit/audit pruning, composable include, and fields projection."""
     if failed:
@@ -235,7 +226,10 @@ def deliver_response(
             for field in expanded_fields
         )
         include_receipt = (
-            include_audit or ("run_metadata" in unomit_patterns) or requested_meta
+            include_audit
+            or ("run_metadata" in unomit_patterns)
+            or ("run_metadata.*" in unomit_patterns)
+            or requested_meta
         )
         extra_receipt_keys = tuple(
             path.removeprefix("run_metadata.")
@@ -256,6 +250,7 @@ def deliver_response(
                     raw_meta,
                     include_receipt=include_receipt,
                     extra_receipt_keys=extra_receipt_keys,
+                    suppress_default_metadata_keys=suppress_default_metadata_keys,
                 )
                 if meta_out:
                     projected = {**projected, "run_metadata": meta_out}
@@ -283,7 +278,11 @@ def deliver_response(
     omitted_views, omitted_fields = _summarize_omitted(
         spec, omitted_domain, unomit_patterns
     )
-    include_receipt = include_audit or ("run_metadata" in unomit_patterns)
+    include_receipt = (
+        include_audit
+        or ("run_metadata" in unomit_patterns)
+        or ("run_metadata.*" in unomit_patterns)
+    )
     extra_receipt_keys = tuple(
         path.removeprefix("run_metadata.")
         for path in unomit_patterns
@@ -297,4 +296,5 @@ def deliver_response(
         include_audit=include_audit,
         extra_receipt_keys=extra_receipt_keys,
         audit_fields_pruned=audit_fields_pruned,
+        suppress_default_metadata_keys=suppress_default_metadata_keys,
     )

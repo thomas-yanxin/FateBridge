@@ -180,9 +180,10 @@ def test_essential_or_unexpected_errors_are_not_hidden_as_optional_geometry(
         monkeypatch.setattr(runtime.swe, "get_ayanamsa_ex", lambda *args: (-1, 0.0))
     else:
         monkeypatch.setattr(runtime.swe, operation, fail)
-    result = chart(zodiac_type="sidereal")
-    assert "error" in result
-    assert "bodies" not in result
+    from fatebridge.utils.errors import EphemerisSourceError
+
+    with pytest.raises((RuntimeError, EphemerisSourceError)):
+        chart(zodiac_type="sidereal")
 
 
 @pytest.mark.parametrize("latitude", [69.65, 90.0])

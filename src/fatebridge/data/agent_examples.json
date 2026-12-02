@@ -16,7 +16,6 @@
     },
     "western_timing_demo": {
       "name": "演示甲",
-      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -339,7 +338,6 @@
     },
     "western_timing": {
       "name": "演示甲",
-      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -373,7 +371,6 @@
     },
     "firdaria": {
       "name": "演示甲",
-      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,
@@ -520,7 +517,6 @@
     },
     "planetary_returns": {
       "name": "演示甲",
-      "gender": "male",
       "birth_year": 1990,
       "birth_month": 5,
       "birth_day": 15,

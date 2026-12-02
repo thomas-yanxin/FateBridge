@@ -60,7 +60,7 @@ FATEBRIDGE_MCP_FAMILIES = ""
 PYTHONUTF8 = "1"
 ```
 
-也可直接执行 `fatebridge doctor --mcp` 输出的 `codex.add_command`。
+可运行 `fatebridge doctor --mcp` 核对返回的 `mcp_server.command`、`args` 与 `env`。
 
 ### Claude Desktop 与 Cursor
 
@@ -147,7 +147,7 @@ uv run --extra dev fatebridge bazi_birth_chart `
 uv run --extra dev fatebridge doctor --mcp --family fengshui
 ```
 
-`fatebridge discover --surface mcp` 按实际目录查工具，可加 `--family`、`--q` 或 `--tool`。修改环境后重启连接，在新聊天中核对实际工具列表。
+`fatebridge discover` 按实际目录查工具，可加 `--family`、`--q` 或 `--tool`。修改环境后重启连接，在新聊天中核对实际工具列表。
 
 源码 MCP 启动时读取仓库根目录 `.env`，已有进程环境优先。GUI 客户端应通过 `env` 注入设置，独立工具安装不要依赖当前工作目录的 `.env`。默认自动发现 `~/.fatebridge/` 下的星历目录，自定义统一根目录可设 `FATEBRIDGE_HOME`，单独指定路径可加 `SE_EPHE_PATH`，下载步骤与检查见[星历说明](../developer/ephemeris.md)。日志写 stderr，stdout 留给 stdio 协议。Codex 使用本仓库作为项目时读取 `AGENTS.md`。
 

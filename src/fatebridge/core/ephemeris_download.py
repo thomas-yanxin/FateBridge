@@ -33,7 +33,10 @@ from fatebridge.core.ephemeris_installation import (
     verified_user_ephemeris_dir,
 )
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.runtime import get_ephemeris_base_url
+from fatebridge.utils.runtime import (
+    get_auto_download_ephemeris,
+    get_ephemeris_base_url,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -155,9 +158,7 @@ def parse_auto_download_policy(
 
 def auto_download_policy_token() -> tuple[bool | str | None, str | None]:
     """Return an O(1) snapshot of the active auto-download override and env value."""
-    return _AUTO_DOWNLOAD_OVERRIDE.get(), os.environ.get(
-        "FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS"
-    )
+    return _AUTO_DOWNLOAD_OVERRIDE.get(), get_auto_download_ephemeris()
 
 
 def is_auto_download_enabled(dataset: str, *, explicit_mode: bool = False) -> bool:
@@ -166,10 +167,7 @@ def is_auto_download_enabled(dataset: str, *, explicit_mode: bool = False) -> bo
         raise ValueError(f"Unknown ephemeris dataset: {dataset!r}")
     override = _AUTO_DOWNLOAD_OVERRIDE.get()
     if override is None:
-        raw_env = os.environ.get("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS")
-        if not raw_env:
-            return False
-        raw: bool | str | None = raw_env.strip() or None
+        raw: bool | str | None = get_auto_download_ephemeris()
         if raw is None:
             return False
     else:

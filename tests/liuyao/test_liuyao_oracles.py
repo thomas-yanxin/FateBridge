@@ -290,21 +290,21 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
         assert envelope["issues"][0]["path"] == expected_path
         assert envelope["issues"][0]["code"] == expected_code
 
-    # calculate_sixyao_analysis returns the ParameterError envelope from resolve_focus
-    static_changed = calculate_sixyao_analysis(
-        analysis_year=2024,
-        analysis_month=5,
-        analysis_day=20,
-        analysis_hour=14,
-        analysis_minute=30,
-        analysis_timezone="Asia/Shanghai",
-        gua_code="100000",
-        changed_code="100100",
-        focus_kind="changed",
-        focus_line=1,
-    )
-    assert static_changed["error_code"] == "validation_error"
-    assert static_changed["issues"] == [
+    # calculate_sixyao_analysis raises ParameterError from resolve_focus
+    with pytest.raises(ParameterError) as static_exc:
+        calculate_sixyao_analysis(
+            analysis_year=2024,
+            analysis_month=5,
+            analysis_day=20,
+            analysis_hour=14,
+            analysis_minute=30,
+            analysis_timezone="Asia/Shanghai",
+            gua_code="100000",
+            changed_code="100100",
+            focus_kind="changed",
+            focus_line=1,
+        )
+    assert static_exc.value.issues == [
         {
             "path": "focus_line",
             "code": "focus_line_not_available",
@@ -312,20 +312,20 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
         }
     ]
 
-    mismatch = calculate_sixyao_analysis(
-        analysis_year=2024,
-        analysis_month=5,
-        analysis_day=20,
-        analysis_hour=14,
-        analysis_minute=30,
-        analysis_timezone="Asia/Shanghai",
-        gua_code="100000",
-        changed_code="100100",
-        focus_line=1,
-        focus_kinship="official_ghost",
-    )
-    assert mismatch["error_code"] == "validation_error"
-    assert mismatch["issues"] == [
+    with pytest.raises(ParameterError) as mismatch_exc:
+        calculate_sixyao_analysis(
+            analysis_year=2024,
+            analysis_month=5,
+            analysis_day=20,
+            analysis_hour=14,
+            analysis_minute=30,
+            analysis_timezone="Asia/Shanghai",
+            gua_code="100000",
+            changed_code="100100",
+            focus_line=1,
+            focus_kinship="official_ghost",
+        )
+    assert mismatch_exc.value.issues == [
         {
             "path": "focus_kinship",
             "code": "focus_kinship_mismatch",

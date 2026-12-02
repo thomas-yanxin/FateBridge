@@ -236,9 +236,9 @@ def test_three_surface_parity_on_default_delivery(
 
 
 def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
-    """Python SDK exposes discover(tools, surface), ParameterError diagnostics, and batch."""
+    """Python SDK exposes discover(tools), ParameterError diagnostics, and batch."""
     selected = fatebridge.discover(
-        tools=["bazi_birth_chart", "firdaria"], surface="cli", detail="summary"
+        tools=["bazi_birth_chart", "firdaria"], detail="summary"
     )
     assert selected["matched_count"] == 2
     assert {row["tool"] for row in selected["tools"]} == {
@@ -247,9 +247,7 @@ def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     }
     assert all("cli" in row["surfaces"] for row in selected["tools"])
 
-    default_tools = fatebridge.discover(
-        tools=["bazi_birth_chart", "firdaria"], surface="cli"
-    )
+    default_tools = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"])
     assert default_tools["detail"] == "brief"
 
     spec = next(s for s in all_catalog() if s.name == "firdaria")
@@ -382,10 +380,11 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert module_specs, mod_name
         catalog_total += len(module_specs)
         for spec in module_specs:
-            assert spec.family == expected_family, (
+            live_spec = specs[spec.name]
+            assert live_spec.family == expected_family, (
                 mod_name,
                 spec.name,
-                spec.family,
+                live_spec.family,
                 expected_family,
             )
     assert catalog_total == len(all_catalog())

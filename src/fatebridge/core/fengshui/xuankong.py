@@ -12,7 +12,11 @@ from typing import Literal
 from pydantic import TypeAdapter
 from typing_extensions import NotRequired, TypedDict
 
-from fatebridge.core.fengshui.calendar import lichun_resolution, year_context
+from fatebridge.core.fengshui.calendar import (
+    lichun_resolution,
+    normalize_approximate_resolution,
+    year_context,
+)
 from fatebridge.core.fengshui.directions import (
     ELEMENT_TO_EN,
     EN_ELEMENT_CONTROLS,
@@ -47,6 +51,7 @@ _CONSECUTIVE_TRIPLES = frozenset(
     frozenset((wrap9(a), wrap9(a + 1), wrap9(a + 2))) for a in range(1, 10)
 )
 _XUANKONG_INTERPRETATION_RULESET_ID = "xuankong_conditioned_v1"
+_TIMELINESS_RULESET_ID = "wang_zhongzhou_timeliness_v1"
 
 _HOST_GUEST_LABELS = {
     "same_element": "比和",
@@ -772,7 +777,10 @@ def validate_replacement_catalog(bundle: XuankongBundle) -> None:
 
 
 def _period_timing_entry(res: Mapping[str, object]) -> dict[str, object]:
-    return {k: v for k, v in res.items() if k not in {"civil_point", "time_basis"}}
+    normalized = normalize_approximate_resolution(dict(res))
+    return {
+        k: v for k, v in normalized.items() if k not in {"civil_point", "time_basis"}
+    }
 
 
 def _period_interval(index: int, timezone_name: str) -> PeriodInterval:
@@ -818,7 +826,9 @@ def period_context(period: HousePeriod) -> PeriodContext:
         local_year = period.event_at.astimezone(
             parse_timezone_name(period.analysis_timezone)
         ).year
-        event_boundary = lichun_resolution(local_year, period.analysis_timezone)
+        event_boundary = normalize_approximate_resolution(
+            lichun_resolution(local_year, period.analysis_timezone)
+        )
     if len(indices) > 1:
         reason = str(time.get("boundary_resolution", {}).get("uncertainty_reason", ""))
         prefixes = (
@@ -1889,7 +1899,6 @@ def analyze_natal_interpretation(
     placements: list[Placement],
 ) -> NatalInterpretationResult:
     current = config.current_period_number
-    author_profile = config.timeliness_ruleset_id is not None
     observations: dict[str, ExternalFormObservation] = {
         o.direction: o for o in config.external_forms
     }
@@ -1961,9 +1970,8 @@ def analyze_natal_interpretation(
                         if current is None
                         else ("current" if num == current else "not_current")
                     ),
+                    "author_classification": _classify_timeliness(num, current),
                 }
-                if author_profile:
-                    t["author_classification"] = _classify_timeliness(num, current)
                 timeliness_info[role] = t
             palaces[direction] = {
                 "direction": direction,
@@ -2056,24 +2064,22 @@ def analyze_natal_interpretation(
     )
     if fixed is not None:
         missing.extend(fixed["missing_inputs"])
-    host_guest = _analyze_host_guest(natal) if config.host_guest_ruleset_id else None
+    host_guest = _analyze_host_guest(natal)
 
     result: NatalInterpretationResult = {
         "status": "partial" if missing or not charts else "complete",
         "ruleset_id": _XUANKONG_INTERPRETATION_RULESET_ID,
+        "timeliness_ruleset_id": _TIMELINESS_RULESET_ID,
         "current_period_context": {
             "number": current,
             "evidence": config.period_evidence,
         },
         "candidates": candidates,
         "missing_inputs": list(dict.fromkeys(missing)),
+        "host_guest_analysis": host_guest,
     }
-    if author_profile and config.timeliness_ruleset_id is not None:
-        result["timeliness_ruleset_id"] = config.timeliness_ruleset_id
     if fixed is not None:
         result["fixed_lingzheng_analysis"] = fixed
-    if host_guest is not None:
-        result["host_guest_analysis"] = host_guest
     return result
 
 

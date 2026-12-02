@@ -51,7 +51,7 @@ from fatebridge.core.requests.meihua import (
     MeihuaInterpretationOptions,
 )
 from fatebridge.core.zhouyi import classical_hexagram
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
@@ -96,7 +96,6 @@ def normalize_day_qi_context(
     return MeihuaDayQiContext.model_validate(context).model_dump(mode="json")
 
 
-@calculation_guard("梅花显式起卦")
 def calculate_meihua_cast(
     *,
     casting: dict[str, JsonValue],
@@ -355,7 +354,6 @@ def _civil_day_qi_context(moment: datetime, *, bazi_day_ganzhi: str) -> dict[str
     }
 
 
-@calculation_guard("梅花时卦分析")
 def calculate_meihua_analysis(
     *,
     analysis_year: int,

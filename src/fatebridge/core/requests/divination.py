@@ -290,6 +290,12 @@ class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 class _LocalChartSystemFields(OfflineHouseValidatorMixin, FateBridgeBaseRequest):
     """Shared house-system and zodiac-type fields for offline local chart requests."""
 
+    input_profile: ClassVar[str | None] = "chart_system"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "house_system",
+        "zodiac_type",
+    )
+
     house_system: OfflineHouseSystem = Field(
         default="equal_mc",
         description=(
@@ -507,6 +513,17 @@ class SuZhanRequest(_LocalChartSystemFields):
 class NumerologyBirthRequest(FateBridgeBaseRequest):
     """Shared birth clock, timezone, longitude and gender fields for Canping and Heluo."""
 
+    input_profile: ClassVar[str | None] = "birth_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "birth_year",
+        "birth_month",
+        "birth_day",
+        "birth_hour",
+        "birth_minute",
+        "birth_timezone",
+        "birth_place",
+    )
+
     birth_year: int = Field(
         description="Birth year in the proleptic Gregorian calendar, e.g., 1990"
     )
@@ -608,7 +625,6 @@ class CanpingRequest(TimeWindowMixin, NumerologyBirthRequest):
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
-        unomit_paths=("dayun", "liunian_series"),
     )
 
     method: Literal["gu", "ming"] = Field(
@@ -643,7 +659,6 @@ class HeluoRequest(TimeWindowMixin, NumerologyBirthRequest):
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
-        unomit_paths=("dayun", "heluo_timing.annual_rows"),
     )
 
     month_assignment_method: MonthAssignmentMethod = Field(

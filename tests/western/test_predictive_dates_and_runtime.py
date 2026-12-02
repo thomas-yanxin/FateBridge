@@ -40,6 +40,26 @@ def _birth_info():
 def test_timing_aggregate_validates_age_and_preserves_far_future_layers(
     analysis_year: int, before_birth: bool
 ) -> None:
+    if before_birth:
+        with pytest.raises(ValueError, match="分析时刻不能早于出生时刻"):
+            with empty_ephemeris_path():
+                calculate_western_timing_analysis(
+                    birth_year=1990,
+                    birth_month=5,
+                    birth_day=17,
+                    birth_hour=15,
+                    birth_minute=30,
+                    birth_timezone="UTC",
+                    birth_longitude=0.0,
+                    birth_latitude=40.0,
+                    analysis_year=analysis_year,
+                    analysis_month=5,
+                    analysis_day=20,
+                    analysis_hour=12,
+                    analysis_minute=0,
+                    house_system="whole_sign",
+                )
+        return
     with empty_ephemeris_path():
         result = calculate_western_timing_analysis(
             birth_year=1990,
@@ -57,12 +77,7 @@ def test_timing_aggregate_validates_age_and_preserves_far_future_layers(
             analysis_minute=0,
             house_system="whole_sign",
         )
-    if before_birth:
-        assert result["error_code"] == "validation_error"
-        assert "分析时刻不能早于出生时刻" in result["error"]
-        return
-    else:
-        assert "error" not in result
+    assert "error" not in result
     assert (
         result["time_lords"]["zodiacal_releasing"]["spirit"]["current_level_1"] is None
     )

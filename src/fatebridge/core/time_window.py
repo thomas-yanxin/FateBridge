@@ -48,7 +48,6 @@ class WindowPolicy:
     min_year: int | None = None
     max_year: int | None = None
     reject_mixed_timezone: bool = False
-    unomit_paths: tuple[str, ...] = ()
     conditional_note: str | None = None
 
     def default_span_timedelta(self) -> timedelta | None:
@@ -380,6 +379,11 @@ def filter_intervals(
 class TimeWindowMixin(BaseModel):
     """Shared optional inclusive time-window filter fields backed by SSoT WindowPolicy."""
 
+    input_profile: ClassVar[str | None] = "time_window"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "window_start",
+        "window_end",
+    )
     window_policy: ClassVar[WindowPolicy] = WindowPolicy()
 
     window_start: str | None = Field(

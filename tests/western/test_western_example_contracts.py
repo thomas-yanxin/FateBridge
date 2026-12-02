@@ -130,36 +130,30 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
 
     async def public_call():
         async with Client(create_mcp_app()) as client:
-            if spec.expose_mcp:
-                record = await describe_capability(client, spec.name)
-            else:
-                record = rest.get(
-                    "/api/tools", params={"tool": spec.name, "detail": "full"}
-                ).json()["tools"][0]
+            record = await describe_capability(client, spec.name)
             assert record["example_input"]
             data = record["example_input"]
             fields = None
             values = []
-            if spec.expose_mcp:
-                validate(data, record["input_schema"])
-                params = {
-                    "tool": spec.name,
-                    "arguments": data,
+            validate(data, record["input_schema"])
+            params = {
+                "tool": spec.name,
+                "arguments": data,
+                "as_of": AS_OF,
+                **({"fields": fields} if fields is not None else {}),
+            }
+            result = await call_calculation(
+                client,
+                spec.name,
+                {
+                    **data,
                     "as_of": AS_OF,
                     **({"fields": fields} if fields is not None else {}),
-                }
-                result = await call_calculation(
-                    client,
-                    spec.name,
-                    {
-                        **data,
-                        "as_of": AS_OF,
-                        **({"fields": fields} if fields is not None else {}),
-                    },
-                    raise_on_error=False,
-                )
-                assert not result.is_error, params
-                values.append(("mcp", result.structured_content))
+                },
+                raise_on_error=False,
+            )
+            assert not result.is_error, params
+            values.append(("mcp", result.structured_content))
             return record, values
 
     record, values = asyncio.run(public_call())

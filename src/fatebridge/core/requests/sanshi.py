@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import ClassVar, Literal
 
-from pydantic import Field, StrictInt, model_validator
+from pydantic import Field, model_validator
 
 from fatebridge.core.requests.base import (
     BRANCH_TO_ZH,
@@ -23,7 +23,6 @@ from fatebridge.utils.birth_input import Gender
 ShehaiMethod = Literal["depth_first", "meng_zhong_first"]
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
 DiurnalMode = Literal["clock", "sunrise_sunset"]
-TaiyiDayProfile = Literal["key_day_winter_jiazi_v1"]
 TaiyiTablePolicy = Literal["computed", "printed_table"]
 GuirenProfile = Literal["liuren_common_v1", "tanyuan_xieji_v1"]
 DEFAULT_GUIREN_PROFILE: GuirenProfile = "liuren_common_v1"
@@ -44,9 +43,9 @@ TaiyiShijiProfile = Literal[
 class QimenOptions(FateBridgeBaseRequest):
     """Typed Qi Men Dun Jia configuration options."""
 
-    layout: Literal["direct", "rotating", "fei"] = Field(
+    layout: Literal["direct", "fei"] = Field(
         default="direct",
-        description="排盘法：direct/rotating（转盘）或 fei（飞盘）。",
+        description="排盘法：direct（转盘）或 fei（飞盘）。",
     )
     ju_method: Literal["zhirun", "chaibu", "maoshan"] = Field(
         default="zhirun",
@@ -65,12 +64,6 @@ class QimenOptions(FateBridgeBaseRequest):
     ] = Field(
         default="yanyi_vol1_verse",
         description="九星旺衰表：yanyi_vol1_verse（默认卷一烟波钓叟赋）、yanyi_vol3_table（卷三表）或 yanyi_vol3_prose（卷三正文）。",
-    )
-    palace_shift: StrictInt = Field(
-        default=0,
-        ge=0,
-        le=0,
-        description="宫位偏移（当前仅支持 0）。",
     )
 
 
@@ -93,10 +86,6 @@ class TaiyiOptions(FateBridgeBaseRequest):
         default=None,
         description="仅year：省略或jinjing_year_lunar_civil_v1用通用现代农历岁首；jinjing_year_historical_table_v1选381—385晋历主表；jinjing_year_qiliang_table_v1选501—505齐梁史历表。",
     )
-    day_profile: TaiyiDayProfile | None = Field(
-        default=None,
-        description="仅day日计：key_day_winter_jiazi_v1（默认，金钥匙冬至前甲子积日十精异数）。",
-    )
     shiji_profile: TaiyiShijiProfile | None = Field(
         default=None,
         description=(
@@ -116,8 +105,6 @@ class TaiyiOptions(FateBridgeBaseRequest):
             raise ValueError("year_profile仅用于year年计")
         if self.month_profile is not None and self.calculation_mode != "month":
             raise ValueError("month_profile仅用于month月计")
-        if self.day_profile is not None and self.calculation_mode != "day":
-            raise ValueError("day_profile仅用于day日计")
         if self.hour_profile is not None and self.calculation_mode != "hour":
             raise ValueError(
                 "hour_profile仅用于hour时计，不能用于年计、月计、日计、刻计或命法"
@@ -247,7 +234,7 @@ class QimenAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     )
     qimen_options: QimenOptions = Field(
         default_factory=QimenOptions,
-        description="奇门选项：ju_method=zhirun（默认置闰）/chaibu（拆补）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；layout=direct/rotating。",
+        description="奇门选项：ju_method=zhirun（默认置闰）/chaibu（拆补）/maoshan（茅山）；god_profile=yanyi_text（默认卷三正文）/yanyi_diagrams（卷四圆图）；season_profile=yanyi_vol1_verse（默认卷一赋）/yanyi_vol3_table/yanyi_vol3_prose；layout=direct/fei。",
     )
     use_true_solar_time: bool = Field(
         default=True,
@@ -365,11 +352,11 @@ class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     )
     qimen_options: QimenOptions = Field(
         default_factory=QimenOptions,
-        description="奇门选项：layout=direct/rotating（转盘）或 fei（飞盘）；ju_method=zhirun（置闰）/chaibu（拆补）/maoshan（茅山）；lodging_policy=kun2/gen8/yin_gen_yang_kun；god_profile=yanyi_text/yanyi_diagrams；season_profile=yanyi_vol1_verse/yanyi_vol3_table/yanyi_vol3_prose；palace_shift=0。",
+        description="奇门选项：layout=direct（转盘）或 fei（飞盘）；ju_method=zhirun（置闰）/chaibu（拆补）/maoshan（茅山）；lodging_policy=kun2/gen8/yin_gen_yang_kun；god_profile=yanyi_text/yanyi_diagrams；season_profile=yanyi_vol1_verse/yanyi_vol3_table/yanyi_vol3_prose。",
     )
     taiyi_options: TaiyiOptions = Field(
         default_factory=TaiyiOptions,
-        description="太乙选项：calculation_mode=year/month/day/hour/minute/fate（默认year）；year_profile 仅用于 year（默认 jinjing_year_lunar_civil_v1，可选 381—385 晋历主表或 501—505 齐梁史历表）；month_profile 仅用于 month；day_profile 仅用于 day（默认 key_day_winter_jiazi_v1 金钥匙冬至前甲子积日）；hour_profile 仅用于 hour；shiji_profile 与 table_policy 控制始击与局表口径。",
+        description="太乙选项：calculation_mode=year/month/day/hour/minute/fate（默认year）；year_profile 仅用于 year（默认 jinjing_year_lunar_civil_v1，可选 381—385 晋历主表或 501—505 齐梁史历表）；month_profile 仅用于 month；hour_profile 仅用于 hour；shiji_profile 与 table_policy 控制始击与局表口径。",
     )
     liuren_yue: EarthlyBranch | None = Field(
         default=None,

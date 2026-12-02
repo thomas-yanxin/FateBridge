@@ -9,6 +9,7 @@ from fatebridge.core.fengshui.calendar import (
     boundary_dates,
     boundary_model_policy,
     lichun_resolution,
+    normalize_approximate_resolution,
     year_context,
 )
 from fatebridge.core.fengshui.directions import (
@@ -244,7 +245,9 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
     if req.birth_date is not None:
         day = req.birth_date
         resolution = (
-            lichun_resolution(day.year, req.birth_timezone)
+            normalize_approximate_resolution(
+                lichun_resolution(day.year, req.birth_timezone)
+            )
             if req.year_boundary == "lichun"
             else None
         )

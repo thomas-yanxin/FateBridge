@@ -7,6 +7,8 @@ are pure and pinned exactly; the service-level tests assert structural facts
 ephemeris-sensitive exact scores. Current numerical checks use independent references.
 """
 
+import pytest
+
 from fatebridge.core.astro.astrology_election import (
     TOPIC_MASTER,
     _dignity,
@@ -69,9 +71,10 @@ def test_election_marriage_uses_venus_and_seventh_house() -> None:
 
 
 def test_election_unknown_topic_is_rejected() -> None:
-    result = calculate_election(**CANDIDATE, topic_id="not_a_topic")
-    assert result["error_code"] == "validation_error"
-    assert "factors" not in result
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError):
+        calculate_election(**CANDIDATE, topic_id="not_a_topic")
 
 
 def test_election_envelope_has_factors() -> None:

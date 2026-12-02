@@ -172,13 +172,13 @@ def test_normalization_and_calendar_reject_malformed_offsets(value: str) -> None
 def test_complete_invalid_analysis_date_is_rejected() -> None:
     with pytest.raises(ValueError, match="day is out of range"):
         _resolve_analysis_date(2025, 2, 31)
-    result = calculate_bazi_birth(
-        _person(datetime(1990, 4, 6, 9)),
-        analysis_year=2025,
-        analysis_month=2,
-        analysis_day=31,
-    )
-    assert result["error_code"] == "validation_error"
+    with pytest.raises(ValueError, match="day is out of range"):
+        calculate_bazi_birth(
+            _person(datetime(1990, 4, 6, 9)),
+            analysis_year=2025,
+            analysis_month=2,
+            analysis_day=31,
+        )
     assert _resolve_analysis_date(2024, 2, 29) == datetime(2024, 2, 29)
 
 

@@ -49,7 +49,6 @@ class WesternTimingBaseRequest(
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
         default_span_days=1826,
-        unomit_paths=("timeline",),
     )
 
     high_latitude_fallback: Literal["error", "porphyry", "whole_sign"] = Field(
@@ -125,7 +124,6 @@ class WesternFirdariaRequest(WesternTimingBaseRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
         default_span_days=7305,
-        unomit_paths=("timeline",),
     )
 
     firdaria_night_order: Literal["nodes_at_end", "nodes_after_mars"] = Field(
@@ -201,7 +199,6 @@ class WesternPrimaryDirectionsRequest(WesternPrimaryDirectionsBaseRequest):
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
-        unomit_paths=("timeline",),
     )
 
 
@@ -232,12 +229,6 @@ class WesternZodiacalReleasingRequest(WesternTimingBaseRequest):
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=100,
-        unomit_paths=(
-            "*.level_1_timeline",
-            "*.level_2_timeline",
-            "*.level_3_timeline",
-            "*.level_4_timeline",
-        ),
         conditional_note="L3<=5y, L4<=90d",
     )
 

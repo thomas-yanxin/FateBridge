@@ -13,6 +13,10 @@ from pathlib import Path
 from typing import Any, Callable, TypeVar
 
 from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.runtime import (
+    get_aa1996_manifest,
+    get_vsop2013_manifest,
+)
 
 _T = TypeVar("_T")
 
@@ -132,12 +136,21 @@ def load_astronomy_json(filename: str, *, label: str) -> dict[str, Any]:
     return data
 
 
+_MANIFEST_GETTERS: dict[str, Callable[[], str | None]] = {
+    "FATEBRIDGE_VSOP2013_MANIFEST": get_vsop2013_manifest,
+    "FATEBRIDGE_AA1996_MANIFEST": get_aa1996_manifest,
+}
+
+
 def _configured_source_path(
     env_var: str,
     default_path: Callable[[], Path] | None,
     unavailable_reason: str,
 ) -> Path:
-    configured = os.environ.get(env_var, "").strip()
+    getter = _MANIFEST_GETTERS.get(env_var)
+    if getter is None:
+        raise ValueError(f"Unsupported native manifest env var: {env_var!r}")
+    configured = getter()
     if configured:
         return Path(configured).expanduser().resolve()
     if default_path is not None:

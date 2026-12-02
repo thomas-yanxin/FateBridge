@@ -32,7 +32,6 @@ from fatebridge.services.timing_state import (
     format_dayun_section,
 )
 from fatebridge.utils.birth_input import PersonInfo
-from fatebridge.utils.errors import calculation_guard
 
 
 def _resolve_analysis_date(
@@ -114,7 +113,6 @@ def _build_timing_overview(
     }
 
 
-@calculation_guard("命理分析计算")
 def calculate_bazi_overview(
     person: PersonInfo,
     *,
@@ -131,7 +129,6 @@ def calculate_bazi_overview(
     return build_destiny_payload(context, analysis_type="bazi_overview")
 
 
-@calculation_guard("八字命盘")
 def calculate_bazi_birth(
     person: PersonInfo,
     *,

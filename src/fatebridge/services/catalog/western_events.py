@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from fatebridge.application.bindings import (
     ServiceRef,
     bind_kwargs,
@@ -18,10 +16,8 @@ from fatebridge.application.tool_spec import (
     ToolSpec,
 )
 
-if TYPE_CHECKING:
-    from pydantic import BaseModel
-
 _REQ_MODULE = "fatebridge.core.requests.western_events"
+_OUT_MODULE = "fatebridge.core.contracts.western_events"
 
 
 calculate_election = service_ref(
@@ -46,6 +42,7 @@ def _western_event_spec(
     name: str,
     service: ServiceRef,
     model_name: str,
+    output_model_name: str,
     label: str,
     *,
     intent: tuple[Intent, ...],
@@ -60,6 +57,7 @@ def _western_event_spec(
         name=name,
         bind=bind_kwargs(service),
         request_model_loader=request_model_ref(_REQ_MODULE, model_name),
+        output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
         required_output_fields=required_output_fields,
         summary=(
             "按明确提问时刻起盘，核算月亮出宫前黄经事件与原典条件。"
@@ -71,14 +69,12 @@ def _western_event_spec(
             )
         ),
         operation_label_zh=label,
-        family="western_event",
         tradition="western",
         intent=intent,
         input_modes=input_modes,
         keywords=keywords,
         cpu_bound=True,
         rest_path="/api/astrology/events/" + name.replace("_", "-"),
-        cli_request_file=name == "horary_chart",
         omit_views=omit_views or {},
         batch_policy=batch_policy or BatchInputPolicy(),
     )
@@ -89,6 +85,7 @@ SPECS: list[ToolSpec] = [
         "mundane_ingress_chart",
         calculate_mundane,
         "AstroMundaneRequest",
+        "MundaneIngressChartOutput",
         "世俗入宫盘",
         intent=("timing", "event_divination"),
         required_output_fields=("system", "ingress_term", "points"),
@@ -110,6 +107,7 @@ SPECS: list[ToolSpec] = [
         "planetary_returns",
         calculate_extrareturns,
         "AstroExtraReturnsRequest",
+        "PlanetaryReturnsOutput",
         "多重回归",
         intent=("timing",),
         required_output_fields=("system", "returns"),
@@ -134,6 +132,7 @@ SPECS: list[ToolSpec] = [
         "horary_chart",
         calculate_horary,
         "AstroHoraryRequest",
+        "HoraryChartOutput",
         "卜卦证据",
         intent=("event_divination",),
         required_output_fields=("system", "significators", "perfection"),
@@ -147,7 +146,6 @@ SPECS: list[ToolSpec] = [
             "divination",
         ),
         batch_policy=BatchInputPolicy(
-            context_prefixes=("analysis_",),
             context_clock_basis_field="analysis_clock_basis",
             solar_clock_bases=("local_mean_solar", "local_apparent_solar"),
         ),
@@ -208,6 +206,7 @@ SPECS: list[ToolSpec] = [
         "election_chart",
         calculate_election,
         "AstroElectionRequest",
+        "EvaluateElectionTimeOutput",
         "择日",
         intent=("event_divination", "timing"),
         required_output_fields=("system", "topic_id", "moon"),
@@ -223,7 +222,6 @@ SPECS: list[ToolSpec] = [
             "timing",
         ),
         batch_policy=BatchInputPolicy(
-            context_prefixes=("analysis_",),
             context_clock_basis_field="analysis_clock_basis",
             solar_clock_bases=("local_mean_solar", "local_apparent_solar"),
         ),

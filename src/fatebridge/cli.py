@@ -12,16 +12,19 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from fatebridge.cli_arguments import build_parser, emit_error
-from fatebridge.cli_inputs import preload_request
+from fatebridge.cli_arguments import BUILTIN_CLI_COMMANDS, build_parser, emit_error
+from fatebridge.cli_inputs import load_json_input, load_json_object, preload_request
 from fatebridge.core.ephemeris_download import auto_download_ephemeris
 from fatebridge.fetch_data import run_fetch_data
 from fatebridge.services.tool_catalog import (
     all_catalog,
     get_spec,
-    get_specs,
     known_tool_names,
+    select_specs_for_batch,
+    select_specs_for_discovery,
 )
+from fatebridge.utils.errors import EPHEMERIS_DOWNLOAD_ERROR_CODE, usage_error_payload
+from fatebridge.utils.formatting import format_json_response
 from fatebridge.utils.runtime import load_runtime_env
 
 if TYPE_CHECKING:
@@ -34,12 +37,7 @@ __all__ = ["build_parser", "main", "run"]
 
 def _emit_json(payload: object, *, pretty: bool = False) -> None:
     """Serialize CLI JSON compactly by default, or indented with --pretty."""
-    if pretty:
-        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
-    else:
-        print(
-            json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
-        )
+    print(format_json_response(payload, compact=not pretty, default_str=True))
 
 
 def _cli_command_token(argv: list[str] | None) -> str:
@@ -61,9 +59,7 @@ def _cli_example(spec: ToolSpec, inputs: ServiceResult) -> str:
         if isinstance(value, bool):
             parts.append(str(value).lower())
         elif isinstance(value, (dict, list)) and (
-            spec.cli_request_file
-            or isinstance(value, dict)
-            or any(isinstance(item, dict) for item in value)
+            isinstance(value, dict) or any(isinstance(item, dict) for item in value)
         ):
             parts.append(json.dumps(value, ensure_ascii=False))
         elif isinstance(value, list):
@@ -134,48 +130,6 @@ def _attach_cli_examples(
     elif isinstance(manifest.get("tool"), str):
         _annotate_entry(manifest, by_name)
     return manifest
-
-
-def _load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
-    try:
-        raw_text = (
-            sys.stdin.read()
-            if path_arg == "-"
-            else Path(path_arg).expanduser().read_text(encoding="utf-8")
-        )
-        return json.loads(raw_text)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"{label} 必须为可读的合法 JSON 文件或标准输入") from exc
-
-
-def _load_batch_payload(request_file: str) -> dict[str, object]:
-    data = _load_json_input(request_file, label="request-file")
-    if not isinstance(data, dict):
-        raise ValueError("request-file 顶层必须是 JSON 对象")
-    return data
-
-
-def _has_truncated_flag(node: object) -> bool:
-    if isinstance(node, dict):
-        events = node.get("aspect_events")
-        total_count = node.get("aspect_events_total_count")
-        if (
-            isinstance(events, list)
-            and isinstance(total_count, int)
-            and len(events) < total_count
-        ):
-            return True
-        for key, value in node.items():
-            if (
-                key in {"aspect_events_truncated", "aspects_truncated", "truncated"}
-                and value is True
-            ):
-                return True
-            if _has_truncated_flag(value):
-                return True
-    elif isinstance(node, list):
-        return any(_has_truncated_flag(item) for item in node)
-    return False
 
 
 def _is_batch_response(data: object) -> bool:
@@ -289,17 +243,9 @@ def _run_read_command(args: object) -> int:
     pretty: bool = bool(getattr(args, "pretty", False))
 
     try:
-        data = _load_json_input(file_arg)
+        data = load_json_input(file_arg)
     except ValueError as error:
-        return emit_error(
-            {
-                "error": str(error),
-                "error_code": "usage_error",
-                "status_code": 400,
-                "retryable": False,
-            },
-            2,
-        )
+        return emit_error(usage_error_payload(str(error)), 2)
 
     target: object
     if _is_batch_response(data):
@@ -447,7 +393,7 @@ def _build_batch_out_receipt(
             if warnings:
                 call_entry["warnings"] = warnings
                 warnings_count += len(warnings)
-            if _has_truncated_flag(result_obj) or ("hits_truncated" in warnings):
+            if "hits_truncated" in warnings:
                 call_entry["truncated"] = True
                 truncated_count += 1
         else:
@@ -484,44 +430,22 @@ def _build_batch_out_receipt(
     }
 
 
-_BUILTIN_CLI_COMMANDS = frozenset(
-    {
-        "__root__",
-        "__version__",
-        "list",
-        "discover",
-        "doctor",
-        "batch",
-        "read",
-        "fetch-data",
-    }
-)
-
-
 def run(argv: list[str] | None = None) -> int:
     """Load runtime configuration and dispatch the requested CLI command."""
     load_runtime_env()
     command = _cli_command_token(argv)
-    if command not in _BUILTIN_CLI_COMMANDS and get_spec(command) is None:
+    if command not in BUILTIN_CLI_COMMANDS and get_spec(command) is None:
         from fatebridge.utils.errors import unknown_tool_error
 
         return emit_error(
             unknown_tool_error(command, known_tool_names()).as_result(), 2
         )
     request_data: dict[str, object] | None = None
-    if command not in {"__version__", "batch", "read", "fetch-data"}:
+    if command not in BUILTIN_CLI_COMMANDS:
         try:
             request_data = preload_request(argv)
         except ValueError as error:
-            return emit_error(
-                {
-                    "error": str(error),
-                    "error_code": "usage_error",
-                    "status_code": 400,
-                    "retryable": False,
-                },
-                2,
-            )
+            return emit_error(usage_error_payload(str(error)), 2)
     relaxed = set(request_data) if request_data is not None else set()
     parser = build_parser(relaxed, command=command)
     try:
@@ -544,7 +468,7 @@ def run(argv: list[str] | None = None) -> int:
             return emit_error(
                 {
                     "error": str(error),
-                    "error_code": "ephemeris_download_failed",
+                    "error_code": EPHEMERIS_DOWNLOAD_ERROR_CODE,
                     "status_code": 503,
                     "retryable": True,
                 },
@@ -557,7 +481,6 @@ def run(argv: list[str] | None = None) -> int:
         from fatebridge.application.batch import BatchRequest, execute_batch
         from fatebridge.application.discovery import describe_batch_interface
         from fatebridge.application.execution import run_guarded_operation
-        from fatebridge.utils.formatting import format_json_response
 
         if args.schema:
             _emit_json(describe_batch_interface(), pretty=args.pretty)
@@ -567,36 +490,21 @@ def run(argv: list[str] | None = None) -> int:
             return 0
         if not args.request_file:
             return emit_error(
-                {
-                    "error": "batch 需要提供 --request-file PATH|-、--schema 或 --example",
-                    "error_code": "usage_error",
-                    "status_code": 400,
-                    "retryable": False,
-                },
+                usage_error_payload(
+                    "batch 需要提供 --request-file PATH|-、--schema 或 --example"
+                ),
                 2,
             )
 
         try:
-            batch_data = _load_batch_payload(args.request_file)
+            batch_data = load_json_object(args.request_file, label="request-file")
         except ValueError as error:
-            return emit_error(
-                {
-                    "error": str(error),
-                    "error_code": "usage_error",
-                    "status_code": 400,
-                    "retryable": False,
-                },
-                2,
-            )
+            return emit_error(usage_error_payload(str(error)), 2)
 
         def _execute_cli_batch() -> ServiceResult:
             batch_request = BatchRequest.model_validate(batch_data)
-            known = set(known_tool_names())
-            requested_names = [call.tool for call in batch_request.calls]
-            batch_specs = (
-                get_specs(requested_names)
-                if all(name in known for name in requested_names)
-                else all_catalog()
+            batch_specs = select_specs_for_batch(
+                [call.tool for call in batch_request.calls]
             )
             return execute_batch(
                 {spec.name: spec for spec in batch_specs},
@@ -628,12 +536,7 @@ def run(argv: list[str] | None = None) -> int:
                 out_path.write_bytes(serialized_bytes)
             except OSError as exc:
                 return emit_error(
-                    {
-                        "error": f"无法写入批量输出文件 {out_path}: {exc}",
-                        "error_code": "usage_error",
-                        "status_code": 400,
-                        "retryable": False,
-                    },
+                    usage_error_payload(f"无法写入批量输出文件 {out_path}: {exc}"),
                     2,
                 )
             receipt = _build_batch_out_receipt(
@@ -680,7 +583,6 @@ def run(argv: list[str] | None = None) -> int:
             "input_mode": args.input_mode,
             "q": args.q,
             "tool": tool_name,
-            "surface": args.surface,
         }
         try:
             if args.command == "discover":
@@ -691,21 +593,19 @@ def run(argv: list[str] | None = None) -> int:
                     requested_exact = [
                         part.strip() for part in tools_csv.split(",") if part.strip()
                     ]
-                known = set(known_tool_names())
-                if (
-                    requested_exact
-                    and args.family is None
-                    and args.intent is None
-                    and args.tradition is None
-                    and args.input_mode is None
-                    and args.q is None
-                    and all(
-                        name in known or name == "batch" for name in requested_exact
+                has_filters = any(
+                    value is not None
+                    for value in (
+                        args.family,
+                        args.intent,
+                        args.tradition,
+                        args.input_mode,
+                        args.q,
                     )
-                ):
-                    source_specs = get_specs(requested_exact)
-                else:
-                    source_specs = all_catalog()
+                )
+                source_specs = select_specs_for_discovery(
+                    requested_exact, has_filters=has_filters
+                )
                 catalog = discover_specs(
                     source_specs,
                     tools=tools_csv,
@@ -747,7 +647,6 @@ def run(argv: list[str] | None = None) -> int:
         )
 
     from fatebridge.application.execution import run_tool
-    from fatebridge.utils.formatting import format_json_response
 
     field_names = set(spec.request_model.model_fields)
     explicit_fields = {k: v for k, v in vars(args).items() if k in field_names}

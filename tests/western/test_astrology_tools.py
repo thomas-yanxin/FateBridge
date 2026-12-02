@@ -155,11 +155,10 @@ def test_core_chart_infers_coordinates_for_prefecture_city() -> None:
     assert chart["person_info"]["birth_latitude"] is not None
 
 
-def test_core_chart_accepts_but_ignores_gender() -> None:
-    # astro endpoints accept gender for uniform batch calling across tools, but
-    # gender never participates in the chart calculation.
+def test_core_chart_rejects_removed_gender_field() -> None:
+    import fatebridge
+
     payload = dict(
-        chart_variant="chart",
         name="测试者",
         birth_year=1993,
         birth_month=12,
@@ -171,10 +170,11 @@ def test_core_chart_accepts_but_ignores_gender() -> None:
         birth_latitude=39.9042,
         birth_place="北京",
     )
-    male = calculate_core_chart_analysis(gender="male", **payload)
-    female = calculate_core_chart_analysis(gender="female", **payload)
-    assert male["angles"] == female["angles"]
-    assert male["planets"] == female["planets"]
+    res = fatebridge.run("astrology_chart", {**payload, "gender": "male"})
+    assert res["error_code"] == "validation_error"
+    assert res["status_code"] == 422
+    assert res["issues"][0]["path"] == "gender"
+    assert res["issues"][0]["code"] == "extra_forbidden"
 
 
 def test_core_chart_prefers_local_ephemeris_runtime_when_available() -> None:
@@ -740,32 +740,27 @@ def test_relative_hsys_one_to_seven_are_available_offline() -> None:
         assert result["chart"]["houses"]
 
 
-def test_relative_unsupported_hsys_returns_error_payload() -> None:
-    result = calculate_relative_chart_analysis(
-        inner_payload=astro_payload(),
-        outer_payload={
-            **astro_payload(),
-            "name": "对盘者",
-            "birth_year": 1992,
-            "birth_month": 3,
-            "birth_day": 2,
-            "birth_hour": 8,
-            "birth_minute": 18,
-        },
-        relative_mode="timespace",
-        house_system=9,  # type: ignore[arg-type]
-    )
+def test_relative_unsupported_hsys_raises_invalid_house_code() -> None:
+    from fatebridge.utils.house_systems import InvalidHouseCodeError
 
-    assert result == {
-        "error": (
-            "house_system must be a supported canonical offline snake_case house system name "
-            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
-            "'polich_page', 'sripati', 'equal_mc', 'equal')."
-        ),
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
+    with pytest.raises(
+        InvalidHouseCodeError,
+        match="house_system must be a supported canonical offline snake_case house system name",
+    ):
+        calculate_relative_chart_analysis(
+            inner_payload=astro_payload(),
+            outer_payload={
+                **astro_payload(),
+                "name": "对盘者",
+                "birth_year": 1992,
+                "birth_month": 3,
+                "birth_day": 2,
+                "birth_hour": 8,
+                "birth_minute": 18,
+            },
+            relative_mode="timespace",
+            house_system=9,  # type: ignore[arg-type]
+        )
 
 
 def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
@@ -822,53 +817,44 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
     )
 
 
-def test_relative_unsupported_zodiacal_returns_error_payload() -> None:
-    result = calculate_relative_chart_analysis(
-        inner_payload=astro_payload(),
-        outer_payload={
-            **astro_payload(),
-            "name": "对盘者",
-            "birth_year": 1992,
-            "birth_month": 3,
-            "birth_day": 2,
-            "birth_hour": 8,
-            "birth_minute": 18,
-        },
-        relative_mode="timespace",
-        house_system="whole_sign",
-        zodiac_type="Invalid",
-    )
-
-    assert result == {
-        "error": "zodiac_type must be 'tropical' or 'sidereal'",
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
+def test_relative_unsupported_zodiacal_raises_value_error() -> None:
+    with pytest.raises(
+        ValueError, match="zodiac_type must be 'tropical' or 'sidereal'"
+    ):
+        calculate_relative_chart_analysis(
+            inner_payload=astro_payload(),
+            outer_payload={
+                **astro_payload(),
+                "name": "对盘者",
+                "birth_year": 1992,
+                "birth_month": 3,
+                "birth_day": 2,
+                "birth_hour": 8,
+                "birth_minute": 18,
+            },
+            relative_mode="timespace",
+            house_system="whole_sign",
+            zodiac_type="Invalid",
+        )
 
 
-def test_relative_invalid_mode_returns_structured_validation_error() -> None:
-    result = calculate_relative_chart_analysis(
-        inner_payload=astro_payload(),
-        outer_payload={
-            **astro_payload(),
-            "name": "对盘者",
-            "birth_year": 1992,
-            "birth_month": 3,
-            "birth_day": 2,
-            "birth_hour": 8,
-            "birth_minute": 18,
-        },
-        relative_mode="banana",
-        house_system="whole_sign",
-        zodiac_type="tropical",
-    )
-
-    assert result["error_code"] == "validation_error"
-    assert result["status_code"] == 400
-    assert result["retryable"] is False
-    assert "relative_mode" in result["error"]
-    assert "compare" in result["error"]
+def test_relative_invalid_mode_raises_validation_error() -> None:
+    with pytest.raises(ValueError, match="relative_mode"):
+        calculate_relative_chart_analysis(
+            inner_payload=astro_payload(),
+            outer_payload={
+                **astro_payload(),
+                "name": "对盘者",
+                "birth_year": 1992,
+                "birth_month": 3,
+                "birth_day": 2,
+                "birth_hour": 8,
+                "birth_minute": 18,
+            },
+            relative_mode="banana",
+            house_system="whole_sign",
+            zodiac_type="tropical",
+        )
 
 
 def test_offline_angles_match_swisseph_across_charts() -> None:

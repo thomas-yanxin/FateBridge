@@ -184,7 +184,7 @@ async def test_discovery_filtering_parity_across_surfaces(
     for payload in (py_q, mcp_q.payload, cli_q.payload):
         assert {item["tool"] for item in payload["tools"]} == q_names
 
-    # 3. tools (+ surface) filtering across REST, MCP, CLI & Python SDK
+    # 3. tools filtering across REST, MCP, CLI & Python SDK
     target_tools = ["qimen", "liuren_chart"]
     mcp_tools = await call_mcp_tool(
         mcp_client,
@@ -195,15 +195,13 @@ async def test_discovery_filtering_parity_across_surfaces(
         rest_client,
         "GET",
         "/api/tools",
-        params={"tools": ",".join(target_tools), "surface": "mcp", "detail": "summary"},
+        params={"tools": ",".join(target_tools), "detail": "summary"},
     )
     cli_tools = call_cli(
         [
             "discover",
             "--tools",
             ",".join(target_tools),
-            "--surface",
-            "mcp",
             "--detail",
             "summary",
         ]
@@ -213,7 +211,7 @@ async def test_discovery_filtering_parity_across_surfaces(
         assert [item["tool"] for item in payload["tools"]] == target_tools
         assert all(item["surfaces"]["mcp"] is True for item in payload["tools"])
 
-    py_tools = fatebridge.discover(tools=target_tools, surface="mcp", detail="summary")
+    py_tools = fatebridge.discover(tools=target_tools, detail="summary")
     assert [item["tool"] for item in py_tools["tools"]] == target_tools
 
 

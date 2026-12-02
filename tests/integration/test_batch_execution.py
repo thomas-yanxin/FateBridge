@@ -296,10 +296,10 @@ def test_single_subject_fanout_and_shared_as_of() -> None:
             "ephemeris_model",
             "warnings",
         }
-    # Call 1 requested include=["*"] -> retains receipt telemetry but strips batch-redundant as_of/tool_name
+    # Call 1 requested include=["*"] -> retains full receipt including as_of/tool_name
     ziwei_res = results[1]["result"]
-    assert "as_of" not in ziwei_res["run_metadata"]
-    assert "tool_name" not in ziwei_res["run_metadata"]
+    assert ziwei_res["run_metadata"]["as_of"] == payload["as_of"]
+    assert ziwei_res["run_metadata"]["tool_name"] == "ziwei_birth_chart"
     assert "run_id" in ziwei_res["run_metadata"]
     assert "replay" not in ziwei_res["run_metadata"]
     # Call 2 uses default delivery -> omits high-entropy receipt telemetry
@@ -374,7 +374,7 @@ def test_batch_error_isolation_stop_on_error_and_upfront_subject_validation(
 ) -> None:
     # 1. Unknown subject reference fails up front before any execution runs.
     monkeypatch.setattr(
-        "fatebridge.application.batch.execute_with_receipt",
+        "fatebridge.application.batch.run_tool",
         lambda *args, **kwargs: pytest.fail("must not execute with unknown subject"),
     )
     bad_ref_req = BatchRequest.model_validate(

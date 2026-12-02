@@ -2,7 +2,8 @@
 
 import pytest
 
-from fatebridge.application.run_metadata import attach_run_metadata
+from fatebridge.application.run_metadata import build_execution_metadata
+from fatebridge.core.execution_context import call_clock
 from fatebridge.core.fengshui import calendar
 from fatebridge.core.fengshui.models import (
     AnnualRequest,
@@ -10,7 +11,6 @@ from fatebridge.core.fengshui.models import (
     MingguaRequest,
     XuankongRequest,
 )
-from fatebridge.services.catalog.fengshui import detect_fengshui_approximate
 from fatebridge.services.fengshui import (
     calculate_annual_stars as _calculate_annual_stars,
 )
@@ -70,14 +70,14 @@ def test_used_calendar_fallback_reaches_outer_receipt_even_away_from_boundary(
         }
         result = calculate_xuankong_natal(**request)
     assert result["status"] == "complete"
-    assert (
-        attach_run_metadata(
+    with call_clock() as clock:
+        meta = build_execution_metadata(
             result,
             tool_name="fengshui_" + kind,
-            approximate_record=detect_fengshui_approximate,
-        )["run_metadata"]["engine_is_approximate"]
-        is True
-    )
+            clock=clock,
+            elapsed_ms=1.0,
+        )
+    assert meta["engine_is_approximate"] is True
 
 
 def test_no_false_degradation_from_unused_solver_or_statistical_uncertainty(
@@ -89,14 +89,16 @@ def test_no_false_degradation_from_unused_solver_or_statistical_uncertainty(
         calendar, "lichun_resolution", lambda *a: pytest.fail("unused solver called")
     )
     result = calculate_minggua(birth_year=2000, gender="male")
-    assert (
-        attach_run_metadata(
-            result,
-            tool_name="fengshui_minggua",
-            approximate_record=detect_fengshui_approximate,
-        )["run_metadata"]["engine_is_approximate"]
-        is False
-    )
+    with call_clock() as clock:
+        assert (
+            build_execution_metadata(
+                result,
+                tool_name="fengshui_minggua",
+                clock=clock,
+                elapsed_ms=1.0,
+            )["engine_is_approximate"]
+            is False
+        )
     result = calculate_directions(
         geomagnetic_reference={
             "latitude": 80,
@@ -106,20 +108,24 @@ def test_no_false_degradation_from_unused_solver_or_statistical_uncertainty(
             "evidence": "Engineering numeric input; no actual site",
         }
     )
-    assert (
-        attach_run_metadata(
-            result,
-            tool_name="fengshui_directions",
-            approximate_record=detect_fengshui_approximate,
-        )["run_metadata"]["engine_is_approximate"]
-        is False
-    )
+    with call_clock() as clock:
+        assert (
+            build_execution_metadata(
+                result,
+                tool_name="fengshui_directions",
+                clock=clock,
+                elapsed_ms=1.0,
+            )["engine_is_approximate"]
+            is False
+        )
     unrelated = {"approximate": True, "evidence": {"provider": "linear_fallback"}}
-    assert (
-        attach_run_metadata(
-            unrelated,
-            tool_name="fengshui_assess",
-            approximate_record=detect_fengshui_approximate,
-        )["run_metadata"]["engine_is_approximate"]
-        is False
-    )
+    with call_clock() as clock:
+        assert (
+            build_execution_metadata(
+                unrelated,
+                tool_name="fengshui_assess",
+                clock=clock,
+                elapsed_ms=1.0,
+            )["engine_is_approximate"]
+            is False
+        )

@@ -7,6 +7,7 @@ from typing import Any
 
 from fatebridge.core.fengshui.assess import analyze_layout
 from fatebridge.core.fengshui.bazhai import bazhai, minggua
+from fatebridge.core.fengshui.calendar import normalize_approximate_resolution
 from fatebridge.core.fengshui.directions import bearing_context, raw_rule_data
 from fatebridge.core.fengshui.geomagnetic import geomagnetic_reference
 from fatebridge.core.fengshui.jinsuo import jinsuo
@@ -33,12 +34,22 @@ from fatebridge.core.fengshui.zibai import (
 )
 
 
+def _normalize_layer_resolutions(node: Any) -> Any:
+    if isinstance(node, dict):
+        updated = {key: _normalize_layer_resolutions(val) for key, val in node.items()}
+        return normalize_approximate_resolution(updated)
+    if isinstance(node, list):
+        return [_normalize_layer_resolutions(item) for item in node]
+    return node
+
+
 def compose_fengshui_result(
     layers: dict[str, Any],
     conflicts: list[dict[str, Any]],
     layout: dict[str, Any] | None = None,
     palace_overlay: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
+    layers = _normalize_layer_resolutions(layers)
     missing = [m for layer in layers.values() for m in layer["missing_inputs"]]
     status = "partial" if missing else "complete"
     natal_selected = "xuankong_natal" in layers

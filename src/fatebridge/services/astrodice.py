@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from fatebridge.core.astro.otherbu import build_otherbu_result
 from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import OfflineHouseSystem
 
 
@@ -17,7 +17,6 @@ def _normalize_astrodice_result(result: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-@calculation_guard("占星骰子分析")
 def calculate_otherbu_analysis(
     *,
     analysis_year: int | None = None,

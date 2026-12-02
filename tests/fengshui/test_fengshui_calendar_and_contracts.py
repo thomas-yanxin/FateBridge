@@ -316,7 +316,16 @@ def test_removed_switches_and_constant_ruleset_ids() -> None:
             models.XuankongInterpretationRequest,
             {"ruleset_id": "xuankong_conditioned_v1"},
         ),
+        (
+            models.XuankongInterpretationRequest,
+            {"timeliness_ruleset_id": "wang_zhongzhou_timeliness_v1"},
+        ),
+        (
+            models.XuankongInterpretationRequest,
+            {"host_guest_ruleset_id": "shen_2011_host_guest_v1"},
+        ),
         (models.XuankongRequest, {"ruleset_id": "xuankong_zhongzhou_v1"}),
+        (models.House, {"division_method": "24_mountains_15deg"}),
         (AssessRequest, {"analyze_layout": True, "effective_year": 2026}),
         (
             AssessRequest,
@@ -365,10 +374,7 @@ def test_removed_switches_and_constant_ruleset_ids() -> None:
                 "house": {"facing_degrees": 180},
                 "period": {"period_number": 8},
                 "current_period_number": 9,
-                "interpretation": {
-                    "timeliness_ruleset_id": "wang_zhongzhou_timeliness_v1",
-                    "host_guest_ruleset_id": "shen_2011_host_guest_v1",
-                },
+                "interpretation": {},
             }
         )
     )

@@ -35,10 +35,6 @@ def test_every_mcp_input_preserves_canonical_constraints_and_examples() -> None:
 
     tools = asyncio.run(fetch())
     for spec in all_catalog():
-        if not spec.expose_mcp:
-            continue
-        else:
-            pass
         published = tools[spec.name]["input_schema"]
         canonical = model_schema(spec.request_model)
         Draft202012Validator.check_schema(published)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from functools import partial
 from typing import TYPE_CHECKING
 
@@ -12,23 +11,11 @@ from fatebridge.application.tool_spec import (
     InputMode,
     Intent,
     OmitView,
-    ServiceResult,
     ToolSpec,
 )
-from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
-
-
-def detect_fengshui_approximate(record: ServiceResult) -> bool:
-    """Identify a degraded Feng Shui solar-term computation record."""
-    return (
-        record.get("approximate") is True
-        and isinstance(record.get("provider"), str)
-        and isinstance(record.get("moment"), str)
-        and "precision_scope" in record
-    )
 
 
 def _load_fengshui_model(model_name: str) -> type[BaseModel]:
@@ -445,16 +432,12 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 required_output_fields=required_output_fields,
                 summary=summary,
                 operation_label_zh=label,
-                family="fengshui",
                 tradition="fengshui",
                 intent=intent,
                 input_modes=input_modes,
                 keywords=keywords,
                 rest_path="/api/fengshui/" + public_name.replace("_", "-"),
-                cli_request_file=True,
                 omit_views=omit_views,
-                reproducibility=ReproducibilityPolicy(),
-                approximate_record=detect_fengshui_approximate,
                 batch_policy=batch_policy,
             )
         )

@@ -41,7 +41,7 @@ from fatebridge.utils.civil_time import (
     parse_strict_date_text,
     utc_calendar,
 )
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import format_birth_datetime_display
 from fatebridge.utils.timezones import parse_timezone_name
 
@@ -212,7 +212,6 @@ def _resolve_ziwei_analysis_clock(
     )
 
 
-@calculation_guard("紫微斗数命盘")
 def calculate_ziwei_birth(
     person: PersonInfo,
     *,
@@ -264,7 +263,6 @@ def calculate_ziwei_birth(
     }
 
 
-@calculation_guard("紫微斗数运限")
 def calculate_ziwei_horoscope(
     person: PersonInfo,
     *,
@@ -396,7 +394,6 @@ def calculate_ziwei_horoscope(
     }
 
 
-@calculation_guard("紫微规则库")
 def calculate_ziwei_rules(
     year_stem: str | None = None,
     *,

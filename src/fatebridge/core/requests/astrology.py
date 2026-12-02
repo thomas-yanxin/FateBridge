@@ -23,7 +23,6 @@ from fatebridge.core.requests.base import (
 )
 from fatebridge.core.requests.birth import AstroBirthBase
 from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
-from fatebridge.utils.birth_input import Gender
 from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE, OfflineHouseSystem
 
 SUBMICROSECOND_TARGET = re.compile(
@@ -73,17 +72,9 @@ def _exact_target_datetime(
 _ExactTargetDatetime = Annotated[AwareDatetime, WrapValidator(_exact_target_datetime)]
 
 
-class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
-    """Request model for offline astrology chart generation."""
+class _AstroChartFields(OfflineHouseValidatorMixin, AstroBirthBase):
+    """Shared offline house-system and zodiac fields for Western chart requests."""
 
-    gender: Gender | None = Field(
-        default="unknown",
-        description=(
-            "性别（可选：male / female / unknown，仅用于结果标识；西方星盘计算不使用性别）。接受此字段是为了让"
-            "同一套出生信息可以原样喂给八字/紫微/星盘等工具，避免批量调用时'有的工具收、"
-            "有的不收'造成的反复试错。"
-        ),
-    )
     house_system: OfflineHouseSystem | None = Field(
         default=None,
         description=(
@@ -99,6 +90,11 @@ class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
             "FateBridge keeps each chart variant's historical default."
         ),
     )
+
+
+class AstroChartRequest(_AstroChartFields):
+    """Request model for offline astrology chart generation."""
+
     use_true_solar_time: bool = Field(
         default=False,
         description=(
@@ -109,11 +105,11 @@ class AstroChartRequest(OfflineHouseValidatorMixin, AstroBirthBase):
     )
 
 
-class SolarBirthClockFields(AstroChartRequest):
+class SolarBirthClockFields(_AstroChartFields):
     """Shared birth clock basis and seconds for Germany and 13-sector charts."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "birth_clock_basis != 'civil' requires omitting birth_timezone and use_true_solar_time=false",
+        "birth_clock_basis != 'civil' requires omitting birth_timezone",
     )
 
     birth_clock_basis: Literal["civil", "local_mean_solar", "local_apparent_solar"] = (
@@ -159,16 +155,6 @@ class AstroSpecialtyRequest(SolarBirthClockFields):
         description="User-confirmed +/- minutes around the recorded birth instant. None means unknown, not exact. Recalculates factors and the published source pattern / equal13 assignments on a UTC grid no wider than 30 seconds; samples are not a continuous-interval proof or probabilities.",
     )
 
-    @model_validator(mode="after")
-    def _solar_birth_clock_scope(self) -> "AstroSpecialtyRequest":
-        if self.birth_clock_basis != "civil" and self.use_true_solar_time:
-            raise PydanticCustomError(
-                "conflicting_solar_birth_clock",
-                "Local solar birth clocks require birth_timezone omitted and use_true_solar_time=false",
-                {"path": "use_true_solar_time"},
-            )
-        return self
-
 
 class AstroGermanyRequest(AstroSpecialtyRequest):
     """Optional target instant enables the explicit true-solar-arc layer."""
@@ -181,9 +167,9 @@ class AstroGermanyRequest(AstroSpecialtyRequest):
         default="error",
         description="Fallback when quadrant houses fail at |lat| >= 66.5°: error (default), porphyry, or whole_sign.",
     )
-    dial_degrees: Literal["90", "45", "22.5"] = Field(
+    dial_degrees: Literal["90", "22.5"] = Field(
         default="90",
-        description="Dial modulus scope: '90' or '45' computes 90° and 45° dials; '22.5' additionally computes the 22.5° dial.",
+        description="Dial modulus scope: '90' (default) computes 90° and 45° dials; '22.5' additionally computes the 22.5° dial.",
     )
     sensitive_point_query: str | None = Field(
         default=None,

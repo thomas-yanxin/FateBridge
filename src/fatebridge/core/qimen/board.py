@@ -14,7 +14,7 @@ from fatebridge.utils.data import (
     xun_head_for_ganzhi,
 )
 
-LayoutMode = Literal["direct", "rotating", "fei"]
+LayoutMode = Literal["direct", "fei"]
 LodgingPolicy = Literal["kun2", "gen8", "yin_gen_yang_kun"]
 GodProfile = Literal["yanyi_text", "yanyi_diagrams"]
 

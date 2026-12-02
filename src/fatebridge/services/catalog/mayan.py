@@ -60,7 +60,6 @@ SPECS: list[ToolSpec] = [
             "输出Kin、调性、图腾、五维力量神谕、波符、城堡、52个GAP门户、流年太阳回归与双人合盘。"
         ),
         operation_label_zh="玛雅历",
-        family="mayan",
         tradition="mayan",
         intent=("natal", "timing", "compatibility"),
         input_modes=("birth_date_only", "pair_birth"),
@@ -93,8 +92,10 @@ SPECS: list[ToolSpec] = [
             "oracle",
         ),
         rest_path="/api/mayan/calendar",
-        uses_astronomy_runtime=False,
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            optional_pair_prefix="person2_",
+        ),
         omit_views={
             "destiny_cycle": OmitView(
                 paths=("destiny_cycle_52_years",),

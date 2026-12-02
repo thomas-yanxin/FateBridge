@@ -9,7 +9,6 @@ from fatebridge.core.requests.base import (
     RequiredAnalysisClockFields,
     apply_place_location,
 )
-from fatebridge.utils.birth_input import Gender
 from fatebridge.utils.coordinates import parse_geo_coordinate
 
 
@@ -79,20 +78,9 @@ class NongliTimeRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         le=90,
         description="Analysis latitude in decimal degrees (e.g. 31.23)",
     )
-    gender: Gender | None = Field(
-        default=None,
-        description=(
-            "性别（可选，仅作元数据透传回显，不参与农历/节气/干支计算）。"
-            "规范值：male / female / unknown；省略则不回显。"
-        ),
-    )
     use_true_solar_time: bool = Field(
         default=True,
         description="是否按分析经度折算真太阳时（True=真太阳时，False=直接地方时；未提供经度时自动使用直接时间）",
-    )
-    ad: int = Field(
-        default=1,
-        description="Common era flag; offline nongli conversion supports ad=1 only within 1900-01-01 to 2100-12-31",
     )
 
     @field_validator("analysis_latitude", mode="before")

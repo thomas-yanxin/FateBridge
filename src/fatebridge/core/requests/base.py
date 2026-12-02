@@ -90,6 +90,8 @@ class FateBridgeBaseRequest(BaseModel):
 
     model_config = ConfigDict(defer_build=True, extra="forbid")
     input_constraints: ClassVar[tuple[str, ...]] = ()
+    input_profile: ClassVar[str | None] = None
+    profile_fields: ClassVar[tuple[str, ...] | None] = None
 
     @model_validator(mode="after")
     def _validate_calendar_dates(self) -> "FateBridgeBaseRequest":
@@ -219,6 +221,13 @@ class OfflineHouseValidatorMixin:
 class AnalysisDateFields(BaseModel):
     """Shared optional analysis calendar date fields (year, month, day)."""
 
+    input_profile: ClassVar[str | None] = "analysis_date"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_year",
+        "analysis_month",
+        "analysis_day",
+    )
+
     analysis_year: int | None = Field(default=None, description="Analysis year")
     analysis_month: int | None = Field(
         default=None, ge=1, le=12, description="Analysis month (1-12)"
@@ -231,6 +240,15 @@ class AnalysisDateFields(BaseModel):
 class OptionalAnalysisClockFields(AnalysisDateFields):
     """Shared optional analysis clock fields (year, month, day, hour, minute)."""
 
+    input_profile: ClassVar[str | None] = "analysis_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_year",
+        "analysis_month",
+        "analysis_day",
+        "analysis_hour",
+        "analysis_minute",
+    )
+
     analysis_hour: int | None = Field(
         default=None, ge=0, le=23, description="Analysis hour (0-23)"
     )
@@ -241,6 +259,15 @@ class OptionalAnalysisClockFields(AnalysisDateFields):
 
 class RequiredAnalysisClockFields(BaseModel):
     """Shared required analysis clock fields for metaphysics engines."""
+
+    input_profile: ClassVar[str | None] = "analysis_clock"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_year",
+        "analysis_month",
+        "analysis_day",
+        "analysis_hour",
+        "analysis_minute",
+    )
 
     analysis_year: int = Field(description="Analysis year, e.g., 2026")
     analysis_month: int = Field(ge=1, le=12, description="Analysis month (1-12)")
@@ -285,6 +312,12 @@ class RequiredAnalysisClockFields(BaseModel):
 class WesternChartSystemFields(BaseModel):
     """Shared Western chart house-system and zodiac fields."""
 
+    input_profile: ClassVar[str | None] = "chart_system"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "house_system",
+        "zodiac_type",
+    )
+
     house_system: HouseSystem = Field(
         default="placidus",
         description="Canonical snake_case house system name (e.g. 'placidus', 'regiomontanus', 'whole_sign', 'koch', 'equal_mc', 'equal')."
@@ -297,6 +330,14 @@ class WesternChartSystemFields(BaseModel):
 
 class AnalysisLocationMixin(BaseModel):
     """Shared atomic analysis/relocation location fields with place resolution."""
+
+    input_profile: ClassVar[str | None] = "analysis_location"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_place",
+        "analysis_longitude",
+        "analysis_latitude",
+        "analysis_timezone",
+    )
 
     analysis_place: str | None = Field(
         default=None,

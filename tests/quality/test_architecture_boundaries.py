@@ -171,7 +171,6 @@ def test_shared_execution_layer_has_no_domain_specific_imports(
         "fatebridge.core.contracts.sanshi",
         "fatebridge.core.physical_ephemeris_policy",
         "fatebridge.core.astro",
-        "fatebridge.core.response_models",
     )
     for orchestrator in (
         "fatebridge.application.execution",
@@ -220,7 +219,7 @@ def test_application_layer_has_zero_domain_imports(dependency_graph) -> None:
         "fatebridge.core.execution_context",
         "fatebridge.core.public_output",
         "fatebridge.core.receipt_models",
-        "fatebridge.core.reproducibility",
+        "fatebridge.core.solar_model_policy",
         "fatebridge.core.schema_cache",
     )
     violations: list[str] = []

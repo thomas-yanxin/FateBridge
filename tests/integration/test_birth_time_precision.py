@@ -251,12 +251,12 @@ def test_calculate_comprehensive_timing_supports_age_override() -> None:
     )
     dayun_result = calculate_dayun_analysis(person, 42)
 
+    from fatebridge.utils.errors import ParameterError
+
     assert result["dayun"]["dayun_age"] == dayun_result["dayun"]["dayun_age"]
     assert result["dayun"]["current_dayun"] == dayun_result["dayun"]["current_dayun"]
-    conflict = calculate_comprehensive_timing(
-        person, analysis_year=2028, analysis_age=42
-    )
-    assert conflict.get("error") and "analysis_age" in conflict["error"]
+    with pytest.raises(ParameterError, match="analysis_age"):
+        calculate_comprehensive_timing(person, analysis_year=2028, analysis_age=42)
 
 
 def test_calculate_comprehensive_timing_supports_analysis_day_boundaries() -> None:

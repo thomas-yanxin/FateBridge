@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-    from fatebridge.application.discovery import DiscoveryDetail, ToolSurface
+    from fatebridge.application.discovery import DiscoveryDetail
     from fatebridge.application.tool_spec import ServiceResult
 
 __version__ = "0.1.2"
@@ -29,16 +29,11 @@ def discover(
     q: str | None = None,
     tool: str | None = None,
     tools: list[str] | str | None = None,
-    surface: ToolSurface | None = None,
     detail: DiscoveryDetail | None = None,
 ) -> ServiceResult:
     """Discover tools, counts, input schemas, and field contracts."""
     from fatebridge.application.discovery import discover_specs
-    from fatebridge.services.tool_catalog import (
-        all_catalog,
-        get_specs,
-        known_tool_names,
-    )
+    from fatebridge.services.tool_catalog import select_specs_for_discovery
 
     requested_exact: list[str] = []
     if tool is not None and tools is None:
@@ -49,19 +44,10 @@ def discover(
             if isinstance(tools, str)
             else [str(item).strip() for item in tools if str(item).strip()]
         )
-    known = set(known_tool_names())
-    if (
-        requested_exact
-        and family is None
-        and intent is None
-        and tradition is None
-        and input_mode is None
-        and q is None
-        and all(name in known or name == "batch" for name in requested_exact)
-    ):
-        source_specs = get_specs(requested_exact)
-    else:
-        source_specs = all_catalog()
+    has_filters = any(
+        value is not None for value in (family, intent, tradition, input_mode, q)
+    )
+    source_specs = select_specs_for_discovery(requested_exact, has_filters=has_filters)
 
     return discover_specs(
         source_specs,
@@ -72,7 +58,6 @@ def discover(
         q=q,
         tool=tool,
         tools=tools,
-        surface=surface,
         detail=detail,
     )
 
@@ -115,7 +100,9 @@ def run(
     from fatebridge.application.execution import run_tool
     from fatebridge.services.tool_catalog import get_spec, known_tool_names
     from fatebridge.utils.errors import ParameterError, unknown_tool_error
+    from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
+    ensure_runtime_env_loaded()
     spec = get_spec(tool)
     if spec is None:
         return unknown_tool_error(tool, known_tool_names()).as_result()
@@ -156,11 +143,10 @@ def batch(
     """Validate and execute a stateless multi-subject, multi-tool batch calculation."""
     from fatebridge.application.batch import BatchRequest, execute_batch
     from fatebridge.application.execution import run_guarded_operation
-    from fatebridge.services.tool_catalog import (
-        all_catalog,
-        get_specs,
-        known_tool_names,
-    )
+    from fatebridge.services.tool_catalog import select_specs_for_batch
+    from fatebridge.utils.runtime import ensure_runtime_env_loaded
+
+    ensure_runtime_env_loaded()
 
     def _run_batch() -> ServiceResult:
         batch_request = BatchRequest.model_validate(
@@ -173,12 +159,8 @@ def batch(
                 "stop_on_error": stop_on_error,
             }
         )
-        known = set(known_tool_names())
-        requested_names = [call.tool for call in batch_request.calls]
-        batch_specs = (
-            get_specs(requested_names)
-            if all(name in known for name in requested_names)
-            else all_catalog()
+        batch_specs = select_specs_for_batch(
+            [call.tool for call in batch_request.calls]
         )
         return execute_batch(
             {spec.name: spec for spec in batch_specs},

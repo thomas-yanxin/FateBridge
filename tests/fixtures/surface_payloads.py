@@ -397,7 +397,7 @@ REST_POST_CASES = {
     },
     "/api/qimen": lambda: {
         **_metaphysics_payload(),
-        "qimen_options": {"layout": "rotating"},
+        "qimen_options": {"layout": "direct"},
     },
     "/api/taiyi": lambda: {
         **_metaphysics_payload(),
@@ -783,7 +783,7 @@ MCP_CASES = {
     ),
     "qimen": (
         "qimen",
-        lambda: {**_metaphysics_payload(), "qimen_options": {"layout": "rotating"}},
+        lambda: {**_metaphysics_payload(), "qimen_options": {"layout": "direct"}},
     ),
     "taiyi": (
         "taiyi",

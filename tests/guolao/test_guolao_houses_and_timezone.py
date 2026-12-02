@@ -172,15 +172,17 @@ def test_birth_place_resolves_its_own_coordinates_never_silent_beijing() -> None
                 "birth_timezone": "Asia/Shanghai",
             }
         )
-    missing_direct = calculate_guolao_chart(
-        birth_year=1990,
-        birth_month=5,
-        birth_day=15,
-        birth_hour=14,
-        birth_timezone="Asia/Shanghai",
-    )
-    assert "error" in missing_direct
-    assert missing_direct["issues"][0]["code"] == "missing_coordinates"
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError) as missing_exc:
+        calculate_guolao_chart(
+            birth_year=1990,
+            birth_month=5,
+            birth_day=15,
+            birth_hour=14,
+            birth_timezone="Asia/Shanghai",
+        )
+    assert missing_exc.value.issues[0]["code"] == "missing_coordinates"
 
 
 def test_legacy_tropic_zodiac_alias_is_rejected() -> None:
@@ -195,9 +197,8 @@ def test_legacy_tropic_zodiac_alias_is_rejected() -> None:
                 "zodiac_type": "Tropic",
             }
         )
-    result = _chart(zodiac_type="Tropic")
-    assert result["error_code"] == "validation_error"
-    assert result["status_code"] == 400
+    with pytest.raises(ValueError, match="zodiac_type"):
+        _chart(zodiac_type="Tropic")
 
 
 @pytest.mark.parametrize("place", [None, "未提供", "虚构的未知出生地", "通州区"])
@@ -217,15 +218,12 @@ def test_unresolved_timezone_rejects_before_native_ephemeris_calls(
     monkeypatch.setattr(guolao.runtime, "ephemeris_call", forbidden)
     with pytest.raises(ValueError, match="birth_timezone"):
         guolao.build_chart(birth)
-    result = calculate_guolao_chart(
-        **CASE,
-        birth_place=place,
-        use_true_solar_time=solar,
-    )
-    assert result["error_code"] == "validation_error"
-    assert result["status_code"] == 400 and not result["retryable"]
-    assert "坐标不能代替民用时区" in result["error"]
-    assert "bodies" not in result
+    with pytest.raises(ValueError, match="坐标不能代替民用时区"):
+        calculate_guolao_chart(
+            **CASE,
+            birth_place=place,
+            use_true_solar_time=solar,
+        )
 
 
 def test_direct_temporal_layer_rejects_unknown_birth_before_reading_a_payload() -> None:
@@ -257,8 +255,8 @@ def test_shared_default_stays_tagged_but_western_chart_requires_a_known_zone() -
     assert birth.timezone == "UTC" and birth.timezone_source == "default_utc"
     known = build_astro_birth_info(**CASE, birth_timezone="UTC")
     assert replace(known, latitude=40).timezone_source == "birth_timezone"
-    missing = calculate_core_chart_analysis(**CASE, chart_variant="chart")
-    assert missing["error_code"] == "validation_error" and missing["status_code"] == 400
+    with pytest.raises(ValueError, match="birth_timezone"):
+        calculate_core_chart_analysis(**CASE, chart_variant="chart")
     explicit = calculate_core_chart_analysis(
         **CASE, chart_variant="chart", birth_timezone="UTC"
     )

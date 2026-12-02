@@ -7,7 +7,7 @@ from datetime import date, datetime
 from pydantic import JsonValue
 
 from fatebridge.core.mayan.calendar import build_mayan_calendar_result
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 
 
 def _parse_iso_analysis_datetime(value: datetime | date | str) -> date:
@@ -37,7 +37,6 @@ def _validate_civil(year: int, month: int, day: int, *, path: str) -> None:
         ) from exc
 
 
-@calculation_guard("玛雅历计算")
 def calculate_mayan_calendar(
     *,
     birth_year: int,

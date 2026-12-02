@@ -13,15 +13,12 @@ from fatebridge.core.predictive._common import (
 )
 from fatebridge.core.predictive.firdaria import validate_calendar_firdaria_inputs
 from fatebridge.core.predictive.western_timing import (
-    STANDALONE_TOOL_ANALYSIS_TYPES,
     build_western_timing_payload,
     build_western_timing_tool_payload,
 )
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.house_systems import canonical_house_system_name
 
 
-@calculation_guard("西占推运与返照分析")
 def calculate_western_timing_analysis(
     *,
     birth_year: int,
@@ -228,5 +225,4 @@ def calculate_timing_tool(
     tool_name: str,
     **kwargs: Any,
 ) -> dict[str, Any]:
-    analysis_type = STANDALONE_TOOL_ANALYSIS_TYPES[tool_name]
-    return calculation_guard(analysis_type)(_run_timing_tool)(tool_name, **kwargs)
+    return _run_timing_tool(tool_name, **kwargs)

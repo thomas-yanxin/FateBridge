@@ -1,6 +1,9 @@
-"""Attribute runtime engine and approximation facts to an execution receipt."""
+"""Attribute runtime engine, approximation, clock, and replay facts to an execution receipt."""
+
+from __future__ import annotations
 
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TypeGuard
@@ -8,7 +11,8 @@ from uuid import uuid4
 
 from pydantic import JsonValue
 
-from fatebridge.application.tool_spec import ApproximationDetector, ServiceResult
+from fatebridge.core.execution_context import CallClock
+from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 
 DEFAULT_ENGINE = "fatebridge-offline"
 
@@ -19,18 +23,6 @@ class RuntimeInspection:
     has_downgraded_model: bool
     ephemeris_model: str | None = None
     has_truncated_hits: bool = False
-
-
-DOWNGRADED_EPHEMERIS_MODELS = frozenset(
-    {
-        "moshier",
-        "mixed",
-        "fatebridge_analytic_solar_v1",
-        "fatebridge_complete_moshier_solar_v2",
-        # note (ephemeris): Bounded DE441 source coverage keeps the downgraded status.
-        "fatebridge_de441_solar_v1",
-    }
-)
 
 
 _TRUNCATED_HIT_LIST_KEYS = (
@@ -68,12 +60,7 @@ def _is_truncated_record(current: dict[str, JsonValue]) -> bool:
     return False
 
 
-def _inspect_runtime(
-    payload: dict[str, JsonValue],
-    *,
-    should_check_downgrade: bool = True,
-    approximate_record: ApproximationDetector | None = None,
-) -> RuntimeInspection:
+def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
     """Extract runtime engine, ephemeris_model, downgrade status, and hit truncation in one BFS pass."""
     queue: deque[JsonValue] = deque([payload])
     seen_dictionary_ids: set[int] = set()
@@ -109,22 +96,17 @@ def _inspect_runtime(
 
             model = current.get("ephemeris_model")
             if isinstance(model, str) and model:
-                model_is_downgraded = model.lower() in DOWNGRADED_EPHEMERIS_MODELS
+                model_is_downgraded = is_downgraded_ephemeris_model(model)
                 if ephemeris_model is None or (
                     model_is_downgraded
-                    and ephemeris_model.lower() not in DOWNGRADED_EPHEMERIS_MODELS
+                    and not is_downgraded_ephemeris_model(ephemeris_model)
                 ):
                     ephemeris_model = model
-                if should_check_downgrade and not has_downgraded_model:
+                if not has_downgraded_model:
                     has_downgraded_model = model_is_downgraded
 
-            if should_check_downgrade and not has_downgraded_model:
-                if approximate_record is not None and approximate_record(current):
-                    has_downgraded_model = True
-
-            if not has_truncated_hits_flag:
-                if _is_truncated_record(current):
-                    has_truncated_hits_flag = True
+            if not has_truncated_hits_flag and _is_truncated_record(current):
+                has_truncated_hits_flag = True
 
             queue.extend(
                 value
@@ -146,53 +128,60 @@ def _inspect_runtime(
     )
 
 
-def has_truncated_hits(payload: dict[str, JsonValue]) -> bool:
-    """Return True when any dict in payload reports truncated aspect/hit events."""
-    return _inspect_runtime(payload, should_check_downgrade=False).has_truncated_hits
-
-
 def engine_is_approximate(engine: str) -> bool:
     """Identify orbital-approximation and mixed-precision engine labels."""
     lowered = engine.lower()
     return "approximate" in lowered or lowered.startswith("mixed")
 
 
-def build_run_metadata(
+def receipt_read_clock(metadata: Mapping[str, JsonValue]) -> bool:
+    """Return True when a run_metadata mapping records an implicit clock read."""
+    clock_timezones = metadata.get("clock_timezones")
+    warnings = metadata.get("warnings")
+    return (isinstance(clock_timezones, list) and bool(clock_timezones)) or (
+        isinstance(warnings, list) and "current_time_frozen" in warnings
+    )
+
+
+def build_execution_metadata(
     payload: dict[str, JsonValue],
     *,
     tool_name: str,
-    approximate_record: ApproximationDetector | None = None,
+    clock: CallClock,
+    elapsed_ms: float,
+    generated_seed: bool = False,
+    replay_overrides: dict[str, JsonValue] | None = None,
 ) -> dict[str, JsonValue]:
-    existing = payload.get("run_metadata")
-    if isinstance(existing, dict):
-        return existing
+    """Build the full RunMetadata dict in a single BFS pass over the service payload."""
+    inspection = _inspect_runtime(payload)
+    is_approximate = (
+        engine_is_approximate(inspection.engine) or inspection.has_downgraded_model
+    )
+    warnings: list[JsonValue] = []
+    if clock.reads:
+        warnings.append("current_time_frozen")
+    if generated_seed:
+        warnings.append("random_seed_generated")
+    if is_approximate:
+        warnings.append("approximate_engine")
+    if inspection.has_truncated_hits:
+        warnings.append("hits_truncated")
 
-    run_id = uuid4().hex
-    inspection = _inspect_runtime(payload, approximate_record=approximate_record)
     metadata: dict[str, JsonValue] = {
-        "run_id": run_id,
+        "run_id": uuid4().hex,
         "tool_name": tool_name,
         "generated_at": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
         "engine": inspection.engine,
-        "engine_is_approximate": engine_is_approximate(inspection.engine)
-        or inspection.has_downgraded_model,
+        "engine_is_approximate": is_approximate,
+        "as_of": clock.instant.isoformat().replace("+00:00", "Z"),
+        "warnings": warnings,
+        "duration_ms": round(elapsed_ms, 3),
     }
     if inspection.ephemeris_model is not None:
         metadata["ephemeris_model"] = inspection.ephemeris_model
+    clock_timezones: list[JsonValue] = list(sorted(clock.reads))
+    if clock_timezones:
+        metadata["clock_timezones"] = clock_timezones
+    if replay_overrides:
+        metadata["replay_overrides"] = dict(replay_overrides)
     return metadata
-
-
-def attach_run_metadata(
-    payload: dict[str, JsonValue],
-    *,
-    tool_name: str,
-    approximate_record: ApproximationDetector | None = None,
-) -> ServiceResult:
-    if isinstance(payload.get("run_metadata"), dict):
-        return payload
-    return {
-        **payload,
-        "run_metadata": build_run_metadata(
-            payload, tool_name=tool_name, approximate_record=approximate_record
-        ),
-    }

@@ -17,13 +17,13 @@ from fatebridge.application.tool_spec import (
     ServiceResult,
     ToolSpec,
 )
-from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
 _TIMING_REQ = "fatebridge.core.requests.timing"
 _CAL_REQ = "fatebridge.core.requests.calendar"
+_BAZI_OUT = "fatebridge.core.contracts.bazi"
 
 calculate_comprehensive_timing = service_ref(
     "fatebridge.services.timing", "calculate_comprehensive_timing"
@@ -52,15 +52,6 @@ calculate_liuyue_analysis = service_ref(
 calculate_nongli_time = service_ref(
     "fatebridge.services.calendar_tools", "calculate_nongli_time"
 )
-
-
-def resolve_bazi_analysis_time_defaults(
-    result: ServiceResult, current: list[str]
-) -> list[str]:
-    reference = result.get("analysis_context")
-    if isinstance(reference, dict):
-        return list(reference["defaulted_from_clock"])
-    return current
 
 
 def _validate_jieqi_year_output(
@@ -102,6 +93,7 @@ SPECS: list[ToolSpec] = [
         name="bazi_timing",
         bind=bind_person(calculate_comprehensive_timing),
         request_model_loader=request_model_ref(_TIMING_REQ, "TimingAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziTimingOutput"),
         required_output_fields=(
             "four_pillars",
             "dayun",
@@ -110,7 +102,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="时运综合：整合大运（含起运前小运/童限）/流年/流月/流日/流时及全量干支交互。",
         operation_label_zh="时运综合分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
@@ -134,7 +125,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/timing",
         cpu_bound=True,
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         omit_views={
             "interactions": OmitView(
                 paths=("interaction_analysis",),
@@ -183,10 +173,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_luck_cycles",
         bind=bind_person(calculate_dayun_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "DayunAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziLuckCyclesOutput"),
         required_output_fields=("dayun",),
         summary="大运时间轴、童限倒计时(X年Y月Z日)与起运前小运；省略日期按 as_of。",
         operation_label_zh="大运分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
@@ -208,7 +198,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/timing/luck-cycles",
         cpu_bound=True,
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         omit_views={
             "timing_context": OmitView(
                 paths=("timing_context",),
@@ -222,10 +211,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_yearly_timing",
         bind=bind_person(calculate_liunian_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "LiunianAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziYearlyTimingOutput"),
         required_output_fields=("liunian",),
         summary="流年分析（含十神、刑冲合害破暗合及流年神煞）。",
         operation_label_zh="流年分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
@@ -244,7 +233,6 @@ SPECS: list[ToolSpec] = [
             "timing",
         ),
         rest_path="/api/bazi/timing/yearly",
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         cpu_bound=True,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
@@ -259,10 +247,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_monthly_timing",
         bind=bind_person(calculate_liuyue_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "LiuyueAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziMonthlyTimingOutput"),
         required_output_fields=("liuyue",),
         summary="十二节换月流月分析（支持未知时辰三柱、区间采样口径与月内运年切换提示及干支交互）；省略日期按 as_of。",
         operation_label_zh="流月分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed", "birth_date_only"),
@@ -283,7 +271,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/timing/monthly",
         cpu_bound=True,
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
@@ -302,10 +289,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_daily_timing",
         bind=bind_person(calculate_liuri_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "LiuriAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziDailyTimingOutput"),
         required_output_fields=("liuri",),
         summary="流日分析（含早晚子时政策、完整干支交互与神煞）；省略日期按 as_of。",
         operation_label_zh="流日分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
@@ -320,7 +307,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/timing/daily",
         cpu_bound=True,
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
@@ -335,10 +321,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_hourly_timing",
         bind=bind_person(calculate_liushi_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "LiushiAnalysisRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziHourlyTimingOutput"),
         required_output_fields=("liushi",),
         summary="流时（时辰）分析（含早晚子时政策与完整干支交互）；省略日期按 as_of。",
         operation_label_zh="流时分析",
-        family="timing",
         tradition="bazi",
         intent=("timing",),
         input_modes=("birth_timed",),
@@ -353,7 +339,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/timing/hourly",
         cpu_bound=True,
-        resolve_time_defaults=resolve_bazi_analysis_time_defaults,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "analysis_calendar": _ANALYSIS_CALENDAR_VIEW,
@@ -368,10 +353,10 @@ SPECS: list[ToolSpec] = [
         name="solar_term_timeline",
         bind=bind_person(calculate_jieqi_timeline_analysis),
         request_model_loader=request_model_ref(_TIMING_REQ, "JieqiTimelineRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "SolarTermTimelineOutput"),
         required_output_fields=("jieqi_timeline",),
         summary="节气时间轴分析。",
         operation_label_zh="节气时间轴分析",
-        family="timing",
         tradition="bazi",
         intent=("timing", "reference"),
         input_modes=("birth_timed",),
@@ -387,7 +372,6 @@ SPECS: list[ToolSpec] = [
             "timing",
         ),
         rest_path="/api/calendar/solar-term-timeline",
-        reproducibility=ReproducibilityPolicy(current_time_fields=("analysis_year",)),
         cpu_bound=True,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
@@ -416,11 +400,11 @@ SPECS: list[ToolSpec] = [
         name="solar_terms_for_year",
         bind=bind_kwargs(calculate_jieqi_year),
         request_model_loader=request_model_ref(_CAL_REQ, "JieqiYearRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "SolarTermsForYearOutput"),
         required_output_fields=("analysis_context", "year"),
         required_output_validator=_validate_jieqi_year_output,
         summary="指定年份节气时刻表。",
         operation_label_zh="节气年表",
-        family="timing",
         tradition="reference",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
@@ -442,10 +426,10 @@ SPECS: list[ToolSpec] = [
         name="lunar_calendar_time",
         bind=bind_kwargs(calculate_nongli_time),
         request_model_loader=request_model_ref(_CAL_REQ, "NongliTimeRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "LunarCalendarTimeOutput"),
         required_output_fields=("nongli", "four_pillars"),
         summary="由公历日期与时刻换算农历、节气及干支上下文。",
         operation_label_zh="农历时间",
-        family="timing",
         tradition="reference",
         intent=("reference",),
         input_modes=("reference_lookup", "event_clock"),
@@ -470,8 +454,5 @@ SPECS: list[ToolSpec] = [
                 purpose="展开同次农历时间关联的梅花数理信息。",
             ),
         },
-        batch_policy=BatchInputPolicy(
-            subject_mode="none", context_prefixes=("analysis_",)
-        ),
     ),
 ]

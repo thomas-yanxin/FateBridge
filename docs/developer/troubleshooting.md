@@ -10,7 +10,6 @@
 | --- | --- |
 | 无法导入包、环境缺失或异步测试报错 | [安装和导入](#安装和导入) |
 | 服务不通、端口占用或 MCP 无工具 / 列表不全 | [服务启动与连接](#服务启动与连接) |
-| 桌面 Codex 与终端 CLI 模型或连接不一致 | [Codex 桌面版与终端 CLI 不一致](#codex-桌面版与终端-cli-不一致) |
 | 401 / 404 / 400 / 422 / 503 或 CLI 非零退出 | [鉴权与错误码排查](#鉴权与错误码排查) |
 | 出生时刻、地点解析或真太阳时与预期不符 | [出生信息与时间口径](#出生信息与时间口径) |
 | 星历精度降级、`de441_archive_missing` 或数据源冲突 | [占星与星历排查](#占星与星历排查) |
@@ -57,10 +56,6 @@ curl http://localhost:8011/health
 1. 运行 `fatebridge doctor --mcp` 验证独立 stdio 进程（MCP 默认提供 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具，0 资源，不会自动开启 HTTP URL）。
 2. 检查客户端配置的 `command` 是否为 `doctor` 输出的 `executable` 绝对路径，以及是否将普通日志写到了 `stdout`（stdio 协议要求日志只写 `stderr`）。
 3. 检查启动环境中的 `FATEBRIDGE_MCP_FAMILIES` 是否限制了公开 `family`；需要 URL 接入时须按 [HTTP 与远程部署](../agent/mcp-deployment.md#http-与远程部署)启动 FastMCP HTTP runner，REST 的 `8010` 端口不提供 MCP。
-
-### Codex 桌面版与终端 CLI 不一致
-
-运行 `fatebridge doctor` 检查 `codex.cli`。桌面版读取的 `CODEX_CLI_PATH` 可能与终端 `PATH` 中的 `codex` 版本或配置不同；按 `doctor` 输出的 `codex.add_command` 注册后重启连接并在新聊天确认。
 
 ## 鉴权与错误码排查
 

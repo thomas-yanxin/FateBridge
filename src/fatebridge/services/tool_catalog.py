@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import replace
-from functools import lru_cache, partial
+from functools import lru_cache
 
 from fatebridge.application.domain_plugin import DomainPlugin, assemble_catalog
 from fatebridge.application.tool_spec import (
@@ -12,12 +12,13 @@ from fatebridge.application.tool_spec import (
     _UNSET_REQUEST_MODEL,
     ToolSpec,
 )
-from fatebridge.core.response_models import output_model_for
 
 
-def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
+def _enrich_builtin_spec(spec: ToolSpec, *, family: str | None = None) -> ToolSpec:
     if not spec.required_output_fields:
         raise ValueError(f"ToolSpec {spec.name!r} must declare required_output_fields")
+    if not spec.rest_path:
+        raise ValueError(f"ToolSpec {spec.name!r} must declare rest_path")
     if spec.tradition is None:
         raise ValueError(f"ToolSpec {spec.name!r} must declare tradition")
     if not spec.intent:
@@ -30,19 +31,21 @@ def _enrich_builtin_spec(spec: ToolSpec) -> ToolSpec:
     has_explicit_output = (
         spec_dict.get("output_model", _UNSET_OUTPUT_MODEL) is not _UNSET_OUTPUT_MODEL
     )
+    if not has_explicit_output and spec.output_model_loader is None:
+        raise ValueError(
+            f"ToolSpec {spec.name!r} must declare output_model or output_model_loader"
+        )
     has_explicit_request = (
         spec_dict.get("request_model", _UNSET_REQUEST_MODEL) is not _UNSET_REQUEST_MODEL
     )
     return replace(
         spec,
+        family=family if family is not None else spec.family,
         request_model=(
             spec.request_model if has_explicit_request else _UNSET_REQUEST_MODEL
         ),
         output_model=(
             spec.output_model if has_explicit_output else _UNSET_OUTPUT_MODEL
-        ),
-        output_model_loader=(
-            spec.output_model_loader or partial(output_model_for, spec.name)
         ),
     )
 
@@ -77,6 +80,12 @@ def known_tool_names() -> tuple[str, ...]:
     return tuple(sorted(_specs_by_name()))
 
 
+def _plugin(name: str, specs: Sequence[ToolSpec]) -> DomainPlugin:
+    return DomainPlugin(
+        name, tuple(_enrich_builtin_spec(spec, family=name) for spec in specs)
+    )
+
+
 @lru_cache(maxsize=1)
 def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     from fatebridge.services.catalog.astrology import SPECS as ASTROLOGY_SPECS
@@ -98,28 +107,22 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
     from fatebridge.services.catalog.ziwei import SPECS as ZIWEI_SPECS
 
     plugins: tuple[DomainPlugin, ...] = (
-        DomainPlugin("bazi", tuple(BAZI_SPECS)),
-        DomainPlugin("compatibility", tuple(COMPATIBILITY_SPECS)),
-        DomainPlugin("timing", tuple(TIMING_SPECS)),
-        DomainPlugin("divination", tuple(DIVINATION_SPECS)),
-        DomainPlugin("metaphysics", (*ZIWEI_SPECS, *SANSHI_SPECS)),
-        DomainPlugin("knowledge", tuple(REFERENCE_SPECS)),
-        DomainPlugin("astro", tuple(ASTROLOGY_SPECS)),
-        DomainPlugin("western_timing", tuple(WESTERN_TIMING_SPECS)),
-        DomainPlugin("western_lifespan", tuple(WESTERN_LIFESPAN_SPECS)),
-        DomainPlugin("western_event", tuple(WESTERN_EVENTS_SPECS)),
-        DomainPlugin("fengshui", tuple(FENGSHUI_SPECS)),
-        DomainPlugin("mayan", tuple(MAYAN_SPECS)),
-        DomainPlugin("numerology", tuple(NUMEROLOGY_SPECS)),
-        DomainPlugin("psychometrics", tuple(PSYCHOMETRICS_SPECS)),
+        _plugin("bazi", BAZI_SPECS),
+        _plugin("compatibility", COMPATIBILITY_SPECS),
+        _plugin("timing", TIMING_SPECS),
+        _plugin("divination", DIVINATION_SPECS),
+        _plugin("metaphysics", (*ZIWEI_SPECS, *SANSHI_SPECS)),
+        _plugin("knowledge", REFERENCE_SPECS),
+        _plugin("astro", ASTROLOGY_SPECS),
+        _plugin("western_timing", WESTERN_TIMING_SPECS),
+        _plugin("western_lifespan", WESTERN_LIFESPAN_SPECS),
+        _plugin("western_event", WESTERN_EVENTS_SPECS),
+        _plugin("fengshui", FENGSHUI_SPECS),
+        _plugin("mayan", MAYAN_SPECS),
+        _plugin("numerology", NUMEROLOGY_SPECS),
+        _plugin("psychometrics", PSYCHOMETRICS_SPECS),
     )
-    for plugin in plugins:
-        for spec in plugin.specs:
-            if spec.family != plugin.name:
-                raise ValueError(
-                    f"ToolSpec {spec.name!r} family {spec.family!r} != plugin {plugin.name!r}"
-                )
-    catalog = [_enrich_builtin_spec(spec) for spec in assemble_catalog(plugins)]
+    catalog = assemble_catalog(plugins)
     return plugins, catalog
 
 
@@ -133,9 +136,20 @@ def all_catalog() -> list[ToolSpec]:
     return _load_full_catalog()[1]
 
 
-def rest_specs() -> list[ToolSpec]:
-    return [s for s in all_catalog() if s.rest_path]
+def select_specs_for_discovery(
+    requested_exact: Sequence[str], *, has_filters: bool
+) -> list[ToolSpec]:
+    """Return exact-matched specs when possible, else the full catalog."""
+    if requested_exact and not has_filters:
+        known = _specs_by_name()
+        if all(name in known or name == "batch" for name in requested_exact):
+            return get_specs(requested_exact)
+    return all_catalog()
 
 
-def mcp_specs() -> list[ToolSpec]:
-    return [s for s in all_catalog() if s.expose_mcp]
+def select_specs_for_batch(tool_names: Sequence[str]) -> list[ToolSpec]:
+    """Return requested specs when every batch call tool is known, else full catalog."""
+    known = _specs_by_name()
+    if all(name in known for name in tool_names):
+        return get_specs(tool_names)
+    return all_catalog()

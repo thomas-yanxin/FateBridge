@@ -10,10 +10,8 @@ from fatebridge.core.heluo.judgment import (
     MonthAssignmentMethod,
 )
 from fatebridge.core.numerology.canping_result import build_canping_result
-from fatebridge.utils.errors import calculation_guard
 
 
-@calculation_guard("邵子参评数分析")
 def calculate_canping_analysis(
     *,
     birth_year: int,
@@ -56,7 +54,6 @@ def calculate_canping_analysis(
     )
 
 
-@calculation_guard("河洛理数分析")
 def calculate_heluo_analysis(
     *,
     birth_year: int,

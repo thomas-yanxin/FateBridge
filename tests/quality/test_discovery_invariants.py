@@ -620,8 +620,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
     assert "QimenOptions" in by_name["qimen"]["input_models"]
     assert (
-        "layout(direct|rotating|fei)=direct"
-        in by_name["qimen"]["input_models"]["QimenOptions"]
+        "layout(direct|fei)=direct" in by_name["qimen"]["input_models"]["QimenOptions"]
     )
     assert "House" in by_name["fengshui_assess"]["input_models"]
     assert (
@@ -694,12 +693,74 @@ def _unwrap_request_annotation(annotation: object) -> object:
 def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all_86_tools() -> (
     None
 ):
-    for spec in all_catalog():
-        for fname, field_info in spec.request_model.model_fields.items():
-            base = _unwrap_request_annotation(field_info.annotation)
+    from pydantic import BaseModel
+
+    from fatebridge.utils.typing_utils import non_none_branches
+
+    def _check_model_recursively(
+        model: type[BaseModel],
+        path: str,
+        seen: set[type[BaseModel]],
+        *,
+        allowed_discriminator: str | None = None,
+    ) -> None:
+        if model in seen:
+            return
+        seen.add(model)
+        for fname, field_info in model.model_fields.items():
+            fpath = f"{path}.{fname}"
+            ge_val: object = None
+            le_val: object = None
+            field_discriminator = getattr(field_info, "discriminator", None)
+            for meta in field_info.metadata:
+                if hasattr(meta, "ge"):
+                    ge_val = getattr(meta, "ge")
+                if hasattr(meta, "le"):
+                    le_val = getattr(meta, "le")
+                if field_discriminator is None and hasattr(meta, "discriminator"):
+                    field_discriminator = getattr(meta, "discriminator")
             assert not (
-                get_origin(base) is Literal and len(get_args(base)) == 1
-            ), f"{spec.name}.{fname} is a dead single-value Literal switch"
+                ge_val is not None and le_val is not None and ge_val == le_val
+            ), f"{fpath} is a constant numeric field (ge == le == {ge_val!r})"
+
+            for branch in non_none_branches(field_info.annotation):
+                base = _unwrap_request_annotation(branch)
+                if not (
+                    fname == allowed_discriminator
+                    and get_origin(base) is Literal
+                    and len(get_args(base)) == 1
+                ):
+                    assert not (
+                        get_origin(base) is Literal and len(get_args(base)) == 1
+                    ), f"{fpath} is a dead single-value Literal switch"
+                if isinstance(base, type) and issubclass(base, BaseModel):
+                    _check_model_recursively(
+                        base,
+                        fpath,
+                        seen,
+                        allowed_discriminator=(
+                            field_discriminator
+                            if isinstance(field_discriminator, str)
+                            else None
+                        ),
+                    )
+                else:
+                    for arg in get_args(base):
+                        for sub in non_none_branches(arg):
+                            if isinstance(sub, type) and issubclass(sub, BaseModel):
+                                _check_model_recursively(
+                                    sub,
+                                    fpath,
+                                    seen,
+                                    allowed_discriminator=(
+                                        field_discriminator
+                                        if isinstance(field_discriminator, str)
+                                        else None
+                                    ),
+                                )
+
+    for spec in all_catalog():
+        _check_model_recursively(spec.request_model, spec.name, set())
 
         brief_env = fatebridge.discover(tool=spec.name)
         assert brief_env["detail"] == "brief"

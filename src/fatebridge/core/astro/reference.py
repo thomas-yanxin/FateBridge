@@ -5,6 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from fatebridge.core.astro import runtime
+from fatebridge.utils.house_systems import (
+    HOUSE_SYSTEM_SPECS_BY_KEY,
+    HOUSE_SYSTEM_SPECS_BY_OFFLINE_CODE,
+    HouseSystem,
+)
 
 PHYSICAL_BODIES = (
     "sun",
@@ -200,61 +205,17 @@ RELATIVE_ZODIACAL_LABELS_ZH = {
 
 
 RELATIVE_HOUSE_SYSTEM_SPECS: dict[int, dict[str, Any]] = {
-    0: {
-        "key": "whole_sign",
-        "label_zh": "整宫制",
-        "swisseph_code": b"W",
-    },
-    1: {
-        "key": "alcabitus",
-        "label_zh": "Alcabitus",
-        "swisseph_code": b"B",
-    },
-    2: {
-        "key": "regiomontanus",
-        "label_zh": "Regiomontanus",
-        "swisseph_code": b"R",
-    },
-    3: {
-        "key": "placidus",
-        "label_zh": "Placidus",
-        "swisseph_code": b"P",
-    },
-    4: {
-        "key": "koch",
-        "label_zh": "Koch",
-        "swisseph_code": b"K",
-    },
-    5: {
-        "key": "vehlow_equal",
-        "label_zh": "Vehlow Equal",
-        "swisseph_code": b"V",
-    },
-    6: {
-        "key": "polich_page",
-        "label_zh": "Polich Page",
-        "swisseph_code": b"T",
-    },
-    7: {
-        "key": "sripati",
-        "label_zh": "Sripati",
-        "swisseph_code": b"S",
-    },
-    8: {
-        "key": "equal_mc",
-        "label_zh": "天顶为第10宫宫头的等宫制",
-        "swisseph_code": b"D",
-    },
-    9: {
-        "key": "equal",
-        "label_zh": "等宫制（上升起点）",
-        "swisseph_code": b"E",
-        "public_code": None,
-    },
+    code: {
+        "key": spec.key,
+        "label_zh": spec.label_zh,
+        "swisseph_code": spec.resolved_swisseph_code,
+        **({"public_code": None} if spec.public_code is None else {}),
+    }
+    for code, spec in HOUSE_SYSTEM_SPECS_BY_OFFLINE_CODE.items()
 }
 
 
-CORE_CHART_DEFAULT_HOUSE_SYSTEMS = {
+CORE_CHART_DEFAULT_HOUSE_SYSTEMS: dict[str, HouseSystem] = {
     # Placidus is the de-facto default of modern Western (tropical) astrology
     # software, so the natal chart matches what users see elsewhere.  chart13's
     # equal-from-MC default is intentional (its 13-sign frame is not quadrant
@@ -267,11 +228,9 @@ CORE_CHART_DEFAULT_HOUSE_SYSTEMS = {
 }
 
 
-CORE_CHART_DEFAULT_HOUSE_LABELS_ZH = {
-    "equal": "等宫制（上升起点）",
-    "equal_mc": "天顶为第10宫宫头的等宫制",
-    "placidus": "Placidus",
-    "whole_sign": "整宫制",
+CORE_CHART_DEFAULT_HOUSE_LABELS_ZH: dict[str, str] = {
+    key: HOUSE_SYSTEM_SPECS_BY_KEY[key].label_zh
+    for key in sorted({"equal", *CORE_CHART_DEFAULT_HOUSE_SYSTEMS.values()})
 }
 
 

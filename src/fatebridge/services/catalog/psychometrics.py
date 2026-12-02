@@ -77,7 +77,6 @@ SPECS: list[ToolSpec] = [
         required_output_validator=_make_scale_validator("IPIP-50", "domains", 5),
         summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
         operation_label_zh="IPIP大五人格量表",
-        family="psychometrics",
         tradition="psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
@@ -103,7 +102,6 @@ SPECS: list[ToolSpec] = [
             "assessment",
         ),
         rest_path="/api/psychometrics/ipip-big-five",
-        uses_astronomy_runtime=False,
         omit_views={
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
@@ -122,7 +120,6 @@ SPECS: list[ToolSpec] = [
         required_output_validator=_make_scale_validator("Jungian-32", "dichotomies", 4),
         summary="荣格心理类型32题双极量表（I人/E人及四维16型）：列题项或计算四维连续极性分、四字母类型、气质型与Grant八维认知功能栈。",
         operation_label_zh="荣格心理类型量表",
-        family="psychometrics",
         tradition="psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
@@ -153,7 +150,6 @@ SPECS: list[ToolSpec] = [
             "psychometrics",
         ),
         rest_path="/api/psychometrics/jungian-type",
-        uses_astronomy_runtime=False,
         omit_views={
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
@@ -176,7 +172,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="恋爱能力30题五维评估量表：列题项或计算依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限。",
         operation_label_zh="恋爱能力五维量表",
-        family="psychometrics",
         tradition="psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
@@ -206,7 +201,6 @@ SPECS: list[ToolSpec] = [
             "psychometrics",
         ),
         rest_path="/api/psychometrics/romantic-competence",
-        uses_astronomy_runtime=False,
         omit_views={
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
@@ -225,7 +219,6 @@ SPECS: list[ToolSpec] = [
         required_output_validator=_make_scale_validator("Enneagram-45", "types", 9),
         summary="九型人格45题标准量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
         operation_label_zh="九型人格量表",
-        family="psychometrics",
         tradition="psychometrics",
         intent=("natal",),
         input_modes=("questionnaire",),
@@ -253,7 +246,6 @@ SPECS: list[ToolSpec] = [
             "psychometrics",
         ),
         rest_path="/api/psychometrics/enneagram",
-        uses_astronomy_runtime=False,
         omit_views={
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),

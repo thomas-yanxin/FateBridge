@@ -6,8 +6,6 @@ import json
 import os
 import platform
 import shlex
-import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -34,26 +32,18 @@ from fatebridge.core.ephemeris_runtime import effective_ephemeris_search_path
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
+    ensure_runtime_env_loaded,
     get_auto_download_ephemeris,
-    get_codex_cli_path,
     get_configured_fatebridge_home,
     get_de440_solar_dir,
     get_de441_dir,
     get_mcp_families,
-    is_codex_desktop_originator,
-    load_runtime_env,
 )
 
 STDIO_CALL_TIMEOUT_SECONDS = 30
 STDIO_PROBE_TIMEOUT_SECONDS = 40
 STDIO_ERROR_MESSAGE_CHARS = 2048
 STDIO_LOG_TAIL_BYTES = 8192
-
-
-class CodexCliResolution(TypedDict):
-    path: str
-    source: Literal["desktop", "running_desktop", "PATH", "not_installed"]
-    path_cli: str
 
 
 class DependencyStatus(TypedDict):
@@ -77,51 +67,6 @@ class StdioFailureDetails(TypedDict):
     error_type: str
     error: str
     server_stderr: str
-
-
-def resolve_codex_cli() -> CodexCliResolution:
-    """Prefer the running desktop's CLI to an unrelated PATH installation."""
-    desktop = get_codex_cli_path()
-    terminal = shutil.which("codex")
-    if desktop and Path(desktop).is_file() and os.access(desktop, os.X_OK):
-        return {"path": desktop, "source": "desktop", "path_cli": terminal or ""}
-    if not desktop and is_codex_desktop_originator():
-        running = _running_desktop_cli()
-        if running:
-            return {
-                "path": running,
-                "source": "running_desktop",
-                "path_cli": terminal or "",
-            }
-    return {
-        "path": terminal or "codex",
-        "source": "PATH" if terminal else "not_installed",
-        "path_cli": terminal or "",
-    }
-
-
-def _running_desktop_cli() -> str | None:
-    """Discover a unique actual macOS app CLI; process arguments are never read."""
-    if platform.system() != "Darwin":
-        return None
-    try:
-        result = subprocess.run(
-            ["ps", "-axo", "comm"], capture_output=True, text=True, timeout=2
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return None
-    if result.returncode:
-        return None
-    candidates = {
-        line.strip()
-        for line in result.stdout.splitlines()
-        if line.strip().endswith("/codex")
-        and ".app/Contents/" in line
-        and Path(line.strip()).is_file()
-        and os.access(line.strip(), os.X_OK)
-    }
-    # note (desktop): Fall back to PATH if more than one app is active.
-    return next(iter(candidates)) if len(candidates) == 1 else None
 
 
 class _StdioProbeError(RuntimeError):
@@ -310,7 +255,7 @@ def diagnose(
     family: str | None = None,
 ) -> ServiceResult:
     if mcp:
-        load_runtime_env()
+        ensure_runtime_env_loaded()
     family = family if family is not None else (get_mcp_families() or "")
     try:
         selected = select_mcp_specs(
@@ -342,11 +287,6 @@ def diagnose(
             }
         except importlib.metadata.PackageNotFoundError:
             dependencies[requirement.name] = {"ok": False}
-    codex_cli = resolve_codex_cli()
-    args = [codex_cli["path"], "mcp", "add", "fatebridge"]
-    for key, value in env.items():
-        args.extend(["--env", f"{key}={value}"])
-    args.extend(["--", sys.executable, "-m", "fatebridge.mcp_server"])
     output: ServiceResult = {
         "ok": all(status["ok"] for status in dependencies.values()),
         "version": __version__,
@@ -356,15 +296,10 @@ def diagnose(
         "dependencies": dependencies,
         "mcp_tool_count": 3 if selected else 0,
         "mcp_capability_count": len(selected),
-        "codex": {
-            "cli": codex_cli,
-            "add_command": shlex.join(args),
-            "config": {
-                "command": sys.executable,
-                "args": ["-m", "fatebridge.mcp_server"],
-                "env": env,
-            },
-            "note": "诊断不会修改 Codex 配置；注册后在新聊天中检查工具是否可见。",
+        "mcp_server": {
+            "command": sys.executable,
+            "args": ["-m", "fatebridge.mcp_server"],
+            "env": env,
         },
         "checks_scope": "installed package and dependency versions",
     }

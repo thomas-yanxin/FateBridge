@@ -8,7 +8,6 @@ from typing import Any
 
 from fatebridge import run as run_tool_api
 from fatebridge.application.examples import example_input
-from fatebridge.core.response_models import output_model_for
 from fatebridge.services.tool_catalog import all_catalog
 
 SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
@@ -136,7 +135,8 @@ def test_output_models_recursive_keys_are_snake_case() -> None:
     """Every output_model schema property at any depth must be English snake_case."""
     bad: dict[str, list[str]] = {}
     for spec in all_catalog():
-        model = output_model_for(spec.name)
+        model = spec.output_model
+        assert model is not None, spec.name
         schema = model.model_json_schema()
         hits = sorted(set(_walk_schema_non_snake_keys(schema, schema.get("$defs", {}))))
         if hits:

@@ -162,9 +162,10 @@ def test_horary_rejects_removed_include_inactive_fortitude_rows() -> None:
 
 
 def test_horary_unknown_category_is_rejected() -> None:
-    result = calculate_horary(**QUESTION, category="not_a_topic")
-    assert result["error_code"] == "validation_error"
-    assert "perfection" not in result
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError):
+        calculate_horary(**QUESTION, category="not_a_topic")
 
 
 def test_horary_envelope_has_moon_block() -> None:

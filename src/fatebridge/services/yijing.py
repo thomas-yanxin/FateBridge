@@ -9,14 +9,13 @@ from fatebridge.core.divination import lookup_gua
 from fatebridge.core.liuyao.sixyao import build_sixyao_result
 from fatebridge.core.meihua.tongshefa import build_tongshefa_result
 from fatebridge.core.requests.base import LIUQIN_TO_ZH, TRIGRAM_TO_ZH
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 
 _TRIGRAM_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in TRIGRAM_TO_ZH.items()}
 _LIUQIN_ZH_BY_SLUG: dict[str, str] = {str(k): v for k, v in LIUQIN_TO_ZH.items()}
 _ZH_TO_LIUQIN: dict[str, str] = {zh: en for en, zh in LIUQIN_TO_ZH.items()}
 
 
-@calculation_guard("卦象查询")
 def calculate_gua_lookup(
     *,
     queries: list[str],
@@ -45,7 +44,6 @@ def calculate_gua_lookup(
     }
 
 
-@calculation_guard("统摄法分析")
 def calculate_tongshefa_analysis(
     *,
     taiyin: str | None = None,
@@ -87,7 +85,6 @@ def calculate_tongshefa_analysis(
     return result
 
 
-@calculation_guard("六爻分析")
 def calculate_sixyao_analysis(
     *,
     analysis_year: int,

@@ -250,8 +250,6 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
         {
             "current_period_number": 9,
             "period_evidence": "Period 9 evaluation",
-            "timeliness_ruleset_id": "wang_zhongzhou_timeliness_v1",
-            "host_guest_ruleset_id": "shen_2011_host_guest_v1",
             "fixed_lingzheng": {"observations": []},
             "external_forms": [
                 {

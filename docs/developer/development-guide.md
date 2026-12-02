@@ -72,8 +72,8 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 
 1. **核心计算（`core/` 或 `analysis/`）**：在 `src/fatebridge/core/<domain>/` 或 `src/fatebridge/analysis/` 实现纯确定性计算逻辑与规则追溯。
 2. **领域编排（`services/`）**：在 `src/fatebridge/services/<domain>.py` 编排结构化业务返回、规则来源与方法说明。
-3. **请求与输出契约（`core/requests/`、`core/contracts/` 与 `core/response_models.py`）**：在 `src/fatebridge/core/requests/` 定义或更新 Pydantic 请求模型；在 `src/fatebridge/core/contracts/` 声明输出模型（业务根继承 `core/contracts/base.py` 中的 `ProjectedOutput`，可投影嵌套对象继承 `PartialOutput`），并在 `src/fatebridge/core/response_models.py` 的 `_OUTPUT_MODEL_REFS` 注册映射。对于学术书目、规则版本、历法/星历工程依据等 Tier-2 审计字段或纯溯源子模型，在契约中直接使用 `AUDIT_FACT`、`audit_field(...)` 或继承 `AuditOutput` 声明一次即可——`core/public_output.py` 的 `schema_audit_paths` 与 `is_audit_entry` 会自动将其归入通用 `include=["audit"]` 视图并从默认核心层与 `output_shape` 中隐藏，**切勿在各目录 `omit_views` 中手写拷贝审计路径**。
-4. **工具目录声明（`services/catalog/`）**：在 `src/fatebridge/services/catalog/` 追加或更新 `ToolSpec`（新领域须接入 `services/tool_catalog.py`），声明 `intent`、`tradition`、`input_modes` 以及仅针对重型领域次级块的 `default_omit` / `omit_views`（不得新建名为 `"audit"` 的视图，也不得将已由契约声明的审计字段重复列入 `omit_views`；通用 `"audit"` 视图由 `application/examples.py` 自动挂接）。所有 CLI 工具均支持 `--request-file`；复杂嵌套输入可设 `cli_request_file=True`，在 `discover` 示例中优先提示文件传参。
+3. **请求与输出契约（`core/requests/` 与 `core/contracts/`）**：在 `src/fatebridge/core/requests/` 定义或更新 Pydantic 请求模型（公共输入族通过 `input_profile` / `profile_fields` 声明）；在 `src/fatebridge/core/contracts/` 声明输出模型（业务根继承 `core/contracts/base.py` 中的 `ProjectedOutput`，可投影嵌套对象继承 `PartialOutput`）。对于学术书目、规则版本、历法/星历工程依据等 Tier-2 审计字段或纯溯源子模型，在契约中直接使用 `AUDIT_FACT`、`audit_field(...)` 或继承 `AuditOutput` 声明一次即可——`core/public_output.py` 的 `schema_audit_paths` 与 `is_audit_entry` 会自动将其归入通用 `include=["audit"]` 视图并从默认核心层与 `output_shape` 中隐藏，**切勿在各目录 `omit_views` 中手写拷贝审计路径**。
+4. **工具目录声明（`services/catalog/`）**：在 `src/fatebridge/services/catalog/` 追加或更新 `ToolSpec`（新领域须接入 `services/tool_catalog.py`），声明 `request_model_loader`、`output_model_loader`、`intent`、`tradition`、`input_modes` 以及仅针对重型领域次级块的 `default_omit` / `omit_views`（不得新建名为 `"audit"` 的视图，也不得将已由契约声明的审计字段重复列入 `omit_views`；通用 `"audit"` 视图由 `application/examples.py` 自动挂接）。所有 CLI 工具均支持 `--request-file`。
 5. **三端代表请求夹具（`tests/fixtures/surface_payloads.py`）**：为新增或变更字段的工具补充可独立执行的代表请求载荷，保证四端契约测试覆盖。
 6. **领域回归与三端契约测试**：编写对应领域测试及 `tests/e2e/test_delivery_and_contracts.py`、`tests/integration/test_output_projection_contracts.py` 等端到端校验。
 7. **参考文档同步**：同步更新 [API 参考](../reference/api-reference.md) 与 [算法覆盖矩阵](../reference/algorithm-coverage.md)（路由表、工具分组、family 与总计数），必要时更新对应领域参考文档。
@@ -88,7 +88,7 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 | `src/fatebridge/mcp_server.py` | FastMCP 三工具入口（`discover_tools`、`run_calculation`、`run_batch`）与参数 Schema 校验 |
 | `src/fatebridge/cli.py` | CLI 子命令、`discover`、`batch --request-file`、`--include` / `--fields` / `--as-of` / `--pretty` 绑定 |
 | `src/fatebridge/__init__.py` | Python SDK 懒加载公开入口（`discover`、`tools`、`run`、`batch`） |
-| `src/fatebridge/application/execution.py` | 统一执行入口 `run_tool` / `execute_with_receipt`、`FATEBRIDGE_STRICT_OUTPUT_VALIDATION` 校验与 `run_metadata` |
+| `src/fatebridge/application/execution.py` & `run_metadata.py` | 统一执行入口 `run_tool` / `execute_with_receipt`、`FATEBRIDGE_STRICT_OUTPUT_VALIDATION` 校验与单遍 `run_metadata` |
 | `src/fatebridge/core/contracts/base.py` & `core/public_output.py` | `AUDIT_FACT` / `audit_field` / `AuditOutput` 声明、`schema_audit_paths` 与 `is_audit_entry` Tier-2 审计分类 |
 | `src/fatebridge/application/response_delivery.py` & `projection.py` | `default_omit` / `omit_views` 领域裁剪、通用 `audit` 视图裁剪、`run_metadata` 双模式精简、`include` 增量展开与严格点号路径 `fields` 投影 |
 | `src/fatebridge/application/batch.py` | 无状态多主体批处理、`context` 透传 `analysis_*`、请求内缓存与 `$ref` 提升 |

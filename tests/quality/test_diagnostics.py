@@ -1,8 +1,7 @@
-"""Diagnostics (`doctor`) and Codex CLI resolution checks."""
+"""Diagnostics (`doctor`) and MCP stdio probe checks."""
 
 import json
 import os
-import shlex
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -15,7 +14,6 @@ from fatebridge.diagnostics import (
     _StdioProbeError,
     _summarize_directory_status,
     diagnose,
-    resolve_codex_cli,
 )
 
 
@@ -24,7 +22,9 @@ def test_doctor_real_stdio_and_invalid_family() -> None:
     assert result["ok"], result
     assert result["mcp"]["tool_count"] == result["mcp_tool_count"]
     assert result["mcp"]["scope"] == "initialize, tools/list, discover_tools"
-    assert Path(result["codex"]["config"]["command"]).is_absolute()
+    assert Path(result["mcp_server"]["command"]).is_absolute()
+    assert result["mcp_server"]["args"] == ["-m", "fatebridge.mcp_server"]
+    assert "codex" not in result
     empty = diagnose(family="missing-family")
     assert not empty["ok"] and empty["issues"][0]["code"] == "unknown_family"
 
@@ -69,118 +69,6 @@ def test_doctor_checks_active_dependency_markers_and_skips_unselected_extras(
     result = diagnose()
     assert result["ok"]
     assert set(result["dependencies"]) == {"fastmcp"}
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
-def test_doctor_prefers_running_desktop_cli(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    desktop = tmp_path / "Desktop CLI" / "codex"
-    desktop.parent.mkdir()
-    desktop.write_text("#!/bin/sh\nexit 0\n")
-    desktop.chmod(0o755)
-    monkeypatch.setenv("CODEX_CLI_PATH", str(desktop))
-    monkeypatch.setattr("fatebridge.diagnostics.shutil.which", lambda _: "/older/codex")
-    result = diagnose()
-    assert result["codex"]["cli"]["source"] == "desktop"
-    assert shlex.split(result["codex"]["add_command"])[0] == str(desktop)
-    assert result["codex"]["cli"]["path_cli"] == "/older/codex"
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="POSIX executable bit")
-def test_nonexecutable_desktop_cli_falls_back_to_path(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    desktop = tmp_path / "codex"
-    desktop.touch(mode=0o644)
-    monkeypatch.setenv("CODEX_CLI_PATH", str(desktop))
-    monkeypatch.setattr(
-        "fatebridge.diagnostics.shutil.which", lambda _: "/terminal/codex"
-    )
-    assert resolve_codex_cli()["path"] == "/terminal/codex"
-
-
-@pytest.fixture
-def desktop(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    monkeypatch.setattr(d.platform, "system", lambda: "Darwin")
-    monkeypatch.setenv("CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "Codex Desktop")
-    monkeypatch.delenv("CODEX_CLI_PATH", raising=False)
-    monkeypatch.setattr(d.shutil, "which", lambda _: "/old/PATH/codex")
-    binary = (
-        tmp_path
-        / "ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex"
-    )
-    binary.parent.mkdir(parents=True)
-    binary.write_text("#!/bin/sh\nexit 0\n")
-    binary.chmod(0o755)
-    return binary
-
-
-def test_unique_actual_running_app_beats_incompatible_PATH_without_reading_arguments(
-    desktop: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    seen = []
-    posix_desktop = desktop.as_posix()
-
-    def ps(args, **kwargs):
-        seen.append((args, kwargs))
-        return SimpleNamespace(
-            returncode=0,
-            stdout=f"COMMAND\n{posix_desktop}\n{posix_desktop}\n/bin/shell\n",
-        )
-
-    monkeypatch.setattr(d.subprocess, "run", ps)
-    result = resolve_codex_cli()
-    assert result == {
-        "path": posix_desktop,
-        "source": "running_desktop",
-        "path_cli": "/old/PATH/codex",
-    }
-    assert seen[0][0] == ["ps", "-axo", "comm"]
-    assert seen[0][1]["timeout"] == 2
-
-
-@pytest.mark.parametrize(
-    "fault", ["ambiguous", "non_executable", "ps_error", "timeout"]
-)
-def test_uncertain_desktop_discovery_keeps_explicit_PATH_fallback(
-    desktop: Path, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fault: str
-) -> None:
-    text = desktop.as_posix()
-    if fault == "ambiguous":
-        other = tmp_path / "Other.app/Contents/MacOS/codex"
-        other.parent.mkdir(parents=True)
-        other.write_text("x")
-        other.chmod(0o755)
-        text += "\n" + other.as_posix()
-    if fault == "non_executable":
-        desktop.chmod(0o644)
-        monkeypatch.setattr(d.os, "access", lambda *_args, **_kwargs: False)
-
-    def ps(*args, **kwargs):
-        if fault == "timeout":
-            raise d.subprocess.TimeoutExpired("ps", 2)
-        return SimpleNamespace(returncode=1 if fault == "ps_error" else 0, stdout=text)
-
-    monkeypatch.setattr(d.subprocess, "run", ps)
-    assert resolve_codex_cli()["path"] == "/old/PATH/codex"
-
-
-@pytest.mark.parametrize("explicit", [True, False])
-def test_explicit_cli_or_non_desktop_caller_does_not_inventory_processes(
-    desktop: Path, monkeypatch: pytest.MonkeyPatch, explicit: bool
-) -> None:
-    def forbidden(*a, **k):
-        raise AssertionError("Unnecessary process inventory")
-
-    monkeypatch.setattr(d.subprocess, "run", forbidden)
-    if explicit:
-        monkeypatch.setenv("CODEX_CLI_PATH", str(desktop))
-    else:
-        monkeypatch.setenv("CODEX_INTERNAL_ORIGINATOR_OVERRIDE", "codex_cli_rs")
-    assert resolve_codex_cli()["path"] == (
-        str(desktop) if explicit else "/old/PATH/codex"
-    )
 
 
 def test_doctor_deduplicates_ephemeris_and_stays_compact() -> None:
@@ -268,11 +156,10 @@ def test_doctor_forwards_fatebridge_home_when_configured(
 ) -> None:
     monkeypatch.delenv("FATEBRIDGE_HOME", raising=False)
     without_home = diagnose(family="fengshui")
-    assert "FATEBRIDGE_HOME" not in without_home["codex"]["config"]["env"]
+    assert "FATEBRIDGE_HOME" not in without_home["mcp_server"]["env"]
 
     custom_home = tmp_path / "fb-home"
     monkeypatch.setenv("FATEBRIDGE_HOME", str(custom_home))
     with_home = diagnose(family="fengshui")
-    assert with_home["codex"]["config"]["env"]["FATEBRIDGE_HOME"] == str(custom_home)
-    assert f"FATEBRIDGE_HOME={custom_home}" in with_home["codex"]["add_command"]
+    assert with_home["mcp_server"]["env"]["FATEBRIDGE_HOME"] == str(custom_home)
     assert with_home["ephemeris"]["user_cache_dir"] == str(custom_home / "ephe")

@@ -6,7 +6,6 @@ import argparse
 import json
 import re
 from collections.abc import Sequence
-from types import UnionType
 from typing import TYPE_CHECKING, Annotated, Literal, NoReturn, get_args, get_origin
 
 from fatebridge import __version__ as APP_VERSION
@@ -14,19 +13,31 @@ from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
     INCLUDE_FLAG_DESC,
 )
-from fatebridge.application.description import is_model_field, unwrap_optional
-from fatebridge.application.tool_spec import ServiceResult
+from fatebridge.application.tool_spec import InputMode, Intent, ServiceResult, Tradition
 from fatebridge.core.ephemeris_download import parse_auto_download_policy
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.fetch_data import build_fetch_data_parser
 from fatebridge.services.tool_catalog import all_catalog, get_spec
+from fatebridge.utils.errors import usage_error_payload
+from fatebridge.utils.typing_utils import UNION_ORIGINS, is_model_field, unwrap_optional
 
 if TYPE_CHECKING:
     from pydantic.fields import FieldInfo
 
     from fatebridge.application.tool_spec import ToolSpec
 
-UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
+BUILTIN_CLI_COMMANDS = frozenset(
+    {
+        "__root__",
+        "__version__",
+        "list",
+        "discover",
+        "doctor",
+        "batch",
+        "read",
+        "fetch-data",
+    }
+)
 
 BOOL_TRUE_TOKENS = {"true", "1", "yes", "y", "on"}
 BOOL_FALSE_TOKENS = {"false", "0", "no", "n", "off"}
@@ -60,17 +71,7 @@ class _JsonErrorParser(argparse.ArgumentParser):
         )
 
     def error(self, message: str) -> NoReturn:
-        raise SystemExit(
-            emit_error(
-                {
-                    "error": message,
-                    "error_code": "usage_error",
-                    "status_code": 400,
-                    "retryable": False,
-                },
-                2,
-            )
-        )
+        raise SystemExit(emit_error(usage_error_payload(message), 2))
 
 
 class _BooleanFlagAction(argparse.Action):
@@ -310,7 +311,6 @@ def build_parser(
         help="显示版本号并退出",
     )
     _add_pretty_flag(parser, is_root=True)
-    _add_root_auto_download_flag(parser)
     sub = parser.add_subparsers(dest="command", metavar="<tool>")
 
     listing = sub.add_parser("list", help="以分类文本列出工具，支持筛选")
@@ -408,15 +408,7 @@ def build_parser(
     target_specs: list[ToolSpec]
     if command is None or command == "__root__":
         target_specs = all_catalog()
-    elif command in {
-        "__version__",
-        "list",
-        "discover",
-        "doctor",
-        "batch",
-        "read",
-        "fetch-data",
-    }:
+    elif command in BUILTIN_CLI_COMMANDS:
         target_specs = []
     else:
         matched_spec = get_spec(command)
@@ -466,22 +458,6 @@ def _add_pretty_flag(parser: argparse.ArgumentParser, *, is_root: bool = False) 
     )
 
 
-def _add_root_auto_download_flag(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--auto-download-ephemeris",
-        action="store_true",
-        default=None,
-        help="本地缺失高精度星历时允许按需自动下载（亦可用 FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS 或在子命令后指定数据集名称）",
-    )
-    parser.add_argument(
-        "--no-auto-download-ephemeris",
-        dest="auto_download_ephemeris",
-        action="store_false",
-        default=argparse.SUPPRESS,
-        help="禁用按需自动下载星历数据",
-    )
-
-
 def _add_auto_download_flag(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--auto-download-ephemeris",
@@ -516,15 +492,15 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--family", help="工具分类，可用逗号指定多个分类")
     parser.add_argument(
         "--intent",
-        help="按意图筛选（natal/timing/compatibility/event_divination/spatial/reference，可逗号分隔）",
+        help=f"按意图筛选（{'/'.join(get_args(Intent))}，可逗号分隔）",
     )
     parser.add_argument(
         "--tradition",
-        help="按体系筛选（bazi/ziwei/western/vedic/guolao/sanshi/yijing/human_design/fengshui/sukuyo/psychometrics/reference，可逗号分隔）",
+        help=f"按体系筛选（{'/'.join(get_args(Tradition))}，可逗号分隔）",
     )
     parser.add_argument(
         "--input-mode",
-        help="按输入形态筛选（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup，可逗号分隔）",
+        help=f"按输入形态筛选（{'/'.join(get_args(InputMode))}，可逗号分隔）",
     )
     parser.add_argument(
         "--q",
@@ -532,4 +508,3 @@ def _add_discovery_flags(parser: argparse.ArgumentParser) -> None:
         help="按工具名、关键词、体系、意图、输入形态、视图与描述多词搜索",
     )
     parser.add_argument("--tool", help="精确选择一个工具")
-    parser.add_argument("--surface", choices=("rest", "mcp", "cli", "python"))

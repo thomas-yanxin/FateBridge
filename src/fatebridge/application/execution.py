@@ -3,13 +3,15 @@
 import secrets
 from collections.abc import Callable, Collection, Mapping
 from contextlib import nullcontext
+from copy import deepcopy
 from dataclasses import dataclass
 from time import perf_counter
 
 from pydantic import BaseModel, JsonValue, ValidationError
 
-from fatebridge.application import replay_metadata, run_metadata
+from fatebridge.application import run_metadata
 from fatebridge.application.compute_limits import heavy_calculation_budget
+from fatebridge.application.delivery_flags import CallControls
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import (
     BoundServiceCall,
@@ -17,17 +19,19 @@ from fatebridge.application.tool_spec import (
     ServiceResult,
     ToolSpec,
 )
+from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions, call_clock
 from fatebridge.core.public_output import public_payload
 from fatebridge.core.receipt_models import RunMetadata
-from fatebridge.core.reproducibility import policy_for
 from fatebridge.utils.errors import (
     DomainSourceError,
     ErrorEnvelope,
-    ParameterError,
     handle_calculation_error,
 )
-from fatebridge.utils.runtime import is_strict_output_validation_enabled
+from fatebridge.utils.runtime import (
+    ensure_runtime_env_loaded,
+    is_strict_output_validation_enabled,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -60,11 +64,7 @@ def invoke_validated_service(
         )
 
     with heavy_calculation_budget().semaphore if spec.cpu_bound else nullcontext():
-        result = (
-            spec.execution_wrapper(spec, request, invoke_service)
-            if spec.execution_wrapper is not None
-            else invoke_service()
-        )
+        result = invoke_service()
     strict = (
         strict_output_validation_enabled()
         if strict_validation is None
@@ -79,73 +79,91 @@ def execute_with_receipt(
     request: BaseModel,
     *,
     options: ExecutionOptions | None = None,
+    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
 ) -> ServiceResult:
     """Run a validated request with a frozen clock and attach its execution receipt."""
-
+    ensure_runtime_env_loaded()
     controls = options or ExecutionOptions()
     seed_was_generated = False
-    seed_field = (
-        spec.reproducibility
-        or policy_for(
-            spec.request_model,
-            has_time_defaults=spec.resolve_time_defaults is not None,
-        )
-    ).random_seed_field
     replay_overrides: dict[str, JsonValue] = {}
-    with call_clock(controls.as_of) as clock:
+    seed_policy = spec.random_seed_policy
+    if seed_policy is not None and seed_policy.needs_seed(request):
+        seed = getattr(request, seed_policy.field, None)
+        if seed is None:
+            seed = secrets.randbits(32)
+            request = request.model_copy(update={seed_policy.field: seed})
+            seed_was_generated = True
+        replay_overrides[seed_policy.field] = seed
+
+    with call_clock(controls.as_of) as clock, batch_cache_scope() as batch_scope:
+        clock_iso = clock.instant.isoformat().replace("+00:00", "Z")
+        cacheable = (
+            business_cache is not None
+            and not seed_was_generated
+            and not (seed_policy is not None and seed_policy.needs_seed(request))
+        )
+        cache_key = (
+            (spec.name, request.model_dump_json(), clock_iso) if cacheable else None
+        )
         started = perf_counter()
-        try:
-            if (
-                seed_field
-                and spec.needs_random_seed is not None
-                and spec.needs_random_seed(request.model_dump())
-            ):
-                seed = getattr(request, seed_field)
-                if seed is None:
-                    seed = secrets.randbits(32)
-                    request = request.model_copy(update={seed_field: seed})
-                    seed_was_generated = True
-                replay_overrides[seed_field] = seed
-            result = invoke_validated_service(spec, request)
-        except Exception as exc:
-            return handle_calculation_error(
-                exc,
-                spec.operation_label_zh,
-                allowed_fields=spec.request_model.model_fields.keys(),
-            )
+        if (
+            cache_key is not None
+            and business_cache is not None
+            and cache_key in business_cache
+        ):
+            result = deepcopy(business_cache[cache_key])
+            cached_reads = batch_scope.get(("__clock_reads__", cache_key))
+            if isinstance(cached_reads, list):
+                for tz_name in cached_reads:
+                    if isinstance(tz_name, str) and tz_name not in clock.reads:
+                        clock.reads.append(tz_name)
+        else:
+            try:
+                service_result = invoke_validated_service(spec, request)
+            except Exception as exc:
+                return handle_calculation_error(
+                    exc,
+                    spec.operation_label_zh,
+                    allowed_fields=spec.request_model.model_fields.keys(),
+                    root_model=spec.request_model,
+                )
+            if result_is_error(service_result):
+                return service_result
+            result = public_payload(service_result)
+            if cache_key is not None and business_cache is not None:
+                business_cache[cache_key] = deepcopy(result)
+                if clock.reads:
+                    batch_scope[("__clock_reads__", cache_key)] = list(clock.reads)
+
         elapsed_ms = (perf_counter() - started) * 1000
-        if result_is_error(result):
-            return result
         try:
-            receipt = replay_metadata.execution_receipt(
-                spec,
-                request,
+            metadata = run_metadata.build_execution_metadata(
                 result,
+                tool_name=spec.name,
                 clock=clock,
                 elapsed_ms=elapsed_ms,
                 generated_seed=seed_was_generated,
                 replay_overrides=replay_overrides,
             )
-            base_metadata = run_metadata.build_run_metadata(
-                result,
-                tool_name=spec.name,
-                approximate_record=spec.approximate_record,
-            )
-            if base_metadata["engine_is_approximate"]:
-                receipt["warnings"].append("approximate_engine")
-            if run_metadata.has_truncated_hits(result):
-                receipt["warnings"].append("hits_truncated")
-            metadata: ServiceResult = {**base_metadata, **receipt}
             RunMetadata.model_validate(metadata, context={"full_result": True})
-            result = {**result, "run_metadata": metadata}
+            return {**result, "run_metadata": metadata}
         except DomainSourceError as exc:
-            return handle_calculation_error(exc, spec.operation_label_zh)
+            return handle_calculation_error(
+                exc,
+                spec.operation_label_zh,
+                allowed_fields=spec.request_model.model_fields.keys(),
+                root_model=spec.request_model,
+            )
         except Exception as exc:
             # note (execution): Receipt failures use the server-output error envelope.
             failure = OutputContractError("执行元数据生成失败")
             failure.__cause__ = exc
-            return handle_calculation_error(failure, spec.operation_label_zh)
-        return public_payload(result)
+            return handle_calculation_error(
+                failure,
+                spec.operation_label_zh,
+                allowed_fields=spec.request_model.model_fields.keys(),
+                root_model=spec.request_model,
+            )
 
 
 def validate_output(
@@ -206,24 +224,59 @@ def run_tool(
     as_of: str | None = None,
     options: ExecutionOptions | None = None,
     executor: Callable[..., ServiceResult] | None = None,
+    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    suppress_default_metadata_keys: Collection[str] = (),
 ) -> ToolRunOutcome:
-    """Canonical pipeline: request/options validation -> execution -> delivery."""
+    """Canonical pipeline: controls/request validation -> execution -> delivery."""
+    ensure_runtime_env_loaded()
     try:
-        resolved_options = (
-            options
-            if options is not None
-            else ExecutionOptions.model_validate({"as_of": as_of})
+        controls = CallControls.model_validate(
+            {
+                "include": include,
+                "fields": fields,
+                "as_of": options.as_of if options is not None else as_of,
+            }
         )
-        request = (
-            arguments
-            if isinstance(arguments, BaseModel)
-            else spec.request_model.model_validate(dict(arguments) if arguments else {})
+    except ValidationError as exc:
+        failure = handle_calculation_error(
+            exc,
+            spec.operation_label_zh,
+            allowed_fields=CallControls.model_fields.keys(),
+            root_model=CallControls,
         )
-        result = (executor or execute_with_receipt)(
-            spec,
-            request,
-            options=resolved_options,
+        return ToolRunOutcome(
+            payload=failure,
+            failed=True,
+            status_code=int(failure.get("status_code", 500)),
+            operation=spec.operation_label_zh,
         )
+
+    resolved_options = (
+        options if options is not None else ExecutionOptions(as_of=controls.as_of)
+    )
+    try:
+        if isinstance(arguments, spec.request_model):
+            request = arguments
+        elif isinstance(arguments, BaseModel):
+            request = spec.request_model.model_validate(arguments.model_dump())
+        else:
+            request = spec.request_model.model_validate(
+                dict(arguments) if arguments else {}
+            )
+        target_executor = executor or execute_with_receipt
+        if business_cache is not None:
+            result = target_executor(
+                spec,
+                request,
+                options=resolved_options,
+                business_cache=business_cache,
+            )
+        else:
+            result = target_executor(
+                spec,
+                request,
+                options=resolved_options,
+            )
     except Exception as exc:  # noqa: BLE001 - canonical surface error boundary
         failure = handle_calculation_error(
             exc,
@@ -244,16 +297,22 @@ def run_tool(
             result,
             spec=spec,
             request=request,
-            include=include,
-            fields=fields,
+            include=controls.include,
+            fields=controls.fields,
             failed=failed,
+            suppress_default_metadata_keys=suppress_default_metadata_keys,
         )
-    except ParameterError as exc:
-        failure = exc.as_result()
+    except Exception as exc:  # noqa: BLE001 - canonical surface error boundary
+        failure = handle_calculation_error(
+            exc,
+            spec.operation_label_zh,
+            allowed_fields=spec.request_model.model_fields.keys(),
+            root_model=spec.request_model,
+        )
         return ToolRunOutcome(
             payload=failure,
             failed=True,
-            status_code=int(failure.get("status_code", exc.status_code)),
+            status_code=int(failure.get("status_code", 500)),
             operation=spec.operation_label_zh,
         )
 
@@ -286,6 +345,13 @@ def run_guarded_operation(
             payload=failure,
             failed=True,
             status_code=int(failure.get("status_code", 500)),
+            operation=operation,
+        )
+    if result_is_error(payload):
+        return ToolRunOutcome(
+            payload=payload,
+            failed=True,
+            status_code=int(payload.get("status_code", 500)),
             operation=operation,
         )
     return ToolRunOutcome(

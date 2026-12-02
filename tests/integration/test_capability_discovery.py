@@ -22,7 +22,7 @@ from fatebridge.application.description import (
 )
 from fatebridge.cli import run
 from fatebridge.mcp_server import create_mcp_app
-from fatebridge.services.tool_catalog import all_catalog, mcp_specs, rest_specs
+from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from tests.support.transports import cached_mcp_app, discover_capabilities, rest
 
@@ -35,9 +35,10 @@ def _tools_payload() -> dict:
 
 def test_tools_endpoint_counts_match_catalog() -> None:
     payload = _tools_payload()
-    assert payload["counts"]["rest"] == len(rest_specs())
-    assert payload["counts"]["mcp"] == len(mcp_specs())
-    assert payload["counts"]["total"] == len(all_catalog())
+    total = len(all_catalog())
+    assert payload["counts"]["rest"] == total
+    assert payload["counts"]["mcp"] == total
+    assert payload["counts"]["total"] == total
     assert "tools" not in payload
     assert "catalog" not in payload
     indexed_tools = {
@@ -80,7 +81,7 @@ def test_every_tool_declares_the_same_public_name_across_surfaces() -> None:
     for spec in all_catalog():
         surfaces = describe_spec(spec)["surfaces"]
         assert surfaces["rest"] == spec.rest_path
-        assert surfaces["mcp"] is spec.expose_mcp
+        assert surfaces["mcp"] is True
         assert surfaces["cli"] is True
 
 
@@ -109,19 +110,14 @@ def test_reference_discovery_uses_public_names(
     names = {"place_lookup"}
     records = {}
     for name in sorted(names):
-        response = rest.get(
-            "/api/tools", params={"tool": name, "surface": "mcp", "detail": "summary"}
-        )
+        response = rest.get("/api/tools", params={"tool": name, "detail": "summary"})
         assert response.status_code == 200, response.text
         rest_payload = response.json()
         assert rest_payload["matched_count"] == 1
         record = rest_payload["tools"][0]
         assert record["tool"] == name
         assert record["surfaces"]["mcp"] is True
-        assert (
-            run(["discover", "--tool", name, "--surface", "mcp", "--detail", "summary"])
-            == 0
-        )
+        assert run(["discover", "--tool", name, "--detail", "summary"]) == 0
         cli_payload = json.loads(capsys.readouterr().out)
         assert cli_payload["matched_count"] == 1
         cli_record = cli_payload["tools"][0]

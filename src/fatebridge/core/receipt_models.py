@@ -3,6 +3,7 @@
 from pydantic import JsonValue
 
 from fatebridge.core.contracts.base import PartialOutput, audit_field
+from fatebridge.core.public_output import AUDIT_TIER_EXTRA_KEY, AUDIT_TIER_VALUE
 
 Object = dict[str, JsonValue]
 
@@ -21,3 +22,11 @@ class RunMetadata(PartialOutput):
     warnings: list[str] | None = None
     omitted_views: list[str] | None = None
     omitted_fields: list[str] | None = None
+
+
+RECEIPT_TELEMETRY_KEYS: frozenset[str] = frozenset(
+    name
+    for name, field_info in RunMetadata.model_fields.items()
+    if isinstance(field_info.json_schema_extra, dict)
+    and field_info.json_schema_extra.get(AUDIT_TIER_EXTRA_KEY) == AUDIT_TIER_VALUE
+)

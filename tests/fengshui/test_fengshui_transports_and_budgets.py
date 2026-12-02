@@ -311,8 +311,6 @@ def test_xuankong_evidence_views_via_include() -> None:
             "current_period_number": 9,
             "city_gate": {"reference_period_number": 9},
             "interpretation": {
-                "timeliness_ruleset_id": "wang_zhongzhou_timeliness_v1",
-                "host_guest_ruleset_id": "shen_2011_host_guest_v1",
                 "fixed_lingzheng": {},
             },
         }

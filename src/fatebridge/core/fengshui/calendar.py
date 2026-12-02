@@ -20,7 +20,11 @@ from fatebridge.core.ephemeris_runtime import (
     ephemeris_model_from_retflag,
 )
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
-from fatebridge.core.solar_model_policy import solar_model_policy
+from fatebridge.core.solar_model_policy import (
+    FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL,
+    is_downgraded_ephemeris_model,
+    solar_model_policy,
+)
 from fatebridge.core.solar_term_clock import native_solar_root_time_policy
 from fatebridge.core.solar_term_runtime import solar_term_cache_context
 from fatebridge.core.vsop2013_solar import MODEL_ID as VSOP2013_SOLAR_MODEL
@@ -254,13 +258,29 @@ def lichun_resolution(year: int, timezone_name: str) -> dict[str, Any]:
     return solar_term_resolution(year, "立春", timezone_name)
 
 
+def normalize_approximate_resolution(record: dict[str, Any]) -> dict[str, Any]:
+    """Ensure approximate solar-term records carry a downgraded ephemeris_model."""
+    if (
+        record.get("approximate") is True
+        and isinstance(record.get("provider"), str)
+        and isinstance(record.get("moment"), str)
+        and "precision_scope" in record
+    ):
+        model = record.get("ephemeris_model")
+        if not isinstance(model, str) or not is_downgraded_ephemeris_model(model):
+            return {**record, "ephemeris_model": FENGSHUI_APPROXIMATE_EPHEMERIS_MODEL}
+    return record
+
+
 def solar_term_resolution(
     year: int, term_name: str, timezone_name: str
 ) -> dict[str, Any]:
     historical = historical_solar_resolution(year, term_name, timezone_name)
     if historical is not None:
-        return historical
-    return solar_term_receipt(almanac.get_solar_term(year, term_name, timezone_name))
+        return normalize_approximate_resolution(historical)
+    return normalize_approximate_resolution(
+        solar_term_receipt(almanac.get_solar_term(year, term_name, timezone_name))
+    )
 
 
 def solar_term_receipt(term: almanac.SolarTerm) -> dict[str, Any]:
@@ -395,7 +415,9 @@ def year_context(
             }
         year = local.year
         if boundary == "lichun":
-            resolution = lichun_resolution(local.year, timezone_name)
+            resolution = normalize_approximate_resolution(
+                lichun_resolution(local.year, timezone_name)
+            )
             point = resolution_point(
                 resolution.get("civil_point"), resolution["moment"]
             )
@@ -429,8 +451,12 @@ def year_context(
     valid_from: str | None
     valid_until: str | None
     if boundary == "lichun":
-        start_resolution = lichun_resolution(year, timezone_name)
-        end_resolution = lichun_resolution(year + 1, timezone_name)
+        start_resolution = normalize_approximate_resolution(
+            lichun_resolution(year, timezone_name)
+        )
+        end_resolution = normalize_approximate_resolution(
+            lichun_resolution(year + 1, timezone_name)
+        )
         valid_from = datetime.fromisoformat(start_resolution["moment"]).isoformat()
         valid_until = datetime.fromisoformat(end_resolution["moment"]).isoformat()
         timing = {
@@ -478,8 +504,12 @@ def year_context(
         result["timing"] = {**timing, "interval_basis": "provisional_effective_year"}
         intervals = []
         for candidate in (local.year - 1, local.year):
-            first = lichun_resolution(candidate, timezone_name)
-            last = lichun_resolution(candidate + 1, timezone_name)
+            first = normalize_approximate_resolution(
+                lichun_resolution(candidate, timezone_name)
+            )
+            last = normalize_approximate_resolution(
+                lichun_resolution(candidate + 1, timezone_name)
+            )
             intervals.append(
                 {
                     "effective_year": candidate,
@@ -505,7 +535,7 @@ def _month_boundary(
     name = JIE[month - 1]
     civil_year = year + int(month == 12)
     resolution = (
-        solar_term_receipt(term)
+        normalize_approximate_resolution(solar_term_receipt(term))
         if term is not None
         else solar_term_resolution(civil_year, name, zone)
     )

@@ -63,7 +63,6 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `q` | string | `null` | 多词与语义排序检索（空格/标点分词，含主题词扩展与权重排序） |
 | `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief`（统一位于 `tools[0]`） |
 | `tools` | string | `null` | 逗号分隔工具名列表；省略 `detail` 时默认返回 `brief`（混入部分无效名称时有效结果照常返回并在 `unknown_tools` 列出无效项，全部无效返回 404） |
-| `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
 
 - `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤，`tool` 与 `tools` 统一返回 `{"matched_count", "detail", "tools": [...], "unknown_tools"?}` 列表包络；顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
 - `detail=summary`（未指定 `tool`/`tools` 时的默认粒度）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；带筛选条件时返回精简工具摘要列表。
@@ -80,7 +79,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 | 函数 | 签名摘要 | 用途说明 |
 | --- | --- | --- |
-| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, q=None, tool=None, tools=None, surface=None, detail=None)` | 发现工具、计数、入参 Schema 与输出契约 |
+| `fatebridge.discover` | `discover(family=None, intent=None, tradition=None, input_mode=None, q=None, tool=None, tools=None, detail=None)` | 发现工具、计数、入参 Schema 与输出契约 |
 | `fatebridge.tools` | `tools(family=None, *, intent=None, tradition=None, input_mode=None)` | 返回按条件筛选的工具摘要记录列表 |
 | `fatebridge.run` | `run(tool, arguments=None, *, include=None, fields=None, as_of=None, **kwargs)` | 校验输入、执行确定性单工具计算并按 `include` / `fields` 投影 |
 | `fatebridge.batch` | `batch(calls, *, subjects=None, context=None, defaults=None, as_of=None, stop_on_error=False)` | 校验并执行多主体、多工具无状态批处理计算 |
@@ -247,7 +246,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `GET` | `/health` | 存活检查，返回 `{"status":"healthy"}` |
 | `GET` | `/ready` | 服务就绪与可选西占运行时检查（`checks`） |
 | `GET` | `/metrics` | Prometheus 文本指标 |
-| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`q`/`tool`/`tools`/`surface`） |
+| `GET` | `/api/tools` | 机读能力发现清单（默认返回二维 `by_intent`、`input_modes` 与 `tradition_profiles`；支持 `detail`/`intent`/`tradition`/`family`/`input_mode`/`q`/`tool`/`tools`） |
 | `POST` | `/api/batch` | 多主体多工具无状态批处理（支持 1–64 条调用、`subjects`、`context`、`defaults`、`arguments` 与 `as_of`；`context` 的 `analysis_*` 地点与时刻自动透传至分析、事件与返照工具，批内共享缓存并将重复子树提升至顶层 `shared` `$ref`） |
 
 ### 4.11 家居风水（family `fengshui`）

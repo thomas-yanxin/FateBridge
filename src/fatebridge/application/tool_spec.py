@@ -13,7 +13,6 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from fatebridge.core.reproducibility import ReproducibilityPolicy
     from fatebridge.utils.birth_input import PersonInfo
 
 ServiceResult = dict[str, Any]
@@ -124,10 +123,6 @@ class Bind(Protocol):
     ]: ...
 
 
-class RunService(Protocol):
-    def __call__(self) -> ServiceResult: ...
-
-
 class OutputValidator(Protocol):
     def __call__(
         self,
@@ -145,44 +140,16 @@ class RequiredOutputValidator(Protocol):
     ) -> None: ...
 
 
-class ExecutionWrapper(Protocol):
-    def __call__(
-        self, spec: ToolSpec, request: BaseModel, run: RunService, /
-    ) -> ServiceResult: ...
-
-
-class NeedsRandomSeed(Protocol):
-    def __call__(self, arguments: dict[str, ServiceInput], /) -> bool: ...
-
-
-class TimeDefaultsResolver(Protocol):
-    def __call__(
-        self, result: ServiceResult, omitted_fields: list[str], /
-    ) -> list[str]: ...
-
-
-class ApproximationDetector(Protocol):
-    def __call__(self, result: ServiceResult, /) -> bool: ...
-
-
 class OutputContractError(RuntimeError):
     """A service bug, never a user-input error."""
 
 
 @dataclass(frozen=True)
-class ExecutionHints:
-    """Environment effects, independent of numerical output determinism."""
+class RandomSeedPolicy:
+    """Declarative random-seed replay condition for one tool."""
 
-    read_only: bool = True
-    destructive: bool = False
-    open_world: bool = False
-
-    def as_annotations(self) -> dict[str, bool]:
-        return {
-            "readOnlyHint": self.read_only,
-            "destructiveHint": self.destructive,
-            "openWorldHint": self.open_world,
-        }
+    field: str
+    needs_seed: Callable[[BaseModel], bool]
 
 
 @dataclass(frozen=True)
@@ -199,8 +166,8 @@ class BatchInputPolicy:
     ] = "none"
     list_field: str | None = None
     pair_prefixes: tuple[str, str] | tuple[()] = ()
-    pair_style: Literal["birth_fields", "date_zone"] = "birth_fields"
-    context_prefixes: tuple[str, ...] = ("analysis_",)
+    partner_field: str | None = None
+    optional_pair_prefix: str | None = None
     context_clock_basis_field: str | None = None
     solar_clock_bases: tuple[str, ...] = ()
 
@@ -217,7 +184,7 @@ class ToolSpec:
     bind: Bind
     summary: str
     operation_label_zh: str
-    family: str
+    family: str = ""
     tradition: Tradition | None = None
     intent: tuple[Intent, ...] = ()
     input_modes: tuple[InputMode, ...] = ()
@@ -226,8 +193,7 @@ class ToolSpec:
     request_model_loader: Callable[[], type[BaseModel]] | None = field(
         default=None, repr=False, compare=False
     )
-    rest_path: str | None = None
-    expose_mcp: bool = True
+    rest_path: str = ""
     cpu_bound: bool = False
     output_model: type[BaseModel] | None = _UNSET_OUTPUT_MODEL
     output_model_loader: Callable[[], type[BaseModel] | None] | None = field(
@@ -235,17 +201,9 @@ class ToolSpec:
     )
     # note (output validation): Complete service results must include these roots before projection.
     required_output_fields: tuple[str, ...] = ()
-    output_fields: tuple[str, ...] = ()
     required_output_validator: RequiredOutputValidator | None = None
-    cli_request_file: bool = False
-    execution_hints: ExecutionHints = field(default_factory=ExecutionHints)
-    reproducibility: ReproducibilityPolicy | None = None
     output_validators: tuple[OutputValidator, ...] = ()
-    needs_random_seed: NeedsRandomSeed | None = None
-    resolve_time_defaults: TimeDefaultsResolver | None = None
-    approximate_record: ApproximationDetector | None = None
-    uses_astronomy_runtime: bool = True
-    execution_wrapper: ExecutionWrapper | None = None
+    random_seed_policy: RandomSeedPolicy | None = None
     omit_views: Mapping[str, OmitView] = field(default_factory=dict)
     batch_policy: BatchInputPolicy = field(default_factory=BatchInputPolicy)
 

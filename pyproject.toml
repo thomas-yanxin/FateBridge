@@ -160,13 +160,13 @@ module = [
     "fatebridge.fetch_ephe",
     "fatebridge.transports",
     "fatebridge.transports.*",
-    "fatebridge.core.response_models",
     "fatebridge.core.compressed_ephemeris",
     "fatebridge.core.ephemeris_download",
     "fatebridge.core.astro.ephemeris_integrity",
     "fatebridge.services.tool_catalog",
     "fatebridge.services.catalog",
     "fatebridge.services.catalog.*",
+    "fatebridge.utils.typing_utils",
 ]
 disallow_any_explicit = true
 warn_unused_ignores = true

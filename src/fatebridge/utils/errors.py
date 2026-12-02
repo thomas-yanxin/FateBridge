@@ -4,21 +4,24 @@ from __future__ import annotations
 
 import difflib
 import logging
-import types
 from collections.abc import Collection, Iterable, Mapping, Sequence
-from functools import wraps
 from traceback import walk_tb
-from typing import Annotated, Any, Callable, ParamSpec, Union, get_args, get_origin
+from typing import Any, get_args, get_origin
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails, PydanticCustomError
 
-logger = logging.getLogger(__name__)
-P = ParamSpec("P")
+from fatebridge.utils.typing_utils import non_none_branches
 
+logger = logging.getLogger(__name__)
+
+AUTH_ERROR_CODE = "authentication_required"
 DEPENDENCY_ERROR_CODE = "dependency_missing"
+EPHEMERIS_DOWNLOAD_ERROR_CODE = "ephemeris_download_failed"
 INTERNAL_ERROR_CODE = "internal_error"
 TIMEOUT_ERROR_CODE = "timeout"
+UNKNOWN_TOOL_ERROR_CODE = "unknown_tool"
+USAGE_ERROR_CODE = "usage_error"
 VALIDATION_ERROR_CODE = "validation_error"
 UNRESOLVED_OFFSET_MESSAGE = (
     "unresolved local time：该日期的时区规则标记当地UT偏移未知，不能按零偏移计算；"
@@ -157,6 +160,7 @@ class EphemerisSourceError(DomainSourceError, ValueError):
         "coordinate_model_changed": "Physical ephemeris model differs between ecliptic and equatorial coordinates",
         "nominal_source_mismatch": "Physical ephemeris source differs between the nominal chart and recalculated same-epoch factors",
         "fictitious_identity": "Fictitious element slot does not identify the requested Hamburg factor; cannot label an unrelated orbit as a Hamburg factor",
+        "ayanamsha_unavailable": "Native sidereal ayanamsha calculation is unavailable",
     }
 
     def __init__(self, reason: str) -> None:
@@ -227,7 +231,7 @@ def unknown_tool_issue(
     suggestions = difflib.get_close_matches(
         tool, sorted(set(candidates)), n=5, cutoff=0.4
     )
-    issue: dict[str, object] = {"path": path, "code": "unknown_tool"}
+    issue: dict[str, object] = {"path": path, "code": UNKNOWN_TOOL_ERROR_CODE}
     if suggestions:
         issue["constraints"] = {"suggestions": suggestions}
     return issue
@@ -244,7 +248,7 @@ def unknown_tool_error(
         f"未知工具: {tool}",
         [unknown_tool_issue(tool, candidates, path=path)],
         status_code=404,
-        error_code="unknown_tool",
+        error_code=UNKNOWN_TOOL_ERROR_CODE,
     )
 
 
@@ -279,20 +283,6 @@ _EXTRA_FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _expand_cursor_types(annotation: object) -> list[object]:
-    """Expand Annotated and Union wrappers into concrete candidate types."""
-    origin = get_origin(annotation)
-    if origin is Annotated:
-        return _expand_cursor_types(get_args(annotation)[0])
-    if origin in (Union, types.UnionType):
-        expanded: list[object] = []
-        for arg in get_args(annotation):
-            if arg is not type(None):
-                expanded.extend(_expand_cursor_types(arg))
-        return expanded
-    return [annotation]
-
-
 def _resolve_model_fields_at_loc(
     root_model: type[BaseModel] | None,
     loc: tuple[str | int, ...],
@@ -305,7 +295,7 @@ def _resolve_model_fields_at_loc(
         next_types: list[object] = []
         expanded_cursor: list[object] = []
         for candidate in cursor_types:
-            expanded_cursor.extend(_expand_cursor_types(candidate))
+            expanded_cursor.extend(non_none_branches(candidate))
         for candidate in expanded_cursor:
             if isinstance(part, int):
                 origin = get_origin(candidate)
@@ -342,7 +332,7 @@ def _resolve_model_fields_at_loc(
 
     fields: set[str] = set()
     for candidate in cursor_types:
-        for concrete in _expand_cursor_types(candidate):
+        for concrete in non_none_branches(candidate):
             if isinstance(concrete, type) and issubclass(concrete, BaseModel):
                 fields.update(concrete.model_fields.keys())
     return fields or None
@@ -560,26 +550,14 @@ def handle_calculation_error(
     }
 
 
-def calculation_guard(
-    operation: str,
-) -> Callable[[Callable[P, dict[str, Any]]], Callable[P, dict[str, Any]]]:
-    """Return the shared error envelope for direct service callers."""
-
-    def decorator(
-        func: Callable[P, dict[str, Any]],
-    ) -> Callable[P, dict[str, Any]]:
-        @wraps(func)
-        def wrapper(*args: P.args, **kwargs: P.kwargs) -> dict[str, Any]:
-            try:
-                return func(*args, **kwargs)
-            except (
-                Exception
-            ) as exc:  # noqa: BLE001 - preserve the public error envelope
-                return handle_calculation_error(exc, operation)
-
-        return wrapper
-
-    return decorator
+def usage_error_payload(message: str) -> dict[str, Any]:
+    """Return the shared CLI/transport usage-error envelope."""
+    return {
+        "error": message,
+        "error_code": USAGE_ERROR_CODE,
+        "status_code": 400,
+        "retryable": False,
+    }
 
 
 def error_response_payload(data: dict[str, Any], operation: str) -> dict[str, Any]:

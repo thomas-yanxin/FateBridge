@@ -305,7 +305,7 @@ def test_guolao_moira_oracle_and_shoushi_and_compact() -> None:
     assert shoushi["life_palace"]["mansion"]["coordinate_unit"] == "shoushi_du_365_2575"
 
     spec = next(s for s in all_catalog() if s.name == "guolao_chart")
-    assert spec.request_model.window_policy.unomit_paths == ("dongwei_daxian.periods",)
+    assert "dongwei" in spec.omit_views
     req = spec.request_model.model_validate(
         {
             "birth_year": 1990,

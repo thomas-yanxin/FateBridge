@@ -184,8 +184,7 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
     from fatebridge.application.execution import execute_with_receipt
     from fatebridge.application.response_delivery import deliver_response
     from fatebridge.core.execution_context import ExecutionOptions
-    from fatebridge.core.response_models import output_model_for
-    from fatebridge.services.tool_catalog import all_catalog
+    from fatebridge.services.tool_catalog import all_catalog, get_spec
 
     spec = next(entry for entry in all_catalog() if entry.name == "astrology_dice")
     req = spec.request_model.model_validate(
@@ -211,6 +210,7 @@ def test_astrology_dice_with_sky_omits_chart_under_10kb_and_restores_on_include(
 
     sky_out = deliver_response(raw, spec=spec, include=["astronomical_context"])
     assert "chart" in sky_out
-    model = output_model_for("astrology_dice")
+    model = get_spec("astrology_dice").output_model
+    assert model is not None
     model.model_validate(default_out)
     model.model_validate(sky_out)

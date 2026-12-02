@@ -264,7 +264,7 @@ def build_astro_birth_info(
 def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any]:
     """Lazily resolve birth_place into coordinates/timezone and drop cross-family padding fields."""
     resolved = dict(payload)
-    for unused_field in ("gender", "birth_second", "birth_utc_offset"):
+    for unused_field in ("birth_second", "birth_utc_offset"):
         resolved.pop(unused_field, None)
     birth_place = resolved.get("birth_place")
     longitude = resolved.get("birth_longitude")

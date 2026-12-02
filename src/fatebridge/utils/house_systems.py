@@ -1,5 +1,6 @@
 """Canonical snake_case house-system selection, without numerical geometry."""
 
+from dataclasses import dataclass
 from typing import Literal, TypedDict
 
 OfflineHouseSystem = Literal[
@@ -75,48 +76,87 @@ class UnsupportedGauquelinError(InvalidHouseSystemError):
     """A known 36-sector request must never become an unrelated 12-house chart."""
 
 
+@dataclass(frozen=True, slots=True)
+class HouseSystemSpec:
+    """Single source of truth for one supported twelve-house system."""
+
+    key: HouseSystem
+    letter: str
+    label_zh: str
+    offline_code: int | None = None
+    public_code: int | None = None
+    swisseph_code: bytes | None = None
+
+    @property
+    def resolved_swisseph_code(self) -> bytes:
+        return (
+            self.swisseph_code
+            if self.swisseph_code is not None
+            else self.letter.encode("ascii")
+        )
+
+
+HOUSE_SYSTEM_SPECS: tuple[HouseSystemSpec, ...] = (
+    HouseSystemSpec("whole_sign", "W", "整宫制", offline_code=0, public_code=0),
+    HouseSystemSpec("alcabitus", "B", "Alcabitus", offline_code=1, public_code=1),
+    HouseSystemSpec(
+        "regiomontanus", "R", "Regiomontanus", offline_code=2, public_code=2
+    ),
+    HouseSystemSpec("placidus", "P", "Placidus", offline_code=3, public_code=3),
+    HouseSystemSpec("koch", "K", "Koch", offline_code=4, public_code=4),
+    HouseSystemSpec("vehlow_equal", "V", "Vehlow Equal", offline_code=5, public_code=5),
+    HouseSystemSpec("polich_page", "T", "Polich Page", offline_code=6, public_code=6),
+    HouseSystemSpec("sripati", "S", "Sripati", offline_code=7, public_code=7),
+    HouseSystemSpec(
+        "equal_mc", "D", "天顶为第10宫宫头的等宫制", offline_code=8, public_code=8
+    ),
+    HouseSystemSpec(
+        "equal",
+        "A",
+        "等宫制（上升起点）",
+        offline_code=9,
+        public_code=None,
+        swisseph_code=b"E",
+    ),
+    HouseSystemSpec("campanus", "C", "Campanus"),
+    HouseSystemSpec("porphyry", "O", "Porphyry"),
+    HouseSystemSpec("morinus", "M", "Morinus"),
+    HouseSystemSpec("horizontal", "H", "Horizontal"),
+    HouseSystemSpec("meridian", "X", "Meridian"),
+    HouseSystemSpec("apc", "Y", "APC"),
+    HouseSystemSpec("krusinski", "U", "Krusinski"),
+    HouseSystemSpec("carter_poli_equatorial", "F", "Carter poli-equatorial"),
+    HouseSystemSpec("sunshine", "I", "Sunshine"),
+    HouseSystemSpec("sunshine_alternative", "i", "Sunshine/alt."),
+    HouseSystemSpec("pullen_sd", "L", "Pullen SD"),
+    HouseSystemSpec("equal_aries", "N", "Equal/1=Aries"),
+    HouseSystemSpec("pullen_sr", "Q", "Pullen SR"),
+)
+
+HOUSE_SYSTEM_SPECS_BY_KEY: dict[HouseSystem, HouseSystemSpec] = {
+    spec.key: spec for spec in HOUSE_SYSTEM_SPECS
+}
+
+HOUSE_SYSTEM_SPECS_BY_OFFLINE_CODE: dict[int, HouseSystemSpec] = {
+    spec.offline_code: spec
+    for spec in HOUSE_SYSTEM_SPECS
+    if spec.offline_code is not None
+}
+
 # Internal Swiss Ephemeris letter -> (offline numeric code 0..8 or None, canonical key, Chinese label).
 HOUSE_SYSTEM_LETTER_INFO: dict[str, tuple[int | None, HouseSystem, str]] = {
-    "W": (0, "whole_sign", "整宫制"),
-    "B": (1, "alcabitus", "Alcabitus"),
-    "R": (2, "regiomontanus", "Regiomontanus"),
-    "P": (3, "placidus", "Placidus"),
-    "K": (4, "koch", "Koch"),
-    "V": (5, "vehlow_equal", "Vehlow Equal"),
-    "T": (6, "polich_page", "Polich Page"),
-    "S": (7, "sripati", "Sripati"),
-    "D": (8, "equal_mc", "天顶为第10宫宫头的等宫制"),
-    "A": (None, "equal", "等宫制（上升起点）"),
-    "C": (None, "campanus", "Campanus"),
-    "O": (None, "porphyry", "Porphyry"),
-    "M": (None, "morinus", "Morinus"),
-    "H": (None, "horizontal", "Horizontal"),
-    "X": (None, "meridian", "Meridian"),
-    "Y": (None, "apc", "APC"),
-    "U": (None, "krusinski", "Krusinski"),
-    "F": (None, "carter_poli_equatorial", "Carter poli-equatorial"),
-    "I": (None, "sunshine", "Sunshine"),
-    "i": (None, "sunshine_alternative", "Sunshine/alt."),
-    "L": (None, "pullen_sd", "Pullen SD"),
-    "N": (None, "equal_aries", "Equal/1=Aries"),
-    "Q": (None, "pullen_sr", "Pullen SR"),
+    spec.letter: (spec.public_code, spec.key, spec.label_zh)
+    for spec in HOUSE_SYSTEM_SPECS
 }
 
 HOUSE_SYSTEM_NAME_TO_LETTER: dict[str, str] = {
-    key: letter for letter, (_, key, _) in HOUSE_SYSTEM_LETTER_INFO.items()
+    spec.key: spec.letter for spec in HOUSE_SYSTEM_SPECS
 }
 
 OFFLINE_HOUSE_SYSTEM_NAME_TO_CODE: dict[str, int] = {
-    "whole_sign": 0,
-    "alcabitus": 1,
-    "regiomontanus": 2,
-    "placidus": 3,
-    "koch": 4,
-    "vehlow_equal": 5,
-    "polich_page": 6,
-    "sripati": 7,
-    "equal_mc": 8,
-    "equal": 9,
+    spec.key: spec.offline_code
+    for spec in HOUSE_SYSTEM_SPECS
+    if spec.offline_code is not None
 }
 
 

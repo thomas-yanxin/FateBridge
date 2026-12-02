@@ -10,7 +10,7 @@ from fatebridge.core.guolao.ephemeris import MansionFrame
 from fatebridge.core.guolao.guolao import LifeDegreeMethod, build_chart
 from fatebridge.core.guolao.guolao_timing import enrich_guolao_timing
 from fatebridge.core.time_window import overlaps_window
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import normalize_offline_zodiac_code
 from fatebridge.utils.places import resolve_birth_place_context
 
@@ -23,7 +23,6 @@ def _fractional_year_to_utc(year_value: float) -> datetime:
     )
 
 
-@calculation_guard("果老星宗计算")
 def calculate_guolao_chart(
     *,
     birth_year: int,

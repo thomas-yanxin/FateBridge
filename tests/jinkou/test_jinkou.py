@@ -198,15 +198,17 @@ def test_jinkou_english_keys_empty_collections_and_branch_slug_requests() -> Non
             analysis_hour=12,
             natal_branch="午",  # type: ignore[arg-type]
         )
-    bad_svc = calculate_jinkou_analysis(
-        analysis_year=2026,
-        analysis_month=4,
-        analysis_day=4,
-        analysis_hour=12,
-        analysis_timezone="Asia/Shanghai",
-        di_fen="酉",  # type: ignore[arg-type]
-    )
-    assert "error" in bad_svc
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError, match="di_fen"):
+        calculate_jinkou_analysis(
+            analysis_year=2026,
+            analysis_month=4,
+            analysis_day=4,
+            analysis_hour=12,
+            analysis_timezone="Asia/Shanghai",
+            di_fen="酉",  # type: ignore[arg-type]
+        )
 
     req = JinkouAnalysisRequest(
         analysis_year=2026,

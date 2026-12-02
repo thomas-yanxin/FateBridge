@@ -164,16 +164,18 @@ def test_delivery_view_pruning_and_batch_cache_isolation(
     )
     assert "results" not in proj_only.payload
 
-    # execute_batch path: raw_call_cache hits stay isolated across different deliveries
-    exec_calls = 0
-    orig_exec = batch_mod.execute_with_receipt
+    # execute_batch path: business_cache hits stay isolated across different deliveries
+    from fatebridge.application import execution as exec_mod
 
-    def spy_exec(spec, request, *, options=None):
+    exec_calls = 0
+    orig_invoke = exec_mod.invoke_validated_service
+
+    def spy_invoke(spec, request):
         nonlocal exec_calls
         exec_calls += 1
-        return orig_exec(spec, request, options=options)
+        return orig_invoke(spec, request)
 
-    monkeypatch.setattr(batch_mod, "execute_with_receipt", spy_exec)
+    monkeypatch.setattr(exec_mod, "invoke_validated_service", spy_invoke)
     req = BatchRequest.model_validate(
         {
             "as_of": "2026-10-12T12:00:00+08:00",

@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import cast
 
 from pydantic import JsonValue
-from typing_extensions import NotRequired, TypedDict
+from typing_extensions import TypedDict
 
 from fatebridge.application.tool_spec import EvidenceViews, ToolSpec
 from fatebridge.core.public_output import AUDIT_VIEW_NAME, AUDIT_VIEW_PURPOSE

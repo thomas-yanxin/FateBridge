@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from fatebridge.application.bindings import (
     bind_kwargs,
     bind_pair,
@@ -13,12 +11,8 @@ from fatebridge.application.bindings import (
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
     OmitView,
-    ServiceResult,
     ToolSpec,
 )
-
-if TYPE_CHECKING:
-    from pydantic import BaseModel
 
 calculate_compatibility_analysis = service_ref(
     "fatebridge.services.compatibility", "calculate_compatibility_analysis"
@@ -38,6 +32,9 @@ SPECS: list[ToolSpec] = [
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.compatibility", "TwoPersonCompatibilityRequest"
         ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.bazi", "BaziCompatibilityOutput"
+        ),
         required_output_fields=(
             "natal_contexts",
             "cross_chart_relations",
@@ -45,7 +42,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="双人八字合婚与关系分析（支持单方或双方未知时辰三柱合盘）：四柱、喜用互补、年命纳音、鸳鸯合、跨盘干支、双向十神及神煞互照。",
         operation_label_zh="双人八字合盘",
-        family="compatibility",
         tradition="bazi",
         intent=("compatibility",),
         input_modes=("pair_birth", "birth_date_only"),
@@ -86,7 +82,6 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="pair",
             pair_prefixes=("person1_", "person2_"),
-            pair_style="birth_fields",
         ),
     ),
     ToolSpec(
@@ -95,10 +90,12 @@ SPECS: list[ToolSpec] = [
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.compatibility", "SukuyoCompatibilityRequest"
         ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.sukuyo", "SukuyoCompatibilityOutput"
+        ),
         required_output_fields=("person1", "person2", "status"),
         summary="宿曜双人相性：农历月日定二十七宿，T1299三九法双向关系；闰月保留候选。",
         operation_label_zh="宿曜合盘",
-        family="compatibility",
         tradition="sukuyo",
         intent=("compatibility",),
         input_modes=("pair_birth", "birth_date_only"),
@@ -127,7 +124,6 @@ SPECS: list[ToolSpec] = [
         batch_policy=BatchInputPolicy(
             subject_mode="pair",
             pair_prefixes=("person1_", "person2_"),
-            pair_style="birth_fields",
         ),
     ),
 ]

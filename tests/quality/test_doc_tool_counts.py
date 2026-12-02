@@ -12,13 +12,13 @@ from pathlib import Path
 import pytest
 
 from fatebridge.api import app
-from fatebridge.services.tool_catalog import all_catalog, mcp_specs, rest_specs
+from fatebridge.services.tool_catalog import all_catalog
 
 REPO_ROOT = Path(__file__).resolve().parents[1].parent
 
-LIVE_REST = len(rest_specs())
-LIVE_MCP = len(mcp_specs())
-LIVE_FAMILIES = len({spec.family for spec in mcp_specs()})
+LIVE_REST = len(all_catalog())
+LIVE_MCP = len(all_catalog())
+LIVE_FAMILIES = len({spec.family for spec in all_catalog()})
 LIVE_CATALOG = len(all_catalog())
 LIVE_CLI = len(all_catalog())
 
@@ -162,7 +162,7 @@ def test_documented_count_matches_catalog(
     documented = {int(n) for n in found}
     assert documented == {expected}, (
         f"{label}: {rel_path} 声称 {sorted(documented)}，但中央目录实时计数为 {expected}。"
-        f"请把文档数字改为 {expected}（计数唯一信源是 tool_catalog 的 rest_specs()/mcp_specs()）。"
+        f"请把文档数字改为 {expected}（计数唯一信源是 tool_catalog.all_catalog()）。"
     )
 
 
@@ -182,7 +182,7 @@ def test_algorithm_matrix_covers_each_published_tool_once() -> None:
     documented = Counter(
         re.findall(r"^\| `([a-z][a-z0-9_]+)` \|", matrix, re.MULTILINE)
     )
-    expected = Counter(spec.name for spec in mcp_specs())
+    expected = Counter(spec.name for spec in all_catalog())
     assert documented == expected, (
         f"算法矩阵缺失 {dict(expected - documented)}；"
         f"额外或重复 {dict(documented - expected)}"
@@ -201,7 +201,7 @@ def test_algorithm_family_counts_match_published_tools() -> None:
             )
         }
     )
-    assert documented == Counter(spec.family for spec in mcp_specs())
+    assert documented == Counter(spec.family for spec in all_catalog())
 
 
 def test_api_mcp_group_list_covers_each_published_tool_once() -> None:
@@ -215,7 +215,7 @@ def test_api_mcp_group_list_covers_each_published_tool_once() -> None:
         if line.startswith("- ")
         for name in re.findall(r"`([a-z][a-z0-9_]+)`", line)
     ]
-    assert Counter(names) == Counter(spec.name for spec in mcp_specs())
+    assert Counter(names) == Counter(spec.name for spec in all_catalog())
 
 
 @pytest.mark.parametrize(

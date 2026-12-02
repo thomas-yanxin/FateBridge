@@ -311,7 +311,7 @@ async def test_five_surface_delivery_parity_across_modes(
             assert strip_run_metadata(surface_payload) == expected_biz
             assert_isomorphic_subset(surface_payload, py_full.payload)
             meta = surface_payload.get("run_metadata") or {}
-            if is_batch:
+            if is_batch and mode_name not in {"star", "audit"}:
                 assert "as_of" not in meta and "tool_name" not in meta
             elif mode_name in {"star", "audit"} or "as_of" in meta:
                 assert meta["as_of"] == e2e_as_of

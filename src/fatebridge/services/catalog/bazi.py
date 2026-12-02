@@ -17,12 +17,12 @@ from fatebridge.application.tool_spec import (
     ServiceResult,
     ToolSpec,
 )
-from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
 _BAZI_REQ = "fatebridge.core.requests.bazi"
+_BAZI_OUT = "fatebridge.core.contracts.bazi"
 
 
 def _validate_bazi_anchors(
@@ -67,10 +67,10 @@ SPECS: list[ToolSpec] = [
         name="bazi_overview",
         bind=bind_person(calculate_bazi_overview),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziOverviewRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziOverviewOutput"),
         required_output_fields=("four_pillars", "day_master"),
         summary="八字综合命理：命盘、格局、调候、喜用神与司令分野。",
         operation_label_zh="命理分析",
-        family="bazi",
         tradition="bazi",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
@@ -96,7 +96,6 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/bazi/overview",
         cpu_bound=True,
-        reproducibility=ReproducibilityPolicy(implicit_current_time=True),
         output_validators=(_validate_bazi_anchors,),
         omit_views=_BAZI_COMMON_OMIT_VIEWS,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
@@ -105,6 +104,7 @@ SPECS: list[ToolSpec] = [
         name="bazi_birth_chart",
         bind=bind_person(calculate_bazi_birth),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziBirthRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "BaziBirthChartOutput"),
         required_output_fields=(
             "four_pillars",
             "day_master",
@@ -113,7 +113,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="八字标准命盘：四柱、三垣/胎息、十神、神煞、空亡、司令、大运/小运概略。",
         operation_label_zh="八字命盘",
-        family="bazi",
         tradition="bazi",
         intent=("natal",),
         input_modes=("birth_timed", "birth_date_only"),
@@ -162,6 +161,7 @@ SPECS: list[ToolSpec] = [
         name="bazi_source_comparison",
         bind=bind_kwargs(calculate_bazi_source_compare),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziSourceCompareRequest"),
+        output_model_loader=request_model_ref(_BAZI_OUT, "CompareBaziSourcesOutput"),
         required_output_fields=(
             "analysis_context",
             "current_calculation",
@@ -170,7 +170,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="按字面四柱计算旺衰并核对同柱原典编释，列出差异与未收录；不反推生日。",
         operation_label_zh="原典四柱核对",
-        family="bazi",
         tradition="bazi",
         intent=("natal", "reference"),
         input_modes=("reference_lookup",),

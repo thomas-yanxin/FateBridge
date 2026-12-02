@@ -12,7 +12,7 @@ from fatebridge.core.astro.astrology_election import (
 from fatebridge.core.astro.iers_ut1 import use_ut1_source
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
@@ -20,7 +20,6 @@ from fatebridge.utils.house_systems import (
 )
 
 
-@calculation_guard("择日")
 def calculate_election(
     *,
     analysis_year: int,

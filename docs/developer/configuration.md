@@ -51,7 +51,6 @@ cp -n .env.example .env
 | --- | --- | --- |
 | `FATEBRIDGE_HEAVY_CALC_MAX_CONCURRENCY` | `min(4, max(1, CPU 数))` | 单进程重计算并发信号量上限，最小为 `1`；用于进程内并发保护，不是请求速率限制 |
 | `FATEBRIDGE_STRICT_OUTPUT_VALIDATION` | 未设置（关闭） | 设为 `1` / `true` / `yes` / `on` 时，每次执行均校验完整嵌套输出模型与领域不变量（用于开发与契约测试） |
-| `CODEX_CLI_PATH` | 未设置 | 仅供 `fatebridge doctor` 解析桌面端 Codex CLI 可执行路径，不影响 REST、MCP 或计算结果 |
 
 ## 加载顺序
 

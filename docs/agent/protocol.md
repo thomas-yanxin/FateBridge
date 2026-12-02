@@ -156,7 +156,7 @@ fatebridge fengshui_assess --request-file docs/examples/fengshui-home.json
 import fatebridge
 
 overview = fatebridge.discover(input_mode="event_clock")
-info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"], surface="cli")
+info = fatebridge.discover(tools=["bazi_birth_chart", "firdaria"])
 chart = fatebridge.run(
     "firdaria",
     {

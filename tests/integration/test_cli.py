@@ -359,12 +359,9 @@ def test_ipip_ratings_preserve_an_unanswered_interior_slot(
     assert captured.err == ""
 
 
-def test_cli_astro_chart_accepts_gender_flag(
+def test_cli_astro_chart_rejects_gender_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # astrology_chart accepts --gender for uniform batch calling (same arg set as the
-    # BaZi/ZiWei tools), even though gender is ignored in the chart math. It must
-    # not die with `unrecognized arguments: --gender`.
     code = run(
         [
             "astrology_chart",
@@ -386,9 +383,29 @@ def test_cli_astro_chart_accepts_gender_flag(
     )
     out = capsys.readouterr().out
     payload = json.loads(out)
-    assert code == 0, payload
-    assert "error_code" not in payload or payload.get("error_code") != "usage_error"
-    assert payload.get("planets")
+    assert code == 2, payload
+    assert payload["error_code"] == "usage_error"
+
+    ok_code = run(
+        [
+            "astrology_chart",
+            "--birth-year",
+            "2000",
+            "--birth-month",
+            "12",
+            "--birth-day",
+            "10",
+            "--birth-hour",
+            "9",
+            "--birth-minute",
+            "55",
+            "--birth-place",
+            "南通",
+        ]
+    )
+    ok_payload = json.loads(capsys.readouterr().out)
+    assert ok_code == 0, ok_payload
+    assert ok_payload.get("planets")
 
 
 def test_cli_bool_flag_unparseable_value_emits_json_usage_error(
@@ -590,7 +607,13 @@ def test_request_file_rejects_unknown_keys_before_calculation(
 def test_full_request_file_remains_reusable_across_current_birth_contracts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], command: str
 ) -> None:
-    args = [command, "--request-file", _full_subject(tmp_path)]
+    subject_path = _full_subject(tmp_path)
+    if command == "astrology_chart":
+        with open(subject_path, encoding="utf-8") as stream:
+            clock_only = json.load(stream)
+        clock_only.pop("gender", None)
+        subject_path = _write(tmp_path / "astro_request.json", json.dumps(clock_only))
+    args = [command, "--request-file", subject_path]
     if command == "astrology_chart":
         args.extend(["--birth-latitude", "30.0"])
     code = run(args)
@@ -617,11 +640,13 @@ def test_request_file_rejects_tool_options_not_in_selected_contract(
     assert issue["message"] == "Extra inputs are not permitted"
     assert "birth_hour" in issue["constraints"]["allowed_fields"]
     assert "house_system" not in issue["constraints"]["allowed_fields"]
+    astro_subject = {k: v for k, v in subject.items() if k != "gender"}
+    astro_path = _write(tmp_path / "astro_request.json", json.dumps(astro_subject))
     code = run(
         [
             "astrology_chart",
             "--request-file",
-            subject_path,
+            astro_path,
             "--birth-latitude",
             "30.0",
             "--include",
@@ -1051,7 +1076,9 @@ def test_cli_batch_out_manifest_self_contained(
                     "ok": True,
                     "result": {
                         "transits": {"aspect_events_truncated": True},
-                        "run_metadata": {"warnings": ["current_time_frozen"]},
+                        "run_metadata": {
+                            "warnings": ["current_time_frozen", "hits_truncated"]
+                        },
                     },
                 },
                 {
@@ -1076,12 +1103,15 @@ def test_cli_batch_out_manifest_self_contained(
         "total": 3,
         "ok": 2,
         "failed": 1,
-        "warnings_count": 2,
+        "warnings_count": 3,
         "truncated_count": 2,
     }
     assert partial_receipt["calls"][0]["warnings"] == ["hits_truncated"]
     assert partial_receipt["calls"][0]["truncated"] is True
-    assert partial_receipt["calls"][1]["warnings"] == ["current_time_frozen"]
+    assert partial_receipt["calls"][1]["warnings"] == [
+        "current_time_frozen",
+        "hits_truncated",
+    ]
     assert partial_receipt["calls"][1]["truncated"] is True
     assert partial_receipt["calls"][2]["error_code"] == "unknown_tool"
     monkeypatch.setattr(batch_mod, "execute_batch", orig_execute)
@@ -1270,7 +1300,7 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
     assert missing_err["error_code"] == "usage_error"
 
 
-def test_cli_unknown_command_and_discover_surface_python(
+def test_cli_unknown_command_and_discover_rejects_removed_surface_flag(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     assert run(["bazi_overveiw"]) == 2
@@ -1279,7 +1309,11 @@ def test_cli_unknown_command_and_discover_surface_python(
     assert err["status_code"] == 404
     assert "bazi_overview" in err["issues"][0]["constraints"]["suggestions"]
 
-    assert run(["discover", "--surface", "python", "--detail", "summary"]) == 0
+    assert run(["discover", "--surface", "python", "--detail", "summary"]) == 2
+    surf_err = json.loads(capsys.readouterr().out)
+    assert surf_err["error_code"] == "usage_error"
+
+    assert run(["discover", "--detail", "summary"]) == 0
     disc = json.loads(capsys.readouterr().out)
     assert disc["matched_count"] > 0
 

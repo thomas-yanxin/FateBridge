@@ -13,7 +13,9 @@ from fatebridge.application.batch import BatchRequest, execute_batch
 from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
     INCLUDE_FLAG_DESC,
+    CallControls,
 )
+from fatebridge.application.discovery import DiscoveryQuery
 from fatebridge.application.execution import run_guarded_operation
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 from fatebridge.core.execution_context import ExecutionOptions
@@ -21,12 +23,8 @@ from fatebridge.utils.errors import ErrorEnvelope, ParameterError
 
 logger = logging.getLogger(__name__)
 
-REST_RESERVED_FIELDS = {
-    "include",
-    "fields",
-    *ExecutionOptions.model_fields,
-}
-CALC_ALLOWED_QUERY_PARAMS = ("include", "fields", *ExecutionOptions.model_fields)
+REST_RESERVED_FIELDS = set(CallControls.model_fields)
+CALC_ALLOWED_QUERY_PARAMS = tuple(CallControls.model_fields)
 
 
 def _require_allowed_query_params(
@@ -61,17 +59,7 @@ def _require_allowed_query_params(
 
 _CALC_QUERY_GUARD = _require_allowed_query_params(CALC_ALLOWED_QUERY_PARAMS)
 _BATCH_QUERY_GUARD = _require_allowed_query_params(())
-DISCOVER_ALLOWED_QUERY_PARAMS = (
-    "family",
-    "intent",
-    "tradition",
-    "input_mode",
-    "q",
-    "tool",
-    "tools",
-    "surface",
-    "detail",
-)
+DISCOVER_ALLOWED_QUERY_PARAMS = tuple(DiscoveryQuery.model_fields)
 DISCOVER_QUERY_GUARD = _require_allowed_query_params(DISCOVER_ALLOWED_QUERY_PARAMS)
 
 
@@ -95,10 +83,7 @@ def register_rest(
 ) -> None:
     """Mount the catalog's HTTP calculation routes."""
     for spec in specs:
-        if not spec.rest_path:
-            continue
-        else:
-            register_rest_route(app, spec, spec.rest_path, execute_service)
+        register_rest_route(app, spec, spec.rest_path, execute_service)
 
 
 def register_rest_route(

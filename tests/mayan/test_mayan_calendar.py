@@ -314,8 +314,15 @@ def test_request_validation_and_feb29_timing() -> None:
             birth_year=1990, birth_month=5, birth_day=15, person2_birth_year=1992
         )
 
-    # Direct service invalid date returns shared validation_error envelope
-    invalid_res = calculate_mayan_calendar(birth_year=2025, birth_month=2, birth_day=30)
+    # Direct service invalid date raises ParameterError; SDK run returns shared validation_error envelope
+    import fatebridge
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError):
+        calculate_mayan_calendar(birth_year=2025, birth_month=2, birth_day=30)
+    invalid_res = fatebridge.run(
+        "mayan_calendar", {"birth_year": 2025, "birth_month": 2, "birth_day": 30}
+    )
     assert invalid_res["error_code"] == "validation_error"
     assert invalid_res["status_code"] == 422
     assert invalid_res["retryable"] is False

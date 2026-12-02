@@ -7,14 +7,12 @@ from typing import Any
 
 from fatebridge.core.astro.astrocartography import build_astrocartography_payload
 from fatebridge.core.astro.birth import build_astro_birth_info
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
 )
 
 
-@calculation_guard("幸运地图分析")
 def calculate_astrocartography(
     *,
     birth_year: int,
@@ -27,7 +25,6 @@ def calculate_astrocartography(
     birth_timezone: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
-    gender: str | None = None,  # accepted for uniform args; unused in chart math
     house_system: str | None = None,
     zodiac_type: str | None = None,
     use_true_solar_time: bool = False,
@@ -42,7 +39,6 @@ def calculate_astrocartography(
     extra_bodies: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Compute exact Astrocartography lines, Parans, Local Space, and relocated charts."""
-    del gender
     if house_system is not None:
         resolve_offline_house_code(house_system)
     zodiacal = (

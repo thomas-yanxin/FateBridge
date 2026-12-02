@@ -38,7 +38,6 @@ from fatebridge.core.metaphysics.seed import (
 )
 from fatebridge.core.metaphysics.taiyi import (
     DEFAULT_TABLE_POLICY,
-    TaiyiDayProfile,
     TaiyiShijiProfile,
     TaiyiTablePolicy,
     build_taiyi_board,
@@ -50,12 +49,11 @@ from fatebridge.core.requests.base import BRANCH_TO_ZH, EarthlyBranch
 from fatebridge.services.birth_context import build_unknown_hour_coverage
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_time import utc_ordering_key
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
-@calculation_guard("大六壬起课")
 def calculate_liureng_gods(
     *,
     analysis_year: int,
@@ -145,7 +143,6 @@ def calculate_liureng_gods(
     }
 
 
-@calculation_guard("大六壬行年")
 def calculate_liureng_runyear(
     person: PersonInfo,
     *,
@@ -301,7 +298,6 @@ def calculate_liureng_runyear(
     return payload
 
 
-@calculation_guard("奇门遁甲")
 def calculate_qimen_analysis(
     *,
     analysis_year: int,
@@ -347,7 +343,6 @@ def calculate_qimen_analysis(
     }
 
 
-@calculation_guard("太乙神数")
 def calculate_taiyi_analysis(
     *,
     analysis_year: int,
@@ -365,7 +360,6 @@ def calculate_taiyi_analysis(
     hour_profile: str | None = None,
     month_profile: str | None = None,
     year_profile: str | None = None,
-    day_profile: TaiyiDayProfile | None = None,
     shiji_profile: TaiyiShijiProfile | None = None,
     table_policy: TaiyiTablePolicy = DEFAULT_TABLE_POLICY,
     use_true_solar_time: bool = False,
@@ -392,7 +386,7 @@ def calculate_taiyi_analysis(
         hour_profile=hour_profile,
         month_profile=month_profile,
         year_profile=year_profile,
-        day_profile=day_profile,
+        day_profile="key_day_winter_jiazi_v1" if calculation_mode == "day" else None,
         shiji_profile=shiji_profile,
         table_policy=table_policy,
     )
@@ -410,7 +404,6 @@ def calculate_taiyi_analysis(
     }
 
 
-@calculation_guard("金口诀")
 def calculate_jinkou_analysis(
     *,
     analysis_year: int,
@@ -580,7 +573,6 @@ def calculate_jinkou_analysis(
     }
 
 
-@calculation_guard("三式合一分析")
 def calculate_sanshiunited_analysis(
     *,
     analysis_year: int,

@@ -380,13 +380,15 @@ def test_targets_country_scan_and_strict_contracts(
     assert _walk_schema_properties(AstrocartographyOutput.model_json_schema()) == []
     assert _walk_schema_properties(AstrocartographyRequest.model_json_schema()) == []
 
-    bad_place = calculate_astrocartography(
-        **SAMPLE_BIRTH,
-        target_places=["完全不存在的神秘城镇XYZ"],
-    )
-    assert bad_place["error_code"] == "validation_error"
-    assert bad_place["status_code"] == 422
-    assert bad_place["issues"][0]["path"] == "target_places[0]"
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ParameterError) as bad_place_exc:
+        calculate_astrocartography(
+            **SAMPLE_BIRTH,
+            target_places=["完全不存在的神秘城镇XYZ"],
+        )
+    assert bad_place_exc.value.status_code == 422
+    assert bad_place_exc.value.issues[0]["path"] == "target_places[0]"
 
 
 def test_analytic_fallback_parity_without_swisseph(

@@ -91,7 +91,6 @@ class VedicChartRequest(FateBridgeBaseRequest):
 class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
-        unomit_paths=("timeline.*.antardashas",),
     )
 
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")

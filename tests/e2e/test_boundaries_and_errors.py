@@ -749,9 +749,56 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,
-            "birth_hour": 10,
             "gender": "male",
+            "birth_hour": 10,
             "birth_place": "未提供",
         },
     )
     assert "error" not in ok_unprovided
+
+
+@pytest.mark.asyncio
+async def test_batch_null_subjects_defaults_arguments_parity_across_surfaces(
+    mcp_client: Client,
+    rest_client: TestClient,
+    e2e_as_of: str,
+) -> None:
+    """subjects=None, defaults=None, arguments=None succeed identically across REST, MCP, CLI, and SDK."""
+    import fatebridge
+
+    batch_payload: dict[str, Any] = {
+        "subjects": None,
+        "defaults": None,
+        "context": {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+            "analysis_hour": 12,
+            "analysis_timezone": "Asia/Shanghai",
+        },
+        "as_of": e2e_as_of,
+        "calls": [{"id": "q1", "tool": "qimen", "arguments": None}],
+    }
+    py_res = fatebridge.batch(
+        calls=[{"id": "q1", "tool": "qimen", "arguments": None}],
+        subjects=None,
+        context=batch_payload["context"],
+        defaults=None,
+        as_of=e2e_as_of,
+    )
+    rest_out = call_rest(rest_client, "POST", "/api/batch", json_body=batch_payload)
+    mcp_out = await call_mcp_tool(mcp_client, "run_batch", batch_payload)
+    cli_out = call_cli(
+        ["batch", "--request-file", "-"],
+        stdin_text=json.dumps(batch_payload, ensure_ascii=False),
+    )
+
+    assert py_res["status"] == "ok" and py_res["failed"] == 0
+    assert rest_out.ok and mcp_out.ok and cli_out.ok
+    for out in (rest_out, mcp_out, cli_out):
+        assert out.payload["status"] == "ok"
+        assert out.payload["failed"] == 0
+        assert (
+            out.payload["results"][0]["result"]["palaces"]
+            == py_res["results"][0]["result"]["palaces"]
+        )

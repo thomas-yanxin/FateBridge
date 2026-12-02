@@ -4,8 +4,6 @@ import json
 from collections.abc import Mapping
 from datetime import datetime
 
-from pydantic import JsonValue
-
 from fatebridge.utils.civil_time import NominalClockLabel
 
 
@@ -46,11 +44,25 @@ def create_pillar_dict(
 
 
 def format_json_response(
-    data: JsonValue,
+    data: object,
     *,
     compact: bool = True,
+    default_str: bool = False,
 ) -> str:
-    """Serialize JSON with Unicode text and the chosen spacing."""
+    """Serialize JSON with Unicode text, strict NaN rejection, and the chosen spacing."""
+    default_fn = str if default_str else None
     if compact:
-        return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return json.dumps(data, ensure_ascii=False, indent=2)
+        return json.dumps(
+            data,
+            ensure_ascii=False,
+            allow_nan=False,
+            separators=(",", ":"),
+            default=default_fn,
+        )
+    return json.dumps(
+        data,
+        ensure_ascii=False,
+        allow_nan=False,
+        indent=2,
+        default=default_fn,
+    )

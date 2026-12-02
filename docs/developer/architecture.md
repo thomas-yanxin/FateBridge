@@ -35,7 +35,7 @@ flowchart TD
     CLI --> Diag["diagnostics.py<br/>安装与 stdio MCP 只读自检"]
 ```
 
-`services/catalog/` 按领域声明 `ToolSpec`，`services/tool_catalog.py` 将其有序装配为唯一的中央目录 `CATALOG`；请求模型位于 `core/requests/`，响应根模型懒注册表位于 `core/response_models.py`（模型基类与领域契约位于 `core/contracts/`）。
+`services/catalog/` 按领域声明 `ToolSpec`，`services/tool_catalog.py` 将其有序装配为唯一的中央目录 `CATALOG`；请求模型位于 `core/requests/`，输出契约与基类位于 `core/contracts/`，二者均通过 `ToolSpec` 的 `request_model_loader` / `output_model_loader` 按需懒加载。
 
 目录共有 86 条记录。OpenAPI 发布 86 个业务 REST 路由，FastAPI 另提供 `/api/tools`、`/api/batch`、`/health`、`/ready` 与 `/metrics`。MCP 通过三个入口提供 86 项业务能力。CLI 可执行 86 条目录命令，并提供 `list`、`discover`、`batch` 与 `doctor`。Python SDK 通过 `src/fatebridge/__init__.py` 懒加载导出 `discover`、`tools`、`run` 与 `batch` 四个同步入口。各端入口映射见[三端能力边界](../reference/api-reference.md#22-三端能力边界)。
 
@@ -48,11 +48,11 @@ flowchart TD
 | 无状态批处理 | `application/batch.py`、`core/batch_cache.py` | 多主体 `subjects` / 共享 `context`（`analysis_*` 自动透传至分析、事件与返照工具）调度、单次请求内共享计算缓存与重复子树 `$ref` 提升（`shared`） |
 | 能力发现 | `application/description.py`、`application/discovery.py`、`application/examples.py` | 四端共用的二维 `by_intent` 摘要、多词加权筛选、`detail=brief/summary/full` 与按需 Schema 展开 |
 | 协议传输与 SDK | `transports/rest.py`、`transports/http_runtime.py`、`api.py`、`mcp_server.py`、`cli.py`、`cli_arguments.py`、`cli_inputs.py`、`__init__.py` | REST 路由注册、FastMCP 三工具协议、CLI 参数解析与 Python SDK（`discover` / `tools` / `run` / `batch`） |
-| 安装诊断 | `diagnostics.py` | 只读依赖版本检查、星历目录探测、Codex 路径校验与真实 stdio `Client` 探活 |
-| 请求与响应模型 | `core/requests/`、`core/response_models.py`、`core/contracts/`、`core/public_output.py`、`core/receipt_models.py` | Pydantic 输入校验、`output_model_for` 懒加载输出契约、`ProjectedOutput` / `PartialOutput` / `AuditOutput`（`AUDIT_FACT` / `audit_field`）、Tier-2 审计分类（`schema_audit_paths` / `is_audit_entry`）与执行回执模型 |
-| 服务与分析 | `services/*.py`、`analysis/*.py` | 领域编排、时运复合分析与 `run_metadata` / `replay` 构造 |
+| 安装诊断 | `diagnostics.py` | 只读依赖版本检查、星历目录探测与真实 stdio `Client` 探活 |
+| 请求与响应模型 | `core/requests/`、`core/contracts/`、`core/public_output.py`、`core/receipt_models.py` | Pydantic 输入校验、`ToolSpec.output_model_loader` 懒加载输出契约、`ProjectedOutput` / `PartialOutput` / `AuditOutput`（`AUDIT_FACT` / `audit_field`）、Tier-2 审计分类（`schema_audit_paths` / `is_audit_entry`）与执行回执模型 |
+| 服务与分析 | `services/*.py`、`analysis/*.py` | 领域编排与时运复合分析 |
 | 核心计算与数据 | `core/*.py`、`core/{bazi,ziwei,fengshui,guolao,jyotish,human_design,qimen,liuyao,meihua,heluo,numerology,life_numerology,mayan,sukuyo,psychometrics}/`、`core/{astro,predictive,metaphysics}/`、`data/*` | 各体系独立领域计算、知识条目、规则表与随包数据 |
-| 公共基础与离线地名索引 | `utils/*`、`utils/place_catalog.py`（`SqlitePlaceIndex` → `data/places/places.sqlite`）、`core/ephemeris_runtime.py`、`core/execution_context.py`、`core/reproducibility.py` | 出生时间/时区、离线 SQLite 地名索引、星历共享锁、调用时钟、可复现策略与统一错误 |
+| 公共基础与离线地名索引 | `utils/*`、`utils/place_catalog.py`（`SqlitePlaceIndex` → `data/places/places.sqlite`）、`core/ephemeris_runtime.py`、`core/execution_context.py`、`core/solar_model_policy.py` | 出生时间/时区、离线 SQLite 地名索引、星历共享锁、调用时钟、太阳模型降级策略与统一错误 |
 | 测试与工具 | `tests/`、`scripts/` | 领域回归、四端契约检查与文档/合同生成校验 |
 
 ## 典型请求流
@@ -69,7 +69,7 @@ sequenceDiagram
     participant S as services/bazi.py
     C->>R: 调用 bazi_birth_chart
     R->>R: 鉴权与请求模型校验
-    R->>E: 执行 execute_with_receipt
+    R->>E: 执行 run_tool / execute_with_receipt
     E->>E: 固定默认时钟与调用上下文
     E->>B: 绑定已校验的请求
     B-->>E: service 与参数
@@ -94,7 +94,7 @@ sequenceDiagram
 
 - **时间与地点归一化**：出生输入构造集中在 `utils/birth_input.py`，真太阳时在 `core/solar_time.py`，时区在 `utils/timezones.py`，离线地名解析在 `utils/places.py` 与 `utils/place_catalog.py`（`SqlitePlaceIndex` 读取随包预编译的 `data/places/places.sqlite`，详见[离线城市目录](../reference/place-catalog.md)）。中式模型默认开启真太阳时，核心星盘默认关闭，适配层须保留该语义。
 - **星历共享状态**：Swiss Ephemeris 存在共享 C 目录状态，所有目录切换与调用通过 `core/ephemeris_runtime.py` 与 `core/ephemeris_paths.py` 的可重入锁协调。核心占星盘缺省数据时可走内置近似路径，西占推运缺运行时则直接报 `dependency_missing`。
-- **三层输出分级与执行回执**：`core/contracts/base.py` 提供 `AUDIT_FACT`、`audit_field(...)` 与 `AuditOutput`，配合 `core/public_output.py` 的 `schema_audit_paths`（静态提取声明式审计路径）与 `is_audit_entry`（精确工程/书目键与常态静默规则），使学术/工程溯源字段在契约层一次声明即可由所有四端自动归入通用 `"audit"` 视图。`core/receipt_models.py` 定义的 `run_metadata`（由 `application/run_metadata.py` 与 `application/replay_metadata.py` 构造）在默认交付时仅保留确定性可操作信号（`warnings`、`engine_is_approximate=true`、`replay_overrides`、`clock_timezones`、隐式时钟被读取时的 `as_of` 及 `omitted_views`/`omitted_fields`，全空时完全省略）；传入 `include=["audit"]` / `["*"]` / `["run_metadata"]`（或失败响应）时交付完整回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。重放需保留原始输入与环境配置，服务不持久化历史运行数据库。
+- **三层输出分级与执行回执**：`core/contracts/base.py` 提供 `AUDIT_FACT`、`audit_field(...)` 与 `AuditOutput`，配合 `core/public_output.py` 的 `schema_audit_paths`（静态提取声明式审计路径）与 `is_audit_entry`（精确工程/书目键与常态静默规则），使学术/工程溯源字段在契约层一次声明即可由所有四端自动归入通用 `"audit"` 视图。`core/receipt_models.py` 定义的 `run_metadata`（由 `application/run_metadata.py` 单遍构造）在默认交付时仅保留确定性可操作信号（`warnings`、`engine_is_approximate=true`、`replay_overrides`、`clock_timezones`、隐式时钟被读取时的 `as_of` 及 `omitted_views`/`omitted_fields`，全空时完全省略）；传入 `include=["audit"]` / `["*"]` / `["run_metadata"]`（或失败响应）时交付完整回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 等）。重放需保留原始输入与环境配置，服务不持久化历史运行数据库。
 
 ## 内聚与依赖边界
 
@@ -106,7 +106,7 @@ sequenceDiagram
 | 八字与时运 | `core/bazi/{calendar,compatibility,relations,shensha,sources,strength,timing}.py` 实现历法、时运与命盘计算；`services/{bazi,timing,timing_clock,calendar_tools}.py` 编排服务与 `core/execution_context.py` 执行时钟 |
 | 星盘与子技法 | `core/astro/`、`core/predictive/`、`core/{jyotish,guolao,human_design}/` 按领域目录组织；`services/{astrology,jyotish,guolao,human_design}.py` 分别提供对应独立入口，共享星座与尊贵表位于 `core/astro/astrology_tables.py` |
 | 术数与占卜 | `core/{ziwei,qimen,liuyao,meihua,heluo,numerology,sukuyo,metaphysics}/` 保持各自独立计算与规则表；`services/{ziwei,sanshi,divination}.py` 编排交付 |
-| 家居风水 | `core/fengshui/` 按八宅、砂水、年/月/日/时紫白、玄空与布局分层实现，`services/fengshui.py` 编排多层合并与 `cli_request_file` 支持，详见[家居风水参考](../reference/domains/fengshui.md) |
+| 家居风水 | `core/fengshui/` 按八宅、砂水、年/月/日/时紫白、玄空与布局分层实现，`services/fengshui.py` 编排多层合并，详见[家居风水参考](../reference/domains/fengshui.md) |
 
 ## 运行配置与边界
 
@@ -114,4 +114,4 @@ REST 默认监听 `0.0.0.0:8010`，支持可选 API Key 鉴权与 CORS（见[运
 
 ## 扩展与验证
 
-新增工具通常按 `core` / `analysis` → `services` → `core/requests` / `core/contracts` & `core/response_models.py` → `services/catalog`（追加 `ToolSpec`）顺序实现，并在 `tests/fixtures/surface_payloads.py` 补充代表请求后运行三端契约与领域回归测试。完整开发闭环、验证命令与文档生成规则见[开发指南](development-guide.md)。
+新增工具通常按 `core` / `analysis` → `services` → `core/requests` / `core/contracts` → `services/catalog`（追加 `ToolSpec` 并声明 `request_model_loader` 与 `output_model_loader`）顺序实现，并在 `tests/fixtures/surface_payloads.py` 补充代表请求后运行三端契约与领域回归测试。完整开发闭环、验证命令与文档生成规则见[开发指南](development-guide.md)。

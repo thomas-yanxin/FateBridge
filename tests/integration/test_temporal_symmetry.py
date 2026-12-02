@@ -16,8 +16,7 @@ from fatebridge.core.fengshui.bazhai import minggua
 from fatebridge.core.fengshui.models import MingguaRequest
 from fatebridge.core.requests.birth import AstroBirthRequest
 from fatebridge.core.requests.timing import LiunianAnalysisRequest
-from fatebridge.core.response_models import output_model_for
-from fatebridge.services.tool_catalog import all_catalog
+from fatebridge.services.tool_catalog import all_catalog, get_spec
 
 SPECS = {spec.name: spec for spec in all_catalog()}
 
@@ -309,7 +308,6 @@ def test_astro_birth_request_place_and_gender_symmetry_without_eager_catalog() -
         "western_timing",
         {
             "name": "测试甲",
-            "gender": "male",
             "birth_year": 1990,
             "birth_month": 5,
             "birth_day": 15,
@@ -342,7 +340,8 @@ def test_cross_tool_output_hygiene_contracts() -> None:
         "vedic_chart",
         "vimshottari_dasha",
     ):
-        model = output_model_for(tool_name)
+        model = get_spec(tool_name).output_model
+        assert model is not None
         assert "person_info" in model.model_fields
 
     balbillus = _call_tool(

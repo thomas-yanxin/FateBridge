@@ -10,10 +10,8 @@ from fatebridge.core.life_numerology.calculator import (
     NumerologySystem,
     calculate_numerology_profile,
 )
-from fatebridge.utils.errors import calculation_guard
 
 
-@calculation_guard("生命灵数计算")
 def calculate_numerology(
     *,
     birth_year: int,

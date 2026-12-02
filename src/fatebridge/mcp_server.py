@@ -15,7 +15,11 @@ from pydantic import Field, ValidationError
 from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.utils.errors import error_response_payload
-from fatebridge.utils.runtime import get_log_level, get_mcp_families, load_runtime_env
+from fatebridge.utils.runtime import (
+    ensure_runtime_env_loaded,
+    get_log_level,
+    get_mcp_families,
+)
 
 if TYPE_CHECKING:
     from fatebridge.application.tool_spec import ServiceResult, ToolSpec
@@ -62,6 +66,8 @@ class _ToolValidationFeedback(Middleware):
             from pydantic_core import ErrorDetails
 
             from fatebridge.application.batch import BatchRequest
+            from fatebridge.application.delivery_flags import CallControls
+            from fatebridge.application.discovery import DiscoveryQuery
             from fatebridge.utils.errors import validation_issues_result
 
             cause = exc if isinstance(exc, ValidationError) else exc.__cause__
@@ -70,22 +76,13 @@ class _ToolValidationFeedback(Middleware):
             tool_name = context.message.name
             root_model = BatchRequest if tool_name == "run_batch" else None
             allowed_fields = (
-                ("tool", "arguments", "include", "fields", "as_of")
+                ("tool", "arguments", *CallControls.model_fields)
                 if tool_name == "run_calculation"
                 else (
                     BatchRequest.model_fields.keys()
                     if tool_name == "run_batch"
                     else (
-                        (
-                            "family",
-                            "intent",
-                            "tradition",
-                            "input_mode",
-                            "q",
-                            "tool",
-                            "tools",
-                            "detail",
-                        )
+                        tuple(DiscoveryQuery.model_fields)
                         if tool_name == "discover_tools"
                         else None
                     )
@@ -123,12 +120,20 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         SubjectProfile,
         execute_batch,
     )
-    from fatebridge.application.discovery import DiscoveryDetail, discover_specs
+    from fatebridge.application.delivery_flags import (
+        FIELDS_FLAG_DESC,
+        INCLUDE_FLAG_DESC,
+    )
+    from fatebridge.application.discovery import (
+        DiscoveryDetail,
+        DiscoveryQuery,
+        discover_specs,
+    )
     from fatebridge.application.execution import (
         run_guarded_operation,
         run_tool,
     )
-    from fatebridge.utils.errors import ParameterError, unknown_tool_error
+    from fatebridge.utils.errors import unknown_tool_error
 
     server.add_middleware(_ToolValidationFeedback())
     exposed_by_name = {spec.name: spec for spec in exposed}
@@ -154,8 +159,9 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         tools: str | list[str] | None = None,
         detail: DiscoveryDetail | None = None,
     ) -> ToolResult:
-        try:
-            manifest = discover_specs(
+        outcome = run_guarded_operation(
+            "discover_tools",
+            lambda: discover_specs(
                 exposed,
                 family=family,
                 intent=intent,
@@ -164,13 +170,15 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
                 q=q,
                 tool=tool,
                 tools=tools,
-                surface="mcp",
                 detail=detail,
                 allowed_names=allowed_tools,
-            )
-            return protocol_result(manifest, failed=False)
-        except ParameterError as exc:
-            return _render_protocol_error(exc.as_result(), "discover_tools")
+            ),
+            allowed_fields=tuple(DiscoveryQuery.model_fields),
+            root_model=DiscoveryQuery,
+        )
+        if outcome.failed:
+            return _render_protocol_error(outcome.payload, outcome.operation)
+        return protocol_result(outcome.payload, failed=False)
 
     @server.tool(
         name="run_calculation",
@@ -181,13 +189,8 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     def run_calculation(
         tool: str,
         arguments: dict[str, object] | None = None,
-        include: list[str] | None = Field(
-            default=None, description="展开路径/视图名/'audit'/'*'，可与 fields 组合"
-        ),
-        fields: list[str] | None = Field(
-            default=None,
-            description="仅返回点号路径、'*' 通配或视图名（可与 include 组合）",
-        ),
+        include: list[str] | None = Field(default=None, description=INCLUDE_FLAG_DESC),
+        fields: list[str] | None = Field(default=None, description=FIELDS_FLAG_DESC),
         as_of: str | None = None,
     ) -> ToolResult:
         spec = exposed_by_name.get(tool)
@@ -222,20 +225,23 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
         as_of: str | None = None,
         stop_on_error: bool = False,
     ) -> ToolResult:
+        batch_input: dict[str, object] = {
+            "calls": calls,
+            "stop_on_error": stop_on_error,
+        }
+        if subjects is not None:
+            batch_input["subjects"] = subjects
+        if context is not None:
+            batch_input["context"] = context
+        if defaults is not None:
+            batch_input["defaults"] = defaults
+        if as_of is not None:
+            batch_input["as_of"] = as_of
         outcome = run_guarded_operation(
             "run_batch",
             lambda: execute_batch(
                 exposed_by_name,
-                BatchRequest.model_validate(
-                    {
-                        "subjects": {} if subjects is None else subjects,
-                        "context": context,
-                        "defaults": {} if defaults is None else defaults,
-                        "calls": calls,
-                        "as_of": as_of,
-                        "stop_on_error": stop_on_error,
-                    }
-                ),
+                BatchRequest.model_validate(batch_input),
             ),
             allowed_fields=BatchRequest.model_fields.keys(),
             root_model=BatchRequest,
@@ -247,7 +253,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
 @cache
 def _configure_runtime() -> None:
-    load_runtime_env()
+    ensure_runtime_env_loaded()
     log_level = logging.getLevelName(get_log_level())
     logging.basicConfig(
         level=log_level if isinstance(log_level, int) else logging.INFO,
@@ -257,11 +263,11 @@ def _configure_runtime() -> None:
 
 def create_mcp_app(families: str | None = None) -> FastMCP:
     """Expose the three public meta tools for the selected calculation families."""
-    from fatebridge.application.discovery import select_mcp_specs
+    from fatebridge.application.discovery import select_specs
     from fatebridge.services.tool_catalog import all_catalog
 
     _configure_runtime()
-    exposed = select_mcp_specs(all_catalog(), family=families)
+    exposed = select_specs(all_catalog(), family=families)
     if not exposed:
         raise ValueError("未找到所选分类的公开工具")
     server = FastMCP(

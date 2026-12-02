@@ -129,10 +129,6 @@ class ChiCun(FateBridgeBaseRequest):
 
 
 class MeihuaToneReference(FateBridgeBaseRequest):
-    encoding: Literal["ping_shang_qu_ru"] = Field(
-        default="ping_shang_qu_ru",
-        description="1/2/3/4 mean 平/上/去/入, never Mandarin pinyin tone numbers",
-    )
     system_name: str = Field(
         min_length=1,
         max_length=240,
@@ -211,9 +207,6 @@ class TextStrokes(FateBridgeBaseRequest):
 
 class SingleCharacter(FateBridgeBaseRequest):
     method: Literal["single_character_strokes"]
-    script_style: Literal["regular"] = Field(
-        description="The original method requires a legible regular-script glyph, not cursive"
-    )
     left_strokes: Count
     right_strokes: Count
     total_strokes: Count

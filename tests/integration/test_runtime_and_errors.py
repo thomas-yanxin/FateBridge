@@ -172,7 +172,7 @@ def test_western_timing_route_uses_structured_service_error_status(
 
     assert response.status_code == 503
     assert response.json() == {
-        "error": "西占推运与返照分析所需依赖缺失，请检查运行环境",
+        "error": "西占时运所需依赖缺失，请检查运行环境",
         "error_code": "dependency_missing",
         "retryable": False,
     }
@@ -399,18 +399,12 @@ def test_metadata_failures_are_internal_and_consistent_in_all_transports(
 ) -> None:
     """Runtime receipt failures must hide exception text on all transports."""
 
-    def fail(
-        record: ServiceResult,
-        *,
-        tool_name: str | None = None,
-        approximate_record: RuntimeApproximationCheck | None = None,
-        context: object = None,
-    ) -> NoReturn:
+    def fail(*args: object, **kwargs: object) -> NoReturn:
         # note (metadata): Both receipt boundaries accept the full record and neither may expose it on failure.
         raise ValueError("private-server-error")
 
     if stage == "attachment":
-        monkeypatch.setattr(run_metadata, "build_run_metadata", fail)
+        monkeypatch.setattr(run_metadata, "build_execution_metadata", fail)
     else:
         monkeypatch.setattr(RunMetadata, "model_validate", fail)
 

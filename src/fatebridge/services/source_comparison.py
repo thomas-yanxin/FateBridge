@@ -10,11 +10,9 @@ from fatebridge.core.bazi.sources import (
     pillar_values,
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.formatting import create_pillar_dict
 
 
-@calculation_guard("原典四柱核对")
 def calculate_bazi_source_compare(
     year_pillar: str, month_pillar: str, day_pillar: str, hour_pillar: str
 ) -> dict[str, Any]:

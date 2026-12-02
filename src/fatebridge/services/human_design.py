@@ -25,7 +25,7 @@ from fatebridge.core.human_design.time import (
     resolve_birth_clock,
 )
 from fatebridge.core.requests.human_design import HumanDesignPartner
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_place_location
 
 
@@ -93,7 +93,6 @@ def _single_chart(
     return clock, chart
 
 
-@calculation_guard("人类图计算")
 @runtime.preserve_ephemeris_path()
 def calculate_human_design(
     *,

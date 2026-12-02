@@ -51,7 +51,6 @@ ALL_12_CAST_METHODS = [
     {"method": "text_strokes", "strokes": [6, 8]},
     {
         "method": "single_character_strokes",
-        "script_style": "regular",
         "left_strokes": 7,
         "right_strokes": 4,
         "total_strokes": 11,
@@ -183,7 +182,8 @@ def test_gua_lookup_king_wen_1_to_64_and_relations() -> None:
         lookup_gua("0")
     with pytest.raises(ValueError):
         lookup_gua("65")
-    assert calculate_gua_lookup(queries=["0"])["error_code"] == "validation_error"
+    with pytest.raises(ValueError):
+        calculate_gua_lookup(queries=["0"])
 
 
 def test_tongshefa_lower_mutual_opposite_relations_and_transports(
@@ -372,14 +372,12 @@ def test_meihua_time_cast_uses_cast_datetime_consistently_with_tst() -> None:
         {"method": "length_chi_cun", "chi": 3, "cun": 0, "hour_branch": "mao"},
         {
             "method": "single_character_strokes",
-            "script_style": "regular",
             "left_strokes": 0,
             "right_strokes": 5,
             "total_strokes": 5,
         },
         {
             "method": "single_character_strokes",
-            "script_style": "regular",
             "left_strokes": 5,
             "right_strokes": 0,
             "total_strokes": 5,

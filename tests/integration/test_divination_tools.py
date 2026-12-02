@@ -356,19 +356,18 @@ def test_calculate_sixyao_coin_casting_random_is_seedable() -> None:
 
 
 def test_calculate_sixyao_coin_rejects_invalid_toss() -> None:
-    """每掷之和必须 ∈ {6,7,8,9}（三枚铜钱），非法值经守卫返回校验错误。"""
-    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
-    assert result["error_code"] == "validation_error"
-    assert "6/7/8/9" in result["error"]
+    """每掷之和必须 ∈ {6,7,8,9}（三枚铜钱），非法值直接抛出校验错误。"""
+    with pytest.raises(ValueError, match="6/7/8/9"):
+        calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
 
 
 def test_calculate_sixyao_coin_requires_six_tosses() -> None:
-    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7])
-    assert result["error_code"] == "validation_error"
+    with pytest.raises(ValueError, match="6 掷"):
+        calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7])
 
 
 def test_build_sixyao_result_raises_on_invalid_coins() -> None:
-    """核心层（无守卫）对非法摇钱输入直接 fail-loud。"""
+    """核心层对非法摇钱输入直接 fail-loud。"""
     from fatebridge.core.liuyao.sixyao import build_sixyao_result
 
     with pytest.raises(ValueError):
@@ -376,11 +375,11 @@ def test_build_sixyao_result_raises_on_invalid_coins() -> None:
 
 
 def test_sixyao_does_not_treat_the_string_zero_as_a_yang_line() -> None:
-    result = calculate_sixyao_analysis(
-        **_ANALYSIS_CLOCK,
-        lines=[{"value": "0", "change": False}] * 6,
-    )
-    assert result["error_code"] == "validation_error"
+    with pytest.raises(ValueError):
+        calculate_sixyao_analysis(
+            **_ANALYSIS_CLOCK,
+            lines=[{"value": "0", "change": False}] * 6,
+        )
     result = calculate_sixyao_analysis(
         **_ANALYSIS_CLOCK,
         lines=[{"value": 0, "change": False}] * 6,
@@ -629,31 +628,16 @@ def test_calculate_suzhan_analysis_supports_extended_offline_house_systems() -> 
 
 
 def test_calculate_suzhan_analysis_rejects_unsupported_offline_modes() -> None:
-    invalid_hsys_result = calculate_suzhan_analysis(
-        **_ANALYSIS_GEO,
-        house_system=9,
-    )
-    invalid_zodiac_result = calculate_suzhan_analysis(
-        **_ANALYSIS_GEO,
-        zodiac_type="Invalid",
-    )
-
-    assert invalid_hsys_result == {
-        "error": (
-            "house_system must be a supported canonical offline snake_case house system name "
-            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
-            "'polich_page', 'sripati', 'equal_mc', 'equal')."
-        ),
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
-    assert invalid_zodiac_result == {
-        "error": "zodiac_type必须为tropical或sidereal。",
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
+    with pytest.raises(ValueError, match="house_system must be"):
+        calculate_suzhan_analysis(
+            **_ANALYSIS_GEO,
+            house_system=9,
+        )
+    with pytest.raises(ValueError, match="zodiac_type"):
+        calculate_suzhan_analysis(
+            **_ANALYSIS_GEO,
+            zodiac_type="Invalid",
+        )
 
 
 def test_calculate_otherbu_analysis_supports_classical_planet_set() -> None:
@@ -818,37 +802,22 @@ def test_calculate_otherbu_analysis_supports_extended_offline_house_systems() ->
 
 
 def test_calculate_otherbu_analysis_rejects_unsupported_offline_modes() -> None:
-    invalid_hsys_result = calculate_otherbu_analysis(
-        **_ANALYSIS_GEO,
-        house_system=9,
-        planet="sun",
-        sign="aries",
-        house=0,
-    )
-    invalid_zodiac_result = calculate_otherbu_analysis(
-        **_ANALYSIS_GEO,
-        zodiac_type="Invalid",
-        planet="sun",
-        sign="aries",
-        house=0,
-    )
-
-    assert invalid_hsys_result == {
-        "error": (
-            "house_system must be a supported canonical offline snake_case house system name "
-            "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
-            "'polich_page', 'sripati', 'equal_mc', 'equal')."
-        ),
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
-    assert invalid_zodiac_result == {
-        "error": "zodiac_type必须为tropical或sidereal，仅用于附加天象盘",
-        "error_code": "validation_error",
-        "status_code": 400,
-        "retryable": False,
-    }
+    with pytest.raises(ValueError, match="house_system must be"):
+        calculate_otherbu_analysis(
+            **_ANALYSIS_GEO,
+            house_system=9,
+            planet="sun",
+            sign="aries",
+            house=0,
+        )
+    with pytest.raises(ValueError, match="zodiac_type"):
+        calculate_otherbu_analysis(
+            **_ANALYSIS_GEO,
+            zodiac_type="Invalid",
+            planet="sun",
+            sign="aries",
+            house=0,
+        )
 
 
 def test_calculate_otherbu_analysis_keeps_dice_chart_house_geometry_consistent() -> (

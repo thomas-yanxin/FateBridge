@@ -13,11 +13,9 @@ from fatebridge.core.sukuyo.sanjiu import (
 )
 from fatebridge.core.sukuyo.suzhan import build_suzhan_result
 from fatebridge.core.sukuyo.texts import palace_reference
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.house_systems import OfflineHouseSystem
 
 
-@calculation_guard("宿占分析")
 def calculate_suzhan_analysis(
     *,
     analysis_year: int,
@@ -82,7 +80,6 @@ def calculate_suzhan_analysis(
     )
 
 
-@calculation_guard("宿曜双人相性")
 def calculate_sukuyo_compatibility(
     *,
     person1_name: str | None = None,

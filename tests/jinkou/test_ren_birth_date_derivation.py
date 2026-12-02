@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from datetime import date
 
+import pytest
+
 from fatebridge.core.metaphysics.ren_calendar import derive_birth_year_fate_from_date
 from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiurenChartRequest
 from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liureng_gods
@@ -57,7 +59,9 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
     assert jk["year_fate"]["age_ordinal"] == 24
 
     # Explicit conflicting birth_year_ganzhi must error cleanly
-    conflict_res = calculate_jinkou_analysis(
+    from fatebridge.utils.errors import ParameterError
+
+    conflict_req = JinkouAnalysisRequest(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,
@@ -67,7 +71,8 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
         birth_date="2003-02-06",
         birth_year_ganzhi="甲子",
     )
-    assert "error" in conflict_res
+    with pytest.raises(ParameterError):
+        calculate_jinkou_analysis(**conflict_req.service_inputs())
 
     lr_req = LiurenChartRequest(
         analysis_year=2026,

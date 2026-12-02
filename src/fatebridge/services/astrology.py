@@ -28,7 +28,6 @@ from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
 from fatebridge.utils.errors import (
     EphemerisSourceError,
     ParameterError,
-    calculation_guard,
 )
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
@@ -157,7 +156,6 @@ def _enrich_natal_extras(
         result["hellenistic"]["hermetic_lots"] = hermetic_lots
 
 
-@calculation_guard("核心星盘分析")
 def calculate_core_chart_analysis(
     *,
     birth_year: int,
@@ -174,7 +172,6 @@ def calculate_core_chart_analysis(
     birth_timezone: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
-    gender: str | None = None,  # accepted for uniform args; unused in chart math
     house_system: str | None = None,
     zodiac_type: str | None = None,
     use_true_solar_time: bool = False,
@@ -191,6 +188,20 @@ def calculate_core_chart_analysis(
     Core charts prefer a local Swiss Ephemeris runtime when available and fall
     back to the bundled approximate orbital model when it is not.
     """
+    if use_true_solar_time and chart_variant in {"germany", "chart13"}:
+        raise ParameterError(
+            "use_true_solar_time is unsupported for chart_variant=germany or chart13; use birth_clock_basis",
+            [
+                {
+                    "path": "use_true_solar_time",
+                    "code": "invalid_parameter",
+                    "constraints": {
+                        "allowed": [False],
+                        "disallowed_chart_variants": ["chart13", "germany"],
+                    },
+                }
+            ],
+        )
     if birth_clock_basis != "civil" and chart_variant not in {
         "germany",
         "chart13",
@@ -238,10 +249,8 @@ def calculate_core_chart_analysis(
             birth_timezone=birth_timezone,
             name=name,
             birth_place=birth_place,
-            gender=gender,
             house_system=house_system,
             zodiac_type=zodiac_type,
-            use_true_solar_time=use_true_solar_time,
             birth_time_uncertainty_minutes=birth_time_uncertainty_minutes,
             analysis_datetime=analysis_datetime,
         )
@@ -323,7 +332,6 @@ def calculate_core_chart_analysis(
     return result
 
 
-@calculation_guard("量化盘分析")
 def calculate_germany_chart_analysis(
     *,
     birth_year: int,
@@ -338,10 +346,8 @@ def calculate_germany_chart_analysis(
     birth_timezone: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
-    gender: str | None = None,  # accepted for uniform args; unused in chart math
     house_system: str | None = None,
     zodiac_type: str | None = None,
-    use_true_solar_time: bool = False,
     birth_time_uncertainty_minutes: float | None = None,
     analysis_datetime: datetime | None = None,
     high_latitude_fallback: str = "error",
@@ -373,7 +379,7 @@ def calculate_germany_chart_analysis(
             "birth_latitude": birth_latitude,
             "name": name,
             "birth_place": birth_place,
-            "use_true_solar_time": use_true_solar_time,
+            "use_true_solar_time": False,
         }
     )
     result = build_midpoint_payload(
@@ -402,7 +408,6 @@ def calculate_germany_chart_analysis(
     return result
 
 
-@calculation_guard("关系星盘分析")
 def calculate_relative_chart_analysis(
     *,
     inner_payload: dict[str, Any],

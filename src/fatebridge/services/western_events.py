@@ -45,7 +45,6 @@ from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.errors import (
     EphemerisSourceError,
     ParameterError,
-    calculation_guard,
 )
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
@@ -56,7 +55,6 @@ from fatebridge.utils.house_systems import (
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 
 
-@calculation_guard("世俗入宫盘")
 def calculate_mundane(
     *,
     analysis_year: int,
@@ -173,7 +171,6 @@ def _format_return_crossing(
     return event_record, display_date
 
 
-@calculation_guard("多重回归")
 def calculate_extrareturns(
     *,
     analysis_year: int | None = None,

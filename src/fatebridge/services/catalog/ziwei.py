@@ -16,13 +16,13 @@ from fatebridge.application.tool_spec import (
     ToolSpec,
     has_time_window,
 )
-from fatebridge.core.reproducibility import ReproducibilityPolicy
 from fatebridge.core.time_window import TimeWindow
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
 _ZIWEI_REQ = "fatebridge.core.requests.ziwei"
+_ZIWEI_OUT = "fatebridge.core.contracts.ziwei"
 
 
 def _window_span_months(request: BaseModel) -> int | None:
@@ -60,10 +60,10 @@ SPECS: list[ToolSpec] = [
         name="ziwei_birth_chart",
         bind=bind_person(calculate_ziwei_birth, also_pass=("birth_utc_offset",)),
         request_model_loader=request_model_ref(_ZIWEI_REQ, "ZiweiBirthRequest"),
+        output_model_loader=request_model_ref(_ZIWEI_OUT, "ZiweiBirthChartOutput"),
         required_output_fields=("palaces", "ming_gong", "shen_gong", "wuxing_ju"),
         summary="紫微斗数本命盘（支持三合/中州/全书/飞星流派、天地人三盘、12宫飞星四化矩阵、来因宫、子斗及36项古典格局）。",
         operation_label_zh="紫微命盘",
-        family="metaphysics",
         tradition="ziwei",
         intent=("natal",),
         input_modes=("birth_timed",),
@@ -116,10 +116,10 @@ SPECS: list[ToolSpec] = [
         name="ziwei_timing",
         bind=bind_person(calculate_ziwei_horoscope, also_pass=("birth_utc_offset",)),
         request_model_loader=request_model_ref(_ZIWEI_REQ, "ZiweiHoroscopeRequest"),
+        output_model_loader=request_model_ref(_ZIWEI_OUT, "ZiweiTimingOutput"),
         required_output_fields=("scopes", "nominal_age"),
         summary="紫微斗数运限（大限/童限/小限/流年/流月/流日/流时、流年斗君、及可选大限/流年/流月批量列表）。",
         operation_label_zh="紫微运限",
-        family="metaphysics",
         tradition="ziwei",
         intent=("timing",),
         input_modes=("birth_timed",),
@@ -207,25 +207,16 @@ SPECS: list[ToolSpec] = [
                 ),
             ),
         },
-        reproducibility=ReproducibilityPolicy(
-            current_time_fields=(
-                "analysis_year",
-                "analysis_month",
-                "analysis_day",
-                "analysis_hour",
-                "analysis_minute",
-            )
-        ),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="ziwei_rules",
         bind=bind_kwargs(calculate_ziwei_rules),
         request_model_loader=request_model_ref(_ZIWEI_REQ, "ZiweiRulesRequest"),
+        output_model_loader=request_model_ref(_ZIWEI_OUT, "ZiweiRulesOutput"),
         required_output_fields=("rule_catalogue",),
         summary="紫微斗数规则查表：按年干与流派返回四化及格局目录。",
         operation_label_zh="紫微规则",
-        family="metaphysics",
         tradition="ziwei",
         intent=("reference",),
         input_modes=("reference_lookup",),

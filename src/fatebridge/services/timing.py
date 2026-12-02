@@ -45,7 +45,7 @@ from fatebridge.services.timing_state import (
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.data import get_shishen
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 
 __all__ = [
@@ -59,7 +59,6 @@ __all__ = [
 ]
 
 
-@calculation_guard("时运分析计算")
 def calculate_comprehensive_timing(
     person: PersonInfo,
     analysis_year: int | None = None,
@@ -239,7 +238,6 @@ def calculate_comprehensive_timing(
     return result
 
 
-@calculation_guard("大运分析计算")
 def calculate_dayun_analysis(
     person: PersonInfo,
     analysis_age: int | None = None,
@@ -371,7 +369,6 @@ def calculate_dayun_analysis(
     return result
 
 
-@calculation_guard("节气时间轴分析计算")
 def calculate_jieqi_timeline_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,

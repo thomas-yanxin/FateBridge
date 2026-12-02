@@ -60,6 +60,10 @@ def metaphysics_seed_key(seed: Any) -> tuple[object, ...]:
 @contextmanager
 def batch_cache_scope() -> Iterator[dict[tuple[object, ...], object]]:
     """Open an isolated per-batch memoization cache scoped to the current context."""
+    existing = _BATCH_CACHE.get()
+    if existing is not None:
+        yield existing
+        return
     cache: dict[tuple[object, ...], object] = {}
     token = _BATCH_CACHE.set(cache)
     try:

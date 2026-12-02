@@ -5,11 +5,10 @@ from __future__ import annotations
 import difflib
 import json
 import re
-import types
 from collections.abc import Mapping
 from copy import deepcopy
 from datetime import date, datetime, timezone
-from typing import Annotated, Literal, cast, get_args, get_origin
+from typing import Literal, cast, get_args, get_origin
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
@@ -23,16 +22,12 @@ from pydantic import (
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticCustomError
 
-from fatebridge.application.execution import (
-    execute_with_receipt,
-    result_is_error,
-)
-from fatebridge.application.response_delivery import deliver_response
-from fatebridge.application.tool_spec import BatchInputPolicy, ToolSpec
+from fatebridge.application.execution import run_tool
+from fatebridge.application.run_metadata import receipt_read_clock
+from fatebridge.application.tool_spec import BatchInputPolicy, ServiceResult, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
-from fatebridge.core.reproducibility import policy_for
 from fatebridge.utils.civil_time import (
     parse_strict_date_text,
     parse_strict_datetime_text,
@@ -45,12 +40,37 @@ from fatebridge.utils.errors import (
     unknown_tool_error,
 )
 from fatebridge.utils.places import resolve_place_location
+from fatebridge.utils.runtime import ensure_runtime_env_loaded
+from fatebridge.utils.typing_utils import non_none_branches, unwrap_optional
 
 MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
 _OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2})$")
 _DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
-_UNION_ORIGINS = (types.UnionType, get_origin(Annotated[int, "u"] | None))
+
+
+def _fill_missing_place_location(
+    place: str | None,
+    longitude: float | None,
+    latitude: float | None,
+    timezone_name: str | None,
+    *,
+    place_field: str,
+) -> tuple[float | None, float | None, str | None]:
+    place_text = (place or "").strip()
+    if (
+        place_text
+        and place_text != "未提供"
+        and (longitude is None or latitude is None or timezone_name is None)
+    ):
+        resolved = resolve_place_location(place_text, place_field=place_field)
+        if longitude is None:
+            longitude = resolved.longitude
+        if latitude is None:
+            latitude = resolved.latitude
+        if timezone_name is None and resolved.timezone is not None:
+            timezone_name = resolved.timezone
+    return longitude, latitude, timezone_name
 
 
 class AnalysisContext(BaseModel):
@@ -177,23 +197,15 @@ class AnalysisContext(BaseModel):
                     {"path": "analysis_day"},
                 ) from exc
 
-        place_text = (self.analysis_place or "").strip()
-        if (
-            place_text
-            and place_text != "未提供"
-            and (
-                self.analysis_longitude is None
-                or self.analysis_latitude is None
-                or self.analysis_timezone is None
+        self.analysis_longitude, self.analysis_latitude, self.analysis_timezone = (
+            _fill_missing_place_location(
+                self.analysis_place,
+                self.analysis_longitude,
+                self.analysis_latitude,
+                self.analysis_timezone,
+                place_field="analysis_place",
             )
-        ):
-            resolved = resolve_place_location(place_text, place_field="analysis_place")
-            if self.analysis_longitude is None:
-                self.analysis_longitude = resolved.longitude
-            if self.analysis_latitude is None:
-                self.analysis_latitude = resolved.latitude
-            if self.analysis_timezone is None and resolved.timezone is not None:
-                self.analysis_timezone = resolved.timezone
+        )
 
         return self
 
@@ -337,23 +349,15 @@ class SubjectProfile(BaseModel):
                         {"path": "birth_time"},
                     )
 
-        place_text = (self.birth_place or "").strip()
-        if (
-            place_text
-            and place_text != "未提供"
-            and (
-                self.birth_longitude is None
-                or self.birth_latitude is None
-                or self.birth_timezone is None
+        self.birth_longitude, self.birth_latitude, self.birth_timezone = (
+            _fill_missing_place_location(
+                self.birth_place,
+                self.birth_longitude,
+                self.birth_latitude,
+                self.birth_timezone,
+                place_field="birth_place",
             )
-        ):
-            resolved = resolve_place_location(place_text, place_field="birth_place")
-            if self.birth_longitude is None:
-                self.birth_longitude = resolved.longitude
-            if self.birth_latitude is None:
-                self.birth_latitude = resolved.latitude
-            if self.birth_timezone is None and resolved.timezone is not None:
-                self.birth_timezone = resolved.timezone
+        )
 
         return self
 
@@ -370,8 +374,13 @@ class BatchCall(BaseModel):
         default=None, min_length=1, description="多对象键"
     )
     arguments: dict[str, object] = Field(default_factory=dict, description="工具参数")
-    include: list[str] | None = None
-    fields: list[str] | None = None
+    include: list[str] | None = Field(default=None, strict=True)
+    fields: list[str] | None = Field(default=None, strict=True)
+
+    @field_validator("arguments", mode="before")
+    @classmethod
+    def _none_arguments_to_empty_dict(cls, value: object) -> object:
+        return {} if value is None else value
 
     @model_validator(mode="after")
     def _reject_conflicting_subjects(self) -> BatchCall:
@@ -412,6 +421,11 @@ class BatchRequest(BaseModel):
     stop_on_error: bool = Field(
         default=False, description="为真时遇首个工具调用失败即停止执行后续调用"
     )
+
+    @field_validator("subjects", "defaults", mode="before")
+    @classmethod
+    def _none_mapping_to_empty_dict(cls, value: object) -> object:
+        return {} if value is None else value
 
     @field_validator("as_of")
     @classmethod
@@ -467,22 +481,13 @@ def _aware_datetime_string(
 
 
 def _unwrap_list_item_model(annotation: object) -> type[BaseModel] | None:
-    while get_origin(annotation) is Annotated:
-        annotation = get_args(annotation)[0]
-    if get_origin(annotation) in _UNION_ORIGINS:
-        for branch in get_args(annotation):
-            if branch is not type(None):
-                resolved = _unwrap_list_item_model(branch)
-                if resolved is not None:
-                    return resolved
-    if get_origin(annotation) is list:
-        members = get_args(annotation)
-        if members:
-            item = members[0]
-            while get_origin(item) is Annotated:
-                item = get_args(item)[0]
-            if isinstance(item, type) and issubclass(item, BaseModel):
-                return item
+    for branch in non_none_branches(annotation):
+        if get_origin(branch) is list:
+            members = get_args(branch)
+            if members:
+                item = unwrap_optional(members[0])
+                if isinstance(item, type) and issubclass(item, BaseModel):
+                    return item
     return None
 
 
@@ -660,7 +665,11 @@ def _map_multi_subjects(
             ]
         }
 
-    if policy.subject_mode == "birth_fields" and "partner" in target_fields:
+    if (
+        policy.subject_mode == "birth_fields"
+        and policy.partner_field is not None
+        and policy.partner_field in target_fields
+    ):
         if len(subject_keys) != 2:
             raise ParameterError(
                 f"工具 {spec.name} 需要恰好 2 个 subjects",
@@ -696,9 +705,44 @@ def _map_multi_subjects(
             "birth_second": partner_profile.birth_second,
             "birth_timezone": partner_profile.birth_timezone,
         }
-        merged["partner"] = {
+        merged[policy.partner_field] = {
             key: value for key, value in partner_candidates.items() if value is not None
         }
+        return merged
+
+    if (
+        policy.subject_mode == "birth_fields"
+        and policy.optional_pair_prefix is not None
+    ):
+        if len(subject_keys) not in {1, 2}:
+            raise ParameterError(
+                f"工具 {spec.name} 需要 1 或 2 个 subjects",
+                [
+                    {
+                        "path": "subjects",
+                        "code": "invalid_subject_count",
+                        "constraints": {
+                            "expected_count": 2,
+                            "actual_count": len(subject_keys),
+                        },
+                    }
+                ],
+            )
+        merged = _map_subject_with_prefix(
+            subject_keys[0],
+            subjects[subject_keys[0]],
+            target_fields,
+            prefix="",
+        )
+        if len(subject_keys) == 2:
+            merged.update(
+                _map_subject_with_prefix(
+                    subject_keys[1],
+                    subjects[subject_keys[1]],
+                    target_fields,
+                    prefix=policy.optional_pair_prefix,
+                )
+            )
         return merged
 
     if policy.subject_mode == "pair":
@@ -784,41 +828,37 @@ def _map_analysis_context(
         isinstance(clock_basis, str) and clock_basis in policy.solar_clock_bases
     )
 
-    for prefix in policy.context_prefixes:
-        skip_analysis_clock = (
-            prefix == "analysis_" and explicit_args.get("analysis_age") is not None
+    prefix = "analysis_"
+    skip_analysis_clock = explicit_args.get("analysis_age") is not None
+    explicit_place = explicit_args.get(f"{prefix}place")
+    has_explicit_place = isinstance(explicit_place, str) and bool(
+        explicit_place.strip()
+    )
+    has_explicit_coords = (
+        explicit_args.get(f"{prefix}longitude") is not None
+        or explicit_args.get(f"{prefix}latitude") is not None
+    )
+    if not has_explicit_place:
+        if not has_explicit_coords:
+            candidate_values[f"{prefix}place"] = context.analysis_place
+        candidate_values[f"{prefix}longitude"] = context.analysis_longitude
+        candidate_values[f"{prefix}latitude"] = context.analysis_latitude
+        if not is_solar_clock:
+            candidate_values[f"{prefix}timezone"] = context.analysis_timezone
+            candidate_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
+    elif not is_solar_clock:
+        candidate_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
+    if not skip_analysis_clock:
+        candidate_values.update(
+            {
+                f"{prefix}year": context.analysis_year,
+                f"{prefix}month": context.analysis_month,
+                f"{prefix}day": context.analysis_day,
+                f"{prefix}hour": context.analysis_hour,
+                f"{prefix}minute": context.analysis_minute,
+                f"{prefix}second": context.analysis_second,
+            }
         )
-        explicit_place = explicit_args.get(f"{prefix}place")
-        has_explicit_place = isinstance(explicit_place, str) and bool(
-            explicit_place.strip()
-        )
-        has_explicit_coords = (
-            explicit_args.get(f"{prefix}longitude") is not None
-            or explicit_args.get(f"{prefix}latitude") is not None
-        )
-        prefixed_values: dict[str, object | None] = {}
-        if not has_explicit_place:
-            if not has_explicit_coords:
-                prefixed_values[f"{prefix}place"] = context.analysis_place
-            prefixed_values[f"{prefix}longitude"] = context.analysis_longitude
-            prefixed_values[f"{prefix}latitude"] = context.analysis_latitude
-            if not is_solar_clock:
-                prefixed_values[f"{prefix}timezone"] = context.analysis_timezone
-                prefixed_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
-        elif not is_solar_clock:
-            prefixed_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
-        if not skip_analysis_clock:
-            prefixed_values.update(
-                {
-                    f"{prefix}year": context.analysis_year,
-                    f"{prefix}month": context.analysis_month,
-                    f"{prefix}day": context.analysis_day,
-                    f"{prefix}hour": context.analysis_hour,
-                    f"{prefix}minute": context.analysis_minute,
-                    f"{prefix}second": context.analysis_second,
-                }
-            )
-        candidate_values.update(prefixed_values)
 
     aware_dt = _context_aware_datetime_string(context)
     if aware_dt is not None:
@@ -952,27 +992,6 @@ def _validate_defaults(
         raise ParameterError("批量请求包含未匹配任何调用的 defaults 参数", issues)
 
 
-def _strip_batch_redundant_metadata(
-    delivered: dict[str, JsonValue],
-) -> dict[str, JsonValue]:
-    metadata = delivered.get("run_metadata")
-    if not isinstance(metadata, dict):
-        return delivered
-    if "tool_name" not in metadata and "as_of" not in metadata:
-        return delivered
-    cleaned = {
-        key: value
-        for key, value in metadata.items()
-        if key not in {"tool_name", "as_of"}
-    }
-    if not cleaned:
-        return {k: v for k, v in delivered.items() if k != "run_metadata"}
-    return {
-        **delivered,
-        "run_metadata": cleaned,
-    }
-
-
 def _hoist_shared_blocks(results: list[JsonValue]) -> dict[str, JsonValue]:
     """Deterministically hoist byte-identical repeated top-level blocks (>=128 B) via JSON Pointer $ref."""
     occurrences: dict[str, list[tuple[dict[str, JsonValue], str]]] = {}
@@ -1052,6 +1071,7 @@ def execute_batch(
     hoist_shared: bool = True,
 ) -> dict[str, JsonValue]:
     """Validate subject references and execute batch calls under one frozen clock."""
+    ensure_runtime_env_loaded()
     _validate_subject_references(request)
     _validate_defaults(specs_by_name, request)
     shared_as_of = (
@@ -1064,7 +1084,7 @@ def execute_batch(
     succeeded = 0
     failed = 0
     emit_batch_as_of = request.as_of is not None
-    raw_call_cache: dict[tuple[str, str, str], dict[str, JsonValue]] = {}
+    business_cache: dict[tuple[str, str, str], ServiceResult] = {}
 
     with batch_cache_scope():
         for call in request.calls:
@@ -1090,106 +1110,12 @@ def execute_batch(
                 continue
 
             try:
-                options = ExecutionOptions.model_validate({"as_of": shared_as_of})
                 resolved_args = resolve_call_arguments(
                     spec,
                     call,
                     subjects=request.subjects,
                     defaults=request.defaults,
                     context=request.context,
-                )
-                tool_request = spec.request_model.model_validate(resolved_args)
-                seed_field = (
-                    spec.reproducibility
-                    or policy_for(
-                        spec.request_model,
-                        has_time_defaults=spec.resolve_time_defaults is not None,
-                    )
-                ).random_seed_field
-                needs_generated_seed = bool(
-                    seed_field
-                    and getattr(tool_request, seed_field, None) is None
-                    and (
-                        spec.needs_random_seed is None
-                        or spec.needs_random_seed(tool_request.model_dump())
-                    )
-                )
-                is_cacheable = not needs_generated_seed
-                cache_key = (
-                    spec.name,
-                    tool_request.model_dump_json(),
-                    shared_as_of,
-                )
-                if is_cacheable and cache_key in raw_call_cache:
-                    raw_result = deepcopy(raw_call_cache[cache_key])
-                else:
-                    raw_result = execute_with_receipt(
-                        spec,
-                        tool_request,
-                        options=options,
-                    )
-                    if is_cacheable and not result_is_error(raw_result):
-                        raw_call_cache[cache_key] = deepcopy(raw_result)
-                if result_is_error(raw_result):
-                    failed += 1
-                    results.append(
-                        {
-                            "id": call.id,
-                            "tool": call.tool,
-                            "ok": False,
-                            "error": cast(
-                                JsonValue,
-                                error_response_payload(
-                                    raw_result, spec.operation_label_zh
-                                ),
-                            ),
-                        }
-                    )
-                    if request.stop_on_error:
-                        break
-                    continue
-
-                if not emit_batch_as_of:
-                    raw_meta = raw_result.get("run_metadata")
-                    if isinstance(raw_meta, dict):
-                        warnings = raw_meta.get("warnings")
-                        clock_tzs = raw_meta.get("clock_timezones")
-                        if (isinstance(clock_tzs, list) and bool(clock_tzs)) or (
-                            isinstance(warnings, list)
-                            and "current_time_frozen" in warnings
-                        ):
-                            emit_batch_as_of = True
-                    if not emit_batch_as_of and call.include:
-                        if any(
-                            item in {"*", AUDIT_VIEW_NAME, "run_metadata"}
-                            or item == "run_metadata.as_of"
-                            for item in call.include
-                        ):
-                            emit_batch_as_of = True
-                    if not emit_batch_as_of and call.fields:
-                        if any(
-                            field in {"run_metadata", "run_metadata.as_of"}
-                            for field in call.fields
-                        ):
-                            emit_batch_as_of = True
-
-                delivered = _strip_batch_redundant_metadata(
-                    deliver_response(
-                        raw_result,
-                        spec=spec,
-                        request=tool_request,
-                        include=call.include,
-                        fields=call.fields,
-                    )
-                )
-                succeeded += 1
-                results.append(
-                    {
-                        "id": call.id,
-                        "tool": call.tool,
-                        "ok": True,
-                        "result": delivered,
-                    }
                 )
             except Exception as exc:  # noqa: BLE001 - isolate per-call failures
                 failed += 1
@@ -1212,6 +1138,73 @@ def execute_batch(
                 )
                 if request.stop_on_error:
                     break
+                continue
+
+            outcome = run_tool(
+                spec,
+                resolved_args,
+                include=call.include,
+                fields=call.fields,
+                as_of=shared_as_of,
+                business_cache=business_cache,
+                suppress_default_metadata_keys=("tool_name", "as_of"),
+            )
+            if outcome.failed:
+                failed += 1
+                results.append(
+                    {
+                        "id": call.id,
+                        "tool": call.tool,
+                        "ok": False,
+                        "error": cast(
+                            JsonValue,
+                            error_response_payload(outcome.payload, outcome.operation),
+                        ),
+                    }
+                )
+                if request.stop_on_error:
+                    break
+                continue
+
+            if not emit_batch_as_of:
+                raw_meta = outcome.payload.get("run_metadata")
+                if isinstance(raw_meta, dict) and receipt_read_clock(raw_meta):
+                    emit_batch_as_of = True
+                if not emit_batch_as_of and call.include:
+                    if any(
+                        item
+                        in {
+                            "*",
+                            AUDIT_VIEW_NAME,
+                            "run_metadata",
+                            "run_metadata.*",
+                            "run_metadata.as_of",
+                        }
+                        for item in call.include
+                    ):
+                        emit_batch_as_of = True
+                if not emit_batch_as_of and call.fields:
+                    if any(
+                        field
+                        in {
+                            AUDIT_VIEW_NAME,
+                            "run_metadata",
+                            "run_metadata.*",
+                            "run_metadata.as_of",
+                        }
+                        for field in call.fields
+                    ):
+                        emit_batch_as_of = True
+
+            succeeded += 1
+            results.append(
+                {
+                    "id": call.id,
+                    "tool": call.tool,
+                    "ok": True,
+                    "result": outcome.payload,
+                }
+            )
 
     status: Literal["ok", "partial_error", "error"]
     if failed == 0:

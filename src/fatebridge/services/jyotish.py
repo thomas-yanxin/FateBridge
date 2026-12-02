@@ -22,7 +22,7 @@ from fatebridge.core.jyotish.ephemeris import (
     uncertainty_sample_offsets,
 )
 from fatebridge.core.jyotish.jyotish import build_india
-from fatebridge.utils.errors import ParameterError, calculation_guard
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
@@ -51,7 +51,6 @@ def _default_delhi_if_no_place(
     return birth_longitude, birth_latitude
 
 
-@calculation_guard("印占全盘计算")
 def calculate_vedic_chart(
     *,
     birth_year: int,
@@ -139,7 +138,6 @@ class VimshottariBirthArguments(TypedDict, total=False):
     allow_native_solar_epoch: bool
 
 
-@calculation_guard("印占 Vimshottari 分期")
 def calculate_vimshottari(
     *,
     analysis_timezone: str | None = None,

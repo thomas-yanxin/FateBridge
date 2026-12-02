@@ -145,6 +145,18 @@ class WesternEventClockFields(
 ):
     """Shared analysis clock, location, UT1 earth-rotation, and Regiomontanus defaults for horary/election."""
 
+    input_profile: ClassVar[str | None] = "location"
+    profile_fields: ClassVar[tuple[str, ...] | None] = (
+        "analysis_timezone",
+        "analysis_place",
+        "analysis_longitude",
+        "analysis_latitude",
+        "analysis_clock_basis",
+        "analysis_calendar",
+        "analysis_hour_origin",
+        "ut1_source",
+    )
+
     name: str | None = Field(default=None, description="Optional chart name")
     analysis_hour_origin: Literal["midnight", "noon"] = Field(
         default="midnight",

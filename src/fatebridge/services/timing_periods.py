@@ -35,7 +35,6 @@ from fatebridge.services.timing_state import (
 )
 from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_time import datetime_fromisoformat_preserving_offset
-from fatebridge.utils.errors import calculation_guard
 from fatebridge.utils.timezones import parse_timezone_name
 
 
@@ -213,7 +212,6 @@ def _hourly_timeline_entry(
     }
 
 
-@calculation_guard("流年分析计算")
 def calculate_liunian_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,
@@ -319,7 +317,6 @@ def calculate_liunian_analysis(
     return result
 
 
-@calculation_guard("流月分析计算")
 def calculate_liuyue_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,
@@ -587,7 +584,6 @@ def calculate_liuyue_analysis(
     return result
 
 
-@calculation_guard("流日分析计算")
 def calculate_liuri_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,
@@ -723,7 +719,6 @@ def calculate_liuri_analysis(
     return result
 
 
-@calculation_guard("流时分析计算")
 def calculate_liushi_analysis(
     person: PersonInfo,
     analysis_year: int | None = None,

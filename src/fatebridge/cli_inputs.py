@@ -8,6 +8,29 @@ import sys
 from pathlib import Path
 
 
+def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
+    """Read and parse JSON from a file path or '-' (stdin)."""
+    try:
+        raw_text = (
+            sys.stdin.read()
+            if path_arg == "-"
+            else Path(path_arg).expanduser().read_text(encoding="utf-8")
+        )
+        return json.loads(raw_text)
+    except (OSError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{label} 必须为可读的合法 JSON 文件或标准输入") from exc
+
+
+def load_json_object(
+    path_arg: str, *, label: str = "request-file"
+) -> dict[str, object]:
+    """Read a JSON object from a file path or '-' (stdin)."""
+    data = load_json_input(path_arg, label=label)
+    if not isinstance(data, dict):
+        raise ValueError(f"{label} 顶层必须是 JSON 对象")
+    return data
+
+
 def preload_request(argv: list[str] | None) -> dict[str, object] | None:
     """Load a complete JSON request for subsequent model validation."""
     pre = argparse.ArgumentParser(add_help=False)
@@ -18,15 +41,4 @@ def preload_request(argv: list[str] | None) -> dict[str, object] | None:
         return None
     if not args.request_file:
         return None
-    try:
-        raw_text = (
-            sys.stdin.read()
-            if args.request_file == "-"
-            else Path(args.request_file).expanduser().read_text(encoding="utf-8")
-        )
-        data = json.loads(raw_text)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError("request-file 必须为可读的合法 JSON 文件或标准输入") from exc
-    if not isinstance(data, dict):
-        raise ValueError("request-file 顶层必须是 JSON 对象")
-    return data
+    return load_json_object(args.request_file, label="request-file")

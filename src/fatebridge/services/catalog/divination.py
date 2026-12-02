@@ -9,17 +9,17 @@ from fatebridge.application.tool_spec import (
     BatchInputPolicy,
     OmitView,
     OutputContractError,
-    ServiceInput,
+    RandomSeedPolicy,
     ServiceResult,
     ToolSpec,
     has_time_window,
 )
-from fatebridge.core.reproducibility import ReproducibilityPolicy
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
 _DIV_REQ = "fatebridge.core.requests.divination"
+_DIV_OUT = "fatebridge.core.contracts.divination"
 
 
 def _validate_suzhan_clock(
@@ -79,10 +79,10 @@ calculate_tongshefa_analysis = service_ref(
 )
 
 
-def _sixyao_needs_seed(data: dict[str, ServiceInput]) -> bool:
+def _sixyao_needs_seed(request: BaseModel) -> bool:
     from fatebridge.core.liuyao.casting import needs_random_coin_cast
 
-    return needs_random_coin_cast(data)
+    return needs_random_coin_cast(request.model_dump())
 
 
 _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
@@ -106,10 +106,10 @@ SPECS: list[ToolSpec] = [
         name="gua_lookup",
         bind=bind_kwargs(calculate_gua_lookup),
         request_model_loader=request_model_ref(_DIV_REQ, "GuaLookupRequest"),
+        output_model_loader=request_model_ref(_DIV_OUT, "GuaLookupOutput"),
         required_output_fields=("results",),
         summary="卦象查询：按八卦或六十四卦名、卦码批量查结构，六十四卦附《周易》经文与出处。",
         operation_label_zh="卦象查询",
-        family="divination",
         tradition="yijing",
         intent=("reference",),
         input_modes=("reference_lookup",),
@@ -128,12 +128,12 @@ SPECS: list[ToolSpec] = [
             "reference",
         ),
         rest_path="/api/divination/gua",
-        uses_astronomy_runtime=False,
     ),
     ToolSpec(
         name="meihua_time_cast",
         bind=bind_kwargs(calculate_meihua_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "MeihuaAnalysisRequest"),
+        output_model_loader=request_model_ref(_DIV_OUT, "MeihuaTimeCastOutput"),
         required_output_fields=(
             "base_hexagram",
             "changed_hexagram",
@@ -141,7 +141,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="梅花时间起卦：按公历钟时与时区查农历取数，返回本变互卦、初中终生克与原文来源；weather选天时条款。",
         operation_label_zh="梅花易数",
-        family="divination",
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("event_clock",),
@@ -165,13 +164,15 @@ SPECS: list[ToolSpec] = [
                 purpose="复核起卦历法上下文。",
             ),
         },
-        cli_request_file=True,
     ),
     ToolSpec(
         name="meihua_cast",
         bind=bind_kwargs(calculate_meihua_cast),
         request_model_loader=request_model_ref(
             "fatebridge.core.requests.meihua", "MeihuaCastRequest"
+        ),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.meihua", "MeihuaCastOutput"
         ),
         required_output_fields=(
             "analysis_type",
@@ -182,7 +183,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码。",
         operation_label_zh="梅花显式起卦",
-        family="divination",
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
@@ -201,19 +201,18 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/divination/meihua/cast",
         omit_views=_MEIHUA_SHARED_OMIT_VIEWS,
-        cli_request_file=True,
     ),
     ToolSpec(
         name="four_gua_combination",
         bind=bind_kwargs(calculate_tongshefa_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "TongSheFaRequest"),
+        output_model_loader=request_model_ref(_DIV_OUT, "CombineFourGuaOutput"),
         required_output_fields=("base_left", "base_right", "main_relation"),
         summary=(
             "统摄四卦组合：按实际给定的 taiyin/taiyang/shaoyang/shaoyin "
             "组合左右卦、潜藏与亲和；不实现蓍草十八变或大衍随机起卦，固定默认不是用户起卦。"
         ),
         operation_label_zh="统摄法",
-        family="divination",
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
@@ -229,16 +228,15 @@ SPECS: list[ToolSpec] = [
             "hexagram",
         ),
         rest_path="/api/divination/four-gua-combination",
-        uses_astronomy_runtime=False,
     ),
     ToolSpec(
         name="liuyao",
         bind=bind_kwargs(calculate_sixyao_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "SixYaoRequest"),
+        output_model_loader=request_model_ref(_DIV_OUT, "LiuyaoOutput"),
         required_output_fields=("cast", "current_code", "current_hexagram"),
         summary="六爻纳甲：支持摇钱(coin/coins/seed)、已有卦码(gua_code/lines)或时间起卦；可指定用神与日级候选。",
         operation_label_zh="六爻",
-        family="divination",
         tradition="yijing",
         intent=("event_divination",),
         input_modes=("event_clock", "explicit_casting"),
@@ -286,20 +284,20 @@ SPECS: list[ToolSpec] = [
                 purpose="查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。",
             ),
         },
-        reproducibility=ReproducibilityPolicy(
-            random_seed_field="seed",
-            seed_condition="method=coin without coins/lines/binary hexagram codes",
+        random_seed_policy=RandomSeedPolicy(
+            field="seed", needs_seed=_sixyao_needs_seed
         ),
-        needs_random_seed=_sixyao_needs_seed,
     ),
     ToolSpec(
         name="canping",
         bind=bind_kwargs(calculate_canping_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "CanpingRequest"),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.canping", "CanpingOutput"
+        ),
         required_output_fields=("benming", "numerology_evidence", "canping_timing"),
         summary="邵子参评数：需明确性别，默认卷六日支起数并配子平大运，支持时刻分段查询。",
         operation_label_zh="邵子参评数",
-        family="divination",
         tradition="yijing",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
@@ -345,10 +343,12 @@ SPECS: list[ToolSpec] = [
         name="heluo",
         bind=bind_kwargs(calculate_heluo_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "HeluoRequest"),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.heluo", "HeluoOutput"
+        ),
         required_output_fields=("chart", "numerology_evidence"),
         summary="河洛理数：须明确性别，生成天地数、元堂、先后天卦、大限与流年月日卦序。",
         operation_label_zh="河洛理数",
-        family="divination",
         tradition="yijing",
         intent=("natal", "timing"),
         input_modes=("birth_timed",),
@@ -406,13 +406,15 @@ SPECS: list[ToolSpec] = [
                 purpose="复核出生钟时、起月起时链路与节候边界证据。",
             ),
         },
-        reproducibility=ReproducibilityPolicy(),
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
     ToolSpec(
         name="suzhan",
         bind=bind_kwargs(calculate_suzhan_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "SuZhanRequest"),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.sukuyo", "SuzhanOutput"
+        ),
         required_output_fields=(
             "analysis_context",
             "analysis_type",
@@ -422,7 +424,6 @@ SPECS: list[ToolSpec] = [
         ),
         summary="宿占：按日期定农历二十七宿、七曜与T1299事项条文；提供钟时和经纬度可排星图与现代天文28宿。",
         operation_label_zh="宿占",
-        family="divination",
         tradition="sukuyo",
         intent=("natal", "event_divination"),
         input_modes=("birth_date_only", "event_clock"),
@@ -478,10 +479,12 @@ SPECS: list[ToolSpec] = [
         name="astrology_dice",
         bind=bind_kwargs(calculate_otherbu_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "OtherBuRequest"),
+        output_model_loader=request_model_ref(
+            "fatebridge.core.contracts.astrodice", "InterpretAstrologyDiceOutput"
+        ),
         required_output_fields=("planet", "sign", "house"),
         summary="占星骰解读：解读已掷出的 planet/sign/house(0..11) 符号与喜乐关系；可选时间地点仅作独立天象背景。",
         operation_label_zh="占星骰解读",
-        family="divination",
         tradition="western",
         intent=("event_divination",),
         input_modes=("explicit_casting",),
