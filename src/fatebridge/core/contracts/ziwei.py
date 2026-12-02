@@ -378,6 +378,11 @@ class ZiweiFlowingStarBasis(PartialOutput):
         ]
         | None
     ) = None
+    horoscope_divide: Literal["normal", "exact"] | None = None
+    solar_year: int | None = None
+    solar_month_ordinal: int | None = None
+    start_term: str | None = None
+    end_term: str | None = None
     effective_lunar_month: int | None = None
     lunar_date: LunarDate | None = None
 
@@ -485,6 +490,12 @@ class ZiweiYearlyItem(PartialOutput):
 class ZiweiMonthlyItem(PartialOutput):
     lunar_year: int | None = None
     lunar_month: int | None = None
+    solar_year: int | None = None
+    solar_month_ordinal: int | None = None
+    start_term: str | None = None
+    end_term: str | None = None
+    start: str | None = None
+    end: str | None = None
     month_ganzhi: str | None = None
     palace_name: str | None = None
     palace_branch: str | None = None

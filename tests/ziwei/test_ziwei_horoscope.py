@@ -1,10 +1,16 @@
 """Ziwei timing scopes, active childhood limit, and batch horizons."""
 
+from datetime import timedelta
+
 import pytest
 
 from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
+    resolve_exact_month_context,
+    resolve_exact_month_pillar,
+    solar_month_windows_for_bazi_year,
+    solar_year_bounds,
 )
 from fatebridge.core.ziwei.chart import build_ziwei_chart
 from fatebridge.core.ziwei.horoscope import build_ziwei_horoscope
@@ -111,3 +117,158 @@ def test_active_childhood_limit_and_batch_horizons() -> None:
     assert len(h_batch["decadal_list"]) == 12
     assert len(h_batch["yearly_list"]) == 10
     assert len(h_batch["monthly_list"]) == 12
+
+
+def test_solar_month_windows_and_exact_context_consistency() -> None:
+    yr_start, yr_end = solar_year_bounds(2024, "Asia/Shanghai")
+    windows = solar_month_windows_for_bazi_year(2024, "Asia/Shanghai")
+    assert len(windows) == 12
+    assert [w["solar_month_ordinal"] for w in windows] == list(range(1, 13))
+    assert windows[0]["start"] == yr_start
+    assert windows[-1]["end"] - timedelta(microseconds=1) == yr_end
+    for prev, nxt in zip(windows, windows[1:]):
+        assert prev["end"] == nxt["start"]
+        assert prev["end_term"] == nxt["start_term"]
+
+    target_seed = build_ziwei_analysis_seed(
+        analysis_year=2024, analysis_month=2, analysis_day=5, analysis_hour=12
+    )
+    ctx = resolve_exact_month_context(
+        target_seed.input_datetime, target_seed.timezone, year_divide="normal"
+    )
+    assert ctx == (2024, "丙", "寅", "立春", "惊蛰")
+    assert resolve_exact_month_pillar(
+        target_seed.input_datetime, target_seed.timezone, year_divide="normal"
+    ) == ("丙", "寅")
+
+
+@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
+    year_divide: str,
+) -> None:
+    birth = dict(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=12,
+        birth_minute=0,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    person = create_person_info(**birth)
+    natal_seed = build_ziwei_person_seed(person)
+    chart = build_ziwei_chart(
+        natal_seed, person.gender or "unknown", year_divide=year_divide
+    )
+
+    def _run_exact(
+        target_dict: dict[str, int],
+        *,
+        window_start: str | None = None,
+        window_end: str | None = None,
+    ):
+        target_seed = build_ziwei_analysis_seed(
+            analysis_year=target_dict["year"],
+            analysis_month=target_dict["month"],
+            analysis_day=target_dict["day"],
+            analysis_hour=target_dict["hour"],
+        )
+        return build_ziwei_horoscope(
+            birth_seed=natal_seed,
+            chart=chart,
+            gender="male",
+            target_seed=target_seed,
+            horoscope_divide="exact",
+            window_start=window_start,
+            window_end=window_end,
+        )
+
+    # 1. 2023-04-05 12:00 (leap lunar 2, post-Qingming 丙辰)
+    h_qingming = _run_exact(dict(year=2023, month=4, day=5, hour=12))
+    m_scope = h_qingming["scopes"]["monthly"]
+    assert m_scope["flowing_star_basis"]["horoscope_divide"] == "exact"
+    assert m_scope["flowing_star_basis"]["solar_year"] == 2023
+    assert m_scope["flowing_star_basis"]["solar_month_ordinal"] == 3
+    assert m_scope["flowing_star_basis"]["start_term"] == "清明"
+    assert m_scope["flowing_star_basis"]["end_term"] == "立夏"
+    assert len(h_qingming["monthly_list"]) == 12
+    item_qm = h_qingming["monthly_list"][2]
+    assert item_qm["solar_year"] == 2023
+    assert item_qm["solar_month_ordinal"] == 3
+    assert item_qm["month_ganzhi"] == "丙辰"
+    assert item_qm["palace_name"] == m_scope["natal_palace_name"]
+    assert item_qm["palace_branch"] == m_scope["branch"]
+    assert item_qm["palace_ganzhi"] == m_scope["palace_ganzhi"]
+    assert item_qm["mutagen"] == m_scope["mutagen"]
+
+    h_qingming_win = _run_exact(
+        dict(year=2023, month=4, day=6, hour=12),
+        window_start="2023-04-06",
+        window_end="2023-04-10",
+    )
+    assert len(h_qingming_win["monthly_list"]) == 1
+    assert h_qingming_win["monthly_list"][0] == item_qm
+
+    # 2. 2024-02-05 (post-Lichun, pre-CNY) vs 2024-02-15 (post-CNY): same solar 丙寅月
+    h_pre_cny = _run_exact(dict(year=2024, month=2, day=5, hour=12))
+    h_post_cny = _run_exact(dict(year=2024, month=2, day=15, hour=12))
+    for key in ("branch", "natal_palace_name", "palace_ganzhi", "stem", "mutagen"):
+        assert (
+            h_pre_cny["scopes"]["monthly"][key] == h_post_cny["scopes"]["monthly"][key]
+        )
+    assert h_pre_cny["monthly_list"] == h_post_cny["monthly_list"]
+
+    h_span_cny_win = _run_exact(
+        dict(year=2024, month=2, day=5, hour=12),
+        window_start="2024-02-05",
+        window_end="2024-02-15",
+    )
+    assert len(h_span_cny_win["monthly_list"]) == 1
+    yin_item = h_span_cny_win["monthly_list"][0]
+    assert yin_item["solar_year"] == 2024
+    assert yin_item["solar_month_ordinal"] == 1
+    assert yin_item["month_ganzhi"] == "丙寅"
+    assert (
+        yin_item["palace_name"] == h_pre_cny["scopes"]["monthly"]["natal_palace_name"]
+    )
+    assert yin_item["palace_branch"] == h_pre_cny["scopes"]["monthly"]["branch"]
+    assert yin_item["palace_ganzhi"] == h_pre_cny["scopes"]["monthly"]["palace_ganzhi"]
+    assert yin_item["mutagen"] == h_pre_cny["scopes"]["monthly"]["mutagen"]
+
+
+@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+def test_exact_monthly_list_respects_birth_between_cny_and_lichun(
+    year_divide: str,
+) -> None:
+    # Born 1995-02-03: post-CNY (1995-01-31), pre-Lichun (1995-02-04) -> lunar 1995, solar 1994
+    person = create_person_info(
+        birth_year=1995,
+        birth_month=2,
+        birth_day=3,
+        birth_hour=10,
+        birth_minute=0,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+    )
+    natal_seed = build_ziwei_person_seed(person)
+    chart = build_ziwei_chart(natal_seed, "male", year_divide=year_divide)
+    target_seed = build_ziwei_analysis_seed(
+        analysis_year=1995, analysis_month=2, analysis_day=3, analysis_hour=12
+    )
+    h = build_ziwei_horoscope(
+        birth_seed=natal_seed,
+        chart=chart,
+        gender="male",
+        target_seed=target_seed,
+        horoscope_divide="exact",
+        window_start="1995-02-03",
+        window_end="1995-02-03",
+    )
+    assert len(h["monthly_list"]) == 1
+    row = h["monthly_list"][0]
+    assert row["solar_year"] == 1994
+    assert row["solar_month_ordinal"] == 12
+    assert row["palace_branch"] == h["scopes"]["monthly"]["branch"]
+    assert row["mutagen"] == h["scopes"]["monthly"]["mutagen"]

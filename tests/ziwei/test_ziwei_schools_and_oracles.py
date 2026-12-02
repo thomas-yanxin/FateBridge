@@ -254,6 +254,35 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
     # 午年男性小限1岁在辰，23岁 -> (辰 + 22) % 12 = 寅
     assert h_xiaoxian_exact["scopes"]["minor_limit"]["branch"] == "寅"
 
+    # Windowed yearly_list with year_divide="exact" for 2024-02-05..2024-02-08 (post-Lichun, pre-CNY)
+    h_win_yearly_exact = calculate_ziwei_horoscope(
+        p2,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        year_divide="exact",
+        horoscope_divide="exact",
+        window_start="2024-02-05",
+        window_end="2024-02-08",
+    )
+    assert [
+        (r["lunar_year"], r["nominal_age"], r["year_ganzhi"])
+        for r in h_win_yearly_exact["yearly_list"]
+    ] == [(2024, 35, "甲辰")]
+    assert [
+        (r["solar_year"], r["solar_month_ordinal"], r["month_ganzhi"])
+        for r in h_win_yearly_exact["monthly_list"]
+    ] == [(2024, 1, "丙寅")]
+    assert (
+        h_win_yearly_exact["monthly_list"][0]["palace_branch"]
+        == h_win_yearly_exact["scopes"]["monthly"]["branch"]
+    )
+    assert (
+        h_win_yearly_exact["monthly_list"][0]["mutagen"]
+        == h_win_yearly_exact["scopes"]["monthly"]["mutagen"]
+    )
+
 
 def test_warm_latency_and_payload_budgets() -> None:
     person = create_person_info(

@@ -695,3 +695,139 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
         include=["monthly_list"],
     )
     assert len(long_with_months["monthly_list"]) > 60
+
+
+@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> None:
+    chinese_re = re.compile(r"[\u4e00-\u9fff]")
+    camel_re = re.compile(r"[a-z][A-Z]")
+
+    def bad_keys(node: object, path: str = "") -> list[str]:
+        found: list[str] = []
+        if isinstance(node, dict):
+            for k, v in node.items():
+                p = f"{path}.{k}" if path else str(k)
+                if chinese_re.search(str(k)) or camel_re.search(str(k)):
+                    found.append(p)
+                found.extend(bad_keys(v, p))
+        elif isinstance(node, list):
+            for idx, item in enumerate(node):
+                found.extend(bad_keys(item, f"{path}[{idx}]"))
+        return found
+
+    base = dict(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=12,
+        birth_minute=0,
+        gender="male",
+        birth_timezone="Asia/Shanghai",
+        use_true_solar_time=False,
+        year_divide=year_divide,
+        horoscope_divide="exact",
+    )
+
+    # 1. 2023-04-05 (leap lunar 2, post-Qingming): default, monthly_list, and flowing_stars budgets + flowing_star_basis
+    qm_default = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2023,
+        analysis_month=4,
+        analysis_day=5,
+        analysis_hour=12,
+    )
+    qm_months = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2023,
+        analysis_month=4,
+        analysis_day=5,
+        analysis_hour=12,
+        include=["monthly_list"],
+    )
+    qm_stars = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2023,
+        analysis_month=4,
+        analysis_day=5,
+        analysis_hour=12,
+        include=["flowing_stars"],
+    )
+    for payload in (qm_default, qm_months, qm_stars):
+        assert (
+            len(json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode())
+            <= 10240
+        )
+        assert bad_keys(payload) == []
+        output_model_for("ziwei_timing").model_validate(payload)
+    assert qm_stars["scopes"]["monthly"]["flowing_star_basis"]["solar_year"] == 2023
+    assert (
+        qm_stars["scopes"]["monthly"]["flowing_star_basis"]["solar_month_ordinal"] == 3
+    )
+    assert qm_stars["scopes"]["monthly"]["flowing_star_basis"]["start_term"] == "清明"
+    assert qm_stars["scopes"]["monthly"]["flowing_star_basis"]["end_term"] == "立夏"
+    assert len(qm_months["monthly_list"]) == 12
+    assert (
+        qm_months["monthly_list"][2]["palace_branch"]
+        == qm_months["scopes"]["monthly"]["branch"]
+    )
+    assert (
+        qm_months["monthly_list"][2]["mutagen"]
+        == qm_months["scopes"]["monthly"]["mutagen"]
+    )
+
+    # 2. 2024-02-05 (post-Lichun, pre-CNY) vs 2024-02-15 (post-CNY) + windowed 2024-02-05..2024-02-08
+    pre_cny = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        window_start="2024-02-05",
+        window_end="2024-02-08",
+    )
+    post_cny = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=15,
+        analysis_hour=12,
+        window_start="2024-02-05",
+        window_end="2024-02-15",
+    )
+    assert (
+        len(json.dumps(pre_cny, separators=(",", ":"), ensure_ascii=False).encode())
+        <= 10240
+    )
+    assert bad_keys(pre_cny) == []
+    assert bad_keys(post_cny) == []
+    output_model_for("ziwei_timing").model_validate(pre_cny)
+    output_model_for("ziwei_timing").model_validate(post_cny)
+    assert pre_cny["monthly_list"] == post_cny["monthly_list"]
+    assert len(pre_cny["monthly_list"]) == 1
+    assert pre_cny["monthly_list"][0]["month_ganzhi"] == "丙寅"
+    assert (
+        pre_cny["monthly_list"][0]["palace_branch"]
+        == pre_cny["scopes"]["monthly"]["branch"]
+        == post_cny["scopes"]["monthly"]["branch"]
+    )
+    expected_yr = 2024 if year_divide == "exact" else 2023
+    assert [row["lunar_year"] for row in pre_cny["yearly_list"]] == [expected_yr]
+
+    full = fatebridge.run(
+        "ziwei_timing",
+        **base,
+        analysis_year=2024,
+        analysis_month=2,
+        analysis_day=5,
+        analysis_hour=12,
+        window_start="2024-02-05",
+        window_end="2024-02-08",
+        include=["*"],
+    )
+    assert bad_keys(full) == []
+    output_model_for("ziwei_timing").model_validate(full)
