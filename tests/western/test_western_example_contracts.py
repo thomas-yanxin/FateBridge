@@ -135,7 +135,7 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
             else:
                 record = rest.get(
                     "/api/tools", params={"tool": spec.name, "detail": "full"}
-                ).json()
+                ).json()["tools"][0]
             assert record["example_input"]
             data = record["example_input"]
             fields = None
@@ -173,7 +173,7 @@ def test_public_descriptor_drives_each_available_adapter_without_private_input_d
         assert response.status_code == 200
         values.append(("rest", response.json()))
     assert cli_run(["discover", "--tool", spec.name, "--detail", "full"]) == 0
-    description = json.loads(capsys.readouterr().out)
+    description = json.loads(capsys.readouterr().out)["tools"][0]
     assert description["example_input"] == data
     assert "example_context" not in description
     flags: list[str] = []

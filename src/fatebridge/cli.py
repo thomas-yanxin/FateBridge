@@ -47,6 +47,8 @@ def _cli_command_token(argv: list[str] | None) -> str:
     for token in tokens:
         if token in {"-h", "--help"}:
             return "__root__"
+        if token in {"-V", "--version"}:
+            return "__version__"
         if not token.startswith("-"):
             return token
     return "__root__"
@@ -110,7 +112,7 @@ def _attach_cli_examples(
 
     def _annotate_entry(entry: dict[str, object], by_name: dict[str, ToolSpec]) -> None:
         tool_id = entry.get("tool")
-        if not isinstance(tool_id, str):
+        if not isinstance(tool_id, str) or tool_id == "batch":
             return
         spec = by_name.get(tool_id) or get_spec(tool_id)
         if spec is None:
@@ -483,7 +485,16 @@ def _build_batch_out_receipt(
 
 
 _BUILTIN_CLI_COMMANDS = frozenset(
-    {"__root__", "list", "discover", "doctor", "batch", "read", "fetch-data"}
+    {
+        "__root__",
+        "__version__",
+        "list",
+        "discover",
+        "doctor",
+        "batch",
+        "read",
+        "fetch-data",
+    }
 )
 
 
@@ -498,7 +509,7 @@ def run(argv: list[str] | None = None) -> int:
             unknown_tool_error(command, known_tool_names()).as_result(), 2
         )
     request_data: dict[str, object] | None = None
-    if command not in {"batch", "read", "fetch-data"}:
+    if command not in {"__version__", "batch", "read", "fetch-data"}:
         try:
             request_data = preload_request(argv)
         except ValueError as error:
@@ -688,7 +699,9 @@ def run(argv: list[str] | None = None) -> int:
                     and args.tradition is None
                     and args.input_mode is None
                     and args.q is None
-                    and all(name in known for name in requested_exact)
+                    and all(
+                        name in known or name == "batch" for name in requested_exact
+                    )
                 ):
                     source_specs = get_specs(requested_exact)
                 else:

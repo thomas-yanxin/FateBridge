@@ -85,9 +85,11 @@ async def test_discovery_detail_levels_across_surfaces(
     cli_out = call_cli(["discover", "bazi_overview", "--detail", detail_level])
 
     assert mcp_out.ok and rest_out.ok and cli_out.ok
-    for record in (py_manifest, mcp_out.payload, rest_out.payload, cli_out.payload):
+    for envelope in (py_manifest, mcp_out.payload, rest_out.payload, cli_out.payload):
+        assert envelope["matched_count"] == 1
+        assert envelope["detail"] == detail_level
+        record = envelope["tools"][0]
         assert record["tool"] == "bazi_overview"
-        assert record["detail"] == detail_level
         if detail_level == "full":
             assert isinstance(record.get("input_schema"), dict)
             assert isinstance(record.get("output_schema"), dict)
@@ -132,8 +134,10 @@ async def test_discovery_smart_default_detail_and_batch_parity_across_surfaces(
     cli_batch = call_cli(["discover", "batch"])
     assert mcp_batch.ok and rest_batch.ok and cli_batch.ok
     assert py_batch == mcp_batch.payload == rest_batch.payload == cli_batch.payload
-    assert py_batch["tool"] == "batch"
-    assert py_batch["limits"]["max_calls"] == 64
+    assert py_batch["matched_count"] == 1
+    assert py_batch["detail"] == "brief"
+    assert py_batch["tools"][0]["tool"] == "batch"
+    assert py_batch["tools"][0]["limits"]["max_calls"] == 64
 
 
 @pytest.mark.asyncio
@@ -287,13 +291,15 @@ def test_cli_discover_batch_and_batch_schema_example() -> None:
     for out in (disc_batch, schema_out, example_out):
         assert out.ok and out.exit_code == 0, out.raw_stdout or out.raw_stderr
 
-    for contract in (disc_batch.payload, schema_out.payload):
+    assert disc_batch.payload.get("matched_count") == 1
+    assert disc_batch.payload.get("detail") == "brief"
+    disc_batch_record = disc_batch.payload["tools"][0]
+    for contract in (disc_batch_record, schema_out.payload):
         assert contract["tool"] == "batch"
         assert contract["limits"]["max_calls"] == 64
         assert isinstance(contract.get("surfaces"), dict)
         assert isinstance(contract.get("example_input"), dict)
-    assert disc_batch.payload.get("detail") == "brief"
-    assert isinstance(disc_batch.payload.get("input"), dict)
+    assert isinstance(disc_batch_record.get("input"), dict)
     assert isinstance(schema_out.payload.get("input_schema"), dict)
 
     assert isinstance(example_out.payload.get("calls"), list)

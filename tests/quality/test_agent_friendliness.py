@@ -105,21 +105,23 @@ async def test_stranger_agent_mcp_loop_and_error_recovery() -> None:
             item["tool"] for item in searched.structured_content["tools"]
         }
 
-        # 4. Step 3: discover_tools(tool=...) defaults to brief; detail='full' pulls schemas & example_input.
+        # 4. Step 3: discover_tools(tool=...) defaults to brief in unified tools[] envelope; detail='full' pulls schemas & example_input.
         brief_res = await client.call_tool("discover_tools", {"tool": "firdaria"})
         assert not brief_res.is_error
-        brief_contract = brief_res.structured_content
+        assert brief_res.structured_content["matched_count"] == 1
+        assert brief_res.structured_content["detail"] == "brief"
+        brief_contract = brief_res.structured_content["tools"][0]
         assert brief_contract["tool"] == "firdaria"
-        assert brief_contract["detail"] == "brief"
         assert "input" in brief_contract and "output_shape" in brief_contract
 
         contract_res = await client.call_tool(
             "discover_tools", {"tool": "firdaria", "detail": "full"}
         )
         assert not contract_res.is_error
-        contract = contract_res.structured_content
+        assert contract_res.structured_content["matched_count"] == 1
+        assert contract_res.structured_content["detail"] == "full"
+        contract = contract_res.structured_content["tools"][0]
         assert contract["tool"] == "firdaria"
-        assert contract["detail"] == "full"
         example = contract["example_input"]
         validate(example, contract["input_schema"])
         assert isinstance(contract.get("output_schema"), dict)
@@ -302,9 +304,9 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert spec.name not in names
         names.add(spec.name)
         assert len(spec.operation_label_zh) <= 24, (spec.name, spec.operation_label_zh)
-        assert (
-            spec.required_output_fields
-        ), f"{spec.name} missing required_output_fields"
+        assert spec.required_output_fields, (
+            f"{spec.name} missing required_output_fields"
+        )
         out_fields = set(spec.output_model.model_fields)
         assert set(spec.required_output_fields) <= out_fields, (
             spec.name,
