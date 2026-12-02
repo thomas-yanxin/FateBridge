@@ -71,20 +71,27 @@ class DominantStructure(PartialOutput):
     selection_rule: str | None = None
     month_stem: str | None = None
     month_ten_god: str | None = None
+    transparent_stems: list[str] | None = None
     formation_status: str | None = None
     obstructions: list[str] | None = None
     rescues: list[str] | None = None
     useful_elements: list[str] | None = None
     avoid_elements: list[str] | None = None
-    reason: str | None = None
+    scope: str | None = None
 
 
-class ClassicalForceSummary(PartialOutput):
-    status: str | None = None
-    body_strength: Grade | None = None
-    ordinary_fuyi_applicable: bool | None = None
-    dominant_pattern: str | None = None
+class MonthPattern(PartialOutput):
+    key: str | None = None
+    label: str | None = None
+    category: str | None = None
+    selection_rule: str | None = None
+    month_stem: str | None = None
+    month_ten_god: str | None = None
+    transparent_stems: list[str] | None = None
     formation_status: str | None = None
+    obstructions: list[str] | None = None
+    rescues: list[str] | None = None
+    scope: str | None = None
 
 
 class SeasonalClimateInfo(PartialOutput):
@@ -98,8 +105,17 @@ class SeasonalClimateInfo(PartialOutput):
 
 class EvidenceStructureProfile(PartialOutput):
     assessment_status: (
-        Literal["adjudicated", "conditional", "partial", "not_adjudicated"] | None
+        Literal[
+            "adjudicated",
+            "conditional",
+            "partial",
+            "not_adjudicated",
+            "incomplete_missing_hour",
+            "boundary_ambiguous",
+        ]
+        | None
     ) = None
+    month_pattern: MonthPattern | None = None
     dominant_structure: DominantStructure | None = None
     recognized_structures: list[dict[str, OpenJsonValue]] | None = None
     useful_elements: list[str] | None = None
@@ -110,33 +126,67 @@ class EvidenceStructureProfile(PartialOutput):
     tongguan_elements: list[str] | None = None
     useful_ten_gods: list[str] | None = None
     seasonal_climate: SeasonalClimateInfo | None = None
-    classical_adjudication: ClassicalForceSummary | None = None
     harmony_patterns: dict[str, OpenJsonValue] | None = None
     clash_patterns: dict[str, OpenJsonValue] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
+
+
+class StrengthModelOutput(PartialOutput):
+    model: str | None = None
+    method_id: str | None = None
+    basis: str | None = None
+    status: str | None = None
+    policy: dict[str, OpenJsonValue] | None = None
+    ordinary_fuyi_applicable: bool | None = None
+    strength_level: Grade | None = None
+    numerical_strength_level: Grade | None = None
+    decision_rule: str | None = None
+    support_share: float | None = None
+    support_strength: float | None = None
+    weaken_strength: float | None = None
+    effective_elements: dict[str, float] | None = None
+    special_structure: DominantStructure | None = None
+    dominant_structure: DominantStructure | None = None
+    fuyi_elements: list[str] | None = None
+    fuyi_avoid_elements: list[str] | None = None
+    tongguan_elements: list[str] | None = None
+    tiaohou_elements: list[str] | None = None
+    useful_elements: list[str] | None = None
+    avoid_elements: list[str] | None = None
+    neutral_elements: list[str] | None = None
+    favorable_elements: list[str] | None = None
+    favorable_elements_status: str | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class DayMaster(PartialOutput):
     stem: str | None = None
     element: str | None = None
     polarity: str | None = None
+    month_phase: str | None = None
+    in_season: bool | None = None
+    vigorous_roots: list[str] | None = None
     strength: str | None = None
     support_share: float | None = None
     life_stages: dict[str, str] | None = None
     changsheng_school: str | None = None
-    classical_adjudication: Annotated[ClassicalForceSummary | None, FULL_FACT] = None
     engineering_index: dict[str, OpenJsonValue] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class PairDayMaster(PartialOutput):
     stem: str | None = None
     element: str | None = None
     polarity: str | None = None
+    month_phase: str | None = None
+    in_season: bool | None = None
+    vigorous_roots: list[str] | None = None
     strength: str | None = None
     support_share: float | None = None
     life_stages: dict[str, str] | None = None
     changsheng_school: str | None = None
-    classical_adjudication: ClassicalForceSummary | None = None
     engineering_index: dict[str, OpenJsonValue] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class PairPreference(PartialOutput):
@@ -176,6 +226,10 @@ class CrossChartRelations(PartialOutput):
     pairs: list[RelationEvidence] | None = None
     groups: list[CrossChartGroup] | None = None
     directional_punishments: list[CrossChartPunishment] | None = None
+    status: str | None = None
+    person1_candidates: list[dict[str, OpenJsonValue]] | None = None
+    person2_candidates: list[dict[str, OpenJsonValue]] | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class CrossChartStar(PartialOutput):
@@ -190,11 +244,15 @@ class DirectionalTenGods(PartialOutput):
     target: Role | None = None
     target_day_stem: str | None = None
     stars: list[CrossChartStar] | None = None
+    status: str | None = None
+    candidates: list[dict[str, OpenJsonValue]] | None = None
 
 
 class SourceAnnotationComparison(PartialOutput):
     status: str | None = None
     computed_strength: Grade | None = None
+    strength_model: str | None = None
+    strength_model_basis: str | None = None
     literal_match_count: int | None = None
     known_annotation_count: int | None = None
     unknown_or_unannotated_count: int | None = None
@@ -208,6 +266,8 @@ class SourceAnnotationComparison(PartialOutput):
 
 class SourceCurrentCalculation(PartialOutput):
     strength_level: Grade | None = None
+    strength_model_basis: str | None = None
+    strength_model: StrengthModelOutput | None = None
     day_master: dict[str, OpenJsonValue] | None = None
     favorable_elements: list[str] | None = None
     dominant_structure: dict[str, OpenJsonValue] | None = None
@@ -435,18 +495,25 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
     """Validate required anchors on full successful BaZi results."""
     if key not in BAZI_ANCHOR_TOOLS:
         return
+    coverage = result.get("coverage") if isinstance(result, Mapping) else None
+    three_pillar = (
+        isinstance(coverage, Mapping)
+        and coverage.get("mode") == "three_pillars_hour_unknown"
+    )
+    sensitive: set[str] = set()
+    if isinstance(coverage, Mapping):
+        raw_sens = coverage.get("boundary_sensitive_pillars")
+        if isinstance(raw_sens, (list, tuple, set)):
+            sensitive = {str(p) for p in raw_sens}
+
     r = _keys(
         result,
-        "person_info four_pillars day_master element_distribution favorable_elements favorable_elements_status ten_gods patterns calendar_context structure_profile intra_month_duty",
+        "person_info four_pillars day_master element_distribution favorable_elements favorable_elements_status ten_gods patterns calendar_context structure_profile intra_month_duty strength_model",
+        nullable={"favorable_elements"} if three_pillar else None,
     )
     _keys(
         r["person_info"],
         "name gender birth_datetime birth_timezone zi_hour_policy",
-    )
-    coverage = r.get("coverage")
-    three_pillar = (
-        isinstance(coverage, Mapping)
-        and coverage.get("mode") == "three_pillars_hour_unknown"
     )
     expected_positions = ("year", "month", "day") if three_pillar else POSITIONS
     pillars = _keys(
@@ -458,17 +525,86 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
         _keys(pillars[name], "stem branch")
     if three_pillar and pillars.get("hour") is not None:
         raise ValueError("时辰未知三柱模式不得伪造时柱")
-    dm = _keys(
-        r["day_master"],
-        "stem element polarity strength classical_adjudication",
+
+    if three_pillar:
+        dm_nullable = (
+            {
+                "stem",
+                "element",
+                "polarity",
+                "month_phase",
+                "in_season",
+                "vigorous_roots",
+            }
+            if sensitive
+            else None
+        )
+        dm = _keys(
+            r["day_master"],
+            "stem element polarity month_phase in_season vigorous_roots",
+            nullable=dm_nullable,
+        )
+        if dm.get("strength") is not None or dm.get("support_share") is not None:
+            raise ValueError("时辰未知三柱模式不得将工程强弱裁定为确定事实")
+    else:
+        dm = _keys(
+            r["day_master"],
+            "stem element polarity month_phase in_season vigorous_roots strength",
+        )
+    if "classical_adjudication" in dm:
+        raise ValueError("禁止在 day_master 中保留 classical_adjudication 误导性标签")
+
+    _keys(
+        r["ten_gods"],
+        " ".join(expected_positions),
+        nullable=set(expected_positions) if three_pillar and sensitive else None,
     )
-    _keys(r["ten_gods"], " ".join(expected_positions))
-    profile = _keys(
-        r["structure_profile"],
-        "assessment_status dominant_structure useful_elements avoid_elements seasonal_climate classical_adjudication",
-    )
-    if dm["classical_adjudication"] != profile["classical_adjudication"]:
-        raise ValueError("日主与格局须复用同次力量裁定")
+    if three_pillar:
+        profile = _keys(
+            r["structure_profile"],
+            "assessment_status month_pattern seasonal_climate",
+            nullable=(
+                {"month_pattern", "seasonal_climate"}
+                if sensitive & {"month", "day"}
+                else None
+            ),
+        )
+        if profile["assessment_status"] not in {
+            "incomplete_missing_hour",
+            "boundary_ambiguous",
+        }:
+            raise ValueError("时辰未知三柱模式 assessment_status 须如实标注未定状态")
+        if (
+            r["favorable_elements"] is not None
+            or profile.get("useful_elements") is not None
+            or profile.get("avoid_elements") is not None
+            or profile.get("dominant_structure") is not None
+        ):
+            raise ValueError("时辰未知三柱模式不得输出已定喜用神或全局主格裁定")
+    else:
+        profile = _keys(
+            r["structure_profile"],
+            "assessment_status month_pattern dominant_structure useful_elements avoid_elements seasonal_climate",
+        )
+        if profile["assessment_status"] != "adjudicated":
+            raise ValueError("完整四柱结果须为 adjudicated 状态")
+    if "classical_adjudication" in profile:
+        raise ValueError(
+            "禁止在 structure_profile 中保留 classical_adjudication 误导性标签"
+        )
+
+    sm = _keys(r["strength_model"], "model method_id basis status")
+    if sm["basis"] != "engineering_weights_not_unique_classical_rule":
+        raise ValueError("strength_model 须明示工程加权依据标签")
+    if three_pillar:
+        if (
+            sm.get("strength_level") is not None
+            or sm.get("favorable_elements") is not None
+        ):
+            raise ValueError("时辰未知时 strength_model 不得给出确定全局身强或喜用结论")
+    else:
+        _keys(sm, "strength_level support_share policy")
+
     if key == "bazi_birth_chart":
         _keys(
             r,
@@ -504,6 +640,7 @@ class _BaziUnifiedNatalBase(ProjectedOutput):
     intra_month_duty: Object | None = None
     patterns: Object | list[JsonValue] | None = None
     person_info: PersonInfo | None = None
+    strength_model: StrengthModelOutput | None = None
     structure_profile: EvidenceStructureProfile | None = None
     ten_gods: Object | None = None
 

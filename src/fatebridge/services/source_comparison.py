@@ -23,8 +23,14 @@ def calculate_bazi_source_compare(
         p: (s[0], s[1]) for p, s in zip(("year", "month", "day", "hour"), values)
     }
     analysis = analyze_elements_and_structure(pillars)
-    strength_level = analysis["day_master"]["strength"]
-    comparison = compare_registered_annotations(pillars, strength_level)
+    strength_model = analysis["strength_model"]
+    strength_level = strength_model["strength_level"]
+    comparison = compare_registered_annotations(
+        pillars,
+        strength_level,
+        strength_model_name=strength_model["model"],
+        strength_model_basis=strength_model["basis"],
+    )
     return {
         "analysis_type": "bazi_source_comparison",
         "four_pillars": create_pillar_dict(pillars),
@@ -35,6 +41,8 @@ def calculate_bazi_source_compare(
         },
         "current_calculation": {
             "strength_level": strength_level,
+            "strength_model_basis": strength_model["basis"],
+            "strength_model": strength_model,
             "day_master": analysis["day_master"],
             "favorable_elements": analysis["favorable_elements"],
             "dominant_structure": analysis["structure_profile"]["dominant_structure"],

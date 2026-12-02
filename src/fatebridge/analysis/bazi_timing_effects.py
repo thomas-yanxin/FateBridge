@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping, Sequence
 from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
@@ -134,6 +134,86 @@ def _hidden_stems_with_ten_gods(day_stem: str, branch: str) -> list[dict[str, st
     ]
 
 
+def _qualify_timing_sensitivity(
+    *,
+    boundary_sensitive_pillars: Collection[str] | None,
+    layer_stem: str,
+    layer_branch: str,
+    natal_relations: list[dict[str, Any]],
+    shensha: list[dict[str, Any]],
+    shishen_target: dict[str, Any],
+    stem_key: str,
+    candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
+) -> dict[str, Any] | None:
+    """Qualify day/anchor-sensitive ten_gods, natal_relations, and shensha."""
+    sensitive = set(boundary_sensitive_pillars or ())
+    if not sensitive:
+        return None
+
+    for rel in natal_relations:
+        touched: list[str] = []
+        wp = rel.get("with_pillar")
+        if isinstance(wp, str) and wp in sensitive:
+            touched.append(wp)
+        wps = rel.get("with_pillars")
+        if isinstance(wps, list):
+            for p in wps:
+                if isinstance(p, str) and p in sensitive and p not in touched:
+                    touched.append(p)
+        if touched:
+            rel["boundary_sensitive"] = True
+            rel["relation_status"] = "boundary_ambiguous"
+            rel["sensitive_pillars"] = touched
+        else:
+            rel["boundary_sensitive"] = False
+
+    for star in shensha:
+        anchor = str(star.get("anchor") or "")
+        matched_anchor = next(
+            (p for p in sensitive if anchor == p or anchor.startswith(f"{p}_")),
+            None,
+        )
+        if matched_anchor is not None:
+            star["boundary_sensitive"] = True
+            star["status"] = "boundary_ambiguous"
+        else:
+            star["boundary_sensitive"] = False
+
+    if "day" in sensitive:
+        day_stems = (
+            {cand["day"][0] for cand in candidate_pillars if "day" in cand}
+            if candidate_pillars
+            else set()
+        )
+        if len(day_stems) != 1:
+            shishen_target[stem_key] = None
+            shishen_target["ten_god_status"] = "boundary_ambiguous"
+            shishen_target["hidden_stems"] = [
+                {"stem": h, "ten_god": None} for h in BRANCH_HIDDEN_STEMS[layer_branch]
+            ]
+            if candidate_pillars:
+                seen_days: list[tuple[str, str]] = []
+                for cand in candidate_pillars:
+                    dp = cand.get("day")
+                    if dp is not None and dp not in seen_days:
+                        seen_days.append(dp)
+                shishen_target["ten_god_candidates"] = [
+                    {
+                        "day_pillar": f"{dp[0]}{dp[1]}",
+                        stem_key: get_shishen(dp[0], layer_stem),
+                        "hidden_stems": _hidden_stems_with_ten_gods(
+                            dp[0], layer_branch
+                        ),
+                    }
+                    for dp in seen_days
+                ]
+
+    return {
+        "boundary_sensitive_pillars": sorted(sensitive),
+        "status": "boundary_ambiguous",
+    }
+
+
 class BaziTimingEffectsAnalysis:
     """时运影响分析类"""
 
@@ -186,6 +266,7 @@ class BaziTimingEffectsAnalysis:
         }
         birth_time_unknown = "hour" not in birth_pillars
         onset_interval: dict[str, str] | None = None
+        first_dayun_differs = False
         if birth_time_unknown:
             tzinfo = parse_timezone_name(timezone_name)
             birth_d = localize_datetime(birth_date, timezone_name).date()
@@ -200,17 +281,27 @@ class BaziTimingEffectsAnalysis:
             assert preimage_start is not None and preimage_end is not None
             day_start_dt = preimage_start.astimezone(tzinfo)
             day_end_dt = (preimage_end - timedelta(microseconds=1)).astimezone(tzinfo)
+            early_pillars = BaZiCalendar.get_four_pillars(
+                day_start_dt, timezone_name=timezone_name, civil_datetime=day_start_dt
+            )
+            late_pillars = BaZiCalendar.get_four_pillars(
+                day_end_dt, timezone_name=timezone_name, civil_datetime=day_end_dt
+            )
             res_early = TimingAnalysis.resolve_dayun_start(
                 day_start_dt, gender, timezone_name
             )
             tl_early = TimingAnalysis.build_dayun_timeline(
-                res_early, gender, (month_stem, month_branch), timezone_name
+                res_early, gender, early_pillars["month"], timezone_name
             )
             res_late = TimingAnalysis.resolve_dayun_start(
                 day_end_dt, gender, timezone_name
             )
             tl_late = TimingAnalysis.build_dayun_timeline(
-                res_late, gender, (month_stem, month_branch), timezone_name
+                res_late, gender, late_pillars["month"], timezone_name
+            )
+            first_dayun_differs = (
+                tl_early["periods"][0]["pillar"] != tl_late["periods"][0]["pillar"]
+                or res_early.forward_direction != res_late.forward_direction
             )
             onset_early = parse_iso_datetime(tl_early["start_at"])
             onset_late = parse_iso_datetime(tl_late["start_at"])
@@ -285,7 +376,17 @@ class BaziTimingEffectsAnalysis:
                         "onset_interval": onset_interval,
                         "candidates": [early_rec, late_rec],
                         "child_limit": timeline["child_limit"],
-                        "first_dayun": sequence[0],
+                        "first_dayun": None if first_dayun_differs else sequence[0],
+                        **(
+                            {
+                                "first_dayun_candidates": [
+                                    tl_early["periods"][0],
+                                    tl_late["periods"][0],
+                                ]
+                            }
+                            if first_dayun_differs
+                            else {}
+                        ),
                         "timing_context": context,
                         "message": "出生时辰未知，分析时刻落于当日不同生时对应的大运交运边界区间内，无法确定单一在运状态。",
                     }
@@ -303,6 +404,41 @@ class BaziTimingEffectsAnalysis:
             )
             dayun_age = elapsed_days_between(start_at, moment) / 365.2425
         else:
+            if birth_time_unknown and first_dayun_differs:
+                assert onset_interval is not None
+                context["onset_interval"] = onset_interval
+                return {
+                    "status": "dayun_boundary_uncertain",
+                    "birth_time_unknown": True,
+                    "onset_window": onset_interval,
+                    "onset_interval": onset_interval,
+                    "candidates": [
+                        {
+                            "birth_clock": "00:00:00",
+                            "first_dayun": tl_early["periods"][0]["pillar"],
+                            "direction": (
+                                "forward" if res_early.forward_direction else "backward"
+                            ),
+                            "first_start_at": onset_early.isoformat(),
+                        },
+                        {
+                            "birth_clock": "23:59:59",
+                            "first_dayun": tl_late["periods"][0]["pillar"],
+                            "direction": (
+                                "forward" if res_late.forward_direction else "backward"
+                            ),
+                            "first_start_at": onset_late.isoformat(),
+                        },
+                    ],
+                    "child_limit": timeline["child_limit"],
+                    "first_dayun": None,
+                    "first_dayun_candidates": [
+                        tl_early["periods"][0],
+                        tl_late["periods"][0],
+                    ],
+                    "timing_context": context,
+                    "message": "出生时辰未知且当日跨节或换年干，大运排法随出生时刻变化，无法确定单一在运状态。",
+                }
             moment = None
             elapsed_age = analysis_age - resolution.nominal_days / 3
             before_start = elapsed_age < 0
@@ -319,7 +455,17 @@ class BaziTimingEffectsAnalysis:
                         else {}
                     ),
                     "child_limit": timeline["child_limit"],
-                    "first_dayun": sequence[0],
+                    "first_dayun": None if first_dayun_differs else sequence[0],
+                    **(
+                        {
+                            "first_dayun_candidates": [
+                                tl_early["periods"][0],
+                                tl_late["periods"][0],
+                            ]
+                        }
+                        if first_dayun_differs
+                        else {}
+                    ),
                     "timing_context": context,
                     "message": "起运前小运依赖出生时柱；出生时辰未知故略去小运推算。",
                 }
@@ -449,6 +595,8 @@ class BaziTimingEffectsAnalysis:
         moment: datetime | None = None,
         timezone_name: str | None = None,
         year_boundary_policy: YearBoundaryPolicy = "lichun",
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         liunian_kwargs: dict[str, Any] = {
             "year_boundary_policy": year_boundary_policy,
@@ -473,6 +621,18 @@ class BaziTimingEffectsAnalysis:
         liunian_info["shensha"] = timing_shensha(
             birth_pillars, liunian_info["stem"], liunian_info["branch"]
         )
+        sensitivity_meta = _qualify_timing_sensitivity(
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            layer_stem=liunian_info["stem"],
+            layer_branch=liunian_info["branch"],
+            natal_relations=liunian_info["natal_relations"],
+            shensha=liunian_info["shensha"],
+            shishen_target=liunian_info,
+            stem_key="stem_ten_god",
+            candidate_pillars=candidate_pillars,
+        )
+        if sensitivity_meta is not None:
+            liunian_info.update(sensitivity_meta)
 
         timing_pillars = {
             "liunian": {"stem": liunian_info["stem"], "branch": liunian_info["branch"]}
@@ -497,6 +657,9 @@ class BaziTimingEffectsAnalysis:
         target_date: datetime | None = None,
         liuyue_info: dict[str, Any] | None = None,
         original_element_counts: dict[Element, float] | None = None,
+        *,
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         if liuyue_info is None:
             liuyue_info = TimingAnalysis.calculate_liuyue(
@@ -515,6 +678,18 @@ class BaziTimingEffectsAnalysis:
             target_date=target_date,
             liuyue_info=liuyue_info,
         )
+        sensitivity_meta = _qualify_timing_sensitivity(
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            layer_stem=liuyue_info["stem"],
+            layer_branch=liuyue_info["branch"],
+            natal_relations=detailed_analysis["natal_relations"],
+            shensha=detailed_analysis["shensha"],
+            shishen_target=detailed_analysis["shishen_analysis"],
+            stem_key="stem_relation",
+            candidate_pillars=candidate_pillars,
+        )
+        if sensitivity_meta is not None:
+            detailed_analysis.update(sensitivity_meta)
         timing_pillars = {
             "liuyue": {"stem": liuyue_info["stem"], "branch": liuyue_info["branch"]}
         }
@@ -537,6 +712,9 @@ class BaziTimingEffectsAnalysis:
         liuri_info: dict[str, Any] | None = None,
         original_element_counts: dict[Element, float] | None = None,
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+        *,
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         if liuri_info is None:
             liuri_info = TimingAnalysis.calculate_liuri(
@@ -549,6 +727,18 @@ class BaziTimingEffectsAnalysis:
             liuri_info=liuri_info,
             zi_hour_policy=zi_hour_policy,
         )
+        sensitivity_meta = _qualify_timing_sensitivity(
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            layer_stem=liuri_info["stem"],
+            layer_branch=liuri_info["branch"],
+            natal_relations=detailed_analysis["natal_relations"],
+            shensha=detailed_analysis["shensha"],
+            shishen_target=detailed_analysis["shishen_analysis"],
+            stem_key="stem_relation",
+            candidate_pillars=candidate_pillars,
+        )
+        if sensitivity_meta is not None:
+            detailed_analysis.update(sensitivity_meta)
         timing_pillars = {
             "liuri": {"stem": liuri_info["stem"], "branch": liuri_info["branch"]}
         }
@@ -571,6 +761,9 @@ class BaziTimingEffectsAnalysis:
         liushi_info: dict[str, Any] | None = None,
         original_element_counts: dict[Element, float] | None = None,
         zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+        *,
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         if liushi_info is None:
             liushi_info = TimingAnalysis.calculate_liushi(
@@ -585,6 +778,18 @@ class BaziTimingEffectsAnalysis:
             liushi_info=liushi_info,
             zi_hour_policy=zi_hour_policy,
         )
+        sensitivity_meta = _qualify_timing_sensitivity(
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            layer_stem=liushi_info["stem"],
+            layer_branch=liushi_info["branch"],
+            natal_relations=detailed_analysis["natal_relations"],
+            shensha=detailed_analysis["shensha"],
+            shishen_target=detailed_analysis["shishen_analysis"],
+            stem_key="stem_relation",
+            candidate_pillars=candidate_pillars,
+        )
+        if sensitivity_meta is not None:
+            detailed_analysis.update(sensitivity_meta)
         timing_pillars = {
             "liushi": {"stem": liushi_info["stem"], "branch": liushi_info["branch"]}
         }
@@ -615,6 +820,9 @@ class BaziTimingEffectsAnalysis:
         dayun_pillar: tuple[str, str] | None = None,
         dayun_layer: Literal["dayun", "xiaoyun"] = "dayun",
         dayun_status: str | None = None,
+        *,
+        boundary_sensitive_pillars: Collection[str] | None = None,
+        candidate_pillars: Sequence[Mapping[str, tuple[str, str]]] | None = None,
     ) -> dict[str, Any]:
         liuyue_analysis = BaziTimingEffectsAnalysis.analyze_liuyue_effects(
             birth_pillars,
@@ -625,6 +833,8 @@ class BaziTimingEffectsAnalysis:
             target_date=target_date,
             liuyue_info=liuyue_info,
             original_element_counts=original_element_counts,
+            boundary_sensitive_pillars=boundary_sensitive_pillars,
+            candidate_pillars=candidate_pillars,
         )
         result: dict[str, Any] = {
             "liuyue_analysis": liuyue_analysis,
@@ -642,6 +852,8 @@ class BaziTimingEffectsAnalysis:
                     or datetime(target_year, target_month, target_day),
                     timezone_name=timezone_name,
                     year_boundary_policy=year_boundary_policy,
+                    boundary_sensitive_pillars=boundary_sensitive_pillars,
+                    candidate_pillars=candidate_pillars,
                 )
             result["liunian_analysis"] = liunian_analysis
             liunian_s = liunian_analysis["liunian_info"]["stem"]

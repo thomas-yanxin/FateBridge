@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Sequence
 from typing import Any, Mapping
 
 from fatebridge.core.bazi.relations import (
@@ -260,4 +262,405 @@ def compute_directional_ten_gods(first: Pillars, second: Pillars) -> dict[str, A
                 )
             ],
         }
+    return directional
+
+
+def _varying_positions(candidates: Sequence[Pillars]) -> tuple[str, ...]:
+    return tuple(pos for pos in ORDER if len({c.get(pos) for c in candidates}) > 1)
+
+
+def _compact_pillars_label(
+    pillars: Pillars, positions: tuple[str, ...]
+) -> dict[str, str]:
+    return {
+        pos: f"{pillars[pos][0]}{pillars[pos][1]}"
+        for pos in positions
+        if pos in pillars
+    }
+
+
+def _freeze_item(item: Any) -> str:
+    return json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+
+
+def _invariant_dict_fields(
+    items: Sequence[Mapping[str, Any]], keys: Sequence[str]
+) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for key in keys:
+        first = items[0][key]
+        out[key] = first if all(item[key] == first for item in items[1:]) else None
+    return out
+
+
+def analyze_nayin_compatibility_candidates(
+    first_candidates: Sequence[Pillars], second_candidates: Sequence[Pillars]
+) -> dict[str, Any]:
+    """Evaluate Year-pillar 纳音 across all reachable candidate pairs; settle only invariant fields."""
+    if len(first_candidates) == 1 and len(second_candidates) == 1:
+        return analyze_nayin_compatibility(first_candidates[0], second_candidates[0])
+    seen_year_pairs: list[tuple[Pillars, Pillars]] = []
+    seen_keys: set[tuple[tuple[str, str], tuple[str, str]]] = set()
+    for c1 in first_candidates:
+        for c2 in second_candidates:
+            yk = (c1["year"], c2["year"])
+            if yk not in seen_keys:
+                seen_keys.add(yk)
+                seen_year_pairs.append((c1, c2))
+    results = [analyze_nayin_compatibility(c1, c2) for c1, c2 in seen_year_pairs]
+    if len(results) == 1:
+        return results[0]
+    keys = (
+        "person1_year_nayin",
+        "person1_nayin_element",
+        "person2_year_nayin",
+        "person2_nayin_element",
+        "relation",
+    )
+    out = _invariant_dict_fields(results, keys)
+    out["status"] = "boundary_ambiguous"
+    out["candidates"] = [
+        {
+            "person1_year_pillar": f"{c1['year'][0]}{c1['year'][1]}",
+            "person2_year_pillar": f"{c2['year'][0]}{c2['year'][1]}",
+            **res,
+        }
+        for (c1, c2), res in zip(seen_year_pairs, results)
+    ]
+    return out
+
+
+def analyze_day_pillar_synergy_candidates(
+    first_candidates: Sequence[Pillars], second_candidates: Sequence[Pillars]
+) -> dict[str, Any]:
+    """Evaluate 日柱 synergy across all reachable candidate pairs; settle only invariant fields."""
+    if len(first_candidates) == 1 and len(second_candidates) == 1:
+        return analyze_day_pillar_synergy(first_candidates[0], second_candidates[0])
+    seen_day_pairs: list[tuple[Pillars, Pillars]] = []
+    seen_keys: set[tuple[tuple[str, str], tuple[str, str]]] = set()
+    for c1 in first_candidates:
+        for c2 in second_candidates:
+            dk = (c1["day"], c2["day"])
+            if dk not in seen_keys:
+                seen_keys.add(dk)
+                seen_day_pairs.append((c1, c2))
+    results = [analyze_day_pillar_synergy(c1, c2) for c1, c2 in seen_day_pairs]
+    if len(results) == 1:
+        return results[0]
+    keys = (
+        "person1_day_pillar",
+        "person2_day_pillar",
+        "stem_combination",
+        "branch_six_harmony",
+        "yuanyang_he",
+        "branch_six_clash",
+        "branch_six_harm",
+        "branch_six_break",
+        "branch_hidden_harmony",
+        "tian_ke_di_chong",
+    )
+    out = _invariant_dict_fields(results, keys)
+    varying_keys = [k for k in keys[2:] if out[k] is None]
+    out["status"] = "boundary_ambiguous"
+    out["candidates"] = [
+        {
+            "person1_day_pillar": res["person1_day_pillar"],
+            "person2_day_pillar": res["person2_day_pillar"],
+            **{k: res[k] for k in varying_keys},
+        }
+        for res in results
+    ]
+    return out
+
+
+def _compact_conditional_pair(item: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        k: v
+        for k, v in item.items()
+        if k not in {"level", "effect_status"} and not (k == "distance" and v is None)
+    }
+
+
+def _compact_conditional_group(item: Mapping[str, Any]) -> dict[str, Any]:
+    return {
+        k: v
+        for k, v in item.items()
+        if not (k == "natal_matches" and not v)
+        and not (k == "bureau" and v is None)
+        and k != "source_scope"
+    }
+
+
+def cross_chart_relations_candidates(
+    first_candidates: Sequence[Pillars], second_candidates: Sequence[Pillars]
+) -> dict[str, Any]:
+    """Evaluate cross-chart relations across candidate pairs; emit only invariant items as settled."""
+    if len(first_candidates) == 1 and len(second_candidates) == 1:
+        return cross_chart_relations(first_candidates[0], second_candidates[0])
+    pairs_list = [(c1, c2) for c1 in first_candidates for c2 in second_candidates]
+    evals = [cross_chart_relations(c1, c2) for c1, c2 in pairs_list]
+
+    def _intersect_items(field: str) -> tuple[list[dict[str, Any]], bool]:
+        frozen_sets = [{_freeze_item(item) for item in ev[field]} for ev in evals]
+        common_frozen = set.intersection(*frozen_sets)
+        varies = any(fs != common_frozen for fs in frozen_sets)
+        invariant = [
+            item for item in evals[0][field] if _freeze_item(item) in common_frozen
+        ]
+        return invariant, varies
+
+    inv_pairs, pairs_vary = _intersect_items("pairs")
+    inv_groups, groups_vary = _intersect_items("groups")
+    inv_punish, punish_vary = _intersect_items("directional_punishments")
+
+    out: dict[str, Any] = {
+        "pairs": inv_pairs,
+        "groups": inv_groups,
+        "directional_punishments": inv_punish,
+    }
+    if pairs_vary or groups_vary or punish_vary:
+        p1_pos = _varying_positions(first_candidates)
+        p2_pos = _varying_positions(second_candidates)
+        inv_pair_keys = {_freeze_item(item) for item in inv_pairs}
+        inv_group_keys = {_freeze_item(item) for item in inv_groups}
+        inv_punish_keys = {_freeze_item(item) for item in inv_punish}
+        out["status"] = "boundary_ambiguous"
+        if len(first_candidates) > 1 and len(second_candidates) > 1:
+            p1_lbls = [_compact_pillars_label(c1, p1_pos) for c1 in first_candidates]
+            p2_lbls = [_compact_pillars_label(c2, p2_pos) for c2 in second_candidates]
+            eval_grid: list[list[dict[str, Any]]] = []
+            idx = 0
+            for _ in first_candidates:
+                row_ev: list[dict[str, Any]] = []
+                for _ in second_candidates:
+                    row_ev.append(evals[idx])
+                    idx += 1
+                eval_grid.append(row_ev)
+
+            p1_cands: list[dict[str, Any]] = [
+                {"person1_pillars": lbl} for lbl in p1_lbls
+            ]
+            p2_cands: list[dict[str, Any]] = [
+                {"person2_pillars": lbl} for lbl in p2_lbls
+            ]
+            pair_grid: list[list[dict[str, Any]]] = [
+                [
+                    {"person1_pillars": p1_lbls[i], "person2_pillars": p2_lbls[j]}
+                    for j in range(len(second_candidates))
+                ]
+                for i in range(len(first_candidates))
+            ]
+
+            for field, out_key, inv_keys, compactor in (
+                (
+                    "pairs",
+                    "conditional_pairs",
+                    inv_pair_keys,
+                    _compact_conditional_pair,
+                ),
+                (
+                    "groups",
+                    "conditional_groups",
+                    inv_group_keys,
+                    _compact_conditional_group,
+                ),
+                (
+                    "directional_punishments",
+                    "conditional_directional_punishments",
+                    inv_punish_keys,
+                    lambda x: dict(x),
+                ),
+            ):
+                item_by_fk: dict[str, dict[str, Any]] = {}
+                cell_fks: list[list[set[str]]] = []
+                for i in range(len(first_candidates)):
+                    row_fks: list[set[str]] = []
+                    for j in range(len(second_candidates)):
+                        fks: set[str] = set()
+                        for item in eval_grid[i][j][field]:
+                            fk = _freeze_item(item)
+                            if fk not in inv_keys:
+                                fks.add(fk)
+                                item_by_fk[fk] = item
+                        row_fks.append(fks)
+                    cell_fks.append(row_fks)
+
+                p1_only_fks: list[set[str]] = [
+                    set.intersection(
+                        *(cell_fks[i][j] for j in range(len(second_candidates)))
+                    )
+                    for i in range(len(first_candidates))
+                ]
+                p2_only_fks: list[set[str]] = [
+                    set.intersection(
+                        *(cell_fks[i][j] for i in range(len(first_candidates)))
+                    )
+                    for j in range(len(second_candidates))
+                ]
+                for i, fks in enumerate(p1_only_fks):
+                    if fks:
+                        p1_cands[i][out_key] = [
+                            compactor(item_by_fk[fk]) for fk in sorted(fks)
+                        ]
+                for j, fks in enumerate(p2_only_fks):
+                    if fks:
+                        p2_cands[j][out_key] = [
+                            compactor(item_by_fk[fk]) for fk in sorted(fks)
+                        ]
+                for i in range(len(first_candidates)):
+                    for j in range(len(second_candidates)):
+                        rem = cell_fks[i][j] - p1_only_fks[i] - p2_only_fks[j]
+                        if rem:
+                            pair_grid[i][j][out_key] = [
+                                compactor(item_by_fk[fk]) for fk in sorted(rem)
+                            ]
+
+            p1_rows = [c for c in p1_cands if len(c) > 1]
+            p2_rows = [c for c in p2_cands if len(c) > 1]
+            if p1_rows:
+                out["person1_candidates"] = p1_rows
+            if p2_rows:
+                out["person2_candidates"] = p2_rows
+            pair_rows = [cell for row in pair_grid for cell in row if len(cell) > 2]
+            if pair_rows:
+                out["candidates"] = pair_rows
+        else:
+            cand_rows: list[dict[str, Any]] = []
+            for (c1, c2), ev in zip(pairs_list, evals):
+                row: dict[str, Any] = {}
+                if p1_pos:
+                    row["person1_pillars"] = _compact_pillars_label(c1, p1_pos)
+                if p2_pos:
+                    row["person2_pillars"] = _compact_pillars_label(c2, p2_pos)
+                c_pairs = [
+                    _compact_conditional_pair(item)
+                    for item in ev["pairs"]
+                    if _freeze_item(item) not in inv_pair_keys
+                ]
+                c_groups = [
+                    _compact_conditional_group(item)
+                    for item in ev["groups"]
+                    if _freeze_item(item) not in inv_group_keys
+                ]
+                c_punish = [
+                    item
+                    for item in ev["directional_punishments"]
+                    if _freeze_item(item) not in inv_punish_keys
+                ]
+                if c_pairs:
+                    row["conditional_pairs"] = c_pairs
+                if c_groups:
+                    row["conditional_groups"] = c_groups
+                if c_punish:
+                    row["conditional_directional_punishments"] = c_punish
+                cand_rows.append(row)
+            out["candidates"] = cand_rows
+    return out
+
+
+def analyze_cross_shensha_candidates(
+    first_candidates: Sequence[Pillars], second_candidates: Sequence[Pillars]
+) -> dict[str, Any]:
+    """Evaluate cross-chart 神煞 across candidate pairs; keep invariant hits settled."""
+    if len(first_candidates) == 1 and len(second_candidates) == 1:
+        return analyze_cross_shensha(first_candidates[0], second_candidates[0])
+    pairs_list = [(c1, c2) for c1 in first_candidates for c2 in second_candidates]
+    evals = [analyze_cross_shensha(c1, c2) for c1, c2 in pairs_list]
+
+    out: dict[str, Any] = {}
+    any_varies = False
+    inv_keys_by_dir: dict[str, set[str]] = {}
+    for direction in ("person1_activated_by_person2", "person2_activated_by_person1"):
+        frozen_sets = [{_freeze_item(item) for item in ev[direction]} for ev in evals]
+        common = set.intersection(*frozen_sets)
+        if any(fs != common for fs in frozen_sets):
+            any_varies = True
+        inv_keys_by_dir[direction] = common
+        out[direction] = [
+            item for item in evals[0][direction] if _freeze_item(item) in common
+        ]
+
+    if any_varies:
+        p1_pos = _varying_positions(first_candidates)
+        p2_pos = _varying_positions(second_candidates)
+        out["status"] = "boundary_ambiguous"
+        cand_rows: list[dict[str, Any]] = []
+        for (c1, c2), ev in zip(pairs_list, evals):
+            row: dict[str, Any] = {}
+            if p1_pos:
+                row["person1_pillars"] = _compact_pillars_label(c1, p1_pos)
+            if p2_pos:
+                row["person2_pillars"] = _compact_pillars_label(c2, p2_pos)
+            h1 = [
+                item
+                for item in ev["person1_activated_by_person2"]
+                if _freeze_item(item)
+                not in inv_keys_by_dir["person1_activated_by_person2"]
+            ]
+            h2 = [
+                item
+                for item in ev["person2_activated_by_person1"]
+                if _freeze_item(item)
+                not in inv_keys_by_dir["person2_activated_by_person1"]
+            ]
+            if h1:
+                row["person1_activated_by_person2"] = h1
+            if h2:
+                row["person2_activated_by_person1"] = h2
+            if h1 or h2:
+                cand_rows.append(row)
+        out["candidates"] = cand_rows
+    return out
+
+
+def compute_directional_ten_gods_candidates(
+    first_candidates: Sequence[Pillars], second_candidates: Sequence[Pillars]
+) -> dict[str, Any]:
+    """Evaluate directional ten-gods across candidate pairs; emit settled values only when invariant."""
+    if len(first_candidates) == 1 and len(second_candidates) == 1:
+        return compute_directional_ten_gods(first_candidates[0], second_candidates[0])
+    pairs_list = [(c1, c2) for c1 in first_candidates for c2 in second_candidates]
+    evals = [compute_directional_ten_gods(c1, c2) for c1, c2 in pairs_list]
+    directional: dict[str, Any] = {}
+    for key in ("person1_to_person2", "person2_to_person1"):
+        entries = [ev[key] for ev in evals]
+        first_entry = entries[0]
+        target_stems = {e["target_day_stem"] for e in entries}
+        frozen_stars = [{_freeze_item(s) for s in e["stars"]} for e in entries]
+        common_stars = set.intersection(*frozen_stars)
+        stars_vary = any(fs != common_stars for fs in frozen_stars)
+        entry_out: dict[str, Any] = {
+            "source": first_entry["source"],
+            "target": first_entry["target"],
+            "target_day_stem": (
+                first_entry["target_day_stem"] if len(target_stems) == 1 else None
+            ),
+            "stars": [
+                s for s in first_entry["stars"] if _freeze_item(s) in common_stars
+            ],
+        }
+        if len(target_stems) > 1 or stars_vary:
+            p1_pos = _varying_positions(first_candidates)
+            p2_pos = _varying_positions(second_candidates)
+            entry_out["status"] = "boundary_ambiguous"
+            entry_out["candidates"] = [
+                {
+                    **(
+                        {"person1_pillars": _compact_pillars_label(c1, p1_pos)}
+                        if p1_pos
+                        else {}
+                    ),
+                    **(
+                        {"person2_pillars": _compact_pillars_label(c2, p2_pos)}
+                        if p2_pos
+                        else {}
+                    ),
+                    "target_day_stem": e["target_day_stem"],
+                    "conditional_stars": [
+                        s for s in e["stars"] if _freeze_item(s) not in common_stars
+                    ],
+                }
+                for (c1, c2), e in zip(pairs_list, entries)
+            ]
+        directional[key] = entry_out
     return directional

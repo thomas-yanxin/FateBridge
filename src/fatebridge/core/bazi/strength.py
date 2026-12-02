@@ -572,7 +572,6 @@ def _adjudicate_special_structure(
                                 if t == target_elem
                             )
                         ],
-                        "reason": f"日干{day_stem}与{adj}干{other}五合化{target_elem_val}，月令相生且无争合破化。",
                     }
 
     # 2. 专旺格: support >= 0.78 and peer dominant without strong officer/wealth
@@ -597,7 +596,6 @@ def _adjudicate_special_structure(
                 ELEMENT_TO_EN[roles["officer"]],
                 ELEMENT_TO_EN[roles["wealth"]],
             ],
-            "reason": f"全局{peer_elem.value}气专旺（扶身占比{support_share:.1%}），官杀财星无力破局，顺其旺势。",
         }
 
     # 3. 从格: rootless or very weak day master (support_share <= 0.18, no vigorous roots)
@@ -630,7 +628,6 @@ def _adjudicate_special_structure(
                         ELEMENT_TO_EN[roles["peer"]],
                         ELEMENT_TO_EN[roles["seal"]],
                     ],
-                    "reason": f"日主{day_stem}失令无根，财星{roles['wealth'].value}独旺，弃命从财。",
                 }
             if top_role == "officer":
                 return {
@@ -646,7 +643,6 @@ def _adjudicate_special_structure(
                         ELEMENT_TO_EN[roles["peer"]],
                         ELEMENT_TO_EN[roles["output"]],
                     ],
-                    "reason": f"日主{day_stem}无根弱极，官杀{roles['officer'].value}独旺，弃命从杀。",
                 }
             return {
                 "key": "cong_er",
@@ -661,7 +657,6 @@ def _adjudicate_special_structure(
                     ELEMENT_TO_EN[roles["seal"]],
                     ELEMENT_TO_EN[roles["officer"]],
                 ],
-                "reason": f"日主{day_stem}无根弱极，食伤{roles['output'].value}成势生财，论从儿格。",
             }
         return {
             "key": "cong_shi",
@@ -678,7 +673,6 @@ def _adjudicate_special_structure(
                 ELEMENT_TO_EN[roles["peer"]],
                 ELEMENT_TO_EN[roles["seal"]],
             ],
-            "reason": f"日主{day_stem}无根弱极，财官食伤多方并旺，论从势格。",
         }
 
     # 4. 两神成象: two elements together account for >= 85% and each >= 30%
@@ -696,7 +690,6 @@ def _adjudicate_special_structure(
                 "avoid_elements": [
                     ELEMENT_TO_EN[e] for e in Element if e not in {e1, e2}
                 ],
-                "reason": f"命局{e1.value}、{e2.value}两气成象相生，宜顺两神流通。",
             }
 
     return None
@@ -715,17 +708,16 @@ def _adjudicate_month_pattern(
     month_branch = pillars["month"][1]
     hidden = BRANCH_HIDDEN_STEMS[month_branch]
     visible_stems = {pillars[p][0] for p in non_day_order}
+    transparent_all = [s for s in hidden if s in visible_stems]
 
     if month_branch == LU_SEATS[day_stem]:
         pattern_god = "比肩"
         pattern_stem = hidden[0]
         rule = "jian_lu"
-        rule_zh = "建禄取格"
     elif month_branch == YANG_BLADE_SEATS.get(day_stem):
         pattern_god = "劫财"
         pattern_stem = hidden[0]
         rule = "yue_ren"
-        rule_zh = "月刃取格"
     else:
         transparent = [
             s
@@ -740,7 +732,6 @@ def _adjudicate_month_pattern(
                 if month_branch in "辰戌丑未"
                 else "month_branch_transparent"
             )
-            rule_zh = "杂气透干取格" if month_branch in "辰戌丑未" else "月令透干取格"
         else:
             pattern_stem = hidden[0]
             rule = (
@@ -748,7 +739,6 @@ def _adjudicate_month_pattern(
                 if month_branch in "辰戌丑未"
                 else "month_branch_principal"
             )
-            rule_zh = "杂气本气取格" if month_branch in "辰戌丑未" else "月令本气取格"
         pattern_god = get_shishen(day_stem, pattern_stem)
         if pattern_god in {"比肩", "劫财"} and len(hidden) > 1:
             # Fallback to secondary non-peer if 本气 is peer
@@ -914,21 +904,12 @@ def _adjudicate_month_pattern(
         "selection_rule": rule,
         "month_stem": pattern_stem,
         "month_ten_god": pattern_god,
+        "transparent_stems": transparent_all,
         "formation_status": formation_status,
         "obstructions": obstructions,
         "rescues": rescues,
         "useful_elements": list(dict.fromkeys(useful)),
         "avoid_elements": list(dict.fromkeys(avoid)),
-        "reason": (
-            f"月支{month_branch}依{rule_zh}取{label}（{pattern_stem}/{pattern_god}），"
-            + (
-                "；".join(rescues)
-                if rescues
-                else (
-                    "无明显破格" if not obstructions else "见" + "、".join(obstructions)
-                )
-            )
-        ),
     }
 
 
@@ -1114,10 +1095,8 @@ def analyze_elements_and_structure(
     harmony_patterns = check_harmony_patterns(pillars)
     clash_patterns = check_clash_patterns(pillars)
 
-    # Secondary candidates (e.g. 羊刃驾杀 / 食神制杀 / 伤官佩印 / 杀印相生 / 月令正格 if special overrode)
+    # Classical structural rule hits (only verifiable structural formations)
     recognized: list[dict[str, Any]] = []
-    if special is not None:
-        recognized.append(month_pattern)
     for label, key in (
         ("羊刃驾杀", "yang_ren_jia_sha"),
         ("杀印相生", "sha_yin_xiang_sheng"),
@@ -1129,12 +1108,10 @@ def analyze_elements_and_structure(
                 {"key": key, "label": label, "formation_status": "formed"}
             )
 
-    classical_adjudication = {
-        "status": "adjudicated",
-        "body_strength": body_strength,
-        "ordinary_fuyi_applicable": ordinary_applicable,
-        "dominant_pattern": dominant["label"],
-        "formation_status": dominant["formation_status"],
+    month_pattern_factual = {
+        k: v
+        for k, v in month_pattern.items()
+        if k not in {"useful_elements", "avoid_elements"}
     }
 
     life_stages = {
@@ -1147,11 +1124,13 @@ def analyze_elements_and_structure(
         "stem": day_stem,
         "element": ELEMENT_TO_EN[day_elem],
         "polarity": day_polarity.name.lower(),
+        "month_phase": strength_eval["month_phase"],
+        "in_season": strength_eval["in_season"],
+        "vigorous_roots": strength_eval["vigorous_roots"],
         "strength": body_strength,
         "support_share": strength_eval["support_share"],
         "life_stages": life_stages,
         "changsheng_school": changsheng_school,
-        "classical_adjudication": classical_adjudication,
         "engineering_index": {
             "strength_level": strength_eval["strength_level"],
             "numerical_strength_level": strength_eval["numerical_label"],
@@ -1161,7 +1140,8 @@ def analyze_elements_and_structure(
 
     structure_profile = {
         "assessment_status": "adjudicated",
-        "dominant_structure": dominant,
+        "month_pattern": month_pattern_factual,
+        "dominant_structure": month_pattern,
         "recognized_structures": recognized,
         "useful_elements": useful,
         "avoid_elements": avoid,
@@ -1171,9 +1151,35 @@ def analyze_elements_and_structure(
         "tongguan_elements": tongguan_elements,
         "useful_ten_gods": useful_ten_gods,
         "seasonal_climate": climate,
-        "classical_adjudication": classical_adjudication,
         "harmony_patterns": harmony_patterns,
         "clash_patterns": clash_patterns,
+    }
+
+    strength_model = {
+        "model": "bazi_engineering_strength_v1",
+        "method_id": "bazi_engineering_strength_v1",
+        "basis": "engineering_weights_not_unique_classical_rule",
+        "status": "adjudicated",
+        "policy": asdict(DEFAULT_POLICY),
+        "ordinary_fuyi_applicable": ordinary_applicable,
+        "strength_level": body_strength,
+        "numerical_strength_level": strength_eval["numerical_label"],
+        "decision_rule": strength_eval["decision_rule"],
+        "support_share": strength_eval["support_share"],
+        "support_strength": strength_eval["support_strength"],
+        "weaken_strength": strength_eval["weaken_strength"],
+        "effective_elements": strength_eval["effective_elements"],
+        "special_structure": special,
+        "dominant_structure": dominant,
+        "fuyi_elements": fuyi_useful,
+        "fuyi_avoid_elements": fuyi_avoid,
+        "tongguan_elements": tongguan_elements,
+        "tiaohou_elements": tiaohou_elements,
+        "useful_elements": useful,
+        "avoid_elements": avoid,
+        "neutral_elements": neutral,
+        "favorable_elements": useful,
+        "favorable_elements_status": "adjudicated",
     }
 
     return {
@@ -1186,6 +1192,7 @@ def analyze_elements_and_structure(
         "favorable_elements_status": "adjudicated",
         "avoid_elements": avoid,
         "structure_profile": structure_profile,
+        "strength_model": strength_model,
         "strength_eval": strength_eval,
         "harmony_patterns": harmony_patterns,
         "clash_patterns": clash_patterns,

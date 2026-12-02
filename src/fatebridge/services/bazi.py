@@ -35,6 +35,7 @@ from fatebridge.services.timing_state import (
     format_dayun_section,
 )
 from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.data import get_shishen
 
 
 def _resolve_analysis_date_with_precision(
@@ -130,13 +131,35 @@ def _build_timing_overview(
         (analysis_calendar or {}).get("next_solar_term", {}).get("name", "unknown")
     )
 
+    liunian_info = liunian_result["liunian_info"]
+    liunian_overview: dict[str, Any] = {
+        "pillar": liunian_info["pillar"],
+        "stem_ten_god": liunian_info["stem_ten_god"],
+    }
+    sensitive = set(
+        (birth_context.coverage or {}).get("boundary_sensitive_pillars", [])
+    )
+    if "day" in sensitive:
+        candidates = birth_context.candidate_three_pillars or (
+            birth_context.birth_pillars,
+        )
+        seen_days: dict[tuple[str, str], str] = {}
+        for cand in candidates:
+            d_pillar = cand["day"]
+            if d_pillar not in seen_days:
+                seen_days[d_pillar] = get_shishen(d_pillar[0], liunian_info["stem"])
+        if len(set(seen_days.values())) > 1:
+            liunian_overview["stem_ten_god"] = None
+            liunian_overview["status"] = "boundary_ambiguous"
+            liunian_overview["stem_ten_god_candidates"] = [
+                {"day_pillar": f"{dp[0]}{dp[1]}", "stem_ten_god": tg}
+                for dp, tg in seen_days.items()
+            ]
+
     overview: dict[str, Any] = {
         "analysis_date": analysis_date.strftime("%Y-%m-%d"),
         "dayun": dayun_payload,
-        "liunian": {
-            "pillar": liunian_result["liunian_info"]["pillar"],
-            "stem_ten_god": liunian_result["liunian_info"]["stem_ten_god"],
-        },
+        "liunian": liunian_overview,
         "liuyue": {
             "pillar": liuyue_info["pillar"],
             "start_term": liuyue_info["solar_term_window"]["start_term"]["name"],
@@ -174,6 +197,230 @@ def calculate_bazi_overview(
     return build_destiny_payload(context, analysis_type="bazi_overview")
 
 
+def _guard_birth_chart_derivations(
+    birth_context: BirthComputationContext,
+) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+    """Guard taiyuan, taixi, kongwang, and shensha when anchor pillars are boundary-sensitive."""
+    coverage = birth_context.coverage or {}
+    sensitive = set(coverage.get("boundary_sensitive_pillars", []))
+    candidates = birth_context.candidate_three_pillars or (birth_context.birth_pillars,)
+
+    if not sensitive or len(candidates) <= 1:
+        three_origins = build_three_origins(birth_context.birth_pillars)
+        taixi = build_taixi(birth_context.birth_pillars)
+        shensha_profile = build_shensha_profile(
+            pillars=birth_context.birth_pillars,
+            three_origins=three_origins,
+            taixi=taixi,
+            gender=birth_context.person.gender,
+        )
+        return three_origins, taixi, shensha_profile
+
+    cand_records: list[
+        tuple[
+            dict[str, tuple[str, str]],
+            dict[str, dict[str, Any]],
+            dict[str, Any],
+            dict[str, Any],
+        ]
+    ] = []
+    for cand in candidates:
+        c_three = build_three_origins(cand)
+        c_taixi = build_taixi(cand)
+        c_shensha = build_shensha_profile(
+            pillars=cand,
+            three_origins=c_three,
+            taixi=c_taixi,
+            gender=birth_context.person.gender,
+        )
+        cand_records.append((cand, c_three, c_taixi, c_shensha))
+
+    def _p_str(cand: dict[str, tuple[str, str]]) -> dict[str, str]:
+        return {k: f"{v[0]}{v[1]}" for k, v in cand.items()}
+
+    # 1. Taiyuan (month-pillar + day_stem ten_god)
+    base_taiyuan = dict(cand_records[0][1]["taiyuan"])
+    if "month" in sensitive:
+        three_origins = {
+            "taiyuan": {
+                "label": "胎元",
+                "status": "boundary_ambiguous",
+                "anchor_pillar": "month",
+                "stem": None,
+                "branch": None,
+                "pillar": None,
+                "nayin": None,
+                "hidden_stems": None,
+                "ten_god": None,
+                "candidates": [
+                    {"pillars": _p_str(cand), **c_three["taiyuan"]}
+                    for cand, c_three, _, _ in cand_records
+                ],
+            }
+        }
+    elif "day" in sensitive:
+        ten_gods = [c_three["taiyuan"]["ten_god"] for _, c_three, _, _ in cand_records]
+        if len(set(ten_gods)) > 1:
+            base_taiyuan["ten_god"] = None
+            base_taiyuan["status"] = "boundary_ambiguous"
+            seen_tg: dict[str, str] = {}
+            for cand, c_three, _, _ in cand_records:
+                dp = f"{cand['day'][0]}{cand['day'][1]}"
+                seen_tg.setdefault(dp, c_three["taiyuan"]["ten_god"])
+            base_taiyuan["ten_god_candidates"] = [
+                {"day_pillar": dp, "ten_god": tg} for dp, tg in seen_tg.items()
+            ]
+        three_origins = {"taiyuan": base_taiyuan}
+    else:
+        three_origins = {"taiyuan": base_taiyuan}
+
+    # 2. Taixi (day-pillar)
+    if "day" in sensitive:
+        seen_day_taixi: dict[str, dict[str, Any]] = {}
+        for cand, _, c_taixi, _ in cand_records:
+            dp = f"{cand['day'][0]}{cand['day'][1]}"
+            seen_day_taixi.setdefault(dp, c_taixi)
+        if len(seen_day_taixi) > 1:
+            taixi = {
+                "label": "胎息",
+                "status": "boundary_ambiguous",
+                "anchor_pillar": "day",
+                "stem": None,
+                "branch": None,
+                "pillar": None,
+                "nayin": None,
+                "hidden_stems": None,
+                "ten_god": None,
+                "candidates": [
+                    {"day_pillar": dp, **tx} for dp, tx in seen_day_taixi.items()
+                ],
+            }
+        else:
+            taixi = dict(cand_records[0][2])
+    else:
+        taixi = dict(cand_records[0][2])
+
+    # 3. Kongwang
+    base_kw = cand_records[0][3]["kongwang"]
+    kw_by_pillar: dict[str, Any] = {}
+    for pos in ("year", "month", "day"):
+        vals = [c_sh["kongwang"]["by_pillar"][pos] for _, _, _, c_sh in cand_records]
+        kw_by_pillar[pos] = (
+            vals[0]
+            if pos not in sensitive and all(v == vals[0] for v in vals)
+            else None
+        )
+    year_kw_vals = [c_sh["kongwang"]["year_kongwang"] for _, _, _, c_sh in cand_records]
+    day_kw_vals = [c_sh["kongwang"]["day_kongwang"] for _, _, _, c_sh in cand_records]
+    kongwang: dict[str, Any] = {
+        "status": "boundary_ambiguous",
+        "year_kongwang": (
+            year_kw_vals[0]
+            if "year" not in sensitive
+            and all(v == year_kw_vals[0] for v in year_kw_vals)
+            else None
+        ),
+        "day_kongwang": (
+            day_kw_vals[0]
+            if "day" not in sensitive and all(v == day_kw_vals[0] for v in day_kw_vals)
+            else None
+        ),
+        "by_pillar": kw_by_pillar,
+        "candidates": [
+            {
+                "pillars": _p_str(cand),
+                "by_pillar": c_sh["kongwang"]["by_pillar"],
+            }
+            for cand, _, _, c_sh in cand_records
+        ],
+    }
+
+    # 4. Natal entries, triggered natal, and three_origins_entries
+    def _merge_label_entries(
+        lists: list[list[dict[str, str]]],
+    ) -> list[dict[str, Any]]:
+        labels_order: list[str] = []
+        per_cand_map: list[dict[str, str]] = []
+        for entries in lists:
+            m: dict[str, str] = {}
+            for row in entries:
+                lbl = row["label"]
+                if lbl not in labels_order:
+                    labels_order.append(lbl)
+                m[lbl] = row["value"]
+            per_cand_map.append(m)
+        merged: list[dict[str, Any]] = []
+        for lbl in labels_order:
+            vals = [m.get(lbl) for m in per_cand_map]
+            if vals[0] is not None and all(v == vals[0] for v in vals):
+                merged.append({"label": lbl, "value": vals[0]})
+            else:
+                merged.append(
+                    {
+                        "label": lbl,
+                        "status": "boundary_ambiguous",
+                        "value": None,
+                        "candidates": [
+                            {"pillars": _p_str(cand), "value": m.get(lbl)}
+                            for (cand, _, _, _), m in zip(cand_records, per_cand_map)
+                        ],
+                    }
+                )
+        return merged
+
+    natal_entries = _merge_label_entries(
+        [c_sh["natal_entries"] for _, _, _, c_sh in cand_records]
+    )
+    three_origins_entries = _merge_label_entries(
+        [c_sh["three_origins_entries"] for _, _, _, c_sh in cand_records]
+    )
+
+    trig_labels: list[str] = []
+    trig_maps: list[dict[str, dict[str, Any]]] = []
+    for _, _, _, c_sh in cand_records:
+        m: dict[str, dict[str, Any]] = {}
+        for row in c_sh["triggered_natal"]:
+            lbl = row["label"]
+            if lbl not in trig_labels:
+                trig_labels.append(lbl)
+            m[lbl] = row
+        trig_maps.append(m)
+    triggered_natal: list[dict[str, Any]] = []
+    for lbl in trig_labels:
+        rows = [m.get(lbl) for m in trig_maps]
+        first = rows[0]
+        if first is not None and all(r == first for r in rows[1:]):
+            triggered_natal.append(first)
+        else:
+            sample = next(r for r in rows if r is not None)
+            triggered_natal.append(
+                {
+                    "label": lbl,
+                    "anchor": sample["anchor"],
+                    "status": "boundary_ambiguous",
+                    "hits": None,
+                    "candidates": [
+                        {
+                            "pillars": _p_str(cand),
+                            "hits": m[lbl]["hits"] if lbl in m else [],
+                        }
+                        for (cand, _, _, _), m in zip(cand_records, trig_maps)
+                    ],
+                }
+            )
+
+    return (
+        three_origins,
+        taixi,
+        {
+            "natal_entries": natal_entries,
+            "triggered_natal": triggered_natal,
+            "three_origins_entries": three_origins_entries,
+            "kongwang": kongwang,
+        },
+    )
+
+
 def calculate_bazi_birth(
     person: PersonInfo,
     *,
@@ -200,13 +447,8 @@ def calculate_bazi_birth(
     base_analysis = build_destiny_payload(
         birth_context, analysis_type="bazi_birth_chart"
     )
-    three_origins = build_three_origins(birth_context.birth_pillars)
-    taixi = build_taixi(birth_context.birth_pillars)
-    shensha_profile = build_shensha_profile(
-        pillars=birth_context.birth_pillars,
-        three_origins=three_origins,
-        taixi=taixi,
-        gender=birth_context.person.gender,
+    three_origins, taixi, shensha_profile = _guard_birth_chart_derivations(
+        birth_context
     )
     analysis_pillars = BaZiCalendar.get_four_pillars(
         analysis_date,
