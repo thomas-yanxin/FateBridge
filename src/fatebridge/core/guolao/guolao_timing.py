@@ -10,7 +10,7 @@ from fatebridge.core.almanac import fast_lunar_dict
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.guolao import classical, ephemeris, guolao, moira
-from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar, utc_ordering_key
+from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
 from fatebridge.utils.data import year_ganzhi
 from fatebridge.utils.timezones import is_unspecified_local_time
 
@@ -59,7 +59,10 @@ def enrich_guolao_timing(
     else:
         instant = target_utc
     recorded = birth.recorded_datetime or birth.local_datetime
-    if utc_ordering_key(instant) < utc_ordering_key(recorded):
+    birth_cal = (
+        birth.effective_utc_calendar if birth.is_leap_second else utc_calendar(recorded)
+    )
+    if target_calendar < birth_cal:
         raise ValueError("果老目标时刻不能早于记录的出生时刻")
 
     mansion_frame = payload.get("mansion_frame", "modern_equatorial")
@@ -129,7 +132,7 @@ def enrich_guolao_timing(
         life_branch_str=life["branch"],
         sun_degree_in_palace=sun_deg_in_palace,
         birth_year=guolao.fractional_birth_year(birth),
-        birth_utc=birth.utc_datetime or utc_calendar(recorded).as_datetime(),
+        birth_utc=birth_cal.as_datetime(),
         target_age=max(0.0, target_age),
     )
     payload["dongwei_daxian"] = dongwei
@@ -199,7 +202,7 @@ def enrich_guolao_timing(
         }
     elif month_basis == "chinese_lunar_utc8":
         utc8 = timezone(timedelta(hours=8))
-        birth_utc_dt = utc_calendar(recorded).as_datetime()
+        birth_utc_dt = birth_cal.as_datetime()
         birth_utc8 = (
             birth_utc_dt.astimezone(utc8)
             if birth_utc_dt is not None

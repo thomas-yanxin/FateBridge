@@ -365,3 +365,333 @@ def test_kemadruma_kendra_from_moon_sunrise_sun_lagnas_and_war_wrap() -> None:
     assert len(war) == 1
     assert war[0]["winner"] == "mars"
     assert war[0]["loser"] == "jupiter"
+
+
+def test_panchanga_high_latitude_sunrise_sunset_multiday_guard_and_provenance(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from fractions import Fraction
+
+    import swisseph as swe
+    from pydantic import ValidationError
+
+    from fatebridge.core.contracts.jyotish import (
+        JyotishIndia,
+        VedicChartOutput,
+        Vimshottari,
+    )
+    from fatebridge.core.jyotish.ephemeris import moon_longitude
+
+    # 1. High-latitude solstice (66.5N Dec 21): stepping forward resolves today's sunset & is_day
+    jd_dec21 = swe.julday(2026, 12, 21, 12.0)
+    ctx_66 = fast_solar_context(jd_dec21, 18.96, 66.5)
+    assert ctx_66["status"] == "bracketed"
+    assert ctx_66["is_day"] is not None
+    assert ctx_66["sunrise_jd_ut1"] <= jd_dec21 < ctx_66["next_sunrise_jd_ut1"]
+    assert ctx_66["sunset_jd_ut1"] <= jd_dec21 < ctx_66["next_sunset_jd_ut1"]
+
+    # 2. Multi-day polar non-diurnal span guard (>1.5d between prev_rise and next_rise)
+    orig_call = runtime.ephemeris_call
+
+    def _multiday_rise(op, *args, **kwargs):
+        if op == "rise_trans":
+            start_jd, _body, rsmi = args[0], args[1], args[2]
+            if rsmi & swe.CALC_RISE:
+                return (0, (jd_dec21 - 1.1 if start_jd < jd_dec21 else jd_dec21 + 2.0,))
+            return (-2, (0.0,))
+        return orig_call(op, *args, **kwargs)
+
+    monkeypatch.setattr(runtime, "ephemeris_call", _multiday_rise)
+    guarded = fast_solar_context(jd_dec21, 18.96, 66.5)
+    assert guarded["status"] == "solar_day_not_bracketed"
+    assert guarded["day_lord"] is None
+    assert guarded["hora_lord"] is None
+    assert "opening_sunrise_jd_ut1" not in guarded
+    monkeypatch.undo()
+
+    # 3. Special Lagnas return None with explicit unavailable reason when sunrise_jd is None
+    up_polar = upagrahas_and_special_lagnas(
+        sun_longitude=240.0,
+        ascendant=110.0,
+        jd_ut1=jd_dec21,
+        solar_context={"status": "solar_day_not_bracketed"},
+    )
+    for k in ("hora_lagna", "ghatika_lagna", "bhava_lagna"):
+        assert up_polar[k] is None
+    assert up_polar["special_lagnas_status"] == "unavailable"
+    assert up_polar["special_lagnas_unavailable_reason"] == "solar_day_not_bracketed"
+    assert up_polar["missing_special_lagnas"] == [
+        "hora_lagna",
+        "ghatika_lagna",
+        "bhava_lagna",
+    ]
+
+    # 4. Panchanga per-limb end_method & end_source across ephemeris_root / linear / unavailable
+    birth = build_astro_birth_info(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=14,
+        birth_minute=30,
+        birth_timezone="+05:30",
+        birth_longitude=77.2090,
+        birth_latitude=28.6139,
+    )
+    raw = positions(birth)
+    p_root = compute_panchanga(
+        raw["longitudes"]["sun"],
+        raw["longitudes"]["moon"],
+        nakshatra(raw["longitudes"]["moon"]),
+        local_datetime=birth.local_datetime,
+        sun_speed=raw["speeds"]["sun"],
+        moon_speed=raw["speeds"]["moon"],
+        jd_ut1=raw["julian_day_ut1"],
+        jd_tt=raw["julian_day_tt"],
+    )
+    for limb in ("tithi", "nakshatra", "yoga", "karana"):
+        assert p_root[limb]["end_method"] == "ephemeris_root"
+        assert p_root[limb]["end_source"] == "swisseph_sidereal_root"
+
+    monkeypatch.setattr(runtime, "swe", None)
+    p_lin = compute_panchanga(
+        raw["longitudes"]["sun"],
+        raw["longitudes"]["moon"],
+        nakshatra(raw["longitudes"]["moon"]),
+        local_datetime=birth.local_datetime,
+        sun_speed=raw["speeds"]["sun"],
+        moon_speed=raw["speeds"]["moon"],
+        jd_ut1=raw["julian_day_ut1"],
+        jd_tt=None,
+    )
+    for limb in ("tithi", "nakshatra", "yoga", "karana"):
+        assert p_lin[limb]["end_method"] == "linear_rate_estimate"
+        assert p_lin[limb]["end_source"] == "instantaneous_speed_linear_fallback"
+
+    p_unavail = compute_panchanga(
+        raw["longitudes"]["sun"],
+        raw["longitudes"]["moon"],
+        nakshatra(raw["longitudes"]["moon"]),
+        jd_ut1=None,
+        jd_tt=None,
+    )
+    for limb in ("tithi", "nakshatra", "yoga", "karana"):
+        assert p_unavail[limb]["end_utc"] is None
+        assert p_unavail[limb]["end_method"] == "unavailable"
+        assert p_unavail[limb]["end_source"] == "missing_epoch_or_nonpositive_rate"
+    monkeypatch.undo()
+
+    # Typed Panchanga in schema & ghost fields removed
+    schema = VedicChartOutput.model_json_schema()
+    assert "Panchanga" in schema["$defs"]
+    for ghost in ("reading_basis", "topic_evidence", "interpretation_scope"):
+        assert ghost not in JyotishIndia.model_fields
+    for ghost in (
+        "boundary_convention",
+        "elapsed_time_convention",
+        "time_quantization",
+        "natal_ruler_context",
+        "interpretation_scope",
+    ):
+        assert ghost not in Vimshottari.model_fields
+
+
+def test_jyotish_polar_angles_and_ecliptic_horizon_qualification() -> None:
+    from fatebridge.core.astro.earth_attitude import earth_attitude
+    from fatebridge.core.contracts.jyotish import VedicChartOutput
+
+    # Exact geographic pole (90N) qualifies ascendant & dependent outputs
+    pole_chart = calculate_vedic_chart(
+        birth_year=2026,
+        birth_month=3,
+        birth_day=21,
+        birth_hour=12,
+        birth_minute=0,
+        birth_timezone="UTC",
+        birth_longitude=0.0,
+        birth_latitude=90.0,
+    )
+    VedicChartOutput.model_validate(pole_chart)
+    assert pole_chart["ascendant_status"] == "geographic_pole_meridian_convention"
+    assert (
+        pole_chart["angle_definition"]["status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert pole_chart["profile"]["ascendant_resolved"] is False
+    assert pole_chart["rising_nakshatra"] is None
+    assert (
+        pole_chart["rising_nakshatra_status"] == "geographic_pole_meridian_convention"
+    )
+    assert (
+        pole_chart["charts"]["d1"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert pole_chart["charts"]["d1"]["ascendant_resolved"] is False
+    assert (
+        pole_chart["bhava_chalit"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert pole_chart["ashtakavarga"]["status"] == "qualified"
+    assert (
+        pole_chart["ashtakavarga"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert (
+        pole_chart["yogas"]["ascendant_status"] == "geographic_pole_meridian_convention"
+    )
+    assert pole_chart["strengths"]["shadbala_assessment"]["status"] == "partial"
+    assert (
+        pole_chart["strengths"]["shadbala_assessment"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert pole_chart["strengths"]["shadbala_assessment"]["ascendant_resolved"] is False
+    assert (
+        pole_chart["strengths"]["sthana_bala"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+    assert (
+        pole_chart["strengths"]["dig_bala"]["ascendant_status"]
+        == "geographic_pole_meridian_convention"
+    )
+
+    # Ecliptic-horizon coincidence near 90 - eps with ARMC = 270
+    probe = build_astro_birth_info(
+        birth_year=2026,
+        birth_month=6,
+        birth_day=21,
+        birth_hour=12,
+        birth_minute=0,
+        birth_timezone="UTC",
+        birth_longitude=0.0,
+        birth_latitude=0.0,
+    )
+    att = earth_attitude(
+        runtime.swe,
+        probe.time_scales.ut1,
+        julian_day_tt=probe.time_scales.tt,
+    )
+    lat_crit = 90.0 - att.reduction.house_obliquity
+    lon_crit = (270.0 - att.equator.greenwich_sidereal_degrees + 180.0) % 360.0 - 180.0
+    crit_chart = calculate_vedic_chart(
+        birth_year=2026,
+        birth_month=6,
+        birth_day=21,
+        birth_hour=12,
+        birth_minute=0,
+        birth_timezone="UTC",
+        birth_longitude=lon_crit,
+        birth_latitude=lat_crit,
+    )
+    assert crit_chart["ascendant_status"] in {
+        "ecliptic_horizon_ill_conditioned",
+        "ecliptic_horizon_numerically_unresolved",
+    }
+    assert (
+        crit_chart["charts"]["d1"]["ascendant_status"] == crit_chart["ascendant_status"]
+    )
+    assert (
+        crit_chart["bhava_chalit"]["ascendant_status"] == crit_chart["ascendant_status"]
+    )
+
+
+def test_jyotish_leap_second_60_and_location_provenance_ssot() -> None:
+    from fractions import Fraction
+
+    from pydantic import ValidationError
+
+    from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+    from fatebridge.core.astro.tt_epoch import TTInstant
+    from fatebridge.core.jyotish.ephemeris import moon_longitude
+    from fatebridge.core.requests.jyotish import (
+        VedicChartRequest,
+        VimshottariDashaRequest,
+    )
+
+    leap_payload = {
+        "birth_year": 2016,
+        "birth_month": 12,
+        "birth_day": 31,
+        "birth_hour": 23,
+        "birth_minute": 59,
+        "birth_second": 60,
+        "birth_timezone": "UTC",
+        "birth_longitude": 77.2090,
+        "birth_latitude": 28.6139,
+    }
+    VedicChartRequest.model_validate(leap_payload)
+    VimshottariDashaRequest.model_validate(leap_payload)
+
+    # Non-leap :60 fails with structured ValidationError (not raw ValueError)
+    non_leap = {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
+    with pytest.raises(ValidationError):
+        VedicChartRequest.model_validate(non_leap)
+    err = fatebridge.run("vedic_chart", non_leap)
+    assert err["status_code"] == 422
+    assert err["error_code"] == "validation_error"
+    assert err["issues"][0]["path"] == "birth_second"
+
+    # Confirmed :60 works across vedic_chart & vimshottari_dasha with uncertainty sampling in continuous TT
+    vc = fatebridge.run(
+        "vedic_chart", {**leap_payload, "birth_time_uncertainty_minutes": 1}
+    )
+    assert "error" not in vc
+    assert ":60" in vc["person_info"]["birth_datetime"]
+    assert ":60" in vc["person_info"]["utc_datetime"]
+    assert vc["birth_time_sensitivity"]["status"] == "assessed"
+
+    vd = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            **leap_payload,
+            "analysis_year": 2026,
+            "analysis_month": 1,
+            "analysis_day": 1,
+            "birth_time_uncertainty_minutes": 1,
+        },
+        include=["birth_time_sensitivity"],
+    )
+    assert "error" not in vd
+    assert ":60" in vd["person_info"]["birth_datetime"]
+    assert vd["birth_time_sensitivity"]["status"] == "assessed"
+    assert vd["birth_time_sensitivity"]["sample_count"] == 5
+
+    # Verify continuous TT step (-60s from 23:59:60 matches 23:59:00 UTC exactly, zero +1 SI second bias)
+    birth_leap = build_astro_birth_info(**leap_payload)
+    birth_prev_min = build_astro_birth_info(**{**leap_payload, "birth_second": 0})
+    stepped = PhysicalEpoch.from_tt(
+        TTInstant(birth_leap.time_scales.tt.days - Fraction(60, 86400))
+    )
+    assert moon_longitude(birth_leap, moment=stepped)[
+        "moon_longitude"
+    ] == pytest.approx(moon_longitude(birth_prev_min)["moon_longitude"], abs=1e-9)
+
+    # Location provenance SSOT: default_new_delhi vs explicit_coordinates vs birth_place
+    base_tz = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 14,
+        "birth_minute": 30,
+        "birth_timezone": "+05:30",
+    }
+    vc_default = fatebridge.run("vedic_chart", base_tz)
+    assert vc_default["person_info"]["location_source"] == "default_new_delhi"
+    vc_explicit = fatebridge.run(
+        "vedic_chart",
+        {**base_tz, "birth_longitude": 77.2090, "birth_latitude": 28.6139},
+    )
+    assert vc_explicit["person_info"]["location_source"] == "explicit_coordinates"
+    vc_place = fatebridge.run(
+        "vedic_chart",
+        {
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 14,
+            "birth_minute": 30,
+            "birth_place": "北京",
+        },
+    )
+    assert vc_place["person_info"]["location_source"] == "birth_place"
+
+    vd_default = fatebridge.run("vimshottari_dasha", {**base_tz, "analysis_year": 2026})
+    assert vd_default["person_info"]["location_source"] == "default_new_delhi"

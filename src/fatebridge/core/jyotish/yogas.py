@@ -154,17 +154,36 @@ def upagrahas_and_special_lagnas(
         hora_lagna = (sunrise_sun_lon + hrs * 30.0) % 360.0
         ghatika_lagna = (sunrise_sun_lon + ghatis * 30.0) % 360.0
 
-    return {
+    special_lagnas_available = (
+        hora_lagna is not None and ghatika_lagna is not None and bhava_lagna is not None
+    )
+    result: dict[str, Any] = {
         "dhuma": _pt(dhuma),
         "vyatipata": _pt(vyatipata),
         "parivesha": _pt(parivesha),
         "indrachapa": _pt(indrachapa),
         "upaketu": _pt(upaketu),
         "gulika": _pt(gulika_lon),
-        "hora_lagna": _pt(hora_lagna if hora_lagna is not None else ascendant),
-        "ghatika_lagna": _pt(ghatika_lagna if ghatika_lagna is not None else ascendant),
-        "bhava_lagna": _pt(bhava_lagna if bhava_lagna is not None else ascendant),
+        "hora_lagna": _pt(hora_lagna) if hora_lagna is not None else None,
+        "ghatika_lagna": _pt(ghatika_lagna) if ghatika_lagna is not None else None,
+        "bhava_lagna": _pt(bhava_lagna) if bhava_lagna is not None else None,
     }
+    if not special_lagnas_available:
+        ctx_status = (
+            solar_context.get("status")
+            if isinstance(solar_context, dict) and solar_context.get("status")
+            else None
+        )
+        result["special_lagnas_status"] = "unavailable"
+        result["special_lagnas_unavailable_reason"] = (
+            str(ctx_status) if ctx_status else "sunrise_unavailable"
+        )
+        result["missing_special_lagnas"] = [
+            "hora_lagna",
+            "ghatika_lagna",
+            "bhava_lagna",
+        ]
+    return result
 
 
 def evaluate_yogas(longitudes: dict[str, float], ascendant: float) -> dict[str, Any]:

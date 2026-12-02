@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from datetime import timedelta, timezone
+from fractions import Fraction
 from typing import Any, Literal
 
 from fatebridge.core.astro.birth import AstroBirthInfo
+from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.jyotish.ashtakavarga import for_charts as ashtakavarga_for_charts
 from fatebridge.core.jyotish.dasha import nakshatra
 from fatebridge.core.jyotish.ephemeris import positions, uncertainty_sample_offsets
@@ -61,8 +63,8 @@ def build_india(
         ayanamsa=ayanamsa,
     )
     nominal_longitudes = partition_longitudes(raw)
-    nominal_nakshatras = {
-        p: nakshatra(lon)
+    nominal_nakshatras: dict[str, dict[str, Any]] = {
+        p: dict(nakshatra(lon))
         for p, lon in {**nominal_longitudes, "ascendant": raw["ascendant"]}.items()
     }
     charts = {
@@ -105,6 +107,29 @@ def build_india(
         solar_context=solar_ctx,
     )
 
+    angle_def = raw.get("angle_definition")
+    asc_status = raw["ascendant_status"]
+    asc_resolved = raw["ascendant_resolved"]
+    if angle_def is not None:
+        charts["d1"]["ascendant_status"] = asc_status
+        charts["d1"]["ascendant_resolved"] = asc_resolved
+        charts["d1"]["angle_definition"] = angle_def
+        charts["d1"]["ascendant"]["status"] = asc_status
+        charts["d1"]["ascendant"]["ascendant_resolved"] = asc_resolved
+        nominal_nakshatras["ascendant"]["status"] = asc_status
+        nominal_nakshatras["ascendant"]["ascendant_resolved"] = asc_resolved
+        chalit["ascendant_status"] = asc_status
+        chalit["ascendant_resolved"] = asc_resolved
+        chalit["angle_definition"] = angle_def
+        ashtakavarga["ascendant_status"] = asc_status
+        ashtakavarga["ascendant_resolved"] = asc_resolved
+        ashtakavarga["angle_definition"] = angle_def
+        if not asc_resolved:
+            ashtakavarga["status"] = "qualified"
+        yogas["ascendant_status"] = asc_status
+        yogas["ascendant_resolved"] = asc_resolved
+        yogas["angle_definition"] = angle_def
+
     sensitivity: dict[str, Any] = {
         "status": "not_assessed",
         "uncertainty_minutes": birth_time_uncertainty_minutes,
@@ -120,17 +145,16 @@ def build_india(
         nak_counts: dict[str, dict[tuple[int, int], dict[str, Any]]] = {
             p: {} for p in GRAHAS
         }
-        base_utc = (
-            birth.utc_datetime
-            if birth.utc_datetime is not None
-            else birth.local_datetime.astimezone(timezone.utc)
-            + (timedelta(seconds=1) if birth.is_leap_second else timedelta(0))
-        )
+        base_tt = birth.time_scales.tt
+        if base_tt is None:
+            raise ValueError("印占不以缺失的 TT 时间尺度计算星位。")
         for off in offsets:
             if off == 0.0:
                 s_raw, s_lons = raw, nominal_longitudes
             else:
-                s_moment = base_utc + timedelta(seconds=off)
+                s_moment = PhysicalEpoch.from_tt(
+                    TTInstant(base_tt.days + Fraction(off) / 86400)
+                )
                 s_raw = positions(
                     birth,
                     moment=s_moment,
@@ -172,7 +196,18 @@ def build_india(
         "ayanamsa": ayanamsa,
         "ayanamsa_degrees": raw["ayanamsa_degrees"],
         "moon_nakshatra": nominal_nakshatras["moon"]["name"],
-        "rising_nakshatra": nominal_nakshatras["ascendant"]["name"],
+        "rising_nakshatra": (
+            nominal_nakshatras["ascendant"]["name"] if asc_resolved else None
+        ),
+        **(
+            {
+                "rising_nakshatra_status": asc_status,
+                "ascendant_status": asc_status,
+                "angle_definition": angle_def,
+            }
+            if angle_def is not None
+            else {}
+        ),
         "panchanga": panchanga,
         "profile": {
             "engine": "swisseph_api",
@@ -181,6 +216,9 @@ def build_india(
             "ayanamsa_id": raw["ayanamsa_id"],
             "house_system": "whole_sign",
             "node_mode": node_mode,
+            "ascendant_status": asc_status,
+            "ascendant_resolved": asc_resolved,
+            **({"angle_definition": angle_def} if angle_def is not None else {}),
             "swisseph_version": raw["swisseph_version"],
             "ephemeris_model": raw["ephemeris_model"],
             "ephemeris_models": raw["ephemeris_models"],

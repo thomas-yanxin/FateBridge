@@ -7,6 +7,7 @@ import math
 import pytest
 
 from fatebridge.core.astro.birth import build_astro_birth_info
+from fatebridge.core.contracts.jyotish import VedicChartOutput
 from fatebridge.core.jyotish.ephemeris import positions
 from fatebridge.core.jyotish.shadbala import (
     BIMBA,
@@ -16,6 +17,7 @@ from fatebridge.core.jyotish.shadbala import (
     compute_kala_and_cheshta,
     compute_sthana_bala,
 )
+from fatebridge.services.jyotish import calculate_vedic_chart
 from tests.fixtures.surface_payloads import astro_payload
 
 
@@ -96,3 +98,49 @@ def test_raman_76_77_planetary_war_exact_formula() -> None:
     )
     assert kala["components"]["yuddha_bala"]["mars"] > 0.0
     assert BIMBA["jupiter"] == 190.4
+
+
+def test_partial_shadbala_when_solar_day_unbracketed_does_not_fabricate() -> None:
+    birth = build_astro_birth_info(**astro_payload())
+    raw = positions(birth)
+    sthana = compute_sthana_bala(raw["longitudes"], raw["ascendant"])
+    dig = {p: 30.0 for p in PLANETS}
+    kala, cheshta, _ = compute_kala_and_cheshta(raw, {}, sthana, dig, birth.longitude)
+    assert kala["status"] == "partial"
+    assert kala["missing_components"] == ["tribhaga_bala", "dina_bala", "hora_bala"]
+    assert cheshta["status"] == "complete"
+    for comp_name in ("tribhaga_bala", "dina_bala", "hora_bala"):
+        assert all(v is None for v in kala["components"][comp_name].values())
+    assert all(v is None for v in kala["summary"].values())
+
+    polar_chart = calculate_vedic_chart(
+        **{
+            **astro_payload(),
+            "birth_month": 12,
+            "birth_day": 21,
+            "birth_latitude": 75.0,
+        }
+    )
+    VedicChartOutput.model_validate(polar_chart)
+    strengths = polar_chart["strengths"]
+    assert strengths["kala_bala"]["status"] == "partial"
+    assert strengths["kala_bala"]["missing_components"] == [
+        "tribhaga_bala",
+        "dina_bala",
+        "hora_bala",
+    ]
+    assert strengths["kala_bala"]["components"]["tribhaga_bala"]["jupiter"] is None
+    shad = strengths["shadbala_assessment"]
+    assert shad["status"] == "partial"
+    assert shad["partial"] == ["kala_bala"]
+    assert shad["missing"] == ["tribhaga_bala", "dina_bala", "hora_bala"]
+    assert all(shad["total_virupa"][p] is None for p in PLANETS)
+    assert all(shad["total_rupa"][p] is None for p in PLANETS)
+    assert all(shad["is_strong"][p] is None for p in PLANETS)
+    assert all(math.isfinite(shad["ishta_kashta"][p]["ishta_phala"]) for p in PLANETS)
+    for row in strengths["bhava_bala"]:
+        assert row["status"] == "partial"
+        assert row["bhavadhipati_bala"] is None
+        assert row["total_virupa"] is None
+        assert row["total_rupa"] is None
+        assert math.isfinite(row["bhava_digbala"])

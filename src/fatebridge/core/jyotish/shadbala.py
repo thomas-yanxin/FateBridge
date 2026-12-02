@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from datetime import date
 from fractions import Fraction
 from itertools import combinations
@@ -279,10 +280,16 @@ def compute_kala_and_cheshta(
             )
 
     # Tribhaga, Abda, Masa, Dina, Hora
-    tribhaga = {
-        p: (60.0 if p in {"jupiter", solar_ctx.get("tribhaga_lord")} else 0.0)
-        for p in PLANETS
-    }
+    missing_components: list[str] = []
+    tribhaga_lord = solar_ctx.get("tribhaga_lord")
+    if isinstance(tribhaga_lord, str) and tribhaga_lord in PLANETS:
+        tribhaga: dict[str, float | None] = {
+            p: (60.0 if p in {"jupiter", tribhaga_lord} else 0.0) for p in PLANETS
+        }
+    else:
+        tribhaga = dict.fromkeys(PLANETS, None)
+        missing_components.append("tribhaga_bala")
+
     # Ahargana for Abda & Masa lords
     ordinal = (
         math.floor(Fraction(jd_ut1) + Fraction(birth_longitude) / 360 + Fraction(1, 2))
@@ -292,13 +299,27 @@ def compute_kala_and_cheshta(
     ahargana = 714_404_108_573 + (day - date(1860, 1, 1)).days
     year_lord = WEEK[((ahargana // 360 * 3 + 1) % 7 - 1) % 7]
     month_lord = WEEK[((ahargana // 30 * 2 + 1) % 7 - 1) % 7]
-    day_lord = solar_ctx.get("day_lord") or WEEK[(day.weekday() + 1) % 7]
-    hora_lord = solar_ctx.get("hora_lord") or day_lord
+
+    day_lord = solar_ctx.get("day_lord")
+    if isinstance(day_lord, str) and day_lord in PLANETS:
+        dina: dict[str, float | None] = {
+            p: (45.0 if p == day_lord else 0.0) for p in PLANETS
+        }
+    else:
+        dina = dict.fromkeys(PLANETS, None)
+        missing_components.append("dina_bala")
+
+    hora_lord = solar_ctx.get("hora_lord")
+    if isinstance(hora_lord, str) and hora_lord in PLANETS:
+        hora: dict[str, float | None] = {
+            p: (60.0 if p == hora_lord else 0.0) for p in PLANETS
+        }
+    else:
+        hora = dict.fromkeys(PLANETS, None)
+        missing_components.append("hora_bala")
 
     abda = {p: (15.0 if p == year_lord else 0.0) for p in PLANETS}
     masa = {p: (30.0 if p == month_lord else 0.0) for p in PLANETS}
-    dina = {p: (45.0 if p == day_lord else 0.0) for p in PLANETS}
-    hora = {p: (60.0 if p == hora_lord else 0.0) for p in PLANETS}
 
     # Ayana Bala
     ayana = {}
@@ -310,51 +331,98 @@ def compute_kala_and_cheshta(
         ayana[p] = (23.45 + signed) * 30.0 / 23.45
 
     # Pre-war Kala sum & Yuddha (Planetary War)
-    prewar = {
-        p: round(
-            natha[p] + paksha[p] + tribhaga[p] + abda[p] + masa[p] + dina[p] + hora[p],
-            4,
-        )
-        for p in PLANETS
-    }
-    yuddha = dict.fromkeys(PLANETS, 0.0)
-    war_pairs = []
-    for a, b in combinations(STARS, 2):
-        ang = float(_directed_angle(longitudes[a], longitudes[b]))
-        sep = min(ang, 360.0 - ang)
-        if sep < 1.0:
-            winner, loser = (a, b) if ang < 1.0 else (b, a)
-            tot_a = sthana[a]["total_virupa"] + dig[a] + prewar[a]
-            tot_b = sthana[b]["total_virupa"] + dig[b] + prewar[b]
-            amt = abs(tot_a - tot_b) / abs(BIMBA[a] - BIMBA[b])
-            yuddha[winner] += amt
-            yuddha[loser] -= amt
-            war_pairs.append(
-                {
-                    "winner": winner,
-                    "loser": loser,
-                    "separation_deg": round(sep, 4),
-                    "amount_virupa": round(amt, 4),
-                }
+    war_pairs: list[dict[str, Any]] = []
+    if not missing_components:
+        prewar = {
+            p: round(
+                natha[p]
+                + paksha[p]
+                + float(tribhaga[p] or 0.0)
+                + abda[p]
+                + masa[p]
+                + float(dina[p] or 0.0)
+                + float(hora[p] or 0.0),
+                4,
             )
-
-    kala_summary = {p: round(prewar[p] + ayana[p] + yuddha[p], 4) for p in PLANETS}
-    kala_record = {
-        "status": "complete",
-        "summary": kala_summary,
-        "components": {
-            "nathonnatha_bala": {p: round(v, 4) for p, v in natha.items()},
-            "paksha_bala": {p: round(v, 4) for p, v in paksha.items()},
-            "tribhaga_bala": tribhaga,
-            "abda_bala": abda,
-            "masa_bala": masa,
-            "dina_bala": dina,
-            "hora_bala": hora,
-            "ayana_bala": {p: round(v, 4) for p, v in ayana.items()},
-            "yuddha_bala": {p: round(v, 4) for p, v in yuddha.items()},
-        },
-        "war_pairs": war_pairs,
-    }
+            for p in PLANETS
+        }
+        yuddha_vals = dict.fromkeys(PLANETS, 0.0)
+        for a, b in combinations(STARS, 2):
+            ang = float(_directed_angle(longitudes[a], longitudes[b]))
+            sep = min(ang, 360.0 - ang)
+            if sep < 1.0:
+                winner, loser = (a, b) if ang < 1.0 else (b, a)
+                tot_a = sthana[a]["total_virupa"] + dig[a] + prewar[a]
+                tot_b = sthana[b]["total_virupa"] + dig[b] + prewar[b]
+                amt = abs(tot_a - tot_b) / abs(BIMBA[a] - BIMBA[b])
+                yuddha_vals[winner] += amt
+                yuddha_vals[loser] -= amt
+                war_pairs.append(
+                    {
+                        "winner": winner,
+                        "loser": loser,
+                        "separation_deg": round(sep, 4),
+                        "amount_virupa": round(amt, 4),
+                    }
+                )
+        yuddha: dict[str, float | None] = {
+            p: round(v, 4) for p, v in yuddha_vals.items()
+        }
+        kala_summary: dict[str, float | None] = {
+            p: round(prewar[p] + ayana[p] + yuddha_vals[p], 4) for p in PLANETS
+        }
+        kala_record: dict[str, Any] = {
+            "status": "complete",
+            "summary": kala_summary,
+            "components": {
+                "nathonnatha_bala": {p: round(v, 4) for p, v in natha.items()},
+                "paksha_bala": {p: round(v, 4) for p, v in paksha.items()},
+                "tribhaga_bala": tribhaga,
+                "abda_bala": abda,
+                "masa_bala": masa,
+                "dina_bala": dina,
+                "hora_bala": hora,
+                "ayana_bala": {p: round(v, 4) for p, v in ayana.items()},
+                "yuddha_bala": yuddha,
+            },
+            "war_pairs": war_pairs,
+        }
+    else:
+        yuddha = dict.fromkeys(PLANETS, 0.0)
+        for a, b in combinations(STARS, 2):
+            ang = float(_directed_angle(longitudes[a], longitudes[b]))
+            sep = min(ang, 360.0 - ang)
+            if sep < 1.0:
+                winner, loser = (a, b) if ang < 1.0 else (b, a)
+                war_pairs.append(
+                    {
+                        "winner": winner,
+                        "loser": loser,
+                        "separation_deg": round(sep, 4),
+                        "amount_virupa": None,
+                    }
+                )
+                yuddha = dict.fromkeys(PLANETS, None)
+                if "yuddha_bala" not in missing_components:
+                    missing_components.append("yuddha_bala")
+        kala_summary = dict.fromkeys(PLANETS, None)
+        kala_record = {
+            "status": "partial",
+            "missing_components": missing_components,
+            "summary": kala_summary,
+            "components": {
+                "nathonnatha_bala": {p: round(v, 4) for p, v in natha.items()},
+                "paksha_bala": {p: round(v, 4) for p, v in paksha.items()},
+                "tribhaga_bala": tribhaga,
+                "abda_bala": abda,
+                "masa_bala": masa,
+                "dina_bala": dina,
+                "hora_bala": hora,
+                "ayana_bala": {p: round(v, 4) for p, v in ayana.items()},
+                "yuddha_bala": yuddha,
+            },
+            "war_pairs": war_pairs,
+        }
 
     # Cheshta Bala (Sun = Ayana Bala, Moon = Paksha Bala, 5 stars via Simon1994 secular mean)
     means = (
@@ -398,7 +466,7 @@ def compute_bhava_bala(
     longitudes: dict[str, float],
     ascendant: float,
     midheaven: float,
-    total_virupa_by_planet: dict[str, float],
+    total_virupa_by_planet: Mapping[str, float | None],
 ) -> list[dict[str, Any]]:
     """Compute Bhava Bala for all 12 Sripati houses (Adhipati + Dig + Drishti)."""
     chalit = bhava_chalit(longitudes, ascendant, midheaven)
@@ -434,17 +502,22 @@ def compute_bhava_bala(
             sign_mult = 1.0 if natures[p] == "benefic" else -1.0
             drishti += sign_mult * raw_asp * weight
         drishti = round(drishti, 4)
-        total_v = round(adhipati + bhava_dig + drishti, 4)
+        total_v = (
+            round(adhipati + bhava_dig + drishti, 4) if adhipati is not None else None
+        )
         rows.append(
             {
                 "house": h_num,
                 "sign": SIGNS[sign_idx],
                 "lord": lord,
-                "bhavadhipati_bala": round(adhipati, 4),
+                "status": "complete" if adhipati is not None else "partial",
+                "bhavadhipati_bala": (
+                    round(adhipati, 4) if adhipati is not None else None
+                ),
                 "bhava_digbala": bhava_dig,
                 "bhava_drishti_bala": drishti,
                 "total_virupa": total_v,
-                "total_rupa": round(total_v / 60.0, 4),
+                "total_rupa": round(total_v / 60.0, 4) if total_v is not None else None,
             }
         )
     return rows
@@ -477,24 +550,30 @@ def calculate_shadbala_bundle(
         raw, solar_ctx, sthana, dig, birth_longitude, cheshta_model=cheshta_model
     )
 
-    total_virupa: dict[str, float] = {}
-    total_rupa: dict[str, float] = {}
-    is_strong: dict[str, bool] = {}
+    total_virupa: dict[str, float | None] = {}
+    total_rupa: dict[str, float | None] = {}
+    is_strong: dict[str, bool | None] = {}
     ishta_kashta: dict[str, dict[str, float]] = {}
 
     for p in PLANETS:
-        tot_v = (
-            sthana[p]["total_virupa"]
-            + dig[p]
-            + kala["summary"][p]
-            + cheshta_summary[p]
-            + naisargika[p]
-            + drik["summary"][p]
-        )
-        tot_r = tot_v / 60.0
-        total_virupa[p] = round(tot_v, 4)
-        total_rupa[p] = round(tot_r, 4)
-        is_strong[p] = tot_r >= REQUIRED_SHADBALA_RUPA[p]
+        kala_val = kala["summary"][p]
+        if kala_val is None:
+            total_virupa[p] = None
+            total_rupa[p] = None
+            is_strong[p] = None
+        else:
+            tot_v = (
+                sthana[p]["total_virupa"]
+                + dig[p]
+                + kala_val
+                + cheshta_summary[p]
+                + naisargika[p]
+                + drik["summary"][p]
+            )
+            tot_r = tot_v / 60.0
+            total_virupa[p] = round(tot_v, 4)
+            total_rupa[p] = round(tot_r, 4)
+            is_strong[p] = tot_r >= REQUIRED_SHADBALA_RUPA[p]
 
         u_clamp = max(0.0, min(60.0, sthana[p]["uchcha_bala"]))
         c_clamp = max(0.0, min(60.0, cheshta_summary[p]))
@@ -507,31 +586,69 @@ def calculate_shadbala_bundle(
         longitudes, raw["ascendant"], raw["midheaven"], total_virupa
     )
 
+    sthana_record: dict[str, Any] = {"status": "complete", "summary": sthana}
+    dig_record: dict[str, Any] = {"status": "complete", "summary": dig}
+    if kala["status"] == "partial":
+        shadbala_assessment: dict[str, Any] = {
+            "status": "partial",
+            "computed": [
+                "sthana_bala",
+                "dig_bala",
+                "cheshta_bala",
+                "naisargika_bala",
+                "drik_bala",
+            ],
+            "partial": ["kala_bala"],
+            "missing": list(kala["missing_components"]),
+            "total_virupa": total_virupa,
+            "total_rupa": total_rupa,
+            "required_rupa": REQUIRED_SHADBALA_RUPA,
+            "is_strong": is_strong,
+            "ishta_kashta": ishta_kashta,
+        }
+    else:
+        shadbala_assessment = {
+            "status": "complete",
+            "computed": [
+                "sthana_bala",
+                "dig_bala",
+                "kala_bala",
+                "cheshta_bala",
+                "naisargika_bala",
+                "drik_bala",
+            ],
+            "total_virupa": total_virupa,
+            "total_rupa": total_rupa,
+            "required_rupa": REQUIRED_SHADBALA_RUPA,
+            "is_strong": is_strong,
+            "ishta_kashta": ishta_kashta,
+        }
+
+    strengths: dict[str, Any] = {
+        "sthana_bala": sthana_record,
+        "dig_bala": dig_record,
+        "kala_bala": kala,
+        "cheshta_bala": cheshta,
+        "naisargika_bala": {"status": "complete", "summary": naisargika},
+        "drik_bala": {"status": "complete", **drik},
+        "shadbala_assessment": shadbala_assessment,
+        "bhava_bala": bhava_bala,
+    }
+    angle_def = raw.get("angle_definition")
+    if angle_def is not None:
+        asc_status = raw.get("ascendant_status")
+        asc_resolved = raw.get("ascendant_resolved", True)
+        for comp in (sthana_record, dig_record, shadbala_assessment):
+            comp["ascendant_status"] = asc_status
+            comp["ascendant_resolved"] = asc_resolved
+            comp["angle_definition"] = angle_def
+        if not asc_resolved and shadbala_assessment["status"] == "complete":
+            shadbala_assessment["status"] = "qualified"
+        strengths["ascendant_status"] = asc_status
+        strengths["ascendant_resolved"] = asc_resolved
+        strengths["angle_definition"] = angle_def
+
     return {
         "solar_context": solar_ctx,
-        "strengths": {
-            "sthana_bala": {"status": "complete", "summary": sthana},
-            "dig_bala": {"status": "complete", "summary": dig},
-            "kala_bala": kala,
-            "cheshta_bala": cheshta,
-            "naisargika_bala": {"status": "complete", "summary": naisargika},
-            "drik_bala": {"status": "complete", **drik},
-            "shadbala_assessment": {
-                "status": "complete",
-                "computed": [
-                    "sthana_bala",
-                    "dig_bala",
-                    "kala_bala",
-                    "cheshta_bala",
-                    "naisargika_bala",
-                    "drik_bala",
-                ],
-                "total_virupa": total_virupa,
-                "total_rupa": total_rupa,
-                "required_rupa": REQUIRED_SHADBALA_RUPA,
-                "is_strong": is_strong,
-                "ishta_kashta": ishta_kashta,
-            },
-            "bhava_bala": bhava_bala,
-        },
+        "strengths": strengths,
     }

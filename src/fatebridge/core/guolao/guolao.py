@@ -89,14 +89,17 @@ def _utc_label(birth: AstroBirthInfo) -> str:
 
 def fractional_birth_year(birth: AstroBirthInfo) -> float:
     """Return exact fractional UTC Gregorian year of birth for Dongwei Daxian."""
-    dt = birth.recorded_datetime or birth.local_datetime
-    utc_dt = utc_calendar(dt).as_datetime()
+    if birth.is_leap_second:
+        utc_dt = birth.effective_utc_calendar.as_datetime()
+    else:
+        dt = birth.recorded_datetime or birth.local_datetime
+        utc_dt = utc_calendar(dt).as_datetime()
     if utc_dt is not None:
         yr = utc_dt.year
         start = datetime(yr, 1, 1, tzinfo=timezone.utc)
         end = datetime(yr + 1, 1, 1, tzinfo=timezone.utc)
         return yr + (utc_dt - start).total_seconds() / (end - start).total_seconds()
-    return float(dt.year)
+    return float((birth.recorded_datetime or birth.local_datetime).year)
 
 
 def _canonical_guolao_body_id(name: str) -> str:
@@ -243,7 +246,7 @@ def build_chart(
     life_clock = birth.solar_datetime if use_solar_clock else birth.local_datetime
     assert life_clock is not None
     hour_branch = BRANCHES[((life_clock.hour + 1) // 2) % 12]
-    birth_clock = life_clock.isoformat()
+    birth_clock = life_clock.isoformat() if use_solar_clock else birth.local_isoformat
     clock_basis = "apparent_solar_clock" if use_solar_clock else "recorded_civil_clock"
     sun_body = next(b for b in bodies if b["id"] == "sun")
     moon_body = next(b for b in bodies if b["id"] == "moon")
@@ -378,12 +381,16 @@ def build_chart(
         )
 
     # 洞微大限 (106-year natal sequence)
+    effective_birth_utc = (
+        birth.effective_utc_calendar.as_datetime()
+        if birth.is_leap_second
+        else (birth.utc_datetime or utc_calendar(birth.local_datetime).as_datetime())
+    )
     dongwei = dongwei_daxian(
         life_branch_str=life_branch,
         sun_degree_in_palace=sun_deg_in_palace,
         birth_year=fractional_birth_year(birth),
-        birth_utc=birth.utc_datetime
-        or utc_calendar(birth.local_datetime).as_datetime(),
+        birth_utc=effective_birth_utc,
     )
 
     moira_god_signidx = {

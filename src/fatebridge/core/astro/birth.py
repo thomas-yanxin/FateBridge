@@ -306,7 +306,9 @@ def build_astro_birth_info(
             strategy=SOLAR_TIME_STRATEGY_APPARENT,
         )
         correction_minutes = adjustment["total_correction_minutes"]
-        solar_delta = timedelta(minutes=correction_minutes)
+        solar_delta = timedelta(minutes=correction_minutes) + (
+            timedelta(seconds=1) if resolved_second == 60 else timedelta(0)
+        )
         try:
             solar_datetime = local_datetime + solar_delta
         except OverflowError:

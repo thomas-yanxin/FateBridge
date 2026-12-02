@@ -13,6 +13,7 @@ from fatebridge.core.astro.time_scales import resolve_tt_from_ut1, utc_calendar_
 from fatebridge.core.jyotish.ephemeris import resolve_sid_mode
 from fatebridge.core.jyotish.vargas import longitude_ratio
 from fatebridge.utils.astro_vocab import canonical_body_id
+from fatebridge.utils.civil_time import CivilPoint
 
 TITHI_BASE = (
     ("Pratipada", "一"),
@@ -83,8 +84,13 @@ HORA_ORDER = ("sun", "venus", "mercury", "moon", "saturn", "jupiter", "mars")
 
 
 def _jd_ut1_to_utc_iso(jd_ut1: float) -> str | None:
-    if runtime.swe is None or not math.isfinite(jd_ut1):
+    if not math.isfinite(jd_ut1):
         return None
+    if runtime.swe is None:
+        try:
+            return CivilPoint(Fraction(jd_ut1)).as_calendar().isoformat()
+        except (ValueError, OverflowError):
+            return None
     y, m, d, h = runtime.swe.revjul(jd_ut1, runtime.swe.GREG_CAL)
     try:
         dt = datetime(y, m, d, tzinfo=timezone.utc) + timedelta(
@@ -169,6 +175,9 @@ def _solve_limb_end_tt(
     return 0.5 * (t_lo + t_hi)
 
 
+_MAX_DIURNAL_SOLAR_SPAN_DAYS = 1.5
+
+
 def fast_solar_context(
     jd_ut1: float,
     longitude: float,
@@ -198,16 +207,41 @@ def fast_solar_context(
         )
         return float(tret[0]) if res >= 0 and math.isfinite(tret[0]) else None
 
+    def _latest_event_at_or_before(
+        target_jd: float, rsmi: int, lookback_days: float = 1.25
+    ) -> float | None:
+        cursor = target_jd - lookback_days
+        latest: float | None = None
+        for _ in range(8):
+            event = _next_event(cursor, rsmi)
+            if event is None or event > target_jd:
+                break
+            latest = event
+            next_cursor = max(event + 1e-4, math.nextafter(event, math.inf))
+            if next_cursor <= cursor:
+                break
+            cursor = next_cursor
+        return latest
+
+    def _first_event_after(target_jd: float, rsmi: int) -> float | None:
+        cursor = target_jd
+        for _ in range(4):
+            event = _next_event(cursor, rsmi)
+            if event is None:
+                return None
+            if event > target_jd:
+                return event
+            next_cursor = max(event + 1e-4, math.nextafter(event, math.inf))
+            if next_cursor <= cursor:
+                break
+            cursor = next_cursor
+        return None
+
     with runtime.preserve_ephemeris_path():
-        # Search for sunrise just before jd_ut1 (within 25h) and next sunrise after jd_ut1
-        prev_rise = _next_event(jd_ut1 - 1.05, swe.CALC_RISE)
-        if prev_rise is not None and prev_rise > jd_ut1:
-            prev_rise = _next_event(jd_ut1 - 2.05, swe.CALC_RISE)
-        next_rise = _next_event(jd_ut1, swe.CALC_RISE)
-        prev_set = _next_event(jd_ut1 - 1.05, swe.CALC_SET)
-        if prev_set is not None and prev_set > jd_ut1:
-            prev_set = _next_event(jd_ut1 - 2.05, swe.CALC_SET)
-        next_set = _next_event(jd_ut1, swe.CALC_SET)
+        prev_rise = _latest_event_at_or_before(jd_ut1, swe.CALC_RISE)
+        next_rise = _first_event_after(jd_ut1, swe.CALC_RISE)
+        prev_set = _latest_event_at_or_before(jd_ut1, swe.CALC_SET)
+        next_set = _first_event_after(jd_ut1, swe.CALC_SET)
 
     result: dict[str, Any] = {
         "status": "solar_day_not_bracketed",
@@ -226,6 +260,7 @@ def fast_solar_context(
         prev_rise is not None
         and next_rise is not None
         and prev_rise <= jd_ut1 < next_rise
+        and (next_rise - prev_rise) <= _MAX_DIURNAL_SOLAR_SPAN_DAYS
     ):
         # Local solar weekday of opening sunrise
         y, m, d, _ = swe.revjul(prev_rise + longitude / 360.0, swe.GREG_CAL)
@@ -280,7 +315,10 @@ def fast_solar_context(
     if events and after_events:
         arc_start, start_kind = max(events)
         arc_end, end_kind = min(after_events)
-        if start_kind != end_kind and arc_end > arc_start:
+        if (
+            start_kind != end_kind
+            and 0.0 < (arc_end - arc_start) <= _MAX_DIURNAL_SOLAR_SPAN_DAYS
+        ):
             is_day = start_kind == "rise"
             third = min(2, int(3 * (jd_ut1 - arc_start) / (arc_end - arc_start)))
             by, bm, bd, _ = swe.revjul(jd_ut1 + longitude / 360.0, swe.GREG_CAL)
@@ -429,16 +467,29 @@ def compute_panchanga(
     yoga_rem = float((1 - yoga_elapsed) * yoga_span)
     karana_rem = float(1 - karana_elapsed) * 6.0
 
-    tithi_end_utc = None
-    nakshatra_end_utc = None
-    yoga_end_utc = None
-    karana_end_utc = None
-
-    start_tt = jd_tt
-    if start_tt is None and jd_ut1 is not None and math.isfinite(jd_ut1):
-        start_tt = resolve_tt_from_ut1(jd_ut1).as_float()
+    tithi_end_utc: str | None = None
+    tithi_end_method = "unavailable"
+    tithi_end_source = "missing_epoch_or_nonpositive_rate"
+    nakshatra_end_utc: str | None = None
+    nakshatra_end_method = "unavailable"
+    nakshatra_end_source = "missing_epoch_or_nonpositive_rate"
+    yoga_end_utc: str | None = None
+    yoga_end_method = "unavailable"
+    yoga_end_source = "missing_epoch_or_nonpositive_rate"
+    karana_end_utc: str | None = None
+    karana_end_method = "unavailable"
+    karana_end_source = "missing_epoch_or_nonpositive_rate"
 
     swe = runtime.swe
+    start_tt = jd_tt
+    if (
+        swe is not None
+        and start_tt is None
+        and jd_ut1 is not None
+        and math.isfinite(jd_ut1)
+    ):
+        start_tt = resolve_tt_from_ut1(jd_ut1).as_float()
+
     if swe is not None and start_tt is not None and math.isfinite(start_tt):
         sid_mode, _ = resolve_sid_mode(swe, ayanamsa)
         flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL
@@ -471,6 +522,9 @@ def compute_panchanga(
                 )
                 if t_root is not None:
                     tithi_end_utc = _jd_tt_to_utc_iso(t_root)
+                    if tithi_end_utc is not None:
+                        tithi_end_method = "ephemeris_root"
+                        tithi_end_source = "swisseph_sidereal_root"
 
                 n_root = _solve_limb_end_tt(
                     start_tt,
@@ -481,6 +535,9 @@ def compute_panchanga(
                 )
                 if n_root is not None:
                     nakshatra_end_utc = _jd_tt_to_utc_iso(n_root)
+                    if nakshatra_end_utc is not None:
+                        nakshatra_end_method = "ephemeris_root"
+                        nakshatra_end_source = "swisseph_sidereal_root"
 
                 y_root = _solve_limb_end_tt(
                     start_tt,
@@ -493,9 +550,15 @@ def compute_panchanga(
                 )
                 if y_root is not None:
                     yoga_end_utc = _jd_tt_to_utc_iso(y_root)
+                    if yoga_end_utc is not None:
+                        yoga_end_method = "ephemeris_root"
+                        yoga_end_source = "swisseph_sidereal_root"
 
                 if half_idx % 2 == 1:
-                    karana_end_utc = tithi_end_utc
+                    if tithi_end_utc is not None:
+                        karana_end_utc = tithi_end_utc
+                        karana_end_method = tithi_end_method
+                        karana_end_source = tithi_end_source
                 else:
                     k_root = _solve_limb_end_tt(
                         start_tt,
@@ -508,17 +571,32 @@ def compute_panchanga(
                     )
                     if k_root is not None:
                         karana_end_utc = _jd_tt_to_utc_iso(k_root)
+                        if karana_end_utc is not None:
+                            karana_end_method = "ephemeris_root"
+                            karana_end_source = "swisseph_sidereal_root"
             except RuntimeError:
                 pass
 
     if tithi_end_utc is None:
         tithi_end_utc = _end_utc_linear(tithi_rem, diff_rate)
+        if tithi_end_utc is not None:
+            tithi_end_method = "linear_rate_estimate"
+            tithi_end_source = "instantaneous_speed_linear_fallback"
     if nakshatra_end_utc is None:
         nakshatra_end_utc = _end_utc_linear(nakshatra_rem, moon_speed)
+        if nakshatra_end_utc is not None:
+            nakshatra_end_method = "linear_rate_estimate"
+            nakshatra_end_source = "instantaneous_speed_linear_fallback"
     if yoga_end_utc is None:
         yoga_end_utc = _end_utc_linear(yoga_rem, sum_rate)
+        if yoga_end_utc is not None:
+            yoga_end_method = "linear_rate_estimate"
+            yoga_end_source = "instantaneous_speed_linear_fallback"
     if karana_end_utc is None:
         karana_end_utc = _end_utc_linear(karana_rem, diff_rate)
+        if karana_end_utc is not None:
+            karana_end_method = "linear_rate_estimate"
+            karana_end_source = "instantaneous_speed_linear_fallback"
 
     return {
         "method_id": "jyotish_panchanga_bit_hindu_rising_v2",
@@ -532,6 +610,8 @@ def compute_panchanga(
             "elongation_degrees": round(float(elongation), 6),
             "fraction_elapsed": round(float(tithi_elapsed), 6),
             "end_utc": tithi_end_utc,
+            "end_method": tithi_end_method,
+            "end_source": tithi_end_source,
         },
         "vara": vara_info,
         "nakshatra": {
@@ -541,6 +621,8 @@ def compute_panchanga(
             "pada": moon_nakshatra["pada"],
             "fraction_elapsed": round(float(moon_nakshatra["fraction_elapsed"]), 6),
             "end_utc": nakshatra_end_utc,
+            "end_method": nakshatra_end_method,
+            "end_source": nakshatra_end_source,
         },
         "yoga": {
             "number": yoga_zero + 1,
@@ -549,6 +631,8 @@ def compute_panchanga(
             "lunisolar_sum_degrees": round(float(lunisolar_sum), 6),
             "fraction_elapsed": round(float(yoga_elapsed), 6),
             "end_utc": yoga_end_utc,
+            "end_method": yoga_end_method,
+            "end_source": yoga_end_source,
         },
         "karana": {
             "half_tithi_index": half_idx + 1,
@@ -557,5 +641,7 @@ def compute_panchanga(
             "kind": karana_kind,
             "fraction_elapsed": round(float(karana_elapsed), 6),
             "end_utc": karana_end_utc,
+            "end_method": karana_end_method,
+            "end_source": karana_end_source,
         },
     }
