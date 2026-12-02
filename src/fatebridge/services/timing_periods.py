@@ -20,7 +20,7 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.timing import TimingAnalysis
-from fatebridge.core.requests.timing import (
+from fatebridge.core.requests.bazi_timing import (
     LiunianAnalysisRequest,
     LiuriAnalysisRequest,
     LiushiAnalysisRequest,
@@ -717,7 +717,7 @@ def calculate_liuri_analysis(
         we_utc = we_local.astimezone(timezone.utc)
         daily_timeline: list[dict[str, Any]] = []
         base_day = ws_local.date()
-        for offset in range(day_count + extra_rollover_day):
+        for offset in range(day_count):
             cur_day: date = base_day + timedelta(days=offset)
             day_start, day_end = _day_bounds(cur_day)
             if not overlaps_window(day_start, day_end, ws_utc, we_utc):

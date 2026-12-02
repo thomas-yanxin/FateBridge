@@ -25,10 +25,17 @@ from fatebridge.core.bazi.policies import (
 )
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.core.birth_clock import birth_clock_input_receipt
-from fatebridge.core.solar_time import NormalizedBirthTime, normalize_birth_time
+from fatebridge.core.solar_time import (
+    SOLAR_TIME_STRATEGY_APPARENT,
+    NormalizedBirthTime,
+    calculate_solar_time_adjustment,
+    normalize_birth_time,
+)
 from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.data import Element
+from fatebridge.utils.timezones import parse_timezone_name
 
 
 @dataclass(frozen=True)
@@ -47,6 +54,88 @@ class BirthComputationContext:
     intra_month_duty: dict[str, Any] | None = None
 
 
+def _solar_day_pillar_segments(
+    birth_date_obj: date,
+    timezone_name: str,
+    longitude: float,
+    *,
+    zi_hour_policy: ZiHourPolicy,
+    solar_time_strategy: str,
+) -> tuple[list[tuple[str, str, str]], str]:
+    """Sweep civil minutes of birth_date_obj under true solar time to find all reachable day pillars."""
+    tzinfo = parse_timezone_name(timezone_name)
+    day_start_naive = datetime(
+        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+    )
+    next_day_naive = day_start_naive + timedelta(days=1)
+    preimages = local_interval_preimages(day_start_naive, next_day_naive, tzinfo)
+
+    def _pillar_at(local_dt: datetime) -> str:
+        adj = calculate_solar_time_adjustment(
+            local_dt, timezone_name, longitude, strategy=solar_time_strategy
+        )
+        solar_naive = local_dt.replace(tzinfo=None) + timedelta(
+            minutes=adj["total_correction_minutes"]
+        )
+        return "".join(
+            BaZiCalendar.calculate_day_pillar(
+                solar_naive.year,
+                solar_naive.month,
+                solar_naive.day,
+                hour=solar_naive.hour,
+                zi_hour_policy=zi_hour_policy,
+            )
+        )
+
+    minute_points: list[tuple[datetime, str]] = []
+    for utc_start, utc_end in preimages:
+        start_dt = utc_start.as_datetime()
+        end_dt = utc_end.as_datetime()
+        assert start_dt is not None and end_dt is not None
+        total_mins = max(1, int((end_dt - start_dt).total_seconds() // 60))
+        step_hours = list(range(0, total_mins, 60))
+        if (total_mins - 1) not in step_hours:
+            step_hours.append(total_mins - 1)
+        coarse_pillars: dict[int, str] = {}
+        for m in step_hours:
+            local_dt = (start_dt + timedelta(minutes=m)).astimezone(tzinfo)
+            coarse_pillars[m] = _pillar_at(local_dt)
+
+        for idx in range(len(step_hours)):
+            m0 = step_hours[idx]
+            p0 = coarse_pillars[m0]
+            if idx + 1 >= len(step_hours):
+                local_dt = (start_dt + timedelta(minutes=m0)).astimezone(tzinfo)
+                minute_points.append((local_dt, p0))
+                break
+            m1 = step_hours[idx + 1]
+            p1 = coarse_pillars[m1]
+            if p0 == p1:
+                for m in range(m0, m1):
+                    local_dt = (start_dt + timedelta(minutes=m)).astimezone(tzinfo)
+                    minute_points.append((local_dt, p0))
+            else:
+                for m in range(m0, m1):
+                    local_dt = (start_dt + timedelta(minutes=m)).astimezone(tzinfo)
+                    minute_points.append((local_dt, _pillar_at(local_dt)))
+
+    segments: list[tuple[str, str, str]] = []
+    anchor_dt = datetime(
+        birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 12, 0, 0
+    )
+    anchor_local = localize_datetime(anchor_dt, timezone_name)
+    anchor_pillar = _pillar_at(anchor_local)
+
+    for local_dt, pillar in minute_points:
+        label = local_dt.strftime("%H:%M")
+        if not segments or segments[-1][2] != pillar:
+            segments.append((label, label, pillar))
+        else:
+            s_label, _, _ = segments[-1]
+            segments[-1] = (s_label, label, pillar)
+    return segments, anchor_pillar
+
+
 def build_unknown_hour_coverage(
     birth_date_obj: date,
     timezone_name: str,
@@ -54,6 +143,9 @@ def build_unknown_hour_coverage(
     mode: Literal["three_pillars_hour_unknown", "date_only_hour_unknown"],
     omitted_components: list[str],
     zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
+    longitude: float | None = None,
+    use_true_solar_time: bool = False,
+    solar_time_strategy: str = SOLAR_TIME_STRATEGY_APPARENT,
 ) -> dict[str, Any]:
     """Build honest coverage and solar-term / late-zi / lunar-new-year boundary warnings."""
     boundary_warnings: list[str] = []
@@ -114,45 +206,74 @@ def build_unknown_hour_coverage(
             payload["boundary_sensitive_pillars"] = boundary_sensitive
         return payload
 
-    day_before_23 = "".join(
-        BaZiCalendar.calculate_day_pillar(
-            birth_date_obj.year,
-            birth_date_obj.month,
-            birth_date_obj.day,
-            hour=12,
-            zi_hour_policy=zi_hour_policy,
-        )
-    )
-    day_at_23 = "".join(
-        BaZiCalendar.calculate_day_pillar(
-            birth_date_obj.year,
-            birth_date_obj.month,
-            birth_date_obj.day,
-            hour=23,
-            zi_hour_policy=zi_hour_policy,
-        )
-    )
     day_pillar_candidates: list[dict[str, Any]] | None = None
-    if day_before_23 != day_at_23:
-        if "day" not in boundary_sensitive:
-            boundary_sensitive.append("day")
-        boundary_warnings.append(
-            f"在当前早晚子时口径 {zi_hour_policy} 下，出生日 {birth_date_obj.isoformat()} 的日柱于 23:00 换日："
-            f"00:00–22:59 为「{day_before_23}」，23:00–23:59 为「{day_at_23}」；"
-            f"正午 12:00 锚点当前选用「{day_before_23}」，若实际生于 23:00 及以后请改按「{day_at_23}」核对或切换晚子时流派。"
+    if use_true_solar_time and longitude is not None:
+        segments, anchor_pillar = _solar_day_pillar_segments(
+            birth_date_obj,
+            timezone_name,
+            longitude,
+            zi_hour_policy=zi_hour_policy,
+            solar_time_strategy=solar_time_strategy,
         )
-        day_pillar_candidates = [
-            {
-                "pillar": day_before_23,
-                "clock_window": "00:00-22:59",
-                "selected_as_anchor": True,
-            },
-            {
-                "pillar": day_at_23,
-                "clock_window": "23:00-23:59",
-                "selected_as_anchor": False,
-            },
-        ]
+        if len({p for _, _, p in segments}) > 1:
+            if "day" not in boundary_sensitive:
+                boundary_sensitive.append("day")
+            day_pillar_candidates = [
+                {
+                    "pillar": pillar,
+                    "clock_window": f"{start_label}-{end_label}",
+                    "selected_as_anchor": pillar == anchor_pillar,
+                }
+                for start_label, end_label, pillar in segments
+            ]
+            cand_summary = "；".join(
+                f"{item['clock_window']} 为「{item['pillar']}」"
+                for item in day_pillar_candidates
+            )
+            boundary_warnings.append(
+                f"在真太阳时（经度 {longitude:.4f}°）与早晚子时口径 {zi_hour_policy} 下，"
+                f"出生日 {birth_date_obj.isoformat()} 的日柱随出生钟时变化：{cand_summary}；"
+                f"正午 12:00 锚点当前选用「{anchor_pillar}」。"
+            )
+    else:
+        day_before_23 = "".join(
+            BaZiCalendar.calculate_day_pillar(
+                birth_date_obj.year,
+                birth_date_obj.month,
+                birth_date_obj.day,
+                hour=12,
+                zi_hour_policy=zi_hour_policy,
+            )
+        )
+        day_at_23 = "".join(
+            BaZiCalendar.calculate_day_pillar(
+                birth_date_obj.year,
+                birth_date_obj.month,
+                birth_date_obj.day,
+                hour=23,
+                zi_hour_policy=zi_hour_policy,
+            )
+        )
+        if day_before_23 != day_at_23:
+            if "day" not in boundary_sensitive:
+                boundary_sensitive.append("day")
+            boundary_warnings.append(
+                f"在当前早晚子时口径 {zi_hour_policy} 下，出生日 {birth_date_obj.isoformat()} 的日柱于 23:00 换日："
+                f"00:00–22:59 为「{day_before_23}」，23:00–23:59 为「{day_at_23}」；"
+                f"正午 12:00 锚点当前选用「{day_before_23}」，若实际生于 23:00 及以后请改按「{day_at_23}」核对或切换晚子时流派。"
+            )
+            day_pillar_candidates = [
+                {
+                    "pillar": day_before_23,
+                    "clock_window": "00:00-22:59",
+                    "selected_as_anchor": True,
+                },
+                {
+                    "pillar": day_at_23,
+                    "clock_window": "23:00-23:59",
+                    "selected_as_anchor": False,
+                },
+            ]
 
     utc8_zone = timezone(timedelta(hours=8))
     day_start_utc8 = localize_datetime(

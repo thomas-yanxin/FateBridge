@@ -28,7 +28,9 @@ def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
         )
     except (OSError, RuntimeError, UnicodeDecodeError) as exc:
         raise CliInputError(
-            f"无法读取{label}: {exc}", code="input_file_unreadable", path=label
+            f"{label} 必须为可读的合法 JSON 文件或标准输入（{exc}）",
+            code="input_file_unreadable",
+            path=label,
         ) from exc
     try:
         return json.loads(raw_text)

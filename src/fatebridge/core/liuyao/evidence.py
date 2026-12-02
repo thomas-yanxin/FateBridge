@@ -40,6 +40,33 @@ KINSHIPS = ("父母", "兄弟", "子孙", "妻财", "官鬼")
 FOCUS_KINDS = ("visible", "changed", "hidden", "month", "day")
 
 
+def month_model_comparison(
+    moment: datetime,
+    *,
+    month_branch: str,
+    boundary_models: tuple[str, str],
+) -> dict[str, object] | None:
+    """Report alternate path metadata only when analytic solar model is active."""
+    if MODEL_ID not in boundary_models:
+        return None
+    return {
+        "status": "not_compared_incomplete_native_probes",
+        "calculation_month_branch": month_branch,
+        "comparison_utc": moment.astimezone(timezone.utc).isoformat(),
+        "compared_month_boundaries": 0,
+        "missing_native_probes": [
+            f"{year}:{name}"
+            for year in range(moment.year - 1, moment.year + 2)
+            for name in SOLAR_TERM_NAMES
+            if name in BAZI_MONTH_START_TERMS
+        ],
+        "coverage_complete": False,
+        "selected_models": sorted(set(boundary_models)),
+        "native_models": [],
+        "active_boundary_differences": [],
+    }
+
+
 def _kinship(palace: str, element: str) -> str:
     return {
         "比和": "兄弟",

@@ -84,7 +84,9 @@ def lunar_year_bounds(lunar_year: int) -> tuple[date, date]:
         return LUNAR_SUPPLEMENT_START, LUNAR_SUPPLEMENT_END
     if lunar_year == 1899 and next_cny is not None:
         return LUNAR_SUPPORTED_SOLAR_START, next_cny - timedelta(days=1)
-    return date(lunar_year, 1, 1), date(lunar_year, 12, 31)
+    raise ValueError(
+        f"农历年区间仅支持农历 1900 至 2100 年（及 1899 年尾边界），不支持 {lunar_year} 年"
+    )
 
 
 @lru_cache(maxsize=128)
@@ -100,13 +102,9 @@ def lunar_month_bounds_for_year(
     if LunarDate is None or not 1900 <= lunar_year <= 2100:
         if lunar_year == 1899 and LunarDate is not None:
             return {12: lunar_year_bounds(1899)}
-        return {
-            m: (
-                date(lunar_year, m, 1),
-                date(lunar_year, m, monthrange(lunar_year, m)[1]),
-            )
-            for m in range(1, 13)
-        }
+        raise ValueError(
+            f"农历月区间仅支持农历 1900 至 2100 年（及 1899 腊月边界），不支持 {lunar_year} 年"
+        )
 
     year_start, year_end = lunar_year_bounds(lunar_year)
     bounds: dict[int, tuple[date, date]] = {}
@@ -316,23 +314,46 @@ def build_ziwei_analysis_seed(
     analysis_minute: int = 0,
     analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
+    resolved_datetime: datetime | None = None,
 ) -> MetaphysicsSeed:
     """Resolve target clock + lunar/day/hour pillars without solar-term ephemeris."""
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
-    civil = resolve_civil_clock(
-        datetime(
-            analysis_year,
-            analysis_month,
-            analysis_day,
-            analysis_hour,
-            analysis_minute,
-            0,
-        ),
-        timezone_name,
-        analysis_utc_offset,
-        offset_field="analysis_utc_offset",
-        timezone_field="analysis_timezone",
-    )
+    if resolved_datetime is not None:
+        if resolved_datetime.tzinfo is None:
+            civil = resolve_civil_clock(
+                resolved_datetime,
+                timezone_name,
+                analysis_utc_offset,
+                offset_field="analysis_utc_offset",
+                timezone_field="analysis_timezone",
+            )
+        else:
+            if analysis_utc_offset is not None:
+                expected = resolve_civil_clock(
+                    resolved_datetime.replace(tzinfo=None),
+                    timezone_name,
+                    analysis_utc_offset,
+                    offset_field="analysis_utc_offset",
+                    timezone_field="analysis_timezone",
+                )
+                if expected.utcoffset() != resolved_datetime.utcoffset():
+                    raise ValueError("analysis_utc_offset 与已解析分析时刻的偏移不一致")
+            civil = resolved_datetime
+    else:
+        civil = resolve_civil_clock(
+            datetime(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                0,
+            ),
+            timezone_name,
+            analysis_utc_offset,
+            offset_field="analysis_utc_offset",
+            timezone_field="analysis_timezone",
+        )
     clock = NominalClockLabel.from_local_datetime(civil)
     y, m, d = clock.date_parts
     hour = clock.time_parts[0]

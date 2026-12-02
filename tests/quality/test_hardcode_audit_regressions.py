@@ -257,7 +257,7 @@ def test_wave4_and_wave5_domain_invariants() -> None:
     assert el_out["candidate_windows"]
     assert all("score" not in w for w in el_out["candidate_windows"])
     assert "scoring_policy" not in el_out
-    assert all("T02:" not in w["at"] for w in el_out["candidate_windows"])
+    assert all("T02:" not in w["datetime"] for w in el_out["candidate_windows"])
 
     # 4. Jyotish rejects partial coordinates rather than half-splicing New Delhi
     vedic_spec = specs["vedic_chart"]
@@ -294,7 +294,7 @@ def test_wave4_and_wave5_domain_invariants() -> None:
     gl_out = deliver_response(
         execute_with_receipt(gl_spec, gl_req), spec=gl_spec, include=["*"]
     )
-    assert gl_out["chart_profile"]["ayanamsha"] > 20.0
+    assert gl_out["chart_profile"]["ayanamsa_degrees"] > 20.0
 
     hd_spec = specs["human_design"]
     hd_req = hd_spec.request_model.model_validate(

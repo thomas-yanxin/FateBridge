@@ -244,7 +244,15 @@ def build_continuous_zhirun_schedule(
 
 def build_zhirun_map(year: int, timezone_name: str) -> dict[str, tuple[str, str]]:
     """Build a continuous Zhirun schedule covering `year` with multi-year state."""
-    start_year = max(1, year - QIMEN_CONTINUOUS_LOOKBACK_YEARS)
+    from fatebridge.core.solar_model_policy import (
+        VALIDATED_SOFTWARE_YEARS,
+        solar_model_policy,
+    )
+
+    min_start = 1
+    if solar_model_policy() in {"analytic", "swiss", "aa1996"}:
+        min_start = VALIDATED_SOFTWARE_YEARS[0] + 1
+    start_year = max(min_start, year - QIMEN_CONTINUOUS_LOOKBACK_YEARS)
     first_prev_dx, _, _ = zhirun_calendar_anchors(start_year, timezone_name)
     yearly_anchors = tuple(
         (mz.calendar.local_ordinal, dx.calendar.local_ordinal)

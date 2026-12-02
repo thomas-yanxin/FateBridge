@@ -238,9 +238,9 @@ class BaziTimingEffectsAnalysis:
                     (
                         i
                         for i, item in enumerate(tl_early["periods"])
-                        if utc_ordering_key(parse_iso_datetime(item["start_at"]))
+                        if utc_ordering_key(parse_iso_datetime(item["start"]))
                         <= instant
-                        < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                        < utc_ordering_key(parse_iso_datetime(item["end"]))
                     ),
                     len(tl_early["periods"]),
                 )
@@ -248,9 +248,9 @@ class BaziTimingEffectsAnalysis:
                     (
                         i
                         for i, item in enumerate(tl_late["periods"])
-                        if utc_ordering_key(parse_iso_datetime(item["start_at"]))
+                        if utc_ordering_key(parse_iso_datetime(item["start"]))
                         <= instant
-                        < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                        < utc_ordering_key(parse_iso_datetime(item["end"]))
                     ),
                     len(tl_late["periods"]),
                 )
