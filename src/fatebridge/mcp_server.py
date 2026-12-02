@@ -30,8 +30,8 @@ _INPUT_MODE_HINT = "|".join(get_args(InputMode))
 
 MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
-    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或多词 q 筛选。"
-    "已知契约直接 run_calculation；未知参数传 tool/tools 默认返回零盲猜 brief 契约（含入参类型/默认值、input_models、窗口上限、output_shape 与视图），批量契约查 tool='batch'；仅需完整 JSON Schema（input_schema/output_schema）时传 detail='full'。"
+    "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或自然语言主题词 q（如事业/感情/财运/运势/风水/择日/占卜/印占等）筛选。"
+    "已知契约直接 run_calculation；未知参数传 tool/tools 统一返回 tools[] 列表信封（默认零盲猜 brief 契约，含入参类型/默认值、input_models、窗口上限、output_shape 与视图；部分无效名在 unknown_tools 提示，批量契约同样查 tool='batch'）；仅需完整 JSON Schema 时传 detail='full'。"
     '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 analysis_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
 )
@@ -140,7 +140,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="discover_tools",
-        description="发现工具与契约；无参返回索引与 tradition_profiles，传 tool/tools 默认返回零盲猜 brief（支持 tool='batch'），detail=brief/full 需筛选。",
+        description="发现工具与契约；无参返回索引与 tradition_profiles，传 tool/tools 统一返回 tools[]（默认 brief，支持 'batch' 与部分匹配容错 unknown_tools），detail=brief/full 需筛选。",
         annotations=meta_annotations,
         tags={"meta"},
     )

@@ -118,24 +118,28 @@ def test_cli_fields_dotted_subpath_prunes_block(
 def test_discover_flat_tool_emits_schema_and_example(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    # Default `fatebridge discover <tool>` returns smart-default brief contract.
+    # Default `fatebridge discover <tool>` returns unified tools[] envelope with brief contract.
     brief_code = run(["discover", "bazi_overview"])
-    brief_info = json.loads(capsys.readouterr().out)
+    brief_payload = json.loads(capsys.readouterr().out)
     assert brief_code == 0
-    assert "tools" not in brief_info
+    assert brief_payload["matched_count"] == 1
+    assert brief_payload["detail"] == "brief"
+    assert len(brief_payload["tools"]) == 1
+    brief_info = brief_payload["tools"][0]
     assert brief_info["tool"] == "bazi_overview"
-    assert brief_info["detail"] == "brief"
     assert "input" in brief_info and "output_shape" in brief_info
     assert "input_schema" not in brief_info
 
     # `--detail full` emits complete input_schema, output_fields, output_schema, surfaces, and cli_example.
     code = run(["discover", "bazi_overview", "--detail", "full"])
     out = capsys.readouterr().out
-    info = json.loads(out)
+    payload = json.loads(out)
     assert code == 0
-    assert "tools" not in info
+    assert payload["matched_count"] == 1
+    assert payload["detail"] == "full"
+    assert len(payload["tools"]) == 1
+    info = payload["tools"][0]
     assert info["tool"] == "bazi_overview"
-    assert info["detail"] == "full"
     assert info["surfaces"]["cli"] is True
     assert info["surfaces"]["rest"] == "/api/bazi/overview"
     assert info["input_schema"]["properties"]["birth_year"]["type"] == "integer"
@@ -150,8 +154,10 @@ def test_discover_relationship_tool_lists_shared_surface(
 ) -> None:
     code = run(["discover", "relationship_chart", "--detail", "full"])
     out = capsys.readouterr().out
-    info = json.loads(out)
+    payload = json.loads(out)
     assert code == 0
+    assert payload["matched_count"] == 1
+    info = payload["tools"][0]
     assert info["tool"] == "relationship_chart"
     assert info["surfaces"]["rest"] == "/api/astrology/relationship-chart"
     assert info["surfaces"]["cli"] is True
@@ -772,15 +778,23 @@ def test_batch_self_description_and_discover_batch(
 
     assert run(["discover", "batch"]) == 0
     discover_payload = json.loads(capsys.readouterr().out)
+    assert discover_payload["matched_count"] == 1
     assert discover_payload["detail"] == "brief"
-    assert discover_payload["surfaces"] == schema_payload["surfaces"]
-    assert discover_payload["input"]["calls"].startswith("list[{id?, tool*")
-    assert "input_schema" not in discover_payload
+    batch_brief = discover_payload["tools"][0]
+    assert batch_brief["tool"] == "batch"
+    assert batch_brief["surfaces"] == schema_payload["surfaces"]
+    assert batch_brief["input"]["calls"].startswith("list[{id?, tool*")
+    assert "input_schema" not in batch_brief
 
     assert run(["discover", "--tool", "batch", "--detail", "full"]) == 0
     discover_full_payload = json.loads(capsys.readouterr().out)
+    assert discover_full_payload["matched_count"] == 1
     assert discover_full_payload["detail"] == "full"
-    assert discover_full_payload["input_schema"] == schema_payload["input_schema"]
+    batch_full = discover_full_payload["tools"][0]
+    assert batch_full["tool"] == "batch"
+    assert batch_full["input_schema"] == schema_payload["input_schema"]
+    assert batch_full["cli_example"] == schema_payload["cli_example"]
+    assert "example_note" not in batch_full
 
     assert run(["batch"]) == 2
     usage_payload = json.loads(capsys.readouterr().out)
@@ -840,12 +854,12 @@ def test_discover_bazi_timing_examples_include_analysis_date_fields(
         ("bazi_luck_cycles", ("--analysis-year",)),
     ):
         assert run(["discover", tool_name, "--detail", "full"]) == 0
-        info = json.loads(capsys.readouterr().out)
+        info = json.loads(capsys.readouterr().out)["tools"][0]
         assert "analysis_year" in info["example_input"]
         for flag in expected_flags:
             assert flag in info["cli_example"], (tool_name, flag)
     assert run(["discover", "bazi_monthly_timing", "--detail", "full"]) == 0
-    monthly_info = json.loads(capsys.readouterr().out)
+    monthly_info = json.loads(capsys.readouterr().out)["tools"][0]
     assert "analysis_month" in monthly_info["example_input"]
 
 
@@ -1268,3 +1282,52 @@ def test_cli_unknown_command_and_discover_surface_python(
     assert run(["discover", "--surface", "python", "--detail", "summary"]) == 0
     disc = json.loads(capsys.readouterr().out)
     assert disc["matched_count"] > 0
+
+
+def test_cli_help_formatting_across_all_parsers_and_batch_help(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Every parser (root, built-ins, and all 86 tool subcommands) formats help without % crashes."""
+    from fatebridge.cli_arguments import build_parser
+
+    root_parser = build_parser(command="__root__")
+    root_help = root_parser.format_help()
+    assert "--version" in root_help
+
+    subparsers_action = next(
+        action
+        for action in root_parser._actions
+        if isinstance(action, argparse._SubParsersAction)
+    )
+    builtins = ("list", "discover", "doctor", "batch", "read", "fetch-data")
+    for cmd in builtins:
+        help_text = subparsers_action.choices[cmd].format_help()
+        assert cmd in help_text
+
+    specs = all_catalog()
+    assert len(specs) == 86
+    for spec in specs:
+        tool_parser = build_parser(command=spec.name)
+        tool_sub = next(
+            action
+            for action in tool_parser._actions
+            if isinstance(action, argparse._SubParsersAction)
+        )
+        assert spec.name in tool_sub.choices[spec.name].format_help()
+
+    capsys.readouterr()
+    assert run(["batch", "--help"]) == 0
+    batch_help = capsys.readouterr().out
+    assert "100%" in batch_help
+    assert "--out" in batch_help
+
+
+def test_cli_version_flags(capsys: pytest.CaptureFixture[str]) -> None:
+    """Both --version and -V print fatebridge version and exit 0."""
+    from fatebridge import __version__ as APP_VERSION
+
+    for flag in ("--version", "-V"):
+        capsys.readouterr()
+        assert run([flag]) == 0
+        out = capsys.readouterr().out.strip()
+        assert out == f"fatebridge {APP_VERSION}"

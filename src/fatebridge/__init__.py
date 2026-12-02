@@ -57,7 +57,7 @@ def discover(
         and tradition is None
         and input_mode is None
         and q is None
-        and all(name in known for name in requested_exact)
+        and all(name in known or name == "batch" for name in requested_exact)
     ):
         source_specs = get_specs(requested_exact)
     else:

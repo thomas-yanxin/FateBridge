@@ -78,7 +78,11 @@ async def describe_capability(
         args["detail"] = detail
     result = await client.call_tool("discover_tools", args)
     assert result.structured_content is not None
-    return result.structured_content
+    payload = result.structured_content
+    if "tools" in payload and isinstance(payload["tools"], list):
+        assert len(payload["tools"]) == 1
+        return payload["tools"][0]
+    return payload
 
 
 async def discover_capabilities(client: Client):

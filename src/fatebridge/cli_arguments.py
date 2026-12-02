@@ -9,6 +9,7 @@ from collections.abc import Sequence
 from types import UnionType
 from typing import TYPE_CHECKING, Annotated, Literal, NoReturn, get_args, get_origin
 
+from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
     INCLUDE_FLAG_DESC,
@@ -29,6 +30,11 @@ UNION_ORIGINS = (UnionType, get_origin(Annotated[int, "u"] | None))
 
 BOOL_TRUE_TOKENS = {"true", "1", "yes", "y", "on"}
 BOOL_FALSE_TOKENS = {"false", "0", "no", "n", "off"}
+
+
+def _escape_help(text: str | None) -> str | None:
+    """Escape percent signs so argparse help formatting treats them literally."""
+    return None if text is None else text.replace("%", "%%")
 
 
 def emit_error(payload: ServiceResult, code: int) -> int:
@@ -234,7 +240,9 @@ def _add_field_argument(
             type=json.loads,
             default=default,
             required=required,
-            help=help_text + "（JSON 对象或数组；也可使用 --request-file）",
+            help=_escape_help(
+                help_text + "（JSON 对象或数组；也可使用 --request-file）"
+            ),
         )
     elif annotation is bool:
         no_flag = flag.replace("--", "--no-", 1)
@@ -245,7 +253,7 @@ def _add_field_argument(
             dest=name,
             action=_BooleanFlagAction,
             default=default,
-            help=bool_help,
+            help=_escape_help(bool_help),
         )
     elif origin is list:
         list_members = get_args(annotation)
@@ -271,7 +279,7 @@ def _add_field_argument(
             nargs="*",
             type=_parse_nullable_integer if is_nullable_integer else scalar_type,
             default=default,
-            help=help_text,
+            help=_escape_help(help_text),
         )
     else:
         parser.add_argument(
@@ -280,7 +288,7 @@ def _add_field_argument(
             type=int if annotation is int else float if annotation is float else str,
             default=default,
             required=required,
-            help=help_text,
+            help=_escape_help(help_text),
         )
 
 
@@ -293,6 +301,13 @@ def build_parser(
     parser = _JsonErrorParser(
         prog="fatebridge",
         description="FateBridge 确定性计算 CLI（由中央工具目录动态生成）。",
+    )
+    parser.add_argument(
+        "-V",
+        "--version",
+        action="version",
+        version=f"fatebridge {APP_VERSION}",
+        help="显示版本号并退出",
     )
     _add_pretty_flag(parser, is_root=True)
     _add_root_auto_download_flag(parser)
@@ -355,7 +370,7 @@ def build_parser(
         "--out",
         metavar="PATH",
         default=None,
-        help="将 100% 自包含的完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
+        help="将 100%% 自包含的完整批量 JSON 写入 PATH，并在 stdout 输出紧凑的逐条摘要清单",
     )
     _add_auto_download_flag(batch)
     _add_pretty_flag(batch)
@@ -386,21 +401,29 @@ def build_parser(
         nargs="*",
         default=None,
         metavar="KEY",
-        help=FIELDS_FLAG_DESC,
+        help=_escape_help(FIELDS_FLAG_DESC),
     )
     _add_pretty_flag(reader)
 
     target_specs: list[ToolSpec]
     if command is None or command == "__root__":
         target_specs = all_catalog()
-    elif command in {"list", "discover", "doctor", "batch", "read", "fetch-data"}:
+    elif command in {
+        "__version__",
+        "list",
+        "discover",
+        "doctor",
+        "batch",
+        "read",
+        "fetch-data",
+    }:
         target_specs = []
     else:
         matched_spec = get_spec(command)
         target_specs = [matched_spec] if matched_spec is not None else []
 
     for spec in target_specs:
-        sp = sub.add_parser(spec.name, help=spec.summary)
+        sp = sub.add_parser(spec.name, help=_escape_help(spec.summary))
         if command is not None and command != spec.name:
             continue
         for fname, field in spec.request_model.model_fields.items():
@@ -425,7 +448,7 @@ def _add_execution_flags(parser: argparse.ArgumentParser) -> None:
         parser.add_argument(
             "--" + name.replace("_", "-"),
             default=definition.default,
-            help=definition.description,
+            help=_escape_help(definition.description),
             choices=(
                 get_args(definition.annotation)
                 if get_origin(definition.annotation) is Literal
@@ -477,14 +500,14 @@ def _add_transport_flags(parser: argparse.ArgumentParser) -> None:
         nargs="*",
         default=None,
         metavar="KEY",
-        help=INCLUDE_FLAG_DESC,
+        help=_escape_help(INCLUDE_FLAG_DESC),
     )
     parser.add_argument(
         "--fields",
         nargs="*",
         default=None,
         metavar="KEY",
-        help=FIELDS_FLAG_DESC,
+        help=_escape_help(FIELDS_FLAG_DESC),
     )
     _add_pretty_flag(parser)
 

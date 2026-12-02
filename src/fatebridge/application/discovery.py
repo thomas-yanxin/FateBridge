@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import difflib
 import json
 import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Literal, get_args
 
 from pydantic import (
@@ -50,6 +52,392 @@ _CANONICAL_INPUT_MODES: tuple[str, ...] = tuple(get_args(InputMode))
 _VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
 
 _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
+
+
+@dataclass(frozen=True, slots=True)
+class _TopicExpansion:
+    """Declarative mapping from natural query terms to target tools, traditions, and intents."""
+
+    terms: frozenset[str]
+    tools: frozenset[str] = frozenset()
+    traditions: frozenset[str] = frozenset()
+    intents: frozenset[str] = frozenset()
+
+
+_TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "事业",
+                "工作",
+                "职业",
+                "职场",
+                "升职",
+                "跳槽",
+                "创业",
+                "仕途",
+                "官禄",
+                "就业",
+                "career",
+                "job",
+                "work",
+                "profession",
+                "promotion",
+            }
+        ),
+        tools=frozenset(
+            {
+                "bazi_overview",
+                "bazi_birth_chart",
+                "bazi_timing",
+                "ziwei_birth_chart",
+                "ziwei_timing",
+                "astrology_chart",
+                "western_timing",
+                "astrocartography",
+                "vedic_chart",
+                "vimshottari_dasha",
+                "guolao_chart",
+                "human_design",
+                "qimen",
+                "liuyao",
+                "liuren_chart",
+                "jinkou",
+                "canping",
+                "heluo",
+                "mayan_calendar",
+                "numerology",
+                "ipip_big_five",
+                "jungian_type",
+                "enneagram",
+            }
+        ),
+        intents=frozenset({"natal", "timing"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "感情",
+                "恋爱",
+                "婚姻",
+                "桃花",
+                "脱单",
+                "伴侣",
+                "复合",
+                "配对",
+                "合婚",
+                "关系",
+                "情感",
+                "love",
+                "marriage",
+                "relationship",
+                "romance",
+                "partner",
+                "synastry",
+            }
+        ),
+        tools=frozenset(
+            {
+                "bazi_compatibility",
+                "sukuyo_compatibility",
+                "relationship_chart",
+                "human_design",
+                "mayan_calendar",
+                "numerology",
+                "romantic_competence",
+                "bazi_overview",
+                "bazi_birth_chart",
+                "bazi_timing",
+                "ziwei_birth_chart",
+                "ziwei_timing",
+                "astrology_chart",
+                "western_timing",
+                "vedic_chart",
+                "guolao_chart",
+                "liuyao",
+                "meihua_time_cast",
+                "qimen",
+                "liuren_chart",
+            }
+        ),
+        intents=frozenset({"compatibility"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "财运",
+                "财富",
+                "投资",
+                "理财",
+                "发财",
+                "赚钱",
+                "收入",
+                "生意",
+                "wealth",
+                "money",
+                "finance",
+            }
+        ),
+        tools=frozenset(
+            {
+                "bazi_overview",
+                "bazi_birth_chart",
+                "bazi_timing",
+                "ziwei_birth_chart",
+                "ziwei_timing",
+                "astrology_chart",
+                "western_timing",
+                "vedic_chart",
+                "vimshottari_dasha",
+                "guolao_chart",
+                "fengshui_assess",
+                "fengshui_annual_stars",
+                "fengshui_xuankong_house_chart",
+                "qimen",
+                "liuyao",
+                "meihua_time_cast",
+                "liuren_chart",
+                "jinkou",
+                "heluo",
+                "numerology",
+            }
+        ),
+        intents=frozenset({"natal", "timing"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "运势",
+                "运程",
+                "时运",
+                "趋势",
+                "今年",
+                "明年",
+                "近期",
+                "未来",
+                "fortune",
+                "forecast",
+                "luck",
+            }
+        ),
+        tools=frozenset(
+            {
+                "bazi_timing",
+                "ziwei_timing",
+                "western_timing",
+                "vimshottari_dasha",
+                "guolao_chart",
+                "human_design",
+                "liuren_yearly_timing",
+                "taiyi",
+                "heluo",
+                "canping",
+                "fengshui_annual_stars",
+                "fengshui_monthly_stars",
+                "mayan_calendar",
+                "numerology",
+                "transit_chart",
+                "solar_return",
+            }
+        ),
+        intents=frozenset({"timing"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset({"健康", "身体", "养生", "疾厄", "health"}),
+        tools=frozenset(
+            {
+                "bazi_overview",
+                "bazi_birth_chart",
+                "bazi_timing",
+                "ziwei_birth_chart",
+                "astrology_chart",
+                "vedic_chart",
+                "guolao_chart",
+                "human_design",
+                "fengshui_assess",
+                "fengshui_bazhai",
+                "fengshui_jinsuo",
+                "liuyao",
+                "liuren_chart",
+                "qimen",
+                "ipip_big_five",
+            }
+        ),
+        intents=frozenset({"natal"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "学业",
+                "考试",
+                "升学",
+                "考研",
+                "留学",
+                "study",
+                "exam",
+                "education",
+            }
+        ),
+        tools=frozenset(
+            {
+                "bazi_overview",
+                "bazi_birth_chart",
+                "bazi_timing",
+                "ziwei_birth_chart",
+                "ziwei_timing",
+                "astrology_chart",
+                "vedic_chart",
+                "qimen",
+                "liuyao",
+                "meihua_time_cast",
+                "liuren_chart",
+                "jinkou",
+                "fengshui_assess",
+                "fengshui_annual_stars",
+                "jungian_type",
+            }
+        ),
+        intents=frozenset({"event_divination", "timing"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "择日",
+                "择吉",
+                "选日子",
+                "黄道吉日",
+                "搬家",
+                "开业",
+                "出行",
+                "election",
+                "auspicious",
+            }
+        ),
+        tools=frozenset(
+            {
+                "election_chart",
+                "qimen",
+                "suzhan",
+                "liuren_chart",
+                "meihua_time_cast",
+                "jinkou",
+                "fengshui_annual_stars",
+                "fengshui_monthly_stars",
+                "lunar_calendar_time",
+                "solar_terms_for_year",
+            }
+        ),
+        intents=frozenset({"event_divination"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "风水",
+                "户型",
+                "买房",
+                "租房",
+                "装修",
+                "方位",
+                "朝向",
+                "家居",
+                "fengshui",
+                "house",
+                "home",
+                "direction",
+            }
+        ),
+        tools=frozenset(
+            {
+                "fengshui_assess",
+                "fengshui_directions",
+                "fengshui_minggua",
+                "fengshui_bazhai",
+                "fengshui_jinsuo",
+                "fengshui_annual_stars",
+                "fengshui_monthly_stars",
+                "fengshui_xuankong_house_chart",
+                "qimen",
+                "astrocartography",
+            }
+        ),
+        intents=frozenset({"spatial"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "性格",
+                "心理",
+                "自我探索",
+                "测评",
+                "问卷",
+                "天赋",
+                "personality",
+                "psychology",
+            }
+        ),
+        tools=frozenset(
+            {
+                "ipip_big_five",
+                "jungian_type",
+                "enneagram",
+                "romantic_competence",
+                "human_design",
+                "bazi_overview",
+                "ziwei_birth_chart",
+                "astrology_chart",
+                "vedic_chart",
+                "mayan_calendar",
+                "numerology",
+            }
+        ),
+        traditions=frozenset({"psychometrics"}),
+        intents=frozenset({"natal"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset(
+            {
+                "占卜",
+                "问事",
+                "决策",
+                "找东西",
+                "失物",
+                "诉讼",
+                "divination",
+                "oracle",
+                "decision",
+            }
+        ),
+        tools=frozenset(
+            {
+                "liuyao",
+                "meihua_time_cast",
+                "meihua_cast",
+                "four_gua_combination",
+                "qimen",
+                "liuren_chart",
+                "jinkou",
+                "taiyi",
+                "sanshi_combined_chart",
+                "horary_chart",
+                "astrology_dice",
+                "suzhan",
+            }
+        ),
+        intents=frozenset({"event_divination"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset({"印占", "印度占星", "吠陀", "吠陀占星", "达莎", "jyotish"}),
+        traditions=frozenset({"vedic"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset({"西占", "占星", "星座", "星盘"}),
+        traditions=frozenset({"western"}),
+    ),
+    _TopicExpansion(
+        terms=frozenset({"命盘", "排盘", "本命", "出生盘"}),
+        intents=frozenset({"natal"}),
+    ),
+)
 
 _TRADITION_COMPUTES: dict[str, str] = {
     "bazi": "四柱干支/十神/大运流年",
@@ -147,8 +535,39 @@ def _parse_csv_facet(
     return values
 
 
+def _term_matches_token(term: str, tok: str) -> bool:
+    if tok == term:
+        return True
+    if len(tok) < 2 or len(term) < 2:
+        return False
+    # Allow compound Chinese phrase matching (e.g. "事业运势", "八字看事业")
+    # while keeping ASCII matches boundary-aware so "work" does not match "framework".
+    if term.isascii():
+        return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", tok))
+    return term in tok
+
+
+def _topic_expansion_score(spec: ToolSpec, tok: str) -> int:
+    matched_tools = False
+    matched_intent = False
+    for expansion in _TOPIC_QUERY_EXPANSIONS:
+        if not any(_term_matches_token(term, tok) for term in expansion.terms):
+            continue
+        if spec.name in expansion.tools or (
+            spec.tradition is not None and spec.tradition in expansion.traditions
+        ):
+            matched_tools = True
+        elif any(intent_name in expansion.intents for intent_name in spec.intent):
+            matched_intent = True
+    if matched_tools:
+        return 4
+    if matched_intent:
+        return 2
+    return 0
+
+
 def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]:
-    """Score one tool against deduplicated query tokens across 3 weighted tiers."""
+    """Score one tool against deduplicated query tokens across weighted tiers."""
     spec_name_cf = spec.name.casefold()
     normalized_keywords = tuple(
         dict.fromkeys(kw.casefold() for kw in spec.keywords if kw)
@@ -180,6 +599,8 @@ def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]
             tok_score += 3
         elif tok in tier_c:
             tok_score += 1
+        if len(tok) >= 2:
+            tok_score += _topic_expansion_score(spec, tok)
         if len(tok) >= 3:
             reverse_hits = sum(
                 1 for kw in normalized_keywords if len(kw) >= 2 and kw in tok
@@ -404,6 +825,8 @@ def _factor_shared_input_models(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
     """Hoist consistent nested input_models definitions to top-level shared_input_models."""
+    if len(records) < 2:
+        return records, {}
     definitions_by_name: dict[str, set[str]] = defaultdict(set)
     first_def: dict[str, str] = {}
     for rec in records:
@@ -540,6 +963,142 @@ def select_specs(
     return selected
 
 
+def _build_tool_list_envelope(
+    records: list[ServiceResult],
+    *,
+    effective_detail: DiscoveryDetail,
+    unmatched: list[dict[str, object]] | None = None,
+    prefix: ServiceResult | None = None,
+) -> ServiceResult:
+    """Factor shared brief/full blocks and assemble the unified tools[] envelope."""
+    shared_props: dict[str, object] = {}
+    if len(records) >= 2 and effective_detail == "full":
+        records, shared_props = _factor_shared_input_properties(records)
+
+    shared_profiles: dict[str, str] = {}
+    shared_input_models: dict[str, str] = {}
+    shared_output_shapes: dict[str, str] = {}
+    if effective_detail == "brief":
+        shared_profiles = _collect_shared_profiles(records)
+        records, shared_input_models = _factor_shared_input_models(records)
+        records, shared_output_shapes = _factor_shared_output_shapes(records)
+
+    result: ServiceResult = {
+        **(prefix or {}),
+        "matched_count": len(records),
+        "detail": effective_detail,
+        "tools": records,
+    }
+    if shared_profiles:
+        result["shared_profiles"] = shared_profiles
+    if shared_input_models:
+        result["shared_input_models"] = shared_input_models
+    if shared_output_shapes:
+        result["shared_output_shapes"] = shared_output_shapes
+    if shared_props:
+        result["shared_input_properties"] = shared_props
+    if unmatched:
+        result["unknown_tools"] = unmatched
+    return result
+
+
+def _resolve_requested_tools(
+    specs: list[ToolSpec],
+    *,
+    query: DiscoveryQuery,
+    effective_detail: DiscoveryDetail,
+    describe: Callable[[ToolSpec], ServiceResult],
+    pool: list[ToolSpec],
+    allowed_names: set[str] | None,
+) -> ServiceResult:
+    """Resolve tool/tools requests against facet filters with partial-match tolerance."""
+    facet_pool = select_specs(
+        specs,
+        family=query.family,
+        intent=query.intent,
+        tradition=query.tradition,
+        input_mode=query.input_mode,
+        q=query.q,
+        surface=query.surface,
+        allowed_names=allowed_names,
+    )
+    requested_names = list(
+        dict.fromkeys([query.tool] if query.tool is not None else (query.tools or []))
+    )
+    full_by_name = {spec.name: spec for spec in pool}
+    filtered_by_name = {spec.name: spec for spec in facet_pool}
+    batch_allowed = (
+        query.family is None
+        and query.intent is None
+        and query.tradition is None
+        and query.input_mode is None
+        and query.q is None
+    )
+    suggestion_candidates = sorted(
+        set(filtered_by_name) | ({"batch"} if batch_allowed else set())
+    )
+
+    records: list[ServiceResult] = []
+    unmatched: list[dict[str, object]] = []
+    for name in requested_names:
+        if name == "batch" and batch_allowed:
+            batch_rec = describe_batch_interface(detail=effective_detail)
+            batch_rec.pop("detail", None)
+            records.append(batch_rec)
+        elif name in filtered_by_name:
+            records.append(describe(filtered_by_name[name]))
+        elif name == "batch" or name in full_by_name:
+            unmatched.append({"tool": name, "code": "filtered_out"})
+        else:
+            miss_entry: dict[str, object] = {
+                "tool": name,
+                "code": "unknown_tool",
+            }
+            suggestions = difflib.get_close_matches(
+                name, suggestion_candidates, n=5, cutoff=0.4
+            )
+            if suggestions:
+                miss_entry["suggestions"] = suggestions
+            unmatched.append(miss_entry)
+
+    if not records:
+        issue_path = "tool" if query.tool is not None else "tools"
+        issues: list[dict[str, object]] = []
+        for miss in unmatched:
+            miss_name = str(miss["tool"])
+            miss_code = str(miss["code"])
+            issue: dict[str, object] = {
+                "path": issue_path,
+                "code": miss_code,
+                "message": (
+                    f"工具不符合筛选条件: {miss_name}"
+                    if miss_code == "filtered_out"
+                    else f"未知工具: {miss_name}"
+                ),
+            }
+            if "suggestions" in miss:
+                issue["constraints"] = {"suggestions": miss["suggestions"]}
+            issues.append(issue)
+        err_msg = (
+            str(issues[0]["message"])
+            if len(unmatched) == 1
+            else "未找到匹配的工具: "
+            + ", ".join(str(item["tool"]) for item in unmatched)
+        )
+        raise ParameterError(
+            err_msg,
+            issues,
+            status_code=404,
+            error_code="unknown_tool",
+        )
+
+    return _build_tool_list_envelope(
+        records,
+        effective_detail=effective_detail,
+        unmatched=unmatched,
+    )
+
+
 def discover_specs(
     specs: list[ToolSpec],
     *,
@@ -571,19 +1130,6 @@ def discover_specs(
     except ValidationError as exc:
         failure = validation_error_result(exc, root_model=DiscoveryQuery)
         raise ParameterError(failure["error"], failure["issues"]) from None
-
-    if (
-        query.tool == "batch"
-        and query.tools is None
-        and query.family is None
-        and query.intent is None
-        and query.tradition is None
-        and query.input_mode is None
-        and query.q is None
-    ):
-        return describe_batch_interface(
-            detail="brief" if query.detail is None else query.detail
-        )
 
     effective_detail: DiscoveryDetail = (
         query.detail
@@ -639,11 +1185,6 @@ def discover_specs(
         if allowed_names is not None
         else specs
     )
-    selected = select_specs(
-        specs,
-        **query.model_dump(exclude={"detail"}),
-        allowed_names=allowed_names,
-    )
     describe: Callable[[ToolSpec], ServiceResult]
     if effective_detail == "full":
         describe = describe_spec
@@ -652,25 +1193,21 @@ def discover_specs(
     else:
         describe = summarize_spec
 
-    if (
-        query.tool is not None
-        and query.tools is None
-        and query.family is None
-        and query.intent is None
-        and query.tradition is None
-        and query.input_mode is None
-        and query.q is None
-    ):
-        single_record = describe(selected[0])
-        single_result: ServiceResult = {
-            **single_record,
-            "detail": effective_detail,
-        }
-        if effective_detail == "brief":
-            single_shared_profiles = _collect_shared_profiles([single_record])
-            if single_shared_profiles:
-                single_result["shared_profiles"] = single_shared_profiles
-        return single_result
+    if query.tool is not None or query.tools is not None:
+        return _resolve_requested_tools(
+            specs,
+            query=query,
+            effective_detail=effective_detail,
+            describe=describe,
+            pool=pool,
+            allowed_names=allowed_names,
+        )
+
+    selected = select_specs(
+        specs,
+        **query.model_dump(exclude={"detail", "tool", "tools"}),
+        allowed_names=allowed_names,
+    )
 
     families = dict(sorted(Counter(spec.family for spec in pool).items()))
     traditions = dict(
@@ -694,51 +1231,15 @@ def discover_specs(
         }
 
     records = [describe(spec) for spec in selected]
-    shared_props: dict[str, object] = {}
-    if len(records) >= 2 and effective_detail == "full":
-        records, shared_props = _factor_shared_input_properties(records)
-
-    shared_profiles: dict[str, str] = {}
-    shared_input_models: dict[str, str] = {}
-    shared_output_shapes: dict[str, str] = {}
-    if effective_detail == "brief":
-        shared_profiles = _collect_shared_profiles(records)
-        records, shared_input_models = _factor_shared_input_models(records)
-        records, shared_output_shapes = _factor_shared_output_shapes(records)
-
-    if query.tools is not None:
-        result: ServiceResult = {
-            "matched_count": len(records),
-            "detail": effective_detail,
-            "tools": records,
-        }
-        if shared_profiles:
-            result["shared_profiles"] = shared_profiles
-        if shared_input_models:
-            result["shared_input_models"] = shared_input_models
-        if shared_output_shapes:
-            result["shared_output_shapes"] = shared_output_shapes
-        if shared_props:
-            result["shared_input_properties"] = shared_props
-        return result
-
-    result = {
-        "counts": counts,
-        "families": families,
-        "traditions": traditions,
-        "matched_count": len(selected),
-        "detail": effective_detail,
-        "tools": records,
-    }
-    if shared_profiles:
-        result["shared_profiles"] = shared_profiles
-    if shared_input_models:
-        result["shared_input_models"] = shared_input_models
-    if shared_output_shapes:
-        result["shared_output_shapes"] = shared_output_shapes
-    if shared_props:
-        result["shared_input_properties"] = shared_props
-    return result
+    return _build_tool_list_envelope(
+        records,
+        effective_detail=effective_detail,
+        prefix={
+            "counts": counts,
+            "families": families,
+            "traditions": traditions,
+        },
+    )
 
 
 def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceResult:

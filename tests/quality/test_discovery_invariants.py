@@ -69,9 +69,9 @@ def test_brief_never_hides_optional_params_or_omit_views_across_all_86_tools() -
         views = brief.get("evidence_views")
         assert isinstance(views, dict), spec.name
         assert "_more_views" not in views, spec.name
-        assert set(views.keys()) == set(spec.omit_views.keys()) | {
-            AUDIT_VIEW_NAME
-        }, spec.name
+        assert set(views.keys()) == set(spec.omit_views.keys()) | {AUDIT_VIEW_NAME}, (
+            spec.name
+        )
         assert all(isinstance(p, str) and p for p in views.values()), spec.name
         for vname, view_obj in spec.omit_views.items():
             for path in view_obj.paths:
@@ -145,10 +145,13 @@ def test_full_detail_trims_boilerplate_and_factors_shared_input_properties_lossl
     None
 ):
     """Single-tool full is self-contained without dead metadata; multi-tool full hoists shared props."""
-    single = fatebridge.discover(tool="western_timing", detail="full")
+    single_env = fatebridge.discover(tool="western_timing", detail="full")
+    assert single_env["matched_count"] == 1
+    assert single_env["detail"] == "full"
+    assert "shared_input_properties" not in single_env
+    single = single_env["tools"][0]
     for dead_key in ("annotations", "execution", "cli_request_file"):
         assert dead_key not in single
-    assert "shared_input_properties" not in single
 
     tool_names = ["western_timing", "solar_return", "transit_chart"]
     multi = fatebridge.discover(tools=tool_names, detail="full")
@@ -580,17 +583,20 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
 
     # Hole #1: Typed/defaulted shared_profiles + divergence safety (zero phantom fields)
-    single_brief = fatebridge.discover(tool="bazi_overview", detail="brief")
-    assert list(single_brief["shared_profiles"]) == ["birth_clock", "bazi_clock"]
-    assert "birth_year:int" in single_brief["shared_profiles"]["birth_clock"]
-    bazi_opt = str(single_brief["input"].get("optional", ""))
+    single_brief_env = fatebridge.discover(tool="bazi_overview", detail="brief")
+    assert single_brief_env == fatebridge.discover(
+        tools=["bazi_overview"], detail="brief"
+    )
+    assert list(single_brief_env["shared_profiles"]) == ["birth_clock", "bazi_clock"]
+    assert "birth_year:int" in single_brief_env["shared_profiles"]["birth_clock"]
+    bazi_opt = str(single_brief_env["tools"][0]["input"].get("optional", ""))
     assert "gender(male|female|unknown)=unknown" in bazi_opt
     assert "use_true_solar_time:bool=true" in bazi_opt
     assert (
         "zi_hour_policy(day_rollover_at_23|"
-        in single_brief["shared_profiles"]["bazi_clock"]
+        in single_brief_env["shared_profiles"]["bazi_clock"]
     )
-    assert "=day_rollover_at_23" in single_brief["shared_profiles"]["bazi_clock"]
+    assert "=day_rollover_at_23" in single_brief_env["shared_profiles"]["bazi_clock"]
 
     # Divergence safety: astrology_chart has use_true_solar_time=False and 10-value house_system=None
     astro_opt = str(by_name["astrology_chart"]["input"].get("optional", ""))
@@ -627,6 +633,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
     assert "SoundGroups" in by_name["meihua_cast"]["input_models"]
 
+    assert "shared_input_models" not in fatebridge.discover(tool="qimen")
+    qimen_single = fatebridge.discover(tool="qimen")["tools"][0]
+    assert "QimenOptions" in qimen_single["input_models"]
     fs_brief = fatebridge.discover(family="fengshui", detail="brief")
     assert "shared_input_models" in fs_brief
     assert "House" in fs_brief["shared_input_models"]
@@ -687,24 +696,26 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
     for spec in all_catalog():
         for fname, field_info in spec.request_model.model_fields.items():
             base = _unwrap_request_annotation(field_info.annotation)
-            assert not (
-                get_origin(base) is Literal and len(get_args(base)) == 1
-            ), f"{spec.name}.{fname} is a dead single-value Literal switch"
+            assert not (get_origin(base) is Literal and len(get_args(base)) == 1), (
+                f"{spec.name}.{fname} is a dead single-value Literal switch"
+            )
 
-        brief = fatebridge.discover(tool=spec.name)
-        assert brief["detail"] == "brief"
+        brief_env = fatebridge.discover(tool=spec.name)
+        assert brief_env["detail"] == "brief"
+        assert brief_env["matched_count"] == 1
+        brief = brief_env["tools"][0]
         input_blob = json.dumps(brief.get("input", {}), ensure_ascii=False)
         models_blob = json.dumps(brief.get("input_models", {}), ensure_ascii=False)
         shape_blob = json.dumps(brief.get("output_shape", {}), ensure_ascii=False)
-        assert not re.search(
-            r"obj\(\d+\)|list\[obj\]", input_blob + models_blob
-        ), f"{spec.name} brief still exposes opaque obj placeholder"
+        assert not re.search(r"obj\(\d+\)|list\[obj\]", input_blob + models_blob), (
+            f"{spec.name} brief still exposes opaque obj placeholder"
+        )
         assert not re.search(
             r":enum\(\d+\)|:list\[enum\(\d+\)\]", input_blob + models_blob
         ), f"{spec.name} brief failed to inline all enum items"
-        assert not re.search(
-            r",\s*\+\d+\}", shape_blob
-        ), f"{spec.name} brief output_shape still has +N truncated keys"
+        assert not re.search(r",\s*\+\d+\}", shape_blob), (
+            f"{spec.name} brief output_shape still has +N truncated keys"
+        )
 
 
 def test_batch_discovery_parity_across_all_four_surfaces(
@@ -726,15 +737,17 @@ def test_batch_discovery_parity_across_all_four_surfaces(
     assert cli_run(["discover", "batch"]) == 0
     cli_batch = json.loads(capsys.readouterr().out)
 
-    assert py_batch["tool"] == "batch"
+    assert py_batch["matched_count"] == 1
     assert py_batch["detail"] == "brief"
-    assert py_batch["surfaces"] == {
+    batch_rec = py_batch["tools"][0]
+    assert batch_rec["tool"] == "batch"
+    assert batch_rec["surfaces"] == {
         "cli": True,
         "rest": "/api/batch",
         "mcp": True,
         "python": True,
     }
-    assert py_batch["input"]["calls"].startswith("list[{id?, tool*")
+    assert batch_rec["input"]["calls"].startswith("list[{id?, tool*")
     assert py_batch == rest_batch == mcp_batch == cli_batch
 
 
@@ -765,13 +778,14 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
         return names
 
     for spec in all_catalog():
-        brief = fatebridge.discover(tool=spec.name, detail="brief")
+        brief_env = fatebridge.discover(tool=spec.name, detail="brief")
+        brief = brief_env["tools"][0]
         allowed = set(spec.request_model.model_fields)
         input_sig = brief["input"]
         advertised = set(_parse_sig_names(str(input_sig.get("required", "")))) | set(
             _parse_sig_names(str(input_sig.get("optional", "")))
         )
-        profiles = brief.get("shared_profiles", {})
+        profiles = brief_env.get("shared_profiles", {})
         for pname in input_sig.get("input_profiles", []):
             pstr = str(profiles[pname])
             if pname == "pair_birth_clock":
@@ -784,7 +798,90 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
         phantom = sorted(advertised - allowed)
         assert not phantom, f"{spec.name} advertised phantom fields: {phantom}"
 
-    ipip_brief = fatebridge.discover(tool="ipip_big_five", detail="brief")
+    ipip_brief = fatebridge.discover(tool="ipip_big_five", detail="brief")["tools"][0]
     assert ipip_brief["input"]["constraints"]
-    minggua_brief = fatebridge.discover(tool="fengshui_minggua", detail="brief")
+    minggua_brief = fatebridge.discover(tool="fengshui_minggua", detail="brief")[
+        "tools"
+    ][0]
     assert minggua_brief["input"]["constraints"]
+
+
+@pytest.mark.parametrize(
+    ("query", "expected_tools"),
+    [
+        (
+            "事业",
+            {
+                "bazi_overview",
+                "ziwei_birth_chart",
+                "vedic_chart",
+                "astrology_chart",
+                "western_timing",
+                "qimen",
+            },
+        ),
+        (
+            "career",
+            {
+                "bazi_overview",
+                "ziwei_birth_chart",
+                "vedic_chart",
+                "astrology_chart",
+                "western_timing",
+            },
+        ),
+        (
+            "感情",
+            {
+                "bazi_compatibility",
+                "relationship_chart",
+                "romantic_competence",
+                "bazi_overview",
+                "ziwei_birth_chart",
+            },
+        ),
+        ("love", {"bazi_compatibility", "relationship_chart", "romantic_competence"}),
+        (
+            "财运",
+            {
+                "bazi_overview",
+                "ziwei_birth_chart",
+                "vedic_chart",
+                "fengshui_assess",
+                "qimen",
+            },
+        ),
+        (
+            "运势",
+            {"bazi_timing", "ziwei_timing", "western_timing", "vimshottari_dasha"},
+        ),
+        ("健康", {"bazi_overview", "vedic_chart", "fengshui_assess"}),
+        ("学业", {"bazi_overview", "ziwei_birth_chart", "qimen"}),
+        ("择日", {"election_chart", "qimen", "suzhan"}),
+        ("风水", {"fengshui_assess", "fengshui_directions", "fengshui_minggua"}),
+        ("性格", {"ipip_big_five", "jungian_type", "enneagram", "human_design"}),
+        ("占卜", {"liuyao", "meihua_time_cast", "qimen", "horary_chart"}),
+        ("印占", {"vedic_chart", "vimshottari_dasha"}),
+        ("达莎", {"vedic_chart", "vimshottari_dasha"}),
+        ("西占", {"astrology_chart", "western_timing", "relationship_chart"}),
+        (
+            "命盘",
+            {"bazi_overview", "ziwei_birth_chart", "astrology_chart", "vedic_chart"},
+        ),
+        (
+            "事业运势",
+            {"bazi_overview", "ziwei_timing", "western_timing", "vimshottari_dasha"},
+        ),
+        ("八字看事业", {"bazi_overview", "bazi_birth_chart", "bazi_timing"}),
+    ],
+)
+def test_semantic_topic_discovery_recall_across_traditions(
+    query: str, expected_tools: set[str]
+) -> None:
+    """Natural Chinese/English topic queries and compound phrases surface relevant multi-tradition tools."""
+    res = fatebridge.discover(q=query)
+    matched = {row["tool"] for row in res["tools"]}
+    assert expected_tools <= matched, (query, expected_tools - matched)
+    if query == "八字看事业":
+        top_names = [row["tool"] for row in res["tools"][:5]]
+        assert "bazi_overview" in top_names and "bazi_birth_chart" in top_names
