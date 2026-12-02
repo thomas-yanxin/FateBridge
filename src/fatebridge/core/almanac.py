@@ -934,7 +934,10 @@ def _solar_term_utc_via_solcross(
     month = term_index // 2 + 1
     start_day = 1 if term_index % 2 == 0 else 13
     jd_start = gregorian_ordinal(year, month, start_day) + 1721424.5 - 2.0
-    jd_tt, retflags = solcross_tt(target_longitude, jd_start, swe.FLG_SWIEPH)
+    try:
+        jd_tt, retflags = solcross_tt(target_longitude, jd_start, swe.FLG_SWIEPH)
+    except swe.Error:
+        return None
     model = ephemeris_model_from_retflag(retflags)
     if model not in {"swieph", "jpl"}:
         return None
@@ -963,7 +966,7 @@ def get_solar_terms_for_year(
 ) -> tuple[SolarTerm, ...]:
     """Cache a year only within the same selected data-file environment."""
     if not 1 <= year <= 9999:
-        raise ValueError("Solar year grids require a civil year from1 through9999")
+        raise ValueError("Solar year grids require a civil year from 1 through 9999")
     return _solar_terms_for_context_year(year, timezone_name, year)
 
 
@@ -1382,8 +1385,10 @@ def get_lunar_context(
     moment: datetime | NominalClockLabel,
     *,
     timezone_name: str = DEFAULT_TIMEZONE,
+    seasonal_timezone: str | None = None,
     pillars: dict[str, tuple[str, str]] | None = None,
     civil_datetime: datetime | None = None,
+    hour_unknown: bool = False,
 ) -> dict[str, object] | None:
     if isinstance(moment, datetime):
         label = NominalClockLabel.from_local_datetime(
@@ -1407,10 +1412,14 @@ def get_lunar_context(
     if lunar is None:
         return None
 
-    seasonal_moment = localize_datetime(civil_input, timezone_name)
-    previous_term, next_term = get_adjacent_solar_terms(seasonal_moment, timezone_name)
+    term_timezone = seasonal_timezone or timezone_name
+    seasonal_moment = localize_datetime(civil_input, term_timezone)
+    previous_term, next_term = get_adjacent_solar_terms(seasonal_moment, term_timezone)
+    is_hour_unknown = hour_unknown or (pillars is not None and "hour" not in pillars)
     context: dict[str, object] = {
-        "solar_datetime": label.isoformat(sep=" "),
+        "solar_datetime": (
+            solar_date.isoformat() if is_hour_unknown else label.isoformat(sep=" ")
+        ),
         "timezone": timezone_name,
         "year": lunar.year,
         "month": lunar.month,
@@ -1440,14 +1449,15 @@ def get_lunar_context(
         context["year_jieqi_ganzhi"] = f"{pillars['year'][0]}{pillars['year'][1]}"
         context["month_ganzhi"] = f"{pillars['month'][0]}{pillars['month'][1]}"
         context["day_ganzhi"] = f"{pillars['day'][0]}{pillars['day'][1]}"
-        context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
-        context["meihua"] = derive_meihua_hexagram(
-            # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
-            year_branch=ZHI[(lunar.year - 4) % 12],
-            lunar_month=lunar.month,
-            lunar_day=lunar.day,
-            hour_branch=ZHI[((label.time_parts[0] + 1) // 2) % 12],
-        )
+        if not is_hour_unknown and "hour" in pillars:
+            context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
+            context["meihua"] = derive_meihua_hexagram(
+                # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
+                year_branch=ZHI[(lunar.year - 4) % 12],
+                lunar_month=lunar.month,
+                lunar_day=lunar.day,
+                hour_branch=pillars["hour"][1],
+            )
 
     return context
 
@@ -1459,6 +1469,7 @@ def build_calendar_context(
     pillars: dict[str, tuple[str, str]] | None = None,
     civil_datetime: datetime | None = None,
     adjacent_terms: tuple[SolarTerm, SolarTerm] | None = None,
+    hour_unknown: bool = False,
 ) -> dict[str, Any]:
     """Keep lunar/day clocks while resolving seasonal boundaries at the civil instant."""
     if isinstance(moment, datetime):
@@ -1480,11 +1491,13 @@ def build_calendar_context(
     require_calculated_solar_term(previous_term)
     require_calculated_solar_term(next_term)
     month_context = get_bazi_month_context(seasonal_moment, timezone_name)
+    is_hour_unknown = hour_unknown or (pillars is not None and "hour" not in pillars)
     lunar_context = get_lunar_context(
         label,
         timezone_name=timezone_name,
         pillars=pillars,
         civil_datetime=seasonal_moment,
+        hour_unknown=is_hour_unknown,
     )
     lunar_support = {
         "supported": lunar_context is not None,
@@ -1497,7 +1510,11 @@ def build_calendar_context(
         "timezone": timezone_name,
         # Use the same fractional civil clock consumed by term comparisons.
         # Truncation here makes opposite sides of a boundary print identically.
-        "solar_datetime": label.isoformat(sep=" "),
+        "solar_datetime": (
+            date.fromordinal(label.ordinal).isoformat()
+            if is_hour_unknown
+            else label.isoformat(sep=" ")
+        ),
         "current_solar_term": previous_term.as_dict(),
         "next_solar_term": next_term.as_dict(),
         "solar_term_delta": {

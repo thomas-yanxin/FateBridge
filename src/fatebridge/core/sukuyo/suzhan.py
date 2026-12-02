@@ -167,6 +167,7 @@ def build_suzhan_result(
             date_text,
             time_text,
             timezone_name,
+            utc_offset=analysis_utc_offset,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=calendar_day_part,
@@ -218,6 +219,7 @@ def build_suzhan_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
+        utc_offset=analysis_utc_offset,
         tradition=False,
         chart_variant=local_chart_variant,
         house_start_mode=local_house_start_mode,
@@ -239,6 +241,7 @@ def build_suzhan_result(
         timezone_name=timezone_name,
         lat=parsed_latitude,
         lon=parsed_longitude,
+        utc_offset=analysis_utc_offset,
     )
     astronomy = build_equatorial_mansions(birth)
     apply_equatorial_mansions(chart, astronomy)
@@ -247,6 +250,7 @@ def build_suzhan_result(
             date_text,
             time_text,
             timezone_name,
+            utc_offset=analysis_utc_offset,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=calendar_day_part,

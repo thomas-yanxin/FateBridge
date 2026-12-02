@@ -52,6 +52,7 @@ def _build_birth_info(payload: dict[str, Any]) -> AstroBirthInfo:
         birth_microsecond=payload.get("birth_microsecond", 0),
         birth_clock_basis=payload.get("birth_clock_basis", "civil"),
         birth_timezone=payload.get("birth_timezone"),
+        birth_utc_offset=payload.get("birth_utc_offset"),
         birth_longitude=payload.get("birth_longitude"),
         birth_latitude=payload.get("birth_latitude"),
         name=payload.get("name"),

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from fatebridge.core.almanac import (
@@ -180,14 +180,13 @@ def lunar_new_year_date(lunar_year: int) -> date:
     return solar
 
 
-def _lichun_date(year: int, timezone_name: str) -> date:
+def _lichun_moment(year: int, timezone_name: str) -> datetime:
     lichun = next(
         term
         for term in get_solar_terms_for_year(year, timezone_name)
         if term.name == "立春"
     )
-    y, m, d = gregorian_date_parts(lichun.calendar.local_ordinal)
-    return date(y, m, d)
+    return datetime.fromisoformat(lichun.calendar.isoformat())
 
 
 def build_liureng_runyear_timeline(
@@ -237,12 +236,23 @@ def build_liureng_runyear_timeline(
         if age < 1:
             continue
         if birth_year_boundary == "lichun":
-            start_date = _lichun_date(ly, zone_name)
-            end_date = _lichun_date(ly + 1, zone_name) - timedelta(days=1)
+            start_dt = _lichun_moment(ly, zone_name)
+            end_dt = _lichun_moment(ly + 1, zone_name) - timedelta(microseconds=1)
+            start_date = start_dt.date()
+            end_date = end_dt.date()
         else:
             start_date = lunar_new_year_date(ly)
             end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
-        if not overlaps_window(start_date, end_date, window_start, window_end):
+            start_dt = localize_datetime(
+                datetime(start_date.year, start_date.month, start_date.day, 0, 0, 0),
+                zone_name,
+            )
+            cny_next = end_date + timedelta(days=1)
+            end_dt = localize_datetime(
+                datetime(cny_next.year, cny_next.month, cny_next.day, 0, 0, 0),
+                zone_name,
+            ) - timedelta(microseconds=1)
+        if not overlaps_window(start_dt, end_dt, window_start, window_end):
             continue
         if normalized_gender == "unknown":
             timeline.append(

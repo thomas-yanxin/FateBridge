@@ -3,7 +3,7 @@
 import re
 import struct
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone, tzinfo
+from datetime import datetime, time, timedelta, timezone, tzinfo
 from decimal import ROUND_HALF_EVEN, Decimal, localcontext
 from functools import lru_cache
 from io import BytesIO
@@ -42,11 +42,24 @@ class _InvalidTimezoneError(ValueError):
     pass
 
 
+def format_utc_offset(offset: timedelta) -> str:
+    """Render the actual offset at the same precision as an ISO clock label."""
+    return time(tzinfo=timezone(offset)).isoformat().removeprefix("00:00:00")
+
+
 class LocalClockError(ValueError):
-    def __init__(self, code: str, message: str, moment: datetime) -> None:
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        moment: datetime,
+        *,
+        issues: list[dict[str, object]] | None = None,
+    ) -> None:
         super().__init__(message)
         self.code = code
         self.moment = moment
+        self.issues = issues
 
 
 def _timezone_bytes(value: str) -> bytes:
@@ -169,6 +182,7 @@ def validate_local_clock(
     *,
     allow_ambiguous: bool = False,
     clock_label: str | None = None,
+    offset_field: str | None = None,
 ) -> None:
     """Reject nonexistent labels and require a defined, selected local type."""
     # PEP495's offset rules distinguish a gap (offset increases) from a fold
@@ -192,18 +206,35 @@ def validate_local_clock(
         exists = tz.datetime_exists(moment)
         ambiguous = tz.datetime_ambiguous(moment)
     label = clock_label or "出生钟时"
+    issue_path = offset_field or "clock"
     if not exists:
         raise LocalClockError(
             "nonexistent_local_time",
             f"nonexistent local time：{label}处于时区偏移变动造成的跳时区间；请提供有效钟时。",
             moment,
+            issues=[{"path": issue_path, "code": "nonexistent_local_time"}],
         )
     _require_defined_local_clock(moment, clock_label)
     if ambiguous and not allow_ambiguous:
+        candidate_offsets: list[str] = []
+        for candidate in (moment.replace(fold=0), moment.replace(fold=1)):
+            if (
+                not is_unspecified_local_time(candidate)
+                and (off := candidate.utcoffset()) is not None
+            ):
+                candidate_offsets.append(format_utc_offset(off))
+        allowed = sorted(set(candidate_offsets))
+        constraints: dict[str, object] = (
+            {"valid_offsets": allowed, "expected": allowed} if allowed else {}
+        )
+        issue: dict[str, object] = {"path": issue_path, "code": "ambiguous_local_time"}
+        if constraints:
+            issue["constraints"] = constraints
         raise LocalClockError(
             "ambiguous_local_time",
             f"ambiguous local time：{label}处于时区偏移变动造成的重复区间；请用明确 UTC 偏移消除歧义。",
             moment,
+            issues=[issue],
         )
 
 

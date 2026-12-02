@@ -198,6 +198,9 @@ SPECS: list[ToolSpec] = [
         request_model_name="WesternReturnTimingRequest",
         keywords=(
             "太阳返照",
+            "日返",
+            "年返",
+            "太阳返",
             "年返照",
             "西占",
             "推运",

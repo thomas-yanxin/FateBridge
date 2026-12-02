@@ -156,6 +156,7 @@ def calculate_nongli_time(
         "analysis_day": analysis_day,
         "analysis_hour": analysis_hour,
         "analysis_minute": analysis_minute,
+        "analysis_second": analysis_second,
         "date": date_text,
         "time": time_text,
         "timezone": timezone_name,

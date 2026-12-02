@@ -101,13 +101,18 @@ def build_unknown_hour_coverage(
             boundary_warnings.append(
                 f"出生公历日 {birth_date_obj.isoformat()} 为农历正月初一，时辰/零点换日临界处农历年份需核对出生时段。"
             )
-        return {
+            if "year" not in boundary_sensitive:
+                boundary_sensitive.append("year")
+        payload: dict[str, Any] = {
             "mode": mode,
             "known_pillars": [],
             "omitted_components": omitted_components,
             "reference_clock_policy": "civil_noon_12_00_anchor_for_calendar_lookup_only",
             "boundary_warnings": boundary_warnings,
         }
+        if boundary_sensitive:
+            payload["boundary_sensitive_pillars"] = boundary_sensitive
+        return payload
 
     day_before_23 = "".join(
         BaZiCalendar.calculate_day_pillar(
@@ -149,6 +154,57 @@ def build_unknown_hour_coverage(
             },
         ]
 
+    utc8_zone = timezone(timedelta(hours=8))
+    day_start_utc8 = localize_datetime(
+        datetime(
+            birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+        ),
+        timezone_name,
+    ).astimezone(utc8_zone)
+    day_end_utc8 = localize_datetime(
+        datetime(
+            birth_date_obj.year,
+            birth_date_obj.month,
+            birth_date_obj.day,
+            23,
+            59,
+            59,
+        ),
+        timezone_name,
+    ).astimezone(utc8_zone)
+    lunar_date_candidates: list[dict[str, Any]] | None = None
+    if day_start_utc8.date() != day_end_utc8.date():
+        lunar_start = get_lunar_context(
+            NominalClockLabel.from_local_datetime(day_start_utc8),
+            timezone_name="+08:00",
+            civil_datetime=day_start_utc8,
+            hour_unknown=True,
+        )
+        lunar_end = get_lunar_context(
+            NominalClockLabel.from_local_datetime(day_end_utc8),
+            timezone_name="+08:00",
+            civil_datetime=day_end_utc8,
+            hour_unknown=True,
+        )
+        candidates = []
+        for l_ctx, u_dt in ((lunar_start, day_start_utc8), (lunar_end, day_end_utc8)):
+            if isinstance(l_ctx, dict):
+                candidates.append(
+                    {
+                        "utc8_solar_date": u_dt.date().isoformat(),
+                        "lunar_year": l_ctx["year"],
+                        "lunar_month": l_ctx["month"],
+                        "lunar_day": l_ctx["day"],
+                        "is_leap_month": l_ctx["is_leap_month"],
+                        "display": l_ctx["display"],
+                    }
+                )
+        if len(candidates) == 2 and (
+            candidates[0]["display"] != candidates[1]["display"]
+            or candidates[0]["lunar_year"] != candidates[1]["lunar_year"]
+        ):
+            lunar_date_candidates = candidates
+
     computed_pillars = ["year", "month", "day"]
     boundary_sensitive_pillars = [
         p for p in ("year", "month", "day") if p in boundary_sensitive
@@ -165,6 +221,8 @@ def build_unknown_hour_coverage(
     }
     if day_pillar_candidates is not None:
         coverage["day_pillar_candidates"] = day_pillar_candidates
+    if lunar_date_candidates is not None:
+        coverage["lunar_date_candidates"] = lunar_date_candidates
     return coverage
 
 
@@ -191,6 +249,7 @@ def apply_civil_utc8_lunar_calendar(
     civil_datetime: datetime,
     timezone_name: str,
     pillars: dict[str, tuple[str, str]] | None = None,
+    hour_unknown: bool = False,
 ) -> dict[str, Any]:
     """Compute lunar_calendar from civil UTC+8 date per GB/T 33661-2017."""
     aware_civil = localize_datetime(civil_datetime, timezone_name)
@@ -198,9 +257,11 @@ def apply_civil_utc8_lunar_calendar(
     utc8_label = NominalClockLabel.from_local_datetime(utc8_civil)
     lunar_context = get_lunar_context(
         utc8_label,
-        timezone_name=timezone_name,
+        timezone_name="+08:00",
+        seasonal_timezone=timezone_name,
         pillars=pillars,
         civil_datetime=aware_civil,
+        hour_unknown=hour_unknown,
     )
     calendar_context["lunar_calendar"] = lunar_context
     lunar_support = calendar_context["lunar_calendar_support"]
@@ -234,22 +295,25 @@ def build_birth_computation_context(
         civil_datetime=normalized_birth_time.input_datetime,
         zi_hour_policy=zi_hour_policy,
     )
+    hour_unknown = bool(getattr(person, "birth_time_unknown", False))
     birth_pillars = (
         {k: v for k, v in raw_pillars.items() if k != "hour"}
-        if getattr(person, "birth_time_unknown", False)
+        if hour_unknown
         else raw_pillars
     )
     birth_calendar_context = build_calendar_context(
         corrected_birth_datetime,
         timezone_name=normalized_birth_time.timezone,
-        pillars=raw_pillars,
+        pillars=birth_pillars,
         civil_datetime=normalized_birth_time.input_datetime,
+        hour_unknown=hour_unknown,
     )
     apply_civil_utc8_lunar_calendar(
         birth_calendar_context,
         civil_datetime=normalized_birth_time.input_datetime,
         timezone_name=normalized_birth_time.timezone,
-        pillars=raw_pillars,
+        pillars=birth_pillars,
+        hour_unknown=hour_unknown,
     )
     birth_calendar_context["birth_time_input"] = birth_clock_input_receipt(
         person, normalized_birth_time

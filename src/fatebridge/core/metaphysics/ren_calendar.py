@@ -15,6 +15,7 @@ from fatebridge.core.almanac import (
     get_lunar_context,
     get_solar_terms_for_year,
     is_calculated_solar_term,
+    localize_datetime,
 )
 from fatebridge.core.astro import time_scales, utc_policy
 from fatebridge.core.bazi.calendar import get_bazi_year
@@ -473,6 +474,7 @@ def derive_birth_year_fate_from_date(
     birth_date: str,
     analysis_date: date,
     *,
+    analysis_datetime: datetime | None = None,
     boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
     timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
 ) -> dict[str, Any]:
@@ -484,19 +486,23 @@ def derive_birth_year_fate_from_date(
             f"无效的 birth_date: {birth_date}",
             [{"path": "birth_date", "code": "invalid_birth_date"}],
         ) from exc
-    if birth_d > analysis_date:
+    analysis_moment = (
+        localize_datetime(analysis_datetime, timezone_name)
+        if analysis_datetime is not None
+        else datetime(
+            analysis_date.year, analysis_date.month, analysis_date.day, 12, 0, 0
+        )
+    )
+    if birth_d > analysis_moment.date():
         raise ParameterError(
             "birth_date 不能晚于起课日期",
             [{"path": "birth_date", "code": "birth_after_analysis"}],
         )
 
     birth_noon = datetime(birth_d.year, birth_d.month, birth_d.day, 12, 0, 0)
-    analysis_noon = datetime(
-        analysis_date.year, analysis_date.month, analysis_date.day, 12, 0, 0
-    )
 
     birth_lunar = get_lunar_context(birth_noon, timezone_name=timezone_name)
-    analysis_lunar = get_lunar_context(analysis_noon, timezone_name=timezone_name)
+    analysis_lunar = get_lunar_context(analysis_moment, timezone_name=timezone_name)
     raw_birth_lunar_year = (
         birth_lunar.get("year") if isinstance(birth_lunar, dict) else None
     )
@@ -520,7 +526,7 @@ def derive_birth_year_fate_from_date(
     lny_age = lny_analysis_year - lny_birth_year + 1
 
     lc_birth_year = get_bazi_year(birth_noon, timezone_name)
-    lc_analysis_year = get_bazi_year(analysis_noon, timezone_name)
+    lc_analysis_year = get_bazi_year(analysis_moment, timezone_name)
     lc_ganzhi, lc_branch = _year_ganzhi_for_nominal_year(lc_birth_year)
     lc_age = lc_analysis_year - lc_birth_year + 1
 

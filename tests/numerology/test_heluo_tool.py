@@ -167,11 +167,11 @@ def test_heluo_window_filter_views_empty_selected_and_source_collections() -> No
     ).payload
     years = [row["year_label"] for row in windowed["heluo_timing"]["annual_rows"]]
     expected_years = [
-        row["year_label"] for row in full_timeline if 2020 <= row["year_label"] <= 2030
+        row["year_label"] for row in full_timeline if 2019 <= row["year_label"] <= 2030
     ]
     assert years == expected_years
     assert len(years) < len(full_timeline)
-    assert all(2020 <= y <= 2030 for y in years)
+    assert all(2019 <= y <= 2030 for y in years)
     assert "yang_ling" in windowed["chart"]
     assert "yuan_tang" in windowed["judge"]
     assert "de_ti" in windowed["judge"]

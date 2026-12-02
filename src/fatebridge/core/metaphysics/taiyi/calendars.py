@@ -890,7 +890,7 @@ def build_fate_board(
     ruleset = board.get("ruleset")
     if ruleset is not None:
         ruleset["id"] = "taiyi_mingfa_v1"
-        ruleset["time_granularity"] = "year"
+        ruleset["time_granularity"] = "double_hour"
     long_cycles = board.get("long_cycles")
     if long_cycles is not None:
         long_ruleset = long_cycles.get("ruleset")

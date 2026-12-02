@@ -14,6 +14,7 @@ from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.profiles import native_factor_model
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.utils.civil_time import utc_calendar
+from fatebridge.utils.errors import EphemerisSourceError
 
 AyanamsaMode = Literal["lahiri", "true_citra", "raman", "kp", "true_pushya"]
 
@@ -134,9 +135,7 @@ def moon_longitude(
             raise ValueError("Swiss Ephemeris 无法计算 Moon。")
         model = runtime.ephemeris_model_from_retflag(flag)
         if ephemeris_policy == "require_data_files" and model not in {"swieph", "jpl"}:
-            raise ValueError(
-                f"Moon 实际使用 {model}；require_data_files 禁止星历降级。"
-            )
+            raise EphemerisSourceError("jyotish_swiss_files_required")
         ayan_flag, ayan_val = runtime.ephemeris_call(
             "get_ayanamsa_ex", jd_tt, swe.FLG_SWIEPH
         )
@@ -230,9 +229,7 @@ def positions(
                 and planet != "rahu"
                 and model not in {"swieph", "jpl"}
             ):
-                raise ValueError(
-                    f"{planet} 实际使用 {model}；require_data_files 禁止星历降级。"
-                )
+                raise EphemerisSourceError("jyotish_swiss_files_required")
             values[planet] = float(coords[0]) % 360.0
             speeds[planet] = float(coords[3])
 
@@ -242,6 +239,13 @@ def positions(
                 )
                 if eq_flag < 0 or not all(math.isfinite(eq_coords[i]) for i in (0, 1)):
                     raise ValueError(f"Swiss Ephemeris 无法计算 {planet} 赤道坐标。")
+                eq_model = runtime.ephemeris_model_from_retflag(eq_flag)
+                models.add(eq_model)
+                if ephemeris_policy == "require_data_files" and eq_model not in {
+                    "swieph",
+                    "jpl",
+                }:
+                    raise EphemerisSourceError("jyotish_swiss_files_required")
                 equatorial[planet] = {
                     "right_ascension": float(eq_coords[0]) % 360.0,
                     "declination": float(eq_coords[1]),
@@ -251,6 +255,13 @@ def positions(
                         "calc", jd_tt, pid, j2000_flags
                     )
                     if j_flag >= 0 and math.isfinite(j_coords[0]):
+                        j_model = runtime.ephemeris_model_from_retflag(j_flag)
+                        models.add(j_model)
+                        if (
+                            ephemeris_policy == "require_data_files"
+                            and j_model not in {"swieph", "jpl"}
+                        ):
+                            raise EphemerisSourceError("jyotish_swiss_files_required")
                         motion_true_j2000[planet] = {
                             "longitude": float(j_coords[0]) % 360.0,
                             "frame": "mean_dynamical_ecliptic_equinox_J2000",
@@ -275,6 +286,7 @@ def positions(
         midheaven = float(ascmc[1]) % 360.0
         armc = float(ascmc[2]) % 360.0
 
+    physical_source = next(iter(models)) if len(models) == 1 else "mixed"
     return {
         "ayanamsa": ayanamsa,
         "ayanamsa_degrees": float(ayanamsa_deg),
@@ -291,12 +303,13 @@ def positions(
         "cheshta_model": cheshta_model,
         "node_mode": node_mode,
         "ephemeris_policy": ephemeris_policy,
+        "ephemeris_model": physical_source,
         "ephemeris_models": sorted(models),
         "ephemeris_by_body": body_models,
-        "physical_ephemeris_source": models.pop() if len(models) == 1 else "mixed",
+        "physical_ephemeris_source": physical_source,
         "julian_day_ut1": jd_ut1,
         "julian_day_tt": jd_tt,
-        "julian_day_utc": float(birth.utc_calendar.julian_day()),
+        "julian_day_utc": float(birth.effective_utc_calendar.julian_day()),
         "time_scale_context": {
             "method": times.method,
             "future_leap_seconds_assumed_unchanged": times.future_leap_seconds_assumed_unchanged,

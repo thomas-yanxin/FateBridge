@@ -121,6 +121,7 @@ class IpipBigFiveOutput(ProjectedOutput):
     status: ScaleStatus | None = None
     domain_filter: BigFiveDomain | None = None
     item_count: int | None = None
+    response_scale: dict[str, str] | None = None
     items: list[IpipItemDefinitionOutput] | None = None
     answered_count: int | None = None
     missing_count: int | None = None
@@ -197,6 +198,7 @@ class JungianTypeOutput(ProjectedOutput):
     status: ScaleStatus | None = None
     axis_filter: JungianAxis | None = None
     item_count: int | None = None
+    response_scale: dict[str, str] | None = None
     items: list[JungianItemDefinitionOutput] | None = None
     answered_count: int | None = None
     missing_count: int | None = None
@@ -286,6 +288,7 @@ class RomanticCompetenceOutput(ProjectedOutput):
     status: ScaleStatus | None = None
     dimension_filter: RomanticDimension | None = None
     item_count: int | None = None
+    response_scale: dict[str, str] | None = None
     items: list[RomanticItemDefinitionOutput] | None = None
     answered_count: int | None = None
     missing_count: int | None = None
@@ -413,6 +416,7 @@ class EnneagramOutput(ProjectedOutput):
     status: ScaleStatus | None = None
     type_filter: EnneagramTypeKey | None = None
     item_count: int | None = None
+    response_scale: dict[str, str] | None = None
     items: list[EnneagramItemDefinitionOutput] | None = None
     answered_count: int | None = None
     missing_count: int | None = None

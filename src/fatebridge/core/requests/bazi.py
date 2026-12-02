@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from fatebridge.core.requests.base import AnalysisDateFields, FateBridgeBaseRequest
 from fatebridge.core.requests.birth import (
@@ -10,6 +10,7 @@ from fatebridge.core.requests.birth import (
     BaziClockRequest,
     OptionalUnknownBirthHourMixin,
 )
+from fatebridge.utils.data import SEXAGENARY_INDEX
 
 LITERAL_PILLAR_PATTERN = "^[甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥]$"
 
@@ -41,6 +42,15 @@ class BaziSourceCompareRequest(FateBridgeBaseRequest):
         pattern=LITERAL_PILLAR_PATTERN,
         description="原样时柱；必须已经明确，不能猜生时或套示例",
     )
+
+    @field_validator("year_pillar", "month_pillar", "day_pillar", "hour_pillar")
+    @classmethod
+    def _validate_sixty_jiazi(cls, value: str) -> str:
+        if value not in SEXAGENARY_INDEX:
+            raise ValueError(
+                f"无效干支组合「{value}」：须符合六十甲子阴阳配对（阳干配阳支、阴干配阴支）。"
+            )
+        return value
 
 
 class BaziOverviewRequest(OptionalUnknownBirthHourMixin, BaziClockRequest):

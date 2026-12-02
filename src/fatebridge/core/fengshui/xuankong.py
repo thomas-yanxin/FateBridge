@@ -374,10 +374,13 @@ class FlightDetails(TypedDict):
 
 class XuankongChart(TypedDict):
     candidate_id: str
+    school: str
     period_number: int
     facing: MountainEntry
     sitting: MountainEntry
     chart_mode: str
+    ti_gua_applied: bool
+    replacement_applied: bool
     mode_reason: str
     facing_subband: str | None
     adjacent_mountain: str | None
@@ -610,6 +613,7 @@ class NatalInterpretationResult(TypedDict):
 
 class XuankongNatalResult(TypedDict):
     status: Literal["partial", "complete"]
+    school: str
     subject_id: str
     period_context: PeriodContext | dict[str, object]
     orientation_context: dict[str, object]
@@ -1350,10 +1354,15 @@ def _chart(
     )
     return {
         "candidate_id": f"{period}:{sitting['name']}-{facing['name']}:{mode}",
+        "school": "shenshi_zhongzhou_v1",
         "period_number": period,
         "facing": facing,
         "sitting": sitting,
         "chart_mode": mode,
+        "ti_gua_applied": mode == "ti_gua",
+        "replacement_applied": bool(
+            mountain["replacement_applied"] or water["replacement_applied"]
+        ),
         "mode_reason": reason,
         "facing_subband": facing_subband,
         "adjacent_mountain": adjacent_mountain,
@@ -2130,6 +2139,7 @@ def xuankong_natal(req: XuankongRequest) -> XuankongNatalResult:
         orientation_ctx["facing_mountain"] = facing_mountain_zh
     result: XuankongNatalResult = {
         "status": "partial",
+        "school": "shenshi_zhongzhou_v1",
         "subject_id": house.object_id if house is not None else "house",
         "period_context": period if period is not None else {},
         "orientation_context": orientation_ctx,

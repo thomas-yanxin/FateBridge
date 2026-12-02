@@ -506,6 +506,7 @@ class DashaBirthBalance(PartialOutput):
 
 class Vimshottari(PartialOutput):
     method_id: str | None = None
+    ephemeris_model: str | None = AUDIT_FACT
     year_basis: str | None = None
     year_days: float | None = None
     analysis_datetime: str | None = None

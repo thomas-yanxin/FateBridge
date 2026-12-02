@@ -16,6 +16,7 @@ class MayanCalendarRequest(FateBridgeBaseRequest):
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "analysis_year, analysis_month, and analysis_day must be provided all-or-none; when combined with analysis_datetime, dates must match",
+        "analysis_date must be on or after birth_date",
         "person2_birth_year, person2_birth_month, and person2_birth_day must be provided all-or-none",
     )
 
@@ -109,6 +110,34 @@ class MayanCalendarRequest(FateBridgeBaseRequest):
                     "analysis_datetime 的公历日期与 analysis_year/month/day 不一致",
                     {"path": "analysis_datetime"},
                 )
+
+        effective_analysis_ymd: tuple[int, int, int] | None = None
+        if len(analysis_present) == 3:
+            assert self.analysis_year is not None
+            assert self.analysis_month is not None
+            assert self.analysis_day is not None
+            effective_analysis_ymd = (
+                self.analysis_year,
+                self.analysis_month,
+                self.analysis_day,
+            )
+        elif self.analysis_datetime is not None:
+            effective_analysis_ymd = (
+                self.analysis_datetime.year,
+                self.analysis_datetime.month,
+                self.analysis_datetime.day,
+            )
+
+        if effective_analysis_ymd is not None and effective_analysis_ymd < (
+            self.birth_year,
+            self.birth_month,
+            self.birth_day,
+        ):
+            raise PydanticCustomError(
+                "chronology_error",
+                "analysis_date 不能早于 birth_date",
+                {"path": "analysis_year"},
+            )
 
         p2_parts = (
             ("person2_birth_year", self.person2_birth_year),

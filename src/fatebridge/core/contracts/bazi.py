@@ -718,6 +718,7 @@ class SolarTermsForYearOutput(ProjectedOutput):
     analysis_type: str | None = None
     jieqi_year: list[SolarTerm] | None = None
     year: int | str | None = None
+    warnings: list[str] | None = None
 
 
 class LunarCalendarTimeOutput(ProjectedOutput):
@@ -740,3 +741,4 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     person_info: PersonInfo | None = None
     time_ganzhi: str | None = None
     year_ganzhi: str | None = None
+    warnings: list[str] | None = None

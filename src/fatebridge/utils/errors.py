@@ -141,6 +141,8 @@ class EphemerisSourceError(DomainSourceError, ValueError):
         "jpl_kinematics_outside_source": "Requested analytic kinematics are outside the selected DE441 source interval",
         "jpl_mixed_request": "Strict JPL mode cannot mix an explicit analytical ephemeris request",
         "jpl_swiss_file_requirement_conflict": "Explicit JPL selection cannot satisfy require_swiss_files=true; that option requires Swiss compressed data files",
+        "human_design_swiss_files_required": "Human Design requires Swiss Ephemeris compressed data files (.se1); install them with 'fatebridge fetch-ephe --profile human_design' or configure SE_EPHE_PATH",
+        "jyotish_swiss_files_required": "Jyotish require_data_files mode requires Swiss Ephemeris data files (.se1); install them or configure SE_EPHE_PATH",
         "jpl_native_fallback": "Native calculation downgraded from the selected strict JPL kernel",
         "jpl_native_failed": "Native calculation failed with the selected strict JPL kernel",
         "invalid_range": "Invalid physical ephemeris file range",
@@ -501,12 +503,16 @@ def handle_calculation_error(
         }
 
     if isinstance(error, ValueError):
-        return {
+        payload: dict[str, Any] = {
             "error": str(error).strip() or f"{operation}输入无效",
             "error_code": VALIDATION_ERROR_CODE,
             "status_code": 400,
             "retryable": False,
         }
+        error_issues = getattr(error, "issues", None)
+        if isinstance(error_issues, list) and error_issues:
+            payload["issues"] = error_issues
+        return payload
 
     cause = error.__cause__ or error
     frames = " -> ".join(

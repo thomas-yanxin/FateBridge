@@ -158,6 +158,7 @@ class NameProfileOutput(PartialOutput):
     digit_counts: Annotated[DigitCountsOutput | None, FULL_FACT] = None
     word_numbers: Annotated[list[WordNumberEntryOutput] | None, FULL_FACT] = None
     letter_breakdown: list[LetterBreakdownEntryOutput] | None = None
+    ignored_characters: list[str] | None = None
 
 
 class TransitLetterOutput(PartialOutput):
@@ -236,6 +237,7 @@ class NumerologyProvenance(AuditOutput):
     pinnacle_boundary_rule: str | None = None
     life_period_cycle_boundary_rule: str | None = None
     y_vowel_rule: str | None = None
+    name_transliteration_rule: str | None = None
     primary_grid_lines: dict[str, list[int]] | None = None
     minor_grid_diagonals: dict[str, list[int]] | None = None
 
@@ -258,4 +260,5 @@ class NumerologyOutput(ProjectedOutput):
     name_profile: NameProfileOutput | None = None
     timing: NumerologyTimingOutput | None = None
     compatibility: NumerologyCompatibilityOutput | None = None
+    warnings: list[str] | None = None
     provenance: Annotated[NumerologyProvenance | None, FULL_FACT] = None

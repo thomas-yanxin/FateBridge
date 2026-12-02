@@ -14,3 +14,5 @@ class PlaceLookupOutput(ProjectedOutput):
     status: str | None = None
     resolved: Object | None = None
     candidates: list[JsonValue] | None = None
+    candidates_total_count: int | None = None
+    candidates_truncated: bool | None = None

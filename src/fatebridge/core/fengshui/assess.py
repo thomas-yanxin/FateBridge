@@ -174,6 +174,22 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                 }
                 findings.append(entry)
                 add_element(entry, palace["annual_star"])
+            elif annual_layer.get("periods"):
+                for period in annual_layer["periods"]:
+                    palace = period["palaces"][location]
+                    entry = {
+                        **common,
+                        "method": "annual_stars",
+                        "aspect": "location",
+                        "direction": location,
+                        "effective_year": period["effective_year"],
+                        "period_start": period.get("start"),
+                        "period_end": period.get("end"),
+                        "annual_star_number": palace["annual_star_number"],
+                        "annual_star": palace["annual_star"],
+                    }
+                    findings.append(entry)
+                    add_element(entry, palace["annual_star"])
             else:
                 missing.extend(annual_layer["missing_inputs"])
         if "monthly_stars" in layers:
@@ -189,6 +205,24 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                 }
                 findings.append(entry)
                 add_element(entry, palace["monthly_star"])
+            elif monthly_layer.get("periods"):
+                for period in monthly_layer["periods"]:
+                    palace = period["palaces"][location]
+                    entry = {
+                        **common,
+                        "method": "monthly_stars",
+                        "aspect": "location",
+                        "direction": location,
+                        "effective_solar_year": period.get("effective_solar_year"),
+                        "solar_month_number": period.get("solar_month_number"),
+                        "month_branch": period.get("month_branch"),
+                        "period_start": period.get("start"),
+                        "period_end": period.get("end"),
+                        "monthly_star_number": palace["monthly_star_number"],
+                        "monthly_star": palace["monthly_star"],
+                    }
+                    findings.append(entry)
+                    add_element(entry, palace["monthly_star"])
             else:
                 missing.extend(monthly_layer["missing_inputs"])
             daily_layer = monthly_layer.get("daily_stars")

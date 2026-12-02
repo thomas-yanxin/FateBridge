@@ -772,10 +772,12 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         default_body = rest_default.json()
         assert "item_breakdown" not in default_body
         assert "provenance" not in default_body
-        assert default_body["run_metadata"]["omitted_views"] == [
-            "item_breakdown",
-            "audit",
-        ]
+        expected_omitted = (
+            ["tie_candidates", "item_breakdown", "audit"]
+            if tool_name == "enneagram"
+            else ["item_breakdown", "audit"]
+        )
+        assert default_body["run_metadata"]["omitted_views"] == expected_omitted
 
         rest_full = client.post(rest_path, params={"include": "*"}, json=score_payload)
         assert rest_full.status_code == 200

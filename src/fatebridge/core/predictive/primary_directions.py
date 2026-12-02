@@ -15,6 +15,12 @@ from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.cartesian import Matrix
 from fatebridge.core.astro.earth_attitude import earth_attitude
 from fatebridge.core.astro.ephemeris import fast_swe_call
+from fatebridge.core.astro.equatorial_directions import (
+    PRIMARY_DIRECTION_TIME_KEY_RATES,
+    PrimaryDirectionEquatorialContext,
+    build_primary_direction_equatorial_context,
+    primary_direction_houses_armc,
+)
 from fatebridge.core.astro.geometry import (
     Angle,
     native_lahiri_ayanamsha,
@@ -81,14 +87,6 @@ PRIMARY_DIRECTION_METHOD_COORDINATES = {
     "equatorial": ("right_ascension", "赤经"),
     "astroapp_alchabitius": ("alcabitius_pole", "斜升度"),
     "fatebridge_mundane_semiarc": ("mundane_semiarc", "半弧度"),
-}
-
-PRIMARY_DIRECTION_TIME_KEY_RATES: dict[str, float] = {
-    "ptolemy": 1.0,
-    "naibod": 0.98564733,
-    "cardan": 0.98666667,
-    "solar_arc": 0.98564733,
-    "van_dam": 0.98564733,
 }
 
 PRIMARY_DIRECTION_BOUNDS_SYSTEM = "egyptian_bounds"
@@ -166,38 +164,6 @@ def primary_direction_coordinate_runtime_meta(pd_method: str) -> tuple[str, str]
     return "ecliptic_runtime_reference_fallback", "native_ecliptic_reference_fallback"
 
 
-@dataclass(frozen=True)
-class PrimaryDirectionEquatorialContext:
-    ut1: UT1Instant
-    tt: TTInstant
-    obliquity: float
-    longitude_origin: float
-    armc: float
-    native_to_house: Matrix | None = None
-
-    @property
-    def julian_day(self) -> float:
-        return self.ut1.as_float()
-
-
-def build_primary_direction_equatorial_context(
-    birth_info: AstroBirthInfo,
-) -> PrimaryDirectionEquatorialContext:
-    times = birth_info.time_scales
-    if times.tt is None:
-        raise ModuleNotFoundError("Swiss Ephemeris is required for primary directions")
-    attitude = earth_attitude(swe, times.ut1, julian_day_tt=times.tt)
-    armc = (attitude.house_sidereal_degrees + birth_info.longitude) % 360
-    return PrimaryDirectionEquatorialContext(
-        times.ut1,
-        times.tt,
-        attitude.reduction.house_obliquity,
-        attitude.reduction.house_longitude_origin,
-        float(armc),
-        attitude.reduction.native_to_house,
-    )
-
-
 def point_equatorial_position(
     point_name: str,
     natal_subject: Any,
@@ -232,51 +198,6 @@ def point_equatorial_position(
         obliquity=context.obliquity,
         longitude_origin=context.longitude_origin,
     )
-
-
-def primary_direction_houses_armc(
-    *,
-    armc: float,
-    latitude: float,
-    obliquity: float,
-    house_code: bytes = b"P",
-    longitude_origin: float = 0.0,
-    zodiac_offset: float = 0.0,
-) -> tuple[float, float, list[float]]:
-    """Compute (ascendant, midheaven, 12 house cusps) at a directed ARMC via swe.houses_armc."""
-    if swe is None:
-        raise ModuleNotFoundError(
-            "Swiss Ephemeris is required for primary direction houses"
-        )
-    code = house_code.upper()
-    query_code = b"E" if code == b"W" else house_code
-    try:
-        cusp_values, angle_values = swe.houses_armc(
-            armc % 360.0,
-            latitude,
-            obliquity,
-            query_code,
-            0.0,
-        )
-    except native_ephemeris_errors(swe):
-        cusp_values, angle_values = swe.houses_armc(
-            armc % 360.0,
-            latitude,
-            obliquity,
-            b"O",
-            0.0,
-        )
-    asc_lon = normalize_angle(float(angle_values[0]) + longitude_origin - zodiac_offset)
-    mc_lon = normalize_angle(float(angle_values[1]) + longitude_origin - zodiac_offset)
-    if code == b"W":
-        first_cusp = float((int(asc_lon // 30.0) % 12) * 30.0)
-        cusps = [normalize_angle(first_cusp + i * 30.0) for i in range(12)]
-    else:
-        cusps = [
-            normalize_angle(float(c) + longitude_origin - zodiac_offset)
-            for c in cusp_values[:12]
-        ]
-    return asc_lon, mc_lon, cusps
 
 
 def semiarc_degrees_for_declination(latitude: float, declination: float) -> float:
@@ -493,9 +414,9 @@ def _spherical_direct_arc(
     Returns (None, "circumpolar") when a point does not rise/set or reach the target circle.
     """
     canon = _canonical_pd_method(method)
-    if sig_name == "midheaven":
+    if sig_name in {"midheaven", "house_10"}:
         return (prom_ra - armc) % 360.0, None
-    if sig_name == "imum_coeli":
+    if sig_name in {"imum_coeli", "house_4"}:
         return (prom_ra - (armc + 180.0)) % 360.0, None
 
     phi = math.radians(latitude)
@@ -632,6 +553,40 @@ def _spherical_direct_arc(
     return (oa_p - oa_s) % 360.0, None
 
 
+def _alcabitius_circle_coordinate(
+    ra: float,
+    dec: float,
+    *,
+    armc: float,
+    latitude: float,
+) -> float | None:
+    """Compute Alcabitius 0..360 mundane position via proportional semiarc pole."""
+    dsa = semiarc_degrees_for_declination(latitude, dec)
+    if dsa <= 0.0 or dsa >= 180.0:
+        return None
+    tan_phi = math.tan(math.radians(latitude))
+    tan_dec = math.tan(math.radians(dec))
+    e = normalize_signed_angle(ra - armc)
+    if abs(e) <= dsa + 1e-9:
+        k = e / dsa
+        hem = 1.0 if e >= 0.0 else -1.0
+        u = hem * tan_phi * min(1.0, abs(k)) * tan_dec
+        if abs(u) >= 1.0:
+            return None
+        oa_off = normalize_signed_angle((ra - math.degrees(math.asin(u))) - armc)
+        return normalize_angle(90.0 - oa_off)
+    raic = (armc + 180.0) % 360.0
+    nsa = 180.0 - dsa
+    e_ic = normalize_signed_angle(ra - raic)
+    k = e_ic / nsa
+    hem = -1.0 if e_ic >= 0.0 else 1.0
+    u = hem * tan_phi * min(1.0, abs(k)) * tan_dec
+    if abs(u) >= 1.0:
+        return None
+    oa_ic_off = normalize_signed_angle((ra - math.degrees(math.asin(u))) - raic)
+    return normalize_angle(270.0 - oa_ic_off)
+
+
 def _mundane_circle_coordinate(
     ra: float,
     dec: float,
@@ -643,6 +598,10 @@ def _mundane_circle_coordinate(
     """Compute a 0..360 mundane circle angle (Asc=0, MC=90, Dsc=180, IC=270)."""
     canon = _canonical_pd_method(method)
     e_deg = normalize_signed_angle(ra - armc)
+    if canon == "equatorial":
+        return normalize_angle(90.0 - e_deg)
+    if canon == "alcabitius":
+        return _alcabitius_circle_coordinate(ra, dec, armc=armc, latitude=latitude)
     if canon == "campanus":
         phi = math.radians(latitude)
         dec_r = math.radians(dec)
@@ -681,6 +640,42 @@ def _mundane_direct_arc(
 ) -> float | None:
     """Return exact direct equatorial ΔRAMC [0, 360) for promissor to reach target_c in mundo."""
     canon = _canonical_pd_method(method)
+    if canon == "equatorial":
+        return (prom_ra + target_c - 90.0 - armc) % 360.0
+    if canon == "alcabitius":
+        steps = 24
+        step = 360.0 / steps
+        for idx in range(steps):
+            a0 = (armc + idx * step) % 360.0
+            a1 = (armc + (idx + 1) * step) % 360.0
+            c0 = _alcabitius_circle_coordinate(
+                prom_ra, prom_dec, armc=a0, latitude=latitude
+            )
+            c1 = _alcabitius_circle_coordinate(
+                prom_ra, prom_dec, armc=a1, latitude=latitude
+            )
+            if c0 is None or c1 is None:
+                return None
+            d0 = normalize_signed_angle(c0 - target_c)
+            d1 = normalize_signed_angle(c1 - target_c)
+            if abs(d1 - d0) < 90.0 and (d0 == 0.0 or (d0 <= 0.0 <= d1)):
+                lo, hi = idx * step, (idx + 1) * step
+                for _ in range(44):
+                    mid = 0.5 * (lo + hi)
+                    cm = _alcabitius_circle_coordinate(
+                        prom_ra, prom_dec, armc=(armc + mid) % 360.0, latitude=latitude
+                    )
+                    if cm is None:
+                        return None
+                    dm = normalize_signed_angle(cm - target_c)
+                    if dm == 0.0 or (hi - lo) < 1e-11:
+                        return mid % 360.0
+                    if dm < 0.0:
+                        lo = mid
+                    else:
+                        hi = mid
+                return (0.5 * (lo + hi)) % 360.0
+        return None
     if canon == "regiomontanus":
         m_rad = math.radians(90.0 - target_c)
         tan_phi = math.tan(math.radians(latitude))
@@ -1400,6 +1395,7 @@ def build_primary_direction_chart_payload(
     pd_method: str,
     pd_time_key: str,
     pd_type: Literal["direct", "converse"],
+    direction_mode: str = "zodiacal",
     coordinate_system: str,
     coordinate_label: str,
     approximation: str,
@@ -1634,6 +1630,7 @@ def build_primary_direction_chart_payload(
         "pd_type": pd_type,
         "direction_mode": "converse" if pd_type == "converse" else "direct",
         "direction_mode_label": "逆推" if pd_type == "converse" else "顺推",
+        "pd_direction_mode": direction_mode,
         "coordinate_system": coordinate_system,
         "coordinate_label": coordinate_label,
         "current_arc_degrees": arc_float,
@@ -1661,6 +1658,10 @@ def build_primary_direction_chart_payload(
         ),
         "asc_sign": asc_sign,
     }
+    if len(resolved_hits) < payload["aspects_total_count"]:
+        payload["aspects_truncated"] = True
+    if len(resolved_exact_hits) < payload["exact_aspects_total_count"]:
+        payload["exact_aspects_truncated"] = True
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:

@@ -7,12 +7,14 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.astro.birth_clock import resolve_solar_epoch
-from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
+from fatebridge.core.astro.physical_epoch import PhysicalEpoch, local_leap_second_label
 from fatebridge.core.astro.time_scales import EphemerisTime, ephemeris_time
 from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
 )
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_birth_place_context
@@ -64,11 +66,45 @@ class AstroBirthInfo:
         )
 
     @property
+    def is_leap_second(self) -> bool:
+        return bool(
+            self.native_epoch is not None and self.native_epoch.utc_is_leap_second
+        )
+
+    @property
     def utc_calendar(self) -> UTCCalendar:
         return utc_calendar(self.physical_datetime)
 
     @property
+    def effective_utc_calendar(self) -> UTCCalendar:
+        if self.is_leap_second:
+            return utc_calendar(self.physical_datetime + timedelta(seconds=1))
+        return self.utc_calendar
+
+    @property
+    def local_isoformat(self) -> str:
+        if self.is_leap_second and self.native_epoch is not None:
+            if (
+                self.native_epoch.utc_label is not None
+                and self.local_datetime.tzinfo is not None
+            ):
+                rendered = local_leap_second_label(
+                    self.native_epoch.utc_label, self.local_datetime.tzinfo
+                )
+                if rendered is not None:
+                    return rendered
+            text = self.local_datetime.isoformat()
+            return text.replace(":59+", ":60+").replace(":59.", ":60.")
+        return self.local_datetime.isoformat()
+
+    @property
     def utc_isoformat(self) -> str:
+        if (
+            self.is_leap_second
+            and self.native_epoch is not None
+            and self.native_epoch.utc_label
+        ):
+            return self.native_epoch.utc_label
         return self.utc_calendar.isoformat()
 
     @property
@@ -126,10 +162,11 @@ def build_astro_birth_info(
     birth_day: int,
     birth_hour: int,
     birth_minute: int = 0,
-    birth_second: int = 0,
+    birth_second: int | None = 0,
     birth_microsecond: int = 0,
     birth_clock_basis: str = "civil",
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     birth_longitude: float | None = None,
     birth_latitude: float | None = None,
     name: str | None = None,
@@ -139,6 +176,9 @@ def build_astro_birth_info(
     require_resolved_timezone: bool = False,
     allow_native_solar_epoch: bool = False,
 ) -> AstroBirthInfo:
+    resolved_second = 0 if birth_second is None else int(birth_second)
+    if not 0 <= resolved_second <= 60:
+        raise ValueError("出生秒须为0至60的整数；60仅用于已公布UTC闰秒")
     place_context = resolve_birth_place_context(birth_place)
     timezone_name = birth_timezone or place_context.timezone or "UTC"
     timezone_source: Literal["birth_timezone", "birth_place", "default_utc"] = (
@@ -163,13 +203,15 @@ def build_astro_birth_info(
             raise ValueError(
                 "Local solar birth clocks require birth_timezone omitted and use_true_solar_time=false"
             )
+        if resolved_second == 60:
+            raise ValueError("UTC闰秒60仅适用于民用UTC时钟")
         wall = datetime(
             birth_year,
             birth_month,
             birth_day,
             birth_hour,
             birth_minute,
-            birth_second,
+            resolved_second,
             birth_microsecond,
         )
         epoch, conversion = resolve_solar_epoch(
@@ -206,34 +248,40 @@ def build_astro_birth_info(
             timezone_source="solar_clock_conversion",
             native_epoch=epoch,
         )
-    tzinfo = parse_timezone_name(timezone_name)
-    local_datetime = datetime(
+    carrier_second = 59 if resolved_second == 60 else resolved_second
+    wall_local = datetime(
         birth_year,
         birth_month,
         birth_day,
         birth_hour,
         birth_minute,
-        birth_second,
+        carrier_second,
         birth_microsecond,
-        tzinfo=tzinfo,
     )
-    validate_local_clock(local_datetime)
+    local_datetime = resolve_civil_clock(
+        wall_local,
+        timezone_name,
+        birth_utc_offset,
+        offset_field="birth_utc_offset",
+        timezone_field="birth_timezone",
+    )
     recorded_datetime = local_datetime
+    native_epoch: PhysicalEpoch | None = None
+    utc_datetime: datetime | None
+    if resolved_second == 60:
+        utc_anchor = local_datetime.astimezone(timezone.utc)
+        leap = ConfirmedLeapSecond.from_utc_anchor(utc_anchor)
+        native_epoch = PhysicalEpoch.from_tt(leap.tt)
+        utc_datetime = None
+    else:
+        utc_datetime = utc_calendar(local_datetime).as_datetime()
     # Always preserve the physical civil instant; solar_datetime is a wall-clock
     # label only, never a shifted zone timestamp.
     correction_minutes = 0.0
     solar_datetime = None
     if use_true_solar_time:
         adjustment = calculate_solar_time_adjustment(
-            datetime(
-                birth_year,
-                birth_month,
-                birth_day,
-                birth_hour,
-                birth_minute,
-                birth_second,
-                birth_microsecond,
-            ),
+            wall_local,
             timezone_name,
             effective_longitude,
             strategy=SOLAR_TIME_STRATEGY_APPARENT,
@@ -244,7 +292,6 @@ def build_astro_birth_info(
             solar_datetime = local_datetime + solar_delta
         except OverflowError:
             solar_datetime = None
-    utc_datetime = utc_calendar(local_datetime).as_datetime()
     return AstroBirthInfo(
         name=(name or "未提供").strip() or "未提供",
         birth_place=(birth_place or "未提供").strip() or "未提供",
@@ -258,14 +305,15 @@ def build_astro_birth_info(
         solar_datetime=solar_datetime,
         recorded_datetime=recorded_datetime,
         timezone_source=timezone_source,
+        native_epoch=native_epoch,
     )
 
 
 def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any]:
-    """Lazily resolve birth_place into coordinates/timezone and drop cross-family padding fields."""
+    """Lazily resolve birth_place into coordinates/timezone while preserving birth_second and birth_utc_offset."""
     resolved = dict(payload)
-    for unused_field in ("birth_second", "birth_utc_offset"):
-        resolved.pop(unused_field, None)
+    if resolved.get("birth_second") is None:
+        resolved["birth_second"] = 0
     birth_place = resolved.get("birth_place")
     longitude = resolved.get("birth_longitude")
     latitude = resolved.get("birth_latitude")

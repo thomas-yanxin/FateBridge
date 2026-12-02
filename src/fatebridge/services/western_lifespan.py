@@ -98,7 +98,9 @@ def _prepare_chart(
         birth_day=birth_kwargs["birth_day"],
         birth_hour=birth_kwargs["birth_hour"],
         birth_minute=birth_kwargs.get("birth_minute", 0),
+        birth_second=birth_kwargs.get("birth_second", 0),
         birth_timezone=birth_kwargs.get("birth_timezone"),
+        birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
         birth_longitude=birth_kwargs["birth_longitude"],
         birth_latitude=birth_kwargs["birth_latitude"],
         name=birth_kwargs.get("name"),
@@ -299,6 +301,7 @@ def calculate_distributions(
     *,
     time_key: str = "ptolemy",
     max_age_years: float = 90.0,
+    max_age_explicit: bool = False,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     window_start: str | None = None,
@@ -320,6 +323,7 @@ def calculate_distributions(
         natal_reference,
         time_key=time_key,
         max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
         birth_datetime=birth_info.local_datetime,
         window_start=window_start,
         window_end=window_end,
@@ -348,6 +352,7 @@ def calculate_balbillus(
     start_planet: str = "sun",
     mode: str = "nearest",
     max_age_years: float = 120.0,
+    max_age_explicit: bool = False,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     window_start: str | None = None,
@@ -364,6 +369,7 @@ def calculate_balbillus(
         start_planet=start_planet,
         mode=mode,
         max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
         birth_datetime=birth_info.local_datetime,
         window_start=window_start,
         window_end=window_end,
@@ -425,6 +431,7 @@ def calculate_yearsystem129(
     *,
     start_planet: str = "sun",
     max_age_years: float = 129.0,
+    max_age_explicit: bool = False,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
     window_start: str | None = None,
@@ -440,6 +447,7 @@ def calculate_yearsystem129(
         natal_reference,
         start_planet=start_planet,
         max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
         birth_datetime=birth_info.local_datetime,
         window_start=window_start,
         window_end=window_end,
@@ -545,6 +553,7 @@ def calculate_planetary_arc(
 def calculate_persian_directed(
     *,
     max_age_years: float = 90.0,
+    max_age_explicit: bool = False,
     max_hits: int | None = None,
     house_system: str = "placidus",
     zodiac_type: str = "tropical",
@@ -557,22 +566,29 @@ def calculate_persian_directed(
     birth_info, natal_subject, natal_reference, sect = _prepare_chart(
         house_system=house_system, zodiac_type=zodiac_type, **birth_kwargs
     )
+    asc_resolved = is_ascendant_resolved(natal_subject)
     persian_targets = [*PERSIAN_TARGET_BODIES, "midheaven"]
-    if is_ascendant_resolved(natal_subject):
+    if asc_resolved:
         persian_targets.append("ascendant")
     natal_longitudes = extract_named_longitudes(natal_subject, persian_targets)
-    house_cusps = [
-        point_absolute_position(natal_subject, point_name)
-        for point_name in HOUSE_CUSP_POINTS
-    ]
+    house_cusps = (
+        [
+            point_absolute_position(natal_subject, point_name)
+            for point_name in HOUSE_CUSP_POINTS
+        ]
+        if asc_resolved
+        else []
+    )
     payload = build_persian_directed_payload(
         natal_longitudes,
         house_cusps,
         birth_datetime=birth_info.local_datetime,
         max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
         max_hits=max_hits,
         window_start=window_start,
         window_end=window_end,
+        include_angular_cusps=False,
     )
     context = _analysis_context(
         label=label,
@@ -593,6 +609,7 @@ def calculate_persian_directed(
 def calculate_age_point(
     *,
     max_age_years: float = 72.0,
+    max_age_explicit: bool = False,
     zodiac_type: str = "tropical",
     window_start: str | None = None,
     window_end: str | None = None,
@@ -616,6 +633,7 @@ def calculate_age_point(
         natal_longitudes,
         koch_cusps,
         max_age_years=max_age_years,
+        max_age_explicit=max_age_explicit,
         birth_datetime=birth_info.local_datetime,
         window_start=window_start,
         window_end=window_end,
@@ -682,15 +700,19 @@ def calculate_vedicprog(
     payload["progressed_datetime"] = progression["progressed_datetime"]
     payload["calculation_options"] = progression["calculation_options"]
     if window_start is not None or window_end is not None:
-        prog_events, prog_events_total = scan_sidereal_progression_events(
-            birth_info,
-            natal_longitudes=natal_longitudes,
-            window_start=window_start,
-            window_end=window_end,
-            max_hits=max_hits,
+        prog_events, prog_events_total, scanned_movers, scanned_targets = (
+            scan_sidereal_progression_events(
+                birth_info,
+                natal_longitudes=natal_longitudes,
+                window_start=window_start,
+                window_end=window_end,
+                max_hits=max_hits,
+            )
         )
         payload["aspect_events"] = prog_events
         payload["aspect_events_total_count"] = prog_events_total
+        payload["scanned_movers"] = scanned_movers
+        payload["scanned_targets"] = scanned_targets
         if len(prog_events) < prog_events_total:
             payload["aspect_events_truncated"] = True
         if window_start is not None:

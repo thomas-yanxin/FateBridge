@@ -422,7 +422,14 @@ def lookup_trigram_by_code(code: str) -> dict[str, Any]:
 
 def _gua_name_key(name: str) -> str:
     return (
-        name.strip().replace("卦", "").translate(str.maketrans("兌離恆無", "兑离恒无"))
+        name.strip()
+        .replace("卦", "")
+        .translate(
+            str.maketrans(
+                "兌離恆無鹹剝復觀頤漸歸豐渙節濟臨蠱賁晉損隨習",
+                "兑离恒无咸剥复观颐渐归丰涣节济临蛊贲晋损随习",
+            )
+        )
     )
 
 

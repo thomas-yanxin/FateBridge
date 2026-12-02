@@ -9,6 +9,7 @@ from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
 from fatebridge.core.astro import runtime
+from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
 from fatebridge.core.astro.physical_epoch import utc_from_tt as physical_utc_from_tt
 from fatebridge.core.astro.time_scales import ephemeris_time, ut1_from_tt
 from fatebridge.core.astro.tt_epoch import TTInstant
@@ -44,43 +45,6 @@ class BirthClock:
     leap_second: bool
     jd_tt: float | None
     evidence: dict[str, Any] | None
-
-
-@dataclass(frozen=True)
-class ConfirmedLeapSecond:
-    """A confirmed UTC second 60, with second 59 as its datetime carrier."""
-
-    utc_anchor: datetime
-    offset_before: int
-    offset_after: int
-
-    @classmethod
-    def from_utc_anchor(cls, utc: datetime) -> ConfirmedLeapSecond:
-        if (utc.hour, utc.minute, utc.second) != (23, 59, 59):
-            raise ValueError("当地60秒未对应UTC闰秒分钟，不能归并到下一秒")
-        effective_date = (utc.date() + timedelta(days=1)).isoformat()
-        entries = leap_table()["entries"]
-        for previous, following in zip(entries, entries[1:]):
-            before = previous["tai_minus_utc_seconds"]
-            after = following["tai_minus_utc_seconds"]
-            if following["effective_date"] == effective_date and after - before == 1:
-                return cls(utc, before, after)
-        raise ValueError("冻结IERS记录未确认该UTC闰秒，不推测未来插秒")
-
-    @property
-    def effective(self) -> datetime:
-        return self.utc_anchor + timedelta(seconds=1)
-
-    @property
-    def tt(self) -> TTInstant:
-        return TTInstant.from_utc(
-            self.effective, tai_minus_utc_seconds=self.offset_before
-        )
-
-    @property
-    def utc_label(self) -> str:
-        utc = self.utc_anchor
-        return utc.isoformat()[:17] + f"60.{utc.microsecond:06d}+00:00"
 
 
 class EpochTime(TypedDict):
@@ -205,7 +169,7 @@ def sun_at_tt(
     if not math.isfinite(longitude_degrees):
         raise RuntimeError("Swiss Ephemeris 太阳位置或实际后端标记无效")
     if require_swiss_files and model != "swieph":
-        raise RuntimeError("设计时刻求解要求 Swiss Ephemeris 数据文件")
+        raise EphemerisSourceError("human_design_swiss_files_required")
     if backend == "moshier" and model != "moshier":
         raise RuntimeError("设计时刻参考后端未实际采用 Moshier")
     return longitude_degrees % 360.0

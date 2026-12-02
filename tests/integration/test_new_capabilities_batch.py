@@ -178,10 +178,12 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
     assert core_key in sdk_default
     assert "item_breakdown" not in sdk_default
     assert "provenance" not in sdk_default
-    assert sdk_default["run_metadata"]["omitted_views"] == [
-        "item_breakdown",
-        "audit",
-    ]
+    expected_omitted = (
+        ["tie_candidates", "item_breakdown", "audit"]
+        if tool_name == "enneagram"
+        else ["item_breakdown", "audit"]
+    )
+    assert sdk_default["run_metadata"]["omitted_views"] == expected_omitted
 
     rest_client = _rest_client(monkeypatch)
     rest_resp = rest_client.post(rest_path, json=score_args, params={"as_of": as_of})
@@ -202,7 +204,7 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
             {
                 "tool": tool_name,
                 "arguments": score_args,
-                "include": ["item_breakdown", "audit"],
+                "include": expected_omitted,
                 "as_of": as_of,
             },
         )

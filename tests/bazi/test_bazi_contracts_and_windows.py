@@ -285,7 +285,30 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         ),
         spec=daily_spec,
     )
+    # Under default day_rollover_at_23, 2026-04-08 23:00..23:59:59 belongs to 2026-04-09.
     assert [row["date"] for row in daily_out["daily_timeline"]] == [
+        "2026-04-06",
+        "2026-04-07",
+        "2026-04-08",
+        "2026-04-09",
+    ]
+    assert daily_out["daily_timeline"][-1]["start"].startswith("2026-04-08T23:00:00")
+
+    daily_midnight_out = deliver_response(
+        execute_with_receipt(
+            daily_spec,
+            daily_spec.request_model(
+                **{
+                    **base_daily,
+                    "zi_hour_policy": "night_zi_same_day_next_hour_stem",
+                    "window_start": "2026-04-06T00:00:00+08:00",
+                    "window_end": "2026-04-08T23:59:59+08:00",
+                }
+            ),
+        ),
+        spec=daily_spec,
+    )
+    assert [row["date"] for row in daily_midnight_out["daily_timeline"]] == [
         "2026-04-06",
         "2026-04-07",
         "2026-04-08",

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from datetime import datetime, timedelta
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
@@ -434,6 +435,33 @@ def _gregorian_lichun_bounds(year: int, zone: str) -> dict[str, Any]:
     }
 
 
+def lichun_range_overlaps_window(
+    start_year: int,
+    end_year: int,
+    timezone: str,
+    window_start: str | None,
+    window_end: str | None,
+) -> bool:
+    """Return True iff the Lichun interval [lichun(start_year), lichun(end_year+1)) overlaps window."""
+    if not (1 <= start_year <= end_year <= 9998):
+        return False
+    start_term = _solar_terms_for_context_year(
+        start_year, timezone, start_year, term_index=2
+    )[0]
+    end_term = _solar_terms_for_context_year(
+        end_year + 1, timezone, end_year + 1, term_index=2
+    )[0]
+    end_inclusive = datetime.fromisoformat(end_term.calendar.isoformat()) - timedelta(
+        microseconds=1
+    )
+    return overlaps_window(
+        start_term.calendar.isoformat(),
+        end_inclusive,
+        window_start,
+        window_end,
+    )
+
+
 def build_heluo_timing(
     chart: dict[str, Any],
     birth_ganzhi: str,
@@ -464,10 +492,10 @@ def build_heluo_timing(
             row
             for row in compact_rows
             if isinstance(row.get("year_label"), int)
-            and 1 <= row["year_label"] <= 9999
-            and overlaps_window(
-                f"{row['year_label']:04d}-01-01",
-                f"{row['year_label']:04d}-12-31",
+            and lichun_range_overlaps_window(
+                row["year_label"],
+                row["year_label"],
+                timezone,
                 window_start,
                 window_end,
             )

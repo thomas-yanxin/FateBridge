@@ -143,26 +143,45 @@ def yangzhai_sanyao(
 ) -> dict[str, Any] | None:
     """Evaluate 《阳宅三要》 (门/主/灶) trigram relations & East/West 4-house coherence."""
     directions = raw_rule_data("directions")
-    role_dirs: dict[str, str] = {}
+    role_candidates: dict[str, list[tuple[str, Any]]] = {
+        "door": [],
+        "master_room": [],
+        "stove": [],
+    }
     for p in placements:
-        if (
-            p.purpose == "door"
-            and p.location_direction is not None
-            and "door" not in role_dirs
-        ):
-            role_dirs["door"] = p.location_direction
-        elif (
-            p.purpose == "bed"
-            and p.location_direction is not None
-            and "master_room" not in role_dirs
-        ):
-            role_dirs["master_room"] = p.location_direction
-        elif (
-            p.purpose == "stove"
-            and p.facing_direction is not None
-            and "stove" not in role_dirs
-        ):
-            role_dirs["stove"] = p.facing_direction
+        if p.purpose == "door" and p.location_direction is not None:
+            role_candidates["door"].append((p.location_direction, p))
+        elif p.purpose == "bed" and p.location_direction is not None:
+            role_candidates["master_room"].append((p.location_direction, p))
+        elif p.purpose == "stove" and p.facing_direction is not None:
+            role_candidates["stove"].append((p.facing_direction, p))
+
+    role_dirs: dict[str, str] = {}
+    selected_objects: dict[str, str | None] = {}
+    ambiguous_roles: list[str] = []
+    candidates_summary: dict[str, list[dict[str, Any]]] = {}
+    for role, entries in role_candidates.items():
+        if not entries:
+            continue
+        primaries = [
+            item for item in entries if getattr(item[1], "is_primary", None) is True
+        ]
+        if len(primaries) == 1:
+            chosen_dir, chosen_obj = primaries[0]
+        else:
+            if len(entries) > 1:
+                ambiguous_roles.append(role)
+                candidates_summary[role] = [
+                    {
+                        "object_id": getattr(obj, "object_id", None),
+                        "direction": direction,
+                        "is_primary": getattr(obj, "is_primary", None),
+                    }
+                    for direction, obj in entries
+                ]
+            chosen_dir, chosen_obj = entries[0]
+        role_dirs[role] = chosen_dir
+        selected_objects[role] = getattr(chosen_obj, "object_id", None)
 
     if not role_dirs:
         return None
@@ -216,12 +235,46 @@ def yangzhai_sanyao(
         )
     return {
         "nodes": nodes,
+        "selection_status": (
+            "ambiguous_multiple_placements" if ambiguous_roles else "resolved"
+        ),
+        "selected_object_ids": selected_objects,
+        **({"ambiguous_roles": ambiguous_roles} if ambiguous_roles else {}),
+        **({"role_candidates": candidates_summary} if candidates_summary else {}),
         "east_west_coherence": coherence,
         "relations": relations,
         "complete_sanyao": all(
             k in role_dirs for k in ("door", "master_room", "stove")
         ),
     }
+
+
+def _minggua_candidate(
+    year: int,
+    convention: str,
+    subject_id: str,
+    *,
+    candidate_only: bool = False,
+) -> dict[str, Any]:
+    directions = raw_rule_data("directions")
+    raw = wrap9(1 - (year - 1864) if convention == "male" else 5 + (year - 1864))
+    number = (2 if convention == "male" else 8) if raw == 5 else raw
+    trigram = next(
+        i["trigram"] for i in directions.values() if i["palace_number"] == number
+    )
+    entry: dict[str, Any] = {
+        "effective_year": year,
+        "gender": convention,
+        "raw_number": raw,
+        "palace_number": number,
+        "substitution": raw == 5,
+        "trigram": trigram,
+        "group": "east" if number in {1, 3, 4, 9} else "west",
+        "sectors": sectors(trigram, subject_id, "personal_minggua"),
+    }
+    if candidate_only:
+        entry["candidate_only"] = True
+    return entry
 
 
 def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]:
@@ -290,8 +343,13 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
             time["effective_year_status"] = "requires_confirmation"
             required_year_input = "confirmed_birth_year_due_to_undefined_local_clock"
         elif uncertain_boundary:
+            time["effective_year_status"] = "requires_confirmation"
+            time["candidate_effective_years"] = [day.year - 1, day.year]
             required_year_input = "confirmed_birth_year_due_to_boundary_precision"
         else:
+            if year is None:
+                time["effective_year_status"] = "requires_confirmation"
+                time["candidate_effective_years"] = [day.year - 1, day.year]
             required_year_input = "birth_at_on_year_boundary"
     if year is None:
         missing.append(f"occupants.{subject_id}.{required_year_input}")
@@ -300,29 +358,21 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
         missing.append(f"occupants.{subject_id}.gender")
 
     candidates: list[dict[str, Any]] = []
+    conventions = [known_gender] if known_gender else ["male", "female"]
     if year is not None:
-        directions = raw_rule_data("directions")
-        for convention in [known_gender] if known_gender else ["male", "female"]:
-            raw = wrap9(
-                1 - (year - 1864) if convention == "male" else 5 + (year - 1864)
-            )
-            number = (2 if convention == "male" else 8) if raw == 5 else raw
-            trigram = next(
-                i["trigram"]
-                for i in directions.values()
-                if i["palace_number"] == number
-            )
-            candidates.append(
-                {
-                    "gender": convention,
-                    "raw_number": raw,
-                    "palace_number": number,
-                    "substitution": raw == 5,
-                    "trigram": trigram,
-                    "group": "east" if number in {1, 3, 4, 9} else "west",
-                    "sectors": sectors(trigram, subject_id, "personal_minggua"),
-                }
-            )
+        for convention in conventions:
+            candidates.append(_minggua_candidate(year, convention, subject_id))
+    else:
+        raw_cands = time.get("candidate_effective_years")
+        if isinstance(raw_cands, list):
+            for cand_year in raw_cands:
+                if isinstance(cand_year, int):
+                    for convention in conventions:
+                        candidates.append(
+                            _minggua_candidate(
+                                cand_year, convention, subject_id, candidate_only=True
+                            )
+                        )
     return {
         "status": "partial" if missing else "complete",
         "subject_id": subject_id,
@@ -449,14 +499,19 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
             )
         for o in occupants:
             if placement.applies_to_occupant(o["subject_id"]):
-                for c in o["candidates"]:
+                for entry in o["candidates"]:
+                    entry_ctx = (
+                        {"candidate_effective_year": entry["effective_year"]}
+                        if o["status"] == "partial" and "effective_year" in entry
+                        else {}
+                    )
                     bases.append(
                         (
                             o["subject_id"],
                             "occupant",
-                            c["sectors"],
-                            c["gender"],
-                            {},
+                            entry["sectors"],
+                            entry["gender"],
+                            entry_ctx,
                             o["status"] == "partial",
                         )
                     )

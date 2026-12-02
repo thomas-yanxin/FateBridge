@@ -44,6 +44,7 @@ from fatebridge.core.ephemeris_runtime import (
     swe,
 )
 from fatebridge.utils.astro_vocab import canonical_body_id, canonical_sign_id
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import (
     UTCCalendar,
     ZonedCalendar,
@@ -129,6 +130,7 @@ def build_native_subject(
     longitude: float,
     latitude: float,
     timezone_name: str,
+    utc_offset: str | None = None,
     house_system: str = "P",
     zodiac_type: str = "tropical",
     physical_epoch: PhysicalEpoch | None = None,
@@ -138,8 +140,13 @@ def build_native_subject(
         raise ValueError("Supply exactly one civil datetime or physical epoch")
     chart_timezone = parse_timezone_name(timezone_name)
     if local_datetime is not None and local_datetime.utcoffset() is None:
-        local_datetime = local_datetime.replace(tzinfo=chart_timezone)
-        validate_local_clock(local_datetime)
+        if utc_offset is not None:
+            local_datetime = resolve_civil_clock(
+                local_datetime, timezone_name, utc_offset
+            )
+        else:
+            local_datetime = local_datetime.replace(tzinfo=chart_timezone)
+            validate_local_clock(local_datetime)
     if not math.isfinite(longitude) or not -180 <= longitude <= 180:
         raise ValueError("Invalid chart longitude")
     if not math.isfinite(latitude) or not -90 < latitude < 90:

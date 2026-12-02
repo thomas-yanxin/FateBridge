@@ -138,7 +138,7 @@ def build_annual_profection_payload(
         we_utc = (
             utc_calendar(parse_window_bound(window_end, is_end=True))
             if window_end is not None
-            else utc_calendar(analysis_datetime).shifted(timedelta(days=5 * 365))
+            else ws_utc.shifted(timedelta(days=5 * 365))
         )
         ws_local = ZonedCalendar(ws_utc, zone).require_datetime()
         we_local = ZonedCalendar(we_utc, zone).require_datetime()
@@ -310,7 +310,7 @@ def build_given_year_payload(
         we_utc = (
             utc_calendar(parse_window_bound(window_end, is_end=True))
             if window_end is not None
-            else year_end_utc
+            else ws_utc.shifted(timedelta(days=366))
         )
         ws_local = ZonedCalendar(ws_utc, birth_zone).require_datetime()
         we_local = ZonedCalendar(we_utc, birth_zone).require_datetime()
