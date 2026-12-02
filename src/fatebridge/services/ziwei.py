@@ -181,12 +181,6 @@ def _resolve_ziwei_analysis_clock(
         if defaulted_date
         else None
     )
-    clock_fold: int | None = None
-    clock_offset: str | None = None
-    if clock_now is not None and analysis_hour is None:
-        clock_fold = clock_now.fold
-        offset = clock_now.utcoffset()
-        clock_offset = format_utc_offset(offset) if offset is not None else None
     anchor: date | None = None
     if analysis_day is None and has_window:
         anchor_year = (
@@ -250,8 +244,8 @@ def _resolve_ziwei_analysis_clock(
             resolved_hour,
             resolved_minute,
             0,
-            clock_fold,
-            clock_offset,
+            None,
+            None,
         ),
         {
             "basis": basis,

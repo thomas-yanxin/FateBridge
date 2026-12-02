@@ -9,6 +9,7 @@ These are source-family computations, not physical accuracy certification.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sys
@@ -28,6 +29,8 @@ from fatebridge.core.astro.tdb import geocentric_tdb_state
 from fatebridge.core.ephemeris_download import (
     ensure_dataset,
     is_auto_download_enabled,
+    regular_file_signature,
+    release_file_record,
 )
 from fatebridge.core.ephemeris_installation import default_de441_dir
 from fatebridge.utils.errors import EphemerisSourceError
@@ -178,15 +181,32 @@ def source_details() -> dict[str, object]:
 
 
 @lru_cache(maxsize=2)
-def _coefficients(index: int, archive_dir: str) -> array[float]:
+def _coefficients(
+    index: int,
+    archive_dir: str,
+    file_sig: tuple[int, ...],
+    expected_bytes: int,
+    expected_sha256: str,
+) -> array[float]:
+    _ = file_sig
     parameters = _parameters()
     chunk = parameters["chunks"][index]
+    chunk_path = Path(archive_dir).joinpath(chunk["file"])
+    if chunk_path.is_symlink():
+        raise EphemerisSourceError("jpl_kinematics_invalid")
     try:
-        packed = Path(archive_dir).joinpath(chunk["file"]).read_bytes()
+        packed = chunk_path.read_bytes()
+        if (
+            len(packed) != expected_bytes
+            or hashlib.sha256(packed).hexdigest() != expected_sha256
+        ):
+            raise EphemerisSourceError("jpl_kinematics_invalid")
         data = unpack_records(
             packed,
             [RecordBlock(chunk["record_count"], parameters["record_size_words"] * 8)],
         )
+    except EphemerisSourceError:
+        raise
     except (FileNotFoundError, NotADirectoryError) as error:
         raise EphemerisSourceError("de441_archive_missing") from error
     except (OSError, ValueError, EOFError, zlib.error) as error:
@@ -218,7 +238,23 @@ def barycentric_state(
     archive_dir = resolved_archive_dir(allow_auto_download=True)
     if archive_dir is None:
         raise EphemerisSourceError("de441_archive_missing")
-    words = _coefficients(chunk, str(archive_dir))
+    chunk_file = p["chunks"][chunk]["file"]
+    chunk_path = archive_dir / chunk_file
+    if chunk_path.is_symlink():
+        raise EphemerisSourceError("jpl_kinematics_invalid")
+    file_sig = regular_file_signature(chunk_path)
+    if file_sig is None:
+        raise EphemerisSourceError("de441_archive_missing")
+    record = release_file_record(
+        "de441", chunk_file, invalid_reason="jpl_kinematics_invalid"
+    )
+    words = _coefficients(
+        chunk,
+        str(archive_dir),
+        file_sig,
+        record["bytes"],
+        record["sha256"],
+    )
     elapsed = epoch - Fraction(start + index * span)
     states = []
     names = (

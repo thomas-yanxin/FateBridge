@@ -21,11 +21,16 @@ from fatebridge.core.analytic_solar import (
     aberration,
     apparent_ecliptic,
 )
-from fatebridge.core.ephemeris_download import ensure_dataset, is_auto_download_enabled
+from fatebridge.core.ephemeris_download import (
+    ensure_dataset,
+    is_auto_download_enabled,
+    regular_file_signature,
+    release_file_record,
+    verify_cached_file,
+)
 from fatebridge.core.ephemeris_installation import default_spk_dir
 from fatebridge.core.native_solar_loader import (
     bisect_forward_crossing,
-    file_signature,
     is_finite_number,
     validate_crossing_inputs,
     validate_forward_bracket,
@@ -40,7 +45,12 @@ LOCK = RLock()
 
 
 def _signature(path: Path) -> tuple[int, ...]:
-    return file_signature(path, "solar_spk_unavailable")
+    if path.is_symlink():
+        raise EphemerisSourceError("solar_spk_invalid")
+    sig = regular_file_signature(path)
+    if sig is None:
+        raise EphemerisSourceError("solar_spk_unavailable")
+    return sig
 
 
 class _KernelSun:
@@ -155,14 +165,51 @@ class _KernelSun:
 
 
 @lru_cache(maxsize=2)
-def _load(path: Path, signature: tuple[int, ...]) -> _KernelSun:
+def _load(
+    path: Path,
+    signature: tuple[int, ...],
+    expected_bytes: int | None = None,
+    expected_sha256: str | None = None,
+) -> _KernelSun:
+    if expected_bytes is not None and expected_sha256 is not None:
+        if not verify_cached_file(
+            path, {"bytes": expected_bytes, "sha256": expected_sha256}
+        ):
+            raise EphemerisSourceError("solar_spk_invalid")
     return _KernelSun(path, signature)
+
+
+def _load_managed_spk(candidate: Path) -> _KernelSun:
+    if candidate.is_symlink():
+        raise EphemerisSourceError("solar_spk_invalid")
+    record = release_file_record(
+        "solar_spk", "solar-de440.bsp", invalid_reason="solar_spk_invalid"
+    )
+    if not verify_cached_file(candidate, record):
+        if not candidate.exists():
+            downloaded = ensure_dataset(
+                "solar_spk", dest=candidate.parent, explicit_mode=True
+            )
+            if downloaded is None:
+                raise EphemerisSourceError("solar_spk_unavailable")
+        elif is_auto_download_enabled("solar_spk", explicit_mode=True):
+            ensure_dataset("solar_spk", dest=candidate.parent, explicit_mode=True)
+        if candidate.is_symlink() or not verify_cached_file(candidate, record):
+            raise EphemerisSourceError("solar_spk_invalid")
+    resolved = candidate.resolve()
+    return _load(resolved, _signature(resolved), record["bytes"], record["sha256"])
 
 
 def _selected() -> _KernelSun:
     explicit = get_solar_spk_file()
+    managed = default_spk_dir() / "solar-de440.bsp"
     if explicit:
-        path = Path(explicit).expanduser().resolve()
+        raw_path = Path(explicit).expanduser()
+        if raw_path.is_symlink():
+            raise EphemerisSourceError("solar_spk_invalid")
+        path = raw_path.resolve()
+        if path == managed.resolve():
+            return _load_managed_spk(managed)
         if (
             path.name == "solar-de440.bsp"
             and not path.is_file()
@@ -170,14 +217,7 @@ def _selected() -> _KernelSun:
         ):
             ensure_dataset("solar_spk", dest=path.parent, explicit_mode=True)
         return _load(path, _signature(path))
-    default_dir = default_spk_dir()
-    candidate = default_dir / "solar-de440.bsp"
-    if not candidate.is_file():
-        downloaded = ensure_dataset("solar_spk", dest=default_dir, explicit_mode=True)
-        if downloaded is None:
-            raise EphemerisSourceError("solar_spk_unavailable")
-    resolved = candidate.resolve()
-    return _load(resolved, _signature(resolved))
+    return _load_managed_spk(managed)
 
 
 def cache_key() -> tuple[Any, ...]:

@@ -325,19 +325,40 @@ def _normal_lunar_datetime_span(timezone_name: str) -> tuple[datetime, datetime]
     )
 
 
+def _supported_lunar_window_bounds(
+    ws_bound: WindowValue | None,
+    we_bound: WindowValue | None,
+    *,
+    year_divide: ZiweiYearDivide,
+    timezone_name: str,
+) -> tuple[datetime, datetime] | None:
+    """Return local [min_dt, max_dt] span when lunar-new-year window lies within 1900..2100."""
+    if year_divide != "lunar_new_year":
+        return None
+    min_dt, max_dt = _normal_lunar_datetime_span(timezone_name)
+    if ws_bound is not None and isinstance(ws_bound, datetime):
+        if utc_ordering_key(ws_bound) < utc_ordering_key(min_dt):
+            return None
+    if we_bound is not None and isinstance(we_bound, datetime):
+        if utc_ordering_key(we_bound) > utc_ordering_key(max_dt):
+            return None
+    return min_dt, max_dt
+
+
 def _window_within_supported_lunar_range(
     ws_bound: WindowValue | None,
     we_bound: WindowValue | None,
     timezone_name: str,
 ) -> bool:
-    min_dt, max_dt = _normal_lunar_datetime_span(timezone_name)
-    if ws_bound is not None and isinstance(ws_bound, datetime):
-        if utc_ordering_key(ws_bound) < utc_ordering_key(min_dt):
-            return False
-    if we_bound is not None and isinstance(we_bound, datetime):
-        if utc_ordering_key(we_bound) > utc_ordering_key(max_dt):
-            return False
-    return True
+    return (
+        _supported_lunar_window_bounds(
+            ws_bound,
+            we_bound,
+            year_divide="lunar_new_year",
+            timezone_name=timezone_name,
+        )
+        is not None
+    )
 
 
 def _resolve_window_bounds_for_divide(
@@ -491,16 +512,22 @@ def _age_bounds(
     assert birth_lunar_date is not None
     start_yr = birth_effective_year + nominal_age - 1
     end_yr = birth_effective_year + nominal_age
-    if 1900 <= start_yr <= 2099:
+    if 1900 <= start_yr <= 2100:
         start_d = (
             birth_eff_date
             if nominal_age == 1 and birth_eff_date is not None
-            else _lunar_birthday_in_year(start_yr, birth_lunar_date)
+            else min(
+                _lunar_birthday_in_year(start_yr, birth_lunar_date),
+                LUNAR_SUPPLEMENT_END,
+            )
         )
     else:
         start_d = date(max(1, min(9999, start_yr)), 1, 1)
-    if 1900 <= end_yr <= 2099:
-        end_d = _lunar_birthday_in_year(end_yr, birth_lunar_date) - timedelta(days=1)
+    if 1900 <= end_yr <= 2100:
+        end_d = min(
+            _lunar_birthday_in_year(end_yr, birth_lunar_date) - timedelta(days=1),
+            LUNAR_SUPPLEMENT_END,
+        )
     else:
         end_d = date(max(1, min(9999, end_yr)), 12, 31)
     return _lunar_date_bounds_local(
@@ -537,6 +564,7 @@ def build_decadal_list(
     birth_lunar_date: Mapping[str, Any] | None = None,
     birth_eff_date: date | None = None,
     timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
+    truncation_out: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     resolved_year_divide = validate_year_divide(year_divide)
     resolved_day_divide = validate_day_divide(day_divide)
@@ -555,6 +583,16 @@ def build_decadal_list(
     )
     ws_bound_year = ws_bound.year if ws_bound is not None else None
     we_bound_year = we_bound.year if we_bound is not None else None
+    supported_span = (
+        _supported_lunar_window_bounds(
+            ws_bound,
+            we_bound,
+            year_divide=resolved_year_divide,
+            timezone_name=timezone_name,
+        )
+        if has_window
+        else None
+    )
     rows: list[dict[str, Any]] = []
     for p in ordered:
         lo_age, hi_age = (int(x) for x in str(p["daxian"]).split("~"))
@@ -575,26 +613,68 @@ def build_decadal_list(
                     we_bound_year is not None and start_year - 1 > we_bound_year
                 ):
                     continue
-                decade_start = _age_bounds(
-                    lo_age,
-                    birth_effective_year=birth_lunar_year,
-                    age_divide=resolved_age_divide,
-                    year_divide=resolved_year_divide,
-                    timezone_name=timezone_name,
-                    day_divide=resolved_day_divide,
-                    birth_lunar_date=birth_lunar_date,
-                    birth_eff_date=birth_eff_date,
-                )[0]
-                decade_end = _age_bounds(
-                    hi_age,
-                    birth_effective_year=birth_lunar_year,
-                    age_divide=resolved_age_divide,
-                    year_divide=resolved_year_divide,
-                    timezone_name=timezone_name,
-                    day_divide=resolved_day_divide,
-                    birth_lunar_date=birth_lunar_date,
-                    birth_eff_date=birth_eff_date,
-                )[1]
+                truncated_end_date: str | None = None
+                if supported_span is not None:
+                    min_dt, max_dt = supported_span
+                    if start_year > 2100 or end_year < 1899:
+                        continue
+                    decade_start = (
+                        min_dt
+                        if start_year < 1899
+                        else _age_bounds(
+                            lo_age,
+                            birth_effective_year=birth_lunar_year,
+                            age_divide=resolved_age_divide,
+                            year_divide=resolved_year_divide,
+                            timezone_name=timezone_name,
+                            day_divide=resolved_day_divide,
+                            birth_lunar_date=birth_lunar_date,
+                            birth_eff_date=birth_eff_date,
+                        )[0]
+                    )
+                    if end_year > 2100:
+                        decade_end: WindowValue = max_dt
+                        truncated_end_date = LUNAR_SUPPLEMENT_END.isoformat()
+                    else:
+                        decade_end = _age_bounds(
+                            hi_age,
+                            birth_effective_year=birth_lunar_year,
+                            age_divide=resolved_age_divide,
+                            year_divide=resolved_year_divide,
+                            timezone_name=timezone_name,
+                            day_divide=resolved_day_divide,
+                            birth_lunar_date=birth_lunar_date,
+                            birth_eff_date=birth_eff_date,
+                        )[1]
+                        if (
+                            resolved_age_divide == "birthday"
+                            and end_year == 2100
+                            and isinstance(decade_end, datetime)
+                            and utc_ordering_key(decade_end) > utc_ordering_key(max_dt)
+                        ):
+                            decade_end = max_dt
+                            truncated_end_date = LUNAR_SUPPLEMENT_END.isoformat()
+                else:
+                    decade_start = _age_bounds(
+                        lo_age,
+                        birth_effective_year=birth_lunar_year,
+                        age_divide=resolved_age_divide,
+                        year_divide=resolved_year_divide,
+                        timezone_name=timezone_name,
+                        day_divide=resolved_day_divide,
+                        birth_lunar_date=birth_lunar_date,
+                        birth_eff_date=birth_eff_date,
+                    )[0]
+                    decade_end = _age_bounds(
+                        hi_age,
+                        birth_effective_year=birth_lunar_year,
+                        age_divide=resolved_age_divide,
+                        year_divide=resolved_year_divide,
+                        timezone_name=timezone_name,
+                        day_divide=resolved_day_divide,
+                        birth_lunar_date=birth_lunar_date,
+                        birth_eff_date=birth_eff_date,
+                    )[1]
                 if not overlaps_window(
                     decade_start,
                     decade_end,
@@ -602,6 +682,17 @@ def build_decadal_list(
                     we_bound,
                 ):
                     continue
+                if truncated_end_date is not None and truncation_out is not None:
+                    truncation_out.append(
+                        {
+                            "section": "decadal_list",
+                            "period": p["daxian_period"],
+                            "age_range": p["daxian"],
+                            "start_year": start_year,
+                            "end_year": end_year,
+                            "clamped_end_date": truncated_end_date,
+                        }
+                    )
             entry["start_year"] = start_year
             entry["end_year"] = end_year
         rows.append(entry)
@@ -625,6 +716,7 @@ def build_yearly_list(
     birth_lunar_date: Mapping[str, Any] | None = None,
     birth_eff_date: date | None = None,
     timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
+    truncation_out: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
     resolved_year_divide = validate_year_divide(year_divide)
     resolved_day_divide = validate_day_divide(day_divide)
@@ -639,7 +731,18 @@ def build_yearly_list(
         if has_window
         else (None, None)
     )
+    supported_span = (
+        _supported_lunar_window_bounds(
+            ws_bound,
+            we_bound,
+            year_divide=resolved_year_divide,
+            timezone_name=timezone_name,
+        )
+        if has_window
+        else None
+    )
     rows: list[dict[str, Any]] = []
+    truncated_2100 = False
 
     def _emit_row(
         yr: int,
@@ -648,6 +751,7 @@ def build_yearly_list(
         seg_start: WindowValue | None = None,
         seg_end: WindowValue | None = None,
     ) -> None:
+        nonlocal truncated_2100
         stem, branch = lunar_year_ganzhi(yr)
         palace = _palace_by_branch(palaces, branch)
         entry: dict[str, Any] = {
@@ -675,6 +779,8 @@ def build_yearly_list(
                 natal_year_branch, age, resolved_gender
             )
         rows.append(entry)
+        if has_window and supported_span is not None and yr == 2100:
+            truncated_2100 = True
 
     birthday_split = (
         has_window
@@ -686,6 +792,8 @@ def build_yearly_list(
     )
     for offset in range(count):
         yr = start_lunar_year + offset
+        if has_window and supported_span is not None and (yr < 1899 or yr > 2100):
+            continue
         if birthday_split:
             yr_start, yr_end = _year_bounds_for_divide(
                 yr,
@@ -742,6 +850,14 @@ def build_yearly_list(
                 continue
         age = yr - birth_lunar_year + 1
         _emit_row(yr, age)
+    if truncated_2100 and truncation_out is not None:
+        truncation_out.append(
+            {
+                "section": "yearly_list",
+                "lunar_year": 2100,
+                "clamped_end_date": LUNAR_SUPPLEMENT_END.isoformat(),
+            }
+        )
     return rows
 
 
@@ -1268,6 +1384,7 @@ def build_ziwei_horoscope(
         ),
     }
     has_window = window_start is not None or window_end is not None
+    truncation_records: list[dict[str, Any]] = []
     birth_lunar_date = age_calendar.get("birth_lunar_date")
     birth_eff_date = (
         _effective_age_date(birth_seed.input_datetime, resolved_day_divide)
@@ -1286,6 +1403,7 @@ def build_ziwei_horoscope(
         birth_lunar_date=birth_lunar_date,
         birth_eff_date=birth_eff_date,
         timezone_name=target_seed.timezone,
+        truncation_out=truncation_records,
     )
     if has_window:
         ws_yr, we_yr, _, _ = _window_year_span(
@@ -1313,6 +1431,7 @@ def build_ziwei_horoscope(
             birth_lunar_date=birth_lunar_date,
             birth_eff_date=birth_eff_date,
             timezone_name=target_seed.timezone,
+            truncation_out=truncation_records,
         )
     else:
         if daxian.get("status") == "computed":
@@ -1367,14 +1486,14 @@ def build_ziwei_horoscope(
         month_yr_divide: ZiweiYearDivide = (
             "lichun" if is_exact_month else "lunar_new_year"
         )
-        month_in_supported_normal = (
-            month_yr_divide == "lunar_new_year"
-            and _window_within_supported_lunar_range(
-                ws_bound, we_bound, target_seed.timezone
-            )
+        month_supported_span = _supported_lunar_window_bounds(
+            ws_bound,
+            we_bound,
+            year_divide=month_yr_divide,
+            timezone_name=target_seed.timezone,
         )
         for yr in range(max(min_yr, ws_yr), we_yr + 1):
-            if month_in_supported_normal and (yr < 1899 or yr > 2100):
+            if month_supported_span is not None and (yr < 1899 or yr > 2100):
                 continue
             yr_start, yr_end = _year_bounds_for_divide(
                 yr,
@@ -1388,23 +1507,35 @@ def build_ziwei_horoscope(
             yr_doujun = compute_doujun_branch(
                 yr_branch, natal_month, chart["hour_branch"]
             )
-            monthly_rows.extend(
-                build_monthly_list(
-                    palaces,
-                    target_year_stem=yr_stem,
-                    doujun_branch=yr_doujun,
-                    sihua_rules=sihua_rules,
-                    target_lunar_year=yr,
-                    target_solar_year=yr if is_exact_month else None,
-                    window_start=window_start,
-                    window_end=window_end,
-                    rule_profile=rule_profile,
-                    natal_leap_month_policy=leap_policy,
-                    horoscope_divide=resolved_horoscope_divide,
-                    day_divide=resolved_day_divide,
-                    timezone_name=target_seed.timezone,
-                )
+            yr_months = build_monthly_list(
+                palaces,
+                target_year_stem=yr_stem,
+                doujun_branch=yr_doujun,
+                sihua_rules=sihua_rules,
+                target_lunar_year=yr,
+                target_solar_year=yr if is_exact_month else None,
+                window_start=window_start,
+                window_end=window_end,
+                rule_profile=rule_profile,
+                natal_leap_month_policy=leap_policy,
+                horoscope_divide=resolved_horoscope_divide,
+                day_divide=resolved_day_divide,
+                timezone_name=target_seed.timezone,
             )
+            monthly_rows.extend(yr_months)
+            if (
+                month_supported_span is not None
+                and yr == 2100
+                and any(row.get("lunar_month") == 12 for row in yr_months)
+            ):
+                truncation_records.append(
+                    {
+                        "section": "monthly_list",
+                        "lunar_year": 2100,
+                        "lunar_month": 12,
+                        "clamped_end_date": LUNAR_SUPPLEMENT_END.isoformat(),
+                    }
+                )
         result["monthly_list"] = monthly_rows
     else:
         target_yr = exact_bazi_year if is_exact_month else int(target_state.lunar_year)
@@ -1434,5 +1565,14 @@ def build_ziwei_horoscope(
                 day_divide=resolved_day_divide,
             ),
             "nominal_age_rule": age_calendar["rule"],
+        }
+    if truncation_records:
+        result["coverage"] = {
+            "status": "partial",
+            "supported_calendar_end": LUNAR_SUPPLEMENT_END.isoformat(),
+            "truncated_sections": list(
+                dict.fromkeys(str(item["section"]) for item in truncation_records)
+            ),
+            "unverified_bounds": truncation_records,
         }
     return result

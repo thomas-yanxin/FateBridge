@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from fatebridge.utils.civil_time import parse_iso_datetime
 from fatebridge.utils.errors import ParameterError
 
 NumerologySystem = Literal["pythagorean", "chaldean"]
@@ -830,7 +831,7 @@ def _resolve_analysis_date(
             parsed_dt = analysis_datetime
         elif isinstance(analysis_datetime, str):
             try:
-                parsed_dt = datetime.fromisoformat(analysis_datetime)
+                parsed_dt = parse_iso_datetime(analysis_datetime)
             except ValueError as exc:
                 raise ParameterError(
                     f"analysis_datetime 格式无效：{analysis_datetime}",

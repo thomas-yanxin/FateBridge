@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 
+import fatebridge
 from fatebridge.core.ziwei.calendar import (
     build_ziwei_analysis_seed,
     build_ziwei_person_seed,
@@ -16,6 +17,7 @@ from fatebridge.core.ziwei.chart import build_ziwei_chart
 from fatebridge.core.ziwei.horoscope import build_ziwei_horoscope
 from fatebridge.core.ziwei.tables import ZIWEI_SIHUA_RULES
 from fatebridge.utils.birth_input import create_person_info
+from fatebridge.utils.errors import ParameterError
 
 SCOPES = ["decadal", "minor_limit", "yearly", "monthly", "daily", "hourly"]
 BIRTH = dict(birth_year=1994, birth_month=8, birth_day=23, birth_hour=14, gender="male")
@@ -272,3 +274,124 @@ def test_exact_monthly_list_respects_birth_between_cny_and_lichun(
     assert row["solar_month_ordinal"] == 12
     assert row["palace_branch"] == h["scopes"]["monthly"]["branch"]
     assert row["mutagen"] == h["scopes"]["monthly"]["mutagen"]
+
+
+def test_lunar_window_upper_bound_intersection_and_coverage_truncation() -> None:
+    # Born 2000-05-15 (lunar 2000): decade 96~105 spans 2095..2104 (>2100),
+    # and window 2095-01-01..2100-12-31 pads we_yr=2101.
+    birth_2000 = dict(
+        birth_year=2000,
+        birth_month=5,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+    )
+    h_long = _horoscope_for(
+        birth_2000,
+        dict(year=2100, month=6, day=15, hour=12),
+        window_start="2095-01-01",
+        window_end="2100-12-31",
+    )
+    assert [row["lunar_year"] for row in h_long["yearly_list"]] == list(
+        range(2094, 2101)
+    )
+    assert any(row["end_year"] > 2100 for row in h_long["decadal_list"])
+    cov = h_long["coverage"]
+    assert cov["status"] == "partial"
+    assert cov["supported_calendar_end"] == "2100-12-31"
+    assert set(cov["truncated_sections"]) == {
+        "decadal_list",
+        "yearly_list",
+        "monthly_list",
+    }
+    assert any(
+        item["section"] == "decadal_list" and item["end_year"] > 2100
+        for item in cov["unverified_bounds"]
+    )
+
+    # Full public ziwei_timing run also passes strict contract validation with coverage
+    api_out = fatebridge.run(
+        "ziwei_timing",
+        **birth_2000,
+        analysis_year=2100,
+        analysis_month=6,
+        analysis_day=15,
+        analysis_hour=12,
+        window_start="2095-01-01",
+        window_end="2100-12-31",
+    )
+    assert "error" not in api_out, api_out
+    assert api_out["coverage"]["status"] == "partial"
+    assert "decadal_list" in api_out["coverage"]["truncated_sections"]
+
+    # Late-2100 window also intersects monthly_list month 12 (starts 2100-12-31) cleanly.
+    h_dec = _horoscope_for(
+        birth_2000,
+        dict(year=2100, month=12, day=31, hour=12),
+        window_start="2100-12-01",
+        window_end="2100-12-31",
+    )
+    assert [
+        (row["lunar_year"], row["lunar_month"]) for row in h_dec["monthly_list"]
+    ] == [
+        (2100, 11),
+        (2100, 12),
+    ]
+    assert "monthly_list" in h_dec["coverage"]["truncated_sections"]
+
+    # Normal in-range query omits coverage.
+    assert "coverage" not in _horoscope_for(BIRTH, TARGET)
+
+    # Window exceeding 2100-12-31 still raises unsupported_calendar_date.
+    with pytest.raises(ParameterError) as exc_info:
+        _horoscope_for(
+            birth_2000,
+            dict(year=2100, month=6, day=15, hour=12),
+            window_start="2095-01-01",
+            window_end="2101-01-01",
+        )
+    assert exc_info.value.issues[0]["code"] == "unsupported_calendar_date"
+
+
+def test_age_divide_birthday_supports_year_2100_and_clamps_to_supplement_end() -> None:
+    # 1. Lunar birthday in mid-2100 (2000-07-15 -> lunar 2000-06-14)
+    birth_mid = dict(
+        birth_year=2000,
+        birth_month=7,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+    )
+    h_mid = _horoscope_for(
+        birth_mid,
+        dict(year=2100, month=8, day=1, hour=12),
+        age_divide="birthday",
+        window_start="2100-01-01",
+        window_end="2100-12-31",
+    )
+    assert [
+        (row["lunar_year"], row["nominal_age"]) for row in h_mid["yearly_list"]
+    ] == [(2099, 100), (2100, 100), (2100, 101)]
+    assert h_mid["yearly_list"][1]["start"].startswith("2100-02-09")
+    assert h_mid["yearly_list"][2]["end"].startswith("2100-12-31")
+    assert any(row["end_year"] > 2100 for row in h_mid["decadal_list"])
+
+    # 2. Lunar birthday in late lunar month 12 (2001-01-15 -> lunar 2000-12-21, after 2100-12-31)
+    birth_late = dict(
+        birth_year=2001,
+        birth_month=1,
+        birth_day=15,
+        birth_hour=10,
+        gender="male",
+    )
+    h_late = _horoscope_for(
+        birth_late,
+        dict(year=2100, month=12, day=1, hour=12),
+        age_divide="birthday",
+        window_start="2100-02-09",
+        window_end="2100-12-31",
+    )
+    assert [
+        (row["lunar_year"], row["nominal_age"]) for row in h_late["yearly_list"]
+    ] == [(2100, 100)]
+    assert h_late["decadal_list"]

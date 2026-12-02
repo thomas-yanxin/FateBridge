@@ -38,6 +38,32 @@ _STRICT_DATETIME_RE = re.compile(
     r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?"
     r"(Z|[+-]\d{2}:\d{2}(?::\d{2})?)?$"
 )
+_ISO_OFFSET_SUFFIX_RE = re.compile(
+    r"([+-])(?:(\d{2}):(\d{2})(?::(\d{2}))?(?:[.,]\d+)?|(\d{2})(\d{2})(?:(\d{2}))?(?:[.,]\d+)?)$"
+)
+
+
+def _validate_iso_offset_components(value: str) -> None:
+    """Reject out-of-range ISO UTC offset hours/minutes/seconds accepted by stdlib."""
+    match = _ISO_OFFSET_SUFFIX_RE.fullmatch(value)
+    if match is None:
+        if len(value) <= 8 or value[4] not in "-W0123456789":
+            return
+        date_end = _iso_date_end(value)
+        if len(value) <= date_end + 1:
+            return
+        clock = value[date_end + 1 :]
+        match = _ISO_OFFSET_SUFFIX_RE.search(clock)
+        if match is None:
+            return
+    hour_text = match[2] if match[2] is not None else match[5]
+    minute_text = match[3] if match[3] is not None else match[6]
+    second_text = match[4] if match[4] is not None else match[7]
+    hh = int(hour_text)
+    mm = int(minute_text)
+    ss = int(second_text) if second_text is not None else 0
+    if not (0 <= hh <= 23 and 0 <= mm <= 59 and 0 <= ss <= 59):
+        raise ValueError("Invalid ISO UTC offset component range")
 
 
 def parse_iso_datetime(value: str, *, portable: bool = True) -> datetime:
@@ -47,6 +73,7 @@ def parse_iso_datetime(value: str, *, portable: bool = True) -> datetime:
     Python 3.10. Native parsing retains the stdlib grammar and rejects excess
     offset digits when restoring an offset that the parser collapsed to UTC.
     """
+    _validate_iso_offset_components(value)
     match = SUBSECOND_ZERO_OFFSET.search(value)
     parser_value = value
     if portable and match is not None and match.start() > 10:
@@ -245,6 +272,8 @@ def parse_strict_datetime_text(
         second is not None and not 0 <= second <= 59
     ):
         raise ValueError("日期时间超出有效时分秒范围")
+    if offset_s is not None:
+        _validate_iso_offset_components(offset_s)
     return parsed_date, (hour, minute, second), offset_s
 
 

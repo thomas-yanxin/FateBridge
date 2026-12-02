@@ -4,6 +4,7 @@ from datetime import datetime
 
 import pytest
 
+from fatebridge.core.execution_context import call_clock
 from fatebridge.services.ziwei import (
     calculate_ziwei_birth,
     calculate_ziwei_horoscope,
@@ -242,3 +243,69 @@ def test_target_civil_year_is_distinct_from_birth_zone_age_clock() -> None:
         assert age["target_datetime"] == "2024-02-09 23:30:00+08:00"
         assert age["timezone"] == birth["birth_timezone"]
         assert h["nominal_age"] == expected_age
+
+
+@pytest.mark.parametrize(
+    "as_of,partial_kwargs,expected_local,expected_utc",
+    [
+        # NYC spring-forward 2024-03-10: clock_now is EDT (-04:00), synthesized midnight is EST (-05:00)
+        (
+            "2024-03-10T03:30:00-04:00",
+            {"analysis_year": 2024, "analysis_month": 3},
+            "2024-03-10 00:00:00",
+            "2024-03-10T05:00:00+00:00",
+        ),
+        # NYC fall-back 2024-11-03: clock_now is fold=1 EST (-05:00), synthesized midnight is EDT (-04:00)
+        (
+            "2024-11-03T01:30:00-05:00",
+            {"analysis_year": 2024, "analysis_month": 11},
+            "2024-11-03 00:00:00",
+            "2024-11-03T04:00:00+00:00",
+        ),
+        # Cross-season winter -> summer: clock_now is EST (-05:00), partial July resolves EDT (-04:00)
+        (
+            "2024-01-15T12:00:00-05:00",
+            {"analysis_month": 7},
+            "2024-07-15 00:00:00",
+            "2024-07-15T04:00:00+00:00",
+        ),
+        # Cross-season summer -> winter: clock_now is EDT (-04:00), partial January resolves EST (-05:00)
+        (
+            "2024-07-15T12:00:00-04:00",
+            {"analysis_month": 1},
+            "2024-01-15 00:00:00",
+            "2024-01-15T05:00:00+00:00",
+        ),
+    ],
+)
+def test_partial_date_dst_resolves_synthesized_midnight_offset_not_clock_now(
+    as_of: str,
+    partial_kwargs: dict[str, int],
+    expected_local: str,
+    expected_utc: str,
+) -> None:
+    person = create_person_info(
+        **{**EVE_BIRTH, "birth_year": 1990, "birth_month": 5, "birth_day": 15}
+    )
+    with call_clock(as_of):
+        h = calculate_ziwei_horoscope(
+            person,
+            **partial_kwargs,
+            analysis_timezone="America/New_York",
+        )
+    target = h["calendar_basis"]["target"]
+    assert target["civil_datetime"] == expected_local
+    assert target["civil_instant_utc"] == expected_utc
+    assert target["civil_clock"] is None
+    assert h["analysis_context"]["basis"] == "declared_partial_components"
+
+
+def test_fully_implicit_dst_fallback_preserves_clock_now_fold_and_instant() -> None:
+    person = create_person_info(**EVE_BIRTH)
+    with call_clock("2024-11-03T01:30:00-05:00"):
+        h = calculate_ziwei_horoscope(person, analysis_timezone="America/New_York")
+    target = h["calendar_basis"]["target"]
+    assert target["civil_datetime"] == "2024-11-03 01:30:00"
+    assert target["civil_instant_utc"] == "2024-11-03T06:30:00+00:00"
+    assert target["civil_clock"]["resolved_utc_offset"] == "-05:00"
+    assert target["civil_clock"]["fold"] == 1
