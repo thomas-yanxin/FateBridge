@@ -44,9 +44,7 @@ def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> 
         "point_sampled_layers": ["dayun", "liunian"],
     }
 
-    zi_months = [
-        row for row in greg_out["monthly_timeline"] if row["branch"] == "子"
-    ]
+    zi_months = [row for row in greg_out["monthly_timeline"] if row["branch"] == "子"]
     assert len(zi_months) == 1
     zi_transitions = zi_months[0]["intra_month_transitions"]
     assert len(zi_transitions) == 1
@@ -57,9 +55,7 @@ def test_monthly_timing_sampling_metadata_and_gregorian_liunian_transition() -> 
         "boundary": "2026-01-01T00:00:00",
     }
     # Non-transitioning month omits intra_month_transitions
-    chou_months = [
-        row for row in greg_out["monthly_timeline"] if row["branch"] == "丑"
-    ]
+    chou_months = [row for row in greg_out["monthly_timeline"] if row["branch"] == "丑"]
     assert len(chou_months) == 1
     assert "intra_month_transitions" not in chou_months[0]
 
@@ -168,9 +164,7 @@ def test_monthly_timing_dst_timezone_end_sample_safe() -> None:
         window_start="2026-03-01",
         window_end="2026-04-15",
     )
-    out = deliver_response(
-        execute_with_receipt(spec, req), spec=spec, request=req
-    )
+    out = deliver_response(execute_with_receipt(spec, req), spec=spec, request=req)
     spec.output_model.model_validate(out)
     assert out["timeline_sampling"]["timezone"] == "America/New_York"
     assert len(out["monthly_timeline"]) >= 2

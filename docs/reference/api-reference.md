@@ -60,12 +60,12 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `tradition` | string | `null` | 逗号分隔传统：`bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`mayan`、`numerology`、`psychometrics`、`reference` |
 | `family` | string | `null` | 逗号分隔目录族名（14 个 family 之一） |
 | `input_mode` | string | `null` | 逗号分隔输入形态：`birth_timed`、`birth_date_only`、`pair_birth`、`event_clock`、`explicit_casting`、`spatial`、`questionnaire`、`reference_lookup` |
-| `q` | string | `null` | 多词排序检索（空格/标点分词，按权重与全词命中排序） |
-| `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief` |
-| `tools` | string | `null` | 逗号分隔工具名列表；省略 `detail` 时默认返回 `brief` |
+| `q` | string | `null` | 多词与语义排序检索（空格/标点分词，含主题词扩展与权重排序） |
+| `tool` | string | `null` | 单个规范工具名（含 `"batch"`）；省略 `detail` 时默认返回 `brief`（统一位于 `tools[0]`） |
+| `tools` | string | `null` | 逗号分隔工具名列表；省略 `detail` 时默认返回 `brief`（混入部分无效名称时有效结果照常返回并在 `unknown_tools` 列出无效项，全部无效返回 404） |
 | `surface` | string | `rest` | 契约视角：`rest`、`mcp`、`cli` |
 
-- `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤，顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
+- `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤，`tool` 与 `tools` 统一返回 `{"matched_count", "detail", "tools": [...], "unknown_tools"?}` 列表包络；顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
 - `detail=summary`（未指定 `tool`/`tools` 时的默认粒度）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；带筛选条件时返回精简工具摘要列表。
 - `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
@@ -93,7 +93,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | --- | --- | --- | --- |
 | `name` / `gender` | string | 否 | `name` 默认空，`gender` 默认 `"unknown"`（严格枚举 `male`/`female`/`unknown`）；`bazi_luck_cycles` 等须传 `male` 或 `female` |
 | `birth_year` / `birth_month` / `birth_day` / `birth_hour` | int | 是（`birth_hour` 在 `birth_time_unknown=true` 时可省略） | 出生年月日时（公历） |
-| `birth_time_unknown` | bool | 否 | 默认 `false`；八字与 `liuren_yearly_timing` 支持显式置 `true`，按三柱模式计算（`four_pillars.hour=null` 并附 `coverage`） |
+| `birth_time_unknown` | bool | 否 | 默认 `false`；`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`bazi_monthly_timing` 与 `liuren_yearly_timing` 支持显式置 `true`，按三柱模式计算（`four_pillars.hour=null` 并附 `coverage`，含晚子换日与交节边界 `boundary_sensitive_pillars` / `day_pillar_candidates`） |
 | `birth_minute` | int | 否 | 默认 `0` |
 | `birth_second` | int / null | 否 | 八字与时运入口支持已确认整秒 `0..59`（需同时显式给出分钟） |
 | `birth_utc_offset` | string / null | 否 | 已确认民用偏移 `±HH:MM[:SS]`，用于消歧重复钟时 |
@@ -117,7 +117,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.5 双人关系请求
 
-`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy`）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/compatibility/sukuyo` 使用 `person1_birth_year/month/day/hour/minute/timezone`、`person2_birth_year/month/day/hour/minute/timezone` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
+`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy` 及单方或双方 `person1_birth_time_unknown` / `person2_birth_time_unknown` 未知时辰三柱合盘）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/compatibility/sukuyo` 使用 `person1_birth_year/month/day/hour/minute/timezone`、`person2_birth_year/month/day/hour/minute/timezone` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
 
 ## 4. REST 端点家族
 

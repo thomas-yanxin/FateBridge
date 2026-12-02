@@ -124,9 +124,7 @@ def calculate_compatibility_analysis(
         for role in unknown_roles:
             cov = natal_charts[role]["coverage"]
             persons_coverage[role] = cov
-            omitted_components.extend(
-                [f"{role}.hour_pillar", f"{role}.hour_ten_gods"]
-            )
+            omitted_components.extend([f"{role}.hour_pillar", f"{role}.hour_ten_gods"])
             for warning in cov.get("boundary_warnings", []):
                 boundary_warnings.append(f"[{role}] {warning}")
             if "day" in cov.get("boundary_sensitive_pillars", []):

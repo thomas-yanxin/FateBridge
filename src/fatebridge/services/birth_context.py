@@ -153,9 +153,7 @@ def build_unknown_hour_coverage(
     boundary_sensitive_pillars = [
         p for p in ("year", "month", "day") if p in boundary_sensitive
     ]
-    known_pillars = [
-        p for p in ("year", "month", "day") if p not in boundary_sensitive
-    ]
+    known_pillars = [p for p in ("year", "month", "day") if p not in boundary_sensitive]
     coverage: dict[str, Any] = {
         "mode": mode,
         "computed_pillars": computed_pillars,

@@ -33,7 +33,7 @@
 | `tradition`（14 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`mayan`、`numerology`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
 | `family` | 14 个内部能力分类（如 `bazi`、`astro`、`fengshui`、`mayan`、`numerology`、`psychometrics` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
-| `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词排序检索：按名称/中文标签/关键词/摘要/视图三档权重及全词覆盖度排序（优先返回全词命中集） |
+| `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词与语义排序检索：结合名称/中文标签/关键词/摘要/视图权重与主题词扩展（「事业」「感情」「财运」「印占」等）跨体系召回并按全词覆盖度排序 |
 
 ```bash
 # REST 能力发现
@@ -47,6 +47,7 @@ curl 'http://localhost:8010/api/tools?tool=batch'
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full'
 
 # CLI 能力发现与环境自检（默认紧凑单行 JSON，加 --pretty 缩进输出；也可直接通过 python -m fatebridge 调用）
+fatebridge --version
 fatebridge list
 fatebridge discover --input-mode birth_date_only
 fatebridge discover --intent compatibility --tradition bazi
@@ -75,10 +76,10 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（**`include`
 
 命理与占星工具共用基础出生字段（各请求族详情见 [API 参考 §3](../reference/api-reference.md#3-共享请求族)）：
 
-- **公历与未知生时**：`birth_year` / `birth_month` / `birth_day` / `birth_hour` 统一采用公历（农历须先换算）；**禁止猜测未知出生时刻或填默认/示例时辰**。用户确认不知生时时，八字（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`）与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（且不得同时传 `birth_hour` / `birth_minute` / `birth_second`），按三柱模式计算并在 `coverage` 声明缺项；`jinkou` 与 `liuren_chart` 可直接传 `birth_date` 自动换算年命并附立春/春节边界提示。
+- **公历与未知生时**：`birth_year` / `birth_month` / `birth_day` / `birth_hour` 统一采用公历（农历须先换算）；**禁止猜测未知出生时刻或填默认/示例时辰**。用户确认不知生时时，八字（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`bazi_monthly_timing`）与 `liuren_yearly_timing` 支持显式传入 `birth_time_unknown=true`（且不得同时传 `birth_hour` / `birth_minute` / `birth_second`），`bazi_compatibility` 支持对任一方或双方传入 `person1_birth_time_unknown=true` / `person2_birth_time_unknown=true`（且不传对应 `birth_hour`），按三柱模式计算并在 `coverage` 声明缺项与晚子换日/交节边界敏感性（`known_pillars`、`boundary_sensitive_pillars` 与 `day_pillar_candidates`）；`jinkou` 与 `liuren_chart` 可直接传 `birth_date` 自动换算年命并附立春/春节边界提示。
 - **精细钟时与性别**：`birth_minute` 默认 `0`；八字与时运另支持 `birth_second`（`0..59`）与 `birth_utc_offset`（消歧夏令时重复钟时）。`gender` 仅接受英文 `snake_case` 枚举（`male` / `female` / `unknown`），所有公开输入枚举与输出键名均严格使用英文 `snake_case`。
 - **地点与离线解析**：`birth_place` / `birth_timezone` / `birth_longitude` / `birth_latitude` 由内置离线 SQLite 索引解析（参见[离线地名目录](../reference/place-catalog.md)）。起局、事件与返照类工具统一接收 `analysis_place` / `analysis_timezone` / `analysis_longitude` / `analysis_latitude`（批处理可在顶层 `context` 统一提供）。高精度星盘建议显式传经纬度与 IANA 时区。
-- **真太阳时与时间窗口策略**：中式出生模型及 `guolao_chart` 默认 `use_true_solar_time=true`（`guolao_chart` 在开启时保持物理瞬时星位，并以 `clock_basis="apparent_solar_clock"` 计算命宫时支）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment` / `life_palace.clock_basis`。时间窗口与零静默截断约束：`bazi_monthly_timing` 支持 `<=36m`（与 `fengshui_monthly_stars` 对齐）；`transit_chart` 范围扫描中省略 `transit_bodies` 时默认扫描 9 颗非月天体（`sun..pluto` 不含 `moon`），传入含 `'moon'` 的 `transit_bodies` 时一并扫描月亮相位与过宫，`window_start`/`window_end` 限制 `<=366d`（仅当 `transit_bodies` 全为外行星 `jupiter`/`saturn`/`uranus`/`neptune`/`pluto` 时放宽至 `5` 年），结果显式输出 `scanned_bodies`，未传 `max_hits` 时不做静默 100 条截断；`ziwei_timing` 通过 `omit_views` + `include`/`fields` 与时间窗口统一按需展开 `decadal_list` / `yearly_list` / `monthly_list`（无窗口时默认省略，有窗口时 `yearly_list` 自动展开，`<=60m` 解锁 `monthly_list`，`>60m` 解锁 `decadal_list`）。
+- **真太阳时与时间窗口策略**：中式出生模型及 `guolao_chart` 默认 `use_true_solar_time=true`（`guolao_chart` 在开启时保持物理瞬时星位，并以 `clock_basis="apparent_solar_clock"` 计算命宫时支）；核心西占本命盘默认 `false`。实际策略见返回的 `time_adjustment` / `life_palace.clock_basis`。时间窗口与零静默截断约束：`bazi_monthly_timing` 支持 `<=36m`（与 `fengshui_monthly_stars` 对齐），窗口结果按十二节后首个有效当地分钟采样并附 `timeline_sampling` 与月内跨运/跨年 `intra_month_transitions`；`transit_chart` 范围扫描中省略 `transit_bodies` 时默认扫描 9 颗非月天体（`sun..pluto` 不含 `moon`），传入含 `'moon'` 的 `transit_bodies` 时一并扫描月亮相位与过宫，`window_start`/`window_end` 限制 `<=366d`（仅当 `transit_bodies` 全为外行星 `jupiter`/`saturn`/`uranus`/`neptune`/`pluto` 时放宽至 `5` 年），结果显式输出 `scanned_bodies`，未传 `max_hits` 时不做静默 100 条截断；`ziwei_timing` 通过 `omit_views` + `include`/`fields` 与时间窗口统一按需展开 `decadal_list` / `yearly_list` / `monthly_list`（无窗口时默认省略，有窗口时 `yearly_list` 自动展开，`<=60m` 解锁 `monthly_list`，`>60m` 解锁 `decadal_list`）。
 
 ### 4 通道调用示例
 

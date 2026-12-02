@@ -304,9 +304,9 @@ def test_catalog_hygiene_across_all_tools() -> None:
         assert spec.name not in names
         names.add(spec.name)
         assert len(spec.operation_label_zh) <= 24, (spec.name, spec.operation_label_zh)
-        assert spec.required_output_fields, (
-            f"{spec.name} missing required_output_fields"
-        )
+        assert (
+            spec.required_output_fields
+        ), f"{spec.name} missing required_output_fields"
         out_fields = set(spec.output_model.model_fields)
         assert set(spec.required_output_fields) <= out_fields, (
             spec.name,
@@ -497,9 +497,11 @@ def test_natural_query_ranking_and_empty_miss() -> None:
     """Untimed compatibility ranks untimed compatibility tools first; nonsense q returns 0 tools."""
     untimed = discover_specs(all_catalog(), q="未知时辰合盘")
     tools = untimed["tools"]
-    assert tools and {"mayan_calendar", "sukuyo_compatibility"} <= {
-        t["tool"] for t in tools[:2]
-    }
+    assert tools and {
+        "bazi_compatibility",
+        "mayan_calendar",
+        "sukuyo_compatibility",
+    } <= {t["tool"] for t in tools[:3]}
 
     miss = discover_specs(all_catalog(), q="zxqvbnm_nonexistent")
     assert miss["matched_count"] == 0

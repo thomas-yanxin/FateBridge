@@ -149,7 +149,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
                 "tool": spec.name,
                 "detail": "full",
             },
-        ).json()["output_schema"]
+        ).json()["tools"][0]["output_schema"]
         for spec in all_catalog()
     }
     openapi = rest.get("/openapi.json").json()
@@ -185,7 +185,7 @@ def test_all_published_schemas_preserve_object_projection_compatibility(
             )
             == 0
         )
-        cli = json.loads(capsys.readouterr().out)["output_schema"]
+        cli = json.loads(capsys.readouterr().out)["tools"][0]["output_schema"]
         assert central == cli == manifest[spec.name]
         roots = [(central, central)]
         if spec.expose_mcp:

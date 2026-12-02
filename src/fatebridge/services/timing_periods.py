@@ -506,10 +506,7 @@ def calculate_liuyue_analysis(
                         },
                     }
                 )
-            if (
-                year_boundary_policy == "gregorian"
-                and step_dt.year != end_sample.year
-            ):
+            if year_boundary_policy == "gregorian" and step_dt.year != end_sample.year:
                 end_liunian = TimingAnalysis.calculate_liunian(
                     end_sample.year,
                     moment=end_sample,

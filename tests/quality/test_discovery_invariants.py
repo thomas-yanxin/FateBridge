@@ -69,9 +69,9 @@ def test_brief_never_hides_optional_params_or_omit_views_across_all_86_tools() -
         views = brief.get("evidence_views")
         assert isinstance(views, dict), spec.name
         assert "_more_views" not in views, spec.name
-        assert set(views.keys()) == set(spec.omit_views.keys()) | {AUDIT_VIEW_NAME}, (
-            spec.name
-        )
+        assert set(views.keys()) == set(spec.omit_views.keys()) | {
+            AUDIT_VIEW_NAME
+        }, spec.name
         assert all(isinstance(p, str) and p for p in views.values()), spec.name
         for vname, view_obj in spec.omit_views.items():
             for path in view_obj.paths:
@@ -433,6 +433,7 @@ def test_input_mode_discovery_parity_across_all_four_surfaces(
     assert not mcp_mode.is_error
     assert py_mode == rest_mode.json() == cli_mode == mcp_mode.structured_content
     assert {row["tool"] for row in py_mode["tools"]} == {
+        "bazi_compatibility",
         "sukuyo_compatibility",
         "mayan_calendar",
         "numerology",
@@ -696,9 +697,9 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
     for spec in all_catalog():
         for fname, field_info in spec.request_model.model_fields.items():
             base = _unwrap_request_annotation(field_info.annotation)
-            assert not (get_origin(base) is Literal and len(get_args(base)) == 1), (
-                f"{spec.name}.{fname} is a dead single-value Literal switch"
-            )
+            assert not (
+                get_origin(base) is Literal and len(get_args(base)) == 1
+            ), f"{spec.name}.{fname} is a dead single-value Literal switch"
 
         brief_env = fatebridge.discover(tool=spec.name)
         assert brief_env["detail"] == "brief"
@@ -707,15 +708,15 @@ def test_zero_dead_single_literal_switches_and_zero_brief_blind_spots_across_all
         input_blob = json.dumps(brief.get("input", {}), ensure_ascii=False)
         models_blob = json.dumps(brief.get("input_models", {}), ensure_ascii=False)
         shape_blob = json.dumps(brief.get("output_shape", {}), ensure_ascii=False)
-        assert not re.search(r"obj\(\d+\)|list\[obj\]", input_blob + models_blob), (
-            f"{spec.name} brief still exposes opaque obj placeholder"
-        )
+        assert not re.search(
+            r"obj\(\d+\)|list\[obj\]", input_blob + models_blob
+        ), f"{spec.name} brief still exposes opaque obj placeholder"
         assert not re.search(
             r":enum\(\d+\)|:list\[enum\(\d+\)\]", input_blob + models_blob
         ), f"{spec.name} brief failed to inline all enum items"
-        assert not re.search(r",\s*\+\d+\}", shape_blob), (
-            f"{spec.name} brief output_shape still has +N truncated keys"
-        )
+        assert not re.search(
+            r",\s*\+\d+\}", shape_blob
+        ), f"{spec.name} brief output_shape still has +N truncated keys"
 
 
 def test_batch_discovery_parity_across_all_four_surfaces(

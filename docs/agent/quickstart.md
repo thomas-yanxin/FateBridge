@@ -9,12 +9,14 @@ FateBridge 只返回干净、紧凑、确定性的结构化计算事实（符号
 按以下顺序逐级检索，避免把全量 Schema 塞进上下文：
 
 1. **0 跳直调**：已知 `tool` 与必填字段时直接调用；同一结果的后续追问直接复用已有输出，不重算。
-2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / 多词 `q` 过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
-3. **零盲猜 `brief` 预检（传 `tool`/`tools` 默认即为 `brief`）**：带过滤条件无损字典去重返回带类型/枚举/默认值的 `shared_profiles` 与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（默认值直出、`<=64` 项枚举与 `list[enum]` 全量内联展开）、递归展开的嵌套入参模型（`input_models` / `shared_input_models`）、`window` 条件上限徽章、保留全量键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `discover_tools(tool="batch")` / `fatebridge discover batch` 或 `fatebridge batch --schema`。
+2. **1 跳筛选**：不确定工具时用 `intent` / `tradition` / `input_mode` / 多词与自然语义 `q`（支持「事业」「感情」「财运」「印占」等主题跨体系召回）过滤；无参数调用 `discover` 获取二维 `by_intent` 索引与 `tradition_profiles`。
+3. **零盲猜 `brief` 预检（传 `tool`/`tools` 默认即为 `brief`）**：统一返回 `{"matched_count", "detail", "tools": [...], "unknown_tools"?}` 列表包络（单工具位于 `tools[0]`，混入部分无效名不拖垮有效工具而在 `unknown_tools` 报告；全部无效仍报 404）；顶层返回带类型/枚举/默认值的 `shared_profiles` 与 `shared_output_shapes`（`#s1`...）、全部自有可选参数（默认值直出、`<=64` 项枚举与 `list[enum]` 全量内联展开）、递归展开的嵌套入参模型（`input_models` / `shared_input_models`）、`window` 条件上限徽章、保留全量键名与默认省略字段骨架（`fname*`）的 `output_shape` 及带精确 `[paths: ...]` 的 `evidence_views`；查批处理契约用 `discover_tools(tool="batch")` / `fatebridge discover batch` 或 `fatebridge batch --schema`。
 4. **`detail="full"` 按需取完整 JSON Schema**：仅在需要完整字段说明或 JSON `output_schema` 时调用（必须带过滤条件）。
 
 ```bash
+fatebridge --version                                      # 查看 CLI 版本（或 -V）
 fatebridge discover --input-mode birth_date_only          # 仅生日可用工具
+fatebridge discover --q 事业                              # 跨体系主题召回（八字/紫微/印占/西占等）
 fatebridge discover qimen liuren_chart                    # 默认 brief：批量预检参数、shared_profiles 与视图路径
 fatebridge discover batch                                 # 查看 batch 请求契约与上限
 curl 'http://localhost:8010/api/tools?tool=bazi_birth_chart&detail=full'
@@ -24,7 +26,7 @@ MCP 同理调用 `discover_tools(input_mode="birth_date_only")`、`discover_tool
 ## 2. 调用
 
 **硬性约束**：
-- **严禁猜测未知生时**：用户未提供或不确定出生时辰时，不得填默认值或示例值；支持三柱的工具（如 `bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`liuren_yearly_timing`）显式传 `birth_time_unknown=true`（且不传 `birth_hour` / `birth_minute` / `birth_second`）。
+- **严禁猜测未知生时**：用户未提供或不确定出生时辰时，不得填默认值或示例值；支持三柱的工具（`bazi_overview`、`bazi_birth_chart`、`bazi_timing`、`bazi_monthly_timing`、`liuren_yearly_timing`）显式传 `birth_time_unknown=true`（且不传 `birth_hour` / `birth_minute` / `birth_second`），`bazi_compatibility` 支持 `person1_birth_time_unknown=true` / `person2_birth_time_unknown=true`；默认 `day_rollover_at_23` 口径下同一公历日存在 23:00 换日边界，`coverage` 会通过 `boundary_sensitive_pillars` 与 `day_pillar_candidates` 诚实提示。
 - **公历与英文枚举**：所有日期时间为公历（农历需先换算）；所有键名与枚举用英文 `snake_case`（如 `male`/`female`/`unknown`）。
 - **单调 vs `batch`**：单次独立查询调单工具；多工具合参、双/多主体合盘（`"subjects": ["p1", "p2"]`）、或需要共享 `subjects` / `context` / `as_of`（最多 64 条）优先用 `batch`。CLI 支持 `fatebridge batch --out <PATH>`（直接落盘 100% 自包含、无 `#/shared/$ref` 的完整 JSON 并向 stdout 返回逐条摘要清单）与 `fatebridge read <FILE> [call_id ...] [--fields ...]`（自动解引用 `$ref`、按调用或字段筛选并用无损列式紧凑输出）。
 
