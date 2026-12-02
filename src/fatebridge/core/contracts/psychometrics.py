@@ -60,6 +60,7 @@ class ResponseDiagnosticsOutput(PartialOutput):
     distinct_values_used: int | None = None
     midpoint_ratio: float | None = None
     extreme_response_ratio: float | None = None
+    all_answered_identical: bool | None = None
     is_straightlined: bool | None = None
     max_consecutive_identical_run: int | None = None
 
@@ -170,7 +171,12 @@ class JungianDichotomyOutput(PartialOutput):
     high_pole_pct: float | None = None
     dominant_pole: str | None = None
     margin_from_midpoint: float | None = None
-    clarity_band: ClarityBand | None = None
+
+
+class JungianEngineeringIndicesOutput(PartialOutput):
+    clarity_bands: dict[str, ClarityBand | None] | None = None
+    formulas: dict[str, str] | None = None
+    cutpoints: dict[str, str] | None = None
 
 
 class CognitiveFunctionOutput(PartialOutput):
@@ -209,6 +215,7 @@ class JungianTypeOutput(ProjectedOutput):
     temperament_code: TemperamentCode | None = None
     dichotomies: dict[str, JungianDichotomyOutput] | None = None
     cognitive_function_stack: list[CognitiveFunctionOutput] | None = None
+    engineering_indices: JungianEngineeringIndicesOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[JungianItemBreakdownOutput] | None = None
     norms_available: bool | None = None
@@ -255,10 +262,8 @@ class AttachmentModelOutput(PartialOutput):
     model_of_self: float | None = None
     model_of_other: float | None = None
     circumplex_angle_deg: float | None = None
-    security_index_100: float | None = None
     anxiety_margin: float | None = None
     avoidance_margin: float | None = None
-    distance_from_secure_origin: float | None = None
 
 
 class RomanticCompositeOutput(PartialOutput):
@@ -266,11 +271,18 @@ class RomanticCompositeOutput(PartialOutput):
     scored_dimension_count: int | None = None
     scored_dimensions: list[RomanticDimension] | None = None
     unscored_dimensions: list[RomanticDimension] | None = None
-    overall_mean: float | None = None
-    overall_index_100: float | None = None
     dimension_spread: float | None = None
     highest_dimensions: list[RomanticDimension] | None = None
     lowest_dimensions: list[RomanticDimension] | None = None
+
+
+class RomanticEngineeringIndicesOutput(PartialOutput):
+    security_index_100: float | None = None
+    distance_from_secure_origin: float | None = None
+    overall_mean: float | None = None
+    overall_index_100: float | None = None
+    formulas: dict[str, str] | None = None
+    cutpoints: dict[str, JsonValue] | None = None
 
 
 class RomanticItemBreakdownOutput(PartialOutput):
@@ -297,6 +309,7 @@ class RomanticCompetenceOutput(ProjectedOutput):
     dimensions: dict[str, RomanticDimensionOutput] | None = None
     attachment_model: AttachmentModelOutput | None = None
     composite: RomanticCompositeOutput | None = None
+    engineering_indices: RomanticEngineeringIndicesOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[RomanticItemBreakdownOutput] | None = None
     norms_available: bool | None = None

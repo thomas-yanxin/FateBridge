@@ -149,6 +149,10 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/psychometrics/jungian-type",
         omit_views={
+            "engineering_indices": OmitView(
+                paths=("engineering_indices",),
+                purpose="展开未常模标定的工程清晰度分级（clarity_bands）与切分规则。",
+            ),
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
                 purpose="展开 32 题双极逐项原始作答与正反向折算明细。",
@@ -199,6 +203,10 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/psychometrics/romantic-competence",
         omit_views={
+            "engineering_indices": OmitView(
+                paths=("engineering_indices",),
+                purpose="展开未常模标定的工程综合指数（security_index_100、overall_mean 等）与公式。",
+            ),
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
                 purpose="展开 30 题逐项原始作答与正反向折算明细。",

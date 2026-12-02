@@ -96,7 +96,9 @@ def test_calculate_liuren_gods_returns_core_sections() -> None:
     assert result["month_general"]["branch"]
     assert len(result["four_lessons"]) == 4
     assert result["three_transmissions"]["initial"]["branch"]
-    assert result["overview"]
+    assert "overview" not in result
+    assert result["guiren_start_branch"]
+    assert result["guiren_earth_branch"]
     assert "空" in result["kongwang"]
 
 

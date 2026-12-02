@@ -451,14 +451,6 @@ def build_liuren_board(
         transmission_branches=transmission_branches,
     )
 
-    overview = [
-        f"月将{yuejiang_branch}({yuejiang_name})加{hour_branch}时，当前以{current_term_name}节气入局。",
-        f"贵人起于{guiren_start}，{'逆' if guiren_reverse else '顺'}行布十二神将。",
-        f"{style}课主导，首传落{initial_branch}，{style_basis}",
-        f"细课体：{style_detail}。{style_detail_basis}",
-        f"取传法：{transmission_method}。首传见{transmission_payload['initial']['relation']}，末传归{transmission_payload['final']['branch']}。",
-    ]
-
     patterns = [
         {
             "name": f"贵人{'逆' if guiren_reverse else '顺'}行格",
@@ -502,6 +494,8 @@ def build_liuren_board(
         "classification": classification,
         "board_order": "天盘顺布",
         "guiren_order": "逆" if guiren_reverse else "顺",
+        "guiren_start_branch": guiren_start,
+        "guiren_earth_branch": guiren_earth,
         "ruleset": ruleset_metadata("liuren"),
         "kongwang": kongwang,
         "xun_head": xun_head,
@@ -524,7 +518,6 @@ def build_liuren_board(
         "day_placement_patterns": day_placements,
         "cross_harmony": crossed_harmony,
         "patterns": patterns,
-        "overview": overview,
         "twelve_board": [
             {
                 "earth_branch": branch,

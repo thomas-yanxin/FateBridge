@@ -412,7 +412,6 @@ SPECS: list[ToolSpec] = [
                     "liuren.cross_harmony",
                     "liuren.transmission_progression",
                     "liuren.classification",
-                    "liuren.overview",
                 ),
                 purpose="展开六壬十二神盘、四课、十二长生、神煞与合冲证据。",
             ),

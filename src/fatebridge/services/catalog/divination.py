@@ -331,6 +331,7 @@ SPECS: list[ToolSpec] = [
             "classical_texts": OmitView(
                 paths=(
                     "benming.verses",
+                    "dayun.*.verses",
                     "canping_timing.selected.verses",
                     "numerology_evidence.selected_texts",
                 ),

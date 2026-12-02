@@ -239,7 +239,8 @@ def test_jungian_all_16_types_and_grant_stacks(
     for axis in AXIS_ORDER:
         d = res["dichotomies"][axis]
         assert d["midpoint"] == 3.0
-        assert d["clarity_band"] == "very_clear"
+        assert "clarity_band" not in d
+        assert res["engineering_indices"]["clarity_bands"][axis] == "very_clear"
         assert d["margin_from_midpoint"] == 2.0
         assert d["low_pole_pct"] + d["high_pole_pct"] == 100.0
         assert abs(d["polarity_score"]) == 1.0
@@ -255,6 +256,7 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert all_mid["temperament_code"] is None
     assert all_mid["cognitive_function_stack"] is None
     assert all_mid["response_diagnostics"]["is_straightlined"] is True
+    assert all_mid["response_diagnostics"]["all_answered_identical"] is True
     assert all_mid["response_diagnostics"]["max_consecutive_identical_run"] == 32
     assert all_mid["response_diagnostics"]["midpoint_ratio"] == 1.0
     assert all_mid["response_diagnostics"]["distinct_values_used"] == 1
@@ -267,7 +269,8 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     )
     assert audited_j["provenance"]["license"] == "Apache-2.0"
     for axis in AXIS_ORDER:
-        assert all_mid["dichotomies"][axis]["clarity_band"] == "tie"
+        assert "clarity_band" not in all_mid["dichotomies"][axis]
+        assert all_mid["engineering_indices"]["clarity_bands"][axis] == "tie"
         assert all_mid["dichotomies"][axis]["polarity_score"] == 0.0
 
     # Single-axis tie on ie, slight/moderate/clear on sn/tf/jp.
@@ -283,7 +286,7 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert one_tie["candidate_type_codes"] == ["INFP", "ENFP"]
     assert one_tie["temperament_code"] == "NF"
     assert one_tie["cognitive_function_stack"] is None
-    assert one_tie["dichotomies"]["sn"]["clarity_band"] == "clear"
+    assert one_tie["engineering_indices"]["clarity_bands"]["sn"] == "clear"
 
     # Proration: 6/8 on ie (prorated), 5/8 on jp (insufficient -> type_code=None).
     partial_ans = _jungian_answers_for_type("INTJ", high_val=5)
@@ -293,6 +296,7 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
         del partial_ans[item.item_id]
     partial = score_jungian_type(partial_ans)
     assert partial["status"] == "partial"
+    assert partial["has_tie"] is None
     assert partial["dichotomies"]["ie"]["status"] == "prorated"
     assert partial["dichotomies"]["ie"]["mean"] == 1.0
     assert partial["dichotomies"]["jp"]["status"] == "insufficient_items"
@@ -301,6 +305,13 @@ def test_jungian_ties_clarity_bands_and_proration() -> None:
     assert partial["candidate_type_codes"] == []
     assert partial["cognitive_function_stack"] is None
     assert partial["temperament_code"] == "NT"
+
+    # Partial with a scored axis tied -> has_tie is True (Kleene OR).
+    partial_tie_ans = dict(partial_ans)
+    for item in ITEMS_BY_AXIS["sn"]:
+        partial_tie_ans[item.item_id] = 3
+    partial_tie = score_jungian_type(partial_tie_ans)
+    assert partial_tie["has_tie"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -352,15 +363,19 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert sec["attachment_model"]["model_of_self"] == 2.0
     assert sec["attachment_model"]["model_of_other"] == 2.0
     assert sec["attachment_model"]["circumplex_angle_deg"] == 45.0
-    assert sec["attachment_model"]["security_index_100"] == 100.0
-    assert sec["attachment_model"]["distance_from_secure_origin"] == 0.0
+    assert "security_index_100" not in sec["attachment_model"]
+    assert "distance_from_secure_origin" not in sec["attachment_model"]
+    assert sec["engineering_indices"]["security_index_100"] == 100.0
+    assert sec["engineering_indices"]["distance_from_secure_origin"] == 0.0
     assert sec["composite"]["is_complete"] is True
     assert sec["composite"]["scored_dimensions"] == list(ROMANTIC_DIMENSION_ORDER)
     assert sec["composite"]["unscored_dimensions"] == []
     assert sec["response_diagnostics"]["answered_count"] == 30
     assert sec["response_diagnostics"]["is_straightlined"] is False
-    assert sec["composite"]["overall_mean"] == 4.4
-    assert sec["composite"]["overall_index_100"] == 85.0
+    assert "overall_mean" not in sec["composite"]
+    assert "overall_index_100" not in sec["composite"]
+    assert sec["engineering_indices"]["overall_mean"] == 4.4
+    assert sec["engineering_indices"]["overall_index_100"] == 85.0
     assert sec["composite"]["dimension_spread"] == 1.0
     assert sec["composite"]["highest_dimensions"] == [
         "attachment_security",
@@ -386,7 +401,7 @@ def test_romantic_competence_items_and_quadrants() -> None:
     assert pre["attachment_model"]["quadrant"] == "preoccupied"
     assert pre["attachment_model"]["anxiety_margin"] == 2.0
     assert pre["attachment_model"]["avoidance_margin"] == 2.0
-    assert pre["attachment_model"]["distance_from_secure_origin"] == 4.0
+    assert pre["engineering_indices"]["distance_from_secure_origin"] == 4.0
 
     # Dismissing avoidant: high security (5 -> anxiety=1), low intimacy (1 -> avoidance=5)
     dis_ans = _romantic_answers_by_dim(
@@ -407,10 +422,10 @@ def test_romantic_competence_items_and_quadrants() -> None:
     fear_ans = _romantic_answers_by_dim({dim: 1 for dim in ROMANTIC_DIMENSION_ORDER})
     fear = score_romantic_competence(fear_ans)
     assert fear["attachment_model"]["quadrant"] == "fearful_avoidant"
-    assert fear["attachment_model"]["distance_from_secure_origin"] == round(
+    assert fear["engineering_indices"]["distance_from_secure_origin"] == round(
         math.hypot(4.0, 4.0), 4
     )
-    assert fear["composite"]["overall_index_100"] == 0.0
+    assert fear["engineering_indices"]["overall_index_100"] == 0.0
 
     # Borderline: single axis on midpoint (anxiety=3.0, avoidance=2.0 -> 2 candidates)
     border_pair_ans = _romantic_answers_by_dim(
@@ -472,7 +487,28 @@ def test_romantic_competence_proration_and_insufficient() -> None:
         "empathy_attunement",
     ]
     assert res["composite"]["unscored_dimensions"] == ["boundary_autonomy"]
-    assert res["composite"]["overall_mean"] is None
+    assert res["engineering_indices"]["overall_mean"] is None
+
+    # Kleene OR for is_borderline when one attachment axis is missing.
+    anx_only_non_mid = _romantic_answers_by_dim(
+        {dim: 4 for dim in ROMANTIC_DIMENSION_ORDER}
+    )
+    for item in ROMANTIC_ITEMS_BY_DIMENSION["intimacy_openness"][4:]:
+        del anx_only_non_mid[item.item_id]
+    res_unknown_borderline = score_romantic_competence(anx_only_non_mid)
+    assert res_unknown_borderline["attachment_model"]["anxiety_score"] == 2.0
+    assert res_unknown_borderline["attachment_model"]["avoidance_score"] is None
+    assert res_unknown_borderline["attachment_model"]["is_borderline"] is None
+
+    anx_only_mid = _romantic_answers_by_dim(
+        {**{dim: 4 for dim in ROMANTIC_DIMENSION_ORDER}, "attachment_security": 3}
+    )
+    for item in ROMANTIC_ITEMS_BY_DIMENSION["intimacy_openness"][4:]:
+        del anx_only_mid[item.item_id]
+    res_true_borderline = score_romantic_competence(anx_only_mid)
+    assert res_true_borderline["attachment_model"]["anxiety_score"] == 3.0
+    assert res_true_borderline["attachment_model"]["avoidance_score"] is None
+    assert res_true_borderline["attachment_model"]["is_borderline"] is True
 
 
 # ---------------------------------------------------------------------------
@@ -668,6 +704,7 @@ def test_enneagram_wing_wraparound_ties_and_proration() -> None:
     assert partial["types"]["type_1"]["mean"] == 5.0
     assert partial["types"]["type_2"]["status"] == "insufficient_items"
     assert partial["primary_type"] is None
+    assert partial["has_primary_tie"] is None
     assert partial["ranking"] == []
 
 
@@ -772,12 +809,23 @@ def test_rest_mcp_cli_strict_contracts_and_omit_views(
         default_body = rest_default.json()
         assert "item_breakdown" not in default_body
         assert "provenance" not in default_body
+        assert "engineering_indices" not in default_body
         expected_omitted = (
             ["tie_candidates", "item_breakdown", "audit"]
             if tool_name == "enneagram"
-            else ["item_breakdown", "audit"]
+            else ["engineering_indices", "item_breakdown", "audit"]
         )
         assert default_body["run_metadata"]["omitted_views"] == expected_omitted
+
+        if tool_name in {"jungian_type", "romantic_competence"}:
+            rest_eng = client.post(
+                rest_path, params={"include": "engineering_indices"}, json=score_payload
+            )
+            assert rest_eng.status_code == 200
+            eng_body = rest_eng.json()
+            assert "engineering_indices" in eng_body
+            assert "formulas" in eng_body["engineering_indices"]
+            assert "cutpoints" in eng_body["engineering_indices"]
 
         rest_full = client.post(rest_path, params={"include": "*"}, json=score_payload)
         assert rest_full.status_code == 200

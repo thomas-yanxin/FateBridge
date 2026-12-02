@@ -413,11 +413,23 @@ class LillyConditions(PartialOutput):
     scope: str | None = None
 
 
+class HoraryRouteEvaluation(PartialOutput):
+    mode: str | None = None
+    actors: list[str] | None = None
+    has_future_contact: bool | None = None
+    unverified_conditions: list[str] | None = None
+    refuted_conditions: list[str] | None = None
+
+
 class HoraryPerfection(PartialOutput):
     before_ingress: bool | None = None
     intervening_contacts_count: int | None = None
     sequence_conditions_unverified: bool | None = None
     perfection_routes: list[str] | None = None
+    verified_routes: list[HoraryRouteEvaluation] | None = None
+    candidate_routes: list[HoraryRouteEvaluation] | None = None
+    refuted_routes: list[HoraryRouteEvaluation] | None = None
+    unverified_conditions: list[str] | None = None
     obstructions: list[str] | None = None
     principal_reception: LillyPairReception | None = None
     event_path_summary: list[dict[str, OpenJsonValue]] | None = None
@@ -957,18 +969,14 @@ class Election(PartialOutput):
     planets: dict[str, ElectionPlanet] | None = None
     axes: ElectionAxes | None = None
     calculation_basis: WesternCalculationBasis | None = None
-    solar_condition_policy: SolarConditionPolicy | None = None
     moon: ElectionMoon | None = None
     ascendant: ElectionAscendant | None = None
-    condition_policy: Object | None = None
     unresolved_factors: list[ElectionUnresolvedFactor] | None = None
-    dignity_scope: str | None = None
     marriage_significators: ElectionMarriageSignificators | None = None
     topic_id: str | None = None
     topic_label: str | None = None
     topic_house: int | None = None
     factors: list[ElectionFactor] | None = None
-    scoring_policy: dict[str, OpenJsonValue] | None = None
     candidate_windows: list[ElectionCandidateWindow] | None = None
     candidate_windows_total_count: int | None = None
     candidate_windows_truncated: bool | None = None

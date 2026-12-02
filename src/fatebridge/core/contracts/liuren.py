@@ -2660,7 +2660,8 @@ class Liuren(PartialOutput):
     kongwang: str | None = None
     meta: LiurenMeta | None = AUDIT_FACT
     month_general: BranchName | None = None
-    overview: list[str] | None = None
+    guiren_start_branch: str | None = None
+    guiren_earth_branch: str | None = None
     patterns: list[LiurenPattern] | None = None
     four_lessons: list[LiurenLesson] | None = None
     three_transmissions: LiurenTransmissions | None = None

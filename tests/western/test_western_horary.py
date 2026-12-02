@@ -135,6 +135,9 @@ def test_horary_querent_is_ascendant_ruler_and_quesited_house_matches_topic() ->
     # QUESTION has Mars & Venus changing signs before direct contact and 19 intervening hits.
     assert result["perfection"]["status"] == "post_ingress_contact_unverified"
     assert "perfected" not in result["perfection"]
+    assert result["perfection"]["verified_routes"] == []
+    assert result["perfection"]["perfection_routes"] == []
+    assert len(result["perfection"]["candidate_routes"]) == 1
     assert result["rule_profile"]["contact_status"] == "post_ingress_contact_unverified"
     assert result["perfection"]["before_ingress"] is False
     assert result["perfection"]["intervening_contacts_count"] == 19
@@ -391,3 +394,220 @@ def test_horary_polar_default_omits_backend_convention_and_view_restores_it() ->
         assert "perfection" in restored["backend_convention"]
         restored_omitted_views = restored["run_metadata"].get("omitted_views") or []
         assert "backend_convention" not in restored_omitted_views
+
+
+def test_horary_three_valued_perfection_real_charts_and_controls() -> None:
+    from fatebridge.core.astro.astrology_horary import _summarize_perfection
+    from tests.fixtures.western_event_cases import synthetic_subject
+
+    beijing_2024_06_08 = dict(
+        analysis_year=2024,
+        analysis_month=6,
+        analysis_day=8,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=116.4,
+        analysis_latitude=39.9,
+    )
+    h3 = calculate_horary(**beijing_2024_06_08, quesited_house=3)
+    assert h3["perfection"]["status"] == "unverified_no_contact_in_window"
+    assert h3["perfection"]["verified_routes"] == []
+    assert h3["perfection"]["perfection_routes"] == []
+    assert (
+        "first_future_principal_contact_in_window"
+        in h3["perfection"]["unverified_conditions"]
+    )
+
+    h4 = calculate_horary(**beijing_2024_06_08, quesited_house=4)
+    assert h4["perfection"]["status"] == "candidate_direct_unverified"
+    assert h4["perfection"]["before_ingress"] is True
+    assert h4["perfection"]["intervening_contacts_count"] == 0
+    assert h4["perfection"]["sequence_conditions_unverified"] is True
+    assert h4["perfection"]["verified_routes"] == []
+    assert h4["perfection"]["perfection_routes"] == []
+    assert [r["mode"] for r in h4["perfection"]["candidate_routes"]] == ["direct"]
+
+    h9 = calculate_horary(
+        analysis_year=2024,
+        analysis_month=6,
+        analysis_day=22,
+        analysis_hour=14,
+        analysis_minute=30,
+        analysis_timezone="Asia/Shanghai",
+        analysis_longitude=116.4,
+        analysis_latitude=39.9,
+        quesited_house=9,
+    )
+    assert h9["perfection"]["status"] == "candidate_collection_unverified"
+    assert h9["perfection"]["verified_routes"] == []
+    assert h9["perfection"]["perfection_routes"] == []
+    assert [r["mode"] for r in h9["perfection"]["candidate_routes"]] == ["collection"]
+    assert (
+        "endpoints_do_not_behold_each_other_source_criterion"
+        in h9["perfection"]["unverified_conditions"]
+    )
+    assert h9["perfection"]["candidate_routes"][0]["unverified_conditions"] == [
+        "endpoints_do_not_behold_each_other_source_criterion"
+    ]
+    assert len(h9["perfection"]["refuted_routes"]) == 2
+
+    # Verified direct control: all conditions True, before_ingress True, zero intervening.
+    verified_direct = _summarize_perfection(
+        "venus",
+        "mars",
+        {
+            "event_paths": {
+                "status": "computed_conditions",
+                "paths": [
+                    {
+                        "mode": "direct",
+                        "actors": ["venus", "mars"],
+                        "sequence_conditions_satisfied": True,
+                        "conditions": [
+                            {"code": "nominal_application_at_question", "passed": True},
+                            {
+                                "code": "first_future_principal_contact_in_window",
+                                "passed": True,
+                            },
+                        ],
+                        "future_contact": {
+                            "bodies": ["venus", "mars"],
+                            "root_bracket_tt": [10.0, 10.1],
+                        },
+                        "transitions": [
+                            {"kind": "ingress", "root_bracket_tt": [12.0, 12.1]},
+                        ],
+                        "intervening_contacts": [],
+                    }
+                ],
+            }
+        },
+        None,
+    )
+    assert verified_direct["status"] == "perfected_direct_before_ingress"
+    assert verified_direct["perfection_routes"] == ["direct"]
+    assert len(verified_direct["verified_routes"]) == 1
+
+    # Verified collection control + direct obstruction must not wipe collection.
+    verified_collection = _summarize_perfection(
+        "venus",
+        "mars",
+        {
+            "event_paths": {
+                "status": "computed_conditions",
+                "refranation_patterns": [{"applicant": "venus"}],
+                "paths": [
+                    {
+                        "mode": "direct",
+                        "actors": ["venus", "mars"],
+                        "sequence_conditions_satisfied": False,
+                        "conditions": [
+                            {"code": "no_selected_refranation_pattern", "passed": False}
+                        ],
+                        "future_contact": {
+                            "bodies": ["venus", "mars"],
+                            "root_bracket_tt": [10.0, 10.1],
+                        },
+                        "transitions": [],
+                        "intervening_contacts": [],
+                    },
+                    {
+                        "mode": "collection",
+                        "actors": ["venus", "mars", "saturn"],
+                        "sequence_conditions_satisfied": True,
+                        "conditions": [
+                            {
+                                "code": "both_future_collector_contacts_computed",
+                                "passed": True,
+                            }
+                        ],
+                        "collection_contacts": [
+                            {"bodies": ["venus", "saturn"]},
+                            {"bodies": ["mars", "saturn"]},
+                        ],
+                    },
+                ],
+            }
+        },
+        None,
+    )
+    assert verified_collection["status"] == "perfected_collection"
+    assert verified_collection["perfection_routes"] == ["collection"]
+    assert verified_collection["obstructions"] == ["refranation"]
+    assert len(verified_collection["refuted_routes"]) == 1
+
+    # Overlapping ingress/contact brackets leave before_ingress unknown (None).
+    overlapping = _summarize_perfection(
+        "venus",
+        "mars",
+        {
+            "event_paths": {
+                "status": "computed_conditions",
+                "paths": [
+                    {
+                        "mode": "direct",
+                        "actors": ["venus", "mars"],
+                        "sequence_conditions_satisfied": True,
+                        "conditions": [
+                            {"code": "nominal_application_at_question", "passed": True}
+                        ],
+                        "future_contact": {
+                            "bodies": ["venus", "mars"],
+                            "root_bracket_tt": [10.0, 10.2],
+                        },
+                        "transitions": [
+                            {"kind": "ingress", "root_bracket_tt": [10.1, 10.3]}
+                        ],
+                        "intervening_contacts": [],
+                    }
+                ],
+            }
+        },
+        None,
+    )
+    assert overlapping["before_ingress"] is None
+    assert overlapping["status"] == "direct_ingress_unverified"
+    assert overlapping["verified_routes"] == []
+
+    # Direct passed=False is never ignored even when future_contact is present.
+    refuted_all = _summarize_perfection(
+        "venus",
+        "mars",
+        {
+            "event_paths": {
+                "status": "computed_conditions",
+                "paths": [
+                    {
+                        "mode": "direct",
+                        "actors": ["venus", "mars"],
+                        "sequence_conditions_satisfied": False,
+                        "conditions": [
+                            {"code": "nominal_application_at_question", "passed": False}
+                        ],
+                        "future_contact": {
+                            "bodies": ["venus", "mars"],
+                            "root_bracket_tt": [10.0, 10.1],
+                        },
+                        "transitions": [],
+                        "intervening_contacts": [],
+                    }
+                ],
+            }
+        },
+        None,
+    )
+    assert refuted_all["status"] == "no_perfection"
+    assert refuted_all["perfection_routes"] == []
+    assert len(refuted_all["refuted_routes"]) == 1
+
+    # Unknown chart sect (is_diurnal=None) must stay partial in chart_almuten.
+    from fatebridge.core.astro.astrology_horary import build_horary_payload
+
+    subj_unknown_sect = synthetic_subject()
+    subj_unknown_sect.julian_day_tt = None
+    subj_unknown_sect.is_diurnal = None
+    payload_unknown_sect = build_horary_payload(subj_unknown_sect, category="marriage")
+    assert payload_unknown_sect["chart_almuten"]["method"]["is_day"] is None
+    assert payload_unknown_sect["chart_almuten"]["status"] == "partial"
+    assert payload_unknown_sect["chart_almuten"]["winner"] is None

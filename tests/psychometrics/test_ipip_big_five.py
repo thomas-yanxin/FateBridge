@@ -187,6 +187,7 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
         "distinct_values_used": 1,
         "midpoint_ratio": 0.0,
         "extreme_response_ratio": 1.0,
+        "all_answered_identical": True,
         "is_straightlined": True,
         "max_consecutive_identical_run": 50,
     }
@@ -336,6 +337,7 @@ def test_output_stays_within_psychometric_engine_boundary() -> None:
         "distinct_values_used": 1,
         "midpoint_ratio": 1.0,
         "extreme_response_ratio": 0.0,
+        "all_answered_identical": True,
         "is_straightlined": True,
         "max_consecutive_identical_run": 50,
     }
@@ -549,3 +551,44 @@ def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> 
     ]
     assert all(diag == five_fives[0] for diag in five_fives)
     assert five_fives[0]["is_straightlined"] is True
+    assert five_fives[0]["all_answered_identical"] is True
+    assert five_fives[0]["max_consecutive_identical_run"] == 5
+
+    # Gapped identical items must NOT fire is_straightlined, while preserving all_answered_identical=True.
+    from fatebridge.core.psychometrics.engine import compute_response_diagnostics
+
+    gapped_answers_common = {1: 5, 8: 5, 16: 5, 24: 5, 30: 5}
+    gapped_scales = [
+        fatebridge.run(
+            scale,
+            {
+                "action": "score",
+                "responses": {str(k): v for k, v in gapped_answers_common.items()},
+            },
+        )["response_diagnostics"]
+        for scale in scales
+    ]
+    for diag in gapped_scales:
+        assert diag["all_answered_identical"] is True
+        assert diag["max_consecutive_identical_run"] == 1
+        assert diag["is_straightlined"] is False
+
+    gapped_50 = {1: 5, 10: 5, 20: 5, 30: 5, 50: 5}
+    ipip_gapped = fatebridge.run(
+        "ipip_big_five",
+        {"action": "score", "responses": {str(k): v for k, v in gapped_50.items()}},
+    )["response_diagnostics"]
+    assert ipip_gapped["all_answered_identical"] is True
+    assert ipip_gapped["max_consecutive_identical_run"] == 1
+    assert ipip_gapped["is_straightlined"] is False
+
+    gapped_no_item_ids = compute_response_diagnostics(gapped_50)
+    assert gapped_no_item_ids["all_answered_identical"] is True
+    assert gapped_no_item_ids["max_consecutive_identical_run"] == 1
+    assert gapped_no_item_ids["is_straightlined"] is False
+
+    # Contiguous run of >=5 identical items triggers is_straightlined even when not all items are identical.
+    mixed_run = compute_response_diagnostics({1: 5, 2: 5, 3: 5, 4: 5, 5: 5, 6: 4})
+    assert mixed_run["all_answered_identical"] is False
+    assert mixed_run["max_consecutive_identical_run"] == 5
+    assert mixed_run["is_straightlined"] is True

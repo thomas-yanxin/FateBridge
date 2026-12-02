@@ -1249,3 +1249,97 @@ def test_relationship_chart_nested_layers_omit_and_restore_cleanly() -> None:
         deepcopy(inf_raw), spec=rel_spec, fields=["inner"]
     )
     assert "inner" in inf_inner_only and "outer" not in inf_inner_only
+
+
+def test_build_temperament_preserves_ties_without_bias_and_handles_missing_components() -> (
+    None
+):
+    from fatebridge.core.classical_western import build_temperament
+    from fatebridge.core.contracts.astro import Temperament
+
+    # Clear winner: Aries Asc (hot/dry), Mars (hot/dry), Leo Sun (hot/dry) + Sun (hot/dry), Sag Moon (hot/dry) + Moon (cold/moist)
+    # Tally: hot=5, cold=1, dry=5, moist=1 -> choleric
+    clear = build_temperament("aries", "mars", "leo", "sagittarius")
+    assert clear["status"] == "determined"
+    assert clear["thermal"] == "hot"
+    assert clear["hygral"] == "dry"
+    assert clear["thermal_tie"] is False
+    assert clear["hygral_tie"] is False
+    assert clear["humor"] == "choleric"
+    assert clear["cn"] == "胆汁质（火）"
+    assert clear["candidate_humors"] == [{"humor": "choleric", "cn": "胆汁质（火）"}]
+    assert "tie_break_policy" not in clear
+    Temperament.model_validate(clear)
+
+    # Single-axis thermal tie:
+    # Libra Asc (hot/moist), Venus (cold/moist), Taurus Sun (cold/dry) + Sun (hot/dry), Cancer Moon (cold/moist) + Moon (cold/moist)
+    # Wait: let's construct exact tally:
+    # Libra Asc (hot=1, moist=1), Venus (cold=1, moist=1), Leo Sun (hot=1, dry=1) + Sun (hot=1, dry=1), Cancer Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
+    # -> hot=3, cold=3 (tie!), moist=4, dry=2 (moist wins!)
+    thermal_tied = build_temperament("libra", "venus", "leo", "cancer")
+    assert thermal_tied["tally"] == {"hot": 3, "cold": 3, "dry": 2, "moist": 4}
+    assert thermal_tied["status"] == "tied"
+    assert thermal_tied["thermal_tie"] is True
+    assert thermal_tied["hygral_tie"] is False
+    assert thermal_tied["thermal"] is None
+    assert thermal_tied["hygral"] == "moist"
+    assert thermal_tied["humor"] is None
+    assert thermal_tied["cn"] is None
+    assert [h["humor"] for h in thermal_tied["candidate_humors"]] == [
+        "sanguine",
+        "phlegmatic",
+    ]
+    Temperament.model_validate(thermal_tied)
+
+    # Single-axis hygral tie:
+    # Aries Asc (hot=1, dry=1), Mars (hot=1, dry=1), Cancer Sun (cold=1, moist=1) + Sun (hot=1, dry=1), Pisces Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
+    # -> hot=3, cold=3 (both tie!), let's make hot win & dry/moist tie:
+    # Leo Asc (hot=1, dry=1), Sun ruler (hot=1, dry=1), Gemini Sun (hot=1, moist=1) + Sun (hot=1, dry=1), Cancer Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
+    # -> hot=4, cold=2 (hot wins!), dry=3, moist=3 (hygral tie!)
+    hygral_tied = build_temperament("leo", "sun", "gemini", "cancer")
+    assert hygral_tied["tally"] == {"hot": 4, "cold": 2, "dry": 3, "moist": 3}
+    assert hygral_tied["status"] == "tied"
+    assert hygral_tied["thermal_tie"] is False
+    assert hygral_tied["hygral_tie"] is True
+    assert hygral_tied["thermal"] == "hot"
+    assert hygral_tied["hygral"] is None
+    assert hygral_tied["humor"] is None
+    assert hygral_tied["cn"] is None
+    assert [h["humor"] for h in hygral_tied["candidate_humors"]] == [
+        "sanguine",
+        "choleric",
+    ]
+    Temperament.model_validate(hygral_tied)
+
+    # Dual-axis tie:
+    # Aries Asc (hot=1, dry=1), Mars (hot=1, dry=1), Cancer Sun (cold=1, moist=1) + Sun (hot=1, dry=1), Pisces Moon (cold=1, moist=1) + Moon (cold=1, moist=1)
+    # -> hot=3, cold=3 (tie!), dry=3, moist=3 (tie!)
+    dual_tied = build_temperament("aries", "mars", "cancer", "pisces")
+    assert dual_tied["tally"] == {"hot": 3, "cold": 3, "dry": 3, "moist": 3}
+    assert dual_tied["status"] == "tied"
+    assert dual_tied["thermal_tie"] is True
+    assert dual_tied["hygral_tie"] is True
+    assert dual_tied["thermal"] is None
+    assert dual_tied["hygral"] is None
+    assert dual_tied["humor"] is None
+    assert dual_tied["cn"] is None
+    assert [h["humor"] for h in dual_tied["candidate_humors"]] == [
+        "sanguine",
+        "choleric",
+        "phlegmatic",
+        "melancholic",
+    ]
+    Temperament.model_validate(dual_tied)
+
+    # Missing sun_sign or moon_sign marks status="partial" with unknown_components.
+    partial_sun = build_temperament("aries", "mars", None, "pisces")
+    assert partial_sun["status"] == "partial"
+    assert partial_sun["unknown_components"] == ["sun_sign"]
+    assert partial_sun["tally"] is None
+    assert partial_sun["humor"] is None
+    Temperament.model_validate(partial_sun)
+
+    partial_moon = build_temperament("aries", "mars", "leo", None)
+    assert partial_moon["status"] == "partial"
+    assert partial_moon["unknown_components"] == ["moon_sign"]
+    Temperament.model_validate(partial_moon)

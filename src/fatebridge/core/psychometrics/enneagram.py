@@ -779,7 +779,7 @@ def score_enneagram(
 
     primary_type: int | None = None
     primary_candidates: list[int] = []
-    has_primary_tie = False
+    has_primary_tie: bool | None = None
     top_margin: float | None = None
     profile_differentiation: float | None = None
     wing: dict[str, JsonValue] | None = None
