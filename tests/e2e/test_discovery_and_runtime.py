@@ -298,7 +298,9 @@ def test_cli_discover_batch_and_batch_schema_example() -> None:
         assert isinstance(contract.get("surfaces"), dict)
         assert isinstance(contract.get("example_input"), dict)
     assert isinstance(disc_batch_record.get("input"), dict)
+    assert isinstance(disc_batch_record.get("output_shape"), dict)
     assert isinstance(schema_out.payload.get("input_schema"), dict)
+    assert isinstance(schema_out.payload.get("output_schema"), dict)
 
     assert isinstance(example_out.payload.get("calls"), list)
     assert len(example_out.payload["calls"]) >= 1

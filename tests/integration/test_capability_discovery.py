@@ -407,3 +407,29 @@ def test_partial_match_tolerance_and_batch_mixed_tools_across_surfaces(
     assert mcp_batch_filtered.is_error
     assert mcp_batch_filtered.structured_content["status_code"] == 404
     assert mcp_batch_filtered.structured_content["issues"][0]["code"] == "filtered_out"
+
+
+def test_scoped_mcp_batch_example_retains_full_context_and_subjects(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Scoped MCP pools (FATEBRIDGE_MCP_FAMILIES=fengshui) still emit complete executable batch examples."""
+    from fatebridge.application.batch import BatchRequest
+
+    monkeypatch.setenv("FATEBRIDGE_MCP_FAMILIES", "fengshui")
+    cached_mcp_app.cache_clear()
+    try:
+
+        async def _fetch_batch():
+            async with Client(cached_mcp_app(families="fengshui")) as client:
+                return await client.call_tool("discover_tools", {"tool": "batch"})
+
+        res = asyncio.run(_fetch_batch())
+        assert not res.is_error
+        batch_rec = res.structured_content["tools"][0]
+        ex = batch_rec["example_input"]
+        BatchRequest.model_validate(ex)
+        assert "context" in ex and "as_of" in ex
+        assert len(ex["calls"]) >= 1
+    finally:
+        monkeypatch.delenv("FATEBRIDGE_MCP_FAMILIES", raising=False)
+        cached_mcp_app.cache_clear()

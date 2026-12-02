@@ -1561,7 +1561,6 @@ class BaseFengshuiOutput(ProjectedOutput):
     status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     coverage: Annotated[Coverage | None, FULL_FACT] = None
     conflicts: list[Object] | None = None
-    summary: str | None = None
     run_metadata: RunMetadata | None = None
 
 

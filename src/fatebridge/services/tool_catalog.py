@@ -163,9 +163,13 @@ def select_specs_for_discovery(
     requested_exact: Sequence[str], *, has_filters: bool
 ) -> list[ToolSpec]:
     """Return exact-matched specs when possible, else the full catalog."""
-    if requested_exact and not has_filters:
+    if (
+        requested_exact
+        and not has_filters
+        and not any(name in {"batch", "run_batch"} for name in requested_exact)
+    ):
         known = _specs_by_name()
-        if all(name in known or name == "batch" for name in requested_exact):
+        if all(name in known for name in requested_exact):
             return get_specs(requested_exact)
     return all_catalog()
 

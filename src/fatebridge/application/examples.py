@@ -90,28 +90,6 @@ def batch_example_input(
     subjects = bundle["subjects"]
     tools = bundle["tools"]
 
-    canonical_tools = {
-        "bazi_overview",
-        "bazi_compatibility",
-        "qimen",
-        "fengshui_minggua",
-    }
-    if specs is not None:
-        exposed_names = {spec.name for spec in specs}
-        if not canonical_tools <= exposed_names:
-            scoped_calls: list[JsonValue] = []
-            for idx, spec in enumerate(specs[:4], start=1):
-                ex = example_input(spec)
-                call_obj: dict[str, JsonValue] = {
-                    "id": f"call_{idx}",
-                    "tool": spec.name,
-                }
-                if ex is not None:
-                    call_obj["arguments"] = ex
-                scoped_calls.append(call_obj)
-            if scoped_calls:
-                return {"calls": scoped_calls}
-
     raw_p1 = subjects.get("demo") or next(iter(subjects.values()))
     p1_profile: dict[str, JsonValue] = {
         key: deepcopy(value) for key, value in raw_p1.items()
@@ -209,7 +187,7 @@ def batch_example_input(
         for idx, spec in enumerate(chosen_specs):
             ex = example_input(spec) or {}
             policy = spec.batch_policy
-            call_obj = {
+            call_obj: dict[str, JsonValue] = {
                 "id": f"call_{idx + 1}",
                 "tool": spec.name,
             }

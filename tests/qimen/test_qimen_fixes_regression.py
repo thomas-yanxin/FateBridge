@@ -189,6 +189,11 @@ def test_fuyin_hidden_stems_enter_center_and_patterns_fixes() -> None:
         use_true_solar_time=False,
     )
     QimenOutput.model_validate(res)
+    from fatebridge.core.contracts import qimen as qimen_contracts
+
+    assert not hasattr(qimen_contracts, "QimenOptions")
+    assert "options_applied" not in QimenOutput.model_fields
+    assert "reference" not in QimenOutput.model_fields
     # Ensure every palace has instrument_tombs list & no duplicate dragon_dun per palace
     dragon_palaces = [
         p["palace"] for p in res["patterns"] if p["rule_id"] == "dragon_dun"

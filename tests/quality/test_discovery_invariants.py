@@ -669,13 +669,24 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     assert cal_raw.startswith("#s") and cal_raw in timing_shapes
     assert "solar_datetime" in timing_shapes[cal_raw]
 
-    # Multi-tool brief losslessly factors repeated output_shape strings into shared_output_shapes
+    # Multi-tool brief losslessly factors repeated top-level (#sN) and nested (#mN) output_shape blocks.
+    # All 36 western tools expose 100% of core nested keys via hoisted shared_output_shapes (~100 KB vs ~168 KB unhoisted).
     western_brief = fatebridge.discover(tradition="western", detail="brief")
-    assert _compact_bytes(western_brief) < 85_000
+    assert _compact_bytes(western_brief) <= 110_000
     shared_shapes = western_brief.get("shared_output_shapes")
     assert isinstance(shared_shapes, dict) and shared_shapes
+
+    ref_re = re.compile(r"#(?:s|m)\d+\b")
+
+    def _expand_shape(val: str) -> str:
+        while True:
+            nxt = ref_re.sub(lambda m: shared_shapes.get(m.group(0), m.group(0)), val)
+            if nxt == val:
+                return nxt
+            val = nxt
+
     for rec in western_brief["tools"]:
-        resolved = {k: shared_shapes.get(v, v) for k, v in rec["output_shape"].items()}
+        resolved = {k: _expand_shape(v) for k, v in rec["output_shape"].items()}
         assert resolved == by_name[rec["tool"]]["output_shape"], rec["tool"]
 
 
@@ -808,7 +819,19 @@ def test_batch_discovery_parity_across_all_four_surfaces(
         "mcp": "run_batch",
         "python": "fatebridge.batch",
     }
-    assert batch_rec["input"]["calls"].startswith("list[{id?, tool*")
+    assert "calls:list[BatchCall]" in batch_rec["input"]["required"]
+    assert "subjects:dict[str,SubjectProfile]={}" in batch_rec["input"]["optional"]
+    assert {"BatchCall", "SubjectProfile", "AnalysisContext"} <= set(
+        batch_rec["input_models"]
+    )
+    assert {
+        "status",
+        "as_of",
+        "succeeded",
+        "failed",
+        "results",
+        "shared",
+    } <= set(batch_rec["output_shape"])
     assert py_batch == rest_batch == mcp_batch == cli_batch
 
 
@@ -905,10 +928,115 @@ def test_semantic_topic_discovery_recall_across_traditions(
 
 @pytest.mark.parametrize(
     "query",
-    ["我该换工作吗", "今年适合换工作吗", "明天适合结婚吗"],
+    [
+        "我该换工作吗",
+        "今年适合换工作吗",
+        "明天适合结婚吗",
+        "今年适合去北京工作吗",
+        "我今年适合移居海外吗",
+    ],
 )
 def test_discovery_does_not_rank_tools_for_natural_life_questions(query: str) -> None:
-    """Free-form user life questions must not trigger hardcoded business-topic tool ranking."""
+    """Free-form user life questions must not trigger hardcoded business-topic or substring tool ranking."""
     res = fatebridge.discover(q=query)
     assert res["matched_count"] == 0
     assert res["tools"] == []
+
+
+def test_neutral_astrology_synonyms_unknown_time_filter_and_lossless_brief_details() -> (
+    None
+):
+    """Generic astrology terms rank all 3 traditions equally, unknown-time enforces birth_date_only, and brief/contracts are lossless."""
+    # 1. Generic "星盘" / "占星" recall western, vedic, and guolao without mid-word fengshui false positives
+    for generic_q in ("星盘", "占星"):
+        hits = {
+            row["tool"]: row["tradition"]
+            for row in fatebridge.discover(q=generic_q)["tools"]
+        }
+        assert {"western", "vedic", "guolao"} == set(hits.values()), (generic_q, hits)
+        assert "fengshui_monthly_stars" not in hits
+
+    assert {row["tradition"] for row in fatebridge.discover(q="西占")["tools"]} == {
+        "western"
+    }
+
+    # 2. Unknown birth time phrases (spaced and unspaced) enforce hard birth_date_only filter
+    for unk_q in ("no birth time", "八字 不知时辰", "八字不知时辰"):
+        res = fatebridge.discover(q=unk_q)
+        matched = {row["tool"] for row in res["tools"]}
+        assert "bazi_overview" in matched, unk_q
+        assert "bazi_hourly_timing" not in matched, unk_q
+        assert all(
+            "birth_date_only" in row["input_modes"] for row in res["tools"]
+        ), unk_q
+
+    with pytest.raises(ParameterError) as err:
+        fatebridge.discover(tool="bazi_hourly_timing", q="八字不知时辰")
+    assert err.value.status_code == 404
+    assert err.value.issues[0]["code"] == "filtered_out"
+
+    # 3. Lossless brief container types, numeric bounds, defaults, and recursive output shapes
+    liuyao_opt = fatebridge.discover(tool="liuyao")["tools"][0]["input"]["optional"]
+    assert "lines:list[LiuyaoLineRequest]=[]" in liuyao_opt
+    assert "coins:list[int(6..9)]" in liuyao_opt
+
+    qimen_opt = fatebridge.discover(tool="qimen")["tools"][0]["input"]["optional"]
+    assert "qimen_options:QimenOptions={}" in qimen_opt
+
+    ipip_opt = fatebridge.discover(tool="ipip_big_five")["tools"][0]["input"][
+        "optional"
+    ]
+    assert "responses:dict[str,int(1..5)|null]" in ipip_opt
+    assert "ratings:list[int(1..5)|null]" in ipip_opt
+
+    num_shape = fatebridge.discover(tool="numerology")["tools"][0]["output_shape"]
+    assert "innate_digit_counts: {digit_1" in num_shape["natal_grid"]
+    assert "codes: {i_code" in num_shape["life_code_triangle"]
+
+    # CanpingRow.segments self-recursion hits cycle guard cleanly
+    canping_shape = fatebridge.discover(tool="canping")["tools"][0]["output_shape"]
+    assert "benming" in canping_shape
+
+    # 4. Ghost contract cleanup verification
+    from fatebridge.core.contracts import canping as canping_contracts
+    from fatebridge.core.contracts import guolao as guolao_contracts
+    from fatebridge.core.contracts import heluo as heluo_contracts
+    from fatebridge.core.contracts import meihua as meihua_contracts
+    from fatebridge.core.contracts import qimen as qimen_contracts
+    from fatebridge.core.contracts import taiyi as taiyi_contracts
+    from fatebridge.core.contracts import western_lifespan as wl_contracts
+    from fatebridge.core.contracts import western_timing as wt_contracts
+    from fatebridge.core.fengshui import models as fs_models
+
+    assert not hasattr(qimen_contracts, "QimenOptions")
+    for field in ("options_applied", "reference"):
+        assert field not in qimen_contracts.QimenOutput.model_fields
+
+    for field in (
+        "elemental_guan_assessment",
+        "victory_matrix_assessment",
+        "count_source_assessment",
+        "count_assessment",
+        "opposition_assessment",
+        "enclosure_assessment",
+        "day_source_comparisons",
+        "big_pattern",
+        "small_pattern",
+    ):
+        assert field not in taiyi_contracts.TaiyiOutput.model_fields
+
+    for field in (
+        "moira_rule_evaluation",
+        "moira_source_provider",
+        "purple_model_audit",
+    ):
+        assert field not in guolao_contracts.GuolaoChartOutput.model_fields
+
+    assert "source_url" not in meihua_contracts.MeihuaCastOutput.model_fields
+    assert "calendar_context" not in canping_contracts.CanpingOutput.model_fields
+    assert "calendar_context" not in heluo_contracts.HeluoOutput.model_fields
+    assert "summary" not in fs_models.BaseFengshuiOutput.model_fields
+    for field in ("muntha", "lord_of_year", "lord_of_year_label"):
+        assert field not in wt_contracts.LunarReturnOutput.model_fields
+        assert field in wt_contracts.SolarReturnOutput.model_fields
+    assert "calculation_basis" in wl_contracts.HarmonicChartOutput.model_fields

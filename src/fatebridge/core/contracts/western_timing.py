@@ -294,13 +294,16 @@ class ReturnWindowEntry(PartialOutput):
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
-    muntha: ReturnMuntha | None = None
-    lord_of_year: str | None = None
-    lord_of_year_label: str | None = None
     solver: ReturnSolver | None = None
 
 
-class ReturnChart(PartialOutput):
+class SolarReturnWindowEntry(ReturnWindowEntry):
+    muntha: ReturnMuntha | None = None
+    lord_of_year: str | None = None
+    lord_of_year_label: str | None = None
+
+
+class _ReturnChartCommon(PartialOutput):
     calculation_basis: WesternCalculationBasis | None = None
     solver: ReturnSolver | None = None
     return_datetime: str | None = None
@@ -316,14 +319,21 @@ class ReturnChart(PartialOutput):
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    returns_total_count: int | None = None
+    returns_truncated: bool | None = None
+
+
+class ReturnChart(_ReturnChartCommon):
+    returns_in_window: list[ReturnWindowEntry] | None = None
+
+
+class SolarReturnChart(_ReturnChartCommon):
     muntha: ReturnMuntha | None = None
     lord_of_year: str | None = None
     lord_of_year_label: str | None = None
-    window_start: str | None = None
-    window_end: str | None = None
-    returns_in_window: list[ReturnWindowEntry] | None = None
-    returns_total_count: int | None = None
-    returns_truncated: bool | None = None
+    returns_in_window: list[SolarReturnWindowEntry] | None = None
 
 
 class TransitChart(PartialOutput):
@@ -569,7 +579,7 @@ class ZodiacalReleasing(PartialOutput):
 
 
 class Returns(PartialOutput):
-    solar_return: ReturnChart | None = None
+    solar_return: SolarReturnChart | None = None
     lunar_return: ReturnChart | None = None
 
 
@@ -605,7 +615,7 @@ class WesternTimingOutput(ProjectedOutput):
     transits: Transits | None = None
 
 
-class SolarReturnOutput(ReturnChart, ProjectedOutput):
+class SolarReturnOutput(SolarReturnChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None

@@ -14,7 +14,6 @@ from fatebridge.core.contracts.base import (
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    CalendarContext,
     CivilPointEvidence,
     CivilPointLabelEvidence,
     FourPillars,
@@ -1548,7 +1547,6 @@ class HeluoOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: HeluoAnalysisContext | None = None
     analysis_type: str | None = None
-    calendar_context: CalendarContext | None = None
     chart: Annotated[HeluoChart | None, FULL_FACT] = None
     dayun: HeluoDayun | None = None
     four_pillars: FourPillars | None = None

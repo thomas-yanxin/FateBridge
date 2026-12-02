@@ -279,7 +279,6 @@ class Meihua(PartialOutput):
     year_boundary: str | None = None
     leap_month_rule: str | None = None
     mutual_rule: str | None = None
-    source_url: str | None = None
     method: str | None = None
     seed: MeihuaSeed | None = None
     base_hexagram: Hexagram | None = None

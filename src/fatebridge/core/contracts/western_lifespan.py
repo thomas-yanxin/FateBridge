@@ -412,6 +412,7 @@ class TriplicityRulers(SystemOutput):
 
 class HarmonicChartOutput(HarmonicChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    calculation_basis: WesternCalculationBasis | None = None
     analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
