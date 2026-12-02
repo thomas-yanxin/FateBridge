@@ -235,8 +235,8 @@ class DayunPeriod(TypedDict):
     pillar: str
     nayin: str
     age_range: DayunAgeRange
-    start_at: NotRequired[str]
-    end_at: NotRequired[str]
+    start: NotRequired[str]
+    end: NotRequired[str]
 
 
 class DayunTimeline(TypedDict):
@@ -585,10 +585,10 @@ class TimingAnalysis:
             start_age=details["start_age_unrounded"],
         )
         for index, period in enumerate(sequence):
-            period["start_at"] = (
+            period["start"] = (
                 initial_boundary if index == 0 else civil_boundary(index * 10)
             ).isoformat()
-            period["end_at"] = civil_boundary((index + 1) * 10).isoformat()
+            period["end"] = civil_boundary((index + 1) * 10).isoformat()
         return {
             "method_id": "three_days_one_year_calendar_v1",
             "timezone": timezone_name,

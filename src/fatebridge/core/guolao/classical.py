@@ -9,9 +9,10 @@ from typing import Any
 from fatebridge.core.astro.lunar_mansions import (
     SEVEN_LUMINARIES_ZH,
 )
+from fatebridge.utils.data import EARTHLY_BRANCHES, HEAVENLY_STEMS
 
-BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
-STEMS = "甲乙丙丁戊己庚辛壬癸"
+BRANCHES = tuple(EARTHLY_BRANCHES)
+STEMS = tuple(HEAVENLY_STEMS)
 PALACES = (
     "命",
     "财帛",

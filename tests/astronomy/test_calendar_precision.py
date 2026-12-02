@@ -15,11 +15,11 @@ from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed as _build_metaphysics_seed,
 )
 from fatebridge.services.bazi import _resolve_analysis_date, calculate_bazi_birth
+from fatebridge.services.bazi_timing import calculate_dayun_analysis
 from fatebridge.services.birth_context import (
     build_birth_computation_context as _build_birth_computation_context,
 )
 from fatebridge.services.calendar_tools import calculate_nongli_time
-from fatebridge.services.timing import calculate_dayun_analysis
 from fatebridge.utils.birth_input import create_person_info
 from fatebridge.utils.timezones import parse_timezone_name
 

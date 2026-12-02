@@ -56,6 +56,7 @@ from fatebridge.utils.civil_time import (
     gregorian_ordinal,
     utc_calendar,
 )
+from fatebridge.utils.data import EARTHLY_BRANCHES, HEAVENLY_STEMS
 from fatebridge.utils.errors import EphemerisSourceError
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 
@@ -97,8 +98,8 @@ SOLAR_TERM_NAMES = [
 
 NATIVE_SOLAR_ROOT_MODEL_ID = "native_swiss_tt_solar_bisection_v2"
 
-GAN = tuple("甲乙丙丁戊己庚辛壬癸")
-ZHI = tuple("子丑寅卯辰巳午未申酉戌亥")
+GAN = tuple(HEAVENLY_STEMS)
+ZHI = tuple(EARTHLY_BRANCHES)
 
 BAZI_MONTH_START_TERMS = {
     "立春": "寅",

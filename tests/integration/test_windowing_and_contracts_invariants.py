@@ -15,14 +15,14 @@ from fatebridge.core.requests.astrology import (
     AstroRelativeFlatRequest,
 )
 from fatebridge.core.requests.base import AnalysisLocationMixin
-from fatebridge.core.requests.jyotish import VimshottariDashaRequest
-from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
-from fatebridge.core.requests.timing import (
+from fatebridge.core.requests.bazi_timing import (
     LiuriAnalysisRequest,
     LiushiAnalysisRequest,
     LiuyueAnalysisRequest,
     TimingAnalysisRequest,
 )
+from fatebridge.core.requests.jyotish import VimshottariDashaRequest
+from fatebridge.core.requests.psychometrics import IpipBigFiveRequest
 from fatebridge.core.requests.western_events import AstroElectionRequest
 from fatebridge.core.requests.western_timing import (
     WesternPrimaryDirectionsRequest,

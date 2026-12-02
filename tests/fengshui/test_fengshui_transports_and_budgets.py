@@ -535,7 +535,7 @@ def _walk_bad_elements(obj: object, path: str = "$") -> list[tuple[str, object]]
 
 
 def test_minggua_gender_defaults_to_unknown_and_rejects_chinese() -> None:
-    req = MingguaRequest(birth_year=1990)
+    req = MingguaRequest(effective_birth_year=1990)
     assert req.gender == "unknown"
     res = minggua(req)
     assert res["status"] == "partial"
@@ -544,7 +544,9 @@ def test_minggua_gender_defaults_to_unknown_and_rejects_chinese() -> None:
 
     for bad_gender in ("男", "女"):
         with pytest.raises(ValidationError):
-            MingguaRequest.model_validate({"birth_year": 1990, "gender": bad_gender})
+            MingguaRequest.model_validate(
+                {"effective_birth_year": 1990, "gender": bad_gender}
+            )
 
 
 def test_annual_and_monthly_stars_time_window_filtering_and_range_scan() -> None:
@@ -653,8 +655,8 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
                 }
             },
         ),
-        ("fengshui_minggua", {"birth_year": 1990}),
-        ("fengshui_bazhai", {"occupants": [{"birth_year": 1990}]}),
+        ("fengshui_minggua", {"effective_birth_year": 1990}),
+        ("fengshui_bazhai", {"occupants": [{"effective_birth_year": 1990}]}),
         ("fengshui_jinsuo", {}),
         (
             "fengshui_annual_stars",

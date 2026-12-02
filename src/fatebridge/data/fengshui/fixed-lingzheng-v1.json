@@ -13,13 +13,13 @@
   },
   "five_period_hosting": {
     "first_decade": {
-      "zheng_direction": "SW",
-      "ling_direction": "NE",
+      "zheng_direction": "southwest",
+      "ling_direction": "northeast",
       "ling_number": 8
     },
     "second_decade": {
-      "zheng_direction": "NE",
-      "ling_direction": "SW",
+      "zheng_direction": "northeast",
+      "ling_direction": "southwest",
       "ling_number": 2
     }
   }

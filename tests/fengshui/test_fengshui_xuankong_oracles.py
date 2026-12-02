@@ -21,7 +21,16 @@ from fatebridge.core.fengshui.xuankong import (
 FIXTURE_PATH = (
     Path(__file__).parent / "fixtures" / "shen-natal-source-comparison-v2.json"
 )
-OUTER_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
+OUTER_DIRECTIONS = (
+    "north",
+    "northeast",
+    "east",
+    "southeast",
+    "south",
+    "southwest",
+    "west",
+    "northwest",
+)
 KNOWN_SHEN_TYPOS = {
     ("lower", 7, "申", "寅", "E"),
     ("replacement", 5, "子", "午", "S"),
@@ -61,8 +70,19 @@ def test_all_432_shen_charts_against_frozen_edition_corpus() -> None:
             assert chart["period_number"] == period
             assert chart["sitting"]["name"] == row["sitting_mountain"]
             assert chart["facing"]["name"] == row["facing_mountain"]
+            abbr_map = {
+                "c": "c",
+                "n": "north",
+                "ne": "northeast",
+                "e": "east",
+                "se": "southeast",
+                "s": "south",
+                "sw": "southwest",
+                "w": "west",
+                "nw": "northwest",
+            }
             for d, expected in row["diagram"]["palaces"].items():
-                actual = chart["palaces"][d.lower()]
+                actual = chart["palaces"][abbr_map[d.lower()]]
                 if (
                     actual["period_star_number"] != expected["period"]
                     or actual["mountain_star_number"] != expected["mountain"]
@@ -137,9 +157,9 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     assert robbery_li["li_gong_dajie"]["period_group"] == [2, 5, 8]
     assert robbery_li["li_gong_dajie"]["facing_group"] == [1, 4, 7]
     assert robbery_li["li_gong_dajie"]["palace_triples"] == {
-        "s": [2, 7, 7],
-        "e": [5, 1, 4],
-        "nw": [8, 4, 1],
+        "south": [2, 7, 7],
+        "east": [5, 1, 4],
+        "northwest": [8, 4, 1],
     }
     assert robbery_li["kan_gong_dajie"]["matched"] is False
 
@@ -156,9 +176,9 @@ def test_qixing_dajie_seven_stars_robbery_oracle() -> None:
     assert robbery_kan["kan_gong_dajie"]["period_group"] == [3, 6, 9]
     assert robbery_kan["kan_gong_dajie"]["facing_group"] == [1, 4, 7]
     assert robbery_kan["kan_gong_dajie"]["palace_triples"] == {
-        "n": [3, 7, 7],
-        "se": [6, 1, 4],
-        "w": [9, 4, 1],
+        "north": [3, 7, 7],
+        "southeast": [6, 1, 4],
+        "west": [9, 4, 1],
     }
     assert robbery_kan["li_gong_dajie"]["matched"] is False
 
@@ -236,12 +256,12 @@ def test_city_gate_pure_geometric_complete_and_primary_secondary() -> None:
     assert cg["missing_inputs"] == []
     gates = {g["direction"]: g for g in cg["candidates"][0]["gates"]}
     # Facing 午(s, 9): adjacent se(4, 4-9 HeTu) = primary; sw(2) = secondary
-    assert gates["se"]["gate_type"] == "primary"
-    assert gates["se"]["gate_type_zh"] == "正城门"
-    assert gates["se"]["hetu_generation_pair"] is True
-    assert gates["sw"]["gate_type"] == "secondary"
-    assert gates["sw"]["gate_type_zh"] == "副城门"
-    assert isinstance(gates["se"]["usable"], bool)
+    assert gates["southeast"]["gate_type"] == "primary"
+    assert gates["southeast"]["gate_type_zh"] == "正城门"
+    assert gates["southeast"]["hetu_generation_pair"] is True
+    assert gates["southwest"]["gate_type"] == "secondary"
+    assert gates["southwest"]["gate_type_zh"] == "副城门"
+    assert isinstance(gates["southeast"]["usable"], bool)
 
 
 def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
@@ -266,12 +286,17 @@ def test_natal_interpretation_timeliness_host_guest_and_lingzheng() -> None:
     interp = analyze_natal_interpretation(
         interp_req,
         natal,
-        [Placement(object_id="bed", purpose="bed", location_direction="n")],
+        [Placement(object_id="bed", purpose="bed", location_direction="north")],
     )
     assert interp["timeliness_ruleset_id"] == "wang_zhongzhou_timeliness_v1"
     assert interp["host_guest_analysis"]["status"] == "computed_relations"
-    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["zheng_direction"] == "s"
-    assert interp["fixed_lingzheng_analysis"]["candidates"][0]["ling_direction"] == "n"
+    assert (
+        interp["fixed_lingzheng_analysis"]["candidates"][0]["zheng_direction"]
+        == "south"
+    )
+    assert (
+        interp["fixed_lingzheng_analysis"]["candidates"][0]["ling_direction"] == "north"
+    )
     assert interp["candidates"][0]["eval_lingxing_ruqiu"]["eval_period_number"] == 9
 
 
@@ -290,12 +315,12 @@ def test_city_gate_shengqi_star_usability() -> None:
     gates = {
         g["direction"]: g for g in res["city_gate_analysis"]["candidates"][0]["gates"]
     }
-    assert gates["n"]["gate_type"] == "primary"
-    assert gates["n"]["flight"] == "forward"
-    assert gates["n"]["star_at_gate"] == 9
-    assert gates["n"]["reference_star_reaches_gate_by_reverse_flight"] is False
-    assert gates["n"]["shengqi_star_reaches_gate"] is True
-    assert gates["n"]["usable"] is True
+    assert gates["north"]["gate_type"] == "primary"
+    assert gates["north"]["flight"] == "forward"
+    assert gates["north"]["star_at_gate"] == 9
+    assert gates["north"]["reference_star_reaches_gate_by_reverse_flight"] is False
+    assert gates["north"]["shengqi_star_reaches_gate"] is True
+    assert gates["north"]["usable"] is True
 
 
 def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None:
@@ -320,7 +345,7 @@ def test_subband_and_chart_mode_consistency_and_diyun_and_double_stars() -> None
         c["direction"]: c["code"]
         for c in st_p7["classical_patterns"]["double_star_combinations"]
     }
-    assert combos["s"] == "qi_chi_die_lin"
-    assert combos["e"] == "si_yi_tong_gong"
-    assert combos["nw"] == "si_yi_tong_gong"
+    assert combos["south"] == "qi_chi_die_lin"
+    assert combos["east"] == "si_yi_tong_gong"
+    assert combos["northwest"] == "si_yi_tong_gong"
     assert combos["c"] == "dou_niu_sha"

@@ -21,33 +21,33 @@ from fatebridge.application.tool_spec import (
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-_TIMING_REQ = "fatebridge.core.requests.timing"
+_TIMING_REQ = "fatebridge.core.requests.bazi_timing"
 _CAL_REQ = "fatebridge.core.requests.calendar"
 _BAZI_OUT = "fatebridge.core.contracts.bazi"
 
 calculate_comprehensive_timing = service_ref(
-    "fatebridge.services.timing", "calculate_comprehensive_timing"
+    "fatebridge.services.bazi_timing", "calculate_comprehensive_timing"
 )
 calculate_dayun_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_dayun_analysis"
+    "fatebridge.services.bazi_timing", "calculate_dayun_analysis"
 )
 calculate_jieqi_timeline_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_jieqi_timeline_analysis"
+    "fatebridge.services.bazi_timing", "calculate_jieqi_timeline_analysis"
 )
 calculate_jieqi_year = service_ref(
     "fatebridge.services.calendar_tools", "calculate_jieqi_year"
 )
 calculate_liunian_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_liunian_analysis"
+    "fatebridge.services.bazi_timing", "calculate_liunian_analysis"
 )
 calculate_liuri_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_liuri_analysis"
+    "fatebridge.services.bazi_timing", "calculate_liuri_analysis"
 )
 calculate_liushi_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_liushi_analysis"
+    "fatebridge.services.bazi_timing", "calculate_liushi_analysis"
 )
 calculate_liuyue_analysis = service_ref(
-    "fatebridge.services.timing", "calculate_liuyue_analysis"
+    "fatebridge.services.bazi_timing", "calculate_liuyue_analysis"
 )
 calculate_nongli_time = service_ref(
     "fatebridge.services.calendar_tools", "calculate_nongli_time"
@@ -61,7 +61,7 @@ def _validate_jieqi_year_output(
 ) -> None:
     if "selected_jieqi" in result:
         raise OutputContractError(
-            "节气年表统一使用 jieqi_year，不得输出 selected_jieqi"
+            "节气年表统一使用 solar_terms，不得输出 selected_jieqi"
         )
     analysis_context = result.get("analysis_context")
     requested_jieqis = (
@@ -73,9 +73,9 @@ def _validate_jieqi_year_output(
             else None
         )
     )
-    jieqi_year = result.get("jieqi_year")
-    if not isinstance(jieqi_year, list) or (not requested_jieqis and not jieqi_year):
-        raise OutputContractError("全年节气输出缺少 jieqi_year 列表")
+    solar_terms = result.get("solar_terms")
+    if not isinstance(solar_terms, list) or (not requested_jieqis and not solar_terms):
+        raise OutputContractError("全年节气输出缺少 solar_terms 列表")
 
 
 _CALENDAR_BASIS_VIEW = OmitView(
@@ -375,11 +375,11 @@ SPECS: list[ToolSpec] = [
         cpu_bound=True,
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
-            "target_year_jieqi": OmitView(
-                paths=("target_year_jieqi",),
+            "solar_terms": OmitView(
+                paths=("solar_terms",),
                 purpose="展开目标年份二十四节气完整网格。",
             ),
-            "solar_terms": OmitView(
+            "timeline_details": OmitView(
                 paths=(
                     "jieqi_timeline.*.jieqi.timezone",
                     "jieqi_timeline.*.jieqi.date_key",
@@ -447,6 +447,7 @@ SPECS: list[ToolSpec] = [
             "reference",
         ),
         rest_path="/api/calendar/lunar-time",
+        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
         omit_views={
             "calendar_basis": _CALENDAR_BASIS_VIEW,
             "meihua": OmitView(

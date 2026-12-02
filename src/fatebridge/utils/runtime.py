@@ -53,7 +53,7 @@ def ensure_runtime_env_loaded() -> None:
 
 
 def get_log_level(default: str = "INFO") -> str:
-    return os.getenv("LOG_LEVEL", default).strip().upper() or default
+    return os.getenv("FATEBRIDGE_LOG_LEVEL", default).strip().upper() or default
 
 
 def parse_allowed_origins() -> list[str]:
@@ -62,7 +62,7 @@ def parse_allowed_origins() -> list[str]:
 
 
 def get_api_key_header_name(default: str = "X-API-Key") -> str:
-    header_name = os.getenv("API_KEY_HEADER_NAME", default).strip()
+    header_name = os.getenv("FATEBRIDGE_API_KEY_HEADER_NAME", default).strip()
     return header_name or default
 
 
@@ -105,11 +105,11 @@ def parse_api_keys(
 
 
 def get_api_host(default: str = "0.0.0.0") -> str:
-    return os.getenv("API_HOST", default).strip() or default
+    return os.getenv("FATEBRIDGE_API_HOST", default).strip() or default
 
 
 def get_api_port(default: int = 8010) -> int:
-    raw = os.getenv("API_PORT")
+    raw = os.getenv("FATEBRIDGE_API_PORT")
     if raw is None or not raw.strip():
         return default
     return int(raw)

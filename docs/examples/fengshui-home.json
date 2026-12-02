@@ -5,12 +5,12 @@
   "occupants": [
     {
       "subject_id": "a",
-      "birth_year": 1990,
+      "effective_birth_year": 1990,
       "gender": "male"
     },
     {
       "subject_id": "b",
-      "birth_year": 1990,
+      "effective_birth_year": 1990,
       "gender": "female"
     }
   ],
@@ -18,25 +18,25 @@
     {
       "object_id": "stove",
       "purpose": "stove",
-      "location_direction": "ne",
-      "facing_direction": "s",
+      "location_direction": "northeast",
+      "facing_direction": "south",
       "subject_id": "a"
     },
     {
       "object_id": "bed",
       "purpose": "bed",
-      "location_direction": "n",
-      "facing_direction": "e",
+      "location_direction": "north",
+      "facing_direction": "east",
       "subject_id": "a"
     }
   ],
   "features": [
     {
-      "direction": "s",
+      "direction": "south",
       "classification": "water"
     },
     {
-      "direction": "n",
+      "direction": "north",
       "classification": "sand"
     }
   ],

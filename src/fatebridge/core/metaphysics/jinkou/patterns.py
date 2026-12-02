@@ -7,10 +7,10 @@ from typing import Any
 
 from fatebridge.core.metaphysics.common import (
     GUI_REN_SEQUENCE,
-    LIURENG_GUIREN_DAY,
-    LIURENG_GUIREN_NIGHT,
+    LIUREN_GUIREN_DAY,
+    LIUREN_GUIREN_NIGHT,
 )
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.stars import (
     HEAVEN_DE,
     HUAGAI_BY_BRANCH,
     JIESHA_BY_BRANCH,
@@ -294,7 +294,7 @@ def wuzidun_stem(day_stem: str, branch: str) -> str:
 
 
 def _guishen_mapping(day_stem: str, is_diurnal: bool) -> tuple[str, dict[str, str]]:
-    start = (LIURENG_GUIREN_DAY if is_diurnal else LIURENG_GUIREN_NIGHT)[day_stem]
+    start = (LIUREN_GUIREN_DAY if is_diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
     branches = rotate_sequence(EARTHLY_BRANCHES, start, reverse=start in "巳午未申酉戌")
     return start, dict(zip(branches, GUI_REN_SEQUENCE))
 
@@ -421,18 +421,18 @@ def _evaluate_patterns(
         if op == "ground_other_noble_start":
             if is_diurnal is None:
                 return ground in (
-                    LIURENG_GUIREN_DAY[day_stem],
-                    LIURENG_GUIREN_NIGHT[day_stem],
+                    LIUREN_GUIREN_DAY[day_stem],
+                    LIUREN_GUIREN_NIGHT[day_stem],
                 )
             other = (
-                LIURENG_GUIREN_NIGHT[day_stem]
+                LIUREN_GUIREN_NIGHT[day_stem]
                 if is_diurnal
-                else LIURENG_GUIREN_DAY[day_stem]
+                else LIUREN_GUIREN_DAY[day_stem]
             )
             return bool(ground == other)
         if op == "straddles_noble_start":
             diurnal = True if is_diurnal is None else is_diurnal
-            start = (LIURENG_GUIREN_DAY if diurnal else LIURENG_GUIREN_NIGHT)[day_stem]
+            start = (LIUREN_GUIREN_DAY if diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
             s_idx = EARTHLY_BRANCHES.index(start)
             behind = (s_idx - EARTHLY_BRANCHES.index(ground)) % 12
             ahead = (EARTHLY_BRANCHES.index(general) - s_idx) % 12
@@ -466,8 +466,8 @@ def _evaluate_patterns(
         )
 
     extra_ctx = {
-        "day_start": LIURENG_GUIREN_DAY[day_stem],
-        "night_start": LIURENG_GUIREN_NIGHT[day_stem],
+        "day_start": LIUREN_GUIREN_DAY[day_stem],
+        "night_start": LIUREN_GUIREN_NIGHT[day_stem],
     }
     return outcomes, extra_ctx
 

@@ -46,64 +46,64 @@
     }
   },
   "directions": {
-    "N": {
-      "direction": "N",
+    "north": {
+      "direction": "north",
       "label": "北",
       "trigram": "坎",
       "palace_number": 1,
       "element": "水",
       "center_degrees": 0
     },
-    "NE": {
-      "direction": "NE",
+    "northeast": {
+      "direction": "northeast",
       "label": "东北",
       "trigram": "艮",
       "palace_number": 8,
       "element": "土",
       "center_degrees": 45
     },
-    "E": {
-      "direction": "E",
+    "east": {
+      "direction": "east",
       "label": "东",
       "trigram": "震",
       "palace_number": 3,
       "element": "木",
       "center_degrees": 90
     },
-    "SE": {
-      "direction": "SE",
+    "southeast": {
+      "direction": "southeast",
       "label": "东南",
       "trigram": "巽",
       "palace_number": 4,
       "element": "木",
       "center_degrees": 135
     },
-    "S": {
-      "direction": "S",
+    "south": {
+      "direction": "south",
       "label": "南",
       "trigram": "离",
       "palace_number": 9,
       "element": "火",
       "center_degrees": 180
     },
-    "SW": {
-      "direction": "SW",
+    "southwest": {
+      "direction": "southwest",
       "label": "西南",
       "trigram": "坤",
       "palace_number": 2,
       "element": "土",
       "center_degrees": 225
     },
-    "W": {
-      "direction": "W",
+    "west": {
+      "direction": "west",
       "label": "西",
       "trigram": "兑",
       "palace_number": 7,
       "element": "金",
       "center_degrees": 270
     },
-    "NW": {
-      "direction": "NW",
+    "northwest": {
+      "direction": "northwest",
       "label": "西北",
       "trigram": "乾",
       "palace_number": 6,
@@ -218,15 +218,15 @@
     }
   },
   "flight_path": [
-    "C",
-    "NW",
-    "W",
-    "NE",
-    "S",
-    "N",
-    "SW",
-    "E",
-    "SE"
+    "c",
+    "northwest",
+    "west",
+    "northeast",
+    "south",
+    "north",
+    "southwest",
+    "east",
+    "southeast"
   ],
   "unavailable_layers": [
     "xuankong_natal",

@@ -129,7 +129,7 @@ def natal_course_metadata(
 
 def build_natal_course(
     seed: MetaphysicsSeed,
-    liureng_or_month_general: dict[str, Any] | str | None = None,
+    liuren_or_month_general: dict[str, Any] | str | None = None,
     *,
     birth_year_ganzhi: str | None = None,
     natal_branch: str | None = None,
@@ -145,7 +145,7 @@ def build_natal_course(
     if result["natal_branch"] is not None:
         child = build_jinkou_board(
             seed,
-            liureng_or_month_general,
+            liuren_or_month_general,
             gender=gender,
             di_fen=result["natal_branch"],
             natal_branch=result["natal_branch"],
@@ -165,7 +165,7 @@ def build_natal_course(
 
 def build_jinkou_year_fate(
     seed: MetaphysicsSeed,
-    liureng_or_month_general: dict[str, Any] | str | None = None,
+    liuren_or_month_general: dict[str, Any] | str | None = None,
     *,
     birth_year_ganzhi: str | None = None,
     age: int | None = None,
@@ -193,7 +193,7 @@ def build_jinkou_year_fate(
     if result["status"] == "calculated":
         result["course"] = build_jinkou_board(
             seed,
-            liureng_or_month_general,
+            liuren_or_month_general,
             gender=result["gender"],
             di_fen=result["branch"],
             natal_branch=natal,

@@ -4,24 +4,24 @@
   "source_id": "WZT1",
   "source_locator": "印刷17／PDF19，两张先后天八卦图、相邻七运示例及九运互用数表",
   "earlier_heaven": {
-    "S": "乾",
-    "SW": "巽",
-    "W": "坎",
-    "NW": "艮",
-    "N": "坤",
-    "NE": "震",
-    "E": "离",
-    "SE": "兑"
+    "south": "乾",
+    "southwest": "巽",
+    "west": "坎",
+    "northwest": "艮",
+    "north": "坤",
+    "northeast": "震",
+    "east": "离",
+    "southeast": "兑"
   },
   "later_heaven": {
-    "S": "离",
-    "SW": "坤",
-    "W": "兑",
-    "NW": "乾",
-    "N": "坎",
-    "NE": "艮",
-    "E": "震",
-    "SE": "巽"
+    "south": "离",
+    "southwest": "坤",
+    "west": "兑",
+    "northwest": "乾",
+    "north": "坎",
+    "northeast": "艮",
+    "east": "震",
+    "southeast": "巽"
   },
   "star_trigrams": {
     "1": "坎",

@@ -6,7 +6,7 @@ from dataclasses import replace
 from typing import Any
 
 from fatebridge.core.metaphysics.common import BRANCH_SLUG_TO_ZH, MetaphysicsSeed
-from fatebridge.core.metaphysics.liureng import ShehaiMethod, build_liureng_board
+from fatebridge.core.metaphysics.liuren import ShehaiMethod, build_liuren_board
 from fatebridge.core.metaphysics.ren_calendar import (
     MonthGeneralMode,
     require_ren_calendar,
@@ -175,7 +175,7 @@ def build_sanshiunited_result(
         taiyi_res = taiyi_civil_clock_resolution(base_seed, analysis_utc_offset)
         taiyi["calendar_rules"]["civil_clock_resolution"] = taiyi_res
         taiyi["calendar_summary"]["civil_clock_resolution"] = dict(taiyi_res)
-    liureng = build_liureng_board(
+    liuren = build_liuren_board(
         ren_seed,
         gender="unknown",
         month_general_override=liuren_yue_zh,
@@ -189,11 +189,11 @@ def build_sanshiunited_result(
     )
 
     correspondences = palace_correspondences(
-        taiyi, qimen, liureng, corner_lodging=corner_lodging
+        taiyi, qimen, liuren, corner_lodging=corner_lodging
     )
     noble_assessment = noble_source_assessment(
         base_seed.pillars["day"][0],
-        liureng,
+        liuren,
         taiyi_mode=taiyi["calendar_summary"]["calculation_mode"],
     )
     analysis_context = {
@@ -208,7 +208,7 @@ def build_sanshiunited_result(
         "four_pillars": four_pillars,
         "qimen": qimen,
         "taiyi": taiyi,
-        "liuren": liureng,
+        "liuren": liuren,
         "synthesis": {
             "method": "sanshi_correspondence_v2",
             "status": "implemented",
@@ -236,7 +236,7 @@ def build_sanshiunited_result(
                 {
                     "technique": "liuren",
                     "field": "liuren.patterns",
-                    "value": liureng.get("patterns", []),
+                    "value": liuren.get("patterns", []),
                 },
             ],
             "palace_correspondences": correspondences,

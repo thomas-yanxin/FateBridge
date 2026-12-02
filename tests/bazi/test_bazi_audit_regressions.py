@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.bazi.compatibility import (
@@ -33,19 +33,19 @@ from fatebridge.core.bazi.strength import (
     analyze_elements_and_structure,
 )
 from fatebridge.core.bazi.timing import analyze_timing_interactions
+from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 from fatebridge.core.requests.compatibility import (
     SukuyoCompatibilityRequest,
     TwoPersonCompatibilityRequest,
 )
-from fatebridge.core.requests.timing import TimingAnalysisRequest
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_birth
-from fatebridge.services.birth_context import build_birth_computation_context
-from fatebridge.services.calendar_tools import calculate_nongli_time
-from fatebridge.services.timing import (
+from fatebridge.services.bazi_timing import (
     calculate_comprehensive_timing,
     calculate_jieqi_timeline_analysis,
 )
+from fatebridge.services.birth_context import build_birth_computation_context
+from fatebridge.services.calendar_tools import calculate_nongli_time
 from fatebridge.services.timing_uncertainty import analyze_birth_time_range
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.birth_input import PersonInfo
@@ -495,7 +495,7 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
         "day": ("癸", "亥"),
         "hour": ("戊", "午"),
     }
-    dy = TimingEffectsAnalysis.analyze_dayun_effects(
+    dy = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         pre_lichun_pillars,
         datetime(2025, 1, 20, 12, 0),
         "male",
@@ -505,7 +505,7 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
     assert dy["status"] == "before_dayun"
     assert dy["xiaoyun_timeline"][0]["year"] == 2024
 
-    # Multi-year target_year_jieqi in solar_term_timeline
+    # Multi-year solar_terms in solar_term_timeline
     adult = PersonInfo(
         name="jq",
         gender="male",
@@ -524,6 +524,6 @@ def test_fanyin_tomb_indicators_xiaoyun_lichun_and_multiyear_jieqi() -> None:
         datetime.fromisoformat(
             item.get("datetime_with_offset") or item["datetime_utc"]
         ).year
-        for item in jq["target_year_jieqi"]
+        for item in jq["solar_terms"]
     }
     assert {2025, 2026} <= years

@@ -88,13 +88,14 @@ def _build_western_timing_natal_reference(
     natal_lots: Mapping[str, dict[str, Any]] | None = None,
     point_names: Sequence[str] | None = None,
 ) -> dict[str, Any]:
-    natal_reference = (
+    natal_reference: dict[str, Any] = dict(
         extract_named_points(natal_subject, list(point_names))
         if point_names is not None
         else extract_reference_points(natal_subject)
     )
     sect = determine_sect(natal_subject)
-    natal_reference["sect"] = {"key": sect, "label": sect_label(sect)}
+    natal_reference["sect"] = sect
+    natal_reference["sect_label"] = sect_label(sect)
     if is_ascendant_resolved(natal_subject):
         natal_reference["lots"] = (
             {key: dict(value) for key, value in natal_lots.items()}

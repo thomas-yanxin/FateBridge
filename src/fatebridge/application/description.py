@@ -481,16 +481,43 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
     for profile_name, cls, _ in mro_declared:
         _apply_profile(profile_name, cls.model_fields.keys())
 
+    accounted_fields: set[str] = {
+        fname
+        for profile_name in matched_profiles
+        if (entry := _LIVE_PROFILE_REGISTRY.get(profile_name)) is not None
+        for fname in entry.field_specs
+    }
+
     # Flat models that declare canonical clock/system fields directly without inheriting the mixin.
-    # Sort richest-first so a superset profile (e.g. analysis_clock) is checked before its subset (analysis_date).
+    # Sort by field-spec match quality and size so the closest canonical profile owns its fields once.
+    def _flat_profile_sort_key(
+        item: tuple[str, _LiveProfileEntry],
+    ) -> tuple[int, int, str]:
+        name, entry = item
+        exact_matches = sum(
+            1
+            for fname, fspec in entry.field_specs.items()
+            if fname in model_fields
+            and (
+                model_fields[fname].is_required()
+                or _field_matches_profile_spec(model_fields[fname], fspec)
+            )
+        )
+        return (-exact_matches, -len(entry.field_specs), name)
+
     for profile_name, entry in sorted(
         _LIVE_PROFILE_REGISTRY.items(),
-        key=lambda item: (-len(item[1].field_specs), item[0]),
+        key=_flat_profile_sort_key,
     ):
         if profile_name in matched_profiles or profile_name == "pair_birth_clock":
             continue
+        if set(entry.field_specs) <= accounted_fields:
+            continue
         if all(fname in model_fields for fname in entry.field_specs):
+            before = len(matched_profiles)
             _apply_profile(profile_name)
+            if len(matched_profiles) > before:
+                accounted_fields.update(entry.field_specs)
 
     # Remove redundant subset profiles when a strict superset profile already matched (e.g. analysis_date under analysis_clock).
     subsumed: set[str] = set()

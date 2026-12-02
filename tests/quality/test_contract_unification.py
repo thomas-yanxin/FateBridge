@@ -67,6 +67,9 @@ FORBIDDEN_LEGACY_INPUT_ENUMS: frozenset[str] = frozenset(
         "SW",
         "W",
         "NW",
+        "alcabitus",
+        "astroapp_alchabitius",
+        "fatebridge_mundane_semiarc",
     }
 )
 
@@ -130,6 +133,9 @@ FORBIDDEN_LEGACY_ASTRO_ENTITY_FIELDS: frozenset[str] = frozenset(
         "lon",
         "hsys",
         "zodiacal",
+        "jieqi_year",
+        "target_year_jieqi",
+        "response_validity",
     }
 )
 
@@ -470,3 +476,65 @@ def test_legacy_gender_and_house_system_inputs_fail_with_validation_error() -> N
             "western_timing", {**base_astro, "zodiac_type": bad_zodiac}
         )
         assert err_timing["error_code"] == "validation_error", (bad_zodiac, err_timing)
+
+
+def test_naming_unification_guards() -> None:
+    """Permanent guards for semantic naming unification across all domains and discovery."""
+    from fatebridge.core.contracts.bazi import (
+        LunarCalendarTimeOutput,
+        SolarTermsForYearOutput,
+        SolarTermTimelineOutput,
+    )
+    from fatebridge.core.contracts.psychometrics import (
+        EnneagramOutput,
+        IpipBigFiveOutput,
+        JungianTypeOutput,
+        RomanticCompetenceOutput,
+    )
+    from fatebridge.core.contracts.western import NatalReference
+    from fatebridge.core.fengshui.models import MingguaRequest
+    from fatebridge.services.tool_catalog import get_spec
+
+    # 1. Western house is integer and NatalReference.sect is flat string
+    assert WesternPoint.model_fields["house"].annotation is not None
+    assert "int" in str(WesternPoint.model_fields["house"].annotation)
+    assert "int" in str(ElectionPlanet.model_fields["house"].annotation)
+    assert "int" in str(LocalObject.model_fields["house"].annotation)
+    assert "Literal" in str(NatalReference.model_fields["sect"].annotation)
+    assert "sect_label" in NatalReference.model_fields
+
+    # 2. Psychometrics response_diagnostics & no response_validity
+    for model in (
+        IpipBigFiveOutput,
+        JungianTypeOutput,
+        RomanticCompetenceOutput,
+        EnneagramOutput,
+    ):
+        assert "response_diagnostics" in model.model_fields
+        assert "response_validity" not in model.model_fields
+
+    # 3. Calendar outputs: no person_info on lunar_calendar_time, unified solar_terms
+    assert "person_info" not in LunarCalendarTimeOutput.model_fields
+    assert "solar_terms" in SolarTermsForYearOutput.model_fields
+    assert "solar_terms" in SolarTermTimelineOutput.model_fields
+
+    # 4. Minggua uses effective_birth_year; Feng Shui views match; Sukuyo REST route unified
+    assert "effective_birth_year" in MingguaRequest.model_fields
+    assert "birth_year" not in MingguaRequest.model_fields
+    assert "annual_stars_details" in get_spec("fengshui_annual_stars").omit_views
+    assert "monthly_stars_details" in get_spec("fengshui_monthly_stars").omit_views
+    assert get_spec("sukuyo_compatibility").rest_path == "/api/sukuyo/compatibility"
+
+    # 5. Discovery: order-invariant shared_profiles, run_batch alias, and clear counts
+    summary = fatebridge.discover(detail="summary")
+    assert summary["counts"]["mcp_protocol_tools"] == 3
+    assert summary["counts"]["mcp_capabilities"] == summary["counts"]["total"]
+    assert "mcp" not in summary["counts"]
+
+    batch_direct = fatebridge.discover(tool="batch")
+    batch_alias = fatebridge.discover(tool="run_batch")
+    assert batch_direct == batch_alias
+
+    dice_first = fatebridge.discover(tools=["astrology_dice", "horary_chart"])
+    horary_first = fatebridge.discover(tools=["horary_chart", "astrology_dice"])
+    assert dice_first["shared_profiles"] == horary_first["shared_profiles"]

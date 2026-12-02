@@ -39,7 +39,7 @@ SECTOR_BRANCHES: dict[int, tuple[str, str]] = {
 
 def liuren_at_taiyi_palace(
     number: int,
-    liureng: dict[str, Any],
+    liuren: dict[str, Any],
     *,
     corner_lodging: CornerLodging = "both",
     center_lodged_trigram: str = "坤",
@@ -52,7 +52,7 @@ def liuren_at_taiyi_palace(
     def actual_row(branch: str) -> dict[str, Any]:
         matches = [
             (i, p)
-            for i, p in enumerate(liureng["twelve_board"])
+            for i, p in enumerate(liuren["twelve_board"])
             if p["earth_branch"] == branch
         ]
         if len(matches) != 1:
@@ -122,7 +122,7 @@ def _qimen_center_lodged_trigram(qimen: dict[str, Any]) -> str | None:
 def palace_correspondences(
     taiyi: dict[str, Any],
     qimen: dict[str, Any],
-    liureng: dict[str, Any],
+    liuren: dict[str, Any],
     *,
     corner_lodging: CornerLodging = "both",
 ) -> dict[str, Any]:
@@ -161,7 +161,7 @@ def palace_correspondences(
         }
         lrow = liuren_at_taiyi_palace(
             number,
-            liureng,
+            liuren,
             corner_lodging=corner_lodging,
             center_lodged_trigram=qimen_center_lodged or "坤",
         )

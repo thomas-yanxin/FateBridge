@@ -31,8 +31,8 @@ ZiweiSihuaSource = Literal[
 ]
 ZiweiDayDivide = Literal["current", "forward"]
 DEFAULT_ZIWEI_DAY_DIVIDE: ZiweiDayDivide = "current"
-ZiweiYearDivide = Literal["normal", "exact"]
-DEFAULT_ZIWEI_YEAR_DIVIDE: ZiweiYearDivide = "normal"
+ZiweiYearDivide = Literal["lunar_new_year", "lichun"]
+DEFAULT_ZIWEI_YEAR_DIVIDE: ZiweiYearDivide = "lunar_new_year"
 ZiweiHoroscopeDivide = Literal["normal", "exact"]
 DEFAULT_ZIWEI_HOROSCOPE_DIVIDE: ZiweiHoroscopeDivide = "normal"
 ZiweiAgeDivide = Literal["normal", "birthday"]
@@ -258,7 +258,7 @@ _ZIWEI_SIHUA_SOURCES: tuple[ZiweiSihuaSource, ...] = (
     "zhongzhou",
 )
 _ZIWEI_DAY_DIVIDES: tuple[ZiweiDayDivide, ...] = ("current", "forward")
-_ZIWEI_YEAR_DIVIDES: tuple[ZiweiYearDivide, ...] = ("normal", "exact")
+_ZIWEI_YEAR_DIVIDES: tuple[ZiweiYearDivide, ...] = ("lunar_new_year", "lichun")
 _ZIWEI_HOROSCOPE_DIVIDES: tuple[ZiweiHoroscopeDivide, ...] = ("normal", "exact")
 _ZIWEI_AGE_DIVIDES: tuple[ZiweiAgeDivide, ...] = ("normal", "birthday")
 

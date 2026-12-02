@@ -404,7 +404,7 @@ class GuolaoTargetProfile(PartialOutput):
     ephemeris_models: list[str] | None = None
     ephemeris_provenance: GuolaoEphemerisProvenance | None = None
     longitude_motion: GuolaoLongitudeMotionPolicy | None = None
-    ayanamsha: float | None = None
+    ayanamsa_degrees: float | None = None
     zodiac: str | None = None
     position_basis: str | None = None
     observer_geometry: str | None = None

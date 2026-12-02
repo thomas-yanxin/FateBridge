@@ -23,7 +23,7 @@ def test_jinkou_oracle_2024_05_20_1430_and_decoupling() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    # Build directly without passing liureng board
+    # Build directly without passing liuren board
     board = build_jinkou_board(seed, None, di_fen="申", gender="male")
     JinkouCourse.model_validate(board)
 

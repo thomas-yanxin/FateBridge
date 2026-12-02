@@ -52,7 +52,7 @@ class UTCDefinitionEvidence(TypedDict):
 def leap_table() -> LeapTable:
     return TypeAdapter(LeapTable).validate_json(
         files("fatebridge.data")
-        .joinpath("knowledge/western-leap-seconds.json")
+        .joinpath("knowledge/utc-leap-seconds.json")
         .read_bytes(),
         strict=True,
     )
@@ -63,7 +63,7 @@ def utc_definition_source() -> UTCDefinitionRecord:
     """Load the separate normative record, not a replacement offset table."""
     return TypeAdapter(UTCDefinitionRecord).validate_json(
         files("fatebridge.data")
-        .joinpath("knowledge/western-utc-definition-cgpm2026-v1.json")
+        .joinpath("knowledge/utc-definition-cgpm2026-v1.json")
         .read_bytes(),
         strict=True,
     )

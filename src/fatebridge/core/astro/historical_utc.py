@@ -59,16 +59,14 @@ class UTCDriftInterval:
 @lru_cache(maxsize=1)
 def historical_utc_table() -> HistoricalUTCTable:
     return _UTC_TABLE_ADAPTER.validate_json(
-        files("fatebridge.data")
-        .joinpath("knowledge/western-historical-utc.json")
-        .read_bytes()
+        files("fatebridge.data").joinpath("knowledge/utc-historical.json").read_bytes()
     )
 
 
 @lru_cache(maxsize=1)
 def utc1960_table() -> HistoricalUTCTable:
     return _UTC_TABLE_ADAPTER.validate_json(
-        files("fatebridge.data").joinpath("knowledge/western-utc1960.json").read_bytes()
+        files("fatebridge.data").joinpath("knowledge/utc-1960.json").read_bytes()
     )
 
 

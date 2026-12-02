@@ -187,8 +187,8 @@ def _relative_house_layout(
             "ascendant": ascendant,
             "midheaven": midheaven,
             "house_cusps": house_cusps,
-            "ayanamsha": ayanamsha,
-            "ayanamsha_includes_nutation": ayanamsha is not None,
+            "ayanamsa_degrees": ayanamsha,
+            "ayanamsa_includes_nutation": ayanamsha is not None,
             "angle_method": "swisseph" if native_angles else "approximate_angles",
             **({"house_axis_convention": convention} if convention else {}),
             **(
@@ -218,7 +218,7 @@ def _relative_house_layout(
                 high_latitude_fallback in {"porphyry", "whole_sign"}
                 and abs(birth_info.latitude) > 66.5
                 and house_system_info["key"]
-                in {"placidus", "koch", "alcabitus", "topocentric", "polich_page"}
+                in {"placidus", "koch", "alcabitius", "topocentric", "polich_page"}
             ):
                 raise RuntimeError("high_latitude_quadrant_degeneracy")
             cusps, ascmc, house_axis_convention = canonical_house_geometry(
@@ -272,7 +272,7 @@ def _relative_house_layout(
                 "ascendant": ascendant,
                 "midheaven": midheaven,
                 "house_cusps": house_cusps,
-                "ayanamsha": ayanamsha,
+                "ayanamsa_degrees": ayanamsha,
                 "angle_method": "swisseph",
                 "fallback_house_system": fallback_used,
                 **(
@@ -299,7 +299,7 @@ def _relative_house_layout(
         "ascendant": ascendant,
         "midheaven": midheaven,
         "house_cusps": house_cusps,
-        "ayanamsha": ayanamsha,
+        "ayanamsa_degrees": ayanamsha,
         "angle_method": "swisseph",
         **(
             {"house_axis_convention": house_axis_convention}

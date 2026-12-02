@@ -140,7 +140,7 @@ def native_meridian_houses(
             "armc": float(angles[2]) % 360,
             "true_obliquity": attitude.reduction.house_obliquity,
             "source_ecliptic_longitude_origin": attitude.reduction.house_longitude_origin,
-            "ayanamsha_apparent": float(offset),
+            "ayanamsa_apparent_degrees": float(offset),
             "first_cusp_definition": "equatorial_ascendant",
             "tenth_cusp_definition": "upper_meridian_ecliptic_intersection",
             "physical_ascendant": float(physical_angles[0]) % 360,

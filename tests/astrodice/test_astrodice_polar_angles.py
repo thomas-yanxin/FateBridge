@@ -104,7 +104,7 @@ def test_offline_high_latitude_context_recomputes_houses_and_fortune(
     assert ascendant == pytest.approx(0, abs=1e-10)
     assert sky["houses"][0]["cusp_longitude"] == 0
     points = {p["id"]: p for p in sky["objects"]}
-    assert points["sun"]["house"] == "house_4"  # Old western branch: house_10.
+    assert points["sun"]["house"] == 4  # Old western branch: 10.
     expected_fortune = (
         ascendant + points["moon"]["longitude"] - points["sun"]["longitude"]
     ) % 360

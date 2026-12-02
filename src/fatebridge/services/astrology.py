@@ -79,7 +79,7 @@ def _enrich_natal_extras(
     asc_lon = (angles.get("ascendant") or {}).get("longitude")
     mc_lon = (angles.get("midheaven") or {}).get("longitude")
     if asc_lon is not None and abs(birth_info.latitude) < 90.0:
-        ayan = float(result.get("chart_profile", {}).get("ayanamsha") or 0.0)
+        ayan = float(result.get("chart_profile", {}).get("ayanamsa_degrees") or 0.0)
         is_sidereal = result.get("chart_profile", {}).get("zodiac") == "sidereal"
         vertex_lon: float | None = None
         east_point_lon: float | None = None

@@ -226,7 +226,7 @@ def yangzhai_sanyao(
 
 def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]:
     time = year_context(
-        req.birth_year,
+        req.effective_birth_year,
         req.birth_at,
         req.birth_timezone,
         req.year_boundary,
@@ -234,13 +234,13 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
     )
     year = time["effective_year"]
     missing = []
-    required_year_input = "birth_at_or_birth_year"
+    required_year_input = "birth_at_or_effective_birth_year"
     if time.get("effective_year_status") == "requires_confirmation":
         year = None
         required_year_input = (
-            "confirmed_birth_year_due_to_undefined_local_clock"
+            "confirmed_effective_birth_year_due_to_undefined_local_clock"
             if req.year_boundary == "january_1"
-            else "confirmed_birth_year_due_to_boundary_precision"
+            else "confirmed_effective_birth_year_due_to_boundary_precision"
         )
     if req.birth_date is not None:
         day = req.birth_date
@@ -288,9 +288,13 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
                 }
         if unresolved_boundary_date:
             time["effective_year_status"] = "requires_confirmation"
-            required_year_input = "confirmed_birth_year_due_to_undefined_local_clock"
+            required_year_input = (
+                "confirmed_effective_birth_year_due_to_undefined_local_clock"
+            )
         elif uncertain_boundary:
-            required_year_input = "confirmed_birth_year_due_to_boundary_precision"
+            required_year_input = (
+                "confirmed_effective_birth_year_due_to_boundary_precision"
+            )
         else:
             required_year_input = "birth_at_on_year_boundary"
     if year is None:

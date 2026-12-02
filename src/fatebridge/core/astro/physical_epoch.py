@@ -18,7 +18,7 @@ from fatebridge.core.astro import runtime
 from fatebridge.core.astro.clock_observation import observe_clock
 from fatebridge.core.astro.historical_utc import HistoricalUTCAdjustment
 from fatebridge.core.astro.iers_ut1 import active_ut1
-from fatebridge.core.astro.julian_day import _julian_day
+from fatebridge.core.astro.julian_day import _civil_utc_julian_day
 from fatebridge.core.astro.time_scales import (
     EphemerisTime,
     ephemeris_time,
@@ -59,7 +59,7 @@ def _extended_utc_label(point: TTInstant) -> str | None:
         tzinfo=timezone.utc
     )
     offset = Fraction(last["tai_minus_utc_seconds"]) + Fraction(4023, 125)
-    if point.days >= Fraction(_julian_day(effective)) + offset / 86400:
+    if point.days >= Fraction(_civil_utc_julian_day(effective)) + offset / 86400:
         candidate = _calendar_from_jd(point.days - offset / 86400)
         return candidate.isoformat() if candidate.as_datetime() is None else None
     candidate = _calendar_from_jd(resolve_ut1_from_tt(point).days)
@@ -84,7 +84,7 @@ def _compiled_leap_spans(
         if delta <= 0:
             continue
         effective = datetime.fromisoformat(curr_date).replace(tzinfo=timezone.utc)
-        midnight = Fraction(_julian_day(effective))
+        midnight = Fraction(_civil_utc_julian_day(effective))
         start = midnight + (Fraction(prev_tai) + Fraction(4023, 125)) / 86400
         stop = midnight + (Fraction(curr_tai) + Fraction(4023, 125)) / 86400
         start_f = float(start)
@@ -265,11 +265,15 @@ class PhysicalEpoch:
         label, moment, leap = utc_from_tt(point)
         last = leap_table()["entries"][-1]
         expiry_tt = (
-            Fraction(_julian_day(datetime.fromisoformat(leap_table()["expires_at"])))
+            Fraction(
+                _civil_utc_julian_day(
+                    datetime.fromisoformat(leap_table()["expires_at"])
+                )
+            )
             + (Fraction(last["tai_minus_utc_seconds"]) + Fraction(4023, 125)) / 86400
         )
         scales = EphemerisTime(
-            _julian_day(moment) if moment is not None else None,
+            _civil_utc_julian_day(moment) if moment is not None else None,
             resolve_ut1_from_tt(point),
             point,
             (
@@ -292,7 +296,7 @@ class PhysicalEpoch:
         # epoch. Before1960, a second native civil conversion can move both
         # primary axes by one JD ulp even though its old tolerance passed.
         scales = EphemerisTime(
-            _julian_day(moment) if moment is not None else None,
+            _civil_utc_julian_day(moment) if moment is not None else None,
             ut1,
             tt,
             (
@@ -303,7 +307,9 @@ class PhysicalEpoch:
             tt.as_float()
             >= float(
                 Fraction(
-                    _julian_day(datetime.fromisoformat(leap_table()["expires_at"]))
+                    _civil_utc_julian_day(
+                        datetime.fromisoformat(leap_table()["expires_at"])
+                    )
                 )
                 + (
                     Fraction(leap_table()["entries"][-1]["tai_minus_utc_seconds"])

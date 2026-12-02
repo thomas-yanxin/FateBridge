@@ -103,7 +103,7 @@ def build_year_fate(
     }
 
 
-def build_liureng_runyear(
+def build_liuren_runyear(
     seed: MetaphysicsSeed,
     gender: str,
     birth_year: int,
@@ -190,7 +190,7 @@ def _lichun_date(year: int, timezone_name: str) -> date:
     return date(y, m, d)
 
 
-def build_liureng_runyear_timeline(
+def build_liuren_runyear_timeline(
     board: dict[str, Any],
     *,
     gender: str,

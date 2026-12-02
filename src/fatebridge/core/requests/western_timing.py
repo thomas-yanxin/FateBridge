@@ -155,8 +155,6 @@ class WesternPrimaryDirectionsBaseRequest(WesternTimingBaseRequest):
         "campanus",
         "alcabitius",
         "equatorial",
-        "astroapp_alchabitius",
-        "fatebridge_mundane_semiarc",
     ] = Field(
         default="placidus",
         description=(

@@ -5,7 +5,7 @@ from typing import Literal
 
 from typing_extensions import NotRequired, TypedDict
 
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.policies import ZiHourPolicy
@@ -185,7 +185,7 @@ def analyze_birth_time_range(
             if analysis_age is not None
             else calculate_analysis_age(local, local_analysis_moment)  # type: ignore[arg-type]
         )
-        result = TimingEffectsAnalysis.analyze_dayun_effects(
+        result = BaziTimingEffectsAnalysis.analyze_dayun_effects(
             pillars,
             local,
             person.gender,
@@ -201,10 +201,10 @@ def analyze_birth_time_range(
         for period in timeline["periods"]:
             period_key = (direction, period["period"], period["pillar"])
             starts.setdefault(period_key, []).append(
-                datetime.fromisoformat(period["start_at"]).astimezone(timezone.utc)
+                datetime.fromisoformat(period["start"]).astimezone(timezone.utc)
             )
             ends.setdefault(period_key, []).append(
-                datetime.fromisoformat(period["end_at"]).astimezone(timezone.utc)
+                datetime.fromisoformat(period["end"]).astimezone(timezone.utc)
             )
         info = result.get("dayun_info", {})
         state: DayunStatus = result.get("status", "active")

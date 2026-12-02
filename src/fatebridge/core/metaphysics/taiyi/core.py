@@ -13,8 +13,9 @@ from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core.metaphysics.common import chinese_numeral
 from fatebridge.utils.birth_input import canonical_gender
+from fatebridge.utils.data import EARTHLY_BRANCHES
 
-BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+BRANCHES = tuple(EARTHLY_BRANCHES)
 RING = "子丑艮寅卯辰巽巳午未坤申酉戌乾亥"
 DISPLAY_ORDER = "巽巳午未坤申酉戌乾亥子丑艮寅卯辰"
 
@@ -1933,7 +1934,7 @@ def _dangshi_catalog() -> DangshiCatalog:
 
 
 def noble_source_assessment(
-    day_stem: str, liureng: Mapping[str, object], *, taiyi_mode: str
+    day_stem: str, liuren: Mapping[str, object], *, taiyi_mode: str
 ) -> NobleSourceAssessment:
     """Compare the run's Liuren noble start with 金镜当时贵人 tables."""
     catalog = _dangshi_catalog()
@@ -1946,9 +1947,9 @@ def noble_source_assessment(
             "comparisons": [],
             "reason": "日干无效",
         }
-    meta = liureng.get("meta")
+    meta = liuren.get("meta")
     is_day = meta.get("is_diurnal") if isinstance(meta, Mapping) else None
-    guiren_order = liureng.get("guiren_order")
+    guiren_order = liuren.get("guiren_order")
     if type(is_day) is not bool or not isinstance(guiren_order, str):
         return {
             "status": "not_assessed",
@@ -1960,7 +1961,7 @@ def noble_source_assessment(
         }
     start = meta.get("guiren_start_branch") if isinstance(meta, Mapping) else None
     if start not in tuple(BRANCHES):
-        twelve_board = liureng.get("twelve_board")
+        twelve_board = liuren.get("twelve_board")
         if isinstance(twelve_board, list):
             for row in twelve_board:
                 if isinstance(row, Mapping) and row.get("god") == "贵人":

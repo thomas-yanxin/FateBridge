@@ -187,7 +187,7 @@ class AstrocartographyProfile(PartialOutput):
     chart_type: str | None = None
     zodiac: str | None = None
     zodiac_label_zh: str | None = None
-    ayanamsha: float | None = None
+    ayanamsa_degrees: float | None = None
     house_system: str | None = None
     house_system_label_zh: str | None = None
     node_mode: str | None = None

@@ -15,6 +15,7 @@ from fatebridge.core.psychometrics.engine import (
     ScaleSpec,
     ScaleStatus,
     build_scale_provenance,
+    compute_response_diagnostics,
     list_scale_items,
     score_likert_scale,
 )
@@ -364,22 +365,10 @@ def score_ipip_big_five(
         ),
     }
 
-    answered_raw = [
-        answers[item.item_id] for item in IPIP_BIG_FIVE_ITEMS if item.item_id in answers
-    ]
-    n_answered = len(answered_raw)
-    response_validity: dict[str, JsonValue] = {
-        "straight_lining": n_answered >= 2 and len(set(answered_raw)) == 1,
-        "extreme_response_rate": (
-            round(sum(1 for val in answered_raw if val in (1, 5)) / n_answered, 4)
-            if n_answered > 0
-            else None
-        ),
-        "acquiescence_mean": (
-            round(sum(answered_raw) / n_answered, 4) if n_answered > 0 else None
-        ),
-        "answered_count": n_answered,
-    }
+    response_diagnostics = compute_response_diagnostics(
+        answers,
+        item_ids=[item.item_id for item in IPIP_BIG_FIVE_ITEMS],
+    )
 
     domains_payload: dict[str, JsonValue] = {
         domain: entry for domain, entry in domain_entries.items()
@@ -394,7 +383,7 @@ def score_ipip_big_five(
         "norms_available": False,
         "domains": domains_payload,
         "neuroticism_mirror": neuroticism_mirror,
-        "response_validity": response_validity,
+        "response_diagnostics": response_diagnostics,
         "item_breakdown": raw_result["item_breakdown"],
         "provenance": raw_result["provenance"],
     }

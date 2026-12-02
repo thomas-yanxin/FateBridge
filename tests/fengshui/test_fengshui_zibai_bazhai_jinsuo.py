@@ -129,27 +129,27 @@ def test_annual_zibai_and_afflictions(year: int, expected_center: int) -> None:
     if year == 2026:
         aff = res["annual_afflictions"]
         assert aff["year_branch"] == "午"
-        assert aff["taisui"] == {"branch": "午", "direction": "s"}
-        assert aff["suipo"] == {"branch": "子", "direction": "n"}
-        assert aff["sansha"]["direction"] == "n"
+        assert aff["taisui"] == {"branch": "午", "direction": "south"}
+        assert aff["suipo"] == {"branch": "子", "direction": "north"}
+        assert aff["sansha"]["direction"] == "north"
         assert aff["sansha"]["mountains"] == [
-            {"role": "jiesha", "mountain": "亥", "direction": "nw"},
-            {"role": "zaisha", "mountain": "子", "direction": "n"},
-            {"role": "suisha", "mountain": "丑", "direction": "ne"},
+            {"role": "jiesha", "mountain": "亥", "direction": "northwest"},
+            {"role": "zaisha", "mountain": "子", "direction": "north"},
+            {"role": "suisha", "mountain": "丑", "direction": "northeast"},
         ]
-        assert aff["lishi"] == {"direction": "sw", "trigram": "坤"}
+        assert aff["lishi"] == {"direction": "southwest", "trigram": "坤"}
         assert aff["suixing"] == {
             "branch": "午",
-            "direction": "s",
+            "direction": "south",
             "self_punishment": True,
         }
         assert aff["anjiansha"] == {
             "direction": "c",
             "trigger_star_number": 5,
-            "taisui_direction": "s",
+            "taisui_direction": "south",
         }
-        assert aff["wuhuang"]["direction"] == "s"
-        assert aff["erhei"]["direction"] == "nw"
+        assert aff["wuhuang"]["direction"] == "south"
+        assert aff["erhei"]["direction"] == "northwest"
 
 
 def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
@@ -176,9 +176,20 @@ def test_monthly_zibai_36_centers_and_lichun_rollover() -> None:
                     MonthlyRequest(effective_year=yr, solar_month_number=month_num)
                 )
                 assert res["center_star_number"] == expected_center
+                abbr_map = {
+                    "c": "c",
+                    "n": "north",
+                    "ne": "northeast",
+                    "e": "east",
+                    "se": "southeast",
+                    "s": "south",
+                    "sw": "southwest",
+                    "w": "west",
+                    "nw": "northwest",
+                }
                 for d, offset in fixture["palace_offsets"].items():
                     assert (
-                        res["palaces"][d.lower()]["monthly_star_number"]
+                        res["palaces"][abbr_map[d.lower()]]["monthly_star_number"]
                         == (expected_center + offset - 1) % 9 + 1
                     )
 
@@ -199,7 +210,7 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     assert d1["segment"]["jiazi_anchor_star"] == 1
     assert d1["segment"]["progression_direction"] == "ascending"
     assert d1["center_star_number"] == 1  # wrap9(1 + 45) == 1
-    assert d1["palaces"]["nw"]["daily_star_number"] == 2
+    assert d1["palaces"]["northwest"]["daily_star_number"] == 2
 
     # 己酉 -> 酉 ∈ {子午卯酉} after 冬至 -> 子=1 ascending; 12:00 = 午(idx=6) -> 7
     h1 = hourly_stars(t1, "Asia/Shanghai")
@@ -220,14 +231,14 @@ def test_daily_and_hourly_zibai_oracles() -> None:
     assert d3["segment"]["progression_direction"] == "descending"
     assert d3["within_palace_flight"] == "reverse"
     assert (
-        d3["palaces"]["nw"]["daily_star_number"]
+        d3["palaces"]["northwest"]["daily_star_number"]
         == (d3["center_star_number"] - 2) % 9 + 1
     )
     h3 = hourly_stars(t3, "Asia/Shanghai")
     assert h3["dun_half"] == "yin_dun" and h3["progression_direction"] == "descending"
     assert h3["within_palace_flight"] == "reverse"
     assert (
-        h3["palaces"]["nw"]["hourly_star_number"]
+        h3["palaces"]["northwest"]["hourly_star_number"]
         == (h3["center_star_number"] - 2) % 9 + 1
     )
 
@@ -288,10 +299,22 @@ def test_hourly_zibai_late_zi_day_rollover() -> None:
 
 def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     # §6 #7: Verify all 64 cells against 《八宅明镜》大游年歌
+    abbr_map = {
+        "n": "north",
+        "ne": "northeast",
+        "e": "east",
+        "se": "southeast",
+        "s": "south",
+        "sw": "southwest",
+        "w": "west",
+        "nw": "northwest",
+    }
     for base, expected_map in BAZHAI_64_ORACLE.items():
         computed = sectors(base, "house", "house_sitting_trigram")
         for direction, expected_star in expected_map.items():
-            assert computed[direction.lower()]["star"]["name"] == expected_star
+            assert (
+                computed[abbr_map[direction.lower()]]["star"]["name"] == expected_star
+            )
 
     # MingGua 1990-05-15 male -> 坎1 East; female -> 艮8 West; raw 5 substitution
     m1990 = minggua(MingguaRequest(birth_date="1990-05-15", gender="male"))
@@ -299,10 +322,10 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     assert m1990["candidates"][0]["palace_number"] == 1
     assert m1990["candidates"][0]["group"] == "east"
 
-    m_five_male = minggua(MingguaRequest(birth_year=1995, gender="male"))
+    m_five_male = minggua(MingguaRequest(effective_birth_year=1995, gender="male"))
     assert m_five_male["candidates"][0]["substitution"] is True
     assert m_five_male["candidates"][0]["trigram"] == "坤"
-    m_five_female = minggua(MingguaRequest(birth_year=1999, gender="female"))
+    m_five_female = minggua(MingguaRequest(effective_birth_year=1999, gender="female"))
     assert m_five_female["candidates"][0]["substitution"] is True
     assert m_five_female["candidates"][0]["trigram"] == "艮"
 
@@ -311,21 +334,23 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
         "坎",
         [
             Placement(
-                object_id="door", purpose="door", location_direction="se"
+                object_id="door", purpose="door", location_direction="southeast"
             ),  # 巽木
-            Placement(object_id="bed", purpose="bed", location_direction="n"),  # 坎水
+            Placement(
+                object_id="bed", purpose="bed", location_direction="north"
+            ),  # 坎水
             Placement(
                 object_id="stove",
                 purpose="stove",
-                location_direction="ne",  # 灶压凶方 (艮土 West-4)
-                facing_direction="e",  # 火门向吉 (震木 East-4)
+                location_direction="northeast",  # 灶压凶方 (艮土 West-4)
+                facing_direction="east",  # 火门向吉 (震木 East-4)
             ),
         ],
     )
     assert sanyao is not None
     assert sanyao["complete_sanyao"] is True
     assert sanyao["east_west_coherence"] == "east_four_coherent"
-    assert sanyao["nodes"]["stove"]["direction"] == "e"
+    assert sanyao["nodes"]["stove"]["direction"] == "east"
     assert sanyao["relations"]["house_to_door"]["younian_star"]["name"] == "生气"
     assert sanyao["relations"]["house_to_master"]["younian_star"]["name"] == "伏位"
     assert sanyao["relations"]["door_to_master"]["younian_star"]["name"] == "生气"
@@ -335,9 +360,11 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
     sanyao_no_fire_mouth = yangzhai_sanyao(
         "坎",
         [
-            Placement(object_id="door", purpose="door", location_direction="se"),
-            Placement(object_id="bed", purpose="bed", location_direction="n"),
-            Placement(object_id="stove", purpose="stove", location_direction="ne"),
+            Placement(object_id="door", purpose="door", location_direction="southeast"),
+            Placement(object_id="bed", purpose="bed", location_direction="north"),
+            Placement(
+                object_id="stove", purpose="stove", location_direction="northeast"
+            ),
         ],
     )
     assert sanyao_no_fire_mouth is not None
@@ -352,16 +379,16 @@ def test_bazhai_all_64_cells_and_minggua_and_sanyao() -> None:
                 },  # sitting 乾, defaults north_reference="magnetic"
                 "occupants": [
                     {
-                        "birth_year": 1990,
+                        "effective_birth_year": 1990,
                         "gender": "male",
                     }
                 ],
                 "placements": [
                     {
                         "purpose": "door",
-                        "location_direction": "ne",
+                        "location_direction": "northeast",
                     },
-                    {"purpose": "bed", "location_direction": "sw"},
+                    {"purpose": "bed", "location_direction": "southwest"},
                 ],
             }
         )
@@ -437,7 +464,7 @@ def test_jinsuo_8_palaces_and_24_mountains() -> None:
                 "features": [
                     {
                         "object_id": "bad",
-                        "direction": "s",
+                        "direction": "south",
                         "mountain": "jia",
                         "classification": "sand",
                         "classification_basis": "measured",
@@ -461,12 +488,12 @@ def test_fengshui_jinsuo_golden_values() -> None:
                 "features": [
                     {
                         "object_id": "north_hill",
-                        "direction": "n",
+                        "direction": "north",
                         "classification": "sand",
                     },
                     {
                         "object_id": "south_hill",
-                        "direction": "s",
+                        "direction": "south",
                         "classification": "sand",
                     },
                     {
@@ -481,12 +508,12 @@ def test_fengshui_jinsuo_golden_values() -> None:
                     },
                     {
                         "object_id": "sw_mixed",
-                        "direction": "sw",
+                        "direction": "southwest",
                         "classification": "mixed",
                     },
                     {
                         "object_id": "nw_unknown",
-                        "direction": "nw",
+                        "direction": "northwest",
                         "classification": "unknown",
                     },
                 ]
@@ -513,14 +540,14 @@ def test_fengshui_jinsuo_golden_values() -> None:
     assert {
         d: info["preferred_classification"] for d, info in layer["preferences"].items()
     } == {
-        "n": "sand",
-        "ne": "water",
-        "e": "sand",
-        "se": "sand",
-        "s": "water",
-        "sw": "sand",
-        "w": "water",
-        "nw": "water",
+        "north": "sand",
+        "northeast": "water",
+        "east": "sand",
+        "southeast": "sand",
+        "south": "water",
+        "southwest": "sand",
+        "west": "water",
+        "northwest": "water",
     }
 
 
@@ -531,23 +558,35 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
         {
             "house": {"object_id": "home", "facing_degrees": 180.0},
             "occupants": [
-                {"subject_id": "husband", "birth_year": 1990, "gender": "male"},
-                {"subject_id": "wife", "birth_year": 1990, "gender": "female"},
+                {
+                    "subject_id": "husband",
+                    "effective_birth_year": 1990,
+                    "gender": "male",
+                },
+                {
+                    "subject_id": "wife",
+                    "effective_birth_year": 1990,
+                    "gender": "female",
+                },
             ],
             "placements": [
-                {"object_id": "door", "purpose": "door", "location_direction": "se"},
+                {
+                    "object_id": "door",
+                    "purpose": "door",
+                    "location_direction": "southeast",
+                },
                 {
                     "object_id": "bed",
                     "purpose": "bed",
-                    "location_direction": "n",
-                    "facing_direction": "e",
+                    "location_direction": "north",
+                    "facing_direction": "east",
                     "subject_id": "husband",
                 },
                 {
                     "object_id": "stove",
                     "purpose": "stove",
-                    "location_direction": "ne",
-                    "facing_direction": "s",
+                    "location_direction": "northeast",
+                    "facing_direction": "south",
                     "subject_id": "husband",
                 },
             ],
@@ -561,7 +600,7 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
     # Stove sits at ne (West-4, 五鬼凶方) but faces s (离 East-4) -> east_four_coherent!
     assert sanyao["complete_sanyao"] is True
     assert sanyao["east_west_coherence"] == "east_four_coherent"
-    assert sanyao["nodes"]["stove"]["direction"] == "s"
+    assert sanyao["nodes"]["stove"]["direction"] == "south"
     assert sanyao["relations"]["house_to_door"]["younian_star"]["name"] == "生气"
     assert sanyao["relations"]["house_to_master"]["younian_star"]["name"] == "伏位"
     assert sanyao["relations"]["door_to_master"]["younian_star"]["name"] == "生气"
@@ -592,7 +631,11 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
             "methods": ["monthly_stars"],
             "query_at": "2026-02-04T12:00:00+08:00",
             "placements": [
-                {"object_id": "desk", "purpose": "desk", "location_direction": "nw"}
+                {
+                    "object_id": "desk",
+                    "purpose": "desk",
+                    "location_direction": "northwest",
+                }
             ],
         }
     )

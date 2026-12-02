@@ -193,35 +193,24 @@ def test_resolve_call_arguments_precedence_and_dynamic_mapping() -> None:
     assert minggua_date_only["birth_date"] == "1990-05-15"
     assert "birth_at" not in minggua_date_only
 
-    # Dynamic inspection works for renamed fengshui-ergo fields (gender / birth_year) too
-    from dataclasses import replace
-
-    from pydantic import BaseModel
-
-    class ErgoOccupant(BaseModel):
-        subject_id: str | None = None
-        birth_timezone: str = "Asia/Shanghai"
-        birth_date: str | None = None
-        birth_year: int | None = None
-        birth_at: str | None = None
-        gender: str | None = None
-
-    class ErgoAssess(BaseModel):
-        occupants: list[ErgoOccupant] = []
-
-    ergo_spec = replace(SPECS["fengshui_assess"], request_model=ErgoAssess)
+    # Subject with only civil birth_year=1988 must NOT be promoted to effective_birth_year
     year_only_subjects = {
         "y": SubjectProfile.model_validate({"birth_year": 1988, "gender": "male"})
     }
-    ergo_args = resolve_call_arguments(
-        ergo_spec,
+    minggua_year_only = resolve_call_arguments(
+        SPECS["fengshui_minggua"],
+        BatchCall(tool="fengshui_minggua", subject="y"),
+        subjects=year_only_subjects,
+        defaults={},
+    )
+    assert minggua_year_only == {"gender": "male"}
+    assess_year_only = resolve_call_arguments(
+        SPECS["fengshui_assess"],
         BatchCall(tool="fengshui_assess", subjects=["y"]),
         subjects=year_only_subjects,
         defaults={},
     )
-    assert ergo_args == {
-        "occupants": [{"subject_id": "y", "gender": "male", "birth_year": 1988}]
-    }
+    assert assess_year_only == {"occupants": [{"subject_id": "y", "gender": "male"}]}
 
 
 def test_single_subject_fanout_and_shared_as_of() -> None:
@@ -1107,3 +1096,141 @@ def test_batch_unknown_birth_hour_monthly_timing_and_compatibility() -> None:
     assert both["natal_contexts"]["person2"]["four_pillars"]["hour"] is None
     assert both["coverage"]["unknown_hour_persons"] == ["person1", "person2"]
     assert len(json.dumps(both, ensure_ascii=False).encode("utf-8")) <= 10240
+
+
+def test_batch_naming_unification_regressions() -> None:
+    """Phase 1 regressions: component backfilling, call IDs, TST scoping, minggua year, bare tz, lunar person_info."""
+    # 1) birth_date + birth_year and birth_time + birth_hour retain sub-components
+    partial_overlap = SubjectProfile.model_validate(
+        {
+            "birth_date": "1990-05-15",
+            "birth_year": 1990,
+            "birth_time": "11:30:45",
+            "birth_hour": 11,
+        }
+    )
+    assert (
+        partial_overlap.birth_year,
+        partial_overlap.birth_month,
+        partial_overlap.birth_day,
+    ) == (1990, 5, 15)
+    assert (
+        partial_overlap.birth_hour,
+        partial_overlap.birth_minute,
+        partial_overlap.birth_second,
+    ) == (11, 30, 45)
+    with pytest.raises(ValidationError):
+        SubjectProfile.model_validate({"birth_date": "1990-05-15", "birth_month": 6})
+    with pytest.raises(ValidationError):
+        SubjectProfile.model_validate({"birth_time": "11:30:45", "birth_second": 10})
+
+    # 2) Duplicate explicit call IDs and blank IDs are rejected; omitted IDs get deterministic unique IDs
+    with pytest.raises(ValidationError):
+        BatchRequest.model_validate(
+            {
+                "calls": [
+                    {
+                        "id": "same",
+                        "tool": "gua_lookup",
+                        "arguments": {"queries": ["111111"]},
+                    },
+                    {
+                        "id": "same",
+                        "tool": "gua_lookup",
+                        "arguments": {"queries": ["000000"]},
+                    },
+                ]
+            }
+        )
+    with pytest.raises(ValidationError):
+        BatchRequest.model_validate(
+            {
+                "calls": [
+                    {
+                        "id": "  ",
+                        "tool": "gua_lookup",
+                        "arguments": {"queries": ["111111"]},
+                    }
+                ]
+            }
+        )
+
+    # 3) Batch execution assigns unique IDs, respects analysis TST scope, rejects unconfirmed birth_year in minggua,
+    # accepts bare offset timezone "8", and omits person_info in lunar_calendar_time.
+    req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "p_full": {
+                    "gender": "male",
+                    "birth_date": "1990-05-15",
+                    "birth_time": "11:30:45",
+                    "birth_hour": 11,
+                    "birth_place": "北京",
+                    "use_true_solar_time": True,
+                },
+                "p_year_only": {
+                    "gender": "male",
+                    "birth_year": 2024,
+                },
+            },
+            "context": {
+                "analysis_year": 2024,
+                "analysis_month": 1,
+                "analysis_day": 20,
+                "analysis_hour": 11,
+                "analysis_minute": 0,
+                "analysis_second": 0,
+                "analysis_place": "北京",
+                "analysis_timezone": "8",
+                "use_true_solar_time": False,
+            },
+            "as_of": "2026-10-12T04:00:00Z",
+            "calls": [
+                {
+                    "tool": "gua_lookup",
+                    "arguments": {"queries": ["111111"], "lookup_mode": "hexagram"},
+                },
+                {
+                    "id": "liuren_no_tst",
+                    "tool": "liuren_yearly_timing",
+                    "subject": "p_full",
+                },
+                {
+                    "id": "minggua_year_only",
+                    "tool": "fengshui_minggua",
+                    "subject": "p_year_only",
+                },
+                {
+                    "id": "annual_bare_tz",
+                    "tool": "fengshui_annual_stars",
+                },
+                {
+                    "id": "lunar_no_person",
+                    "tool": "lunar_calendar_time",
+                },
+            ],
+        }
+    )
+    out = execute_batch(SPECS, req, hoist_shared=False)
+    assert out["status"] == "ok", out
+    assert out["results"][0]["id"] == "gua_lookup#0"
+    by_id = {entry["id"]: entry["result"] for entry in out["results"]}
+
+    # liuren_yearly_timing uses context.use_true_solar_time=False -> 11:00:00 uncorrected
+    liuren_ctx = by_id["liuren_no_tst"]["analysis_context"]
+    assert liuren_ctx["time_algorithm"] == "直接时间"
+    assert liuren_ctx["total_correction_minutes"] == 0.0
+    assert liuren_ctx["corrected_datetime"].endswith("11:00:00")
+
+    # minggua with only civil birth_year=2024 must NOT fabricate effective_birth_year=2024
+    minggua_layer = by_id["minggua_year_only"]["layers"]["minggua"]
+    assert minggua_layer["status"] == "partial"
+    assert minggua_layer["time_context"]["effective_year"] is None
+
+    # annual_stars with analysis_timezone="8" resolves query_at and computes 2023 (pre-Lichun)
+    annual_layer = by_id["annual_bare_tz"]["layers"]["annual_stars"]
+    assert by_id["annual_bare_tz"]["status"] == "complete"
+    assert annual_layer["effective_year"] == 2023
+
+    # lunar_calendar_time must not emit person_info
+    assert "person_info" not in by_id["lunar_no_person"]

@@ -120,7 +120,7 @@ def build_otherbu_result(
                 {
                     "id": normalized_planet,
                     "sign": normalized_sign,
-                    "house": f"house_{normalized_house + 1}",
+                    "house": normalized_house + 1,
                 }
             ],
             "angles": {},

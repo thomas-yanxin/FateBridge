@@ -222,12 +222,12 @@ def test_ren_birth_clock_direct_record_and_keyword_cannot_disagree() -> None:
 
 
 def test_ren_direct_known_second_is_used_before_chronology_comparison() -> None:
-    from fatebridge.services.sanshi import calculate_liureng_runyear
+    from fatebridge.services.sanshi import calculate_liuren_runyear
     from fatebridge.utils.errors import ParameterError
 
     person = PersonInfo(**{**SHANGHAI, "birth_second": 59}, birth_utc_offset="+08:00")
     with pytest.raises(ParameterError, match="分析日期不能早于出生日期"):
-        calculate_liureng_runyear(
+        calculate_liuren_runyear(
             person,
             analysis_year=1991,
             analysis_month=9,

@@ -83,7 +83,7 @@ def _require_swe() -> None:
         )
 
 
-def _julian_day(moment: datetime | UTCCalendar) -> float:
+def _julian_day_tt(moment: datetime | UTCCalendar) -> float:
     times = ephemeris_time(moment)
     if times.jd_tt is None:
         raise EphemerisUnavailableError("Swiss Ephemeris is required for TT events")
@@ -757,9 +757,9 @@ def _longitude_crossings(
                                     + Fraction(69184, 86400000)
                                 )
                             else:
-                                recovered = _julian_day(moment)
+                                recovered = _julian_day_tt(moment)
                         elif label is not None and not leap:
-                            recovered = _julian_day(
+                            recovered = _julian_day_tt(
                                 ZonedCalendar.from_isoformat(label).utc
                             )
                         else:
@@ -808,7 +808,7 @@ def resolve_longitude_crossing(
     scan-cell midpoints are not substitutes for actual event distances.
     """
     _require_swe()
-    anchor_jd = _julian_day(anchor_utc)
+    anchor_jd = _julian_day_tt(anchor_utc)
     crossings = _longitude_crossings(
         planet_id,
         target_longitude,
@@ -856,7 +856,7 @@ def planet_motion_at_utc(
     planet_id: int, moment: datetime | UTCCalendar, *, sidereal: bool = False
 ) -> MotionSample:
     """Native motion and returned source flags at the return anchor."""
-    return _planet_motion(_julian_day(moment), planet_id, sidereal=sidereal)
+    return _planet_motion(_julian_day_tt(moment), planet_id, sidereal=sidereal)
 
 
 def resolve_cardinal_ingress(year: int, term: str) -> LongitudeCrossing:
@@ -917,13 +917,13 @@ def resolve_planet_returns(
     if past < 0 or future < 0:
         raise ValueError("past and future return counts must be non-negative")
     reference_jd = (
-        reference_tt if reference_tt is not None else _julian_day(reference_utc)
+        reference_tt if reference_tt is not None else _julian_day_tt(reference_utc)
     )
     reference = Fraction(reference_jd)
     min_past_jd: float | None = (
         not_before_tt
         if not_before_tt is not None
-        else (_julian_day(not_before_utc) if not_before_utc is not None else None)
+        else (_julian_day_tt(not_before_utc) if not_before_utc is not None else None)
     )
     expected_source = (
         _motion_source(
@@ -995,12 +995,12 @@ def resolve_planet_returns_in_window(
     _require_swe()
     if not math.isfinite(period_days) or period_days <= 0.0:
         raise ValueError("period_days must be finite and positive")
-    start_jd = _julian_day(start_utc)
-    end_jd = _julian_day(end_utc)
+    start_jd = _julian_day_tt(start_utc)
+    end_jd = _julian_day_tt(end_utc)
     min_past_jd: float | None = (
         not_before_tt
         if not_before_tt is not None
-        else (_julian_day(not_before_utc) if not_before_utc is not None else None)
+        else (_julian_day_tt(not_before_utc) if not_before_utc is not None else None)
     )
     if min_past_jd is not None:
         floor_jd = min_past_jd + 1.0 / 1440.0

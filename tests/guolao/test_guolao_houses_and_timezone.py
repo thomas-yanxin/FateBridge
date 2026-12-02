@@ -60,7 +60,7 @@ def test_sidereal_fix_corrects_the_previously_wrong_fixture_planet_houses() -> N
 @pytest.mark.parametrize(
     "house_system, expected_code",
     [
-        ("alcabitus", 1),
+        ("alcabitius", 1),
         ("regiomontanus", 2),
         ("placidus", 3),
         ("koch", 4),

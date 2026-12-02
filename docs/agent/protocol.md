@@ -306,7 +306,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
 | `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
-| `validation_error` / `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`）或 CLI `discover` 将其包在 `validation_error`（HTTP 404 / 退出码 `2`）的 `issues[]` 中；MCP `run_calculation` 与 `batch` 单条调用将其提升为顶层 `error_code="unknown_tool"` |
+| `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`）、CLI `discover`（HTTP 404 / 退出码 `2`）、MCP `run_calculation` 与 `batch` 均返回顶层 `error_code="unknown_tool"`，并在 `issues[]` 中附带 `code="unknown_tool"` |
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
 | `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
 
@@ -317,7 +317,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 默认交付下的 `run_metadata` 严格采用**确定性可操作信号模式（action-only）**，不向默认上下文注入随机 UUID、墙钟时间戳或耗时抖动：
 
 - **默认可操作字段**（仅非空或生效时输出，全部为空时完全省略 `run_metadata`）：`warnings`（告警列表，如 `current_time_frozen`、`hits_truncated`）、`engine_is_approximate`（仅 `true` 时输出）与 `ephemeris_model`（仅在星历近似/降级时同步输出）、`replay_overrides`（如随机起卦保留当次 `seed`）、`clock_timezones`（读取隐式当前时钟时使用的时区）、`as_of`（仅当本次调用实际读取了隐式当前时钟时输出）、`omitted_views`（被省略的完整领域视图名及通用 `"audit"`）与 `omitted_fields`（未归组或局部省略的精确路径）。
-- **按需完整执行回执**：需要追踪单次执行身份、耗时、引擎版本或强制查看 `as_of` 时，传入 `include=["audit"]`、`include=["*"]` 或 `include=["run_metadata"]`（或 `fields` 显式投影 `run_metadata` 及其子字段），即可获取完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 及所有生效的可操作字段）；执行失败（`failed=true`）时自动返回完整回执。`batch` 响应在不读取隐式时钟且未显式传入 `as_of` / 请求审计回执时，同样省略顶层 `as_of` 以保持完全确定性。
+- **按需完整执行回执**：需要追踪单次执行身份、耗时、引擎版本或强制查看 `as_of` 时，传入 `include=["audit"]`、`include=["*"]` 或 `include=["run_metadata"]`（或 `fields` 显式投影 `run_metadata` 及其子字段），即可获取完整执行回执（`run_id`、`tool_name`、`generated_at`、`engine`、`as_of`、`duration_ms` 及所有生效的可操作字段）；请求失败时返回错误包络（`error`、`error_code`、适用时的 `issues` 及 `retryable`），不含 `failed` 或完整 `run_metadata`。`batch` 响应在不读取隐式时钟且未显式传入 `as_of` / 请求审计回执时，同样省略顶层 `as_of` 以保持完全确定性。
 - **复现方法**：将 `run_metadata.replay_overrides` 合并回原始请求体，若响应含 `run_metadata.as_of`（或 `batch.as_of`）则显式传回 `as_of`（REST `?as_of=` / MCP `as_of` / CLI `--as-of` / `batch.as_of`），即可在相同运行环境中复现同一计算结果。服务不持久化历史运行记录。
 
 ## 相关文档

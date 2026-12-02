@@ -24,57 +24,61 @@ from fatebridge.core.fengshui.directions import (
 )
 from fatebridge.core.fengshui.models import AnnualRequest, MonthlyRequest
 from fatebridge.core.time_window import overlaps_window, parse_window_bound
-from fatebridge.utils.data import BRANCH_PUNISHMENT_TARGETS
+from fatebridge.utils.data import (
+    BRANCH_PUNISHMENT_TARGETS,
+    EARTHLY_BRANCHES,
+    HEAVENLY_STEMS,
+)
 
-_BRANCHES = tuple("子丑寅卯辰巳午未申酉戌亥")
-_STEMS = tuple("甲乙丙丁戊己庚辛壬癸")
+_BRANCHES = tuple(EARTHLY_BRANCHES)
+_STEMS = tuple(HEAVENLY_STEMS)
 _GANZHI_60 = tuple(f"{_STEMS[i % 10]}{_BRANCHES[i % 12]}" for i in range(60))
 
 _BRANCH_TO_DIRECTION = {
-    "子": "n",
-    "丑": "ne",
-    "寅": "ne",
-    "卯": "e",
-    "辰": "se",
-    "巳": "se",
-    "午": "s",
-    "未": "sw",
-    "申": "sw",
-    "酉": "w",
-    "戌": "nw",
-    "亥": "nw",
+    "子": "north",
+    "丑": "northeast",
+    "寅": "northeast",
+    "卯": "east",
+    "辰": "southeast",
+    "巳": "southeast",
+    "午": "south",
+    "未": "southwest",
+    "申": "southwest",
+    "酉": "west",
+    "戌": "northwest",
+    "亥": "northwest",
 }
 
-# 三合局冲煞: 申子辰->s, 寅午戌->n, 巳酉丑->e, 亥卯未->w
+# 三合局冲煞: 申子辰->south, 寅午戌->north, 巳酉丑->east, 亥卯未->west
 _SANSHA_BY_BRANCH: dict[str, tuple[str, tuple[str, ...]]] = {
-    "申": ("s", ("巳", "午", "未")),
-    "子": ("s", ("巳", "午", "未")),
-    "辰": ("s", ("巳", "午", "未")),
-    "寅": ("n", ("亥", "子", "丑")),
-    "午": ("n", ("亥", "子", "丑")),
-    "戌": ("n", ("亥", "子", "丑")),
-    "巳": ("e", ("寅", "卯", "辰")),
-    "酉": ("e", ("寅", "卯", "辰")),
-    "丑": ("e", ("寅", "卯", "辰")),
-    "亥": ("w", ("申", "酉", "戌")),
-    "卯": ("w", ("申", "酉", "戌")),
-    "未": ("w", ("申", "酉", "戌")),
+    "申": ("south", ("巳", "午", "未")),
+    "子": ("south", ("巳", "午", "未")),
+    "辰": ("south", ("巳", "午", "未")),
+    "寅": ("north", ("亥", "子", "丑")),
+    "午": ("north", ("亥", "子", "丑")),
+    "戌": ("north", ("亥", "子", "丑")),
+    "巳": ("east", ("寅", "卯", "辰")),
+    "酉": ("east", ("寅", "卯", "辰")),
+    "丑": ("east", ("寅", "卯", "辰")),
+    "亥": ("west", ("申", "酉", "戌")),
+    "卯": ("west", ("申", "酉", "戌")),
+    "未": ("west", ("申", "酉", "戌")),
 }
 
-# 年家力士四维方位: 亥子丑->艮(ne), 寅卯辰->巽(se), 巳午未->坤(sw), 申酉戌->乾(nw)
+# 年家力士四维方位: 亥子丑->艮(northeast), 寅卯辰->巽(southeast), 巳午未->坤(southwest), 申酉戌->乾(northwest)
 _LISHI_BY_BRANCH: dict[str, str] = {
-    "亥": "ne",
-    "子": "ne",
-    "丑": "ne",
-    "寅": "se",
-    "卯": "se",
-    "辰": "se",
-    "巳": "sw",
-    "午": "sw",
-    "未": "sw",
-    "申": "nw",
-    "酉": "nw",
-    "戌": "nw",
+    "亥": "northeast",
+    "子": "northeast",
+    "丑": "northeast",
+    "寅": "southeast",
+    "卯": "southeast",
+    "辰": "southeast",
+    "巳": "southwest",
+    "午": "southwest",
+    "未": "southwest",
+    "申": "northwest",
+    "酉": "northwest",
+    "戌": "northwest",
 }
 _SANSHA_ROLES: tuple[Literal["jiesha", "zaisha", "suisha"], ...] = (
     "jiesha",

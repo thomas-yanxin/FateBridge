@@ -585,7 +585,7 @@ class TimeSample(PartialOutput):
         description="Add this signed offset in degrees to the cusp longitude in the local intersection frame, then subtract the sample's apparent ayanamsha for the displayed longitude.",
     )
     meridian_angle_julian_day_tt: float | None = None
-    meridian_ayanamsha: float | None = None
+    meridian_ayanamsa_degrees: float | None = None
     meridian_factor_positions: list[MeridianFactorPosition] | None = None
     sun_observation_indices: list[int] | None = None
     sun_ephemeris_models: list[str] | None = None
@@ -1043,7 +1043,7 @@ class MeridianHouseProfile(PartialOutput):
     armc: float | None = None
     true_obliquity: float | None = None
     source_ecliptic_longitude_origin: float | None = None
-    ayanamsha_apparent: float | None = None
+    ayanamsa_apparent_degrees: float | None = None
     first_cusp_definition: str | None = None
     tenth_cusp_definition: str | None = None
     physical_ascendant: float | None = None
@@ -1088,7 +1088,7 @@ class MeridianFactorPlacement(PartialOutput):
     hypothetical_factor_count: int | None = None
     node_factor_count: int | None = None
     factors: list[MeridianFactorPosition] | None = None
-    factor_ayanamsha_apparent: float | None = None
+    factor_ayanamsa_apparent_degrees: float | None = None
     factor_julian_day_tt: float | None = None
     projection_obliquity_julian_day_tt: float | None = None
     coordinate_policy: str | None = None

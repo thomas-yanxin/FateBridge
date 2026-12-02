@@ -103,7 +103,7 @@ fatebridge discover bazi_birth_chart vedic_chart --detail brief
 | --- | --- | --- |
 | 本机 Codex、Claude Desktop、Cursor | 客户端启动 MCP stdio 子进程 | [MCP 部署](docs/agent/mcp-deployment.md#注册本地-stdio) |
 | 支持 URL 的 MCP 客户端 | 独立 Streamable HTTP 服务 | [HTTP 与远程部署](docs/agent/mcp-deployment.md#http-与远程部署) |
-| Web、移动端或后端服务 | 独立 REST 服务（`API_HOST=127.0.0.1 fatebridge-api`，端口 `8010`） | [启动 REST](docs/developer/getting-started.md#启动-rest-并检查状态) · [API 参考](docs/reference/api-reference.md) |
+| Web、移动端或后端服务 | 独立 REST 服务（`FATEBRIDGE_API_HOST=127.0.0.1 fatebridge-api`，端口 `8010`） | [启动 REST](docs/developer/getting-started.md#启动-rest-并检查状态) · [API 参考](docs/reference/api-reference.md) |
 | 批处理与终端脚本 | CLI 单次或批量执行 | [Agent 协议](docs/agent/protocol.md) · [请求示例](docs/examples/README.md) |
 
 - **MCP 验证**：运行 `fatebridge doctor --mcp` 获取 `executable` 绝对路径注册客户端，升级后需重连 MCP；网络与 REST 鉴权边界见[运行配置](docs/developer/configuration.md)与[安全策略](SECURITY.md)（REST 密钥不保护 MCP）。

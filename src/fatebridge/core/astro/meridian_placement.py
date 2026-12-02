@@ -162,7 +162,7 @@ def attach_factor_placement(
         "hypothetical_factor_count": sum(r["kind"] == "hypothetical" for r in rows),
         "node_factor_count": sum(r["kind"] == "lunar_node" for r in rows),
         "factors": rows,
-        "factor_ayanamsha_apparent": factor_ayanamsha,
+        "factor_ayanamsa_apparent_degrees": factor_ayanamsha,
         "factor_julian_day_tt": profile["shared_julian_day_tt"],
         "projection_obliquity_julian_day_tt": profile["native_angle_julian_day_tt"],
         "coordinate_policy": "Same-run native ecliptic longitude/latitude; sidereal longitude restored with factor-epoch apparent offset. Projected using the disclosed native house obliquity; no factor time changed or new ephemeris query",

@@ -110,7 +110,7 @@ SPECS: list[ToolSpec] = [
             "sukuyo",
             "compatibility",
         ),
-        rest_path="/api/compatibility/sukuyo",
+        rest_path="/api/sukuyo/compatibility",
         omit_views={
             "calendar": OmitView(
                 paths=("person1.calendar", "person2.calendar"),

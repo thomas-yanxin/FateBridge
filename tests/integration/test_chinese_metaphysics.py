@@ -2,8 +2,8 @@ import pytest
 
 from fatebridge.services.sanshi import (
     calculate_jinkou_analysis,
-    calculate_liureng_gods,
-    calculate_liureng_runyear,
+    calculate_liuren_gods,
+    calculate_liuren_runyear,
     calculate_qimen_analysis,
     calculate_taiyi_analysis,
 )
@@ -77,8 +77,8 @@ def test_calculate_ziwei_rules_supports_year_stem_filter() -> None:
     assert "palace_sequence" in result["rule_catalogue"]
 
 
-def test_calculate_liureng_gods_returns_core_sections() -> None:
-    result = calculate_liureng_gods(
+def test_calculate_liuren_gods_returns_core_sections() -> None:
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=4,
@@ -100,7 +100,7 @@ def test_calculate_liureng_gods_returns_core_sections() -> None:
     assert "空" in result["kongwang"]
 
 
-def test_calculate_liureng_runyear_uses_birth_context() -> None:
+def test_calculate_liuren_runyear_uses_birth_context() -> None:
     person = create_person_info(
         birth_year=1994,
         birth_month=8,
@@ -113,7 +113,7 @@ def test_calculate_liureng_runyear_uses_birth_context() -> None:
         birth_timezone="Asia/Shanghai",
     )
 
-    result = calculate_liureng_runyear(
+    result = calculate_liuren_runyear(
         person,
         analysis_year=2026,
         analysis_month=4,
@@ -132,7 +132,7 @@ def test_calculate_liureng_runyear_uses_birth_context() -> None:
     assert result["liuren"]["three_transmissions"]["initial"]["branch"]
 
 
-def test_liureng_runyear_independent_of_birth_pillars(
+def test_liuren_runyear_independent_of_birth_pillars(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     # 大六壬行年以「分析时刻」起课，不依赖出生四柱的构建。
@@ -155,7 +155,7 @@ def test_liureng_runyear_independent_of_birth_pillars(
         birth_place="上海",
     )
 
-    result = calculate_liureng_runyear(
+    result = calculate_liuren_runyear(
         person,
         analysis_year=2026,
         analysis_month=4,
@@ -171,10 +171,10 @@ def test_liureng_runyear_independent_of_birth_pillars(
     assert result["runyear"]["engine"] == "fatebridge-offline"
 
 
-def test_calculate_liureng_gods_distinguishes_liuhe_style() -> None:
+def test_calculate_liuren_gods_distinguishes_liuhe_style() -> None:
     # A 六合 relation is not a transmission method. Multiple thieves require
     # 涉害 after 比用, rather than unconditionally being labelled 重审.
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2028,
         analysis_month=4,
         analysis_day=6,
@@ -194,9 +194,9 @@ def test_calculate_liureng_gods_distinguishes_liuhe_style() -> None:
     assert result["board_style"] == "涉害"
 
 
-def test_calculate_liureng_gods_uses_zeike_transmission_rule() -> None:
+def test_calculate_liuren_gods_uses_zeike_transmission_rule() -> None:
     # Independent daliurenpython reference: 辛酉日, +5 sky offset.
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2028,
         analysis_month=4,
         analysis_day=6,
@@ -215,10 +215,10 @@ def test_calculate_liureng_gods_uses_zeike_transmission_rule() -> None:
     ]
 
 
-def test_calculate_liureng_gods_uses_fanyin_transmission_rule() -> None:
+def test_calculate_liuren_gods_uses_fanyin_transmission_rule() -> None:
     # 经典返吟条件：月将 与 占时 正好相冲。 2026-01-01 冬至期 月将=丑，故占时需落 未时
     # (丑冲未)，即 13:00-15:00。14:00 = 未时。
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=1,
@@ -238,11 +238,11 @@ def test_calculate_liureng_gods_uses_fanyin_transmission_rule() -> None:
     assert transmissions["final"]["branch"] == "巳"
 
 
-def test_calculate_liureng_gods_uses_fuyin_transmission_rule() -> None:
+def test_calculate_liuren_gods_uses_fuyin_transmission_rule() -> None:
     # 六乙日伏吟 first lesson is a genuine 下贼上 (乙木克辰土), so the
     # stem's upper god starts the chain. Initial self-punishment then moves
     # to the branch god; a self-punishing middle moves to its opposing god.
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=1,
@@ -261,10 +261,10 @@ def test_calculate_liureng_gods_uses_fuyin_transmission_rule() -> None:
     ]
 
 
-def test_calculate_liureng_gods_prefers_zeike_over_yaoke() -> None:
+def test_calculate_liuren_gods_prefers_zeike_over_yaoke() -> None:
     # 2026-01-01 18:00 (乙亥日酉时, 月将丑) 四课上下存在 下贼上 (课4 未克卯)，
     # 依 贼克优先 于 遥克 原则，应以 重审 为课体，而非 遥克。选用课 index=4。
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=1,
@@ -280,10 +280,10 @@ def test_calculate_liureng_gods_prefers_zeike_over_yaoke() -> None:
     assert result["meta"]["selected_lesson_index"] == 4
 
 
-def test_calculate_liureng_gods_bazhuan_day_still_prefers_direct_clash() -> None:
+def test_calculate_liuren_gods_bazhuan_day_still_prefers_direct_clash() -> None:
     # 甲寅日 is an 八专 day, but 酉金克甲木 in the first lesson takes
     # precedence over the no-clash 八专 method.
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=2,
         analysis_day=9,
@@ -296,8 +296,8 @@ def test_calculate_liureng_gods_bazhuan_day_still_prefers_direct_clash() -> None
     assert result["meta"]["selected_lesson_relation"] == "上克下"
 
 
-def test_calculate_liureng_gods_remote_clash_precedes_bieze() -> None:
-    result = calculate_liureng_gods(
+def test_calculate_liuren_gods_remote_clash_precedes_bieze() -> None:
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=2,
@@ -314,10 +314,10 @@ def test_calculate_liureng_gods_remote_clash_precedes_bieze() -> None:
     ] == ["申", "辰", "子"]
 
 
-def test_calculate_liureng_gods_marks_zhongshen_detail() -> None:
+def test_calculate_liuren_gods_marks_zhongshen_detail() -> None:
     # 重审课 = 下贼上。 2026-01-06 09:00 (庚辰日巳时) 月将=丑。四课中 课2 上子下辰为下贼上
     # (辰土克子水)，发用从 课2，整体课体为 "重审"。
-    result = calculate_liureng_gods(
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=6,
@@ -333,8 +333,8 @@ def test_calculate_liureng_gods_marks_zhongshen_detail() -> None:
     assert any(pattern["name"] == "重审课" for pattern in result["patterns"])
 
 
-def test_calculate_liureng_gods_first_lesson_uses_stem_element() -> None:
-    result = calculate_liureng_gods(
+def test_calculate_liuren_gods_first_lesson_uses_stem_element() -> None:
+    result = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=1,
         analysis_day=3,
@@ -488,7 +488,7 @@ def test_calculate_jinkou_analysis_returns_four_positions() -> None:
     )
 
     assert result["analysis_type"] == "金口诀"
-    assert "liuren" not in result and "liureng" not in result
+    assert "liuren" not in result and "liuren" not in result
     assert result["engine"] == "fatebridge-offline"
     assert result["overview"]["di_fen"] == "酉"
     assert result["overview"]["month_general"]["branch"] == "戌"
@@ -509,7 +509,7 @@ def test_calculate_jinkou_analysis_returns_four_positions() -> None:
     assert result["shensha"]
 
 
-def test_calculate_jinkou_analysis_does_not_borrow_liureng_transmission_rule() -> None:
+def test_calculate_jinkou_analysis_does_not_borrow_liuren_transmission_rule() -> None:
     result = calculate_jinkou_analysis(
         analysis_year=2026,
         analysis_month=1,
@@ -522,7 +522,7 @@ def test_calculate_jinkou_analysis_does_not_borrow_liureng_transmission_rule() -
         di_fen="si",
     )
 
-    assert "liuren" not in result and "liureng" not in result
+    assert "liuren" not in result and "liuren" not in result
     assert result["overview"]["board_style_detail"] == "三阴一阳"
     # 丙子日巳时巳位：癸 / 天空戌 / 大吉丑 / 巳，唯一阳位是贵神。
     assert result["overview"]["use_position"] == "贵神"

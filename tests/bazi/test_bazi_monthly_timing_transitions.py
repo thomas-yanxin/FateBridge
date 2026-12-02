@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
-from fatebridge.core.requests.timing import LiuyueAnalysisRequest
-from fatebridge.services.timing import calculate_dayun_analysis
+from fatebridge.core.requests.bazi_timing import LiuyueAnalysisRequest
+from fatebridge.services.bazi_timing import calculate_dayun_analysis
 from fatebridge.services.tool_catalog import get_specs
 from fatebridge.utils.birth_input import create_person_info
 

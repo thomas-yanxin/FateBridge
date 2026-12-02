@@ -98,13 +98,6 @@ class IpipNeuroticismMirrorOutput(PartialOutput):
     pomp_score: float | None = None
 
 
-class IpipResponseValidityOutput(PartialOutput):
-    straight_lining: bool | None = None
-    extreme_response_rate: float | None = None
-    acquiescence_mean: float | None = None
-    answered_count: int | None = None
-
-
 class IpipItemBreakdownOutput(PartialOutput):
     item_id: int
     domain: BigFiveDomain
@@ -128,7 +121,7 @@ class IpipBigFiveOutput(ProjectedOutput):
     norms_available: bool | None = None
     domains: dict[str, IpipDomainScoreOutput] | None = None
     neuroticism_mirror: IpipNeuroticismMirrorOutput | None = None
-    response_validity: IpipResponseValidityOutput | None = None
+    response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[IpipItemBreakdownOutput] | None = None
     provenance: IpipScaleProvenance | None = None
 

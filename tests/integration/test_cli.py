@@ -785,13 +785,13 @@ def test_batch_self_description_and_discover_batch(
     schema_payload = json.loads(capsys.readouterr().out)
     assert schema_payload["tool"] == "batch"
     assert schema_payload["surfaces"] == {
-        "cli": True,
+        "cli": "fatebridge batch",
         "rest": "/api/batch",
-        "mcp": True,
-        "python": True,
+        "mcp": "run_batch",
+        "python": "fatebridge.batch",
     }
-    assert schema_payload["rest_path"] == "/api/batch"
-    assert schema_payload["mcp_tool"] == "run_batch"
+    assert "rest_path" not in schema_payload
+    assert "mcp_tool" not in schema_payload
     assert schema_payload["limits"] == {"max_calls": MAX_BATCH_CALLS}
     assert schema_payload["cli_example"] == "fatebridge batch --request-file batch.json"
     assert "calls" in schema_payload["input_schema"]["properties"]
@@ -1365,3 +1365,33 @@ def test_cli_version_flags(capsys: pytest.CaptureFixture[str]) -> None:
         assert run([flag]) == 0
         out = capsys.readouterr().out.strip()
         assert out == f"fatebridge {APP_VERSION}"
+
+
+def test_cli_read_consistent_ids_for_omitted_and_duplicate_entries(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """cli read indexes omitted/duplicate IDs identically in full and filtered modes."""
+    handcrafted = {
+        "status": "ok",
+        "succeeded": 3,
+        "failed": 0,
+        "results": [
+            {"id": None, "tool": "gua_lookup", "ok": True, "result": {"n": 0}},
+            {"id": "same", "tool": "gua_lookup", "ok": True, "result": {"n": 1}},
+            {"id": "same", "tool": "gua_lookup", "ok": True, "result": {"n": 2}},
+        ],
+    }
+    batch_file = _write(tmp_path / "dup_ids.json", json.dumps(handcrafted))
+
+    assert run(["read", batch_file]) == 0
+    full_out = json.loads(capsys.readouterr().out)
+    assert list(full_out) == ["gua_lookup#0", "same", "gua_lookup#2"]
+    assert full_out["gua_lookup#0"] == {"n": 0}
+    assert full_out["same"] == {"n": 1}
+    assert full_out["gua_lookup#2"] == {"n": 2}
+
+    for cid, expected_n in (("gua_lookup#0", 0), ("same", 1), ("gua_lookup#2", 2)):
+        assert run(["read", batch_file, cid]) == 0
+        filtered = json.loads(capsys.readouterr().out)
+        assert filtered == {"n": expected_n}

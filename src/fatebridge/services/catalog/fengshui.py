@@ -234,7 +234,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "timing",
             ),
             {
-                "flight_timing": OmitView(
+                "annual_stars_details": OmitView(
                     paths=(
                         "layers.annual_stars.time_context.timing",
                         "layers.annual_stars.flight_path",
@@ -272,7 +272,7 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "timing",
             ),
             {
-                "flight_timing": OmitView(
+                "monthly_stars_details": OmitView(
                     paths=(
                         "layers.monthly_stars.time_context.timing",
                         "layers.monthly_stars.flight_path",

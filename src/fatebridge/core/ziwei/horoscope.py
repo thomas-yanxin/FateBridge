@@ -317,7 +317,7 @@ def _year_bounds_for_divide(
     year_divide: ZiweiYearDivide,
     timezone_name: str,
 ) -> tuple[WindowValue, WindowValue]:
-    if year_divide == "exact":
+    if year_divide == "lichun":
         return solar_year_bounds(year, timezone_name)
     return lunar_year_bounds(year)
 
@@ -376,7 +376,7 @@ def build_decadal_list(
     ws_bound, we_bound = _resolve_window_bounds_for_divide(
         window_start,
         window_end,
-        use_exact=has_window and resolved_year_divide == "exact",
+        use_exact=has_window and resolved_year_divide == "lichun",
         timezone_name=timezone_name,
     )
     rows: list[dict[str, Any]] = []
@@ -439,7 +439,7 @@ def build_yearly_list(
     ws_bound, we_bound = _resolve_window_bounds_for_divide(
         window_start,
         window_end,
-        use_exact=has_window and resolved_year_divide == "exact",
+        use_exact=has_window and resolved_year_divide == "lichun",
         timezone_name=timezone_name,
     )
     rows: list[dict[str, Any]] = []
@@ -852,7 +852,7 @@ def build_ziwei_horoscope(
     stem_origins = (
         "本命所临宫干",
         "本命所临宫干",
-        "目标农历年干" if resolved_year_divide == "normal" else "目标立春年干",
+        "目标农历年干" if resolved_year_divide == "lunar_new_year" else "目标立春年干",
         (
             "目标节气月干"
             if resolved_horoscope_divide == "exact"
@@ -999,7 +999,7 @@ def build_ziwei_horoscope(
         ws_yr, we_yr, _, _ = _window_year_span(
             window_start,
             window_end,
-            use_exact=resolved_year_divide == "exact",
+            use_exact=resolved_year_divide == "lichun",
             timezone_name=target_seed.timezone,
             fallback_start_year=effective_birth_year,
             default_span_years=11,
@@ -1047,7 +1047,7 @@ def build_ziwei_horoscope(
             fallback_yr = exact_bazi_year
             min_yr = (
                 effective_birth_year
-                if resolved_year_divide == "exact"
+                if resolved_year_divide == "lichun"
                 else (
                     get_bazi_year(birth_seed.input_datetime, target_seed.timezone)
                     if birth_seed is not None
@@ -1066,7 +1066,9 @@ def build_ziwei_horoscope(
             default_span_years=2,
         )
         monthly_rows: list[dict[str, Any]] = []
-        month_yr_divide: ZiweiYearDivide = "exact" if is_exact_month else "normal"
+        month_yr_divide: ZiweiYearDivide = (
+            "lichun" if is_exact_month else "lunar_new_year"
+        )
         for yr in range(max(min_yr, ws_yr), we_yr + 1):
             yr_start, yr_end = _year_bounds_for_divide(
                 yr, year_divide=month_yr_divide, timezone_name=target_seed.timezone

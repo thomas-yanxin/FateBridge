@@ -32,8 +32,8 @@ from fatebridge.core.metaphysics.common import (
     liuqin_against_day,
 )
 from fatebridge.core.metaphysics.hko_term_dates import published_date_reference
-from fatebridge.core.metaphysics.liureng.board import derive_selection
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.board import derive_selection
+from fatebridge.core.metaphysics.liuren.stars import (
     GOD_ELEMENTS,
     MONTH_PARTITION,
     POWERS,
@@ -54,7 +54,7 @@ from fatebridge.core.metaphysics.liureng.stars import (
     seasonal_evidence,
     seasonal_metadata,
 )
-from fatebridge.core.metaphysics.liureng.transmissions import (
+from fatebridge.core.metaphysics.liuren.transmissions import (
     RULE_NAMES,
     course_conditions,
     ordered_transmission_patterns,

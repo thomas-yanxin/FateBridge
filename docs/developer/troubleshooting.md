@@ -41,7 +41,7 @@ uv run --extra dev fatebridge doctor
 macOS / Linux 可用 `lsof -i :8010` 查看端口占用，或改用其他端口启动并同步修改请求地址：
 
 ```bash
-API_HOST=127.0.0.1 API_PORT=8011 fatebridge-api
+FATEBRIDGE_API_HOST=127.0.0.1 FATEBRIDGE_API_PORT=8011 fatebridge-api
 curl http://localhost:8011/health
 ```
 

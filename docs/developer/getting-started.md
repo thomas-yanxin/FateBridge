@@ -61,10 +61,10 @@ fatebridge discover bazi_birth_chart --detail brief
 
 ## 启动 REST 并检查状态
 
-默认 `API_HOST=0.0.0.0` 会监听所有网卡；仅本机调用时显式绑定回环地址（需调整端口、鉴权或 CORS 见[运行配置](configuration.md)）：
+默认 `FATEBRIDGE_API_HOST=0.0.0.0` 会监听所有网卡；仅本机调用时显式绑定回环地址（需调整端口、鉴权或 CORS 见[运行配置](configuration.md)）：
 
 ```bash
-API_HOST=127.0.0.1 fatebridge-api
+FATEBRIDGE_API_HOST=127.0.0.1 fatebridge-api
 ```
 
 在另一个终端检查健康与就绪端点（`/docs` 与 `/redoc` 提供交互式文档，`/openapi.json` 提供完整 Schema）：

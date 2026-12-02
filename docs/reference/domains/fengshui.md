@@ -9,7 +9,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 | 核心输出层（`layers.*`） | 计算内容 |
 | --- | --- | --- | --- | --- |
 | `fengshui_directions` | `/api/fengshui/directions` | `bearing_degrees`、`north_reference`、可选 `geomagnetic_reference` | `directions` | 八方与 24 山角区索引、兼向/空亡识别、WMM2025/IGRF-14 磁偏角换算候选 |
-| `fengshui_minggua` | `/api/fengshui/minggua` | `birth_date` / `birth_at` / `birth_year`、`birth_timezone`、`gender`、`year_boundary` | `minggua` | 单人 1864 锚点命卦、东西四命及个人八方游年关系 |
+| `fengshui_minggua` | `/api/fengshui/minggua` | `birth_date` / `birth_at` / `effective_birth_year`、`birth_timezone`、`gender`、`year_boundary` | `minggua` | 单人 1864 锚点命卦、东西四命及个人八方游年关系 |
 | `fengshui_bazhai` | `/api/fengshui/bazhai` | `house`（`sitting_trigram` / `facing_degrees` / `facing_mountain`）、`occupants`、`placements` | `bazhai`（及 `conflicts`） | 坐山宅盘、逐人命盘、门床桌灶位置/朝向校验及阳宅三要（门/主/灶） |
 | `fengshui_jinsuo` | `/api/fengshui/jinsuo` | `features`（`direction`/`mountain`、`classification`，可选 `object_id`/`classification_basis`/`evidence`） | `jinsuo` | 金锁玉关八宫（1234 砂 / 6789 水）与 24 山砂水偏好逐项核对 |
 | `fengshui_annual_stars` | `/api/fengshui/annual-stars` | `effective_year` 或 `query_at`、`analysis_timezone` | `annual_stars` | 立春换年九宫紫白飞星、二十年元运及太岁/岁破/三煞/五黄/二黑 |
@@ -44,7 +44,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | --- | --- |
 | `status` | `"complete"` 或 `"partial"`；任一已请求层存在 `missing_inputs` 即为 `"partial"`，仅限制对应层或未定分支，不否定其余已算层 |
 | `layers` | 按请求方法挂载各层计算结果（`directions`、`minggua`、`bazhai`、`jinsuo`、`annual_stars`、`monthly_stars`、`xuankong_natal`） |
-| `palace_overlay` | 仅 `fengshui_assess` 包含宅盘或年/月/日/时紫白任一层时生成，按中宫 `c` 与八方（`n`/`ne`/`e`/`se`/`s`/`sw`/`w`/`nw`）叠加 `natal_period_star`、`natal_mountain_star`、`natal_facing_star`、`annual_star`、`monthly_star`、`daily_star`、`hourly_star` |
+| `palace_overlay` | 仅 `fengshui_assess` 包含宅盘或年/月/日/时紫白任一层时生成，按中宫 `c` 与八方（`north`/`northeast`/`east`/`southeast`/`south`/`southwest`/`west`/`northwest`）叠加 `natal_period_star`、`natal_mountain_star`、`natal_facing_star`、`annual_star`、`monthly_star`、`daily_star`、`hourly_star` |
 | `layout_analysis` | `fengshui_assess` 包含 `placements` 时自动生成，完整包含 `status`、`calculation_scope`、`placement_findings`、`adjustment_options`、`environment_adjustments`、`element_relationships`、`missing_inputs`（默认响应通过 `default_omit` 省略 `layout_analysis.adjustment_options` 与 `layout_analysis.element_relationships`，需传 `include=["*"]`、`include=["layout_details"]` 或显式 `fields` 读取） |
 | `coverage` | 报告 `implemented_layers`、`missing_inputs`、`unavailable_layers`、`not_requested_layers`；启用布局、城门或玄空解读时附带 `requested_analysis_status` 等子状态 |
 | `conflicts` | `fengshui_bazhai` 与 `fengshui_assess` 返回坐山与命卦、或住户之间的同方位吉凶极性差异（`fengshui_assess` 默认通过 `default_omit` 省略 `conflicts`，传 `include=["conflicts"]`、`include=["*"]` 或 `--fields conflicts` 读取） |

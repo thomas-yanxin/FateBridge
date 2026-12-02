@@ -50,7 +50,7 @@ from fatebridge.utils.civil_time import (
     ZonedCalendar,
     utc_calendar,
 )
-from fatebridge.utils.data import SEXAGENARY_INDEX
+from fatebridge.utils.data import HEAVENLY_STEMS, SEXAGENARY_INDEX
 from fatebridge.utils.timezones import timezone_rules_metadata, validate_local_clock
 
 TaiyiYearProfile = Literal[
@@ -80,7 +80,7 @@ KEY_HOUR_PROFILE = "key_hour_winter_jiazi_v1"
 HOUR_PROFILES = {DEFAULT_HOUR_PROFILE, KEY_HOUR_PROFILE}
 
 YEAR_RULESET_ID = "jinjing_year_core_v1"
-STEMS = "甲乙丙丁戊己庚辛壬癸"
+STEMS = tuple(HEAVENLY_STEMS)
 
 JIE_ORDER = (
     "大雪",

@@ -696,7 +696,7 @@ def test_ziwei_timing_horizon_lists_controlled_by_omit_views_and_window_span() -
     assert len(long_with_months["monthly_list"]) > 60
 
 
-@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+@pytest.mark.parametrize("year_divide", ["lunar_new_year", "lichun"])
 def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> None:
     chinese_re = re.compile(r"[\u4e00-\u9fff]")
     camel_re = re.compile(r"[a-z][A-Z]")
@@ -814,7 +814,7 @@ def test_ziwei_timing_exact_divide_consistency_and_budgets(year_divide: str) -> 
         == pre_cny["scopes"]["monthly"]["branch"]
         == post_cny["scopes"]["monthly"]["branch"]
     )
-    expected_yr = 2024 if year_divide == "exact" else 2023
+    expected_yr = 2024 if year_divide == "lichun" else 2023
     assert [row["lunar_year"] for row in pre_cny["yearly_list"]] == [expected_yr]
 
     full = fatebridge.run(

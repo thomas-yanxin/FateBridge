@@ -135,7 +135,7 @@ def _build_point_object(
     payload = {
         "id": point_id,
         "house": (
-            f"house_{geometry.house(house_phase, projected_phase=projected_phase)}"
+            geometry.house(house_phase, projected_phase=projected_phase)
             if geometry is not None
             else None
         ),
@@ -175,13 +175,13 @@ def _adapt_chart_objects(
         projected_phase = Fraction(phase_text) if phase_text is not None else None
         # An unchanged native layout retains the core classification. A changed
         # layout uses original coordinates or the core's working projection.
-        house_id: str | None
+        house_id: int | None
         if geometry is None:
             house_id = None
         elif preserve_core_houses:
-            house_id = f"house_{item['house']}"
+            house_id = int(item["house"])
         else:
-            house_id = f"house_{geometry.house(source_longitude, projected_phase=projected_phase)}"
+            house_id = geometry.house(source_longitude, projected_phase=projected_phase)
         payload: dict[str, Any] = {
             "id": point_id,
             "house": house_id,
@@ -397,9 +397,9 @@ def build_local_chart_response(
         params["zodiac_label_zh"] = (core_payload.get("chart_profile") or {}).get(
             "zodiac_label_zh"
         )
-    ayanamsha = (core_payload.get("chart_profile") or {}).get("ayanamsha")
-    if ayanamsha:
-        params["ayanamsha"] = ayanamsha
+    ayanamsa_degrees = (core_payload.get("chart_profile") or {}).get("ayanamsa_degrees")
+    if ayanamsa_degrees:
+        params["ayanamsa_degrees"] = ayanamsa_degrees
     if extra_params:
         params.update(extra_params)
     angle_definition = core_payload["chart_profile"].get("angle_definition")

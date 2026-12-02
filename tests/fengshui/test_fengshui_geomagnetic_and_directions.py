@@ -188,16 +188,16 @@ def test_kongwang_and_subband_classifier(
 def test_directions_service_and_interval_support() -> None:
     assert len(MOUNTAINS_24) == 24
     ctx = bearing_context(360.0, "magnetic")
-    assert ctx["direction"] == "n" and ctx["mountain"] == "子"
+    assert ctx["direction"] == "north" and ctx["mountain"] == "子"
     assert ctx["fenjin_120"]["ganzhi"] == "戊子"
     assert ctx["fenjin_120"]["classification"] == "guijia"
     assert ctx["fenjin_120"]["usable"] is False
 
     sit = sitting_from_facing(0.0, "magnetic")
-    assert sit["direction"] == "s" and sit["mountain"] == "午"
+    assert sit["direction"] == "south" and sit["mountain"] == "午"
     sit_182 = sitting_from_facing(182.0, "magnetic")
     assert sit_182["bearing_degrees"] == 2.0
-    assert sit_182["direction"] == "n"
+    assert sit_182["direction"] == "north"
     assert sit_182["mountain"] == "子"
     assert sit_182["adjacent_mountain"] == "癸"
 

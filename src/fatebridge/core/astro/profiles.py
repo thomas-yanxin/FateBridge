@@ -104,7 +104,7 @@ def _resolve_offline_house_system(hsys: Any, *, context_label: str) -> dict[str,
     resolved = _coerce_house_system_code(hsys)
     if resolved is None or resolved not in RELATIVE_HOUSE_SYSTEM_SPECS:
         raise ValueError(
-            f"{context_label}离线模式仅支持规范 snake_case 离线宫制名（whole_sign、alcabitus、regiomontanus、placidus、koch、vehlow_equal、polich_page、sripati、equal_mc、equal）。"
+            f"{context_label}离线模式仅支持规范 snake_case 离线宫制名（whole_sign、alcabitius、regiomontanus、placidus、koch、vehlow_equal、polich_page、sripati、equal_mc、equal）。"
         )
     if runtime.swe is None and resolved not in {0, 9}:
         raise ValueError(

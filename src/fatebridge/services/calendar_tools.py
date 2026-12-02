@@ -51,7 +51,7 @@ def calculate_jieqi_year(
             "requested_jieqis": requested_terms,
         },
         "year": normalized_year,
-        "jieqi_year": selected_terms,
+        "solar_terms": selected_terms,
     }
     if missing_terms:
         result["warnings"] = [f"未识别的节气名称：{'、'.join(missing_terms)}"]
@@ -156,6 +156,7 @@ def calculate_nongli_time(
         "analysis_day": analysis_day,
         "analysis_hour": analysis_hour,
         "analysis_minute": analysis_minute,
+        "analysis_second": analysis_second,
         "date": date_text,
         "time": time_text,
         "timezone": timezone_name,
@@ -167,19 +168,10 @@ def calculate_nongli_time(
         "time_algorithm": time_algorithm_label,
         "total_correction_minutes": round(total_correction_minutes, 2),
     }
-    person_payload: dict[str, Any] = {
-        "birth_datetime": input_datetime.isoformat(sep=" "),
-        "normalized_birth_datetime": clock.isoformat(sep=" "),
-        "birth_timezone": timezone_name,
-        "birth_longitude": effective_longitude,
-        "birth_latitude": parsed_latitude,
-        "time_algorithm": time_algorithm_label,
-    }
 
     result: dict[str, Any] = {
         "analysis_type": "lunar_calendar_time",
         "analysis_context": analysis_ctx,
-        "person_info": person_payload,
         "nongli": nongli_display,
         "year_ganzhi": year_ganzhi,
         "month_ganzhi": lunar_calendar.get("month_ganzhi", month_ganzhi),

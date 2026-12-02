@@ -134,15 +134,15 @@ def test_solar_month_windows_and_exact_context_consistency() -> None:
         analysis_year=2024, analysis_month=2, analysis_day=5, analysis_hour=12
     )
     ctx = resolve_exact_month_context(
-        target_seed.input_datetime, target_seed.timezone, year_divide="normal"
+        target_seed.input_datetime, target_seed.timezone, year_divide="lunar_new_year"
     )
     assert ctx == (2024, "丙", "寅", "立春", "惊蛰")
     assert resolve_exact_month_pillar(
-        target_seed.input_datetime, target_seed.timezone, year_divide="normal"
+        target_seed.input_datetime, target_seed.timezone, year_divide="lunar_new_year"
     ) == ("丙", "寅")
 
 
-@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+@pytest.mark.parametrize("year_divide", ["lunar_new_year", "lichun"])
 def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
     year_divide: str,
 ) -> None:
@@ -237,7 +237,7 @@ def test_exact_horoscope_single_point_matches_monthly_list_across_cny_and_leap(
     assert yin_item["mutagen"] == h_pre_cny["scopes"]["monthly"]["mutagen"]
 
 
-@pytest.mark.parametrize("year_divide", ["normal", "exact"])
+@pytest.mark.parametrize("year_divide", ["lunar_new_year", "lichun"])
 def test_exact_monthly_list_respects_birth_between_cny_and_lichun(
     year_divide: str,
 ) -> None:

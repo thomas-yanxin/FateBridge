@@ -323,6 +323,7 @@ def test_lunar_calendar_time_omits_optional_gender_and_precision_fields() -> Non
     default_out = deliver_response(canonical, spec=spec)
 
     assert "gender" not in default_out
+    assert "person_info" not in default_out
     assert "civil_point" not in default_out["lunar_calendar"]["previous_jieqi"]
     assert "comparison_policy" not in default_out["lunar_calendar"]["next_jieqi"]
 
@@ -368,13 +369,13 @@ def test_solar_terms_for_year_filtered_supports_audit_view() -> None:
 
     default_out = deliver_response(canonical, spec=spec, request=req)
     assert default_out["run_metadata"]["omitted_views"] == ["audit"]
-    assert all("civil_point" not in term for term in default_out["jieqi_year"])
+    assert all("civil_point" not in term for term in default_out["solar_terms"])
 
     included = deliver_response(canonical, spec=spec, include=["audit"], request=req)
     assert "audit" not in (included["run_metadata"].get("omitted_views") or [])
     assert "omitted_fields" not in included["run_metadata"]
-    assert [term["name"] for term in included["jieqi_year"]] == ["立春", "冬至"]
-    assert all("civil_point" in term for term in included["jieqi_year"])
+    assert [term["name"] for term in included["solar_terms"]] == ["立春", "冬至"]
+    assert all("civil_point" in term for term in included["solar_terms"])
 
 
 def test_bazi_timing_windows_reject_mixed_naive_and_aware_bounds() -> None:

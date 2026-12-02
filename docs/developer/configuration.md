@@ -16,12 +16,12 @@ cp -n .env.example .env
 
 | 变量 | 默认值 | 用途 |
 | --- | --- | --- |
-| `API_HOST` | `0.0.0.0` | REST 监听地址；仅本机访问建议设为 `127.0.0.1` |
-| `API_PORT` | `8010` | REST 服务端口 |
+| `FATEBRIDGE_API_HOST` | `0.0.0.0` | REST 监听地址；仅本机访问建议设为 `127.0.0.1` |
+| `FATEBRIDGE_API_PORT` | `8010` | REST 服务端口 |
 | `ALLOWED_ORIGINS` | 空 | 逗号分隔的浏览器 CORS 允许来源；为空时不开放跨域浏览器请求 |
-| `LOG_LEVEL` | `INFO` | 应用日志级别（如 `DEBUG`、`INFO`、`WARNING`、`ERROR`） |
+| `FATEBRIDGE_LOG_LEVEL` | `INFO` | 应用日志级别（如 `DEBUG`、`INFO`、`WARNING`、`ERROR`） |
 | `FATEBRIDGE_API_KEYS` | 空 | REST API Key 列表（`name:secret,...` 或逗号分隔密文）；为空关闭鉴权，非空但格式非法会阻止启动 |
-| `API_KEY_HEADER_NAME` | `X-API-Key` | REST API Key 请求头名称 |
+| `FATEBRIDGE_API_KEY_HEADER_NAME` | `X-API-Key` | REST API Key 请求头名称 |
 
 ### MCP 接口
 

@@ -5,7 +5,7 @@ from typing import Literal, TypedDict
 
 OfflineHouseSystem = Literal[
     "whole_sign",
-    "alcabitus",
+    "alcabitius",
     "regiomontanus",
     "placidus",
     "koch",
@@ -18,7 +18,7 @@ OfflineHouseSystem = Literal[
 
 HouseSystem = Literal[
     "whole_sign",
-    "alcabitus",
+    "alcabitius",
     "regiomontanus",
     "placidus",
     "koch",
@@ -53,12 +53,12 @@ INVALID_HOUSE_SYSTEM_MESSAGE = (
 )
 INVALID_HOUSE_CODE_MESSAGE = (
     "house_system must be a supported canonical offline snake_case house system name "
-    "('whole_sign', 'alcabitus', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
+    "('whole_sign', 'alcabitius', 'regiomontanus', 'placidus', 'koch', 'vehlow_equal', "
     "'polich_page', 'sripati', 'equal_mc', 'equal')."
 )
 OFFLINE_HOUSE_CODE_NOTE = (
     " Explicit values must be a supported canonical offline snake_case house system name "
-    "(whole_sign, alcabitus, regiomontanus, placidus, koch, vehlow_equal, polich_page, "
+    "(whole_sign, alcabitius, regiomontanus, placidus, koch, vehlow_equal, polich_page, "
     "sripati, equal_mc, equal); numeric codes, single-letter codes and aliases are rejected."
 )
 GAUQUELIN_UNSUPPORTED_MESSAGE = "Gauquelin ('gauquelin') uses 36 clockwise sectors and is unavailable in the twelve-house interface."
@@ -98,7 +98,7 @@ class HouseSystemSpec:
 
 HOUSE_SYSTEM_SPECS: tuple[HouseSystemSpec, ...] = (
     HouseSystemSpec("whole_sign", "W", "整宫制", offline_code=0, public_code=0),
-    HouseSystemSpec("alcabitus", "B", "Alcabitus", offline_code=1, public_code=1),
+    HouseSystemSpec("alcabitius", "B", "Alcabitius", offline_code=1, public_code=1),
     HouseSystemSpec(
         "regiomontanus", "R", "Regiomontanus", offline_code=2, public_code=2
     ),

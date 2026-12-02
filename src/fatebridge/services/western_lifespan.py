@@ -89,7 +89,7 @@ def _prepare_chart(
     house_system: str,
     zodiac_type: str,
     **birth_kwargs: Any,
-) -> tuple[AstroBirthInfo, NativeSubject, dict[str, dict[str, Any]], str]:
+) -> tuple[AstroBirthInfo, NativeSubject, dict[str, Any], str]:
     """Build birth info, natal subject, natal reference, and sect from kwargs."""
     house_system = canonical_house_system_name(house_system)
     birth_info = build_predictive_birth_info(
@@ -107,8 +107,10 @@ def _prepare_chart(
     subject = build_natal_subject(
         birth_info, house_system=house_system, zodiac_type=zodiac_type
     )
-    natal_reference = extract_reference_points(subject)
+    natal_reference: dict[str, Any] = dict(extract_reference_points(subject))
     sect = determine_sect(subject)
+    natal_reference["sect"] = sect
+    natal_reference["sect_label"] = sect_label(sect)
     return birth_info, subject, natal_reference, sect
 
 
@@ -136,7 +138,7 @@ def _envelope(
     *,
     analysis_type: str,
     context: dict[str, object],
-    natal_reference: dict[str, dict[str, Any]],
+    natal_reference: dict[str, Any],
     payload: dict[str, object],
 ) -> dict[str, Any]:
     return {

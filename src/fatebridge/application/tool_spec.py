@@ -170,6 +170,7 @@ class BatchInputPolicy:
     optional_pair_prefix: str | None = None
     context_clock_basis_field: str | None = None
     solar_clock_bases: tuple[str, ...] = ()
+    true_solar_time_scope: Literal["birth", "analysis"] = "birth"
 
 
 _UNSET_OUTPUT_MODEL: Any = object()

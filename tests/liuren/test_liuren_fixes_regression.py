@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from fatebridge.core.contracts.liuren import Liuren
-from fatebridge.core.metaphysics.liureng import (
+from fatebridge.core.metaphysics.liuren import (
     build_life_stages,
-    build_liureng_board,
+    build_liuren_board,
     course_conditions,
     derive_selection,
     life_stage_cycle,
@@ -14,8 +14,8 @@ from fatebridge.core.metaphysics.liureng import (
 from fatebridge.core.metaphysics.seed import build_analysis_seed
 from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
 from fatebridge.services.sanshi import (
-    calculate_liureng_gods,
-    calculate_liureng_runyear,
+    calculate_liuren_gods,
+    calculate_liuren_runyear,
 )
 from fatebridge.utils.birth_input import create_person_info
 from fatebridge.utils.data import EARTHLY_BRANCHES, SEXAGENARY_CYCLE
@@ -102,7 +102,7 @@ def test_liuren_five_element_forward_default_and_ziping_option() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    board = build_liureng_board(seed)
+    board = build_liuren_board(seed)
     Liuren.model_validate(board)
     day_lu = next(s for s in board["auxiliary_stars"]["stars"] if s["id"] == "day_lu")
     expected_lu = dict(zip("甲乙丙丁戊己庚辛壬癸", "寅卯巳午巳午申酉亥子"))[
@@ -112,7 +112,7 @@ def test_liuren_five_element_forward_default_and_ziping_option() -> None:
 
 
 def test_liuren_chart_wires_birth_date_to_emptiness_and_god_yin() -> None:
-    res = calculate_liureng_gods(
+    res = calculate_liuren_gods(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=6,
@@ -151,7 +151,7 @@ def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> 
         birth_place="杭州",
         birth_timezone="Asia/Shanghai",
     )
-    lny = calculate_liureng_runyear(
+    lny = calculate_liuren_runyear(
         person,
         analysis_year=2026,
         analysis_month=4,
@@ -163,7 +163,7 @@ def test_liuren_yearly_timing_defaults_tst_on_and_supports_lichun_boundary() -> 
         window_start="2026-01-01",
         window_end="2026-12-31",
     )
-    lc = calculate_liureng_runyear(
+    lc = calculate_liuren_runyear(
         person,
         analysis_year=2026,
         analysis_month=4,

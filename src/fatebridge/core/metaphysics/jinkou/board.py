@@ -7,8 +7,8 @@ from typing import Any
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.metaphysics.common import (
     GUI_REN_SEQUENCE,
-    LIURENG_GUIREN_DAY,
-    LIURENG_GUIREN_NIGHT,
+    LIUREN_GUIREN_DAY,
+    LIUREN_GUIREN_NIGHT,
     YUE_JIANG_NAMES,
     MetaphysicsSeed,
     status_against_anchor,
@@ -73,7 +73,7 @@ def _build_guishen_mapping(
 ) -> tuple[str, dict[str, str]]:
     if is_diurnal is None:
         is_diurnal = resolve_diurnal(hour_branch, is_diurnal_override)["is_diurnal"]
-    start = (LIURENG_GUIREN_DAY if is_diurnal else LIURENG_GUIREN_NIGHT)[day_stem]
+    start = (LIUREN_GUIREN_DAY if is_diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
     branches = rotate_sequence(EARTHLY_BRANCHES, start, reverse=start in "巳午未申酉戌")
     return start, dict(zip(branches, GUI_REN_SEQUENCE))
 
@@ -310,34 +310,34 @@ def _motion_evidence(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 def _resolve_month_general(
     seed: MetaphysicsSeed,
-    liureng_or_month_general: dict[str, Any] | str | None,
+    liuren_or_month_general: dict[str, Any] | str | None,
     *,
     month_general_mode: MonthGeneralMode = "solar_term",
     month_general_override: str | None = None,
 ) -> dict[str, Any]:
-    if liureng_or_month_general is None:
+    if liuren_or_month_general is None:
         return compute_month_general(
             seed,
             month_general_mode=month_general_mode,
             month_general_override=month_general_override,
         )
-    if isinstance(liureng_or_month_general, str):
-        if liureng_or_month_general not in YUE_JIANG_NAMES:
+    if isinstance(liuren_or_month_general, str):
+        if liuren_or_month_general not in YUE_JIANG_NAMES:
             raise ValueError("month_general 必须是十二地支之一")
         return {
-            "branch": liureng_or_month_general,
-            "name": YUE_JIANG_NAMES[liureng_or_month_general],
+            "branch": liuren_or_month_general,
+            "name": YUE_JIANG_NAMES[liuren_or_month_general],
             "basis": "explicit_month_general",
         }
-    if isinstance(liureng_or_month_general, dict):
-        if "month_general" in liureng_or_month_general:
-            mg = liureng_or_month_general["month_general"]
+    if isinstance(liuren_or_month_general, dict):
+        if "month_general" in liuren_or_month_general:
+            mg = liuren_or_month_general["month_general"]
             return {
                 "branch": mg["branch"],
                 "name": mg["name"],
                 "basis": "supplied_board",
             }
-        overview = liureng_or_month_general.get("overview")
+        overview = liuren_or_month_general.get("overview")
         if isinstance(overview, dict) and "month_general" in overview:
             mg = overview["month_general"]
             return {
@@ -345,14 +345,14 @@ def _resolve_month_general(
                 "name": mg["name"],
                 "basis": "supplied_jinkou_board",
             }
-        if "branch" in liureng_or_month_general and "name" in liureng_or_month_general:
-            return dict(liureng_or_month_general)
+        if "branch" in liuren_or_month_general and "name" in liuren_or_month_general:
+            return dict(liuren_or_month_general)
     raise ValueError("无法从输入解析月将")
 
 
 def build_jinkou_board(
     seed: MetaphysicsSeed,
-    liureng_or_month_general: dict[str, Any] | str | None = None,
+    liuren_or_month_general: dict[str, Any] | str | None = None,
     gender: str = "unknown",
     di_fen: str | None = None,
     runyear: dict[str, Any] | None = None,
@@ -389,7 +389,7 @@ def build_jinkou_board(
     guishen_branch = intrinsic_ganzhi[1]
     month_general = _resolve_month_general(
         seed,
-        liureng_or_month_general,
+        liuren_or_month_general,
         month_general_mode=month_general_mode,
         month_general_override=month_general_override,
     )

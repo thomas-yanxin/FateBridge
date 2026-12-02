@@ -34,7 +34,7 @@ from fatebridge.utils.timezones import timezone_rules_metadata
 
 MonthGeneralMode = Literal["solar_term", "true_solar_longitude"]
 
-LIURENG_MONTH_GENERAL_BY_TERM = {
+LIUREN_MONTH_GENERAL_BY_TERM = {
     "大寒": "子",
     "立春": "子",
     "雨水": "亥",
@@ -79,9 +79,9 @@ SIGN_TO_MONTH_GENERAL = (
 
 
 def month_general_for_term(current_term: str) -> str:
-    if current_term not in LIURENG_MONTH_GENERAL_BY_TERM:
+    if current_term not in LIUREN_MONTH_GENERAL_BY_TERM:
         raise ValueError(f"未知节气 {current_term!r}，不能用月建代替月将")
-    return LIURENG_MONTH_GENERAL_BY_TERM[current_term]
+    return LIUREN_MONTH_GENERAL_BY_TERM[current_term]
 
 
 def solar_longitude_at(instant: datetime) -> float:

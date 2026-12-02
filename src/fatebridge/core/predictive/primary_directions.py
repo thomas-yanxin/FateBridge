@@ -59,8 +59,6 @@ PRIMARY_DIRECTION_METHODS = (
     "campanus",
     "alcabitius",
     "equatorial",
-    "astroapp_alchabitius",
-    "fatebridge_mundane_semiarc",
 )
 
 PRIMARY_DIRECTION_METHOD_LABELS = {
@@ -69,8 +67,6 @@ PRIMARY_DIRECTION_METHOD_LABELS = {
     "campanus": "Campanus 主垂圈主限",
     "alcabitius": "Alcabitius 时辰弧主限",
     "equatorial": "赤道赤经主限",
-    "astroapp_alchabitius": "Alcabitius 时辰弧主限",
-    "fatebridge_mundane_semiarc": "Placidus 半弧主限",
 }
 
 PRIMARY_DIRECTION_METHOD_COORDINATES = {
@@ -79,8 +75,6 @@ PRIMARY_DIRECTION_METHOD_COORDINATES = {
     "campanus": ("prime_vertical", "主垂圈度"),
     "alcabitius": ("alcabitius_pole", "斜升度"),
     "equatorial": ("right_ascension", "赤经"),
-    "astroapp_alchabitius": ("alcabitius_pole", "斜升度"),
-    "fatebridge_mundane_semiarc": ("mundane_semiarc", "半弧度"),
 }
 
 PRIMARY_DIRECTION_TIME_KEY_RATES: dict[str, float] = {
@@ -133,14 +127,6 @@ PRIMARY_DIRECTION_TIMING_PHASE_LABELS = {
 }
 
 
-def _canonical_pd_method(pd_method: str) -> str:
-    if pd_method == "astroapp_alchabitius":
-        return "alcabitius"
-    if pd_method == "fatebridge_mundane_semiarc":
-        return "placidus"
-    return pd_method
-
-
 def primary_direction_method_label(method_name: str) -> str:
     return PRIMARY_DIRECTION_METHOD_LABELS.get(method_name, method_name)
 
@@ -156,13 +142,12 @@ def primary_direction_coordinate_meta(pd_method: str) -> tuple[str, str]:
 
 
 def primary_direction_approximation_meta(pd_method: str) -> tuple[str, str]:
-    canonical = _canonical_pd_method(pd_method)
-    return f"spherical_{canonical}", primary_direction_method_label(canonical)
+    return f"spherical_{pd_method}", primary_direction_method_label(pd_method)
 
 
 def primary_direction_coordinate_runtime_meta(pd_method: str) -> tuple[str, str]:
     if swe is not None:
-        return f"spherical_{_canonical_pd_method(pd_method)}", "swisseph_spherical_pd"
+        return f"spherical_{pd_method}", "swisseph_spherical_pd"
     return "ecliptic_runtime_reference_fallback", "native_ecliptic_reference_fallback"
 
 
@@ -492,7 +477,7 @@ def _spherical_direct_arc(
 
     Returns (None, "circumpolar") when a point does not rise/set or reach the target circle.
     """
-    canon = _canonical_pd_method(method)
+    canon = method
     if sig_name == "midheaven":
         return (prom_ra - armc) % 360.0, None
     if sig_name == "imum_coeli":
@@ -641,7 +626,7 @@ def _mundane_circle_coordinate(
     latitude: float,
 ) -> float | None:
     """Compute a 0..360 mundane circle angle (Asc=0, MC=90, Dsc=180, IC=270)."""
-    canon = _canonical_pd_method(method)
+    canon = method
     e_deg = normalize_signed_angle(ra - armc)
     if canon == "campanus":
         phi = math.radians(latitude)
@@ -680,7 +665,7 @@ def _mundane_direct_arc(
     latitude: float,
 ) -> float | None:
     """Return exact direct equatorial ΔRAMC [0, 360) for promissor to reach target_c in mundo."""
-    canon = _canonical_pd_method(method)
+    canon = method
     if canon == "regiomontanus":
         m_rad = math.radians(90.0 - target_c)
         tan_phi = math.tan(math.radians(latitude))
@@ -1020,7 +1005,7 @@ def build_primary_direction_analysis(
     events: list[_PrimaryDirectionEvent] = []
     skipped_circumpolar: list[dict[str, str]] = []
     seen_hits: set[tuple[str, str, str, float]] = set()
-    canon_method = _canonical_pd_method(pd_method)
+    canon_method = pd_method
 
     for prom in promissors:
         prom_lon = longitudes[prom]
@@ -1453,7 +1438,7 @@ def build_primary_direction_chart_payload(
         "ayanamsa_degrees",
         getattr(natal_subject, "calculation_basis", {}).get("ayanamsha_degrees", 0.0),
     )
-    canon_method = _canonical_pd_method(pd_method)
+    canon_method = pd_method
     asc_resolved = is_ascendant_resolved(natal_subject)
 
     directed_asc_lon: float | None = None

@@ -866,7 +866,7 @@ class ElectionPlanet(PartialOutput):
     longitude: float | None = None
     longitude_speed: float | None = None
     retrograde: bool | None = None
-    house: str | None = None
+    house: int | None = None
     dignity: str | None = None
     dignity_scope: str | None = None
 

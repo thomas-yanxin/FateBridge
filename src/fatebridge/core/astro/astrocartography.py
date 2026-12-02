@@ -823,7 +823,7 @@ def _evaluate_relocated_site(
 
     effective_ascendant = float(layout["ascendant"])
     effective_midheaven = float(layout["midheaven"])
-    ayanamsha = float(layout["ayanamsha"] or 0.0)
+    ayanamsha = float(layout["ayanamsa_degrees"] or 0.0)
     sidereal = bool(zodiacal_info["sidereal"])
     house_cusps = (
         None if site_house_info["key"] == "whole_sign" else layout["house_cusps"]
@@ -1512,7 +1512,7 @@ def _build_astrocartography_payload(
             "chart_type": "astrocartography",
             "zodiac": zodiacal_info["zodiac"],
             "zodiac_label_zh": zodiacal_info["label_zh"],
-            "ayanamsha": ayanamsha,
+            "ayanamsa_degrees": ayanamsha,
             "house_system": birth_location["relocated_angles"]["house_system"],
             "house_system_label_zh": house_system_info["label_zh"],
             "node_mode": node_mode,

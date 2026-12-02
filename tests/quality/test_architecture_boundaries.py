@@ -136,7 +136,7 @@ def test_shared_birth_and_timing_builders_do_not_import_service_entry_points(
         "fatebridge.services.timing_state",
     ):
         assert not graph[module] & {
-            "fatebridge.services.timing",
+            "fatebridge.services.bazi_timing",
             "fatebridge.services.bazi",
             "fatebridge.services.calculation",
             "fatebridge.services.compatibility",
@@ -242,7 +242,7 @@ def test_shared_orchestrators_do_not_hardcode_domain_keys() -> None:
         '"meihua_cast"',
         '"heluo"',
         '"canping"',
-        '"sixyao"',
+        '"liuyao"',
         '"jinkou"',
         '"fengshui_"',
         '"astro_chart"',

@@ -178,7 +178,7 @@ def test_internal_offline_coercion_rejects_legacy_and_non_offline_values() -> No
             resolve_offline_house_code(value)
     assert _coerce_house_system_code(None) is None
     assert _coerce_house_system_code("whole_sign") == 0
-    assert _coerce_house_system_code("alcabitus") == 1
+    assert _coerce_house_system_code("alcabitius") == 1
     assert _coerce_house_system_code("equal") == 9
 
 

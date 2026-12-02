@@ -42,11 +42,20 @@ from fatebridge.core.fengshui.models import (
 )
 from fatebridge.utils.timezones import parse_timezone_name
 
-_OUTER_DIRECTIONS = ("n", "ne", "e", "se", "s", "sw", "w", "nw")
+_OUTER_DIRECTIONS = (
+    "north",
+    "northeast",
+    "east",
+    "southeast",
+    "south",
+    "southwest",
+    "west",
+    "northwest",
+)
 _OPPOSITE = {d: _OUTER_DIRECTIONS[(i + 4) % 8] for i, d in enumerate(_OUTER_DIRECTIONS)}
 _PARENTAL_GROUPS = ((1, 4, 7), (2, 5, 8), (3, 6, 9))
-_LI_TRINE = ("s", "e", "nw")
-_KAN_TRINE = ("n", "se", "w")
+_LI_TRINE = ("south", "east", "northwest")
+_KAN_TRINE = ("north", "southeast", "west")
 _CONSECUTIVE_TRIPLES = frozenset(
     frozenset((wrap9(a), wrap9(a + 1), wrap9(a + 2))) for a in range(1, 10)
 )
@@ -650,15 +659,27 @@ _HOST_GUEST_BUNDLE_ADAPTER = TypeAdapter(HostGuestBundle)
 def _bundle() -> XuankongBundle:
     path = Path(__file__).parents[2] / "data" / "fengshui" / "xuankong-v1.json"
     raw = _XUANKONG_BUNDLE_ADAPTER.validate_json(path.read_bytes())
-    _dir_map: dict[str, Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]] = {
-        "n": "n",
-        "ne": "ne",
-        "e": "e",
-        "se": "se",
-        "s": "s",
-        "sw": "sw",
-        "w": "w",
-        "nw": "nw",
+    _dir_map: dict[
+        str,
+        Literal[
+            "north",
+            "northeast",
+            "east",
+            "southeast",
+            "south",
+            "southwest",
+            "west",
+            "northwest",
+        ],
+    ] = {
+        "north": "north",
+        "northeast": "northeast",
+        "east": "east",
+        "southeast": "southeast",
+        "south": "south",
+        "southwest": "southwest",
+        "west": "west",
+        "northwest": "northwest",
     }
     bundle: XuankongBundle = {
         **raw,

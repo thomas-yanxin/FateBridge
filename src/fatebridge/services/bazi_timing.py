@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta, timezone
 from typing import Any
 
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import (
     build_calendar_context,
     get_jieqi_year_grid,
@@ -16,7 +16,7 @@ from fatebridge.core.bazi.policies import (
     YearBoundaryPolicy,
     ZiHourPolicy,
 )
-from fatebridge.core.requests.timing import DayunAnalysisRequest
+from fatebridge.core.requests.bazi_timing import DayunAnalysisRequest
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services.birth_context import (
     build_birth_computation_context,
@@ -307,7 +307,7 @@ def calculate_dayun_analysis(
             normalized_birth_time.input_datetime, analysis_moment
         )
 
-    dayun_result = TimingEffectsAnalysis.analyze_dayun_effects(
+    dayun_result = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
         normalized_birth_time.input_datetime,
         person.gender,
@@ -343,8 +343,8 @@ def calculate_dayun_analysis(
                 "stem_ten_god": get_shishen(day_stem, period["stem"]),
                 "nayin": period["nayin"],
                 "age_range": period["age_range"],
-                "start": period.get("start_at"),
-                "end": period.get("end_at"),
+                "start": period.get("start"),
+                "end": period.get("end"),
             }
             for period in timeline["periods"]
         ]
@@ -416,7 +416,7 @@ def calculate_jieqi_timeline_analysis(
         jieqi_timeline = [
             {**item, "order": idx} for idx, item in enumerate(raw_items, start=1)
         ]
-        target_year_jieqi = [
+        solar_terms = [
             term
             for yr in range(ws_local.year, we_local.year + 1)
             for term in get_jieqi_year_grid(yr, timezone_name)
@@ -424,12 +424,12 @@ def calculate_jieqi_timeline_analysis(
     else:
         target_year = resolution.moment.year
         jieqi_timeline = enrich_jieqi_timeline(birth_context, target_year=target_year)
-        target_year_jieqi = get_jieqi_year_grid(target_year, timezone_name)
+        solar_terms = get_jieqi_year_grid(target_year, timezone_name)
     return {
         "analysis_type": "solar_term_timeline",
         "person_info": build_bazi_person_info(birth_context),
         "calendar_context": birth_context.birth_calendar_context,
-        "target_year_jieqi": target_year_jieqi,
+        "solar_terms": solar_terms,
         "jieqi_timeline": jieqi_timeline,
         "analysis_context": resolution.reference,
     }

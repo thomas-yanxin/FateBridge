@@ -6,7 +6,7 @@ import pytest
 import fatebridge.core.bazi.strength as bazi_strength
 import fatebridge.services.bazi as bazi_module
 import fatebridge.services.birth_context as birth_context_module
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.utils.birth_input import create_person_info
 from tests.fixtures.transports import rest_handler
@@ -101,7 +101,7 @@ def test_analyze_element_strength_changes_skips_full_comprehensive_analysis(
         fail_if_called,
     )
 
-    result = TimingEffectsAnalysis.analyze_element_strength_changes(
+    result = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
         birth_pillars,
         timing_pillars,
     )
@@ -137,7 +137,7 @@ def test_analyze_liuyue_effects_reuses_precomputed_liuyue(
 
     monkeypatch.setattr(TimingAnalysis, "calculate_liuyue", fail_if_called)
 
-    result = TimingEffectsAnalysis.analyze_liuyue_effects(
+    result = BaziTimingEffectsAnalysis.analyze_liuyue_effects(
         birth_pillars,
         2028,
         4,
@@ -171,7 +171,7 @@ def test_analyze_liuri_effects_reuses_precomputed_liuri(
 
     monkeypatch.setattr(TimingAnalysis, "calculate_liuri", fail_if_called)
 
-    result = TimingEffectsAnalysis.analyze_liuri_effects(
+    result = BaziTimingEffectsAnalysis.analyze_liuri_effects(
         birth_pillars,
         target_date,
         timezone_name="Asia/Shanghai",
@@ -191,7 +191,7 @@ async def test_heavy_api_routes_honor_shared_concurrency_limit(
 
     import fatebridge.application.execution as execution_module
     from fatebridge.application.compute_limits import HeavyCalculationBudget
-    from fatebridge.core.requests.timing import TimingAnalysisRequest
+    from fatebridge.core.requests.bazi_timing import TimingAnalysisRequest
 
     class _TrackingSemaphore:
         def __init__(self, limit: int) -> None:

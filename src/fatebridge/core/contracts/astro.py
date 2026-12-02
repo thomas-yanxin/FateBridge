@@ -870,9 +870,9 @@ class ChartProfile(PartialOutput):
     horizon_method: str | None = None
     angle_method: str | None = None
     sect_convention: str | None = None
-    ayanamsha: float | None = None
-    ayanamsha_mean: float | None = None
-    ayanamsha_includes_nutation: bool | None = None
+    ayanamsa_degrees: float | None = None
+    ayanamsa_mean_degrees: float | None = None
+    ayanamsa_includes_nutation: bool | None = None
     sidereal_position_method: str | None = None
     sidereal_house_method: str | None = None
     chart_type: Annotated[str | None, FULL_FACT] = None
@@ -1483,7 +1483,7 @@ class LocalHouse(PartialOutput):
 
 
 class LocalObject(PartialOutput):
-    house: str | None = None
+    house: int | None = None
     ecliptic_house_position: float | None = None
     ecliptic_house_phase_degrees_ratio: str | None = Field(
         default=None,

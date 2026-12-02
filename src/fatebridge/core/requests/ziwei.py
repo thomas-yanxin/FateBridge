@@ -68,7 +68,7 @@ class ZiweiSharedOptions(FateBridgeRequest):
     )
     year_divide: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
-        description="年界口径：normal（正月初一换年，默认）或 exact（立春换年）。",
+        description="年界口径：lunar_new_year（正月初一换年，默认）或 lichun（立春换年）。",
     )
 
 
@@ -154,7 +154,7 @@ class ZiweiRulesRequest(FateBridgeBaseRequest):
     )
     year_divide: ZiweiYearDivide = Field(
         default=DEFAULT_ZIWEI_YEAR_DIVIDE,
-        description="年界口径：normal 或 exact。",
+        description="年界口径：lunar_new_year 或 lichun。",
     )
     year_stem: str | None = Field(
         default=None,

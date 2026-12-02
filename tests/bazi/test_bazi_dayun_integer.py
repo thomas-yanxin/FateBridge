@@ -6,7 +6,7 @@ from fractions import Fraction
 import pytest
 
 import fatebridge.core.bazi.timing as timing
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import SolarTerm, get_solar_terms_for_year
 from fatebridge.utils.civil_time import CivilPoint, ZonedCalendar, utc_calendar
 
@@ -80,7 +80,7 @@ def test_explicit_age_uses_retained_span_at_all_three_boundaries(
         "hour": ("甲", "子"),
     }
     for age, expected in ((3, "before_dayun"), (13, 1), (123, 12)):
-        value = TimingEffectsAnalysis.analyze_dayun_effects(
+        value = BaziTimingEffectsAnalysis.analyze_dayun_effects(
             pillars, birth, "male", age, timezone_name="UTC"
         )
         actual = (

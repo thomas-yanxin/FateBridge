@@ -154,7 +154,7 @@ class TongSheFaRequest(FateBridgeBaseRequest):
     shaoyin: TrigramSlug = Field(description="Shaoyin trigram")
 
 
-class SixYaoLineRequest(FateBridgeBaseRequest):
+class LiuyaoLineRequest(FateBridgeBaseRequest):
     """One six-yao line item."""
 
     value: StrictInt = Field(ge=0, le=1, description="0 for yin, 1 for yang")
@@ -163,8 +163,8 @@ class SixYaoLineRequest(FateBridgeBaseRequest):
     name: str | None = Field(default=None, description="Optional line label")
 
 
-class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
-    """Request model for sixyao."""
+class LiuyaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
+    """Request model for liuyao."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "lines must have length 6; focus_kind in ('month','day') forbids focus_line; focus_kind in ('visible','changed','hidden') requires focus_line OR focus_kinship",
@@ -207,7 +207,7 @@ class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
         pattern=r"^[01]{6}$",
         description="Changed hexagram code, initial line first",
     )
-    lines: list[SixYaoLineRequest] = Field(
+    lines: list[LiuyaoLineRequest] = Field(
         default_factory=list,
         max_length=6,
         description="Optional six lines, initial line first",
@@ -235,16 +235,16 @@ class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 
     @field_validator("analysis_latitude", mode="before")
     @classmethod
-    def _parse_sixyao_latitude(cls, value: object) -> float | None:
+    def _parse_liuyao_latitude(cls, value: object) -> float | None:
         return parse_geo_coordinate(value, axis="latitude")
 
     @field_validator("analysis_longitude", mode="before")
     @classmethod
-    def _parse_sixyao_longitude(cls, value: object) -> float | None:
+    def _parse_liuyao_longitude(cls, value: object) -> float | None:
         return parse_geo_coordinate(value, axis="longitude")
 
     @model_validator(mode="after")
-    def complete_lines(self) -> "SixYaoRequest":
+    def complete_lines(self) -> "LiuyaoRequest":
         if self.lines and len(self.lines) != 6:
             raise PydanticCustomError(
                 "invalid_lines_count",
@@ -290,7 +290,7 @@ class SixYaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 class _LocalChartSystemFields(OfflineHouseValidatorMixin, FateBridgeBaseRequest):
     """Shared house-system and zodiac-type fields for offline local chart requests."""
 
-    input_profile: ClassVar[str | None] = "chart_system"
+    input_profile: ClassVar[str | None] = "offline_chart_system"
     profile_fields: ClassVar[tuple[str, ...] | None] = (
         "house_system",
         "zodiac_type",
@@ -513,7 +513,7 @@ class SuZhanRequest(_LocalChartSystemFields):
 class NumerologyBirthRequest(FateBridgeBaseRequest):
     """Shared birth clock, timezone, longitude and gender fields for Canping and Heluo."""
 
-    input_profile: ClassVar[str | None] = "birth_clock"
+    input_profile: ClassVar[str | None] = "numerology_birth_clock"
     profile_fields: ClassVar[tuple[str, ...] | None] = (
         "birth_year",
         "birth_month",

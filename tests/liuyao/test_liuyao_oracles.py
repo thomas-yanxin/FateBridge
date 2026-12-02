@@ -14,7 +14,7 @@ from fatebridge.core.liuyao.strength import (
     classify_day_clash,
     month_strength,
 )
-from fatebridge.services.yijing import calculate_sixyao_analysis
+from fatebridge.services.yijing import calculate_liuyao_analysis
 from tests.support.transports import SPECS, business
 
 
@@ -36,7 +36,7 @@ def test_hidden_spirits_depend_strictly_on_base_hexagram(
     changed_code: str,
     expected_hidden: list[tuple[str, str, bool, list[int]]],
 ) -> None:
-    res = calculate_sixyao_analysis(
+    res = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -74,7 +74,7 @@ def test_gua_shen_calculation(
     expected_yin_yang: str,
     expected_positions: list[int],
 ) -> None:
-    res = calculate_sixyao_analysis(
+    res = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -163,7 +163,7 @@ def test_advance_and_retreat_pairs() -> None:
     }
     # 000000 坤 -> 100000 地雷复: line 1 坤下未 -> 震下子 (not advance),
     # 111011 风天小畜 (line 4 未) -> 111001? Let's test 110110 兑 (line 2 卯) -> 100110 震 (line 2 寅) = 退神!
-    res = calculate_sixyao_analysis(
+    res = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -191,9 +191,9 @@ def test_liuyao_audit_payload_budget_and_transports(surface_calls) -> None:
         "changed_code": "100100",
     }
     # Warm call budget
-    calculate_sixyao_analysis(**payload)
+    calculate_liuyao_analysis(**payload)
     t0 = time.perf_counter()
-    res = calculate_sixyao_analysis(**payload)
+    res = calculate_liuyao_analysis(**payload)
     dt_ms = (time.perf_counter() - t0) * 1000
     size_bytes = len(json.dumps(res, ensure_ascii=False).encode("utf-8"))
     assert size_bytes < 25_000
@@ -220,7 +220,7 @@ def test_liuyao_retires_conditional_analysis_and_event_horizon() -> None:
     from pydantic import ValidationError
 
     from fatebridge.core.contracts.divination import LiuyaoEvidence
-    from fatebridge.core.requests.divination import SixYaoRequest
+    from fatebridge.core.requests.divination import LiuyaoRequest
 
     retired_evidence_fields = {
         "conditional_analysis",
@@ -232,10 +232,10 @@ def test_liuyao_retires_conditional_analysis_and_event_horizon() -> None:
         "pending_judgments",
     }
     assert retired_evidence_fields.isdisjoint(LiuyaoEvidence.model_fields)
-    assert "event_horizon" not in SixYaoRequest.model_fields
+    assert "event_horizon" not in LiuyaoRequest.model_fields
 
     with pytest.raises(ValidationError):
-        SixYaoRequest(
+        LiuyaoRequest(
             analysis_year=2024,
             analysis_month=5,
             analysis_day=20,
@@ -244,7 +244,7 @@ def test_liuyao_retires_conditional_analysis_and_event_horizon() -> None:
             event_horizon="near",
         )
 
-    res = calculate_sixyao_analysis(
+    res = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -262,7 +262,7 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     from pydantic import ValidationError
 
     from fatebridge.core.liuyao.evidence import resolve_focus
-    from fatebridge.core.requests.divination import SixYaoRequest
+    from fatebridge.core.requests.divination import LiuyaoRequest
     from fatebridge.utils.errors import ParameterError, validation_error_result
 
     base = {
@@ -285,14 +285,14 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     ]
     for payload, expected_path, expected_code in cases:
         with pytest.raises(ValidationError) as exc_info:
-            SixYaoRequest.model_validate(payload)
+            LiuyaoRequest.model_validate(payload)
         envelope = validation_error_result(exc_info.value)
         assert envelope["issues"][0]["path"] == expected_path
         assert envelope["issues"][0]["code"] == expected_code
 
-    # calculate_sixyao_analysis raises ParameterError from resolve_focus
+    # calculate_liuyao_analysis raises ParameterError from resolve_focus
     with pytest.raises(ParameterError) as static_exc:
-        calculate_sixyao_analysis(
+        calculate_liuyao_analysis(
             analysis_year=2024,
             analysis_month=5,
             analysis_day=20,
@@ -313,7 +313,7 @@ def test_liuyao_focus_errors_expose_exact_paths_and_constraints() -> None:
     ]
 
     with pytest.raises(ParameterError) as mismatch_exc:
-        calculate_sixyao_analysis(
+        calculate_liuyao_analysis(
             analysis_year=2024,
             analysis_month=5,
             analysis_day=20,
@@ -483,7 +483,7 @@ def test_gua_bian_fanyin_all_eight_pure_opposites_and_inner_outer_cuo() -> None:
         ("110110", "001001"),
     ]
     for base_code, changed_code in pure_pairs:
-        res = calculate_sixyao_analysis(
+        res = calculate_liuyao_analysis(
             analysis_year=2024,
             analysis_month=5,
             analysis_day=20,
@@ -500,7 +500,7 @@ def test_gua_bian_fanyin_all_eight_pure_opposites_and_inner_outer_cuo() -> None:
         assert {"卦变反吟", "内卦卦变反吟", "外卦卦变反吟"} <= names
 
     # Inner-only cuo opposite: 乾为天(111111) -> 天地否(000111)
-    inner_cuo = calculate_sixyao_analysis(
+    inner_cuo = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -522,7 +522,7 @@ def test_gua_bian_fanyin_all_eight_pure_opposites_and_inner_outer_cuo() -> None:
 def test_liuyao_new_structural_evidence_and_12_shensha() -> None:
     # 1. moving_text wired into output + 动化回头合(子->丑, 寅->亥) + 动化长生(酉->丑墓, 寅->申绝?)
     # 111111 (乾: 1子 2寅 3辰 4午 5申 6戌) -> 011111 (天风姤: 1丑): 1爻 子化丑 (回头合, 水土墓? 土墓辰, 金墓丑)
-    res_comb = calculate_sixyao_analysis(
+    res_comb = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -537,7 +537,7 @@ def test_liuyao_new_structural_evidence_and_12_shensha() -> None:
     assert len(ev["moving_text"]["moving_yaoci"]) == 1
     assert ev["lines"][0]["transformation"]["back_combination"] is True
     # 000000(坤: 4丑) -> 000100(雷地豫: 4午? No, 坤4丑->震4午; 离4酉->坤4丑 化墓)
-    res_tomb = calculate_sixyao_analysis(
+    res_tomb = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,
@@ -622,7 +622,7 @@ def test_liuyao_new_structural_evidence_and_12_shensha() -> None:
     assert moving_strong_clash["moving_clash_status"] == "不散"
 
     # 3. flying_status on hidden_spirits + 天医/天喜/文昌
-    res_hidden = calculate_sixyao_analysis(
+    res_hidden = calculate_liuyao_analysis(
         analysis_year=2024,
         analysis_month=5,
         analysis_day=20,

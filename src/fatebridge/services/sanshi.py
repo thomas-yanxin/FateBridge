@@ -12,14 +12,14 @@ from fatebridge.core.metaphysics.jinkou import (
     build_natal_course,
     confirmed_natal_branch,
 )
-from fatebridge.core.metaphysics.liureng import (
+from fatebridge.core.metaphysics.liuren import (
     ShehaiMethod,
     add_year_fate_membership,
     apply_year_fate_emptiness,
     apply_year_fate_god_yin,
-    build_liureng_board,
-    build_liureng_runyear,
-    build_liureng_runyear_timeline,
+    build_liuren_board,
+    build_liuren_runyear,
+    build_liuren_runyear_timeline,
     build_year_fate,
 )
 from fatebridge.core.metaphysics.ren_calendar import (
@@ -54,7 +54,7 @@ from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 
-def calculate_liureng_gods(
+def calculate_liuren_gods(
     *,
     analysis_year: int,
     analysis_month: int,
@@ -104,7 +104,7 @@ def calculate_liureng_gods(
         month_general_mode=month_general_mode,
         analysis_utc_offset=analysis_utc_offset,
     )
-    liureng = build_liureng_board(
+    liuren = build_liuren_board(
         seed,
         gender=gender,
         is_diurnal_override=is_diurnal,
@@ -116,34 +116,34 @@ def calculate_liureng_gods(
         latitude=analysis_latitude,
     )
     if derivation is not None:
-        liureng["birth_year_derivation"] = derivation
+        liuren["birth_year_derivation"] = derivation
         natal_branch = derivation["natal_branch"]
         apply_year_fate_emptiness(
-            liureng["emptiness_evidence"],
+            liuren["emptiness_evidence"],
             natal=natal_branch,
             annual=None,
         )
         natal_upper = next(
             row["sky_branch"]
-            for row in liureng["twelve_board"]
+            for row in liuren["twelve_board"]
             if row["earth_branch"] == natal_branch
         )
         apply_year_fate_god_yin(
-            liureng,
+            liuren,
             natal_upper=natal_upper,
             annual_upper=None,
         )
-    liureng["engine"] = "fatebridge-offline"
+    liuren["engine"] = "fatebridge-offline"
     return {
         "analysis_type": "大六壬起课",
         "analysis_context": _analysis_context_payload(seed),
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
-        **liureng,
+        **liuren,
     }
 
 
-def calculate_liureng_runyear(
+def calculate_liuren_runyear(
     person: PersonInfo,
     *,
     birth_utc_offset: str | None = None,
@@ -235,7 +235,7 @@ def calculate_liureng_runyear(
         month_general_mode=month_general_mode,
         analysis_utc_offset=analysis_utc_offset,
     )
-    liureng = build_liureng_board(
+    liuren = build_liuren_board(
         seed,
         gender=person.gender or "unknown",
         is_diurnal_override=is_diurnal,
@@ -246,8 +246,8 @@ def calculate_liureng_runyear(
         month_general_mode=month_general_mode,
         latitude=analysis_latitude,
     )
-    liureng["engine"] = "fatebridge-offline"
-    runyear = build_liureng_runyear(
+    liuren["engine"] = "fatebridge-offline"
+    runyear = build_liuren_runyear(
         seed,
         gender=person.gender or "unknown",
         birth_year=person.birth_year,
@@ -258,14 +258,14 @@ def calculate_liureng_runyear(
     runyear["engine"] = "fatebridge-offline"
     runyear["birth_civil_clock"] = birth_clock
     runyear["year_fate"] = build_year_fate(
-        liureng,
+        liuren,
         day_ganzhi="".join(seed.pillars["day"]),
         birth_lunar_year=birth_effective_year,
         runyear_ganzhi=runyear["ganzhi"],
         runyear_reason=runyear.get("reason"),
     )
-    runyear["annual_timeline"] = build_liureng_runyear_timeline(
-        liureng,
+    runyear["annual_timeline"] = build_liuren_runyear_timeline(
+        liuren,
         gender=person.gender or "unknown",
         birth_lunar_year=birth_effective_year,
         day_ganzhi="".join(seed.pillars["day"]),
@@ -274,9 +274,9 @@ def calculate_liureng_runyear(
         birth_year_boundary=birth_year_boundary,
         age_reference_timezone=birth_zone,
     )
-    add_year_fate_membership(liureng, runyear["year_fate"])
+    add_year_fate_membership(liuren, runyear["year_fate"])
     apply_year_fate_emptiness(
-        liureng["emptiness_evidence"],
+        liuren["emptiness_evidence"],
         natal=runyear["year_fate"]["natal"]["earth_branch"],
         annual=runyear["year_fate"]["annual"]["earth_branch"],
     )
@@ -286,7 +286,7 @@ def calculate_liureng_runyear(
         "four_pillars": create_pillar_dict(seed.pillars),
         "calendar_context": seed.calendar_context,
         "runyear": runyear,
-        "liuren": liureng,
+        "liuren": liuren,
     }
     if unknown_hour:
         payload["coverage"] = build_unknown_hour_coverage(
