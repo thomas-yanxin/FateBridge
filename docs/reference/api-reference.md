@@ -66,7 +66,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 - `detail=brief`（指定 `tool` 或 `tools` 时的默认粒度）：必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤，`tool` 与 `tools` 统一返回 `{"matched_count", "detail", "tools": [...], "unknown_tools"?}` 列表包络；顶层返回无损字典去重的 `shared_profiles`（含类型/枚举/默认值）、`shared_input_models` 与 `shared_output_shapes`（`#s1`...），每条返回紧凑但完整的 `input`（必填、`input_profiles`、全部工具自有及存在差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套入参模型的 `input_models` 及 `window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航（零信息丢失），适合单工具与多工具批量预检（例如 `fatebridge discover qimen liuren_chart jinkou`）。
 - `detail=summary`（未指定 `tool`/`tools` 时的默认粒度）：未传过滤参数时返回二维 `by_intent`（`natal`/`timing`/`compatibility`/`event_divination`/`spatial`/`reference` → `tradition` → 工具名）、`counts`、`families`、`traditions`、`input_modes` 计数与 `tradition_profiles`（各传统纯计算能力摘要及其支持的 `input_modes`）；带筛选条件时返回精简工具摘要列表。
-- `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 将重复入参属性提升至顶层 `shared_input_properties`（`$ref`）。
+- `detail=full`：返回完整契约（含 `input_schema`、`output_fields`、`output_schema` 与 `input_modes`），必须配合 `tool`、`tools`、`intent`、`tradition`、`family`、`input_mode` 或 `q` 过滤（否则返回 `filter_required_for_full_detail`）；多工具 `detail=full` 同样为每个工具输出可直接交给标准 JSON Schema 校验器的自包含 `input_schema`。
 - 所有 `extra_forbidden` 校验错误（包括 `BatchRequest`、`BatchCall`、`SubjectProfile`、`AnalysisContext` 与单工具参数）统一返回 `issues[].constraints.allowed_fields` 与近义 `suggestions`。
 
 ### 2.6 确定性与复现元数据

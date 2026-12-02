@@ -236,6 +236,7 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
         "2026-10-14",
         "2026-10-15",
         "2026-10-16",
+        "2026-10-17",
     ]
 
     luck = _call_tool(

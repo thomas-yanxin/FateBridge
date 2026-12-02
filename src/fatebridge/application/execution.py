@@ -1,5 +1,6 @@
 """Shared service execution, output validation and execution receipts."""
 
+import json
 import secrets
 from collections.abc import Callable, Collection, Mapping
 from contextlib import nullcontext
@@ -13,6 +14,7 @@ from fatebridge.application import run_metadata
 from fatebridge.application.compute_limits import heavy_calculation_budget
 from fatebridge.application.delivery_flags import CallControls
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import (
     BoundServiceCall,
     OutputContractError,
@@ -42,6 +44,41 @@ class ToolRunOutcome:
     failed: bool
     status_code: int
     operation: str
+    read_clock: bool = False
+
+
+def _model_fields_set_tree(value: object) -> object:
+    """Capture explicit field-presence recursively so cache keys respect model_fields_set."""
+    if isinstance(value, BaseModel):
+        nested = {
+            name: _model_fields_set_tree(child)
+            for name in sorted(type(value).model_fields)
+            if isinstance(
+                (child := getattr(value, name, None)), (BaseModel, Mapping, list, tuple)
+            )
+        }
+        return {"__fields__": sorted(value.model_fields_set), **nested}
+    if isinstance(value, Mapping):
+        return {
+            str(k): _model_fields_set_tree(v)
+            for k, v in sorted(value.items(), key=lambda item: str(item[0]))
+            if isinstance(v, (BaseModel, Mapping, list, tuple))
+        }
+    if isinstance(value, (list, tuple)):
+        return [_model_fields_set_tree(item) for item in value]
+    return None
+
+
+def _request_cache_fingerprint(request: BaseModel) -> str:
+    return json.dumps(
+        {
+            "values": request.model_dump(mode="json"),
+            "fields_set": _model_fields_set_tree(request),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    )
 
 
 def strict_output_validation_enabled() -> bool:
@@ -103,9 +140,26 @@ def execute_with_receipt(
             and not (seed_policy is not None and seed_policy.needs_seed(request))
         )
         cache_key = (
-            (spec.name, request.model_dump_json(), clock_iso) if cacheable else None
+            (spec.name, _request_cache_fingerprint(request), clock_iso)
+            if cacheable
+            else None
         )
         started = perf_counter()
+
+        def _attach_failure_replay_metadata(failure: ServiceResult) -> ServiceResult:
+            if not replay_overrides or "run_metadata" in failure:
+                return failure
+            failure_elapsed_ms = (perf_counter() - started) * 1000
+            failure_metadata = run_metadata.build_execution_metadata(
+                {},
+                tool_name=spec.name,
+                clock=clock,
+                elapsed_ms=failure_elapsed_ms,
+                generated_seed=seed_was_generated,
+                replay_overrides=replay_overrides,
+            )
+            return {**failure, "run_metadata": failure_metadata}
+
         if (
             cache_key is not None
             and business_cache is not None
@@ -121,14 +175,16 @@ def execute_with_receipt(
             try:
                 service_result = invoke_validated_service(spec, request)
             except Exception as exc:
-                return handle_calculation_error(
-                    exc,
-                    spec.operation_label_zh,
-                    allowed_fields=spec.request_model.model_fields.keys(),
-                    root_model=spec.request_model,
+                return _attach_failure_replay_metadata(
+                    handle_calculation_error(
+                        exc,
+                        spec.operation_label_zh,
+                        allowed_fields=spec.request_model.model_fields.keys(),
+                        root_model=spec.request_model,
+                    )
                 )
             if result_is_error(service_result):
-                return service_result
+                return _attach_failure_replay_metadata(service_result)
             result = public_payload(service_result)
             if cache_key is not None and business_cache is not None:
                 business_cache[cache_key] = deepcopy(result)
@@ -292,6 +348,8 @@ def run_tool(
         )
 
     failed = result_is_error(result)
+    raw_meta = result.get("run_metadata")
+    read_clock = isinstance(raw_meta, dict) and receipt_read_clock(raw_meta)
     try:
         delivered = deliver_response(
             result,
@@ -321,6 +379,7 @@ def run_tool(
         failed=failed,
         status_code=int(result.get("status_code", 500)) if failed else 200,
         operation=spec.operation_label_zh,
+        read_clock=read_clock,
     )
 
 

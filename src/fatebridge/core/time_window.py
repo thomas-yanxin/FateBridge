@@ -9,8 +9,15 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, ClassVar, TypeVar
 
 from dateutil.tz import resolve_imaginary
-from pydantic import BaseModel, Field, field_validator, model_validator
-from pydantic_core import PydanticCustomError
+from pydantic import (
+    BaseModel,
+    Field,
+    GetJsonSchemaHandler,
+    field_validator,
+    model_validator,
+)
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import CoreSchema, PydanticCustomError
 
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
@@ -540,14 +547,19 @@ class TimeWindowMixin(BaseModel):
         return self
 
     @classmethod
-    def model_json_schema(cls, *args: Any, **kwargs: Any) -> dict[str, Any]:
-        schema = super().model_json_schema(*args, **kwargs)
+    def __get_pydantic_json_schema__(
+        cls,
+        core_schema: CoreSchema,
+        handler: GetJsonSchemaHandler,
+    ) -> JsonSchemaValue:
+        json_schema = super().__get_pydantic_json_schema__(core_schema, handler)
+        resolved = handler.resolve_ref_schema(json_schema)
         policy = cls.window_policy
         policy_dict = policy.to_schema_dict()
         if policy_dict:
-            schema["x-window-policy"] = policy_dict
+            resolved["x-window-policy"] = policy_dict
         clause = policy.describe()
-        props = schema.get("properties")
+        props = resolved.get("properties")
         if clause and isinstance(props, dict):
             we_prop = props.get("window_end")
             if isinstance(we_prop, dict):
@@ -556,4 +568,32 @@ class TimeWindowMixin(BaseModel):
                     we_prop["description"] = (
                         f"{base_desc} {clause}".strip() if base_desc else clause
                     )
-        return schema
+        if policy.require_both_bounds:
+            pair_rules = [
+                {
+                    "if": {
+                        "required": ["window_start"],
+                        "properties": {"window_start": {"type": "string"}},
+                    },
+                    "then": {
+                        "required": ["window_end"],
+                        "properties": {"window_end": {"type": "string"}},
+                    },
+                },
+                {
+                    "if": {
+                        "required": ["window_end"],
+                        "properties": {"window_end": {"type": "string"}},
+                    },
+                    "then": {
+                        "required": ["window_start"],
+                        "properties": {"window_start": {"type": "string"}},
+                    },
+                },
+            ]
+            existing_all_of = resolved.get("allOf")
+            if isinstance(existing_all_of, list):
+                resolved["allOf"] = [*existing_all_of, *pair_rules]
+            else:
+                resolved["allOf"] = pair_rules
+        return json_schema

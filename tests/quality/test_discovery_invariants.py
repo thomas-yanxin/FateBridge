@@ -141,10 +141,8 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
     assert "wuxing_ju" in ziwei_shape
 
 
-def test_full_detail_trims_boilerplate_and_factors_shared_input_properties_losslessly() -> (
-    None
-):
-    """Single-tool full is self-contained without dead metadata; multi-tool full hoists shared props."""
+def test_full_detail_trims_boilerplate_and_keeps_standalone_json_schemas() -> None:
+    """Single-tool and multi-tool full return standalone JSON Schemas without dead metadata."""
     single_env = fatebridge.discover(tool="western_timing", detail="full")
     assert single_env["matched_count"] == 1
     assert single_env["detail"] == "full"
@@ -155,18 +153,19 @@ def test_full_detail_trims_boilerplate_and_factors_shared_input_properties_lossl
 
     tool_names = ["western_timing", "solar_return", "transit_chart"]
     multi = fatebridge.discover(tools=tool_names, detail="full")
-    shared = multi.get("shared_input_properties")
-    assert isinstance(shared, dict) and shared
+    assert "shared_input_properties" not in multi
 
     by_name = {spec.name: spec for spec in all_catalog()}
     raw_records = [describe_spec(by_name[name]) for name in tool_names]
-    assert _compact_bytes(multi) < _compact_bytes(
-        {"matched_count": len(raw_records), "detail": "full", "tools": raw_records}
-    )
-
     for record, raw in zip(multi["tools"], raw_records, strict=True):
-        resolved = _resolve_shared_input_props(record["input_schema"], shared)
-        assert resolved == raw["input_schema"]
+        assert record["input_schema"] == raw["input_schema"]
+        props = record["input_schema"].get("properties", {})
+        assert not any(
+            isinstance(pschema, dict)
+            and isinstance(pschema.get("$ref"), str)
+            and pschema["$ref"].startswith("#/shared_input_properties/")
+            for pschema in props.values()
+        )
 
 
 def test_default_discover_budget_and_cross_tradition_intent_routing() -> None:

@@ -37,13 +37,17 @@ def discover(
 
     requested_exact: list[str] = []
     if tool is not None and tools is None:
-        requested_exact = [tool]
+        if isinstance(tool, str) and tool.strip():
+            requested_exact = [tool.strip()]
     elif tools is not None and tool is None:
-        requested_exact = (
-            [part.strip() for part in tools.split(",") if part.strip()]
-            if isinstance(tools, str)
-            else [str(item).strip() for item in tools if str(item).strip()]
-        )
+        if isinstance(tools, str):
+            requested_exact = [
+                part.strip() for part in tools.split(",") if part.strip()
+            ]
+        elif isinstance(tools, (list, tuple)):
+            requested_exact = [
+                item.strip() for item in tools if isinstance(item, str) and item.strip()
+            ]
     has_filters = any(
         value is not None for value in (family, intent, tradition, input_mode, q)
     )
@@ -103,6 +107,25 @@ def run(
     from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
     ensure_runtime_env_loaded()
+    if not isinstance(tool, str) or not tool.strip():
+        return ParameterError(
+            "工具名必须为非空字符串",
+            [
+                {
+                    "path": "tool",
+                    "code": (
+                        "string_type"
+                        if not isinstance(tool, str)
+                        else "string_too_short"
+                    ),
+                    "message": (
+                        "Input should be a valid string"
+                        if not isinstance(tool, str)
+                        else "String should have at least 1 character"
+                    ),
+                }
+            ],
+        ).as_result()
     spec = get_spec(tool)
     if spec is None:
         return unknown_tool_error(tool, known_tool_names()).as_result()

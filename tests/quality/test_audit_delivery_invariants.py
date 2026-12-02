@@ -267,14 +267,27 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
     clean = fatebridge.run("ziwei_birth_chart", bazi_birth, fields=["ming_gong"])
     assert set(clean) == {"ming_gong"}
 
-    # 2. Explicit receipt field projection -> returns exact requested run_metadata leaf
+    # 2. Explicit receipt field projection -> returns exact requested run_metadata leaf on clean runs,
+    # while still preserving actionable alerts (e.g. approximate ephemeris) without leaking telemetry.
+    clean_id = fatebridge.run(
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"]
+    )
+    assert set(clean_id) == {"run_metadata"}
+    assert set(clean_id["run_metadata"]) == {"run_id"}
+    assert isinstance(clean_id["run_metadata"]["run_id"], str)
+    assert clean_id["run_metadata"]["run_id"]
+
     explicit_id = fatebridge.run(
         "bazi_overview", bazi_birth, fields=["run_metadata.run_id"]
     )
     assert set(explicit_id) == {"run_metadata"}
-    assert set(explicit_id["run_metadata"]) == {"run_id"}
+    assert "run_id" in explicit_id["run_metadata"]
     assert isinstance(explicit_id["run_metadata"]["run_id"], str)
     assert explicit_id["run_metadata"]["run_id"]
+    assert (RECEIPT_TELEMETRY_KEYS - {"run_id"}).isdisjoint(explicit_id["run_metadata"])
+    if explicit_id["run_metadata"].get("engine_is_approximate"):
+        assert "ephemeris_model" in explicit_id["run_metadata"]
+        assert "warnings" in explicit_id["run_metadata"]
 
     # 3. Actionable alert preserved on fields projection without telemetry leakage
     clock_alert = fatebridge.run(

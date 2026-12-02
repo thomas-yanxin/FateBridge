@@ -657,26 +657,21 @@ def calculate_liuri_analysis(
     }
 
     def _day_bounds(target_day: date) -> tuple[datetime, datetime]:
-        d_start = resolve_imaginary(
-            localize_datetime(
-                datetime(target_day.year, target_day.month, target_day.day, 0, 0, 0),
-                timezone_name,
+        if zi_hour_policy == "day_rollover_at_23":
+            prev_day = target_day - timedelta(days=1)
+            start_wall = datetime(prev_day.year, prev_day.month, prev_day.day, 23, 0, 0)
+            end_wall = datetime(
+                target_day.year, target_day.month, target_day.day, 22, 59, 59, 999999
             )
-        )
-        d_end = resolve_imaginary(
-            localize_datetime(
-                datetime(
-                    target_day.year,
-                    target_day.month,
-                    target_day.day,
-                    23,
-                    59,
-                    59,
-                    999999,
-                ),
-                timezone_name,
+        else:
+            start_wall = datetime(
+                target_day.year, target_day.month, target_day.day, 0, 0, 0
             )
-        )
+            end_wall = datetime(
+                target_day.year, target_day.month, target_day.day, 23, 59, 59, 999999
+            )
+        d_start = resolve_imaginary(localize_datetime(start_wall, timezone_name))
+        d_end = resolve_imaginary(localize_datetime(end_wall, timezone_name))
         assert isinstance(d_start, datetime) and isinstance(d_end, datetime)
         return d_start, d_end
 
@@ -688,11 +683,12 @@ def calculate_liuri_analysis(
             default_span=timedelta(days=6),
         )
         day_count = (we_local.date() - ws_local.date()).days + 1
+        extra_rollover_day = 1 if zi_hour_policy == "day_rollover_at_23" else 0
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         daily_timeline: list[dict[str, Any]] = []
         base_day = ws_local.date()
-        for offset in range(day_count):
+        for offset in range(day_count + extra_rollover_day):
             cur_day: date = base_day + timedelta(days=offset)
             day_start, day_end = _day_bounds(cur_day)
             if not overlaps_window(day_start, day_end, ws_utc, we_utc):

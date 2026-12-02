@@ -33,11 +33,16 @@ from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.runtime import (
     ensure_runtime_env_loaded,
+    get_aa1996_manifest,
     get_auto_download_ephemeris,
     get_configured_fatebridge_home,
     get_de440_solar_dir,
     get_de441_dir,
+    get_ephemeris_base_url,
+    get_jpl_file,
     get_mcp_families,
+    get_solar_spk_file,
+    get_vsop2013_manifest,
 )
 
 STDIO_CALL_TIMEOUT_SECONDS = 30
@@ -273,6 +278,18 @@ def diagnose(
         env["FATEBRIDGE_DE441_DIR"] = archive_dir
     if auto_dl := get_auto_download_ephemeris():
         env["FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS"] = auto_dl
+    if solar_model := os.getenv("FATEBRIDGE_SOLAR_TERM_MODEL", "").strip():
+        env["FATEBRIDGE_SOLAR_TERM_MODEL"] = solar_model
+    if spk_file := get_solar_spk_file():
+        env["FATEBRIDGE_SOLAR_SPK_FILE"] = spk_file
+    if jpl_file := get_jpl_file():
+        env["FATEBRIDGE_JPL_FILE"] = jpl_file
+    if ephem_base_url := get_ephemeris_base_url():
+        env["FATEBRIDGE_EPHEMERIS_BASE_URL"] = ephem_base_url
+    if vsop_manifest := get_vsop2013_manifest():
+        env["FATEBRIDGE_VSOP2013_MANIFEST"] = vsop_manifest
+    if aa_manifest := get_aa1996_manifest():
+        env["FATEBRIDGE_AA1996_MANIFEST"] = aa_manifest
     dependencies: dict[str, DependencyStatus] = {}
     for dependency in importlib.metadata.requires("fatebridge") or []:
         requirement = Requirement(dependency)

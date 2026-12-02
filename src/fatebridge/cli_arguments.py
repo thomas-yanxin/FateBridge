@@ -19,9 +19,15 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.fetch_data import build_fetch_data_parser
 from fatebridge.services.tool_catalog import all_catalog, get_spec
 from fatebridge.utils.errors import usage_error_payload
-from fatebridge.utils.typing_utils import UNION_ORIGINS, is_model_field, unwrap_optional
+from fatebridge.utils.typing_utils import (
+    UNION_ORIGINS,
+    is_model_field,
+    unwrap_annotated,
+    unwrap_optional,
+)
 
 if TYPE_CHECKING:
+    from pydantic import BaseModel
     from pydantic.fields import FieldInfo
 
     from fatebridge.application.tool_spec import ToolSpec
@@ -65,9 +71,9 @@ class _JsonErrorParser(argparse.ArgumentParser):
         allow_abbrev: bool = False,
     ) -> None:
         super().__init__(prog=prog, description=description, allow_abbrev=allow_abbrev)
-        # note (argparse): Accept negative scientific notation as a numeric argument.
+        # note (argparse): Accept negative numbers, negative UTC offsets, and negative DMS strings as positional values.
         self._negative_number_matcher = re.compile(
-            r"^-(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$"
+            r"^-(?:(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|\d{1,2}:\d{2}(?::\d{2})?|\d+(?:\.\d+)?[NSEWnsew]\d+(?:\.\d+)?)$"
         )
 
     def error(self, message: str) -> NoReturn:
@@ -75,7 +81,7 @@ class _JsonErrorParser(argparse.ArgumentParser):
 
 
 class _BooleanFlagAction(argparse.Action):
-    """Accept bare flags, negated flags and explicit boolean values."""
+    """Accept bare flags, negated flags, explicit boolean values, and optional null."""
 
     def __init__(
         self,
@@ -84,7 +90,9 @@ class _BooleanFlagAction(argparse.Action):
         default: str | bool | None = None,
         required: bool = False,
         help: str | None = None,
+        allow_null: bool = False,
     ) -> None:
+        self._allow_null = allow_null
         expanded: list[str] = []
         for option in option_strings:
             expanded.append(option)
@@ -97,7 +105,7 @@ class _BooleanFlagAction(argparse.Action):
             default=default,
             required=required,
             help=help,
-            metavar="{true,false}",
+            metavar="{true,false,null}" if allow_null else "{true,false}",
         )
 
     def __call__(
@@ -108,6 +116,7 @@ class _BooleanFlagAction(argparse.Action):
         option_string: str | None = None,
     ) -> None:
         is_negated = option_string is not None and option_string.startswith("--no-")
+        result: bool | None
         if is_negated:
             if values is not None:
                 parser.error(
@@ -122,10 +131,13 @@ class _BooleanFlagAction(argparse.Action):
                 result = True
             elif token in BOOL_FALSE_TOKENS:
                 result = False
+            elif self._allow_null and token == "null":
+                result = None
             else:
+                expected = "true/false/null" if self._allow_null else "true/false"
                 parser.error(
                     f"{option_string} 的取值无法识别为布尔值：{values!r}"
-                    "（用 true/false；或省略值表示 true、用 --no- 前缀表示 false）"
+                    f"（用 {expected}；或省略值表示 true、用 --no- 前缀表示 false）"
                 )
         setattr(namespace, self.dest, result)
 
@@ -194,6 +206,23 @@ def _argument_type(annotation: object) -> object:
     return annotation
 
 
+def _allows_none(annotation: object) -> bool:
+    unwrapped = unwrap_annotated(annotation)
+    return get_origin(unwrapped) in UNION_ORIGINS and type(None) in get_args(unwrapped)
+
+
+def _before_validated_fields(model: type[BaseModel]) -> frozenset[str]:
+    names: set[str] = set()
+    for cls in model.__mro__:
+        decorators = getattr(cls, "__pydantic_decorators__", None)
+        if decorators is None:
+            continue
+        for dec in decorators.field_validators.values():
+            if dec.info.mode == "before":
+                names.update(dec.info.fields)
+    return frozenset(names)
+
+
 def _parse_nullable_integer(value: str) -> int | None:
     """Keep missing list positions and preserve argparse's integer error text."""
     if value == "null":
@@ -203,6 +232,15 @@ def _parse_nullable_integer(value: str) -> int | None:
             return int(value)
         except ValueError as error:
             raise argparse.ArgumentTypeError(f"invalid int value: {value!r}") from error
+
+
+def _parse_nullable_float(value: str) -> float | None:
+    if value == "null":
+        return None
+    try:
+        return float(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(f"invalid float value: {value!r}") from error
 
 
 def _is_nested_list(annotation: object) -> bool:
@@ -221,8 +259,10 @@ def _add_field_argument(
     field: FieldInfo,
     *,
     relax_required: bool = False,
+    preserve_raw_str: bool = False,
 ) -> None:
     annotation = _argument_type(field.annotation)
+    allow_null = _allows_none(field.annotation)
     origin = get_origin(annotation)
     required = field.is_required() and not relax_required
     # note (precedence): Keep only explicit flags so model defaults cannot mask file values.
@@ -247,12 +287,14 @@ def _add_field_argument(
         )
     elif annotation is bool:
         no_flag = flag.replace("--", "--no-", 1)
-        bool_hint = f"开关；亦可写 {flag} true/false，关闭用 {no_flag}"
+        null_hint = "/null" if allow_null else ""
+        bool_hint = f"开关；亦可写 {flag} true/false{null_hint}，关闭用 {no_flag}"
         bool_help = f"{help_text}（{bool_hint}）" if help_text else bool_hint
         parser.add_argument(
             flag,
             dest=name,
             action=_BooleanFlagAction,
+            allow_null=allow_null,
             default=default,
             help=_escape_help(bool_help),
         )
@@ -283,10 +325,18 @@ def _add_field_argument(
             help=_escape_help(help_text),
         )
     else:
+        if preserve_raw_str:
+            arg_type: object = str
+        elif annotation is int:
+            arg_type = _parse_nullable_integer if allow_null else int
+        elif annotation is float:
+            arg_type = _parse_nullable_float if allow_null else float
+        else:
+            arg_type = str
         parser.add_argument(
             flag,
             dest=name,
-            type=int if annotation is int else float if annotation is float else str,
+            type=arg_type,  # type: ignore[arg-type]
             default=default,
             required=required,
             help=_escape_help(help_text),
@@ -418,12 +468,14 @@ def build_parser(
         sp = sub.add_parser(spec.name, help=_escape_help(spec.summary))
         if command is not None and command != spec.name:
             continue
+        before_fields = _before_validated_fields(spec.request_model)
         for fname, field in spec.request_model.model_fields.items():
             _add_field_argument(
                 sp,
                 fname,
                 field,
                 relax_required=fname in relaxed,
+                preserve_raw_str=fname in before_fields,
             )
         sp.add_argument(
             "--request-file",

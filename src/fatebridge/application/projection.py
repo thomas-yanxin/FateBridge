@@ -4,13 +4,22 @@ from __future__ import annotations
 
 import difflib
 from collections.abc import Iterable, Mapping
-from typing import Literal
+from typing import Any, Literal, get_args, get_origin
 
-from pydantic import JsonValue
+from pydantic import BaseModel, JsonValue
 
 from fatebridge.application.tool_spec import ServiceResult
-from fatebridge.core.public_output import AUDIT_VIEW_NAME, is_audit_entry
+from fatebridge.core.public_output import (
+    AUDIT_VIEW_NAME,
+    is_audit_entry,
+    schema_audit_paths,
+)
 from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.typing_utils import (
+    UNION_ORIGINS,
+    non_none_branches,
+    unwrap_annotated,
+)
 
 SelectionTree = dict[str, "Literal[True] | SelectionTree"]
 
@@ -44,6 +53,70 @@ def expand_field_views(
     return list(dict.fromkeys(expanded))
 
 
+def _merge_projected_dicts(
+    left: dict[str, JsonValue],
+    right: dict[str, JsonValue],
+) -> dict[str, JsonValue]:
+    merged: dict[str, JsonValue] = dict(left)
+    for key, val in right.items():
+        existing = merged.get(key)
+        if isinstance(existing, dict) and isinstance(val, dict):
+            merged[key] = _merge_projected_dicts(existing, val)
+        else:
+            merged[key] = val
+    return merged
+
+
+def _extract_audit_node(
+    node: JsonValue,
+    active_schema: list[tuple[str, ...]],
+    *,
+    depth: int = 0,
+) -> tuple[JsonValue, bool]:
+    if () in active_schema:
+        return node, True
+    if isinstance(node, dict):
+        out: dict[str, JsonValue] = {}
+        any_matched = False
+        for key, child in node.items():
+            if depth == 0 and key == "run_metadata":
+                out[key] = child
+                any_matched = True
+                continue
+            next_schema = [
+                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
+            ]
+            if () in next_schema or is_audit_entry(key, child, depth=depth):
+                out[key] = child
+                any_matched = True
+                continue
+            deeper_schema = [segs for segs in next_schema if segs]
+            if isinstance(child, (dict, list)) and (deeper_schema or depth == 0):
+                extracted, child_matched = _extract_audit_node(
+                    child, deeper_schema, depth=depth + 1
+                )
+                if child_matched:
+                    out[key] = extracted
+                    any_matched = True
+        return out, any_matched
+    if isinstance(node, list):
+        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
+        if () in next_schema:
+            return node, True
+        out_list: list[JsonValue] = []
+        any_matched = False
+        for elem in node:
+            if isinstance(elem, (dict, list)):
+                extracted, elem_matched = _extract_audit_node(
+                    elem, next_schema, depth=depth + 1
+                )
+                if elem_matched:
+                    out_list.append(extracted)
+                    any_matched = True
+        return out_list, any_matched
+    return node, False
+
+
 def project_fields(
     result: dict[str, JsonValue],
     fields: Iterable[str] | None,
@@ -51,6 +124,7 @@ def project_fields(
     validate_against: ServiceResult | None = None,
     views: Mapping[str, Mapping[str, object]] | None = None,
     default_omit: Iterable[str] = (),
+    output_model: type[BaseModel] | None = None,
 ) -> ServiceResult:
     """Select dotted/wildcard object paths or declared view names strictly without injecting unrequested keys."""
     if fields is None:
@@ -60,14 +134,25 @@ def project_fields(
         return result
     target = result if validate_against is None else validate_against
     issues = projection_issues(
-        target, field_list, views=views, default_omit=default_omit
+        target,
+        field_list,
+        views=views,
+        default_omit=default_omit,
+        output_model=output_model,
     )
     if issues:
         raise ParameterError("输出字段投影无效", issues)
+    audit_requested = AUDIT_VIEW_NAME in field_list and AUDIT_VIEW_NAME not in target
     expanded = expand_field_views(field_list, payload=target, views=views)
-    if not expanded:
-        return result
-    return _apply_projection(result, expanded)
+    projected = _apply_projection(result, expanded) if expanded else {}
+    if audit_requested:
+        audit_rules = [
+            tuple(path.split(".")) for path in schema_audit_paths(output_model) if path
+        ]
+        audit_slice, matched = _extract_audit_node(result, audit_rules, depth=0)
+        if matched and isinstance(audit_slice, dict):
+            projected = _merge_projected_dicts(projected, audit_slice)
+    return projected
 
 
 def _apply_projection(result: dict[str, JsonValue], fields: list[str]) -> ServiceResult:
@@ -76,12 +161,116 @@ def _apply_projection(result: dict[str, JsonValue], fields: list[str]) -> Servic
     return projected if matched and isinstance(projected, dict) else {}
 
 
+def _expand_schema_branches(candidates: Iterable[object]) -> list[object]:
+    expanded: list[object] = []
+    seen: set[int] = set()
+    queue = list(candidates)
+    while queue:
+        item = queue.pop(0)
+        if item is None or item is type(None):
+            continue
+        unwrapped = unwrap_annotated(item)
+        if hasattr(unwrapped, "__value__") and not isinstance(unwrapped, type):
+            unwrapped = getattr(unwrapped, "__value__")
+        origin = get_origin(unwrapped)
+        if origin in UNION_ORIGINS:
+            for member in get_args(unwrapped):
+                if member is not type(None):
+                    queue.append(member)
+            continue
+        if id(unwrapped) not in seen:
+            seen.add(id(unwrapped))
+            expanded.append(unwrapped)
+    return expanded
+
+
+def _step_schema_candidates(candidates: Iterable[object], segment: str) -> list[object]:
+    branches = _expand_schema_branches(candidates)
+    next_candidates: list[object] = []
+    if segment == "*":
+        for branch in branches:
+            origin = get_origin(branch)
+            if origin in (list, set, frozenset):
+                args = get_args(branch)
+                next_candidates.append(args[0] if args else object)
+            elif origin is tuple:
+                args = get_args(branch)
+                if args:
+                    next_candidates.append(args[0])
+            elif origin in (dict, Mapping):
+                args = get_args(branch)
+                next_candidates.append(args[1] if len(args) == 2 else object)
+            elif branch in (dict, list, object, Any):
+                next_candidates.append(object)
+            else:
+                next_candidates.extend(non_none_branches(branch))
+        return _expand_schema_branches(next_candidates)
+    for branch in branches:
+        if isinstance(branch, type) and issubclass(branch, BaseModel):
+            fi = branch.model_fields.get(segment)
+            if fi is not None and fi.annotation is not None:
+                next_candidates.append(fi.annotation)
+        elif get_origin(branch) in (dict, Mapping):
+            args = get_args(branch)
+            next_candidates.append(args[1] if len(args) == 2 else object)
+        elif branch in (dict, object, Any):
+            next_candidates.append(object)
+    return _expand_schema_branches(next_candidates)
+
+
+def _validate_schema_wildcard_tail(
+    output_model: type[BaseModel],
+    traversed: tuple[str, ...],
+    rest: list[str],
+) -> tuple[str, dict[str, object] | None]:
+    candidates: list[object] = [output_model]
+    for seg in traversed:
+        candidates = _step_schema_candidates(candidates, seg)
+        if not candidates:
+            return ("unknown_projection_path", {"available": []})
+    candidates = _step_schema_candidates(candidates, "*")
+    if not candidates:
+        return ("unknown_projection_path", {"available": []})
+    for seg in rest:
+        branches = _expand_schema_branches(candidates)
+        if seg == "*":
+            candidates = _step_schema_candidates(branches, "*")
+            if not candidates:
+                return ("non_object_projection_path", None)
+            continue
+        model_branches = [
+            b for b in branches if isinstance(b, type) and issubclass(b, BaseModel)
+        ]
+        matched_fields: list[object] = [
+            b.model_fields[seg].annotation
+            for b in model_branches
+            if seg in b.model_fields and b.model_fields[seg].annotation is not None
+        ]
+        if matched_fields:
+            candidates = matched_fields
+            continue
+        if any(
+            get_origin(b) in (dict, Mapping) or b in (dict, object, Any)
+            for b in branches
+        ):
+            candidates = _step_schema_candidates(branches, seg)
+            continue
+        avail = sorted({k for b in model_branches for k in b.model_fields})[:30]
+        constraints: dict[str, object] = {"available": avail}
+        suggestions = difflib.get_close_matches(seg, avail, n=5, cutoff=0.6)
+        if suggestions:
+            constraints["suggestions"] = suggestions
+        return ("unknown_projection_path", constraints)
+    return ("", None)
+
+
 def projection_issues(
     result: dict[str, JsonValue],
     fields: list[str],
     *,
     views: Mapping[str, Mapping[str, object]] | None = None,
     default_omit: Iterable[str] = (),
+    output_model: type[BaseModel] | None = None,
 ) -> list[dict[str, object]]:
     issues: list[dict[str, object]] = []
     allowed_empty_wildcards = set(default_omit)
@@ -107,6 +296,7 @@ def projection_issues(
                 full_pattern=path,
                 default_omit_set=allowed_empty_wildcards,
                 include_audit_in_candidates=views is not None,
+                output_model=output_model,
             )
         if code:
             issue: dict[str, object] = {"path": path, "code": code}
@@ -126,6 +316,8 @@ def _validate_include_segments(
     default_omit_set: set[str],
     include_audit_in_candidates: bool = True,
     depth: int = 0,
+    output_model: type[BaseModel] | None = None,
+    traversed: tuple[str, ...] = (),
 ) -> tuple[str, dict[str, object] | None, int]:
     part = parts[0]
     rest = parts[1:]
@@ -160,6 +352,8 @@ def _validate_include_segments(
             default_omit_set=default_omit_set,
             include_audit_in_candidates=False,
             depth=depth + 1,
+            output_model=output_model,
+            traversed=(*traversed, part),
         )
 
     if not isinstance(node, (dict, list)):
@@ -168,6 +362,11 @@ def _validate_include_segments(
     if not children:
         if full_pattern in default_omit_set:
             return ("", None, depth)
+        if output_model is not None:
+            tail_code, tail_constraints = _validate_schema_wildcard_tail(
+                output_model, traversed, rest
+            )
+            return (tail_code, tail_constraints, depth + 1 if tail_code else depth)
         return ("unknown_projection_path", {"available": []}, depth)
     if not rest:
         return ("", None, depth)
@@ -183,6 +382,8 @@ def _validate_include_segments(
             default_omit_set=default_omit_set,
             include_audit_in_candidates=False,
             depth=depth + 1,
+            output_model=output_model,
+            traversed=(*traversed, "*"),
         )
         if not code:
             return ("", None, depth)
@@ -221,6 +422,7 @@ def include_issues(
     *,
     views: Mapping[str, Mapping[str, object]] | None = None,
     default_omit: Iterable[str] = (),
+    output_model: type[BaseModel] | None = None,
 ) -> list[dict[str, object]]:
     """Validate include entries against '*' wildcard, evidence_views names, and dotted paths."""
     issues: list[dict[str, object]] = []
@@ -241,6 +443,7 @@ def include_issues(
             views=views,
             full_pattern=item,
             default_omit_set=default_omit_set,
+            output_model=output_model,
         )
         if code:
             issue: dict[str, object] = {"path": item, "code": code}
@@ -616,6 +819,8 @@ def _apply_selection_matched(
         return (out_list, True) if any_matched else ([], False)
     if isinstance(value, dict):
         star_child = node.get("*")
+        if not value and star_child is not None:
+            return {}, True
         out: dict[str, JsonValue] = {}
         any_matched = False
         for key, child_val in value.items():

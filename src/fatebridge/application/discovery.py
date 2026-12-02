@@ -6,7 +6,7 @@ import difflib
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -57,11 +57,12 @@ _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
 
 @dataclass(frozen=True, slots=True)
 class _TechnicalSynonym:
-    """Declarative mapping from technical/tradition/intent aliases to traditions and intents."""
+    """Declarative mapping from technical/tradition/intent/input_mode aliases to search facets."""
 
     terms: frozenset[str]
     traditions: frozenset[str] = frozenset()
     intents: frozenset[str] = frozenset()
+    input_modes: frozenset[str] = frozenset()
 
 
 _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
@@ -104,6 +105,28 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
     _TechnicalSynonym(
         terms=frozenset({"占卜", "起卦", "问卦", "择日", "择时", "divination"}),
         intents=frozenset({"event_divination"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset(
+            {
+                "未知时辰",
+                "时辰未知",
+                "不知时辰",
+                "不知生时",
+                "无生时",
+                "无需生时",
+                "不知道出生时间",
+                "不知道几点",
+                "三柱",
+                "仅生日",
+                "只知道生日",
+                "birth_date_only",
+                "unknown_hour",
+                "unknown_time",
+                "no_birth_time",
+            }
+        ),
+        input_modes=frozenset({"birth_date_only"}),
     ),
 )
 
@@ -154,16 +177,12 @@ class DiscoveryQuery(BaseModel):
         if isinstance(value, str):
             parts = [part.strip() for part in value.split(",") if part.strip()]
             if not parts:
-                raise PydanticCustomError(
-                    "empty_tools", "tools 至少包含一个工具名", {"path": "tools"}
-                )
+                raise PydanticCustomError("empty_tools", "tools 至少包含一个工具名")
             return parts
         if isinstance(value, (list, tuple)):
             parts = [str(item).strip() for item in value if str(item).strip()]
             if not parts:
-                raise PydanticCustomError(
-                    "empty_tools", "tools 至少包含一个工具名", {"path": "tools"}
-                )
+                raise PydanticCustomError("empty_tools", "tools 至少包含一个工具名")
             return parts
         raise ValueError("tools 须为工具名列表或逗号分隔字符串")
 
@@ -214,15 +233,22 @@ def _term_matches_token(term: str, tok: str) -> bool:
 
 
 def _technical_synonym_score(spec: ToolSpec, tok: str) -> int:
+    matched_modes = False
     matched_tradition = False
     matched_intent = False
     for synonym in _TECHNICAL_SYNONYMS:
         if not any(_term_matches_token(term, tok) for term in synonym.terms):
             continue
+        if synonym.input_modes and any(
+            mode in synonym.input_modes for mode in spec.input_modes
+        ):
+            matched_modes = True
         if spec.tradition is not None and spec.tradition in synonym.traditions:
             matched_tradition = True
         if any(intent_name in synonym.intents for intent_name in spec.intent):
             matched_intent = True
+    if matched_modes:
+        return 8
     if matched_tradition or matched_intent:
         return 4
     return 0
@@ -335,82 +361,6 @@ def _build_by_intent_index(specs: list[ToolSpec]) -> dict[str, dict[str, list[st
         if extra_intent not in ordered:
             ordered[extra_intent] = dict(sorted(grouped[extra_intent].items()))
     return ordered
-
-
-def _factor_shared_input_properties(
-    records: list[ServiceResult],
-) -> tuple[list[ServiceResult], dict[str, object]]:
-    """Hoist identical input_schema properties shared by >=2 tools when hoisting saves bytes."""
-    if len(records) < 2:
-        return records, {}
-
-    counts: dict[str, Counter[str]] = defaultdict(Counter)
-    schemas_by_key: dict[tuple[str, str], dict[str, object]] = {}
-
-    for rec in records:
-        schema = rec.get("input_schema")
-        if not isinstance(schema, dict):
-            continue
-        props = schema.get("properties")
-        if not isinstance(props, dict):
-            continue
-        for pname, pschema in props.items():
-            if not isinstance(pname, str) or not isinstance(pschema, dict):
-                continue
-            canonical = json.dumps(
-                pschema, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            )
-            # Never hoist properties containing local $ref to avoid dangling $defs links.
-            if '"$ref"' in canonical:
-                continue
-            counts[pname][canonical] += 1
-            schemas_by_key[(pname, canonical)] = pschema
-
-    shared: dict[str, object] = {}
-    chosen_key: dict[str, str] = {}
-    for pname, counter in sorted(counts.items()):
-        top_key, top_count = counter.most_common(1)[0]
-        if top_count < 2:
-            continue
-        prop_bytes = len(top_key.encode("utf-8"))
-        ref_bytes = len(
-            json.dumps(
-                {"$ref": f"#/shared_input_properties/{pname}"},
-                ensure_ascii=False,
-                separators=(",", ":"),
-            ).encode("utf-8")
-        )
-        # Strictly hoist only when net wire bytes decrease.
-        if (top_count - 1) * prop_bytes > top_count * ref_bytes + len(pname) + 4:
-            shared[pname] = schemas_by_key[(pname, top_key)]
-            chosen_key[pname] = top_key
-
-    if not shared:
-        return records, {}
-
-    factored: list[ServiceResult] = []
-    for rec in records:
-        copied = dict(rec)
-        schema = copied.get("input_schema")
-        if isinstance(schema, dict) and isinstance(schema.get("properties"), dict):
-            new_props: dict[str, object] = {}
-            for pname, pschema in schema["properties"].items():
-                if pname in chosen_key and isinstance(pschema, dict):
-                    canonical = json.dumps(
-                        pschema,
-                        ensure_ascii=False,
-                        sort_keys=True,
-                        separators=(",", ":"),
-                    )
-                    if canonical == chosen_key[pname]:
-                        new_props[pname] = {
-                            "$ref": f"#/shared_input_properties/{pname}"
-                        }
-                        continue
-                new_props[pname] = pschema
-            copied["input_schema"] = {**schema, "properties": new_props}
-        factored.append(copied)
-    return factored, shared
 
 
 def _factor_shared_output_shapes(
@@ -618,11 +568,7 @@ def _build_tool_list_envelope(
     unmatched: list[dict[str, object]] | None = None,
     prefix: ServiceResult | None = None,
 ) -> ServiceResult:
-    """Factor shared brief/full blocks and assemble the unified tools[] envelope."""
-    shared_props: dict[str, object] = {}
-    if len(records) >= 2 and effective_detail == "full":
-        records, shared_props = _factor_shared_input_properties(records)
-
+    """Factor shared brief blocks and assemble the unified tools[] envelope."""
     shared_profiles: dict[str, str] = {}
     shared_input_models: dict[str, str] = {}
     shared_output_shapes: dict[str, str] = {}
@@ -643,8 +589,6 @@ def _build_tool_list_envelope(
         result["shared_input_models"] = shared_input_models
     if shared_output_shapes:
         result["shared_output_shapes"] = shared_output_shapes
-    if shared_props:
-        result["shared_input_properties"] = shared_props
     if unmatched:
         result["unknown_tools"] = unmatched
     return result
@@ -693,7 +637,9 @@ def _resolve_requested_tools(
     for raw_name in requested_names:
         name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
         if name == "batch" and batch_allowed:
-            batch_rec = describe_batch_interface(detail=effective_detail)
+            batch_rec = describe_batch_interface(
+                detail=effective_detail, available_specs=pool
+            )
             batch_rec.pop("detail", None)
             records.append(batch_rec)
         elif name in filtered_by_name:
@@ -894,9 +840,13 @@ def discover_specs(
     )
 
 
-def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceResult:
+def describe_batch_interface(
+    detail: DiscoveryDetail | None = None,
+    *,
+    available_specs: Sequence[ToolSpec] | None = None,
+) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
-    example_input = batch_example_input()
+    example_input = batch_example_input(available_specs=available_specs)
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {
         "tool": "batch",

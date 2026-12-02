@@ -8,6 +8,16 @@ import sys
 from pathlib import Path
 
 
+class CliInputError(ValueError):
+    """Structured CLI input error distinguishing I/O and JSON syntax failures."""
+
+    def __init__(self, message: str, *, code: str, path: str) -> None:
+        super().__init__(message)
+        self.issues: list[dict[str, object]] = [
+            {"path": path, "code": code, "message": message}
+        ]
+
+
 def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
     """Read and parse JSON from a file path or '-' (stdin)."""
     try:
@@ -16,9 +26,18 @@ def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
             if path_arg == "-"
             else Path(path_arg).expanduser().read_text(encoding="utf-8")
         )
+    except (OSError, RuntimeError, UnicodeDecodeError) as exc:
+        raise CliInputError(
+            f"无法读取{label}: {exc}", code="input_file_unreadable", path=label
+        ) from exc
+    try:
         return json.loads(raw_text)
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"{label} 必须为可读的合法 JSON 文件或标准输入") from exc
+    except json.JSONDecodeError as exc:
+        raise CliInputError(
+            f"{label} 不是合法 JSON（第 {exc.lineno} 行第 {exc.colno} 列: {exc.msg}）",
+            code="json_invalid",
+            path=label,
+        ) from exc
 
 
 def load_json_object(
@@ -27,7 +46,9 @@ def load_json_object(
     """Read a JSON object from a file path or '-' (stdin)."""
     data = load_json_input(path_arg, label=label)
     if not isinstance(data, dict):
-        raise ValueError(f"{label} 顶层必须是 JSON 对象")
+        raise CliInputError(
+            f"{label} 顶层必须是 JSON 对象", code="dict_type", path=label
+        )
     return data
 
 

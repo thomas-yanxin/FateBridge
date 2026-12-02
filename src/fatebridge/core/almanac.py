@@ -1383,6 +1383,7 @@ def get_lunar_context(
     moment: datetime | NominalClockLabel,
     *,
     timezone_name: str = DEFAULT_TIMEZONE,
+    label_timezone: str | None = None,
     pillars: dict[str, tuple[str, str]] | None = None,
     civil_datetime: datetime | None = None,
 ) -> dict[str, object] | None:
@@ -1412,7 +1413,7 @@ def get_lunar_context(
     previous_term, next_term = get_adjacent_solar_terms(seasonal_moment, timezone_name)
     context: dict[str, object] = {
         "solar_datetime": label.isoformat(sep=" "),
-        "timezone": timezone_name,
+        "timezone": label_timezone or timezone_name,
         "year": lunar.year,
         "month": lunar.month,
         "day": lunar.day,

@@ -92,7 +92,7 @@ FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1 uv run --extra dev fatebridge bazi_birth_c
 | `src/fatebridge/core/contracts/base.py` & `core/public_output.py` | `AUDIT_FACT` / `audit_field` / `AuditOutput` 声明、`schema_audit_paths` 与 `is_audit_entry` Tier-2 审计分类 |
 | `src/fatebridge/application/response_delivery.py` & `projection.py` | `default_omit` / `omit_views` 领域裁剪、通用 `audit` 视图裁剪、`run_metadata` 双模式精简、`include` 增量展开与严格点号路径 `fields` 投影 |
 | `src/fatebridge/application/batch.py` | 无状态多主体批处理、`context` 透传 `analysis_*`、请求内缓存与 `$ref` 提升 |
-| `src/fatebridge/application/discovery.py` | 二维 `by_intent` 索引、`input_mode` / 多词 `q` 筛选、`detail` 级别与 `shared_input_properties` |
+| `src/fatebridge/application/discovery.py` | 二维 `by_intent` 索引、`input_mode` / 多词 `q` 筛选、`detail` 级别、不可变 `brief` 档案与自包含 `full` Schema |
 
 ## 4. 验证与质量门禁
 

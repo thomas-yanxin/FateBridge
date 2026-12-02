@@ -1357,8 +1357,22 @@ class AssessRequest(BazhaiRequest):
                 "提供 xuankong/built_year/period_number 时须在 methods 中选择 xuankong_natal",
                 {"path": "methods"},
             )
+        if (
+            self.monthly is not None
+            and "analysis_timezone" not in self.monthly.model_fields_set
+        ):
+            self.monthly = self.monthly.model_copy(
+                update={"analysis_timezone": self.analysis_timezone}
+            )
         if "xuankong_natal" in self.selected_methods:
             natal = self.xuankong or XuankongRequest()
+            natal_period_data: dict[str, Any] | None = None
+            if natal.period is not None:
+                natal_period_data = natal.period.model_dump()
+                if "analysis_timezone" not in natal.period.model_fields_set:
+                    natal_period_data["analysis_timezone"] = self.analysis_timezone
+            elif flat_period is not None:
+                natal_period_data = flat_period.model_dump()
             if self.house is not None and natal.house is not None:
                 if self.house.model_dump() != natal.house.model_dump():
                     raise PydanticCustomError(
@@ -1389,7 +1403,7 @@ class AssessRequest(BazhaiRequest):
                 {
                     **natal.model_dump(),
                     "house": natal.house or self.house,
-                    "period": natal.period or flat_period,
+                    "period": natal_period_data,
                     "current_period_number": current_period,
                     "city_gate": city_gate_data,
                 }
