@@ -356,8 +356,8 @@ def test_divination_and_metaphysics_audit_fixes() -> None:
             "analysis_timezone": "+08:00",
         },
     )
-    assert lr_unk["runyear"]["status"] == "ambiguous_boundary"
-    assert len(lr_unk["runyear"]["candidates"]) == 2
+    assert lr_unk["runyear"]["status"] == "boundary_ambiguous"
+    assert len(lr_unk["runyear"]["birth_year_candidates"]) == 2
 
     qm = fatebridge.run(
         "qimen",

@@ -42,6 +42,7 @@ from fatebridge.utils.runtime import (
     get_jpl_file,
     get_mcp_families,
     get_solar_spk_file,
+    get_solar_term_model,
     get_vsop2013_manifest,
 )
 

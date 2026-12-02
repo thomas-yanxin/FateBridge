@@ -133,27 +133,52 @@ def yangzhai_sanyao(
 ) -> dict[str, Any] | None:
     """Evaluate 《阳宅三要》 (门/主/灶) trigram relations & East/West 4-house coherence."""
     directions = raw_rule_data("directions")
-    candidates_by_role: dict[str, set[str]] = {
-        "door": set(),
-        "master_room": set(),
-        "stove": set(),
+    entries_by_role: dict[str, list[tuple[str, Any]]] = {
+        "door": [],
+        "master_room": [],
+        "stove": [],
     }
     for p in placements:
         if p.purpose == "door" and p.location_direction is not None:
-            candidates_by_role["door"].add(p.location_direction)
+            entries_by_role["door"].append((p.location_direction, p))
         elif p.purpose == "bed" and p.location_direction is not None:
-            candidates_by_role["master_room"].add(p.location_direction)
+            entries_by_role["master_room"].append((p.location_direction, p))
         elif p.purpose == "stove" and p.facing_direction is not None:
-            candidates_by_role["stove"].add(p.facing_direction)
+            entries_by_role["stove"].append((p.facing_direction, p))
 
     role_dirs: dict[str, str] = {}
+    selected_objects: dict[str, str | None] = {}
     ambiguous_roles: dict[str, list[str]] = {}
+    candidates_summary: dict[str, list[dict[str, Any]]] = {}
     for role in ("door", "master_room", "stove"):
-        dirs = candidates_by_role[role]
-        if len(dirs) == 1:
-            role_dirs[role] = next(iter(dirs))
-        elif len(dirs) > 1:
-            ambiguous_roles[role] = sorted(dirs)
+        entries = sorted(
+            entries_by_role[role],
+            key=lambda item: (item[0], getattr(item[1], "object_id", None) or ""),
+        )
+        if not entries:
+            continue
+        distinct_dirs = sorted({d for d, _ in entries})
+        primaries = [
+            item for item in entries if getattr(item[1], "is_primary", None) is True
+        ]
+        if len(primaries) == 1:
+            chosen_dir, chosen_obj = primaries[0]
+            role_dirs[role] = chosen_dir
+            selected_objects[role] = getattr(chosen_obj, "object_id", None)
+        elif len(distinct_dirs) == 1:
+            chosen_dir, chosen_obj = entries[0]
+            role_dirs[role] = chosen_dir
+            selected_objects[role] = getattr(chosen_obj, "object_id", None)
+        else:
+            ambiguous_roles[role] = distinct_dirs
+            candidates_summary[role] = [
+                {
+                    "object_id": getattr(obj, "object_id", None),
+                    "direction": direction,
+                    "is_primary": getattr(obj, "is_primary", None),
+                }
+                for direction, obj in entries
+            ]
 
     if not role_dirs and not ambiguous_roles:
         return None

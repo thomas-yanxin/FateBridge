@@ -60,6 +60,7 @@ def _western_module_spec(
     input_modes: tuple[InputMode, ...] = ("birth_timed",),
     keywords: tuple[str, ...] = (),
     omit_views: dict[str, OmitView] | None = None,
+    required_output_fields: tuple[str, ...] = (),
 ) -> ToolSpec:
     return ToolSpec(
         name=name,
@@ -75,6 +76,7 @@ def _western_module_spec(
         cpu_bound=True,
         rest_path="/api/astrology/timing/" + name.replace("_", "-"),
         omit_views=omit_views or {},
+        required_output_fields=required_output_fields,
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     )
 

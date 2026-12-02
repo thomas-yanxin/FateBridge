@@ -397,7 +397,7 @@ def calculate_liuren_runyear(
             mode="date_only_hour_unknown",
             omitted_components=["birth_hour"],
         )
-        if len(valid_candidate_years) > 1:
+        if boundary_candidates:
             sensitive = list(coverage.get("boundary_sensitive_pillars") or [])
             if "year" not in sensitive:
                 sensitive.append("year")

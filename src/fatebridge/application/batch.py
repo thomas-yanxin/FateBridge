@@ -35,6 +35,7 @@ from fatebridge.utils.civil_time import (
     parse_strict_time_text,
 )
 from fatebridge.utils.errors import (
+    LocalClockError,
     ParameterError,
     error_response_payload,
     handle_calculation_error,
@@ -340,13 +341,19 @@ class AnalysisContext(StrictNumericBaseModel):
                     self.analysis_minute or 0,
                     self.analysis_second or 0,
                 )
-                self._resolved_instant = resolve_civil_clock(
-                    wall,
-                    self.analysis_timezone,
-                    explicit_offset=effective_offset,
-                    offset_field="analysis_utc_offset",
-                    timezone_field="analysis_timezone",
-                )
+                try:
+                    self._resolved_instant = resolve_civil_clock(
+                        wall,
+                        self.analysis_timezone,
+                        explicit_offset=effective_offset,
+                        offset_field="analysis_utc_offset",
+                        timezone_field="analysis_timezone",
+                    )
+                except LocalClockError:
+                    # Leave DST fold/gap without explicit offset for per-call tool validation
+                    # (so per-call overrides or mixed-tool batches report per-call issues cleanly).
+                    if effective_offset is not None:
+                        raise
             elif self.analysis_timezone is not None:
                 parse_timezone_name(
                     self.analysis_timezone, issue_path="analysis_timezone"

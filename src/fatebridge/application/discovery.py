@@ -24,6 +24,7 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
+    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )

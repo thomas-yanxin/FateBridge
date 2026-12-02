@@ -1374,6 +1374,12 @@ def build_ziwei_horoscope(
         month_yr_divide: ZiweiYearDivide = (
             "lichun" if is_exact_month else "lunar_new_year"
         )
+        month_in_supported_normal = (
+            month_yr_divide == "lunar_new_year"
+            and _window_within_supported_lunar_range(
+                ws_bound, we_bound, target_seed.timezone
+            )
+        )
         for yr in range(max(min_yr, ws_yr), we_yr + 1):
             if month_in_supported_normal and (yr < 1899 or yr > 2100):
                 continue

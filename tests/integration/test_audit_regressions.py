@@ -403,7 +403,7 @@ def test_ziwei_offset_seconds_window_tz_and_2101_rejection() -> None:
         {
             **base,
             "year_divide": "lunar_new_year",
-            "horoscope_divide": "lunar_new_year",
+            "horoscope_divide": "normal",
             "window_start": "2024-02-10T00:00:00+08:00",
             "window_end": "2024-02-10T00:00:00+08:00",
         },

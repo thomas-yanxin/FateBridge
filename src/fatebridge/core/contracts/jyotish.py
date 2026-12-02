@@ -13,6 +13,7 @@ from fatebridge.core.contracts.base import (
     PartialOutput,
     ProjectedOutput,
 )
+from fatebridge.core.contracts.common import AnalysisContext
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
