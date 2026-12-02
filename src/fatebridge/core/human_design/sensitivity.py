@@ -57,7 +57,7 @@ def assess_birth_interval(
         {
             field
             for chart in samples
-            for field in ("type", "subtype", "authority", "strategy", "definition")
+            for field in ("type", "subtype", "authority", "definition")
             if chart["bodygraph"][field] != nominal["bodygraph"][field]
         }
         | (

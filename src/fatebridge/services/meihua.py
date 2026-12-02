@@ -38,9 +38,7 @@ from fatebridge.core.meihua.topics import (
     apply_external_omens,
     apply_motion_context,
     apply_observation_context,
-    apply_reputation_supplement,
     apply_situational_responses,
-    apply_stage_emphasis,
     build_general_casting_readings,
     reported_day_qi_context,
 )
@@ -78,18 +76,18 @@ def _casting_adapter() -> TypeAdapter[Any]:
 
 
 def normalize_day_qi_context(
-    context: dict[str, JsonValue] | None, topic: str
+    context: dict[str, JsonValue] | None, mode: str
 ) -> dict[str, Any] | None:
     if context is None:
         return None
-    if topic == "weather":
+    if mode == "weather":
         raise ParameterError(
-            "所选日气体用条款仅用于人事分支，不能套用天时占",
+            "所选日气体用条款仅用于体用模式，不能套用天时占",
             [
                 {
                     "path": "day_qi_context",
-                    "code": "incompatible_with_topic",
-                    "constraints": {"disallowed_topics": ["weather"]},
+                    "code": "incompatible_with_mode",
+                    "constraints": {"disallowed_modes": ["weather"]},
                 }
             ],
         )
@@ -100,16 +98,13 @@ def calculate_meihua_cast(
     *,
     casting: dict[str, JsonValue],
     season_month_branch: str | None = None,
-    question: str | None = None,
-    interpretation_topic: str = "general",
+    analysis_mode: str = "body_use",
     weather_context: dict[str, JsonValue] | None = None,
     external_observations: list[dict[str, JsonValue]] | None = None,
-    matter_scenario: str | None = None,
     observer_activity: str | None = None,
     observation_context: dict[str, JsonValue] | None = None,
     day_qi_context: dict[str, JsonValue] | None = None,
     response_context: dict[str, JsonValue] | None = None,
-    reputation_context: dict[str, JsonValue] | None = None,
 ) -> dict[str, JsonValue]:
     """Cast and interpret an explicit-input Meihua hexagram."""
     season_month_branch_zh: str | None = None
@@ -126,16 +121,14 @@ def calculate_meihua_cast(
                 ],
             )
         season_month_branch_zh = _BRANCH_ZH_BY_SLUG[season_month_branch]
-    normalized_day_qi = normalize_day_qi_context(day_qi_context, interpretation_topic)
+    normalized_day_qi = normalize_day_qi_context(day_qi_context, analysis_mode)
     options = MeihuaInterpretationOptions.model_validate(
         {
-            "interpretation_topic": interpretation_topic,
+            "analysis_mode": analysis_mode,
             "weather_context": weather_context,
-            "reputation_context": reputation_context,
             "response_context": response_context,
             "observation_context": observation_context,
             "observer_activity": observer_activity,
-            "matter_scenario": matter_scenario,
             "external_observations": external_observations,
         }
     )
@@ -184,13 +177,13 @@ def calculate_meihua_cast(
     )
     interpretation = build_meihua_interpretation(
         cast,
-        interpretation_topic=interpretation_topic,
+        analysis_mode=analysis_mode,
         weather_context=weather_context,
     )
-    if interpretation_topic == "weather":
+    if analysis_mode == "weather":
         interpretation["casting_readings"] = []
         interpretation["casting_comparison"] = {}
-    elif interpretation_topic == "general":
+    else:
         interpretation.update(
             build_general_casting_readings(cast, season_month_branch_zh)
         )
@@ -255,32 +248,11 @@ def calculate_meihua_cast(
         normalized_response,
         context_fact_path="analysis_context.response_context",
     )
-    normalized_reputation = (
-        options.reputation_context.model_dump(mode="json", exclude_none=True)
-        if options.reputation_context is not None
-        else None
-    )
-    apply_reputation_supplement(
-        cast,
-        interpretation,
-        context=normalized_reputation,
-        context_fact_path="analysis_context.reputation_context",
-    )
-    if options.matter_scenario is not None and interpretation_topic != "weather":
-        interpretation["stage_emphasis"] = {
-            "matter_scenario": options.matter_scenario,
-            "scenario_fact_path": "analysis_context.matter_scenario",
-        }
 
     return {
         **cast,
         "analysis_type": "梅花显式起卦",
         "analysis_context": {
-            **(
-                {"reputation_context": normalized_reputation}
-                if reputation_context is not None
-                else {}
-            ),
             **(
                 {"response_context": normalized_response}
                 if response_context is not None
@@ -301,19 +273,13 @@ def calculate_meihua_cast(
                 if observer_activity is not None
                 else {}
             ),
-            **(
-                {"matter_scenario": matter_scenario}
-                if matter_scenario is not None
-                else {}
-            ),
             "casting": validated_casting,
             **(
                 {"season_month_branch": season_month_branch}
                 if season_month_branch is not None
                 else {}
             ),
-            "question": question or "",
-            "interpretation_topic": interpretation_topic,
+            "analysis_mode": analysis_mode,
             **(
                 {"weather_context": weather_context}
                 if weather_context is not None
@@ -366,26 +332,21 @@ def calculate_meihua_analysis(
     analysis_utc_offset: str | None = None,
     analysis_longitude: float | None = None,
     use_true_solar_time: bool = False,
-    question: str | None = None,
-    interpretation_topic: str = "general",
+    analysis_mode: str = "body_use",
     weather_context: dict[str, Any] | None = None,
     external_observations: list[dict[str, Any]] | None = None,
-    matter_scenario: str | None = None,
     observer_activity: str | None = None,
     observation_context: dict[str, Any] | None = None,
     response_context: dict[str, Any] | None = None,
-    reputation_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """梅花时卦分析工具 - 按指定时刻生成本卦、变卦、互卦、错卦、综卦与体用关系。"""
     options = MeihuaInterpretationOptions.model_validate(
         {
-            "interpretation_topic": interpretation_topic,
+            "analysis_mode": analysis_mode,
             "weather_context": weather_context,
-            "reputation_context": reputation_context,
             "response_context": response_context,
             "observation_context": observation_context,
             "observer_activity": observer_activity,
-            "matter_scenario": matter_scenario,
             "external_observations": external_observations,
         }
     )
@@ -509,7 +470,7 @@ def calculate_meihua_analysis(
     calendar_context["lunar_calendar"] = {**lunar_calendar, "meihua": meihua}
     interpretation = build_meihua_interpretation(
         meihua,
-        interpretation_topic=interpretation_topic,
+        analysis_mode=analysis_mode,
         weather_context=weather_context,
     )
 
@@ -524,13 +485,6 @@ def calculate_meihua_analysis(
             if options.external_observations is not None
             else None
         ),
-    )
-
-    apply_stage_emphasis(
-        meihua,
-        interpretation,
-        matter_scenario=options.matter_scenario,
-        scenario_fact_path="analysis_context.matter_scenario",
     )
 
     apply_motion_context(
@@ -559,7 +513,7 @@ def calculate_meihua_analysis(
             _civil_day_qi_context(
                 cast_datetime, bazi_day_ganzhi=str(lunar_calendar["day_ganzhi"])
             )
-            if interpretation_topic != "weather"
+            if analysis_mode != "weather"
             else None
         ),
     )
@@ -579,27 +533,10 @@ def calculate_meihua_analysis(
     if reference_notice is not None:
         interpretation["solar_term_date_reference_notice"] = reference_notice
 
-    normalized_reputation = (
-        options.reputation_context.model_dump(mode="json", exclude_none=True)
-        if options.reputation_context is not None
-        else None
-    )
-    apply_reputation_supplement(
-        meihua,
-        interpretation,
-        context=normalized_reputation,
-        context_fact_path="analysis_context.reputation_context",
-    )
-
     return {
         **meihua,
         "analysis_type": "梅花时卦分析",
         "analysis_context": {
-            **(
-                {"reputation_context": normalized_reputation}
-                if reputation_context is not None
-                else {}
-            ),
             **(
                 {"response_context": normalized_response}
                 if response_context is not None
@@ -615,17 +552,11 @@ def calculate_meihua_analysis(
                 if observer_activity is not None
                 else {}
             ),
-            **(
-                {"matter_scenario": matter_scenario}
-                if matter_scenario is not None
-                else {}
-            ),
             "analysis_datetime": calendar_context["solar_datetime"],
             "timezone": timezone_name,
             "civil_utc_offset": clock_resolution["resolved_utc_offset"],
             "civil_instant_utc": clock_resolution["instant_utc"],
-            "question": question or "",
-            "interpretation_topic": interpretation_topic,
+            "analysis_mode": analysis_mode,
             **(
                 {"weather_context": weather_context}
                 if weather_context is not None

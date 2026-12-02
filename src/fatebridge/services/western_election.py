@@ -31,7 +31,7 @@ def calculate_election(
     analysis_timezone: str | None = None,
     analysis_longitude: float,
     analysis_latitude: float,
-    topic_id: str = "marriage",
+    topic_id: str = "general",
     name: str | None = None,
     house_system: str = "regiomontanus",
     zodiac_type: str = "tropical",
@@ -103,35 +103,17 @@ def calculate_election(
                 )
                 c_eval = build_election_payload(c_subj, topic_id=topic_id)
                 c_codes = {f["code"] for f in c_eval.get("factors", [])}
-                score = 0
-                if c_eval["moon"]["void_of_course"] is False:
-                    score += 3
-                if c_eval.get("planetary_hour_match"):
-                    score += 2
-                if any(c.startswith("benefic_on_angle_") for c in c_codes):
-                    score += 2
-                if any(c.startswith("malefic_on_angle_") for c in c_codes):
-                    score -= 3
-                if "moon_combust" in c_codes or "moon_via_combusta" in c_codes:
-                    score -= 2
-                if "moon_under_beams" in c_codes:
-                    score -= 1
-                if (
-                    "mercury_retrograde" in c_codes
-                    or "significator_retrograde" in c_codes
-                ):
-                    score -= 1
+                c_unresolved = {u["code"] for u in c_eval.get("unresolved_factors", [])}
                 windows.append(
                     {
                         "datetime": cand_dt.isoformat(),
                         "offset_hours": h_off,
-                        "score": score,
                         "moon_void_of_course": c_eval["moon"]["void_of_course"],
                         "planetary_hour_match": c_eval.get("planetary_hour_match"),
                         "factor_codes": sorted(c_codes),
+                        "unresolved_factor_codes": sorted(c_unresolved),
                     }
                 )
-            windows.sort(key=lambda w: (-w["score"], w["offset_hours"]))
             payload["candidate_windows_total_count"] = len(windows)
             selected_windows = (
                 windows[:max_candidate_windows]

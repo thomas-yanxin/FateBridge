@@ -579,10 +579,10 @@ def test_fengshui_bazhai_golden_values_and_assess_monthly_daily_hourly_layout() 
         for f in stove_findings
         if f["subject_id"] == "home" and f["aspect"] == "facing"
     )
-    assert stove_loc["expected_polarity"] == "inauspicious"
-    assert stove_loc["matches_convention"] is True  # 五鬼 inauspicious at ne
-    assert stove_face["expected_polarity"] == "auspicious"
-    assert stove_face["matches_convention"] is True  # 延年 auspicious at s
+    assert stove_loc["star"]["name"] == "五鬼"
+    assert stove_face["star"]["name"] == "延年"
+    assert "expected_polarity" not in stove_loc
+    assert "matches_convention" not in stove_loc
     assert any(c["kind"] == "personal_direction_difference" for c in out["conflicts"])
     assert any(c["kind"] == "house_person_scope_difference" for c in out["conflicts"])
 

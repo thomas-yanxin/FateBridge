@@ -493,14 +493,18 @@ def test_natural_query_recall_and_non_big3_representation(
 
 
 def test_natural_query_ranking_and_empty_miss() -> None:
-    """Untimed compatibility ranks untimed compatibility tools first; nonsense q returns 0 tools."""
-    untimed = discover_specs(all_catalog(), q="未知时辰合盘")
+    """Untimed compatibility discovery filters out timed-only tools; nonsense q returns 0 tools."""
+    untimed = discover_specs(all_catalog(), q="合盘", input_mode="birth_date_only")
     tools = untimed["tools"]
-    assert tools and {
+    matched = {t["tool"] for t in tools}
+    assert {
         "bazi_compatibility",
         "mayan_calendar",
+        "numerology",
         "sukuyo_compatibility",
-    } <= {t["tool"] for t in tools[:3]}
+    } <= matched
+    assert "relationship_chart" not in matched
+    assert "human_design" not in matched
 
     miss = discover_specs(all_catalog(), q="zxqvbnm_nonexistent")
     assert miss["matched_count"] == 0

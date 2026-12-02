@@ -171,7 +171,7 @@ SPECS: list[ToolSpec] = [
         summary="按字面四柱计算旺衰并核对同柱原典编释，列出差异与未收录；不反推生日。",
         operation_label_zh="原典四柱核对",
         tradition="bazi",
-        intent=("natal", "reference"),
+        intent=("reference",),
         input_modes=("reference_lookup",),
         keywords=(
             "八字",

@@ -134,10 +134,20 @@ def test_horary_querent_is_ascendant_ruler_and_quesited_house_matches_topic() ->
     assert result["quesited_house"] == HOUSE_BY_CATEGORY["marriage"] == 7
     # QUESTION has Mars & Venus changing signs before direct contact and 19 intervening hits.
     assert result["perfection"]["status"] == "post_ingress_contact_unverified"
-    assert result["perfection"]["perfected"] is False
+    assert "perfected" not in result["perfection"]
+    assert result["rule_profile"]["contact_status"] == "post_ingress_contact_unverified"
     assert result["perfection"]["before_ingress"] is False
     assert result["perfection"]["intervening_contacts_count"] == 19
     assert result["perfection"]["sequence_conditions_unverified"] is True
+
+    explicit_house = calculate_horary(**QUESTION, quesited_house=7)
+    assert explicit_house["quesited_house"] == 7
+    assert (
+        explicit_house["significators"]["quesited"]["id"]
+        == result["significators"]["quesited"]["id"]
+    )
+    with pytest.raises(Exception):
+        calculate_horary(**QUESTION, category="marriage", quesited_house=7)
     assert result["fortitudes"]["row_catalog"]
     assert "include_inactive_rows" not in result["fortitudes"]
     catalog_codes = set(result["fortitudes"]["row_catalog"])

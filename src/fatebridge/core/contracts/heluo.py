@@ -1200,6 +1200,37 @@ class HeluoSelectedYuantang(PartialOutput):
     he_li_policy: str | None = None
 
 
+class HeluoNayinPairRelation(PartialOutput):
+    natal_ganzhi: str | None = None
+    natal_nayin: str | None = None
+    natal_element: str | None = None
+    target_ganzhi: str | None = None
+    target_nayin: str | None = None
+    target_element: str | None = None
+    relation: str | None = None
+
+
+class HeluoGregorianBounds(PartialOutput):
+    gregorian_year: int | None = None
+    timezone: str | None = None
+    lichun_start_at: str | None = None
+    lichun_end_at: str | None = None
+
+
+class HeluoNatalNayinRelation(PartialOutput):
+    year_ganzhi: str | None = None
+    nayin: str | None = None
+    nayin_element: HeluoBodyElement | None = None
+    generating_body_ids: list[str] | None = None
+    same_element_body_ids: list[str] | None = None
+    has_supporting_body: bool | None = None
+
+
+class HeluoJudgeNayinRelation(PartialOutput):
+    natal: HeluoNatalNayinRelation | None = None
+    pillar_pairs: dict[str, HeluoNayinPairRelation] | None = None
+
+
 class HeluoJudge(PartialOutput):
     assessment_status: str | None = None
     xie_policy: str | None = None
@@ -1223,6 +1254,8 @@ class HeluoJudge(PartialOutput):
     yuan_tang: HeluoSelectedYuantang | None = None
     line_conditions: HeluoLineConditions | None = None
     body_structure: HeluoBodyStructure | None = None
+    sovereign_hexagram: dict[str, JsonValue] | None = None
+    nayin_relation: HeluoJudgeNayinRelation | None = None
 
 
 class HeluoTimingRow(PartialOutput):
@@ -1244,6 +1277,8 @@ class HeluoTimingRow(PartialOutput):
     rule_id: str | None = None
     block_index: int | None = None
     day_index: int | None = None
+    nayin_relation: HeluoNayinPairRelation | None = None
+    gregorian_bounds: HeluoGregorianBounds | None = None
 
 
 class HeluoTimingYearContext(PartialOutput):

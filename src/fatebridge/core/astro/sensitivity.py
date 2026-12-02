@@ -283,13 +283,6 @@ def enrich_specialty_sensitivity(
             "maximum_direct_orb_degrees": 2.0,
             **summary,
         }
-        # Preserve the nominal reading; explicitly carry its conditional status.
-        for reading in layer.get("interpretations", []):
-            reading["birth_time_sampled_status"] = state
-        for dial in layer.get("dials", {}).values():
-            for row in dial["four_factor_contacts"]:
-                if "source_interpretation" in row:
-                    row["source_interpretation"]["birth_time_sampled_status"] = state
     else:
         payload["birth_time_sensitivity"] = sensitivity
         if sensitivity["status"] != "sampled":

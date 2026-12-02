@@ -105,9 +105,6 @@ class MeihuaAnalysisRequest(MeihuaInterpretationOptions):
         default=False,
         description="Apply true solar time correction before resolving the lunar cast hour (default False).",
     )
-    question: str | None = Field(
-        default=None, description="Question or topic for the divination context"
-    )
 
     @model_validator(mode="after")
     def _resolve_meihua_analysis_place(self) -> "MeihuaAnalysisRequest":

@@ -1445,14 +1445,14 @@ def judge(
         ),
     }
     sovereign = chart.get("sovereign_hexagram")
-    nayin_fortune = {
+    nayin_relation = {
         "natal": {
             "year_ganzhi": y_gz,
             "nayin": de_ti["nayin"],
             "nayin_element": de_ti["nayin_element"],
             "generating_body_ids": de_ti["generating_qi"]["body_ids"],
             "same_element_body_ids": de_ti["same_element_body_ids"],
-            "body_favorable": bool(
+            "has_supporting_body": bool(
                 de_ti["generating_qi"]["body_ids"]
                 or de_ti["same_element_body_ids"]
                 or de_ti["mutual_generation"]["nayin_generates_body_ids"]
@@ -1497,7 +1497,7 @@ def judge(
         "line_conditions": line_evidence,
         "body_structure": body_structure(chart),
         "sovereign_hexagram": sovereign,
-        "nayin_fortune": nayin_fortune,
+        "nayin_relation": nayin_relation,
     }
 
 

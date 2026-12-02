@@ -286,7 +286,6 @@ REST_POST_CASES = {
         "analysis_hour": 9,
         "analysis_minute": 0,
         "analysis_timezone": "Asia/Shanghai",
-        "question": "事业推进节奏",
     },
     "/api/divination/meihua/cast": lambda: {
         "casting": {
@@ -295,7 +294,6 @@ REST_POST_CASES = {
             "second_count": 5,
             "hour_branch": "you",
         },
-        "question": "虚构声音起卦验收",
     },
     "/api/divination/four-gua-combination": lambda: {
         "taiyin": "xun",
@@ -645,7 +643,6 @@ MCP_CASES = {
             "analysis_hour": 9,
             "analysis_minute": 0,
             "analysis_timezone": "Asia/Shanghai",
-            "question": "事业推进节奏",
         },
     ),
     "four_gua_combination": (

@@ -128,7 +128,6 @@ class LillyHouseAssignment(PartialOutput):
     next_cusp_gap_exact_degrees: str | None = None
     assigned_p115_house_points: int | None = None
     assigned_p145_house_points: int | None = None
-    conditional_reading_zh: str | None = None
 
 
 class HoraryPlanet(WesternPoint):
@@ -252,7 +251,6 @@ class LillyRoute(PartialOutput):
 class LillyConditionalReading(PartialOutput):
     premise_satisfied: bool | None = None
     source_pages: list[int] | None = None
-    conditional_reading_zh: str | None = None
 
 
 class PlanetaryEventState(PartialOutput):
@@ -399,7 +397,6 @@ class LillyDwellingClause(PartialOutput):
     event_history_window_tt: list[float] | None = None
     event_history_completeness_scope: str | None = None
     scope: str | None = None
-    conditional_reading_zh: str | None = None
 
 
 class LillyConditions(PartialOutput):
@@ -416,7 +413,6 @@ class LillyConditions(PartialOutput):
 
 
 class HoraryPerfection(PartialOutput):
-    perfected: bool | None = None
     before_ingress: bool | None = None
     intervening_contacts_count: int | None = None
     sequence_conditions_unverified: bool | None = None
@@ -499,7 +495,6 @@ class LillyConsideration(PartialOutput):
     attributed_variant: bool | None = None
     status: str | None = None
     inputs: dict[str, OpenJsonValue] | None = None
-    conditional_reading_zh: str | None = None
 
 
 class HoraryDegreeGate(PartialOutput):
@@ -526,7 +521,6 @@ class HoraryRadicality(PartialOutput):
     house_system: str | None = None
     zodiac_type: str | None = None
     source_method_scope: str | None = None
-    conditional_reading_zh: str | None = None
     safe_to_judge: bool | None = None
     strictures: list[HoraryStricture] | None = None
 
@@ -606,7 +600,6 @@ class LillyFortitudeSummary(PartialOutput):
     unknown_rows: list[str] | None = None
     applied_conditions: list[LillyFortitudeAppliedCondition] | None = None
     row_count: int | None = None
-    conditional_reading_zh: str | None = None
 
 
 class LillyFortitudePlanet(LillyFortitudeSummary):
@@ -676,7 +669,7 @@ class HoraryRuleProfile(AuditOutput):
     instantaneous_phase: str | None = None
     orb_policy: str | None = None
     moon_policy: str | None = None
-    judgement_status: str | None = None
+    contact_status: str | None = None
 
 
 class HoraryAntisciaContact(PartialOutput):
@@ -944,10 +937,10 @@ class ElectionMarriageSignificators(PartialOutput):
 class ElectionCandidateWindow(PartialOutput):
     datetime: str | None = None
     offset_hours: int | None = None
-    score: int | None = None
     moon_void_of_course: bool | None = None
     planetary_hour_match: bool | None = None
     factor_codes: list[str] | None = None
+    unresolved_factor_codes: list[str] | None = None
 
 
 class Election(PartialOutput):

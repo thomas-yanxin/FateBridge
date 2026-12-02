@@ -187,7 +187,6 @@ def test_calculate_meihua_analysis_returns_expected_hexagram_chain() -> None:
         analysis_hour=9,
         analysis_minute=0,
         analysis_timezone="Asia/Shanghai",
-        question="事业推进节奏",
     )
 
     meihua = result

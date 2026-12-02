@@ -30,10 +30,9 @@ def element_relationships(element: str) -> dict[str, str]:
 
 
 def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]:
-    """Apply calculated chart layers to supplied placements and features (no prescriptions)."""
+    """Apply calculated chart layers to supplied placements (pure structural facts)."""
     missing: list[str] = []
     findings: list[dict[str, Any]] = []
-    options: list[dict[str, Any]] = []
     elements: list[dict[str, Any]] = []
 
     bazhai_layer = layers.get("bazhai", {})
@@ -41,7 +40,6 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
     monthly_layer = layers.get("monthly_stars", {})
     natal_layer = layers.get("xuankong_natal", {})
     annual_table = raw_rule_data("annual_stars")
-    directions_list = list(raw_rule_data("directions"))
 
     charts: list[tuple[str, str, str | None, bool, dict[str, Any], dict[str, Any]]] = []
     if bazhai_layer.get("house_candidates"):
@@ -104,19 +102,10 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
             if raw_direction is None or "bazhai" not in layers:
                 continue
             direction = raw_direction
-            scope_options = []
-            confirmed_sets = []
             for subject, kind, convention, cand_only, chart, cand_ctx in charts:
                 if kind == "occupant" and not placement.applies_to_occupant(subject):
                     continue
-                matching = [
-                    d
-                    for d, p in chart.items()
-                    if placement_application(p, placement.purpose, aspect)[
-                        "matches_convention"
-                    ]
-                ]
-                app = placement_application(chart[direction], placement.purpose, aspect)
+                app = placement_application(chart[direction])
                 entry = {
                     **common,
                     "method": "bazhai",
@@ -131,32 +120,6 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                 }
                 findings.append(entry)
                 add_element(entry, chart[direction]["star"])
-                scope_options.append(
-                    {
-                        "subject_id": subject,
-                        "subject_kind": kind,
-                        **({"gender": convention} if convention is not None else {}),
-                        "candidate_only": cand_only,
-                        "matches_convention": app["matches_convention"],
-                        "matching_directions": matching,
-                    }
-                )
-                if not cand_only:
-                    confirmed_sets.append(set(matching))
-            intersection = (
-                set.intersection(*confirmed_sets) if confirmed_sets else set()
-            )
-            options.append(
-                {
-                    **common,
-                    "aspect": aspect,
-                    "current_direction": direction,
-                    "agreed_matching_directions": [
-                        d for d in directions_list if d in intersection
-                    ],
-                    "scopes": scope_options,
-                }
-            )
 
         if location is None:
             continue
@@ -241,17 +204,6 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
                     num = palace[f"{role}_star_number"]
                     add_element({**entry, "star_role": role}, annual_table[str(num)])
 
-    environment = [
-        {
-            **f,
-            "target_classification": (
-                f["preferred_classification"]
-                if f["finding"] != "undetermined"
-                else None
-            ),
-        }
-        for f in layers.get("jinsuo", {}).get("feature_findings", [])
-    ]
     for layer in layers.values():
         missing.extend(layer["missing_inputs"])
 
@@ -259,8 +211,6 @@ def analyze_layout(req: AssessRequest, layers: dict[str, Any]) -> dict[str, Any]
         "status": "partial" if missing else "complete",
         "calculation_scope": "selected_methods_on_supplied_objects",
         "placement_findings": findings,
-        "adjustment_options": options,
-        "environment_adjustments": environment,
         "element_relationships": elements,
         "missing_inputs": list(dict.fromkeys(missing)),
     }

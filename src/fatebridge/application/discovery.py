@@ -56,387 +56,54 @@ _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
 
 
 @dataclass(frozen=True, slots=True)
-class _TopicExpansion:
-    """Declarative mapping from natural query terms to target tools, traditions, and intents."""
+class _TechnicalSynonym:
+    """Declarative mapping from technical/tradition/intent aliases to traditions and intents."""
 
     terms: frozenset[str]
-    tools: frozenset[str] = frozenset()
     traditions: frozenset[str] = frozenset()
     intents: frozenset[str] = frozenset()
 
 
-_TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "事业",
-                "工作",
-                "职业",
-                "职场",
-                "升职",
-                "跳槽",
-                "创业",
-                "仕途",
-                "官禄",
-                "就业",
-                "career",
-                "job",
-                "work",
-                "profession",
-                "promotion",
-            }
-        ),
-        tools=frozenset(
-            {
-                "bazi_overview",
-                "bazi_birth_chart",
-                "bazi_timing",
-                "ziwei_birth_chart",
-                "ziwei_timing",
-                "astrology_chart",
-                "western_timing",
-                "astrocartography",
-                "vedic_chart",
-                "vimshottari_dasha",
-                "guolao_chart",
-                "human_design",
-                "qimen",
-                "liuyao",
-                "liuren_chart",
-                "jinkou",
-                "canping",
-                "heluo",
-                "mayan_calendar",
-                "numerology",
-                "ipip_big_five",
-                "jungian_type",
-                "enneagram",
-            }
-        ),
-        intents=frozenset({"natal", "timing"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "感情",
-                "恋爱",
-                "婚姻",
-                "桃花",
-                "脱单",
-                "伴侣",
-                "复合",
-                "配对",
-                "合婚",
-                "关系",
-                "情感",
-                "love",
-                "marriage",
-                "relationship",
-                "romance",
-                "partner",
-                "synastry",
-            }
-        ),
-        tools=frozenset(
-            {
-                "bazi_compatibility",
-                "sukuyo_compatibility",
-                "relationship_chart",
-                "human_design",
-                "mayan_calendar",
-                "numerology",
-                "romantic_competence",
-                "bazi_overview",
-                "bazi_birth_chart",
-                "bazi_timing",
-                "ziwei_birth_chart",
-                "ziwei_timing",
-                "astrology_chart",
-                "western_timing",
-                "vedic_chart",
-                "guolao_chart",
-                "liuyao",
-                "meihua_time_cast",
-                "qimen",
-                "liuren_chart",
-            }
-        ),
-        intents=frozenset({"compatibility"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "财运",
-                "财富",
-                "投资",
-                "理财",
-                "发财",
-                "赚钱",
-                "收入",
-                "生意",
-                "wealth",
-                "money",
-                "finance",
-            }
-        ),
-        tools=frozenset(
-            {
-                "bazi_overview",
-                "bazi_birth_chart",
-                "bazi_timing",
-                "ziwei_birth_chart",
-                "ziwei_timing",
-                "astrology_chart",
-                "western_timing",
-                "vedic_chart",
-                "vimshottari_dasha",
-                "guolao_chart",
-                "fengshui_assess",
-                "fengshui_annual_stars",
-                "fengshui_xuankong_house_chart",
-                "qimen",
-                "liuyao",
-                "meihua_time_cast",
-                "liuren_chart",
-                "jinkou",
-                "heluo",
-                "numerology",
-            }
-        ),
-        intents=frozenset({"natal", "timing"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "运势",
-                "运程",
-                "时运",
-                "趋势",
-                "今年",
-                "明年",
-                "近期",
-                "未来",
-                "fortune",
-                "forecast",
-                "luck",
-            }
-        ),
-        tools=frozenset(
-            {
-                "bazi_timing",
-                "ziwei_timing",
-                "western_timing",
-                "vimshottari_dasha",
-                "guolao_chart",
-                "human_design",
-                "liuren_yearly_timing",
-                "taiyi",
-                "heluo",
-                "canping",
-                "fengshui_annual_stars",
-                "fengshui_monthly_stars",
-                "mayan_calendar",
-                "numerology",
-                "transit_chart",
-                "solar_return",
-            }
-        ),
-        intents=frozenset({"timing"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset({"健康", "身体", "养生", "疾厄", "health"}),
-        tools=frozenset(
-            {
-                "bazi_overview",
-                "bazi_birth_chart",
-                "bazi_timing",
-                "ziwei_birth_chart",
-                "astrology_chart",
-                "vedic_chart",
-                "guolao_chart",
-                "human_design",
-                "fengshui_assess",
-                "fengshui_bazhai",
-                "fengshui_jinsuo",
-                "liuyao",
-                "liuren_chart",
-                "qimen",
-                "ipip_big_five",
-            }
-        ),
-        intents=frozenset({"natal"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "学业",
-                "考试",
-                "升学",
-                "考研",
-                "留学",
-                "study",
-                "exam",
-                "education",
-            }
-        ),
-        tools=frozenset(
-            {
-                "bazi_overview",
-                "bazi_birth_chart",
-                "bazi_timing",
-                "ziwei_birth_chart",
-                "ziwei_timing",
-                "astrology_chart",
-                "vedic_chart",
-                "qimen",
-                "liuyao",
-                "meihua_time_cast",
-                "liuren_chart",
-                "jinkou",
-                "fengshui_assess",
-                "fengshui_annual_stars",
-                "jungian_type",
-            }
-        ),
-        intents=frozenset({"event_divination", "timing"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "择日",
-                "择吉",
-                "选日子",
-                "黄道吉日",
-                "搬家",
-                "开业",
-                "出行",
-                "election",
-                "auspicious",
-            }
-        ),
-        tools=frozenset(
-            {
-                "election_chart",
-                "qimen",
-                "suzhan",
-                "liuren_chart",
-                "meihua_time_cast",
-                "jinkou",
-                "fengshui_annual_stars",
-                "fengshui_monthly_stars",
-                "lunar_calendar_time",
-                "solar_terms_for_year",
-            }
-        ),
-        intents=frozenset({"event_divination"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "风水",
-                "户型",
-                "买房",
-                "租房",
-                "装修",
-                "方位",
-                "朝向",
-                "家居",
-                "fengshui",
-                "house",
-                "home",
-                "direction",
-            }
-        ),
-        tools=frozenset(
-            {
-                "fengshui_assess",
-                "fengshui_directions",
-                "fengshui_minggua",
-                "fengshui_bazhai",
-                "fengshui_jinsuo",
-                "fengshui_annual_stars",
-                "fengshui_monthly_stars",
-                "fengshui_xuankong_house_chart",
-                "qimen",
-                "astrocartography",
-            }
-        ),
-        intents=frozenset({"spatial"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "性格",
-                "心理",
-                "自我探索",
-                "测评",
-                "问卷",
-                "天赋",
-                "personality",
-                "psychology",
-            }
-        ),
-        tools=frozenset(
-            {
-                "ipip_big_five",
-                "jungian_type",
-                "enneagram",
-                "romantic_competence",
-                "human_design",
-                "bazi_overview",
-                "ziwei_birth_chart",
-                "astrology_chart",
-                "vedic_chart",
-                "mayan_calendar",
-                "numerology",
-            }
-        ),
-        traditions=frozenset({"psychometrics"}),
-        intents=frozenset({"natal"}),
-    ),
-    _TopicExpansion(
-        terms=frozenset(
-            {
-                "占卜",
-                "问事",
-                "决策",
-                "找东西",
-                "失物",
-                "诉讼",
-                "divination",
-                "oracle",
-                "decision",
-            }
-        ),
-        tools=frozenset(
-            {
-                "liuyao",
-                "meihua_time_cast",
-                "meihua_cast",
-                "four_gua_combination",
-                "qimen",
-                "liuren_chart",
-                "jinkou",
-                "taiyi",
-                "sanshi_combined_chart",
-                "horary_chart",
-                "astrology_dice",
-                "suzhan",
-            }
-        ),
-        intents=frozenset({"event_divination"}),
-    ),
-    _TopicExpansion(
+_TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
+    _TechnicalSynonym(
         terms=frozenset({"印占", "印度占星", "吠陀", "吠陀占星", "达莎", "jyotish"}),
         traditions=frozenset({"vedic"}),
     ),
-    _TopicExpansion(
+    _TechnicalSynonym(
         terms=frozenset({"西占", "占星", "星座", "星盘"}),
         traditions=frozenset({"western"}),
     ),
-    _TopicExpansion(
+    _TechnicalSynonym(
+        terms=frozenset({"八字", "四柱", "子平"}),
+        traditions=frozenset({"bazi"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"紫微", "紫微斗数"}),
+        traditions=frozenset({"ziwei"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"风水", "阳宅", "罗盘"}),
+        traditions=frozenset({"fengshui"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"心理", "量表", "测评", "问卷"}),
+        traditions=frozenset({"psychometrics"}),
+    ),
+    _TechnicalSynonym(
         terms=frozenset({"命盘", "排盘", "本命", "出生盘"}),
         intents=frozenset({"natal"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"合盘", "配对", "合婚", "synastry"}),
+        intents=frozenset({"compatibility"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"推运", "流年", "大运", "运限"}),
+        intents=frozenset({"timing"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"占卜", "起卦", "问卦", "择日", "择时", "divination"}),
+        intents=frozenset({"event_divination"}),
     ),
 )
 
@@ -540,29 +207,24 @@ def _term_matches_token(term: str, tok: str) -> bool:
         return True
     if len(tok) < 2 or len(term) < 2:
         return False
-    # Allow compound Chinese phrase matching (e.g. "事业运势", "八字看事业")
-    # while keeping ASCII matches boundary-aware so "work" does not match "framework".
+    # Allow compound Chinese technical aliases (e.g. "八字排盘") while keeping ASCII boundary-aware.
     if term.isascii():
         return bool(re.search(rf"(?<![a-z0-9]){re.escape(term)}(?![a-z0-9])", tok))
     return term in tok
 
 
-def _topic_expansion_score(spec: ToolSpec, tok: str) -> int:
-    matched_tools = False
+def _technical_synonym_score(spec: ToolSpec, tok: str) -> int:
+    matched_tradition = False
     matched_intent = False
-    for expansion in _TOPIC_QUERY_EXPANSIONS:
-        if not any(_term_matches_token(term, tok) for term in expansion.terms):
+    for synonym in _TECHNICAL_SYNONYMS:
+        if not any(_term_matches_token(term, tok) for term in synonym.terms):
             continue
-        if spec.name in expansion.tools or (
-            spec.tradition is not None and spec.tradition in expansion.traditions
-        ):
-            matched_tools = True
-        elif any(intent_name in expansion.intents for intent_name in spec.intent):
+        if spec.tradition is not None and spec.tradition in synonym.traditions:
+            matched_tradition = True
+        if any(intent_name in synonym.intents for intent_name in spec.intent):
             matched_intent = True
-    if matched_tools:
+    if matched_tradition or matched_intent:
         return 4
-    if matched_intent:
-        return 2
     return 0
 
 
@@ -600,12 +262,7 @@ def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]
         elif tok in tier_c:
             tok_score += 1
         if len(tok) >= 2:
-            tok_score += _topic_expansion_score(spec, tok)
-        if len(tok) >= 3:
-            reverse_hits = sum(
-                1 for kw in normalized_keywords if len(kw) >= 2 and kw in tok
-            )
-            tok_score += 5 * reverse_hits
+            tok_score += _technical_synonym_score(spec, tok)
         if tok_score > 0:
             score += tok_score
             matched_tokens += 1

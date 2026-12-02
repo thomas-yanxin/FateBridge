@@ -50,11 +50,6 @@ def qualify_reference_geometry(
                 basis in UNRESOLVED_REFERENCE_BASES for basis in bases.values()
             )
 
-    def qualify_reading(row: dict[str, Any]) -> None:
-        qualify(row, list(row.get("factor_longitudes", {})))
-        if row.get("physical_reference_geometry_resolved") is False:
-            row["source_application_status"] = "underdetermined_reference_geometry"
-
     for row in geometry.get("midpoint_axes", []):
         qualify(row, [row["id_a"], row["id_b"]])
     for dial in geometry.get("dials", {}).values():
@@ -79,7 +74,3 @@ def qualify_reference_geometry(
                             "physical_reference_geometry_resolved"
                         ],
                     )
-                if "source_interpretation" in row:
-                    qualify_reading(row["source_interpretation"])
-    for row in geometry.get("interpretations", []):
-        qualify_reading(row)

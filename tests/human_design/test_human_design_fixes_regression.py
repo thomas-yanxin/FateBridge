@@ -98,7 +98,7 @@ def test_composite_and_transit_do_not_reuse_personality_design_labels() -> None:
 
 
 def test_sixth_line_phase_wired_from_saturn_and_chiron_contacts() -> None:
-    # Live pre-Saturn return (1990-05-15 at 2015-01-01, 6/2 profile) -> trial_and_error
+    # Live pre-Saturn return (1990-05-15 at 2015-01-01, 6/2 profile) -> pre_saturn_return
     pre_saturn = calculate_human_design(
         birth_year=1990,
         birth_month=5,
@@ -111,7 +111,8 @@ def test_sixth_line_phase_wired_from_saturn_and_chiron_contacts() -> None:
     assert pre_saturn["profile"] == "6/2"
     assert pre_saturn["cycle_summary"]["sixth_line"]["phase_status"] == "resolved"
     assert (
-        pre_saturn["cycle_summary"]["sixth_line"]["current_phase"] == "trial_and_error"
+        pre_saturn["cycle_summary"]["sixth_line"]["current_phase"]
+        == "pre_saturn_return"
     )
 
     # All 3 resolved phases + 2 retrograde transition windows + non-6th profile
@@ -139,13 +140,13 @@ def test_sixth_line_phase_wired_from_saturn_and_chiron_contacts() -> None:
         cycle_summary(
             _ctx("after_last_observed_contact", "before_first_observed_contact"), "6/2"
         )["sixth_line"]["current_phase"]
-        == "on_the_roof"
+        == "saturn_to_chiron"
     )
     assert (
         cycle_summary(
             _ctx("after_last_observed_contact", "after_last_observed_contact"), "3/6"
         )["sixth_line"]["current_phase"]
-        == "role_model"
+        == "post_chiron_return"
     )
     assert (
         cycle_summary(

@@ -243,7 +243,7 @@ def test_meihua_post_prune_weather_keys_and_line_oracles_view() -> None:
                 "hexagram_code": "010111",
                 "moving_line": 4,
             },
-            "interpretation_topic": "weather",
+            "analysis_mode": "weather",
         },
         include=["*"],
     ).payload
@@ -257,7 +257,7 @@ def test_meihua_post_prune_weather_keys_and_line_oracles_view() -> None:
         "gen",
         "kun",
     }
-    assert weather_out["interpretation"]["topic_reading"] == {}
+    assert "topic_reading" not in weather_out["interpretation"]
     assert weather_out["interpretation"]["casting_readings"] == []
 
 
@@ -271,27 +271,14 @@ def test_meihua_outputs_omit_removed_disclaimer_boilerplate() -> None:
         "observed_precision_certified",
         "original_text_uniquely_prescribes",
     )
-    for topic in (
-        "planning",
-        "reputation",
-        "wealth",
-        "transaction",
-        "travel",
-        "meeting",
-        "lost_property",
-        "traveler",
-        "household",
-        "dwelling",
-        "marriage",
-        "dining",
-    ):
+    for mode in ("body_use", "weather"):
         out = calculate_meihua_cast(
             casting={"method": "existing", "hexagram_code": "111101", "moving_line": 1},
-            interpretation_topic=topic,
+            analysis_mode=mode,
         )
         blob = json.dumps(out, ensure_ascii=False)
         for token in forbidden:
-            assert token not in blob, f"unexpected {token!r} in topic={topic}"
+            assert token not in blob, f"unexpected {token!r} in mode={mode}"
 
     time_out = calculate_meihua_analysis(
         analysis_year=2057,

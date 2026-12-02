@@ -45,7 +45,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 | `status` | `"complete"` 或 `"partial"`；任一已请求层存在 `missing_inputs` 即为 `"partial"`，仅限制对应层或未定分支，不否定其余已算层 |
 | `layers` | 按请求方法挂载各层计算结果（`directions`、`minggua`、`bazhai`、`jinsuo`、`annual_stars`、`monthly_stars`、`xuankong_natal`） |
 | `palace_overlay` | 仅 `fengshui_assess` 包含宅盘或年/月/日/时紫白任一层时生成，按中宫 `c` 与八方（`n`/`ne`/`e`/`se`/`s`/`sw`/`w`/`nw`）叠加 `natal_period_star`、`natal_mountain_star`、`natal_facing_star`、`annual_star`、`monthly_star`、`daily_star`、`hourly_star` |
-| `layout_analysis` | `fengshui_assess` 包含 `placements` 时自动生成，完整包含 `status`、`calculation_scope`、`placement_findings`、`adjustment_options`、`environment_adjustments`、`element_relationships`、`missing_inputs`（默认响应通过 `default_omit` 省略 `layout_analysis.adjustment_options` 与 `layout_analysis.element_relationships`，需传 `include=["*"]`、`include=["layout_details"]` 或显式 `fields` 读取） |
+| `layout_analysis` | `fengshui_assess` 包含 `placements` 时自动生成，完整包含 `status`、`calculation_scope`、`placement_findings`、`element_relationships`、`missing_inputs`（默认响应通过 `default_omit` 省略 `layout_analysis.element_relationships`，需传 `include=["*"]`、`include=["layout_details"]` 或显式 `fields` 读取） |
 | `coverage` | 报告 `implemented_layers`、`missing_inputs`、`unavailable_layers`、`not_requested_layers`；启用布局、城门或玄空解读时附带 `requested_analysis_status` 等子状态 |
 | `conflicts` | `fengshui_bazhai` 与 `fengshui_assess` 返回坐山与命卦、或住户之间的同方位吉凶极性差异（`fengshui_assess` 默认通过 `default_omit` 省略 `conflicts`，传 `include=["conflicts"]`、`include=["*"]` 或 `--fields conflicts` 读取） |
 

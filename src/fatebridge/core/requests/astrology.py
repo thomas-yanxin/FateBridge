@@ -336,13 +336,6 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
     zodiac_type: ZodiacType = Field(
         default="tropical", description="Zodiac type: tropical or sidereal"
     )
-    relationship_focus: Literal["general", "marriage", "romance"] | None = Field(
-        default=None,
-        description=(
-            "Optional relationship intent lens: 'general' (default, no filtering), "
-            "'marriage', or 'romance'."
-        ),
-    )
     composite_house_method: Literal["cusp_midpoints", "mc_latitude"] = Field(
         default="mc_latitude",
         description="Composite house cusp method: 'mc_latitude' (default, Composite MC + mean latitude derived houses) or 'cusp_midpoints' (short-arc cusp midpoints).",

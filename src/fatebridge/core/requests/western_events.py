@@ -282,6 +282,10 @@ class WesternEventClockFields(
 class AstroHoraryRequest(WesternEventClockFields):
     """Request model for the 卜卦 (horary) tool — chart cast at the question moment."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "quesited_house cannot be combined with a non-general category",
+    )
+
     category: Literal[
         "general",
         "wealth",
@@ -301,6 +305,12 @@ class AstroHoraryRequest(WesternEventClockFields):
             "property/marriage/lawsuit/theft/travel/career/hope/enemy; "
             "生死、疾病与生育临床判断不开放"
         ),
+    )
+    quesited_house: int | None = Field(
+        default=None,
+        ge=1,
+        le=12,
+        description="Optional explicit quesited house (1-12) without topic mapping; conflicts with non-general category.",
     )
     orb_profile: Literal["lilly_1647_p107_first", "lilly_1647_p107_second"] = Field(
         default="lilly_1647_p107_first",
@@ -323,6 +333,16 @@ class AstroHoraryRequest(WesternEventClockFields):
         description="Optional derived house offset (1-12) counted from turned_from_house (or quesited_house), e.g. 5th from 7th = 11th radical house.",
     )
 
+    @model_validator(mode="after")
+    def _validate_quesited_house_category(self) -> "AstroHoraryRequest":
+        if self.quesited_house is not None and self.category != "general":
+            raise PydanticCustomError(
+                "conflicting_quesited_selector",
+                "quesited_house 与非 general 的 category 不能同时指定",
+                {"path": "quesited_house"},
+            )
+        return self
+
 
 class AstroElectionRequest(WesternEventClockFields):
     """Request model for the 择日 (electional) tool — chart cast at the candidate moment."""
@@ -343,10 +363,10 @@ class AstroElectionRequest(WesternEventClockFields):
         "job_hunt",
         "general",
     ] = Field(
-        default="marriage",
+        default="general",
         description=(
-            "Undertaking type, selecting the rule pack: marriage/business/move_in/"
-            "buy_property/trade/buy_car/contract/travel/job_hunt/general"
+            "Undertaking type, selecting the rule pack: general (default)/marriage/business/move_in/"
+            "buy_property/trade/buy_car/contract/travel/job_hunt"
         ),
     )
     search_window_hours: int = Field(
@@ -355,9 +375,8 @@ class AstroElectionRequest(WesternEventClockFields):
         le=168,
         description=(
             "Optional candidate window scanner duration (hours, 0..168). When > 0, "
-            "scans forward in steps of max(1, search_window_hours // 24) hours from "
-            "analysis datetime (0..search_window_hours inclusive) for top non-VOC, "
-            "benefic-supported windows."
+            "samples forward chronologically in steps of max(1, search_window_hours // 24) hours from "
+            "analysis datetime (0..search_window_hours inclusive) and reports observable astronomical conditions."
         ),
     )
     max_candidate_windows: int | None = Field(

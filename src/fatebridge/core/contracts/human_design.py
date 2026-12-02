@@ -71,7 +71,6 @@ class BodyGraph(PartialOutput):
     type: str | None = None
     subtype: str | None = None
     authority: str | None = None
-    strategy: str | None = None
     motor_to_throat: bool | None = None
     definition: HDDefinition | None = None
     centers: dict[str, HDCenter] | None = None

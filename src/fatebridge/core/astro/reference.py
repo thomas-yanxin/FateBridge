@@ -255,17 +255,3 @@ DEFAULT_PLANET_ORBS = {
     "neptune": 5.0,
     "pluto": 5.0,
 }
-
-
-RELATIONSHIP_FOCUS_DEFS: dict[str, dict[str, Any]] = {
-    "marriage": {
-        "label_zh": "婚姻",
-        "houses": [7],
-        "bodies": ["sun", "moon", "venus", "saturn"],
-    },
-    "romance": {
-        "label_zh": "恋爱",
-        "houses": [5],
-        "bodies": ["sun", "moon", "venus", "mars"],
-    },
-}

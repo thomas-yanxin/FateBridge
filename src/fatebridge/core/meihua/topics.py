@@ -16,18 +16,6 @@ from fatebridge.core.meihua.relations import (
 from fatebridge.core.meihua.texts import load_meihua_json, render_yaoci_text
 from fatebridge.core.zhouyi import classical_hexagram
 
-TOPICS = ("planning", "reputation", "wealth", "transaction")
-JOURNEY_TOPICS = ("travel", "meeting")
-HOUSEHOLD_TOPICS = ("household", "dwelling")
-ALL_TOPICS = (
-    *TOPICS,
-    *JOURNEY_TOPICS,
-    "lost_property",
-    "traveler",
-    *HOUSEHOLD_TOPICS,
-    "marriage",
-    "dining",
-)
 WEATHER_LABELS = {"thunder": "雷", "wind": "风", "rain": "雨", "clear": "晴"}
 _TRIGRAM_TO_SLUG = {
     "乾": "qian",
@@ -94,20 +82,6 @@ def normalize_weather_context(
     }
 
 
-def _topic_profile(topic: str) -> dict[str, Any]:
-    mapping = {
-        "dining": "dining-nlc1925-v1.json",
-        "marriage": "marriage-nlc1925-v1.json",
-        "household": "households-nlc1925-v1.json",
-        "dwelling": "households-nlc1925-v1.json",
-        "traveler": "traveler-nlc1925-v1.json",
-        "lost_property": "lost-property-nlc1925-v1.json",
-        "travel": "journeys-nlc1925-v1.json",
-        "meeting": "journeys-nlc1925-v1.json",
-    }
-    return load_meihua_json(mapping.get(topic, "topics-nlc1925-v1.json"))
-
-
 def build_general_casting_readings(
     cast: dict[str, Any], month_branch: str | None
 ) -> dict[str, Any]:
@@ -170,62 +144,6 @@ def build_general_casting_readings(
             "candidate_count": len(readings),
             "changed_fields": changed_fields,
         },
-    }
-
-
-def build_topic_interpretation(cast: dict[str, Any], topic: str) -> dict[str, Any]:
-    """Build compact topic clause reading without static 86 KB NLC1925 walls."""
-    if topic not in ALL_TOPICS:
-        raise ValueError("Select one of the published Meihua topic chapters")
-    profile = _topic_profile(topic)
-    chapter = profile["topics"][topic]
-    stages = meihua_stage_relations(cast)
-    initial = stages[0]
-    rule = next(
-        r
-        for r in profile["rules"]
-        if r["topic"] == topic and r["relation"] == initial["relation"]
-    )
-    selected: dict[str, Any] = {
-        "topic": topic,
-        "label": chapter["label"],
-        "section": chapter["section"],
-        "body": initial["body"],
-        "use": initial["trigram"],
-        "relation": initial["relation"],
-        "clause_id": rule["id"],
-        "quote": rule["quote"],
-    }
-    if topic == "lost_property":
-        lp = load_meihua_json("lost-property-nlc1925-v1.json")
-        line = cast["seed"]["moving_line"]
-        pos = "lower" if line <= 3 else "upper"
-        trigram = cast["changed_hexagram"][pos]["name"]
-        loc_rule = next(r for r in lp["location_rules"] if r["trigram"] == trigram)
-        selected["changed_use_location"] = {
-            "trigram": trigram,
-            "direction_symbol": loc_rule["direction_symbol"],
-            "place_symbols": list(loc_rule["place_symbols"]),
-        }
-
-    seasonal = cast.get("seasonal_strength")
-    stage_readings, _ = meihua_traditional_readings(stages, seasonal)
-    branch = seasonal.get("month_branch") if seasonal else None
-    alternatives = build_general_casting_readings(cast, branch)
-    reference = classical_hexagram(cast["base_hexagram"]["binary_code"])
-    line = cast["seed"]["moving_line"]
-    verse = next(v for v in reference["yaoci"] if v["position"] == line)
-    return {
-        "interpretation_topic": topic,
-        "weather": {},
-        "question_domain": {"key": topic, "label": selected["label"]},
-        "topic_reading": selected,
-        "traditional_stage_readings": stage_readings,
-        "classical_text_reference": {
-            "moving_yaoci": verse,
-            "moving_yaoci_rendering": render_yaoci_text(verse["text"]),
-        },
-        **alternatives,
     }
 
 
@@ -457,8 +375,7 @@ def _build_weather_one(
     matched = [row for row in traces if row["status"] == "matched"]
     pending = [row["rule_id"] for row in traces if row["status"] == "pending_context"]
     return {
-        "interpretation_topic": "weather",
-        "question_domain": {"key": "weather", "label": "天时"},
+        "analysis_mode": "weather",
         "weather": {
             "ruleset_id": profile["id"],
             "version": profile["version"],
@@ -598,7 +515,7 @@ def _motion_reading(
             relation_met = qualification["raw_relation_to_body"] == clause["relation"]
             orientation_clauses.append(
                 {
-                    **clause,
+                    **{k: v for k, v in clause.items() if k != "relative_wording"},
                     "orientation_condition_met": orientation_met,
                     "symbolic_relation_condition_met": relation_met,
                     "cross_chapter_qualification_met": None,
@@ -640,7 +557,7 @@ def apply_motion_context(
     interpretation["motion_context"] = {}
     if observer_activity not in {None, "seated", "walking", "standing"}:
         raise ValueError("Unknown reported observer activity")
-    if interpretation["interpretation_topic"] == "weather":
+    if interpretation["analysis_mode"] == "weather":
         if observer_activity is not None:
             raise ValueError("Selected human motion clauses do not apply to weather")
         return
@@ -668,7 +585,7 @@ def apply_observation_context(
 ) -> None:
     """Attach quiet-context evaluation only when observation_context is supplied."""
     interpretation["observation_context"] = {}
-    if context is None or interpretation["interpretation_topic"] == "weather":
+    if context is None or interpretation["analysis_mode"] == "weather":
         return
     values = [context.get(key) for key in CONTEXT_FIELDS]
     matches = (
@@ -715,7 +632,7 @@ def apply_day_qi(
 ) -> None:
     """Attach compact day-branch element relation to body trigram."""
     interpretation["day_qi"] = {}
-    if day_context is None or interpretation["interpretation_topic"] == "weather":
+    if day_context is None or interpretation["analysis_mode"] == "weather":
         return
     branch_elements = dict(zip("子丑寅卯辰巳午未申酉戌亥", "水土木木土火火土金金土水"))
     body_elem = cast["body_trigram"]["element"]
@@ -741,7 +658,7 @@ def apply_situational_responses(
 ) -> None:
     """Attach compact situational response trigram candidates only when supplied."""
     interpretation["response_context"] = {}
-    if context is None or interpretation["interpretation_topic"] == "weather":
+    if context is None or interpretation["analysis_mode"] == "weather":
         return
     profile = load_meihua_json("situational-responses-nlc1925-v1.json")
     body = cast["body_trigram"]
@@ -774,41 +691,4 @@ def apply_situational_responses(
     interpretation["response_context"] = {
         "context_fact_path": context_fact_path,
         "responses": rows,
-    }
-
-
-def apply_reputation_supplement(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-    *,
-    context: dict[str, Any] | None = None,
-    context_fact_path: str = "analysis_context.reputation_context",
-) -> None:
-    """Attach compact reputation timing/direction lookup when topic is reputation."""
-    interpretation["reputation_supplement"] = {}
-    if interpretation["interpretation_topic"] != "reputation":
-        return
-    profile = load_meihua_json("reputation-nlc1925-v1.json")
-    body_name = cast["body_trigram"]["name"]
-    interpretation["reputation_supplement"] = {
-        "context_fact_path": context_fact_path if context is not None else None,
-        "reported_context": deepcopy(context) if context is not None else {},
-        "time_class": profile["time_classes"][body_name],
-        "fangdao_class": profile["fangdao_classes"][body_name],
-    }
-
-
-def apply_stage_emphasis(
-    cast: dict[str, Any],
-    interpretation: dict[str, Any],
-    *,
-    matter_scenario: str | None = None,
-    scenario_fact_path: str = "analysis_context.matter_scenario",
-) -> None:
-    """Attach compact scenario tag only when matter_scenario is declared."""
-    if matter_scenario is None or interpretation["interpretation_topic"] == "weather":
-        return
-    interpretation["stage_emphasis"] = {
-        "matter_scenario": matter_scenario,
-        "scenario_fact_path": scenario_fact_path,
     }

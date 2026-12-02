@@ -472,15 +472,14 @@ def test_western_timing_windowed_default_techniques_and_partial_views() -> None:
     sp_out = deliver_response(sp_raw, spec=wt_spec, include=["*"])
     assert sp_out["directions"]["secondary_progression"]["sun"]["longitude"] >= 0
 
-    # Views (given_year/career) expand given_year cleanly
+    # Views (given_year) expand given_year cleanly
     unwin_req = wt_spec.request_model.model_validate(DEMO)
     unwin_raw = execute_with_receipt(
         wt_spec, unwin_req, options=ExecutionOptions(as_of=AS_OF)
     )
-    for view_name in ("given_year", "career"):
-        view_out = deliver_response(unwin_raw, spec=wt_spec, include=[view_name])
-        assert "given_year" in view_out["directions"]
-        assert view_out["directions"]["given_year"]["ascendant"]
+    view_out = deliver_response(unwin_raw, spec=wt_spec, include=["given_year"])
+    assert "given_year" in view_out["directions"]
+    assert view_out["directions"]["given_year"]["ascendant"]
 
 
 def test_transit_chart_all_2026_30_day_months_within_16kb_budget() -> None:

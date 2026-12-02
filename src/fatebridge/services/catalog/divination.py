@@ -87,16 +87,21 @@ def _sixyao_needs_seed(request: BaseModel) -> bool:
 
 _MEIHUA_SHARED_OMIT_VIEWS: dict[str, OmitView] = {
     "classical": OmitView(
-        paths=("base_hexagram.classical", "changed_hexagram.classical"),
-        purpose="查看本卦与变卦《周易》经文及传统典籍原文。",
+        paths=(
+            "base_hexagram.classical",
+            "changed_hexagram.classical",
+            "interpretation.classical_text_reference",
+        ),
+        purpose="查看本卦与变卦《周易》经文及实际动爻原文参照。",
     ),
     "line_oracles": OmitView(
         paths=(
             "interpretation.line_oracles",
             "interpretation.moving_line_oracle",
             "interpretation.traditional_stage_readings",
+            "interpretation.casting_readings",
         ),
-        purpose="查看各爻假想变卦、实际动爻经文参照与阶段体用关系。",
+        purpose="查看各爻假想变卦、阶段体用说明与计数变体明细。",
     ),
 }
 
@@ -139,7 +144,7 @@ SPECS: list[ToolSpec] = [
             "changed_hexagram",
             "body_use_relation",
         ),
-        summary="梅花时间起卦：按公历钟时与时区查农历取数，返回本变互卦、初中终生克与原文来源；weather选天时条款。",
+        summary="梅花时间起卦：按公历钟时与时区查农历取数，返回本变互卦与初中终五行生克；analysis_mode=weather选天时条款。",
         operation_label_zh="梅花易数",
         tradition="yijing",
         intent=("event_divination",),
@@ -276,8 +281,9 @@ SPECS: list[ToolSpec] = [
                     "calendar_context",
                     "current_hexagram.classical",
                     "changed_hexagram.classical",
+                    "liuyao_evidence.moving_text",
                 ),
-                purpose="查看本变卦《周易》卦辞、象曰、完整经典卦象及起卦历法上下文。",
+                purpose="查看本变卦《周易》卦辞、象曰、动爻爻辞及起卦历法上下文。",
             ),
             "month_model_comparison": OmitView(
                 paths=("liuyao_evidence.month_model_comparison",),
@@ -336,6 +342,14 @@ SPECS: list[ToolSpec] = [
                 ),
                 purpose="复核出生钟面、起月起时链路、配运原句依据与立春年界上下文。",
             ),
+            "classical_texts": OmitView(
+                paths=(
+                    "benming.verses",
+                    "canping_timing.selected.verses",
+                    "numerology_evidence.selected_texts",
+                ),
+                purpose="展开邵子参评数本命与流年原典条文对照。",
+            ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
@@ -386,7 +400,7 @@ SPECS: list[ToolSpec] = [
             "body_relations": OmitView(
                 paths=(
                     "judge.month_affinity",
-                    "judge.nayin_fortune",
+                    "judge.nayin_relation",
                     "judge.de_ti",
                     "judge.qi_phases",
                     "judge.seasonal_numbers",
@@ -404,6 +418,13 @@ SPECS: list[ToolSpec] = [
                     "jiehou_evidence",
                 ),
                 purpose="复核出生钟时、起月起时链路与节候边界证据。",
+            ),
+            "classical_texts": OmitView(
+                paths=(
+                    "heluo_timing.selected_texts",
+                    "numerology_evidence.selected_texts",
+                ),
+                purpose="展开河洛卦爻评注与《周易》经文对照。",
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
@@ -453,6 +474,7 @@ SPECS: list[ToolSpec] = [
             "activity_and_doctrines": OmitView(
                 paths=(
                     "sukuyo.activity_assessment",
+                    "sukuyo.clothing_reference",
                     "sukuyo.directional_travel",
                     "sukuyo.six_palace_reference",
                     "sukuyo.conjunction_doctrine",
@@ -460,14 +482,26 @@ SPECS: list[ToolSpec] = [
                     "sukuyo.lower_methods",
                     "sukuyo.taibai_direction_reference",
                     "sukuyo.lower_mansion_day",
+                    "sukuyo.candidate_days.*.activity_assessment",
+                    "sukuyo.candidate_days.*.clothing_reference",
+                    "sukuyo.candidate_days.*.directional_travel",
+                    "sukuyo.candidate_days.*.six_palace_reference",
+                    "sukuyo.candidate_days.*.conjunction_doctrine",
+                    "sukuyo.candidate_days.*.special_day_evidence",
+                    "sukuyo.candidate_days.*.lower_methods",
+                    "sukuyo.candidate_days.*.taibai_direction_reference",
+                    "sukuyo.candidate_days.*.lower_mansion_day",
                 ),
-                purpose="展开T1299宜忌事项、出行方位、六宫及宿曜合宿杂法条文。",
+                purpose="展开T1299事项条文、裁衣条文、出行方位、六宫及宿曜合宿杂法条文。",
             ),
             "calendar_basis": OmitView(
                 paths=(
                     "sukuyo.calendar",
                     "sukuyo.calendar_day",
                     "sukuyo.palace_reference",
+                    "sukuyo.candidate_days.*.calendar",
+                    "sukuyo.candidate_days.*.calendar_day",
+                    "sukuyo.candidate_days.*.palace_reference",
                 ),
                 purpose="复核公历转农历、历日候选与二十七宿宫位参考。",
             ),

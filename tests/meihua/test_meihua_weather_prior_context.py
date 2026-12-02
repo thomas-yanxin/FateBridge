@@ -74,7 +74,7 @@ def test_confirmed_neither_and_pending_other_conditions_agree_on_all_surfaces(
 ) -> None:
     spec = SPECS[tool]
     payload = {
-        "interpretation_topic": "weather",
+        "analysis_mode": "weather",
         "weather_context": {"prior_condition": "neither_prolonged"},
     }
     if tool == "meihua_cast":

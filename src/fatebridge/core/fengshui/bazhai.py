@@ -70,20 +70,9 @@ def palace_star_relationship(
     }
 
 
-def placement_polarity(purpose: str, aspect: str) -> str:
-    return (
-        "inauspicious" if purpose == "stove" and aspect == "location" else "auspicious"
-    )
-
-
-def placement_application(
-    palace: dict[str, Any], purpose: str, aspect: str
-) -> dict[str, Any]:
-    expected = placement_polarity(purpose, aspect)
+def placement_application(palace: dict[str, Any]) -> dict[str, Any]:
     return {
         "star": palace["star"],
-        "expected_polarity": expected,
-        "matches_convention": palace["star"]["polarity"] == expected,
         "palace_star_relation": palace["palace_star_relation"],
     }
 
@@ -481,9 +470,7 @@ def bazhai(req: BazhaiRequest) -> dict[str, Any]:
                         else {}
                     ),
                     "direction": direction,
-                    **placement_application(
-                        chart[direction], placement.purpose, aspect
-                    ),
+                    **placement_application(chart[direction]),
                 }
                 if cand_only:
                     finding["candidate_only"] = True

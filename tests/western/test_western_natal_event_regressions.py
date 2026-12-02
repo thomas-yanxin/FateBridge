@@ -407,11 +407,11 @@ def test_summarize_perfection_none_handling() -> None:
         None,
     )
     assert summary["status"] == "direct_ingress_unverified"
-    assert summary["perfected"] is None
+    assert "perfected" not in summary
 
     same_unknown = _summarize_perfection("sun", "sun", None, {"void_of_course": None})
     assert same_unknown["status"] == "same_ruler_unverified"
-    assert same_unknown["perfected"] is None
+    assert "perfected" not in same_unknown
 
 
 def test_classical_in_halb_bonification_and_benefic_besiegement() -> None:
