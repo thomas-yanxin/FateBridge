@@ -2,7 +2,7 @@
 
 FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干净、紧凑、确定性的结构化计算事实（符号与关系、权重与计数、星历坐标与相位、量表维度得分）。消费结果的大模型 Agent 依据实际返回事实，结合用户问题与上下文生成解释与建议。
 
-## 1. 调用 FateBridge（Agent 消费速查）
+## 1. 调用 FateBridge
 
 完整闭环、四端参数映射与错误恢复矩阵见[Agent 快速上手](docs/agent/quickstart.md)和[Agent 协议规范](docs/agent/protocol.md)。
 
@@ -47,7 +47,7 @@ FateBridge 是面向 Agent 的泛心理领域统一计算引擎，只产出干�
 }
 ```
 
-## 2. 开发与维护 FateBridge（仓库工程契约）
+## 2. 开发与维护 FateBridge
 
 开发、安装、排错、审查和验收遵循工程流程，详细步骤与命令索引见[开发指南](docs/developer/development-guide.md)。
 
