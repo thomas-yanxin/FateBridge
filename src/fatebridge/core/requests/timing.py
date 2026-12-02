@@ -213,9 +213,14 @@ class JieqiTimelineRequest(TimeWindowMixin, BaziClockRequest):
 
 
 class LiuyueAnalysisRequest(
-    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
     """Request model for liuyue analysis."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,

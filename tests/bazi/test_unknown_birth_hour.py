@@ -12,8 +12,12 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.bazi import BaziBirthRequest, BaziOverviewRequest
+from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
-from fatebridge.core.requests.timing import TimingAnalysisRequest
+from fatebridge.core.requests.timing import (
+    LiuyueAnalysisRequest,
+    TimingAnalysisRequest,
+)
 from fatebridge.services.tool_catalog import get_specs
 
 
@@ -58,6 +62,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
                 "bazi_overview",
                 "bazi_birth_chart",
                 "bazi_timing",
+                "bazi_monthly_timing",
                 "liuren_yearly_timing",
             ]
         )
@@ -82,7 +87,18 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     assert overview["four_pillars"]["hour"] is None
     assert set(overview["ten_gods"]) == {"year", "month", "day"}
     assert overview["coverage"]["mode"] == "three_pillars_hour_unknown"
-    assert overview["coverage"]["known_pillars"] == ["year", "month", "day"]
+    assert overview["coverage"]["computed_pillars"] == ["year", "month", "day"]
+    assert overview["coverage"]["boundary_sensitive_pillars"] == ["day"]
+    assert overview["coverage"]["known_pillars"] == ["year", "month"]
+    assert "day_pillar_candidates" in overview["coverage"]
+    candidates = overview["coverage"]["day_pillar_candidates"]
+    assert len(candidates) == 2
+    assert candidates[0]["clock_window"] == "00:00-22:59"
+    assert candidates[0]["selected_as_anchor"] is True
+    assert candidates[1]["clock_window"] == "23:00-23:59"
+    assert candidates[1]["selected_as_anchor"] is False
+    assert candidates[0]["pillar"] != candidates[1]["pillar"]
+    assert any("23:00" in w for w in overview["coverage"]["boundary_warnings"])
     assert "hour_pillar" in overview["coverage"]["omitted_components"]
     assert len(json.dumps(overview, ensure_ascii=False)) <= 10240
 
@@ -128,6 +144,10 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     )
     assert runyear["runyear"]["birth_lunar_year"] == 2003
     assert runyear["coverage"]["mode"] == "date_only_hour_unknown"
+    assert runyear["coverage"]["known_pillars"] == []
+    assert "computed_pillars" not in runyear["coverage"]
+    assert "boundary_sensitive_pillars" not in runyear["coverage"]
+    assert "day_pillar_candidates" not in runyear["coverage"]
 
 
 def test_unknown_birth_hour_lichun_solar_term_boundary_warning() -> None:
@@ -143,6 +163,213 @@ def test_unknown_birth_hour_lichun_solar_term_boundary_warning() -> None:
     res = execute_with_receipt(specs["bazi_overview"], req, options=ExecutionOptions())
     warnings = res["coverage"]["boundary_warnings"]
     assert any("立春" in w for w in warnings), warnings
+    assert res["coverage"]["computed_pillars"] == ["year", "month", "day"]
+    assert res["coverage"]["boundary_sensitive_pillars"] == ["year", "month", "day"]
+    assert res["coverage"]["known_pillars"] == []
+
+
+@pytest.mark.parametrize(
+    "policy",
+    ["night_zi_same_day_next_hour_stem", "night_zi_same_day_same_hour_stem"],
+)
+def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
+    policy: str,
+) -> None:
+    specs = {spec.name: spec for spec in get_specs(["bazi_overview"])}
+    # Non-jie date
+    req = BaziOverviewRequest(
+        gender="male",
+        birth_year=2003,
+        birth_month=2,
+        birth_day=6,
+        birth_time_unknown=True,
+        birth_place="杭州西湖区",
+        zi_hour_policy=policy,  # type: ignore[arg-type]
+    )
+    res = execute_with_receipt(specs["bazi_overview"], req, options=ExecutionOptions())
+    cov = res["coverage"]
+    assert cov["computed_pillars"] == ["year", "month", "day"]
+    assert cov["boundary_sensitive_pillars"] == []
+    assert cov["known_pillars"] == ["year", "month", "day"]
+    assert "day_pillar_candidates" not in cov
+    assert cov["boundary_warnings"] == []
+
+    # Jie (惊蛰 2003-03-06) under night-zi policy marks only month sensitive
+    jie_req = BaziOverviewRequest(
+        gender="male",
+        birth_year=2003,
+        birth_month=3,
+        birth_day=6,
+        birth_time_unknown=True,
+        birth_place="杭州西湖区",
+        zi_hour_policy=policy,  # type: ignore[arg-type]
+    )
+    jie_res = execute_with_receipt(
+        specs["bazi_overview"], jie_req, options=ExecutionOptions()
+    )
+    jie_cov = jie_res["coverage"]
+    assert jie_cov["boundary_sensitive_pillars"] == ["month"]
+    assert jie_cov["known_pillars"] == ["year", "day"]
+    assert any("惊蛰" in w for w in jie_cov["boundary_warnings"])
+
+
+def test_unknown_birth_hour_bazi_monthly_timing_window_scan() -> None:
+    with pytest.raises(ValidationError) as missing_err:
+        LiuyueAnalysisRequest(
+            birth_year=2003,
+            birth_month=2,
+            birth_day=6,
+            gender="male",
+        )
+    assert missing_err.value.errors()[0]["type"] == "missing_birth_hour"
+
+    with pytest.raises(ValidationError) as conflict_err:
+        LiuyueAnalysisRequest(
+            birth_year=2003,
+            birth_month=2,
+            birth_day=6,
+            birth_hour=10,
+            birth_time_unknown=True,
+            gender="male",
+        )
+    assert conflict_err.value.errors()[0]["type"] == "conflicting_unknown_birth_time"
+
+    spec = get_specs(["bazi_monthly_timing"])[0]
+    opts = ExecutionOptions(as_of="2026-04-06T09:30:00+08:00")
+    req = LiuyueAnalysisRequest(
+        birth_year=2003,
+        birth_month=2,
+        birth_day=6,
+        birth_time_unknown=True,
+        birth_place="杭州西湖区",
+        gender="male",
+        window_start="2026-02-05",
+        window_end="2026-04-10",
+    )
+    canonical = execute_with_receipt(spec, req, options=opts)
+    default_out = deliver_response(canonical, spec=spec, request=req)
+    full_out = deliver_response(canonical, spec=spec, include=["*"], request=req)
+    spec.output_model.model_validate(default_out)
+    spec.output_model.model_validate(full_out)
+
+    assert default_out["coverage"]["mode"] == "three_pillars_hour_unknown"
+    assert default_out["coverage"]["known_pillars"] == ["year", "month"]
+    assert default_out["timeline_sampling"]["month_boundary"] == "solar_term_jie"
+    assert len(default_out["monthly_timeline"]) == 3
+    assert len(json.dumps(default_out, ensure_ascii=False).encode("utf-8")) <= 10240
+
+
+def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
+    with pytest.raises(ValidationError) as missing_p1:
+        TwoPersonCompatibilityRequest(
+            person1_birth_year=1990,
+            person1_birth_month=5,
+            person1_birth_day=15,
+            person2_birth_year=1992,
+            person2_birth_month=3,
+            person2_birth_day=2,
+            person2_birth_hour=8,
+        )
+    assert missing_p1.value.errors()[0]["type"] == "missing_birth_hour"
+
+    with pytest.raises(ValidationError) as missing_p2:
+        TwoPersonCompatibilityRequest(
+            person1_birth_year=1990,
+            person1_birth_month=5,
+            person1_birth_day=15,
+            person1_birth_time_unknown=True,
+            person2_birth_year=1992,
+            person2_birth_month=3,
+            person2_birth_day=2,
+        )
+    assert missing_p2.value.errors()[0]["type"] == "missing_birth_hour"
+
+    with pytest.raises(ValidationError) as conflict_p2:
+        TwoPersonCompatibilityRequest(
+            person1_birth_year=1990,
+            person1_birth_month=5,
+            person1_birth_day=15,
+            person1_birth_hour=10,
+            person2_birth_year=1992,
+            person2_birth_month=3,
+            person2_birth_day=2,
+            person2_birth_minute=15,
+            person2_birth_time_unknown=True,
+        )
+    assert conflict_p2.value.errors()[0]["type"] == "conflicting_unknown_birth_time"
+
+    spec = get_specs(["bazi_compatibility"])[0]
+    # Mixed: person1 unknown hour, person2 known hour
+    mixed_req = TwoPersonCompatibilityRequest(
+        person1_birth_year=1990,
+        person1_birth_month=5,
+        person1_birth_day=15,
+        person1_birth_time_unknown=True,
+        person1_birth_place="北京",
+        person1_gender="male",
+        person2_birth_year=1992,
+        person2_birth_month=3,
+        person2_birth_day=2,
+        person2_birth_hour=8,
+        person2_birth_place="上海",
+        person2_gender="female",
+        relationship_type="marriage",
+    )
+    mixed_canon = execute_with_receipt(spec, mixed_req)
+    mixed_out = deliver_response(mixed_canon, spec=spec, request=mixed_req)
+    mixed_full = deliver_response(
+        mixed_canon, spec=spec, include=["*"], request=mixed_req
+    )
+    spec.output_model.model_validate(mixed_out)
+    spec.output_model.model_validate(mixed_full)
+
+    assert mixed_out["natal_contexts"]["person1"]["four_pillars"]["hour"] is None
+    assert mixed_out["natal_contexts"]["person2"]["four_pillars"]["hour"] is not None
+    assert mixed_out["coverage"]["mode"] == "three_pillars_hour_unknown"
+    assert mixed_out["coverage"]["unknown_hour_persons"] == ["person1"]
+    assert set(mixed_out["coverage"]["persons"]) == {"person1"}
+    assert any(
+        "day_pillar_synergy" in w and "directional_ten_gods" in w
+        for w in mixed_out["coverage"]["boundary_warnings"]
+    )
+    assert all(
+        not any(pos == "person1.hour" for pos in pair["positions"])
+        for pair in mixed_out["cross_chart_relations"]["pairs"]
+    )
+    assert all(
+        star["pillar"] != "hour"
+        for star in mixed_full["directional_ten_gods"]["person1_to_person2"]["stars"]
+    )
+    assert any(
+        star["pillar"] == "hour"
+        for star in mixed_full["directional_ten_gods"]["person2_to_person1"]["stars"]
+    )
+    assert len(json.dumps(mixed_out, ensure_ascii=False).encode("utf-8")) <= 10240
+
+    # Both unknown hour with night_zi policy (no day boundary warning)
+    both_req = TwoPersonCompatibilityRequest(
+        person1_birth_year=1990,
+        person1_birth_month=5,
+        person1_birth_day=15,
+        person1_birth_time_unknown=True,
+        person1_birth_place="北京",
+        person1_zi_hour_policy="night_zi_same_day_next_hour_stem",
+        person2_birth_year=1992,
+        person2_birth_month=3,
+        person2_birth_day=2,
+        person2_birth_time_unknown=True,
+        person2_birth_place="上海",
+        person2_zi_hour_policy="night_zi_same_day_next_hour_stem",
+    )
+    both_canon = execute_with_receipt(spec, both_req)
+    both_out = deliver_response(both_canon, spec=spec, request=both_req)
+    spec.output_model.model_validate(both_out)
+    assert both_out["natal_contexts"]["person1"]["four_pillars"]["hour"] is None
+    assert both_out["natal_contexts"]["person2"]["four_pillars"]["hour"] is None
+    assert both_out["coverage"]["unknown_hour_persons"] == ["person1", "person2"]
+    assert set(both_out["coverage"]["persons"]) == {"person1", "person2"}
+    assert both_out["coverage"]["boundary_warnings"] == []
+    assert len(json.dumps(both_out, ensure_ascii=False).encode("utf-8")) <= 10240
 
 
 def test_batch_unknown_birth_hour_end_to_end() -> None:
@@ -153,6 +380,7 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
                 "bazi_overview",
                 "bazi_birth_chart",
                 "bazi_timing",
+                "bazi_monthly_timing",
                 "liuren_yearly_timing",
                 "qimen",
                 "liuren_chart",
@@ -180,6 +408,15 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
                 {"id": "bo", "tool": "bazi_overview", "subject": "client"},
                 {"id": "bc", "tool": "bazi_birth_chart", "subject": "client"},
                 {"id": "bt", "tool": "bazi_timing", "subject": "client"},
+                {
+                    "id": "bm",
+                    "tool": "bazi_monthly_timing",
+                    "subject": "client",
+                    "arguments": {
+                        "window_start": "2026-02-05",
+                        "window_end": "2026-04-10",
+                    },
+                },
                 {"id": "ly", "tool": "liuren_yearly_timing", "subject": "client"},
                 {"id": "jk", "tool": "jinkou", "subject": "client"},
                 {"id": "lr", "tool": "liuren_chart", "subject": "client"},
@@ -189,7 +426,7 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
     )
     res = execute_batch(specs, req)
     assert res["status"] == "ok", res
-    assert res["succeeded"] == 6
+    assert res["succeeded"] == 7
     by_id = {item["id"]: item["result"] for item in res["results"]}
     shared = res.get("shared") or {}
 
@@ -199,5 +436,7 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
         return val
 
     assert by_id["bo"]["four_pillars"]["hour"] is None
+    assert _resolve(by_id["bm"]["coverage"])["mode"] == "three_pillars_hour_unknown"
+    assert len(by_id["bm"]["monthly_timeline"]) == 3
     assert _resolve(by_id["jk"]["birth_year_derivation"])["birth_year_ganzhi"] == "癸未"
     assert _resolve(by_id["lr"]["birth_year_derivation"])["natal_branch"] == "未"

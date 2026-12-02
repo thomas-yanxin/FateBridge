@@ -62,7 +62,7 @@ def calculate_compatibility_analysis(
     p1_sp = natal_charts["person1"]["structure_profile"]
     p2_sp = natal_charts["person2"]["structure_profile"]
 
-    return {
+    payload: dict[str, JsonValue] = {
         "relationship_type": relationship_type,
         "person_info": {
             role: {
@@ -114,3 +114,40 @@ def calculate_compatibility_analysis(
         "cross_chart_relations": cross_chart_relations(p1_pillars, p2_pillars),
         "directional_ten_gods": compute_directional_ten_gods(p1_pillars, p2_pillars),
     }
+    unknown_roles = [
+        role for role in ("person1", "person2") if "coverage" in natal_charts[role]
+    ]
+    if unknown_roles:
+        omitted_components: list[JsonValue] = []
+        boundary_warnings: list[JsonValue] = []
+        persons_coverage: dict[str, JsonValue] = {}
+        for role in unknown_roles:
+            cov = natal_charts[role]["coverage"]
+            persons_coverage[role] = cov
+            omitted_components.extend(
+                [f"{role}.hour_pillar", f"{role}.hour_ten_gods"]
+            )
+            for warning in cov.get("boundary_warnings", []):
+                boundary_warnings.append(f"[{role}] {warning}")
+            if "day" in cov.get("boundary_sensitive_pillars", []):
+                boundary_warnings.append(
+                    f"[{role}] 因日柱存在 23:00 换日边界敏感性，"
+                    "day_pillar_synergy 与 directional_ten_gods 均受该方日柱干支影响；"
+                    "若实际生于 23:00 及以后请按次日日柱复核。"
+                )
+        omitted_components.extend(
+            [
+                "cross_chart_hour_relations",
+                "cross_shensha_hour_hits",
+                "directional_ten_gods_hour_stars",
+            ]
+        )
+        unknown_hour_persons: list[JsonValue] = list(unknown_roles)
+        payload["coverage"] = {
+            "mode": "three_pillars_hour_unknown",
+            "unknown_hour_persons": unknown_hour_persons,
+            "persons": persons_coverage,
+            "omitted_components": omitted_components,
+            "boundary_warnings": boundary_warnings,
+        }
+    return payload

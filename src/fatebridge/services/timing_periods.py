@@ -24,6 +24,7 @@ from fatebridge.core.time_window import overlaps_window
 from fatebridge.services.birth_context import (
     BirthComputationContext,
     build_birth_computation_context,
+    build_unknown_hour_coverage,
 )
 from fatebridge.services.timing_clock import resolve_analysis_moment
 from fatebridge.services.timing_state import (
@@ -427,8 +428,22 @@ def calculate_liuyue_analysis(
         "liunian": liunian_info,
         "analysis_context": resolution.reference,
     }
+    if bool(getattr(person, "birth_time_unknown", False)):
+        result["coverage"] = build_unknown_hour_coverage(
+            normalized_birth_time.input_datetime.date(),
+            timezone_name,
+            mode="three_pillars_hour_unknown",
+            omitted_components=[
+                "hour_pillar",
+                "xiaoyun",
+                "dayun_exact_onset_hour",
+            ],
+            zi_hour_policy=zi_hour_policy,
+        )
 
-    def _compute_month_entry(order: int, step_dt: datetime) -> dict[str, Any]:
+    def _compute_month_entry(
+        order: int, step_dt: datetime, end_sample: datetime | None = None
+    ) -> dict[str, Any]:
         step_liuyue_info = TimingAnalysis.calculate_liuyue(
             step_dt.year,
             step_dt.month,
@@ -463,9 +478,64 @@ def calculate_liuyue_analysis(
             dayun_layer=step_dy_layer,
             dayun_status=step_dy_status,
         )
-        return _monthly_timeline_entry(
+        entry = _monthly_timeline_entry(
             order, step_dt, step_result, step_liunian["liunian_info"]
         )
+        if end_sample is not None:
+            transitions: list[dict[str, Any]] = []
+            end_dy, end_dy_layer, end_dy_status = _resolve_active_dayun_context(
+                birth_context, end_sample
+            )
+            if (step_dy, step_dy_layer, step_dy_status) != (
+                end_dy,
+                end_dy_layer,
+                end_dy_status,
+            ):
+                transitions.append(
+                    {
+                        "layer": "dayun",
+                        "at_start": {
+                            "pillar": "".join(step_dy) if step_dy is not None else None,
+                            "layer": step_dy_layer,
+                            "status": step_dy_status,
+                        },
+                        "at_end": {
+                            "pillar": "".join(end_dy) if end_dy is not None else None,
+                            "layer": end_dy_layer,
+                            "status": end_dy_status,
+                        },
+                    }
+                )
+            if (
+                year_boundary_policy == "gregorian"
+                and step_dt.year != end_sample.year
+            ):
+                end_liunian = TimingAnalysis.calculate_liunian(
+                    end_sample.year,
+                    moment=end_sample,
+                    timezone_name=timezone_name,
+                    year_boundary_policy=year_boundary_policy,
+                    include_solar_window=False,
+                )
+                start_liunian_info = step_liunian["liunian_info"]
+                if start_liunian_info["pillar"] != end_liunian["pillar"]:
+                    transitions.append(
+                        {
+                            "layer": "liunian",
+                            "at_start": {
+                                "year": start_liunian_info["year"],
+                                "pillar": start_liunian_info["pillar"],
+                            },
+                            "at_end": {
+                                "year": end_liunian["year"],
+                                "pillar": end_liunian["pillar"],
+                            },
+                            "boundary": f"{end_sample.year:04d}-01-01T00:00:00",
+                        }
+                    )
+            if transitions:
+                entry["intra_month_transitions"] = transitions
+        return entry
 
     if window_start is not None or window_end is not None:
         ws_local, we_local = resolve_local_window_bounds(
@@ -480,6 +550,7 @@ def calculate_liuyue_analysis(
         cursor_dt = TimingAnalysis._next_supported_analysis_anchor(
             start_term, timezone_name, end_term=next_term
         )
+        zone = parse_timezone_name(timezone_name)
         monthly_timeline: list[dict[str, Any]] = []
         order = 1
         while cursor_dt is not None:
@@ -491,11 +562,30 @@ def calculate_liuyue_analysis(
             if win_s.astimezone(timezone.utc) > we_utc:
                 break
             if overlaps_window(win_s, win_e, ws_utc, we_utc):
-                monthly_timeline.append(_compute_month_entry(order, cursor_dt))
+                end_sample = (
+                    cur_next.moment.astimezone(timezone.utc) - timedelta(minutes=1)
+                ).astimezone(zone)
+                monthly_timeline.append(
+                    _compute_month_entry(
+                        order,
+                        cursor_dt,
+                        end_sample if end_sample > cursor_dt else None,
+                    )
+                )
                 order += 1
             cursor_dt = TimingAnalysis._next_supported_analysis_anchor(
                 cur_next, timezone_name
             )
+        result["timeline_sampling"] = {
+            "month_boundary": "solar_term_jie",
+            "interval_semantics": "half_open_start_inclusive_end_exclusive",
+            "sample_rule": "first_valid_local_minute_after_start_term",
+            "sample_field": "analysis_datetime",
+            "timezone": timezone_name,
+            "year_boundary_policy": year_boundary_policy,
+            "pillar_invariance": "liuyue_pillar_constant_across_interval",
+            "point_sampled_layers": ["dayun", "liunian"],
+        }
         result["monthly_timeline"] = monthly_timeline
     return result
 

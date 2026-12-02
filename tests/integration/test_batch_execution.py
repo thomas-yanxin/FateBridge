@@ -1030,3 +1030,80 @@ def test_batch_lichun_minggua_birth_at_human_design_transit_and_pair_name_policy
 
     assert by_id["sk"]["person1"]["name"] == "甲方"
     assert by_id["sk"]["person2"]["name"] == "乙方"
+
+
+def test_batch_unknown_birth_hour_monthly_timing_and_compatibility() -> None:
+    req = BatchRequest.model_validate(
+        {
+            "subjects": {
+                "u1": {
+                    "name": "未知甲",
+                    "gender": "male",
+                    "birth_date": "1990-05-15",
+                    "birth_time_unknown": True,
+                    "birth_place": "北京",
+                },
+                "u2": {
+                    "name": "未知乙",
+                    "gender": "female",
+                    "birth_date": "1992-03-02",
+                    "birth_time_unknown": True,
+                    "birth_place": "上海",
+                },
+                "k1": BOB_PROFILE,
+            },
+            "context": {
+                "analysis_year": 2026,
+                "analysis_month": 3,
+                "analysis_day": 10,
+                "analysis_hour": 12,
+                "analysis_timezone": "Asia/Shanghai",
+            },
+            "as_of": "2026-03-10T04:00:00Z",
+            "calls": [
+                {
+                    "id": "monthly_u1",
+                    "tool": "bazi_monthly_timing",
+                    "subject": "u1",
+                    "arguments": {
+                        "window_start": "2025-12-10",
+                        "window_end": "2026-01-20",
+                        "year_boundary_policy": "gregorian",
+                    },
+                },
+                {
+                    "id": "compat_mixed",
+                    "tool": "bazi_compatibility",
+                    "subjects": ["u1", "k1"],
+                    "arguments": {"relationship_type": "marriage"},
+                },
+                {
+                    "id": "compat_both",
+                    "tool": "bazi_compatibility",
+                    "subjects": ["u1", "u2"],
+                },
+            ],
+        }
+    )
+    out = execute_batch(SPECS, req, hoist_shared=False)
+    assert out["status"] == "ok", out
+    assert out["succeeded"] == 3
+    by_id = {entry["id"]: entry["result"] for entry in out["results"]}
+
+    monthly = by_id["monthly_u1"]
+    assert monthly["coverage"]["mode"] == "three_pillars_hour_unknown"
+    assert monthly["coverage"]["known_pillars"] == ["year", "month"]
+    assert monthly["timeline_sampling"]["year_boundary_policy"] == "gregorian"
+    assert len(json.dumps(monthly, ensure_ascii=False).encode("utf-8")) <= 10240
+
+    mixed = by_id["compat_mixed"]
+    assert mixed["natal_contexts"]["person1"]["four_pillars"]["hour"] is None
+    assert mixed["natal_contexts"]["person2"]["four_pillars"]["hour"] is not None
+    assert mixed["coverage"]["unknown_hour_persons"] == ["person1"]
+    assert len(json.dumps(mixed, ensure_ascii=False).encode("utf-8")) <= 10240
+
+    both = by_id["compat_both"]
+    assert both["natal_contexts"]["person1"]["four_pillars"]["hour"] is None
+    assert both["natal_contexts"]["person2"]["four_pillars"]["hour"] is None
+    assert both["coverage"]["unknown_hour_persons"] == ["person1", "person2"]
+    assert len(json.dumps(both, ensure_ascii=False).encode("utf-8")) <= 10240

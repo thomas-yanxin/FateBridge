@@ -156,6 +156,7 @@ def calculate_comprehensive_timing(
                 "xiaoyun",
                 "dayun_exact_onset_hour",
             ],
+            zi_hour_policy=birth_context.zi_hour_policy,
         )
 
     dayun_analysis = timing_result["dayun_analysis"]

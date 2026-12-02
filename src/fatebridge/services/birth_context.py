@@ -53,9 +53,11 @@ def build_unknown_hour_coverage(
     *,
     mode: Literal["three_pillars_hour_unknown", "date_only_hour_unknown"],
     omitted_components: list[str],
+    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
 ) -> dict[str, Any]:
-    """Build honest coverage and solar-term / lunar-new-year boundary warnings."""
+    """Build honest coverage and solar-term / late-zi / lunar-new-year boundary warnings."""
     boundary_warnings: list[str] = []
+    boundary_sensitive: list[str] = []
     jie_names = {
         "立春",
         "惊蛰",
@@ -78,6 +80,12 @@ def build_unknown_hour_coverage(
                 f"出生公历日 {birth_date_obj.isoformat()} 当日交节「{term.name}」（{term.moment.strftime('%H:%M:%S')}），"
                 f"因出生时辰未知，{'年/月柱' if term.name == '立春' else '月柱'}归属存在跨节边界敏感性。"
             )
+            if term.name == "立春":
+                for p in ("year", "month"):
+                    if p not in boundary_sensitive:
+                        boundary_sensitive.append(p)
+            elif "month" not in boundary_sensitive:
+                boundary_sensitive.append("month")
     if mode == "date_only_hour_unknown":
         lunar = get_lunar_context(
             datetime(
@@ -93,15 +101,73 @@ def build_unknown_hour_coverage(
             boundary_warnings.append(
                 f"出生公历日 {birth_date_obj.isoformat()} 为农历正月初一，时辰/零点换日临界处农历年份需核对出生时段。"
             )
-    return {
+        return {
+            "mode": mode,
+            "known_pillars": [],
+            "omitted_components": omitted_components,
+            "reference_clock_policy": "civil_noon_12_00_anchor_for_calendar_lookup_only",
+            "boundary_warnings": boundary_warnings,
+        }
+
+    day_before_23 = "".join(
+        BaZiCalendar.calculate_day_pillar(
+            birth_date_obj.year,
+            birth_date_obj.month,
+            birth_date_obj.day,
+            hour=12,
+            zi_hour_policy=zi_hour_policy,
+        )
+    )
+    day_at_23 = "".join(
+        BaZiCalendar.calculate_day_pillar(
+            birth_date_obj.year,
+            birth_date_obj.month,
+            birth_date_obj.day,
+            hour=23,
+            zi_hour_policy=zi_hour_policy,
+        )
+    )
+    day_pillar_candidates: list[dict[str, Any]] | None = None
+    if day_before_23 != day_at_23:
+        if "day" not in boundary_sensitive:
+            boundary_sensitive.append("day")
+        boundary_warnings.append(
+            f"在当前早晚子时口径 {zi_hour_policy} 下，出生日 {birth_date_obj.isoformat()} 的日柱于 23:00 换日："
+            f"00:00–22:59 为「{day_before_23}」，23:00–23:59 为「{day_at_23}」；"
+            f"正午 12:00 锚点当前选用「{day_before_23}」，若实际生于 23:00 及以后请改按「{day_at_23}」核对或切换晚子时流派。"
+        )
+        day_pillar_candidates = [
+            {
+                "pillar": day_before_23,
+                "clock_window": "00:00-22:59",
+                "selected_as_anchor": True,
+            },
+            {
+                "pillar": day_at_23,
+                "clock_window": "23:00-23:59",
+                "selected_as_anchor": False,
+            },
+        ]
+
+    computed_pillars = ["year", "month", "day"]
+    boundary_sensitive_pillars = [
+        p for p in ("year", "month", "day") if p in boundary_sensitive
+    ]
+    known_pillars = [
+        p for p in ("year", "month", "day") if p not in boundary_sensitive
+    ]
+    coverage: dict[str, Any] = {
         "mode": mode,
-        "known_pillars": (
-            ["year", "month", "day"] if mode == "three_pillars_hour_unknown" else []
-        ),
+        "computed_pillars": computed_pillars,
+        "known_pillars": known_pillars,
+        "boundary_sensitive_pillars": boundary_sensitive_pillars,
         "omitted_components": omitted_components,
         "reference_clock_policy": "civil_noon_12_00_anchor_for_calendar_lookup_only",
         "boundary_warnings": boundary_warnings,
     }
+    if day_pillar_candidates is not None:
+        coverage["day_pillar_candidates"] = day_pillar_candidates
+    return coverage
 
 
 def _birth_context_cache_key(

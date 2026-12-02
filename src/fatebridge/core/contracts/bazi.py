@@ -529,6 +529,7 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
 
 class BaziCompatibilityOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    coverage: Object | None = None
     relationship_type: (
         Literal["general", "marriage", "friendship", "business", "family"] | None
     ) = None
@@ -616,6 +617,7 @@ class BaziMonthlyTimelineItem(BaziTimelineItemBase):
     end_term: str | None = None
     solar_term_window: dict[str, OpenJsonValue] | None = None
     interactions: dict[str, OpenJsonValue] | None = None
+    intra_month_transitions: list[dict[str, OpenJsonValue]] | None = None
 
 
 class BaziDailyTimelineItem(BaziTimelineItemBase):
@@ -664,12 +666,14 @@ class BaziMonthlyTimingOutput(ProjectedOutput):
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     combined_effects: Object | None = None
+    coverage: Object | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
     liunian: Object | None = None
     liuyue: Object | None = None
     monthly_timeline: list[BaziMonthlyTimelineItem] | None = None
     person_info: PersonInfo | None = None
+    timeline_sampling: Object | None = None
 
 
 class BaziDailyTimingOutput(ProjectedOutput):

@@ -23,6 +23,8 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "person1_birth_second requires explicit person1_birth_minute; person2_birth_second requires explicit person2_birth_minute",
+        "person1_birth_time_unknown=true requires omitting person1_birth_hour, person1_birth_minute, and person1_birth_second; otherwise person1_birth_hour is required",
+        "person2_birth_time_unknown=true requires omitting person2_birth_hour, person2_birth_minute, and person2_birth_second; otherwise person2_birth_hour is required",
     )
 
     person1_name: str | None = Field(default=None, description="First person name")
@@ -35,7 +37,16 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
         ge=1, le=12, description="First person birth month"
     )
     person1_birth_day: int = Field(ge=1, le=31, description="First person birth day")
-    person1_birth_hour: int = Field(ge=0, le=23, description="First person birth hour")
+    person1_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="First person birth hour (0-23); omit only when person1_birth_time_unknown=True",
+    )
+    person1_birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明第一人出生时辰未知；仅在为 true 时允许省略 person1_birth_hour，按三柱口径合盘并标注边界提示",
+    )
     person1_gender: Gender = Field(
         default="unknown",
         description=(
@@ -85,7 +96,16 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
         ge=1, le=12, description="Second person birth month"
     )
     person2_birth_day: int = Field(ge=1, le=31, description="Second person birth day")
-    person2_birth_hour: int = Field(ge=0, le=23, description="Second person birth hour")
+    person2_birth_hour: int | None = Field(
+        default=None,
+        ge=0,
+        le=23,
+        description="Second person birth hour (0-23); omit only when person2_birth_time_unknown=True",
+    )
+    person2_birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明第二人出生时辰未知；仅在为 true 时允许省略 person2_birth_hour，按三柱口径合盘并标注边界提示",
+    )
     person2_gender: Gender = Field(
         default="unknown",
         description=(
@@ -145,18 +165,33 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
                 lat_field=None,
                 tz_field=f"{prefix}birth_timezone",
             )
-            if (
-                getattr(self, f"{prefix}birth_second") is not None
-                and f"{prefix}birth_minute" not in self.model_fields_set
-            ):
-                raise PydanticCustomError(
-                    "birth_second_requires_minute",
-                    f"{prefix}birth_second需要显式提供{prefix}birth_minute；不能替未知分钟填0",
-                    {
-                        "path": f"{prefix}birth_minute",
-                        "required_with": f"{prefix}birth_second",
-                    },
-                )
+            unknown = bool(getattr(self, f"{prefix}birth_time_unknown"))
+            hour = getattr(self, f"{prefix}birth_hour")
+            minute_set = f"{prefix}birth_minute" in self.model_fields_set
+            second = getattr(self, f"{prefix}birth_second")
+            if unknown:
+                if hour is not None or minute_set or second is not None:
+                    raise PydanticCustomError(
+                        "conflicting_unknown_birth_time",
+                        f"{prefix}birth_time_unknown=True 时不能同时提供 {prefix}birth_hour / {prefix}birth_minute / {prefix}birth_second",
+                        {"path": f"{prefix}birth_hour"},
+                    )
+            else:
+                if hour is None:
+                    raise PydanticCustomError(
+                        "missing_birth_hour",
+                        f"缺少 {prefix}birth_hour；如确实未知请显式设置 {prefix}birth_time_unknown=True",
+                        {"path": f"{prefix}birth_hour"},
+                    )
+                if second is not None and not minute_set:
+                    raise PydanticCustomError(
+                        "birth_second_requires_minute",
+                        f"{prefix}birth_second需要显式提供{prefix}birth_minute；不能替未知分钟填0",
+                        {
+                            "path": f"{prefix}birth_minute",
+                            "required_with": f"{prefix}birth_second",
+                        },
+                    )
         return self
 
 

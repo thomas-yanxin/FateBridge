@@ -50,13 +50,18 @@ _STEM_COMB_SET = {frozenset((a, b)) for a, b, _ in STEM_COMBINATIONS}
 def cross_chart_relations(first: Pillars, second: Pillars) -> dict[str, Any]:
     """Cross-chart pairs (incl. 六破, 暗合, partial punishments), triples, half-triples, and arch pairs."""
     charts = {"person1": first, "person2": second}
+    first_order = tuple(pos for pos in ORDER if pos in first)
+    second_order = tuple(pos for pos in ORDER if pos in second)
     pillars = {
-        f"{role}.{pos}": natal[pos] for role, natal in charts.items() for pos in ORDER
+        f"{role}.{pos}": natal[pos]
+        for role, natal in charts.items()
+        for pos in ORDER
+        if pos in natal
     }
     pair_facts = [
         row
-        for left in ORDER
-        for right in ORDER
+        for left in first_order
+        for right in second_order
         for row in pair_relations(f"person1.{left}", f"person2.{right}", pillars)
     ]
     for source, (stem, _) in pillars.items():
@@ -189,7 +194,7 @@ def analyze_cross_shensha(first: Pillars, second: Pillars) -> dict[str, Any]:
 
     def _one_way(src: Pillars, dst: Pillars) -> list[dict[str, Any]]:
         hits: list[dict[str, Any]] = []
-        dst_branches = {pos: dst[pos][1] for pos in ORDER}
+        dst_branches = {pos: dst[pos][1] for pos in ORDER if pos in dst}
         s_day_stem, s_day_branch = src["day"]
         s_year_branch = src["year"][1]
 

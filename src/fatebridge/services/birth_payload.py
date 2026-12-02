@@ -105,5 +105,6 @@ def build_destiny_payload(
                 "shengong",
                 "dayun_exact_onset_hour",
             ],
+            zi_hour_policy=context.zi_hour_policy,
         )
     return payload
