@@ -159,49 +159,9 @@ class ShenshaTable(PartialOutput):
     wenchang: ShenshaEntry | None = None
 
 
-class MonthModelBoundary(PartialOutput):
-    name: str | None = None
-    month_branch: str | None = None
-    datetime_utc: str | None = None
-    julian_day_tt: float | None = None
-    ephemeris_model: str | None = None
-    role: str | None = None
-    native_retflags: list[int] | None = None
-
-
-class ActiveMonthModelDifference(PartialOutput):
-    name: str | None = None
-    selected: MonthModelBoundary | None = None
-    native: MonthModelBoundary | None = None
-    selected_has_passed: bool | None = None
-    native_has_passed: bool | None = None
-    selected_minus_native_seconds_tt: float | None = None
-
-
-class MonthModelComparison(PartialOutput):
-    status: str | None = None
-    calculation_month_branch: str | None = None
-    native_month_branch: str | None = None
-    month_changed: bool | None = None
-    coverage_complete: bool | None = None
-    primary_context_consistent: bool | None = None
-    comparison_utc: str | None = None
-    compared_month_boundaries: int | None = None
-    missing_native_probes: list[str] | None = None
-    selected_models: list[str] | None = None
-    native_models: list[str] | None = None
-    active_boundary_differences: list[ActiveMonthModelDifference] | None = None
-    selected_previous_boundary: MonthModelBoundary | None = None
-    selected_next_boundary: MonthModelBoundary | None = None
-    native_previous_boundary: MonthModelBoundary | None = None
-    native_next_boundary: MonthModelBoundary | None = None
-    scope: str | None = None
-
-
 class LiuyaoEvidence(PartialOutput):
     ruleset_id: str | None = None
     ruleset_version: str | None = None
-    month_model_comparison: MonthModelComparison | None = None
     lines: list[LineEvidence] | None = None
     fanfu: FanfuEvidence | None = None
     moving_text: ClassicalTextEvidence | None = None

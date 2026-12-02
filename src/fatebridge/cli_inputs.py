@@ -17,7 +17,7 @@ def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
             else Path(path_arg).expanduser().read_text(encoding="utf-8")
         )
         return json.loads(raw_text)
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, RuntimeError, json.JSONDecodeError) as exc:
         raise ValueError(f"{label} 必须为可读的合法 JSON 文件或标准输入") from exc
 
 

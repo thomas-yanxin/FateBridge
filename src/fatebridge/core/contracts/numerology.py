@@ -107,9 +107,13 @@ class NumerologyClockInput(PartialOutput):
     supplied_components: (
         list[Literal["hour", "minute", "second", "fractional_second"]] | None
     ) = None
-    omitted_components: list[Literal["second", "fractional_second"]] | None = None
+    omitted_components: (
+        list[Literal["minute", "second", "fractional_second"]] | None
+    ) = None
     fractional_digits: int | None = Field(default=None, ge=0, le=6)
-    calculation_defaults: dict[Literal["second", "microsecond"], int] | None = None
+    calculation_defaults: (
+        dict[Literal["minute", "second", "microsecond"], int] | None
+    ) = None
     uncertainty_interval: None = None
     observed_precision_certified: (
         Annotated[Literal[False], BeforeValidator(_uncertified_clock_precision)] | None

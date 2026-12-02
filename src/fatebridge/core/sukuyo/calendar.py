@@ -46,6 +46,7 @@ from fatebridge.core.sukuyo.texts import (
     taibai_direction_reference,
     travel_direction_evidence,
 )
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import UTCCalendar, parse_microsecond_iso_datetime
 from fatebridge.utils.errors import UNRESOLVED_OFFSET_MESSAGE
 from fatebridge.utils.timezones import (
@@ -766,6 +767,7 @@ def calendar_mansion(
     time_text: str | None = None,
     zone: str | None = None,
     *,
+    utc_offset: str | None = None,
     leap_month_policy: str = "unresolved",
     calendar_profile: str = DEFAULT_PROFILE,
     calendar_day_part: str | None = None,
@@ -787,7 +789,16 @@ def calendar_mansion(
         )
         if naive.tzinfo is not None:
             raise ValueError("time不得内嵌时区；请使用zone")
-        moment = localize_datetime(naive, selected_zone)
+        moment = (
+            resolve_civil_clock(
+                naive,
+                selected_zone,
+                utc_offset,
+                offset_field="analysis_utc_offset",
+            )
+            if utc_offset is not None
+            else localize_datetime(naive, selected_zone)
+        )
         input_moment = moment.isoformat()
         try:
             validate_local_clock(moment)

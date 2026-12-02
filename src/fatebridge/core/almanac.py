@@ -1440,14 +1440,15 @@ def get_lunar_context(
         context["year_jieqi_ganzhi"] = f"{pillars['year'][0]}{pillars['year'][1]}"
         context["month_ganzhi"] = f"{pillars['month'][0]}{pillars['month'][1]}"
         context["day_ganzhi"] = f"{pillars['day'][0]}{pillars['day'][1]}"
-        context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
-        context["meihua"] = derive_meihua_hexagram(
-            # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
-            year_branch=ZHI[(lunar.year - 4) % 12],
-            lunar_month=lunar.month,
-            lunar_day=lunar.day,
-            hour_branch=ZHI[((label.time_parts[0] + 1) // 2) % 12],
-        )
+        if "hour" in pillars:
+            context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
+            context["meihua"] = derive_meihua_hexagram(
+                # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
+                year_branch=ZHI[(lunar.year - 4) % 12],
+                lunar_month=lunar.month,
+                lunar_day=lunar.day,
+                hour_branch=ZHI[((label.time_parts[0] + 1) // 2) % 12],
+            )
 
     return context
 

@@ -531,7 +531,7 @@ def test_window_policy_conditional_notes_on_western_requests() -> None:
     )
     assert (
         WesternTimingRequest.window_policy.compact_badge()
-        == "<=20y (<=366d with transit)"
+        == "<=20y (<=366d with transit; transit single-bound default 30d)"
     )
     assert (
         WesternZodiacalReleasingRequest.window_policy.compact_badge()

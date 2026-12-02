@@ -25,8 +25,9 @@ from fatebridge.core.requests.timing import (
 )
 from fatebridge.core.requests.western_events import AstroElectionRequest
 from fatebridge.core.requests.western_timing import (
+    WesternLunarReturnRequest,
     WesternPrimaryDirectionsRequest,
-    WesternReturnTimingRequest,
+    WesternSolarReturnRequest,
     WesternTimingRequest,
     WesternTransitRequest,
     WesternZodiacalReleasingRequest,
@@ -256,7 +257,8 @@ def test_window_pushdown_for_pd_chart_bazi_luck_cycles_and_guolao() -> None:
 
 def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
     for cls in (
-        WesternReturnTimingRequest,
+        WesternLunarReturnRequest,
+        WesternSolarReturnRequest,
         WesternTransitRequest,
         WesternTimingRequest,
     ):
@@ -264,11 +266,11 @@ def test_analysis_location_mixin_atomic_validation_and_wiring() -> None:
 
     # Partial relocation rejected atomically
     with pytest.raises(ValidationError) as exc:
-        WesternReturnTimingRequest(**_BIRTH_ASTRO, analysis_longitude=0.0)
+        WesternSolarReturnRequest(**_BIRTH_ASTRO, analysis_longitude=0.0)
     assert any(e["type"] == "incomplete_analysis_location" for e in exc.value.errors())
 
     # analysis_place resolves all three atomically
-    req = WesternReturnTimingRequest(**_BIRTH_ASTRO, analysis_place="伦敦")
+    req = WesternSolarReturnRequest(**_BIRTH_ASTRO, analysis_place="伦敦")
     assert req.analysis_longitude is not None
     assert req.analysis_latitude is not None
     assert req.analysis_timezone is not None

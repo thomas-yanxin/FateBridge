@@ -45,9 +45,36 @@ def _latest_solar_event(
     return None
 
 
+def _solar_altitude_degrees(jd_ut: float, lon: float, lat: float) -> float | None:
+    geopos = (lon, lat, 0.0)
+    for ephe_flag in (swe.FLG_SWIEPH, swe.FLG_MOSEPH):
+        try:
+            xx, _ = ephemeris_call(
+                "calc_ut",
+                jd_ut,
+                swe.SUN,
+                ephe_flag | swe.FLG_EQUATORIAL,
+            )
+            azalt_res = ephemeris_call(
+                "azalt",
+                jd_ut,
+                swe.EQU2HOR,
+                geopos,
+                0.0,
+                0.0,
+                (float(xx[0]), float(xx[1]), float(xx[2])),
+            )
+            return float(azalt_res[1])
+        except EphemerisSourceError:
+            raise
+        except native_ephemeris_errors(swe):
+            continue
+    return None
+
+
 def _sunrise_sunset_diurnal(
     instant: datetime, latitude: float, longitude: float
-) -> tuple[bool, float, float] | None:
+) -> tuple[bool, float | None, float | None, float | None] | None:
     utc = utc_calendar(instant)
     y, m, d = utc.date_parts
     hh, mm, ss, us = utc.time_parts
@@ -58,9 +85,12 @@ def _sunrise_sunset_diurnal(
     set_jd = _latest_solar_event(
         jd_ut, swe.CALC_SET | swe.BIT_DISC_CENTER, longitude, latitude
     )
-    if rise_jd is None or set_jd is None:
-        return None
-    return (rise_jd > set_jd), rise_jd, set_jd
+    if rise_jd is not None and set_jd is not None:
+        return (rise_jd > set_jd), rise_jd, set_jd, None
+    alt = _solar_altitude_degrees(jd_ut, longitude, latitude)
+    if alt is not None:
+        return (alt >= -0.833), None, None, alt
+    return None
 
 
 def resolve_diurnal(
@@ -82,6 +112,7 @@ def resolve_diurnal(
     astronomical = False
     rise_jd: float | None = None
     set_jd: float | None = None
+    solar_alt: float | None = None
     if explicit is not None:
         selected = explicit
         source = "explicit_parameter"
@@ -93,10 +124,18 @@ def resolve_diurnal(
             )
         astro = _sunrise_sunset_diurnal(instant, float(latitude), float(longitude))
         if astro is not None:
-            selected, rise_jd, set_jd = astro
+            selected, rise_jd, set_jd, solar_alt = astro
             astronomical = True
-            source = "sunrise_sunset_ephemeris"
-            basis = f"按经纬度({longitude:.2f},{latitude:.2f})日出日落界定：{'昼贵' if selected else '夜贵'}。"
+            if rise_jd is not None and set_jd is not None:
+                source = "sunrise_sunset_ephemeris"
+                basis = f"按经纬度({longitude:.2f},{latitude:.2f})日出日落界定：{'昼贵' if selected else '夜贵'}。"
+            else:
+                source = (
+                    "polar_day_solar_altitude"
+                    if selected
+                    else "polar_night_solar_altitude"
+                )
+                basis = f"极区当前24小时无日出/日落（太阳高度={solar_alt:.2f}°），按实测{'极昼取昼贵' if selected else '极夜取夜贵'}。"
         else:
             selected = hour_branch in DAY_BRANCHES
             source = "hour_branch_convention_fallback"
@@ -117,7 +156,9 @@ def resolve_diurnal(
         "astronomical_boundary_computed": astronomical,
         "basis": basis,
     }
-    if astronomical:
+    if astronomical and rise_jd is not None and set_jd is not None:
         result["sunrise_jd_ut"] = rise_jd
         result["sunset_jd_ut"] = set_jd
+    elif astronomical and solar_alt is not None:
+        result["solar_altitude_deg"] = round(solar_alt, 4)
     return result

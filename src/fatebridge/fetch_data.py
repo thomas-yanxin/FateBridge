@@ -14,6 +14,8 @@ from fatebridge.core.ephemeris_download import (
     fetch_datasets_report,
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
+from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.runtime import load_runtime_env
 
 
 def build_fetch_data_parser(
@@ -28,7 +30,7 @@ def build_fetch_data_parser(
         "datasets",
         nargs="*",
         choices=[*ALL_DATASETS, "all"],
-        default=[],
+        default=None,
         help=(
             "Datasets to download or verify (default: de440_solar). "
             "'all' selects all GitHub Release datasets (de440_solar, de441, solar_spk)."
@@ -71,6 +73,7 @@ def build_fetch_data_parser(
     target.add_argument(
         "--pretty",
         action="store_true",
+        default=False if parser is None else argparse.SUPPRESS,
         help="Indent JSON output.",
     )
     return target
@@ -93,14 +96,15 @@ def run_fetch_data(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    load_runtime_env()
     parser = build_fetch_data_parser()
     args = parser.parse_args(argv)
     try:
         report = run_fetch_data(args)
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, ParameterError) as error:
         print(f"error: {error}", file=sys.stderr)
-        return 1
-    if args.pretty:
+        return 2 if isinstance(error, ParameterError) else 1
+    if getattr(args, "pretty", False):
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))

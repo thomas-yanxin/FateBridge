@@ -534,6 +534,9 @@ class VedicChartOutput(JyotishIndia, ProjectedOutput):
 
 class VimshottariDashaOutput(Vimshottari, ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    ephemeris_model: str | None = None
+    ephemeris_models: list[str] | None = None
+    clock_precision_note: str | None = None
     analysis_context: AnalysisContext | None = None
     ashtottari: Object | None = None
     chara: Object | None = None

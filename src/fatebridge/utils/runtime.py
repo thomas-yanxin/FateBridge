@@ -20,6 +20,14 @@ def load_runtime_env(
     override: bool = False,
 ) -> dict[str, str]:
     """Load plain key/value pairs into the environment and return the applied values."""
+    if path is None and os.environ.get(
+        "FATEBRIDGE_DISABLE_DOTENV", ""
+    ).strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }:
+        return {}
 
     env_path = Path(path) if path is not None else DEFAULT_ENV_PATH
     if not env_path.exists():

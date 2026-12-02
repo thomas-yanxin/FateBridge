@@ -19,10 +19,7 @@ from fatebridge.core.liuyao.casting import (
     random_coin_tosses,
     validate_hexagram_code,
 )
-from fatebridge.core.liuyao.evidence import (
-    build_liuyao_evidence,
-    month_model_comparison,
-)
+from fatebridge.core.liuyao.evidence import build_liuyao_evidence
 from fatebridge.core.liuyao.najia import (
     build_sixyao_enrichment,
     compute_gua_shen,
@@ -338,18 +335,6 @@ def build_sixyao_result(
         focus_kind=focus_kind,
         timing_days=timing_days,
     )
-
-    month_context = context["calendar_context"]["bazi_month_boundary"]
-    comparison = month_model_comparison(
-        context["moment"],
-        month_branch=month_context["branch"],
-        boundary_models=(
-            month_context["start_term"]["ephemeris_model"],
-            month_context["next_term"]["ephemeris_model"],
-        ),
-    )
-    if comparison is not None:
-        evidence["month_model_comparison"] = comparison
 
     _, changed_chart = build_sixyao_enrichment(
         changed_hexagram_binary_code, changed_hexagram_binary_code, day_gan or None

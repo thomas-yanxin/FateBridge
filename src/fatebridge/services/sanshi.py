@@ -79,13 +79,6 @@ def calculate_liureng_gods(
     birth_year_boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
 ) -> dict[str, Any]:
     derivation: dict[str, Any] | None = None
-    if birth_date is not None:
-        derivation = derive_birth_year_fate_from_date(
-            birth_date,
-            date(analysis_year, analysis_month, analysis_day),
-            boundary=birth_year_boundary,
-            timezone_name=analysis_timezone or DEFAULT_BIRTH_TIMEZONE,
-        )
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -99,6 +92,15 @@ def calculate_liureng_gods(
         use_true_solar_time=use_true_solar_time,
         true_solar_explicit=true_solar_explicit,
     )
+    if birth_date is not None:
+        analysis_moment = localize_datetime(seed.input_datetime, seed.timezone)
+        derivation = derive_birth_year_fate_from_date(
+            birth_date,
+            analysis_moment.date(),
+            analysis_moment=analysis_moment,
+            boundary=birth_year_boundary,
+            timezone_name=analysis_timezone or DEFAULT_BIRTH_TIMEZONE,
+        )
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -188,6 +190,7 @@ def calculate_liureng_runyear(
         person.birth_timezone, person.birth_place, person.birth_longitude
     )
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
     birth_moment, birth_clock = resolve_runyear_birth_clock(
         datetime(
             person.birth_year,
@@ -209,27 +212,70 @@ def calculate_liureng_runyear(
     # A same-zone datetime comparison ignores fold and orders wall labels.
     # Birth/analysis chronology must instead compare physical UTC instants.
     analysis_civil = localize_datetime(seed.input_datetime, seed.timezone)
-    if utc_ordering_key(analysis_civil) < utc_ordering_key(birth_moment):
+    if unknown_hour:
+        analysis_in_birth = localize_datetime(analysis_civil, birth_zone)
+        if analysis_in_birth.date() < birth_date_obj:
+            raise ParameterError(
+                "行年分析日期不能早于出生日期",
+                [{"path": "analysis_year", "code": "chronology_error"}],
+            )
+    elif utc_ordering_key(analysis_civil) < utc_ordering_key(birth_moment):
         raise ParameterError(
             "行年分析日期不能早于出生日期",
             [{"path": "analysis_year", "code": "chronology_error"}],
         )
-    if birth_year_boundary == "lichun":
-        birth_effective_year = get_bazi_year(birth_moment, birth_zone)
+
+    def _effective_year_for_instant(moment_dt: datetime) -> int:
+        if birth_year_boundary == "lichun":
+            return get_bazi_year(moment_dt, birth_zone)
+        lunar_ctx = get_lunar_context(moment_dt, timezone_name=birth_zone)
+        lunar_year = lunar_ctx.get("year") if lunar_ctx is not None else None
+        if not isinstance(lunar_year, int) or isinstance(lunar_year, bool):
+            raise ParameterError(
+                "行年需要出生日期的农历年",
+                [{"path": "birth_year", "code": "out_of_supported_range"}],
+            )
+        return lunar_year
+
+    birth_year_candidates: list[int] | None = None
+    if unknown_hour:
+        from dateutil.tz import resolve_imaginary
+
+        early_birth = resolve_imaginary(
+            localize_datetime(
+                datetime(
+                    birth_date_obj.year,
+                    birth_date_obj.month,
+                    birth_date_obj.day,
+                    0,
+                    0,
+                    0,
+                ),
+                birth_zone,
+            )
+        )
+        late_birth = resolve_imaginary(
+            localize_datetime(
+                datetime(
+                    birth_date_obj.year,
+                    birth_date_obj.month,
+                    birth_date_obj.day,
+                    23,
+                    59,
+                    59,
+                    999999,
+                ),
+                birth_zone,
+            )
+        )
+        assert isinstance(early_birth, datetime) and isinstance(late_birth, datetime)
+        early_year = _effective_year_for_instant(early_birth)
+        late_year = _effective_year_for_instant(late_birth)
+        if early_year != late_year:
+            birth_year_candidates = sorted({early_year, late_year})
+        birth_effective_year = early_year
     else:
-        birth_lunar = get_lunar_context(birth_moment, timezone_name=birth_zone)
-        if birth_lunar is None:
-            raise ParameterError(
-                "行年需要出生日期的农历年",
-                [{"path": "birth_year", "code": "out_of_supported_range"}],
-            )
-        birth_lunar_year = birth_lunar.get("year")
-        if not isinstance(birth_lunar_year, int):
-            raise ParameterError(
-                "行年需要出生日期的农历年",
-                [{"path": "birth_year", "code": "out_of_supported_range"}],
-            )
-        birth_effective_year = birth_lunar_year
+        birth_effective_year = _effective_year_for_instant(birth_moment)
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -257,6 +303,9 @@ def calculate_liureng_runyear(
     )
     runyear["engine"] = "fatebridge-offline"
     runyear["birth_civil_clock"] = birth_clock
+    if birth_year_candidates is not None:
+        runyear["birth_year_boundary_uncertain"] = True
+        runyear["birth_year_candidates"] = birth_year_candidates
     runyear["year_fate"] = build_year_fate(
         liureng,
         day_ganzhi="".join(seed.pillars["day"]),
@@ -453,11 +502,26 @@ def calculate_jinkou_analysis(
         )
     di_fen_zh = BRANCH_TO_ZH[di_fen] if di_fen is not None else None
     natal_branch_zh = BRANCH_TO_ZH[natal_branch] if natal_branch is not None else None
+    seed = build_analysis_seed(
+        analysis_year=analysis_year,
+        analysis_month=analysis_month,
+        analysis_day=analysis_day,
+        analysis_hour=analysis_hour,
+        analysis_minute=analysis_minute,
+        analysis_second=analysis_second,
+        analysis_timezone=analysis_timezone,
+        analysis_utc_offset=analysis_utc_offset,
+        analysis_longitude=analysis_longitude,
+        use_true_solar_time=use_true_solar_time,
+        true_solar_explicit=true_solar_explicit,
+    )
     derivation: dict[str, Any] | None = None
     if birth_date is not None:
+        analysis_moment = localize_datetime(seed.input_datetime, seed.timezone)
         derivation = derive_birth_year_fate_from_date(
             birth_date,
-            date(analysis_year, analysis_month, analysis_day),
+            analysis_moment.date(),
+            analysis_moment=analysis_moment,
             boundary=birth_year_boundary,
             timezone_name=analysis_timezone or DEFAULT_BIRTH_TIMEZONE,
         )
@@ -595,6 +659,7 @@ def calculate_sanshiunited_analysis(
     liuren_shehai_method: ShehaiMethod = "depth_first",
     liuren_harm_include_terminal: bool = False,
     use_true_solar_time: bool = True,
+    true_solar_explicit: bool = True,
     corner_lodging: Literal[
         "unassessed", "first_branch", "second_branch", "both"
     ] = "both",
@@ -621,5 +686,6 @@ def calculate_sanshiunited_analysis(
         liuren_shehai_method=liuren_shehai_method,
         liuren_harm_include_terminal=liuren_harm_include_terminal,
         use_true_solar_time=use_true_solar_time,
+        true_solar_explicit=true_solar_explicit,
         corner_lodging=corner_lodging,
     )

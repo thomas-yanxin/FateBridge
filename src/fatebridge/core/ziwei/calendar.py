@@ -84,7 +84,9 @@ def lunar_year_bounds(lunar_year: int) -> tuple[date, date]:
         return LUNAR_SUPPLEMENT_START, LUNAR_SUPPLEMENT_END
     if lunar_year == 1899 and next_cny is not None:
         return LUNAR_SUPPORTED_SOLAR_START, next_cny - timedelta(days=1)
-    return date(lunar_year, 1, 1), date(lunar_year, 12, 31)
+    raise ValueError(
+        f"农历年区间仅支持农历 1900 至 2100 年（及 1899 年尾边界），不支持 {lunar_year} 年"
+    )
 
 
 @lru_cache(maxsize=128)
@@ -100,13 +102,9 @@ def lunar_month_bounds_for_year(
     if LunarDate is None or not 1900 <= lunar_year <= 2100:
         if lunar_year == 1899 and LunarDate is not None:
             return {12: lunar_year_bounds(1899)}
-        return {
-            m: (
-                date(lunar_year, m, 1),
-                date(lunar_year, m, monthrange(lunar_year, m)[1]),
-            )
-            for m in range(1, 13)
-        }
+        raise ValueError(
+            f"农历月区间仅支持农历 1900 至 2100 年（及 1899 腊月边界），不支持 {lunar_year} 年"
+        )
 
     year_start, year_end = lunar_year_bounds(lunar_year)
     bounds: dict[int, tuple[date, date]] = {}
@@ -316,23 +314,46 @@ def build_ziwei_analysis_seed(
     analysis_minute: int = 0,
     analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
+    resolved_datetime: datetime | None = None,
 ) -> MetaphysicsSeed:
     """Resolve target clock + lunar/day/hour pillars without solar-term ephemeris."""
     timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
-    civil = resolve_civil_clock(
-        datetime(
-            analysis_year,
-            analysis_month,
-            analysis_day,
-            analysis_hour,
-            analysis_minute,
-            0,
-        ),
-        timezone_name,
-        analysis_utc_offset,
-        offset_field="analysis_utc_offset",
-        timezone_field="analysis_timezone",
-    )
+    if resolved_datetime is not None:
+        if resolved_datetime.tzinfo is None:
+            civil = resolve_civil_clock(
+                resolved_datetime,
+                timezone_name,
+                analysis_utc_offset,
+                offset_field="analysis_utc_offset",
+                timezone_field="analysis_timezone",
+            )
+        else:
+            if analysis_utc_offset is not None:
+                expected = resolve_civil_clock(
+                    resolved_datetime.replace(tzinfo=None),
+                    timezone_name,
+                    analysis_utc_offset,
+                    offset_field="analysis_utc_offset",
+                    timezone_field="analysis_timezone",
+                )
+                if expected.utcoffset() != resolved_datetime.utcoffset():
+                    raise ValueError("analysis_utc_offset 与已解析分析时刻的偏移不一致")
+            civil = resolved_datetime
+    else:
+        civil = resolve_civil_clock(
+            datetime(
+                analysis_year,
+                analysis_month,
+                analysis_day,
+                analysis_hour,
+                analysis_minute,
+                0,
+            ),
+            timezone_name,
+            analysis_utc_offset,
+            offset_field="analysis_utc_offset",
+            timezone_field="analysis_timezone",
+        )
     clock = NominalClockLabel.from_local_datetime(civil)
     y, m, d = clock.date_parts
     hour = clock.time_parts[0]
@@ -613,12 +634,15 @@ def calendar_basis(
         reference.local_ordinal,
         ((hour * 60 + minute) * 60 + second) * 1000000 + microsecond,
     )
+    ref_date = date(ry, rm, rd)
     if reference_label.ordinal == civil_ordinal:
-        reference_context = civil_context
+        reference_context: dict[str, Any] | None = civil_context
     elif reference_label.ordinal == placement_label.ordinal:
         reference_context = placement_context
+    elif LUNAR_SUPPORTED_SOLAR_START <= ref_date <= LUNAR_SUPPLEMENT_END:
+        reference_context = fast_lunar_dict(ref_date)
     else:
-        reference_context = fast_lunar_dict(date(ry, rm, rd))
+        reference_context = None
 
     result: dict[str, Any] = {
         "method_id": "ziwei_calendar_basis_v2",
@@ -736,32 +760,24 @@ def nominal_age_calendar(
     if resolved_year_divide == "exact":
         birth_effective_year = get_bazi_year(birth, birth_seed.timezone)
         target_effective_year = get_bazi_year(target, birth_seed.timezone)
-        if resolved_age_divide == "birthday":
-            year_diff = target_eff_date.year - birth_eff_date.year
-            after_or_on_bday = (target_eff_date.month, target_eff_date.day) >= (
-                birth_eff_date.month,
-                birth_eff_date.day,
-            )
-            age = year_diff + (1 if after_or_on_bday else 0)
-        else:
-            age = target_effective_year - birth_effective_year + 1
     else:
         birth_effective_year = int(birth_lunar["year"])
         target_effective_year = int(target_lunar["year"])
-        year_diff = target_effective_year - birth_effective_year
-        if resolved_age_divide == "birthday":
-            after_or_on_bday = (
-                int(target_lunar["month"]),
-                int(bool(target_lunar["is_leap_month"])),
-                int(target_lunar["day"]),
-            ) >= (
-                int(birth_lunar["month"]),
-                int(bool(birth_lunar["is_leap_month"])),
-                int(birth_lunar["day"]),
-            )
-            age = year_diff + (1 if after_or_on_bday else 0)
-        else:
-            age = year_diff + 1
+
+    if resolved_age_divide == "birthday":
+        year_diff = int(target_lunar["year"]) - int(birth_lunar["year"])
+        after_or_on_bday = (
+            int(target_lunar["month"]),
+            int(bool(target_lunar["is_leap_month"])),
+            int(target_lunar["day"]),
+        ) >= (
+            int(birth_lunar["month"]),
+            int(bool(birth_lunar["is_leap_month"])),
+            int(birth_lunar["day"]),
+        )
+        age = year_diff + (1 if after_or_on_bday else 0)
+    else:
+        age = target_effective_year - birth_effective_year + 1
 
     if age < 1:
         raise ValueError("同区农历岁序小于1；保留边界失败，不能强制钳为1")
@@ -775,9 +791,7 @@ def nominal_age_calendar(
         else fast_lunar_dict(target_civil_date)
     )
 
-    if resolved_age_divide == "birthday" and resolved_year_divide == "exact":
-        rule_label = "solar_birthday_increment_in_birth_timezone"
-    elif resolved_age_divide == "birthday":
+    if resolved_age_divide == "birthday":
         rule_label = "lunar_birthday_increment_in_birth_timezone"
     elif resolved_year_divide == "exact":
         rule_label = "target_lichun_year_minus_birth_lichun_year_plus_one"

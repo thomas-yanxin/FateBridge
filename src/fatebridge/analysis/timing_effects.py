@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
@@ -19,18 +19,20 @@ from fatebridge.core.bazi.relations import (
     collect_target_branch_relations,
 )
 from fatebridge.core.bazi.shensha import timing_shensha
-from fatebridge.core.bazi.strength import count_elements
+from fatebridge.core.bazi.strength import ELEMENT_COUNT_WEIGHTS, count_elements
 from fatebridge.core.bazi.timing import (
     TimingAnalysis,
     calculate_xiaoyun_pillar,
     calculate_xiaoyun_timeline,
 )
 from fatebridge.utils.birth_input import canonical_gender
+from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import (
     datetime_fromisoformat_preserving_offset as parse_iso_datetime,
 )
 from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, Element, get_shishen
+from fatebridge.utils.timezones import parse_timezone_name
 
 
 class ElementShareChange(TypedDict):
@@ -105,9 +107,9 @@ def analyze_element_strength_changes(
 
     return {
         "counting_basis": {
-            "visible_stem": 1.0,
-            "branch_element": 1.0,
-            "each_hidden_stem": 0.5,
+            "visible_stem": ELEMENT_COUNT_WEIGHTS["visible_stem"],
+            "branch_element": ELEMENT_COUNT_WEIGHTS["branch_element"],
+            "each_hidden_stem": ELEMENT_COUNT_WEIGHTS["each_hidden_stem"],
             "timing_layer_weights": "equal",
         },
         "original_distribution": original_distribution,
@@ -178,10 +180,93 @@ class TimingEffectsAnalysis:
             "selection_basis": selection_basis,
             "timeline": timeline,
         }
+        birth_time_unknown = "hour" not in birth_pillars
+        onset_interval: dict[str, str] | None = None
+        if birth_time_unknown:
+            tzinfo = parse_timezone_name(timezone_name)
+            birth_d = localize_datetime(birth_date, timezone_name).date()
+            day_start_naive = datetime(
+                birth_d.year, birth_d.month, birth_d.day, 0, 0, 0
+            )
+            preimages = local_interval_preimages(
+                day_start_naive, day_start_naive + timedelta(days=1), tzinfo
+            )
+            preimage_start = preimages[0][0].as_datetime()
+            preimage_end = preimages[-1][1].as_datetime()
+            assert preimage_start is not None and preimage_end is not None
+            day_start_dt = preimage_start.astimezone(tzinfo)
+            day_end_dt = (preimage_end - timedelta(microseconds=1)).astimezone(tzinfo)
+            res_early = TimingAnalysis.resolve_dayun_start(
+                day_start_dt, gender, timezone_name
+            )
+            tl_early = TimingAnalysis.build_dayun_timeline(
+                res_early, gender, (month_stem, month_branch), timezone_name
+            )
+            res_late = TimingAnalysis.resolve_dayun_start(
+                day_end_dt, gender, timezone_name
+            )
+            tl_late = TimingAnalysis.build_dayun_timeline(
+                res_late, gender, (month_stem, month_branch), timezone_name
+            )
+            onset_early = parse_iso_datetime(tl_early["start_at"])
+            onset_late = parse_iso_datetime(tl_late["start_at"])
+            earliest_onset = min(onset_early, onset_late, key=utc_ordering_key)
+            latest_onset = max(onset_early, onset_late, key=utc_ordering_key)
+            onset_interval = {
+                "earliest_start_at": earliest_onset.isoformat(),
+                "latest_start_at": latest_onset.isoformat(),
+            }
+
         if analysis_moment is not None:
             moment = localize_datetime(analysis_moment, timezone_name)
             instant = utc_ordering_key(moment)
             context["analysis_at"] = moment.isoformat()
+            birth_floor = day_start_dt if birth_time_unknown else resolution.birth
+            if instant < utc_ordering_key(birth_floor):
+                return {
+                    "status": "before_birth",
+                    "child_limit": timeline["child_limit"],
+                    "first_dayun": sequence[0],
+                    "timing_context": context,
+                    "message": "分析时刻早于出生时刻。",
+                }
+            if birth_time_unknown:
+                assert onset_interval is not None
+                before_early = instant < utc_ordering_key(onset_early)
+                before_late = instant < utc_ordering_key(onset_late)
+                idx_early = next(
+                    (
+                        i
+                        for i, item in enumerate(tl_early["periods"])
+                        if utc_ordering_key(parse_iso_datetime(item["start_at"]))
+                        <= instant
+                        < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                    ),
+                    len(tl_early["periods"]),
+                )
+                idx_late = next(
+                    (
+                        i
+                        for i, item in enumerate(tl_late["periods"])
+                        if utc_ordering_key(parse_iso_datetime(item["start_at"]))
+                        <= instant
+                        < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                    ),
+                    len(tl_late["periods"]),
+                )
+                if before_early != before_late or (
+                    not before_early and idx_early != idx_late
+                ):
+                    context["onset_interval"] = onset_interval
+                    return {
+                        "status": "dayun_onset_uncertain_hour_unknown",
+                        "birth_time_unknown": True,
+                        "onset_interval": onset_interval,
+                        "child_limit": timeline["child_limit"],
+                        "first_dayun": sequence[0],
+                        "timing_context": context,
+                        "message": "分析时刻落入未知生时大运起运/换运边界区间，实际状态取决于出生时刻。",
+                    }
             start_at = parse_iso_datetime(timeline["start_at"])
             before_start = instant < utc_ordering_key(start_at)
             period_index = next(
@@ -196,21 +281,33 @@ class TimingEffectsAnalysis:
             )
             dayun_age = elapsed_days_between(start_at, moment) / 365.2425
         else:
+            moment = None
             elapsed_age = analysis_age - resolution.nominal_days / 3
             before_start = elapsed_age < 0
             period_index = int(elapsed_age // 10)
             dayun_age = analysis_age - start_age
 
         if before_start:
-            if "hour" not in birth_pillars:
+            if birth_time_unknown:
                 return {
                     "status": "before_dayun_hour_unknown",
+                    **(
+                        {"onset_interval": onset_interval}
+                        if onset_interval is not None
+                        else {}
+                    ),
                     "child_limit": timeline["child_limit"],
                     "first_dayun": sequence[0],
                     "timing_context": context,
                     "message": "起运前小运依赖出生时柱；出生时辰未知故略去小运推算。",
                 }
-            nominal_age = max(1, int(analysis_age) + 1)
+            birth_bazi_year = get_bazi_year(resolution.birth, timezone_name)
+            target_bazi_year = (
+                get_bazi_year(moment, timezone_name)
+                if moment is not None
+                else birth_bazi_year + int(analysis_age)
+            )
+            nominal_age = max(1, target_bazi_year - birth_bazi_year + 1)
             xiaoyun = calculate_xiaoyun_pillar(
                 birth_pillars["hour"], gender, start_info["year_stem"], nominal_age
             )
@@ -281,6 +378,11 @@ class TimingEffectsAnalysis:
         day_stem = birth_pillars["day"][0]
         return {
             "timing_context": context,
+            **(
+                {"birth_time_unknown": True, "onset_interval": onset_interval}
+                if birth_time_unknown and onset_interval is not None
+                else {}
+            ),
             "dayun_info": {
                 **current_dayun,
                 "stem_ten_god": get_shishen(day_stem, current_dayun["stem"]),

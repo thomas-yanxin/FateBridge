@@ -22,6 +22,7 @@ from fatebridge.core.jyotish.ephemeris import (
     uncertainty_sample_offsets,
 )
 from fatebridge.core.jyotish.jyotish import build_india
+from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
@@ -42,12 +43,20 @@ def _default_delhi_if_no_place(
     birth_longitude: float | None,
     birth_latitude: float | None,
 ) -> tuple[float | None, float | None]:
+    if (birth_longitude is None) != (birth_latitude is None):
+        missing = "birth_latitude" if birth_longitude is not None else "birth_longitude"
+        raise ParameterError(
+            f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
+            [{"path": missing, "code": "incomplete_birth_location"}],
+        )
     place_text = (birth_place or "").strip()
-    if not place_text or place_text == "未提供":
-        if birth_longitude is None:
-            birth_longitude = _DEFAULT_DELHI_LONGITUDE
-        if birth_latitude is None:
-            birth_latitude = _DEFAULT_DELHI_LATITUDE
+    if (
+        (not place_text or place_text == "未提供")
+        and birth_longitude is None
+        and birth_latitude is None
+    ):
+        birth_longitude = _DEFAULT_DELHI_LONGITUDE
+        birth_latitude = _DEFAULT_DELHI_LATITUDE
     return birth_longitude, birth_latitude
 
 
@@ -233,6 +242,9 @@ def calculate_vimshottari(
         ephemeris_policy=ephemeris_policy,
     )
     moon_lon = pos["longitudes"]["moon"]
+    sampled_models: set[str] = {
+        str(m) for m in (pos.get("ephemeris_models") or ()) if isinstance(m, str) and m
+    }
 
     result = vimshottari(
         birth.utc_calendar,
@@ -262,17 +274,38 @@ def calculate_vimshottari(
             if off == 0.0:
                 grid.observe_moon(0.0, moon_lon)
             else:
-                sample_lon = moon_longitude(
+                sample = moon_longitude(
                     birth,
                     moment=base_utc + timedelta(seconds=off),
                     ayanamsa=ayanamsa,
                     ephemeris_policy=ephemeris_policy,
-                )["moon_longitude"]
-                grid.observe_moon(off, sample_lon)
+                )
+                sample_model = sample.get("ephemeris_model")
+                if isinstance(sample_model, str) and sample_model:
+                    sampled_models.add(sample_model)
+                grid.observe_moon(off, sample["moon_longitude"])
         result["birth_time_sensitivity"] = grid.result()
 
+    sorted_models = sorted(sampled_models)
+    downgraded_models = [m for m in sorted_models if is_downgraded_ephemeris_model(m)]
+    effective_model = (
+        downgraded_models[0]
+        if downgraded_models
+        else (sorted_models[0] if sorted_models else None)
+    )
     output: dict[str, Any] = {
         **result,
+        "ephemeris_model": effective_model,
+        "ephemeris_models": sorted_models,
+        **(
+            {
+                "clock_precision_note": "analysis_hour_and_minute_omitted_using_local_midnight_anchor"
+            }
+            if analysis_year is not None
+            and analysis_hour is None
+            and analysis_minute is None
+            else {}
+        ),
         "analysis_context": {
             "analysis_datetime": analysis.isoformat(),
             "timezone": target_timezone,

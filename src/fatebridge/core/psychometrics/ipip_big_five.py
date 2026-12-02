@@ -15,6 +15,7 @@ from fatebridge.core.psychometrics.engine import (
     ScaleSpec,
     ScaleStatus,
     build_scale_provenance,
+    compute_response_diagnostics,
     list_scale_items,
     score_likert_scale,
 )
@@ -364,20 +365,19 @@ def score_ipip_big_five(
         ),
     }
 
-    answered_raw = [
-        answers[item.item_id] for item in IPIP_BIG_FIVE_ITEMS if item.item_id in answers
-    ]
-    n_answered = len(answered_raw)
+    diag = compute_response_diagnostics(
+        answers, item_ids=[item.item_id for item in IPIP_BIG_FIVE_ITEMS]
+    )
+    raw_answered = diag["answered_count"]
+    n_answered = (
+        raw_answered
+        if isinstance(raw_answered, int) and not isinstance(raw_answered, bool)
+        else 0
+    )
     response_validity: dict[str, JsonValue] = {
-        "straight_lining": n_answered >= 2 and len(set(answered_raw)) == 1,
-        "extreme_response_rate": (
-            round(sum(1 for val in answered_raw if val in (1, 5)) / n_answered, 4)
-            if n_answered > 0
-            else None
-        ),
-        "acquiescence_mean": (
-            round(sum(answered_raw) / n_answered, 4) if n_answered > 0 else None
-        ),
+        "straight_lining": bool(diag["is_straightlined"]),
+        "extreme_response_rate": diag["extreme_response_ratio"],
+        "acquiescence_mean": diag["raw_mean"],
         "answered_count": n_answered,
     }
 

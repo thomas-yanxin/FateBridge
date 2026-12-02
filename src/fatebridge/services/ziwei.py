@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from calendar import monthrange
 from collections.abc import Sequence
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from fatebridge.core.almanac import GAN
@@ -94,7 +94,7 @@ def _resolve_ziwei_analysis_clock(
     analysis_timezone: str,
     window_start: str | None = None,
     window_end: str | None = None,
-) -> tuple[tuple[int, int, int, int, int], dict[str, Any]]:
+) -> tuple[datetime | None, tuple[int, int, int, int, int], dict[str, Any]]:
     fields = (
         "analysis_year",
         "analysis_month",
@@ -120,58 +120,54 @@ def _resolve_ziwei_analysis_clock(
             )
             anchor_dt = win.start_local
             return (
-                anchor_dt.year,
-                anchor_dt.month,
-                anchor_dt.day,
-                anchor_dt.hour,
-                anchor_dt.minute,
-            ), {
-                "basis": "window_anchor_start",
-                "provided_fields": [],
-                "defaulted_from_clock": [],
-                "fixed_defaults": {
-                    "analysis_year": anchor_dt.year,
-                    "analysis_month": anchor_dt.month,
-                    "analysis_day": anchor_dt.day,
-                    "analysis_hour": anchor_dt.hour,
-                    "analysis_minute": anchor_dt.minute,
+                anchor_dt,
+                (
+                    anchor_dt.year,
+                    anchor_dt.month,
+                    anchor_dt.day,
+                    anchor_dt.hour,
+                    anchor_dt.minute,
+                ),
+                {
+                    "basis": "window_anchor_start",
+                    "provided_fields": [],
+                    "defaulted_from_clock": [],
+                    "fixed_defaults": {
+                        "analysis_year": anchor_dt.year,
+                        "analysis_month": anchor_dt.month,
+                        "analysis_day": anchor_dt.day,
+                        "analysis_hour": anchor_dt.hour,
+                        "analysis_minute": anchor_dt.minute,
+                    },
                 },
-            }
+            )
         zone = parse_timezone_name(analysis_timezone)
         now = current_datetime(zone, analysis_timezone)
-        return (now.year, now.month, now.day, now.hour, now.minute), {
-            "basis": "implicit_execution_clock",
-            "provided_fields": [],
-            "defaulted_from_clock": list(fields),
-            "fixed_defaults": {},
-        }
+        return (
+            now,
+            (now.year, now.month, now.day, now.hour, now.minute),
+            {
+                "basis": "implicit_execution_clock",
+                "provided_fields": [],
+                "defaulted_from_clock": list(fields),
+                "fixed_defaults": {},
+            },
+        )
 
-    finest_idx = max(
-        idx for idx, name in enumerate(fields) if supplied[name] is not None
+    date_fields = ("analysis_year", "analysis_month", "analysis_day")
+    defaulted_date = [name for name in date_fields if supplied[name] is None]
+    has_window = window_start is not None or window_end is not None
+    clock_now = (
+        current_datetime(parse_timezone_name(analysis_timezone), analysis_timezone)
+        if defaulted_date
+        else None
     )
-    defaulted = [
-        fields[idx] for idx in range(finest_idx) if supplied[fields[idx]] is None
-    ]
-    clock_values: tuple[int | None, int | None, int | None, int | None, int | None]
-    if defaulted:
-        clock_now = current_datetime(
-            parse_timezone_name(analysis_timezone), analysis_timezone
-        )
-        clock_values = (
-            clock_now.year,
-            clock_now.month,
-            clock_now.day,
-            clock_now.hour,
-            clock_now.minute,
-        )
-    else:
-        clock_values = (None, None, None, None, None)
     anchor: date | None = None
-    if analysis_day is None and "analysis_day" not in defaulted:
+    if analysis_day is None and has_window:
         anchor_year = (
             analysis_year
             if analysis_year is not None
-            else (clock_values[0] if clock_values[0] is not None else None)
+            else (clock_now.year if clock_now is not None else None)
         )
         if anchor_year is not None:
             anchor = _window_anchor_date(
@@ -181,28 +177,48 @@ def _resolve_ziwei_analysis_clock(
                 window_end=window_end,
                 timezone_name=analysis_timezone,
             )
+    defaulted: list[str] = []
     fixed: dict[str, int] = {}
-    resolved: list[int] = []
-    for name, clock_val in zip(fields, clock_values):
-        val = supplied[name]
-        if val is None:
-            if name in defaulted:
-                assert clock_val is not None
-                val = clock_val
-            else:
-                if name == "analysis_month":
-                    val = anchor.month if anchor is not None else 1
-                elif name == "analysis_day":
-                    val = anchor.day if anchor is not None else 1
-                else:
-                    val = 0
-                fixed[name] = val
-        resolved.append(val)
+    resolved_year = (
+        analysis_year if analysis_year is not None else clock_now.year  # type: ignore[union-attr]
+    )
+    if analysis_year is None:
+        defaulted.append("analysis_year")
+    if analysis_month is not None:
+        resolved_month = analysis_month
+    elif anchor is not None:
+        resolved_month = anchor.month
+        fixed["analysis_month"] = resolved_month
+    else:
+        assert clock_now is not None
+        resolved_month = clock_now.month
+        defaulted.append("analysis_month")
+    if analysis_day is not None:
+        resolved_day = analysis_day
+    elif anchor is not None:
+        resolved_day = anchor.day
+        fixed["analysis_day"] = resolved_day
+    else:
+        assert clock_now is not None
+        max_day = monthrange(resolved_year, resolved_month)[1]
+        resolved_day = min(clock_now.day, max_day)
+        defaulted.append("analysis_day")
+    if analysis_hour is not None:
+        resolved_hour = analysis_hour
+    else:
+        resolved_hour = 0
+        fixed["analysis_hour"] = 0
+    if analysis_minute is not None:
+        resolved_minute = analysis_minute
+    else:
+        resolved_minute = 0
+        fixed["analysis_minute"] = 0
     basis = (
         "declared_partial_components" if len(provided) < 5 else "explicit_components"
     )
     return (
-        (resolved[0], resolved[1], resolved[2], resolved[3], resolved[4]),
+        None,
+        (resolved_year, resolved_month, resolved_day, resolved_hour, resolved_minute),
         {
             "basis": basis,
             "provided_fields": provided,
@@ -302,6 +318,7 @@ def calculate_ziwei_horoscope(
         eff_window_end = window_end or win.end_local.isoformat()
 
     (
+        resolved_dt,
         (
             resolved_year,
             resolved_month,
@@ -342,6 +359,7 @@ def calculate_ziwei_horoscope(
         analysis_minute=resolved_minute,
         analysis_timezone=analysis_timezone,
         analysis_utc_offset=analysis_utc_offset,
+        resolved_datetime=resolved_dt,
     )
     horoscope = build_ziwei_horoscope(
         chart=chart,

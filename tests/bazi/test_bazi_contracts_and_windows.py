@@ -289,6 +289,7 @@ def test_range_window_scans_and_hourly_72h_guardrail() -> None:
         "2026-04-06",
         "2026-04-07",
         "2026-04-08",
+        "2026-04-09",
     ]
 
     yearly_spec = SPECS["bazi_yearly_timing"]

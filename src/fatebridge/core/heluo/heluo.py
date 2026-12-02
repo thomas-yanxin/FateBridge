@@ -19,6 +19,7 @@ from fatebridge.core.heluo.judgment import solar_term as _heluo_solar_term
 from fatebridge.core.heluo.timing import (
     HeluoYearContextError,
     build_heluo_timing,
+    lichun_span_overlaps_window,
 )
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed,
@@ -49,7 +50,7 @@ def build_heluo_result(
     birth_month: int,
     birth_day: int,
     birth_hour: int,
-    birth_minute: int = 0,
+    birth_minute: int | None = None,
     birth_second: int | None = None,
     birth_timezone: str | None = None,
     birth_utc_offset: str | None = None,
@@ -86,11 +87,14 @@ def build_heluo_result(
     birth_date = normalize_date_text(
         f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d}"
     )
-    time_text = (
-        f"{birth_hour:02d}:{birth_minute:02d}:{birth_second:02d}"
-        if birth_second is not None
-        else f"{birth_hour:02d}:{birth_minute:02d}"
-    )
+    if birth_minute is not None and birth_second is not None:
+        time_text = f"{birth_hour:02d}:{birth_minute:02d}:{birth_second:02d}"
+    elif birth_minute is not None:
+        time_text = f"{birth_hour:02d}:{birth_minute:02d}"
+    elif birth_second is not None:
+        time_text = f"{birth_hour:02d}::{birth_second:02d}"
+    else:
+        time_text = f"{birth_hour:02d}"
     birth_clock = parse_birth_clock(time_text)
     timezone_name = resolve_numerology_timezone(birth_timezone)
     input_normalized = {
@@ -167,11 +171,12 @@ def build_heluo_result(
             if isinstance(p.get("year_start"), int)
             and isinstance(p.get("year_end"), int)
             and 1 <= p["year_start"] <= p["year_end"] <= 9999
-            and overlaps_window(
-                f"{p['year_start']:04d}-01-01",
-                f"{p['year_end']:04d}-12-31",
+            and lichun_span_overlaps_window(
+                p["year_start"],
+                p["year_end"],
                 window_start,
                 window_end,
+                timezone_name=seed.timezone,
             )
         ]
     dayun = {"all": dayun_all}

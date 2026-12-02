@@ -36,7 +36,7 @@ from fatebridge.core.ephemeris_paths import (
     ephemeris_search_path_fits,
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
-from fatebridge.utils.runtime import get_configured_fatebridge_home
+from fatebridge.utils.runtime import get_configured_fatebridge_home, load_runtime_env
 
 # note (mirror): This URL serves raw files where the astro.com front serves HTML.
 BASE_URL = load_ephemeris_manifest()["base_url"]
@@ -126,6 +126,7 @@ def fetch_ephemeris(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    load_runtime_env()
     parser = argparse.ArgumentParser(
         description="Download Swiss Ephemeris .se1 data files for FateBridge."
     )

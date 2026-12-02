@@ -629,42 +629,25 @@ def build_lunation_phase_payload(
         }
     )
     samples: dict[float, Fraction] = {}
-    use_fast_lunation = (
-        runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
-        and configured_jpl_file() is None
-        and runtime.swe is not None
-    )
-    swe_mod = runtime.swe
-    fast_lun_flags = (
-        (swe_mod.FLG_SWIEPH | swe_mod.FLG_SPEED) if swe_mod is not None else 0
-    )
 
     def phase_at(jd_tt: float) -> Fraction:
         if jd_tt in samples:
             return samples[jd_tt]
         longitudes: list[Fraction] = []
         speeds: list[float] = []
-        if use_fast_lunation and jd_tt != natal_subject.tt.as_float():
-            for body_id in (swe_mod.SUN, swe_mod.MOON):
-                coords, flag = swe_mod.calc(jd_tt, body_id, fast_lun_flags)
-                if flag < 0:
-                    raise ValueError("Progressed lunation ephemeris source unavailable")
-                longitudes.append(Fraction(float(coords[0]) % 360.0))
-                speeds.append(float(coords[3]))
-        else:
-            for name in ("sun", "moon"):
-                result = _swisseph_planet_state(
-                    name,
-                    julian_day_tt=jd_tt,
-                    source_trace=trace,
-                    include_declination=False,
-                )
-                if result is None:
-                    raise ValueError("Progressed lunation ephemeris source unavailable")
-                state, _model = result
-                longitudes.append(Fraction(state["longitude"]))
-                speeds.append(state["longitude_speed"])
-            cohort.add(trace.snapshot())
+        for name in ("sun", "moon"):
+            result = _swisseph_planet_state(
+                name,
+                julian_day_tt=jd_tt,
+                source_trace=trace,
+                include_declination=False,
+            )
+            if result is None:
+                raise ValueError("Progressed lunation ephemeris source unavailable")
+            state, _model = result
+            longitudes.append(Fraction(state["longitude"]))
+            speeds.append(state["longitude_speed"])
+        cohort.add(trace.snapshot())
         if speeds[1] <= speeds[0]:
             raise ValueError("Progressed lunation requires increasing Moon–Sun motion")
         elongation = (longitudes[1] - longitudes[0]) % 360
@@ -674,42 +657,20 @@ def build_lunation_phase_payload(
     def phase_float_at(jd_tt: float) -> float:
         if jd_tt in samples:
             return float(samples[jd_tt])
-        if use_fast_lunation and jd_tt != natal_subject.tt.as_float():
-            c_sun, f_sun = swe_mod.calc(jd_tt, swe_mod.SUN, fast_lun_flags)
-            c_moon, f_moon = swe_mod.calc(jd_tt, swe_mod.MOON, fast_lun_flags)
-            if f_sun < 0 or f_moon < 0:
-                raise ValueError("Progressed lunation ephemeris source unavailable")
-            if float(c_moon[3]) <= float(c_sun[3]):
-                raise ValueError(
-                    "Progressed lunation requires increasing Moon–Sun motion"
-                )
-            return ((float(c_moon[0]) % 360.0) - (float(c_sun[0]) % 360.0)) % 360.0
         return float(phase_at(jd_tt))
 
     natal_elongation = phase_at(natal_subject.tt.as_float())
     natal_key, natal_label = _phase_for_elongation(natal_elongation)
     timeline: list[dict[str, Any]] = []
     if not pre_birth_window:
-        if use_fast_lunation:
-            with EPHEMERIS_LOCK:
-                _ensure_thread_ephemeris_path()
-                crossings = phase_crossings_tt(
-                    natal_subject.tt,
-                    cap_tt,
-                    phase_at,
-                    step_degrees=45,
-                    include_end=True,
-                    phase_float_at=phase_float_at,
-                )
-        else:
-            crossings = phase_crossings_tt(
-                natal_subject.tt,
-                cap_tt,
-                phase_at,
-                step_degrees=45,
-                include_end=True,
-                phase_float_at=phase_float_at,
-            )
+        crossings = phase_crossings_tt(
+            natal_subject.tt,
+            cap_tt,
+            phase_at,
+            step_degrees=45,
+            include_end=True,
+            phase_float_at=phase_float_at,
+        )
         for crossing in crossings:
             civil = utc_point_from_tt(crossing.tt)
             age = civil.day - birth_day

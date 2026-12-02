@@ -137,6 +137,7 @@ class JungianScaleProvenance(ScaleProvenanceBase):
     dichotomies: dict[str, dict[str, JsonValue]] | None = None
     min_answered_per_axis: int | None = None
     items_per_axis: int | None = None
+    cutpoint_policy: dict[str, JsonValue] | None = None
 
 
 class JungianItemDefinitionOutput(PartialOutput):
@@ -210,6 +211,7 @@ class JungianTypeOutput(ProjectedOutput):
     cognitive_function_stack: list[CognitiveFunctionOutput] | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[JungianItemBreakdownOutput] | None = None
+    norms_available: bool | None = None
     provenance: JungianScaleProvenance | None = None
 
 
@@ -217,6 +219,7 @@ class RomanticScaleProvenance(ScaleProvenanceBase):
     dimensions: dict[str, dict[str, JsonValue]] | None = None
     min_answered_per_dimension: int | None = None
     items_per_dimension: int | None = None
+    cutpoint_policy: dict[str, JsonValue] | None = None
 
 
 class RomanticItemDefinitionOutput(PartialOutput):
@@ -295,6 +298,7 @@ class RomanticCompetenceOutput(ProjectedOutput):
     composite: RomanticCompositeOutput | None = None
     response_diagnostics: ResponseDiagnosticsOutput | None = None
     item_breakdown: list[RomanticItemBreakdownOutput] | None = None
+    norms_available: bool | None = None
     provenance: RomanticScaleProvenance | None = None
 
 

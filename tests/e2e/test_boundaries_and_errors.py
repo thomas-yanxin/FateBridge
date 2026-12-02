@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.e2e.conftest import (
     augmented_inputs_for,
     call_cli,
@@ -21,8 +22,6 @@ from tests.e2e.conftest import (
     rest_path_for,
     strip_run_metadata,
 )
-
-DEFAULT_PAYLOAD_BUDGET_BYTES = 10_240
 
 
 def _assert_python_parameter_error(
@@ -140,9 +139,8 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
         assert batch_res["four_pillars"] == expected_biz["four_pillars"]
     else:
-        # Context analysis_datetime carries explicit +08:00 offset vs direct Asia/Shanghai;
-        # SubjectProfile also pre-resolves birth_place -> birth_timezone before forwarding.
-        assert batch_res["analysis_context"]["timezone"] == "+08:00"
+        # SubjectProfile resolves birth_place -> birth_timezone cleanly across batch and direct calls.
+        assert batch_res["analysis_context"]["timezone"] == "Asia/Shanghai"
         assert expected_biz["analysis_context"]["timezone"] == "Asia/Shanghai"
         for key in (
             "age",
@@ -175,10 +173,7 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         )
 
     for payload in (py_out.payload, batch_res):
-        assert (
-            len(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
-            <= DEFAULT_PAYLOAD_BUDGET_BYTES
-        )
+        assert compact_json_bytes(payload) <= DEFAULT_PAYLOAD_BUDGET_BYTES
         if tool_name == "bazi_birth_chart":
             assert payload["four_pillars"]["hour"] is None
             assert payload["coverage"]["mode"] == "three_pillars_hour_unknown"
@@ -726,6 +721,7 @@ async def test_python_sdk_unified_error_envelopes_and_mcp_extra_field_hints(
             "birth_hour": 10,
             "gender": "male",
             "birth_place": "火星基地",
+            "birth_timezone": "Asia/Shanghai",
             "birth_longitude": 116.4,
         },
     )

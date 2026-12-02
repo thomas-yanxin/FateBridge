@@ -11,6 +11,7 @@ from fatebridge.core.human_design.cycles import calculate_cycle_context, cycle_s
 from fatebridge.core.human_design.depth import depth_evidence
 from fatebridge.core.human_design.mechanics import (
     BODY_IDS,
+    GATE_41_START_DEGREES,
     composite_bodygraph,
     positions_at_tt,
     transit_overlay,
@@ -181,24 +182,24 @@ def calculate_human_design(
             "ephemeris_model": "+".join(models),
             "ephemeris_version": runtime.swe.version if runtime.swe else None,
             "ephemeris_policy": ephemeris_policy,
-            "gate_41_start_degrees": 302.0,
+            "gate_41_start_degrees": GATE_41_START_DEGREES,
         },
     }
     if transit_datetime is not None:
-        dt = datetime.fromisoformat(transit_datetime.replace("Z", "+00:00"))
-        if dt.utcoffset() is None:
+        from fatebridge.core.human_design.cycles import reference_epoch
+
+        try:
+            transit_utc_label, t_tt = reference_epoch(transit_datetime)
+        except ValueError as exc:
             raise ParameterError(
-                "transit_datetime 必须带时区",
-                [{"path": "transit_datetime", "code": "timezone_required"}],
-            )
-        t_tt = ephemeris_time(dt.astimezone(timezone.utc)).jd_tt
-        if t_tt is None:
-            raise RuntimeError("行运时刻无可用 TT")
+                str(exc),
+                [{"path": "transit_datetime", "code": "invalid_datetime"}],
+            ) from exc
         t_pos = positions_at_tt(
             t_tt, node_mode, require_swiss_files=require_swiss_files
         )
         result["transit_overlay"] = {
-            "transit_utc": dt.astimezone(timezone.utc).isoformat(),
+            "transit_utc": transit_utc_label,
             **transit_overlay(chart, t_pos),
         }
     if partner is not None:

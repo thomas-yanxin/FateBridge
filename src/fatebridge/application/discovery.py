@@ -6,7 +6,7 @@ import difflib
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -24,7 +24,6 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
-    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )
@@ -1028,18 +1027,11 @@ def _resolve_requested_tools(
         set(filtered_by_name) | ({"batch"} if batch_allowed else set())
     )
 
-    if effective_detail == "brief":
-        register_request_profiles(
-            filtered_by_name[name]
-            for name in requested_names
-            if name in filtered_by_name
-        )
-
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
     for name in requested_names:
         if name == "batch" and batch_allowed:
-            batch_rec = describe_batch_interface(detail=effective_detail)
+            batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
             batch_rec.pop("detail", None)
             records.append(batch_rec)
         elif name in filtered_by_name:
@@ -1225,8 +1217,6 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
-    if effective_detail == "brief":
-        register_request_profiles(selected)
     records = [describe(spec) for spec in selected]
     return _build_tool_list_envelope(
         records,
@@ -1239,9 +1229,13 @@ def discover_specs(
     )
 
 
-def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceResult:
+def describe_batch_interface(
+    detail: DiscoveryDetail | None = None,
+    *,
+    specs: Sequence[ToolSpec] | None = None,
+) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
-    example_input = batch_example_input()
+    example_input = batch_example_input(specs=specs)
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {
         "tool": "batch",

@@ -65,6 +65,7 @@ def build_event_subject(
     clock_basis: str = "civil",
     house_system: str = "regiomontanus",
     zodiac_type: str = "tropical",
+    allow_aware_civil_datetime: bool = False,
 ) -> tuple[NativeSubject, dict[str, Any]]:
     """Keep the input wall label separate from the resolved physical instant.
 
@@ -73,7 +74,9 @@ def build_event_subject(
     """
     if clock_basis not in {"civil", *SOLAR_BASES}:
         raise ValueError("Unknown event clock basis")
-    if local_datetime.tzinfo is not None:
+    if local_datetime.tzinfo is not None and not (
+        allow_aware_civil_datetime and clock_basis == "civil"
+    ):
         raise ValueError("Event input must be a naive wall-clock label")
     if local_datetime.microsecond:
         raise ValueError("Event clock input supports whole-second labels")

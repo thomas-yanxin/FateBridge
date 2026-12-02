@@ -15,7 +15,7 @@ from pydantic_core import PydanticCustomError
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.utils.civil_time import parse_iso_datetime, parse_strict_date_text
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.timezones import parse_timezone_name
+from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
 
 WindowValue = date | datetime | str
 _ItemT = TypeVar("_ItemT")
@@ -198,6 +198,26 @@ def parse_window_bound(value: WindowValue, *, is_end: bool = False) -> datetime:
     raise TypeError("时间窗口边界须为 date、datetime 或 ISO 字符串")
 
 
+def _parse_window_bound_preserving_offset(
+    value: WindowValue, *, is_end: bool = False
+) -> tuple[datetime, bool]:
+    """Parse window bound keeping any explicit offset so calendar months aren't UTC-shifted."""
+    if isinstance(value, str):
+        text = value.strip()
+        if _ISO_DATE_RE.fullmatch(text):
+            return parse_window_bound(value, is_end=is_end), False
+        iso_text = text[:-1] + "+00:00" if text.endswith(("Z", "z")) else text
+        parsed_dt = parse_iso_datetime(iso_text)
+        explicit = has_tz_offset(text) and parsed_dt.tzinfo is not None
+        if parsed_dt.tzinfo is None:
+            parsed_dt = parsed_dt.replace(tzinfo=timezone.utc)
+        return parsed_dt, explicit
+    if isinstance(value, datetime):
+        explicit = value.tzinfo is not None
+        return (value if explicit else value.replace(tzinfo=timezone.utc)), explicit
+    return parse_window_bound(value, is_end=is_end), False
+
+
 def parse_local_window_bound(
     value: str, timezone_name: str, *, is_end: bool
 ) -> datetime:
@@ -218,11 +238,9 @@ def parse_local_window_bound(
     parsed = parse_iso_datetime(iso_text)
     if has_tz_offset(text) and parsed.tzinfo is not None:
         return parsed.astimezone(zone)
-    resolved = resolve_imaginary(
-        localize_datetime(parsed.replace(tzinfo=None), timezone_name)
-    )
-    assert isinstance(resolved, datetime)
-    return resolved
+    aware = parsed.replace(tzinfo=zone)
+    validate_local_clock(aware, clock_label="时间窗口边界")
+    return aware
 
 
 @dataclass(frozen=True)
@@ -280,6 +298,69 @@ class TimeWindow:
         end_utc = end_local.astimezone(timezone.utc)
         if start_utc > end_utc:
             raise ValueError("window_start 不能晚于 window_end")
+        if policy is not None:
+            span_seconds = (end_utc - start_utc).total_seconds()
+            if (
+                policy.max_span_hours is not None
+                and span_seconds > policy.max_span_hours * 3600
+            ):
+                raise ParameterError(
+                    f"时间窗口跨度不能超过 {policy.max_span_hours} 小时",
+                    [
+                        {
+                            "path": "window_end",
+                            "code": "time_window_too_wide",
+                            "constraints": {"max_span_hours": policy.max_span_hours},
+                        }
+                    ],
+                )
+            if (
+                policy.max_span_days is not None
+                and span_seconds > policy.max_span_days * 86400
+            ):
+                raise ParameterError(
+                    f"时间窗口跨度不能超过 {policy.max_span_days} 天",
+                    [
+                        {
+                            "path": "window_end",
+                            "code": "time_window_too_wide",
+                            "constraints": {"max_span_days": policy.max_span_days},
+                        }
+                    ],
+                )
+            if policy.max_span_months is not None:
+                span_months = (
+                    (end_local.year - start_local.year) * 12
+                    + (end_local.month - start_local.month)
+                    + 1
+                )
+                if span_months > policy.max_span_months:
+                    raise ParameterError(
+                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                        [
+                            {
+                                "path": "window_end",
+                                "code": "time_window_too_wide",
+                                "constraints": {
+                                    "max_span_months": policy.max_span_months
+                                },
+                            }
+                        ],
+                    )
+            if (
+                policy.max_span_years is not None
+                and span_seconds > policy.max_span_years * 366 * 86400
+            ):
+                raise ParameterError(
+                    f"时间窗口跨度不能超过 {policy.max_span_years} 年",
+                    [
+                        {
+                            "path": "window_end",
+                            "code": "time_window_too_wide",
+                            "constraints": {"max_span_years": policy.max_span_years},
+                        }
+                    ],
+                )
         return cls(
             start_utc=start_utc,
             end_utc=end_utc,
@@ -288,9 +369,21 @@ class TimeWindow:
             timezone_name=resolved_tz,
         )
 
-    def overlaps(self, start: WindowValue | None, end: WindowValue | None) -> bool:
-        """Return True iff [start, end] overlaps this inclusive window."""
-        return overlaps_window(start, end, self.start_utc, self.end_utc)
+    def overlaps(
+        self,
+        start: WindowValue | None,
+        end: WindowValue | None,
+        *,
+        end_exclusive: bool = False,
+    ) -> bool:
+        """Return True iff [start, end] (or [start, end)) overlaps this window."""
+        return overlaps_window(
+            start,
+            end,
+            self.start_utc,
+            self.end_utc,
+            end_exclusive=end_exclusive,
+        )
 
 
 def resolve_local_window_bounds(
@@ -299,15 +392,19 @@ def resolve_local_window_bounds(
     timezone_name: str,
     *,
     default_span: timedelta,
+    policy: WindowPolicy | None = None,
 ) -> tuple[datetime, datetime]:
     """Resolve optional ISO window_start/window_end in local timezone."""
     try:
         win = TimeWindow.from_bounds(
             window_start,
             window_end,
+            policy=policy,
             tz_name=timezone_name,
             default_span=default_span,
         )
+    except ParameterError:
+        raise
     except ValueError as exc:
         raise ParameterError(
             str(exc),
@@ -321,8 +418,10 @@ def overlaps_window(
     end: WindowValue | None,
     window_start: WindowValue | None,
     window_end: WindowValue | None,
+    *,
+    end_exclusive: bool = False,
 ) -> bool:
-    """Return True iff [start, end] overlaps inclusive [window_start, window_end]."""
+    """Return True iff [start, end] (or [start, end)) overlaps inclusive [window_start, window_end]."""
     ws = (
         parse_window_bound(window_start, is_end=False)
         if window_start is not None
@@ -332,10 +431,10 @@ def overlaps_window(
     if ws is not None and we is not None and ws > we:
         return False
     s = parse_window_bound(start, is_end=False) if start is not None else None
-    e = parse_window_bound(end, is_end=True) if end is not None else None
-    if s is not None and e is not None and s > e:
+    e = parse_window_bound(end, is_end=not end_exclusive) if end is not None else None
+    if s is not None and e is not None and (s >= e if end_exclusive else s > e):
         return False
-    if ws is not None and e is not None and e < ws:
+    if ws is not None and e is not None and (e <= ws if end_exclusive else e < ws):
         return False
     if we is not None and s is not None and s > we:
         return False
@@ -348,8 +447,9 @@ def filter_intervals(
     *,
     start_key: str | Callable[[_ItemT], WindowValue | None] = "start",
     end_key: str | Callable[[_ItemT], WindowValue | None] = "end",
+    end_exclusive: bool = False,
 ) -> list[_ItemT]:
-    """Filter interval items whose [start, end] overlaps the given TimeWindow or bounds."""
+    """Filter interval items whose [start, end] (or [start, end)) overlaps window."""
     if isinstance(window, TimeWindow):
         ws: WindowValue | None = window.start_utc
         we: WindowValue | None = window.end_utc
@@ -372,7 +472,13 @@ def filter_intervals(
     return [
         item
         for item in items
-        if overlaps_window(_extract(item, start_key), _extract(item, end_key), ws, we)
+        if overlaps_window(
+            _extract(item, start_key),
+            _extract(item, end_key),
+            ws,
+            we,
+            end_exclusive=end_exclusive,
+        )
     ]
 
 
@@ -518,16 +624,46 @@ class TimeWindowMixin(BaseModel):
                     {"path": "window_end", "max_span_days": policy.max_span_days},
                 )
             if policy.max_span_months is not None:
-                span_months = (we.year - ws.year) * 12 + (we.month - ws.month) + 1
-                if span_months > policy.max_span_months:
-                    raise PydanticCustomError(
-                        "time_window_too_wide",
-                        f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
-                        {
-                            "path": "window_end",
-                            "max_span_months": policy.max_span_months,
-                        },
+                assert self.window_start is not None and self.window_end is not None
+                ws_orig, ws_exp = _parse_window_bound_preserving_offset(
+                    self.window_start, is_end=False
+                )
+                we_orig, we_exp = _parse_window_bound_preserving_offset(
+                    self.window_end, is_end=True
+                )
+                same_explicit_offset = (
+                    ws_exp and we_exp and ws_orig.utcoffset() == we_orig.utcoffset()
+                )
+                neither_explicit = not ws_exp and not we_exp
+                if same_explicit_offset or neither_explicit:
+                    span_months = (
+                        (we_orig.year - ws_orig.year) * 12
+                        + (we_orig.month - ws_orig.month)
+                        + 1
                     )
+                    if span_months > policy.max_span_months:
+                        raise PydanticCustomError(
+                            "time_window_too_wide",
+                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                            {
+                                "path": "window_end",
+                                "max_span_months": policy.max_span_months,
+                            },
+                        )
+                else:
+                    # Mixed explicit/implicit offsets are checked accurately once localized in TimeWindow.from_bounds.
+                    span_months_conservative = (we.year - ws.year) * 12 + (
+                        we.month - ws.month
+                    )
+                    if span_months_conservative > policy.max_span_months:
+                        raise PydanticCustomError(
+                            "time_window_too_wide",
+                            f"时间窗口跨度不能超过 {policy.max_span_months} 个月",
+                            {
+                                "path": "window_end",
+                                "max_span_months": policy.max_span_months,
+                            },
+                        )
             if (
                 policy.max_span_years is not None
                 and span_seconds > policy.max_span_years * 366 * 86400

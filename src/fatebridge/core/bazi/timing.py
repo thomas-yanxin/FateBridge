@@ -808,6 +808,7 @@ class TimingAnalysis:
     def calculate_jieqi_transition_timeline(
         target_year: int,
         timezone_name: str = DEFAULT_TIMEZONE,
+        zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
     ) -> list[dict[str, Any]]:
         terms = tuple(get_solar_terms_for_year(target_year, timezone_name))
         following = _solar_terms_for_context_year(
@@ -836,7 +837,9 @@ class TimingAnalysis:
                     target_date=anchor,
                 )
                 liuri = TimingAnalysis.calculate_liuri(
-                    anchor, timezone_name=timezone_name
+                    anchor,
+                    timezone_name=timezone_name,
+                    zi_hour_policy=zi_hour_policy,
                 )
                 item["liuyue"] = {
                     "pillar": liuyue["pillar"],

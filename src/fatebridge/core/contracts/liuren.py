@@ -2718,5 +2718,7 @@ class Runyear(PartialOutput):
     year_fate: LiurenYearFate | None = None
     annual_timeline: list[LiurenRunyearTimelineEntry] | None = None
     age_calendar: RenRunyearAgeCalendar | None = None
+    birth_year_boundary_uncertain: bool | None = None
+    birth_year_candidates: list[int] | None = None
     status: str | None = None
     reason: str | None = None

@@ -70,7 +70,7 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（**`include`
 | --- | --- | --- | --- | --- | --- |
 | `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | `include=["view"]` | 在核心层基础上增量展开领域 `omit_views`、通用 `"audit"` 视图、点号路径或 `["*"]` 无损全量 |
 | `fields` | `?fields=view&fields=b.c` | `fields=["view", "b.c"]` | `--fields view b.c` | `fields=["view", "b.c"]` | 严格校验并按声明视图名、`*` 通配或点号对象路径执行最终白名单投影；无告警且未显式投影 `run_metadata` 时省略之 |
-| `as_of` | `?as_of=2026-06-01T12:00:00+08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
+| `as_of` | `?as_of=2026-06-01T12:00:00%2B08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
 
 ### 出生与时空输入硬性约束
 

@@ -473,6 +473,7 @@ def derive_birth_year_fate_from_date(
     birth_date: str,
     analysis_date: date,
     *,
+    analysis_moment: datetime | None = None,
     boundary: Literal["lunar_new_year", "lichun"] = "lunar_new_year",
     timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
 ) -> dict[str, Any]:
@@ -484,19 +485,26 @@ def derive_birth_year_fate_from_date(
             f"无效的 birth_date: {birth_date}",
             [{"path": "birth_date", "code": "invalid_birth_date"}],
         ) from exc
-    if birth_d > analysis_date:
+    analysis_d = (
+        analysis_moment.date() if analysis_moment is not None else analysis_date
+    )
+    if birth_d > analysis_d:
         raise ParameterError(
             "birth_date 不能晚于起课日期",
             [{"path": "birth_date", "code": "birth_after_analysis"}],
         )
 
     birth_noon = datetime(birth_d.year, birth_d.month, birth_d.day, 12, 0, 0)
-    analysis_noon = datetime(
-        analysis_date.year, analysis_date.month, analysis_date.day, 12, 0, 0
+    analysis_instant = (
+        analysis_moment
+        if analysis_moment is not None
+        else datetime(
+            analysis_date.year, analysis_date.month, analysis_date.day, 12, 0, 0
+        )
     )
 
     birth_lunar = get_lunar_context(birth_noon, timezone_name=timezone_name)
-    analysis_lunar = get_lunar_context(analysis_noon, timezone_name=timezone_name)
+    analysis_lunar = get_lunar_context(analysis_instant, timezone_name=timezone_name)
     raw_birth_lunar_year = (
         birth_lunar.get("year") if isinstance(birth_lunar, dict) else None
     )
@@ -520,7 +528,7 @@ def derive_birth_year_fate_from_date(
     lny_age = lny_analysis_year - lny_birth_year + 1
 
     lc_birth_year = get_bazi_year(birth_noon, timezone_name)
-    lc_analysis_year = get_bazi_year(analysis_noon, timezone_name)
+    lc_analysis_year = get_bazi_year(analysis_instant, timezone_name)
     lc_ganzhi, lc_branch = _year_ganzhi_for_nominal_year(lc_birth_year)
     lc_age = lc_analysis_year - lc_birth_year + 1
 

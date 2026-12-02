@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.e2e.conftest import (
     AUGMENTED_TOOL_INPUTS,
     assert_isomorphic_subset,
@@ -22,8 +23,6 @@ from tests.e2e.conftest import (
     rest_path_for,
     strip_run_metadata,
 )
-
-DEFAULT_PAYLOAD_BUDGET_BYTES = 10_240
 
 ALICE_SUBJECT: dict[str, Any] = {
     "name": "Alice",
@@ -554,10 +553,7 @@ async def test_multi_tradition_batch_consultation_workflow(
         assert "as_of" not in meta
         assert "tool_name" not in meta
         if item["id"] != "ref":
-            assert (
-                len(json.dumps(res, ensure_ascii=False).encode("utf-8"))
-                <= DEFAULT_PAYLOAD_BUDGET_BYTES
-            )
+            assert compact_json_bytes(res) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
 
 # ---------------------------------------------------------------------------

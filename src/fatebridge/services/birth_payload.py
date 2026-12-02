@@ -106,5 +106,8 @@ def build_destiny_payload(
                 "dayun_exact_onset_hour",
             ],
             zi_hour_policy=context.zi_hour_policy,
+            longitude=normalized.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(normalized.solar_time_strategy or "apparent"),
         )
     return payload

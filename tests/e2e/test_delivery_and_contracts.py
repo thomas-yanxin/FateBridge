@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
+from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.e2e.conftest import (
     AUGMENTED_TOOL_INPUTS,
     EXTRA_DOMAIN_INPUTS,
@@ -27,7 +28,6 @@ from tests.e2e.conftest import (
     strip_run_metadata,
 )
 
-DEFAULT_PAYLOAD_BUDGET_BYTES = 10_240
 ALL_TOOL_NAMES: tuple[str, ...] = tuple(sorted(get_all_full_specs()))
 
 SUPPLEMENTAL_MODES: tuple[tuple[str, str, dict[str, Any]], ...] = (
@@ -59,7 +59,7 @@ def _assert_default_vs_full_invariants(
     assert find_bloat_keys(default_payload) == [], f"{label} default leaked bloat keys"
     assert find_bloat_keys(full_payload) == [], f"{label} full leaked bloat keys"
 
-    default_bytes = len(json.dumps(default_payload, ensure_ascii=False).encode("utf-8"))
+    default_bytes = compact_json_bytes(default_payload)
     assert (
         default_bytes <= DEFAULT_PAYLOAD_BUDGET_BYTES
     ), f"{label} default payload size {default_bytes}B exceeds {DEFAULT_PAYLOAD_BUDGET_BYTES}B"
@@ -611,7 +611,26 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         len(
             call_python_run(
                 "bazi_daily_timing",
-                {**dt_base, "window_start": "2026-10-12", "window_end": "2026-10-12"},
+                {
+                    **dt_base,
+                    "window_start": "2026-10-12",
+                    "window_end": "2026-10-12",
+                },
+                as_of=e2e_as_of,
+            ).payload["daily_timeline"]
+        )
+        == 2
+    )
+    assert (
+        len(
+            call_python_run(
+                "bazi_daily_timing",
+                {
+                    **dt_base,
+                    "zi_hour_policy": "night_zi_same_day_next_hour_stem",
+                    "window_start": "2026-10-12",
+                    "window_end": "2026-10-12",
+                },
                 as_of=e2e_as_of,
             ).payload["daily_timeline"]
         )
@@ -625,7 +644,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
                 as_of=e2e_as_of,
             ).payload["daily_timeline"]
         )
-        == 31
+        == 32
     )
     err = call_python_run(
         "bazi_daily_timing",

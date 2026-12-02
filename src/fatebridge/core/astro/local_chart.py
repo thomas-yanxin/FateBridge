@@ -13,7 +13,7 @@ from fatebridge.core.astro.geometry import (
     longitude_float,
 )
 from fatebridge.core.astro.house_geometry import HouseGeometry, HouseRecord
-from fatebridge.utils.civil_clock import parse_local_datetime
+from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_coordinates
 
@@ -40,10 +40,18 @@ def build_local_astro_birth_info(
     date_text: str,
     time_text: str,
     timezone_name: str | None,
+    utc_offset: str | None = None,
     lat: Any = None,
     lon: Any = None,
 ) -> tuple[AstroBirthInfo, float, float]:
     moment = parse_local_datetime(date_text, time_text, timezone_name)
+    if utc_offset is not None:
+        moment = resolve_civil_clock(
+            moment.replace(tzinfo=None),
+            timezone_name or DEFAULT_BIRTH_TIMEZONE,
+            utc_offset,
+            offset_field="analysis_utc_offset",
+        )
     latitude, longitude = resolve_coordinates(lat=lat, lon=lon)
     birth_info = build_astro_birth_info(
         birth_year=moment.year,
@@ -54,6 +62,7 @@ def build_local_astro_birth_info(
         birth_second=moment.second,
         birth_microsecond=moment.microsecond,
         birth_timezone=timezone_name or DEFAULT_BIRTH_TIMEZONE,
+        birth_utc_offset=utc_offset,
         birth_longitude=longitude,
         birth_latitude=latitude,
     )
@@ -246,6 +255,7 @@ def build_local_chart_response(
     date_text: str,
     time_text: str,
     timezone_name: str | None,
+    utc_offset: str | None = None,
     lat: Any = None,
     lon: Any = None,
     tradition: bool = False,
@@ -264,6 +274,7 @@ def build_local_chart_response(
         date_text=date_text,
         time_text=time_text,
         timezone_name=timezone_name,
+        utc_offset=utc_offset,
         lat=lat,
         lon=lon,
     )

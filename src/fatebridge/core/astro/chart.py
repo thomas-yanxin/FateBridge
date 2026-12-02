@@ -10,7 +10,11 @@ from fatebridge.core.astro.angle_definitions import (
     geographic_pole_angle_definition,
     is_ascendant_resolved,
 )
-from fatebridge.core.astro.aspects import _build_aspects, _build_minor_aspects
+from fatebridge.core.astro.aspects import (
+    _build_aspects,
+    _build_minor_aspects,
+    detect_aspect_patterns,
+)
 from fatebridge.core.astro.astrology_tables import RULER_BY_SIGN, SIGN_LABELS_ZH
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
 from fatebridge.core.astro.classical import (
@@ -476,6 +480,7 @@ def _build_core_chart_payload(
         "aspects": aspects,
         "minor_aspects": minor_aspects,
         "aspect_evidence": aspect_evidence,
+        "aspect_patterns": detect_aspect_patterns(planets, all_aspects, minor_aspects),
         "classical": (
             _build_classical_layer(
                 planets,
@@ -547,6 +552,8 @@ def _build_core_chart_payload(
         }
     elif include_physical_source:
         result["chart_profile"]["planetary_models"] = planetary_models
+    if batch.unavailable_bodies:
+        result["chart_profile"]["unavailable_bodies"] = list(batch.unavailable_bodies)
     if include_classical:
         result["classical"]["source_profile"] = "mixed_dorothean_egyptian_lilly"
     if sidereal:

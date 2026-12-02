@@ -195,7 +195,7 @@ SPECS: list[ToolSpec] = [
         "西占太阳返照",
         "SolarReturnOutput",
         required_output_fields=("analysis_context", "solver"),
-        request_model_name="WesternReturnTimingRequest",
+        request_model_name="WesternSolarReturnRequest",
         keywords=(
             "太阳返照",
             "年返照",
@@ -212,7 +212,7 @@ SPECS: list[ToolSpec] = [
         "西占月亮返照",
         "LunarReturnOutput",
         required_output_fields=("analysis_context", "solver"),
-        request_model_name="WesternReturnTimingRequest",
+        request_model_name="WesternLunarReturnRequest",
         keywords=(
             "月亮返照",
             "月返",

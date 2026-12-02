@@ -293,7 +293,7 @@ def wuzidun_stem(day_stem: str, branch: str) -> str:
     ]
 
 
-def _guishen_mapping(day_stem: str, is_diurnal: bool) -> tuple[str, dict[str, str]]:
+def guishen_mapping(day_stem: str, is_diurnal: bool) -> tuple[str, dict[str, str]]:
     start = (LIURENG_GUIREN_DAY if is_diurnal else LIURENG_GUIREN_NIGHT)[day_stem]
     branches = rotate_sequence(EARTHLY_BRANCHES, start, reverse=start in "巳午未申酉戌")
     return start, dict(zip(branches, GUI_REN_SEQUENCE))
@@ -408,8 +408,8 @@ def _evaluate_patterns(
         if op in {"xun_kong", "si_da_kong"}:
             return by_role[parts[0]].get(op)
         if op == "twilight_god_exchange":
-            day_start, day_map = _guishen_mapping(day_stem, True)
-            night_start, night_map = _guishen_mapping(day_stem, False)
+            day_start, day_map = guishen_mapping(day_stem, True)
+            night_start, night_map = guishen_mapping(day_stem, False)
             twilight_hour = (
                 True if hour_branch is None else hour_branch in ("寅", "卯", "申", "酉")
             )
@@ -608,7 +608,7 @@ def definition_evidence(
     ground, human = rows[3]["content"], rows[0]["content"]
     alternatives = []
     for mode, flag in (("day", True), ("night", False)):
-        start, mapping = _guishen_mapping(day_stem, flag)
+        start, mapping = guishen_mapping(day_stem, flag)
         name = mapping[ground]
         steps = (EARTHLY_BRANCHES.index(ground) - EARTHLY_BRANCHES.index(start)) % 12
         alternatives.append(

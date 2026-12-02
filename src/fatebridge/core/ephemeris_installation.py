@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -207,3 +208,23 @@ def ephemeris_path_fits(directory: Path, *, filename: str | None = None) -> bool
             or len(os.fsencode(directory / filename)) < SWISS_PATH_BUFFER_BYTES
         )
     )
+
+
+def resolve_macos_sdk_path() -> str:
+    """Resolve active macOS SDK path dynamically via SDKROOT or xcrun."""
+    if env_sdk := os.environ.get("SDKROOT", "").strip():
+        return env_sdk
+    try:
+        completed = subprocess.run(
+            ["xcrun", "--show-sdk-path"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+        sdk_path = completed.stdout.strip()
+        if sdk_path:
+            return sdk_path
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk"

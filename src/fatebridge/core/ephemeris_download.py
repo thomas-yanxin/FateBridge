@@ -8,7 +8,7 @@ import os
 import ssl
 import tempfile
 import urllib.request
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
@@ -32,7 +32,11 @@ from fatebridge.core.ephemeris_installation import (
     user_ephemeris_dir,
     verified_user_ephemeris_dir,
 )
-from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.errors import (
+    USAGE_ERROR_CODE,
+    EphemerisSourceError,
+    ParameterError,
+)
 from fatebridge.utils.runtime import (
     get_auto_download_ephemeris,
     get_ephemeris_base_url,
@@ -225,24 +229,30 @@ def _files_present_with_sizes(
     return True
 
 
+def build_tls_context(ca_file: Path | None = None) -> ssl.SSLContext:
+    """Create a strict TLS context trusting optional custom CA bundle or certifi."""
+    return ssl.create_default_context(
+        cafile=str(ca_file) if ca_file is not None else certifi.where()
+    )
+
+
 def _download_stream(
     url: str,
     target: Path,
     *,
     expected_bytes: int,
     expected_sha256: str | None = None,
+    verify_bytes: Callable[[bytes], None] | None = None,
     timeout: int = DEFAULT_TIMEOUT_SECONDS,
     ca_file: Path | None = None,
 ) -> int:
-    """Download one URL via streaming temp file, verify size/SHA-256, and replace atomically."""
+    """Download one URL via streaming temp file, verify size/checksum, and replace atomically."""
     if target.is_symlink():
         raise ValueError(
             f"{target.name}: refusing to replace a symlink; choose a regular data directory"
         )
     target.parent.mkdir(parents=True, exist_ok=True)
-    context = ssl.create_default_context(
-        cafile=str(ca_file) if ca_file is not None else certifi.where()
-    )
+    context = build_tls_context(ca_file)
     request = urllib.request.Request(
         url,
         headers={
@@ -286,6 +296,8 @@ def _download_stream(
             )
         if expected_sha256 is not None and digest.hexdigest() != expected_sha256:
             raise ValueError(f"{target.name}: SHA-256 verification failed")
+        if verify_bytes is not None:
+            verify_bytes(pending.read_bytes())
         pending.replace(target)
         return received
     finally:
@@ -321,13 +333,17 @@ def _fetch_se1_dataset(
                 continue
             except (OSError, ValueError):
                 pass
+
+        def _verify_downloaded(raw: bytes, file_name: str = name) -> None:
+            verify_ephemeris_bytes(file_name, raw, catalog)
+
         _download_stream(
             f"{resolved_base}/{name}",
             target,
             expected_bytes=expected_bytes,
+            verify_bytes=_verify_downloaded,
             ca_file=ca_file,
         )
-        verify_ephemeris_bytes(name, target.read_bytes(), catalog)
         paths.append(target)
     return paths
 
@@ -483,7 +499,18 @@ def fetch_datasets_report(
     """Fetch or verify one or more datasets and return a structured report."""
     selected = resolve_datasets(datasets)
     if dest is not None and len(selected) > 1:
-        raise ValueError("--dest only supports fetching a single dataset at a time")
+        raise ParameterError(
+            "--dest only supports fetching a single dataset at a time",
+            [
+                {
+                    "path": "dest",
+                    "code": USAGE_ERROR_CODE,
+                    "detail": "--dest only supports fetching a single dataset at a time",
+                }
+            ],
+            status_code=400,
+            error_code=USAGE_ERROR_CODE,
+        )
     loaded_manifest = load_release_manifest(manifest)
     results: dict[str, dict[str, object]] = {}
     for name in selected:
@@ -515,6 +542,7 @@ __all__ = [
     "ReleaseManifest",
     "auto_download_ephemeris",
     "auto_download_policy_token",
+    "build_tls_context",
     "dataset_summary",
     "default_dataset_dir",
     "ensure_dataset",

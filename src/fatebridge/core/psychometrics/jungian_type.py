@@ -511,7 +511,20 @@ def _resolve_temperament(
 
 def scale_provenance() -> dict[str, JsonValue]:
     """Return structured Tier-2 provenance for the 32-item Jungian Type scale."""
-    return build_scale_provenance(JUNGIAN_SCALE_SPEC)
+    return {
+        **build_scale_provenance(JUNGIAN_SCALE_SPEC),
+        "norms_available": False,
+        "cutpoint_policy": {
+            "clarity_band_margins": {
+                "tie": 0.0,
+                "slight_upper_exclusive": 0.25,
+                "moderate_upper_exclusive": 0.75,
+                "clear_upper_exclusive": 1.25,
+                "very_clear_lower_inclusive": 1.25,
+            },
+            "basis": "engineering_convention_not_normed_cutoffs",
+        },
+    }
 
 
 def list_jungian_type_items(
@@ -625,5 +638,9 @@ def score_jungian_type(
             answers, item_ids=[item.item_id for item in JUNGIAN_ITEMS]
         ),
         "item_breakdown": raw_result["item_breakdown"],
-        "provenance": raw_result["provenance"],
+        "norms_available": False,
+        "provenance": {
+            **cast(dict[str, JsonValue], raw_result["provenance"]),
+            "cutpoint_policy": scale_provenance()["cutpoint_policy"],
+        },
     }

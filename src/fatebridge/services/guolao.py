@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 from typing import Any
 
 from fatebridge.core.astro.birth import build_astro_birth_info
@@ -13,14 +13,6 @@ from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import normalize_offline_zodiac_code
 from fatebridge.utils.places import resolve_birth_place_context
-
-
-def _fractional_year_to_utc(year_value: float) -> datetime:
-    whole_year = int(year_value)
-    frac = year_value - whole_year
-    return datetime(whole_year, 1, 1, tzinfo=timezone.utc) + timedelta(
-        days=frac * 365.2425
-    )
 
 
 def calculate_guolao_chart(
@@ -111,11 +103,11 @@ def calculate_guolao_chart(
                 period
                 for period in dx["periods"]
                 if isinstance(period, dict)
-                and period.get("start_year") is not None
-                and period.get("end_year") is not None
+                and isinstance(period.get("start_utc"), str)
+                and isinstance(period.get("end_utc"), str)
                 and overlaps_window(
-                    _fractional_year_to_utc(float(period["start_year"])),
-                    _fractional_year_to_utc(float(period["end_year"])),
+                    period["start_utc"],
+                    period["end_utc"],
                     window_start,
                     window_end,
                 )

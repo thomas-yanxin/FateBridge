@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
+from dateutil.tz import resolve_imaginary
+
 from fatebridge.core.almanac import (
+    LUNAR_SUPPLEMENT_END,
     LUNAR_SUPPLEMENT_START,
     LunarDate,
     get_bazi_year,
@@ -18,7 +21,7 @@ from fatebridge.core.metaphysics.common import (
     liuqin_against_day,
 )
 from fatebridge.core.metaphysics.ren_calendar import xun_dun_stems
-from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import gregorian_date_parts
 from fatebridge.utils.data import (
@@ -180,14 +183,13 @@ def lunar_new_year_date(lunar_year: int) -> date:
     return solar
 
 
-def _lichun_date(year: int, timezone_name: str) -> date:
+def _lichun_moment(year: int, timezone_name: str) -> datetime:
     lichun = next(
         term
         for term in get_solar_terms_for_year(year, timezone_name)
         if term.name == "立春"
     )
-    y, m, d = gregorian_date_parts(lichun.calendar.local_ordinal)
-    return date(y, m, d)
+    return lichun.moment
 
 
 def build_liureng_runyear_timeline(
@@ -214,14 +216,23 @@ def build_liureng_runyear_timeline(
     ):
         raise ValueError("年命上神需要完整且不重复的天地盘")
 
+    zone_name = age_reference_timezone or "Asia/Shanghai"
+    ws_local = (
+        parse_local_window_bound(window_start, zone_name, is_end=False)
+        if window_start is not None
+        else None
+    )
+    we_local = (
+        parse_local_window_bound(window_end, zone_name, is_end=True)
+        if window_end is not None
+        else None
+    )
     min_lunar = max(birth_lunar_year, 1900)
-    max_lunar = min(birth_lunar_year + 120, 2099)
-    if window_start is not None:
-        min_lunar = max(
-            min_lunar, parse_window_bound(window_start, is_end=False).year - 1
-        )
-    if window_end is not None:
-        max_lunar = min(max_lunar, parse_window_bound(window_end, is_end=True).year + 1)
+    max_lunar = min(birth_lunar_year + 120, 2100)
+    if ws_local is not None:
+        min_lunar = max(min_lunar, ws_local.year - 1)
+    if we_local is not None:
+        max_lunar = min(max_lunar, we_local.year + 1)
     if min_lunar > max_lunar:
         return []
 
@@ -230,19 +241,44 @@ def build_liureng_runyear_timeline(
     day_element = stem_element_text(day_ganzhi[0])
     normalized_gender = canonical_gender(gender)
 
-    zone_name = age_reference_timezone or "Asia/Shanghai"
     timeline: list[dict[str, Any]] = []
     for ly in range(min_lunar, max_lunar + 1):
         age = ly - birth_lunar_year + 1
         if age < 1:
             continue
         if birth_year_boundary == "lichun":
-            start_date = _lichun_date(ly, zone_name)
-            end_date = _lichun_date(ly + 1, zone_name) - timedelta(days=1)
+            win_start_dt = _lichun_moment(ly, zone_name)
+            win_end_dt = _lichun_moment(ly + 1, zone_name) - timedelta(microseconds=1)
+            start_date = win_start_dt.date()
+            end_date = win_end_dt.date()
         else:
             start_date = lunar_new_year_date(ly)
-            end_date = lunar_new_year_date(ly + 1) - timedelta(days=1)
-        if not overlaps_window(start_date, end_date, window_start, window_end):
+            end_date = (
+                LUNAR_SUPPLEMENT_END
+                if ly == 2100
+                else lunar_new_year_date(ly + 1) - timedelta(days=1)
+            )
+            win_start_dt_opt = resolve_imaginary(
+                localize_datetime(
+                    datetime(
+                        start_date.year, start_date.month, start_date.day, 0, 0, 0
+                    ),
+                    zone_name,
+                )
+            )
+            win_end_dt_opt = resolve_imaginary(
+                localize_datetime(
+                    datetime(
+                        end_date.year, end_date.month, end_date.day, 23, 59, 59, 999999
+                    ),
+                    zone_name,
+                )
+            )
+            assert isinstance(win_start_dt_opt, datetime) and isinstance(
+                win_end_dt_opt, datetime
+            )
+            win_start_dt, win_end_dt = win_start_dt_opt, win_end_dt_opt
+        if not overlaps_window(win_start_dt, win_end_dt, ws_local, we_local):
             continue
         if normalized_gender == "unknown":
             timeline.append(

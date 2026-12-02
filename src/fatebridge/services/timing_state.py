@@ -132,8 +132,21 @@ def format_dayun_section(
             "years_in_period": age_info["years_in_period"],
             "direction": age_info.get("direction"),
             "selection_basis": age_info["selection_basis"],
-            "start_at": dayun_info["start_at"],
-            "end_at": dayun_info["end_at"],
+            "start_at": (
+                None
+                if dayun_analysis.get("birth_time_unknown")
+                else dayun_info["start_at"]
+            ),
+            "end_at": (
+                None
+                if dayun_analysis.get("birth_time_unknown")
+                else dayun_info["end_at"]
+            ),
+            **(
+                {"onset_interval": dayun_analysis["onset_interval"]}
+                if "onset_interval" in dayun_analysis
+                else {}
+            ),
             "child_limit": dayun_analysis.get("child_limit") or {},
         }
         if not compact:
@@ -159,6 +172,21 @@ def format_dayun_section(
         section = {
             "status": dayun_analysis.get("status"),
             "current_dayun": None,
+            **(
+                {"onset_interval": dayun_analysis["onset_interval"]}
+                if "onset_interval" in dayun_analysis
+                else {}
+            ),
+            **(
+                {"child_limit": dayun_analysis["child_limit"]}
+                if "child_limit" in dayun_analysis
+                else {}
+            ),
+            **(
+                {"first_dayun": dayun_analysis["first_dayun"]}
+                if "first_dayun" in dayun_analysis
+                else {}
+            ),
             "message": dayun_analysis.get("message", "大运信息不可用"),
         }
 
@@ -178,6 +206,7 @@ def build_current_timing_state(
     analysis_age: int | None = None,
     include_interactions: bool = True,
     year_boundary_policy: YearBoundaryPolicy = "lichun",
+    liunian_year_only: bool = False,
 ) -> dict[str, Any]:
     """Build current Dayun/小运, 流年, 流月, 流日, 流时 and full interactions."""
     timezone_name = birth_context.normalized_birth_time.timezone
@@ -218,7 +247,7 @@ def build_current_timing_state(
         birth_context.birth_pillars,
         analysis_date.year,
         original_element_counts=birth_context.original_element_counts,
-        moment=analysis_date,
+        moment=None if liunian_year_only else analysis_date,
         timezone_name=timezone_name,
         year_boundary_policy=year_boundary_policy,
     )
@@ -308,7 +337,9 @@ def enrich_jieqi_timeline(
 ) -> list[dict[str, Any]]:
     timezone_name = birth_context.normalized_birth_time.timezone
     jieqi_timeline = TimingAnalysis.calculate_jieqi_transition_timeline(
-        target_year, timezone_name=timezone_name
+        target_year,
+        timezone_name=timezone_name,
+        zi_hour_policy=birth_context.zi_hour_policy,
     )
     for item in jieqi_timeline:
         if "analysis_anchor" not in item:

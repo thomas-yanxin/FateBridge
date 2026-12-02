@@ -492,25 +492,27 @@ def wrap9(number: int) -> int:
 
 def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
     """Classify 24-mountain sub-band (zhengxiang/jianxiang) and KongWang void seams."""
-    angle = float(degrees % 360) % 360
-    index = bisect_right(_MOUNTAIN_BOUNDARIES, angle) % 24
+    raw = degrees if isinstance(degrees, Fraction) else Fraction(degrees)
+    angle_frac = raw % 360
+    index = bisect_right([Fraction(b) for b in _MOUNTAIN_BOUNDARIES], angle_frac) % 24
     mountain = MOUNTAINS_24[index]
-    offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
-    abs_offset = abs(offset)
+    offset_frac = (angle_frac - Fraction(mountain["center_degrees"]) + 180) % 360 - 180
+    offset = float(offset_frac)
+    abs_offset_frac = abs(offset_frac)
 
     adjacent_mountain: str | None = None
     kongwang: str | None = None
     seam_degrees: float | None = None
     same_palace_same_polarity = False
-    if abs_offset > _ZHENGXIANG_HALF_WIDTH:
-        step = -1 if offset <= 0 else 1
+    if abs_offset_frac > Fraction(_ZHENGXIANG_HALF_WIDTH):
+        step = -1 if offset_frac <= 0 else 1
         neighbour = MOUNTAINS_24[(index + step) % 24]
         adjacent_mountain = neighbour["name"]
         same_palace_same_polarity = (
             mountain["direction"] == neighbour["direction"]
             and mountain["polarity"] == neighbour["polarity"]
         )
-        if 7.5 - abs_offset <= _KONGWANG_SEAM_HALF_WIDTH:
+        if Fraction(15, 2) - abs_offset_frac <= Fraction(_KONGWANG_SEAM_HALF_WIDTH):
             seam_degrees = (mountain["center_degrees"] + step * 7.5) % 360.0
             if mountain["direction"] != neighbour["direction"]:
                 kongwang = "da_kongwang"
@@ -519,9 +521,12 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
             else:
                 kongwang = "xiao_kongwang"
 
-    if abs_offset <= _ZHENGXIANG_HALF_WIDTH:
+    if abs_offset_frac <= Fraction(_ZHENGXIANG_HALF_WIDTH):
         subband = "zhengxiang"
-    elif abs_offset < _JIANXIANG_LOWER_HALF_WIDTH or same_palace_same_polarity:
+    elif (
+        abs_offset_frac < Fraction(_JIANXIANG_LOWER_HALF_WIDTH)
+        or same_palace_same_polarity
+    ):
         subband = "jianxiang_lower"
     else:
         subband = "jianxiang_replacement"
@@ -539,11 +544,12 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
 
 def classify_fenjin_120(degrees: float | Fraction) -> Fenjin120Entry:
     """Classify the 120 FenJin (3-degree) subdivision under 正针百二十分金."""
-    angle = float(degrees % 360) % 360
-    index = bisect_right(_MOUNTAIN_BOUNDARIES, angle) % 24
+    raw = degrees if isinstance(degrees, Fraction) else Fraction(degrees)
+    angle_frac = raw % 360
+    index = bisect_right([Fraction(b) for b in _MOUNTAIN_BOUNDARIES], angle_frac) % 24
     mountain = MOUNTAINS_24[index]
-    offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
-    slot = min(4, max(0, int((offset + 7.5) // 3.0)))
+    offset_frac = (angle_frac - Fraction(mountain["center_degrees"]) + 180) % 360 - 180
+    slot = min(4, max(0, int((offset_frac + Fraction(15, 2)) // 3)))
     twin_idx = ((index + 1) // 2) % 12
     branch = _FENJIN_BRANCHES[twin_idx]
     twin_mountain = (
@@ -574,13 +580,14 @@ def classify_fenjin_120(degrees: float | Fraction) -> Fenjin120Entry:
 def bearing_context(
     degrees: float | Fraction, north_reference: str
 ) -> BearingContextResult:
-    angle = degrees % 360
+    raw = degrees if isinstance(degrees, Fraction) else Fraction(degrees)
+    angle_frac = raw % 360
     directions = _bundle()["directions"]
-    index = bisect_right(_DIRECTION_BOUNDARIES, angle) % 8
+    index = bisect_right([Fraction(b) for b in _DIRECTION_BOUNDARIES], angle_frac) % 8
     direction = list(directions)[index]
-    band = classify_facing_band(angle)
+    band = classify_facing_band(angle_frac)
     return {
-        "bearing_degrees": float(angle) % 360,
+        "bearing_degrees": float(angle_frac) % 360,
         "north_reference": north_reference,
         "direction": direction,
         "trigram": directions[direction]["trigram"],
@@ -589,13 +596,16 @@ def bearing_context(
         "adjacent_mountain": band["adjacent_mountain"],
         "kongwang": band["kongwang"],
         "kongwang_seam_degrees": band["kongwang_seam_degrees"],
-        "fenjin_120": classify_fenjin_120(angle),
+        "fenjin_120": classify_fenjin_120(angle_frac),
         "boundary_policy": "left_closed_right_open",
     }
 
 
-def sitting_from_facing(degrees: float, north_reference: str) -> BearingContextResult:
-    return bearing_context((degrees + 180.0) % 360.0, north_reference)
+def sitting_from_facing(
+    degrees: float | Fraction, north_reference: str
+) -> BearingContextResult:
+    raw = degrees if isinstance(degrees, Fraction) else Fraction(degrees)
+    return bearing_context((raw + 180) % 360, north_reference)
 
 
 def sitting_support(

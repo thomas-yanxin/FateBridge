@@ -66,7 +66,7 @@ def project_fields(
         raise ParameterError("输出字段投影无效", issues)
     expanded = expand_field_views(field_list, payload=target, views=views)
     if not expanded:
-        return result
+        return {}
     return _apply_projection(result, expanded)
 
 
@@ -89,7 +89,7 @@ def projection_issues(
         for view_entry in views.values():
             allowed_empty_wildcards.update(_view_paths(view_entry))
     for path in dict.fromkeys(fields):
-        if path == AUDIT_VIEW_NAME:
+        if path == AUDIT_VIEW_NAME and (views is not None or path in result):
             continue
         if views is not None and path in views:
             continue

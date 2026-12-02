@@ -48,9 +48,10 @@ from fatebridge.utils.errors import EphemerisSourceError
 
 
 def fast_swe_call(operation: str, *args: Any, **kwargs: Any) -> Any:
-    """Invoke Swiss Ephemeris directly under EPHEMERIS_LOCK unless mocked, IERS UT1, or JPL."""
+    """Invoke Swiss Ephemeris directly under EPHEMERIS_LOCK for non-ephemeris metadata queries."""
     if (
-        runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
+        operation not in {"calc", "calc_ut"}
+        and runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
         and configured_jpl_file() is None
         and active_ut1.get() is None
         and runtime.swe is not None
@@ -260,6 +261,7 @@ class PlanetStateBatch:
     physical_model: str
     models: dict[str, str]
     fallback: ApproximateEphemeris | None
+    unavailable_bodies: tuple[str, ...] = ()
 
 
 def _build_planet_states(
@@ -280,6 +282,7 @@ def _build_planet_states(
     planet_names = _planet_set(chart_variant, extra_bodies=extra_bodies)
     ephemeris_states: dict[str, dict[str, float]] = {}
     models: dict[str, str] = {}
+    unavailable_bodies: list[str] = []
     native_count = 0
     fallback = None
     trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
@@ -316,6 +319,8 @@ def _build_planet_states(
                         MEAN_NODE_MODEL if planet == "north_node" else ORBITAL_MODEL
                     )
                     trace.observe(planet, models[planet])
+            else:
+                unavailable_bodies.append(planet)
             assert_physical_configuration(selected)
         if source_trace is None:
             trace.finish()
@@ -328,6 +333,7 @@ def _build_planet_states(
             physical_ephemeris_summary(models),
             models,
             None,
+            tuple(unavailable_bodies),
         )
     return PlanetStateBatch(
         ephemeris_states,
@@ -344,4 +350,5 @@ def _build_planet_states(
         physical_ephemeris_summary(models),
         models,
         fallback,
+        tuple(unavailable_bodies),
     )

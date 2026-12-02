@@ -98,6 +98,10 @@ def calculate_horary(
             turned_house=turned_house,
         )
 
+        engine_label = str(
+            (payload.get("calculation_basis") or {}).get("engine_backend")
+            or "fatebridge-offline"
+        )
         context = {
             "tool": label,
             "analysis_datetime": analysis_local.isoformat(),
@@ -118,11 +122,11 @@ def calculate_horary(
             "zodiac_type": normalized_zodiac,
             "orb_profile": orb_profile,
             "radicality_context": payload["radicality"]["reported_context"],
-            "engine": "fatebridge-offline",
+            "engine": engine_label,
         }
         return {
             "analysis_type": "西占卜卦",
-            "engine": "fatebridge-offline",
+            "engine": engine_label,
             "analysis_context": context,
             "calendar_conversion": calendar_conversion,
             "clock_conversion": clock_conversion,

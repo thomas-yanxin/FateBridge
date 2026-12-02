@@ -242,6 +242,7 @@ def test_api_loads_dotenv_before_ephemeris_import(
     dotenv_ephemeris_path = str(tmp_path / "dotenv-ephe")
     env_path.write_text(f"SE_EPHE_PATH={dotenv_ephemeris_path}\n", encoding="utf-8")
     process_environment = {**os.environ, "FATEBRIDGE_API_KEYS": ""}
+    process_environment.pop("FATEBRIDGE_DISABLE_DOTENV", None)
     if has_explicit_path:
         expected_path = str(tmp_path / "explicit-ephe")
         process_environment["SE_EPHE_PATH"] = expected_path

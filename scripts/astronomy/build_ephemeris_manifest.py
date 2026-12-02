@@ -16,7 +16,8 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
-from typing import TypedDict
+
+from typing_extensions import NotRequired, TypedDict
 
 REPOSITORY = "aloistr/swisseph"
 ROOT = Path(__file__).resolve().parents[2]
@@ -33,9 +34,11 @@ class TreeEntry(TypedDict):
 
 
 class ManifestFileRecord(TypedDict):
-    """Pinned size record for one .se1 ephemeris file."""
+    """Pinned size and content hashes for one .se1 ephemeris file."""
 
     bytes: int
+    git_blob_sha1: NotRequired[str]
+    sha256: NotRequired[str]
 
 
 class EphemerisManifest(TypedDict):
@@ -133,6 +136,8 @@ def build(commit: str, cache_dir: Path, output: Path) -> EphemerisManifest:
             atomic_write(target, data)
         return name, {
             "bytes": len(data),
+            "git_blob_sha1": blob,
+            "sha256": hashlib.sha256(data).hexdigest(),
         }
 
     files: dict[str, ManifestFileRecord] = {}

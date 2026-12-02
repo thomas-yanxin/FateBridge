@@ -213,15 +213,18 @@ def parse_strict_date_text(value: str) -> date:
     return date.fromisoformat(text)
 
 
-def parse_strict_time_text(value: str) -> tuple[int, int, int | None]:
+def parse_strict_time_text(
+    value: str, *, allow_leap_second: bool = False
+) -> tuple[int, int, int | None]:
     """Validate strict HH:MM[:SS] syntax and return (hour, minute, second)."""
     match = _STRICT_TIME_RE.fullmatch(value.strip())
     if match is None:
         raise ValueError("时间须为 HH:MM 或 HH:MM:SS 格式")
     hour, minute = int(match[1]), int(match[2])
     second = int(match[3]) if match[3] is not None else None
+    max_second = 60 if allow_leap_second else 59
     if not (0 <= hour <= 23 and 0 <= minute <= 59) or (
-        second is not None and not 0 <= second <= 59
+        second is not None and not 0 <= second <= max_second
     ):
         raise ValueError("时间超出有效时分秒范围")
     return hour, minute, second

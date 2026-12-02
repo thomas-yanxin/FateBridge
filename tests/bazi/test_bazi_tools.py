@@ -79,7 +79,7 @@ def test_calculate_bazi_birth_returns_snapshot_sections() -> None:
     assert "structure_profile" in result
     assert "dominant_structure" in result["structure_profile"]
     assert result["timing_overview"]["liunian"]["pillar"] == "戊申"
-    assert result["timing_overview"]["liushi"]["pillar"]
+    assert "liushi" not in result["timing_overview"]
 
 
 def test_fastmcp_bazi_birth_omits_deleted_snapshot_fields() -> None:
@@ -485,23 +485,25 @@ def test_timing_auto_derives_correct_dayun_and_liunian() -> None:
 @pytest.mark.parametrize(
     "year, month, expected_day", [(2030, 6, 30), (2025, 2, 28), (2024, 2, 29)]
 )
-def test_resolve_analysis_date_clamps_partial_day(
+def test_resolve_analysis_date_clamps_defaulted_clock_day(
     monkeypatch: pytest.MonkeyPatch, year: int, month: int, expected_day: int
 ) -> None:
     monkeypatch.setattr(
-        bazi_service, "current_local_datetime", lambda: datetime(year, month, 15)
+        bazi_service, "current_local_datetime", lambda: datetime(year, 1, 31)
     )
-    assert _resolve_analysis_date(None, month, 31) == datetime(
+    assert _resolve_analysis_date(None, month, None) == datetime(
         year, month, expected_day
     )
 
 
 @pytest.mark.parametrize("year, month", [(2030, 6), (2025, 2), (2024, 2)])
-def test_resolve_analysis_date_rejects_complete_invalid_date(
+def test_resolve_analysis_date_rejects_explicit_invalid_day(
     year: int, month: int
 ) -> None:
     with pytest.raises(ValueError, match="day is out of range"):
         _resolve_analysis_date(year, month, 31)
+    with pytest.raises(ValueError, match="day is out of range"):
+        _resolve_analysis_date(None, month, 31)
 
 
 @pytest.mark.parametrize(

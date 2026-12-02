@@ -14,6 +14,7 @@ from pydantic import Field, ValidationError
 
 from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
+from fatebridge.core.ephemeris_download import ALL_DATASETS, is_auto_download_enabled
 from fatebridge.utils.errors import error_response_payload
 from fatebridge.utils.runtime import (
     ensure_runtime_env_loaded,
@@ -142,6 +143,14 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     meta_annotations = ToolAnnotations.model_validate(
         {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False}
     )
+    auto_dl = any(is_auto_download_enabled(dataset) for dataset in ALL_DATASETS)
+    calc_annotations = ToolAnnotations.model_validate(
+        {
+            "readOnlyHint": not auto_dl,
+            "destructiveHint": False,
+            "openWorldHint": auto_dl,
+        }
+    )
 
     @server.tool(
         name="discover_tools",
@@ -183,7 +192,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     @server.tool(
         name="run_calculation",
         description="执行确定性计算；支持 include/fields/as_of。",
-        annotations=meta_annotations,
+        annotations=calc_annotations,
         tags={"meta"},
     )
     def run_calculation(
@@ -211,7 +220,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
     @server.tool(
         name="run_batch",
         description=f"无状态批量执行(1-{MAX_BATCH_CALLS} calls)，共享 subjects/context/defaults/as_of。",
-        annotations=meta_annotations,
+        annotations=calc_annotations,
         tags={"meta"},
     )
     def run_batch(

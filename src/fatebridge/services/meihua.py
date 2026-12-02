@@ -454,11 +454,13 @@ def calculate_meihua_analysis(
     pillars = BaZiCalendar.get_four_pillars(
         cast_datetime,
         timezone_name=timezone_name,
+        civil_datetime=analysis_datetime,
     )
     calendar_context = build_calendar_context(
         cast_datetime,
         timezone_name=timezone_name,
         pillars=pillars,
+        civil_datetime=analysis_datetime,
     )
     lunar_calendar = calendar_context.get("lunar_calendar") or {}
     raw_meihua = lunar_calendar.get("meihua")

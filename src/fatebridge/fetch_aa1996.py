@@ -15,7 +15,10 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from fatebridge.core.aa1996_solar import MODEL_ID, source_profile
-from fatebridge.core.ephemeris_installation import default_aa1996_dir
+from fatebridge.core.ephemeris_installation import (
+    default_aa1996_dir,
+    resolve_macos_sdk_path,
+)
 
 
 def _archive(source: dict[str, str], supplied: Path | None, target: Path) -> Path:
@@ -146,7 +149,7 @@ int fatebridge_aa1996_solar(double tt, double *out, char *error) {{
         [
             "-dynamiclib",
             "-isysroot",
-            "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+            resolve_macos_sdk_path(),
         ]
         if system == "Darwin"
         else ["-shared", "-fPIC", "-Wl,-Bsymbolic"]

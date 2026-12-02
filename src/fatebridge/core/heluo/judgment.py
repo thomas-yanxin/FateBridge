@@ -147,21 +147,6 @@ JIEQI_QUARTER: dict[str, str] = {
     "惊蛰": "坎",
 }
 
-MONTH_GUA: dict[str, list[str]] = {
-    "寅": ["大有", "同人", "泰", "既濟", "咸", "恆", "蠱", "漸"],
-    "卯": ["大壯", "晉", "小過", "大過", "革", "訟", "睽", "井"],
-    "辰": ["夬", "履", "渙"],
-    "巳": ["乾", "艮", "巽", "離"],
-    "午": ["姤", "旅", "困", "豫"],
-    "未": ["家人", "萃", "遯", "屯"],
-    "申": ["比", "隨", "益", "損", "師", "歸妹", "否", "未濟"],
-    "酉": ["中孚", "觀", "明夷", "無妄", "升", "蹇", "蒙", "需", "頤"],
-    "戌": ["豐", "謙", "噬嗑", "剝"],
-    "亥": ["坎", "坤", "兌", "震"],
-    "子": ["小畜", "賁", "復", "節"],
-    "丑": ["大畜", "解", "鼎", "臨"],
-}
-
 ELEMENTS = {
     "乾": "金",
     "兌": "金",
@@ -718,7 +703,6 @@ def _window(source: dict[str, Any], month: int) -> dict[str, Any]:
 def month_affinity(
     chart: dict[str, Any],
     month_branch: str,
-    assigned_table: dict[str, list[str]],
     *,
     najia_assessments: list[dict[str, Any]] | None = None,
     assignment_method: MonthAssignmentMethod = DEFAULT_MONTH_ASSIGNMENT,
@@ -761,11 +745,6 @@ def month_affinity(
         assert selected is not None
         assigned_number = selected["month"]
         assigned = MONTH_BRANCHES[assigned_number - 1]
-        if assignment_method == "intro_preferred_v1":
-            short = name[0] if name[1] == "為" else name[2:]
-            legacy = [b for b, names in assigned_table.items() if short in names]
-            if legacy != [assigned]:
-                raise NumerologySourceError("runtime_month_assignment_conflict")
         readings = [
             {
                 "section": "hexagram_intro",
@@ -1373,7 +1352,6 @@ def judge(
     month_evidence = month_affinity(
         chart,
         month_zhi,
-        MONTH_GUA,
         najia_assessments=najia,
         assignment_method=month_assignment_method,
     )

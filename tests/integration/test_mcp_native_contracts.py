@@ -99,6 +99,8 @@ async def test_real_mcp_pair_keeps_each_person_explicitness_separate() -> None:
                     **payload,
                     **second_person_options,
                     "person1_use_true_solar_time": False,
+                    "person1_birth_timezone": "Asia/Shanghai",
+                    "person2_birth_timezone": "Asia/Shanghai",
                     "person1_birth_longitude": 100.0,
                     "person2_birth_longitude": 100.0,
                     "fields": [
@@ -182,6 +184,7 @@ asyncio.run(verify_default_app())
 """
     environment = os.environ.copy()
     environment.pop("FATEBRIDGE_MCP_FAMILIES", None)
+    environment.pop("FATEBRIDGE_DISABLE_DOTENV", None)
     child = subprocess.run(
         [sys.executable, "-c", script, str(dotenv)],
         env=environment,

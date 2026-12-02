@@ -352,6 +352,32 @@ def validation_error_result(
     )
 
 
+_NON_CONSTRAINT_CTX_KEYS = frozenset(
+    {
+        "error",
+        "path",
+        "class_name",
+        "reason",
+        "input_type",
+        "strict",
+        "discriminator",
+    }
+)
+
+
+def _is_json_constraint_value(value: object) -> bool:
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return True
+    if isinstance(value, (list, tuple)):
+        return all(_is_json_constraint_value(item) for item in value)
+    if isinstance(value, dict):
+        return all(
+            isinstance(k, str) and _is_json_constraint_value(v)
+            for k, v in value.items()
+        )
+    return False
+
+
 def validation_issues_result(
     entries: Sequence[ErrorDetails],
     *,
@@ -382,22 +408,9 @@ def validation_issues_result(
             )
             continue
         constraints: dict[str, object] = {
-            key: context[key]
-            for key in (
-                "ge",
-                "gt",
-                "le",
-                "lt",
-                "min_length",
-                "max_length",
-                "expected",
-                "pattern",
-                "required_with",
-                "allowed",
-                "suggestions",
-                "available",
-            )
-            if key in context
+            key: value
+            for key, value in context.items()
+            if key not in _NON_CONSTRAINT_CTX_KEYS and _is_json_constraint_value(value)
         }
         extra_hint: str | None = None
         if code == "extra_forbidden" and loc:

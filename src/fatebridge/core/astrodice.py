@@ -19,7 +19,7 @@ from fatebridge.core.astro.astrology_tables import (
     SIGNS,
 )
 from fatebridge.core.astro.ptolemy import triplicity_assigned_rulers, triplicity_rulers
-from fatebridge.core.classical_western import planet_sect
+from fatebridge.core.classical_western import PLANETARY_JOYS, planet_sect
 from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.coordinates import parse_geo_coordinate
 
@@ -30,16 +30,6 @@ DETRIMENT_RULESET = "houlding_opposite_domicile_definition_v1"
 HOUSE_RULESET = "lilly_1647_house_joys_v1"
 TRIPLICITY_RULESET = "ptolemy_robbins_1940_symbolic_triangles_v2"
 PLANET_SECT_RULESET = "ptolemy_robbins_1940_planet_sect_v1"
-# Christian Astrology, 1647, pp. 51-56; these are joys, not sign dignities.
-JOY_HOUSES = {
-    "mercury": 1,
-    "moon": 3,
-    "venus": 5,
-    "mars": 6,
-    "sun": 9,
-    "jupiter": 11,
-    "saturn": 12,
-}
 
 PLANETS = (
     "sun",
@@ -241,7 +231,7 @@ def sign_condition(planet: str, sign: str) -> dict[str, Any]:
 
 
 def house_condition(planet: str, house: int) -> dict[str, Any]:
-    joy = JOY_HOUSES.get(planet)
+    joy = PLANETARY_JOYS.get(planet)
     return {
         "status": (
             "evaluated_house_symbol_only"

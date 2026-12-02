@@ -107,7 +107,11 @@ def build_suzhan_result(
         if analysis_hour is not None
         else None
     )
-    timezone_name = analysis_timezone or DEFAULT_BIRTH_TIMEZONE
+    timezone_name = (
+        analysis_timezone.strip()
+        if isinstance(analysis_timezone, str) and analysis_timezone.strip()
+        else "+08:00"
+    )
     if analysis_utc_offset is not None and analysis_hour is not None:
         resolve_civil_clock(
             _dt(
@@ -216,6 +220,7 @@ def build_suzhan_result(
         date_text=date_text,
         time_text=time_text,
         timezone_name=timezone_name,
+        utc_offset=analysis_utc_offset,
         lat=parsed_latitude,
         lon=parsed_longitude,
         tradition=False,
@@ -237,6 +242,7 @@ def build_suzhan_result(
         date_text=date_text,
         time_text=time_text,
         timezone_name=timezone_name,
+        utc_offset=analysis_utc_offset,
         lat=parsed_latitude,
         lon=parsed_longitude,
     )
@@ -247,6 +253,7 @@ def build_suzhan_result(
             date_text,
             time_text,
             timezone_name,
+            utc_offset=analysis_utc_offset,
             leap_month_policy=leap_month_policy,
             calendar_profile=calendar_profile,
             calendar_day_part=calendar_day_part,

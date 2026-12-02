@@ -244,7 +244,15 @@ def build_continuous_zhirun_schedule(
 
 def build_zhirun_map(year: int, timezone_name: str) -> dict[str, tuple[str, str]]:
     """Build a continuous Zhirun schedule covering `year` with multi-year state."""
-    start_year = max(1, year - QIMEN_CONTINUOUS_LOOKBACK_YEARS)
+    from fatebridge.core.solar_model_policy import (
+        VALIDATED_SOFTWARE_YEARS,
+        solar_model_policy,
+    )
+
+    min_start = 1
+    if solar_model_policy() in {"analytic", "swiss", "aa1996"}:
+        min_start = VALIDATED_SOFTWARE_YEARS[0] + 1
+    start_year = max(min_start, year - QIMEN_CONTINUOUS_LOOKBACK_YEARS)
     first_prev_dx, _, _ = zhirun_calendar_anchors(start_year, timezone_name)
     yearly_anchors = tuple(
         (mz.calendar.local_ordinal, dx.calendar.local_ordinal)
@@ -328,14 +336,14 @@ def resolve_ju_decision(seed: MetaphysicsSeed, ju_method: JuMethod) -> JuDecisio
 
 def _maoshan_elapsed_days(seed: MetaphysicsSeed, current_term_info: dict) -> float:
     """Compute exact elapsed days since astronomical current solar term for Maoshan."""
-    delta = seed.calendar_context.get("solar_term_delta") or {}
-    if isinstance(delta.get("days_since_current"), (int, float)):
-        return float(delta["days_since_current"])
-    at_utc = utc_calendar(seed.input_datetime)
     term_iso = current_term_info.get("datetime_with_offset") or current_term_info.get(
         "datetime_utc"
     )
     if isinstance(term_iso, str):
+        at_utc = utc_calendar(seed.input_datetime)
         term_utc = ZonedCalendar.from_isoformat(term_iso).utc
         return float(at_utc.julian_day_exact() - term_utc.julian_day_exact())
+    delta = seed.calendar_context.get("solar_term_delta") or {}
+    if isinstance(delta.get("days_since_current"), (int, float)):
+        return float(delta["days_since_current"])
     raise ValueError("茅山法需要当前节气精确时刻")

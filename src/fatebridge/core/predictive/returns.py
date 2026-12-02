@@ -300,6 +300,7 @@ def build_return_payload(
     max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     calendar = utc_calendar(analysis_datetime)
     times = ephemeris_time(calendar)
@@ -344,6 +345,7 @@ def build_return_payload(
             timezone_name=analysis_timezone,
             house_system=house_system_name,
             zodiac_type=natal_subject.zodiac_type,
+            high_latitude_fallback=high_latitude_fallback,
         )
         entry = _build_return_entry(
             key=key,
@@ -396,6 +398,7 @@ def build_return_payload(
                     timezone_name=analysis_timezone,
                     house_system=house_system_name,
                     zodiac_type=natal_subject.zodiac_type,
+                    high_latitude_fallback=high_latitude_fallback,
                 )
                 returns_in_window.append(
                     _build_return_entry(

@@ -358,6 +358,34 @@ def build_zodiacal_releasing_for_lot(
     effective_max_level = (
         max_level if max_level is not None else (2 if is_windowed else 4)
     )
+    effective_ws = window_start
+    effective_we = window_end
+    if is_windowed:
+        analysis_dt = analysis_utc.as_datetime()
+        birth_dt = birth_utc.as_datetime()
+        if window_start is not None and window_end is None:
+            ws_dt = parse_window_bound(window_start, is_end=False)
+            if effective_max_level >= 4:
+                we_cap = ws_dt + timedelta(days=90) - timedelta(microseconds=1)
+                effective_we = we_cap.isoformat()
+            elif effective_max_level == 3:
+                anchor_dt = (
+                    max(analysis_dt, ws_dt) if analysis_dt is not None else ws_dt
+                )
+                we_cap = anchor_dt + timedelta(days=5 * 365) - timedelta(microseconds=1)
+                effective_we = we_cap.isoformat()
+        elif window_end is not None and window_start is None:
+            we_dt = parse_window_bound(window_end, is_end=True)
+            if effective_max_level >= 4:
+                ws_cap = we_dt - timedelta(days=90) + timedelta(microseconds=1)
+                effective_ws = (
+                    max(birth_dt, ws_cap) if birth_dt is not None else ws_cap
+                ).isoformat()
+            elif effective_max_level == 3:
+                ws_cap = we_dt - timedelta(days=5 * 365) + timedelta(microseconds=1)
+                effective_ws = (
+                    max(birth_dt, ws_cap) if birth_dt is not None else ws_cap
+                ).isoformat()
 
     if is_windowed:
         level_one_timeline, current_level_1 = _build_l1_window_and_current(
@@ -365,8 +393,8 @@ def build_zodiacal_releasing_for_lot(
             birth_utc=birth_utc,
             fortune_sign=fortune_sign,
             analysis_utc=analysis_utc,
-            window_start=window_start,
-            window_end=window_end,
+            window_start=effective_ws,
+            window_end=effective_we,
         )
         level_two_timeline: list[dict[str, Any]] = []
         if effective_max_level >= 2:
@@ -381,7 +409,7 @@ def build_zodiacal_releasing_for_lot(
                     analysis_utc=analysis_utc,
                 )
                 level_two_timeline.extend(
-                    _filter_periods_to_window(sub, window_start, window_end)
+                    _filter_periods_to_window(sub, effective_ws, effective_we)
                 )
 
         level_three_timeline: list[dict[str, Any]] = []
@@ -397,7 +425,7 @@ def build_zodiacal_releasing_for_lot(
                     analysis_utc=analysis_utc,
                 )
                 level_three_timeline.extend(
-                    _filter_periods_to_window(sub, window_start, window_end)
+                    _filter_periods_to_window(sub, effective_ws, effective_we)
                 )
 
         level_four_timeline: list[dict[str, Any]] = []
@@ -414,7 +442,7 @@ def build_zodiacal_releasing_for_lot(
                     max_periods=64,
                 )
                 level_four_timeline.extend(
-                    _filter_periods_to_window(sub, window_start, window_end)
+                    _filter_periods_to_window(sub, effective_ws, effective_we)
                 )
 
         current_level_2 = None

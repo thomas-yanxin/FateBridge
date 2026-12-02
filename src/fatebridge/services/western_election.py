@@ -12,12 +12,28 @@ from fatebridge.core.astro.astrology_election import (
 from fatebridge.core.astro.iers_ut1 import use_ut1_source
 from fatebridge.core.western_clock_origin import event_wall_datetime
 from fatebridge.core.western_event_clock import build_event_subject
+from fatebridge.utils.civil_time import ZonedCalendar
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     canonical_house_system_name,
     house_system_fields,
     normalize_zodiac_type,
 )
+from fatebridge.utils.timezones import parse_timezone_name
+
+_ELECTION_SCORING_POLICY: dict[str, Any] = {
+    "policy_id": "fatebridge_election_window_heuristic_v1",
+    "weights": {
+        "moon_not_void_of_course": 3,
+        "planetary_hour_match": 2,
+        "benefic_on_angle": 2,
+        "malefic_on_angle": -3,
+        "moon_combust_or_via_combusta": -2,
+        "moon_under_beams": -1,
+        "mercury_or_significator_retrograde": -1,
+    },
+    "scope": "Heuristic composite ranking over objective electional factors; weights are explicit engineering convention rather than a universal classical formula.",
+}
 
 
 def calculate_election(
@@ -86,21 +102,51 @@ def calculate_election(
         )
         payload = build_election_payload(subject, topic_id=topic_id)
         if search_window_hours > 0:
+            step_hours = max(1, search_window_hours // 24)
+            offsets = list(range(0, search_window_hours + 1, step_hours))
+            if offsets[-1] != search_window_hours:
+                offsets.append(search_window_hours)
+            base_utc = (
+                ZonedCalendar.from_isoformat(subject.iso_formatted_utc_datetime).utc
+                if analysis_clock_basis == "civil"
+                and subject.iso_formatted_utc_datetime is not None
+                else None
+            )
+            civil_zone = (
+                parse_timezone_name(clock_conversion["effective_civil_timezone"])
+                if analysis_clock_basis == "civil"
+                and clock_conversion.get("effective_civil_timezone")
+                else None
+            )
             windows: list[dict[str, Any]] = []
-            for h_off in range(
-                0, search_window_hours + 1, max(1, search_window_hours // 24)
-            ):
-                cand_dt = analysis_local + timedelta(hours=h_off)
-                c_subj, _ = build_event_subject(
-                    name=name or "择日候选",
-                    local_datetime=cand_dt,
-                    longitude=analysis_longitude,
-                    latitude=analysis_latitude,
-                    timezone_name=analysis_timezone,
-                    clock_basis=analysis_clock_basis,
-                    house_system=house_system,
-                    zodiac_type=normalized_zodiac,
-                )
+            for h_off in offsets:
+                if base_utc is not None and civil_zone is not None:
+                    cand_dt = ZonedCalendar(
+                        base_utc.shifted(timedelta(hours=h_off)), civil_zone
+                    ).require_datetime()
+                    c_subj, _ = build_event_subject(
+                        name=name or "择日候选",
+                        local_datetime=cand_dt,
+                        longitude=analysis_longitude,
+                        latitude=analysis_latitude,
+                        timezone_name=analysis_timezone,
+                        clock_basis=analysis_clock_basis,
+                        house_system=house_system,
+                        zodiac_type=normalized_zodiac,
+                        allow_aware_civil_datetime=True,
+                    )
+                else:
+                    cand_dt = analysis_local + timedelta(hours=h_off)
+                    c_subj, _ = build_event_subject(
+                        name=name or "择日候选",
+                        local_datetime=cand_dt,
+                        longitude=analysis_longitude,
+                        latitude=analysis_latitude,
+                        timezone_name=analysis_timezone,
+                        clock_basis=analysis_clock_basis,
+                        house_system=house_system,
+                        zodiac_type=normalized_zodiac,
+                    )
                 c_eval = build_election_payload(c_subj, topic_id=topic_id)
                 c_codes = {f["code"] for f in c_eval.get("factors", [])}
                 score = 0
@@ -132,6 +178,7 @@ def calculate_election(
                     }
                 )
             windows.sort(key=lambda w: (-w["score"], w["offset_hours"]))
+            payload["scoring_policy"] = _ELECTION_SCORING_POLICY
             payload["candidate_windows_total_count"] = len(windows)
             selected_windows = (
                 windows[:max_candidate_windows]
@@ -142,6 +189,10 @@ def calculate_election(
             if len(selected_windows) < len(windows):
                 payload["candidate_windows_truncated"] = True
 
+        engine_label = str(
+            (payload.get("calculation_basis") or {}).get("engine_backend")
+            or "fatebridge-offline"
+        )
         context = {
             "tool": label,
             "analysis_datetime": analysis_local.isoformat(),
@@ -160,11 +211,11 @@ def calculate_election(
             },
             **house_system_fields(house_system),
             "zodiac_type": normalized_zodiac,
-            "engine": "fatebridge-offline",
+            "engine": engine_label,
         }
         return {
             "analysis_type": "西占择日",
-            "engine": "fatebridge-offline",
+            "engine": engine_label,
             "analysis_context": context,
             "calendar_conversion": calendar_conversion,
             "clock_conversion": clock_conversion,

@@ -277,13 +277,24 @@ def seasonal_phases(month_branch: str) -> dict[str, str]:
     return phases
 
 
+ELEMENT_COUNT_WEIGHTS: dict[str, float] = {
+    "visible_stem": 1.0,
+    "branch_element": 1.0,
+    "each_hidden_stem": 0.5,
+}
+_RESCUE_SHANG_GUAN_PEI_YIN = "伤官佩印"
+
+
 def count_elements(pillars: Pillars) -> dict[Element, float]:
     counts: DefaultDict[Element, float] = defaultdict(float)
+    w_stem = ELEMENT_COUNT_WEIGHTS["visible_stem"]
+    w_branch = ELEMENT_COUNT_WEIGHTS["branch_element"]
+    w_hidden = ELEMENT_COUNT_WEIGHTS["each_hidden_stem"]
     for stem, branch in pillars.values():
-        counts[STEM_ELEMENTS[stem][0]] += 1.0
-        counts[BRANCH_ELEMENTS[branch][0]] += 1.0
+        counts[STEM_ELEMENTS[stem][0]] += w_stem
+        counts[BRANCH_ELEMENTS[branch][0]] += w_branch
         for h in BRANCH_HIDDEN_STEMS[branch]:
-            counts[STEM_ELEMENTS[h][0]] += 0.5
+            counts[STEM_ELEMENTS[h][0]] += w_hidden
     return dict(counts)
 
 
@@ -308,6 +319,8 @@ def evaluate_strength_policy(
     pillars: Pillars,
     phases: Mapping[str, str],
     policy: StrengthPolicy = DEFAULT_POLICY,
+    *,
+    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
 ) -> dict[str, Any]:
     """Fast, deterministic strength arithmetic."""
     day_stem = pillars["day"][0]
@@ -400,7 +413,8 @@ def evaluate_strength_policy(
     vigorous_roots = [
         pos
         for pos in active_order
-        if twelve_life_stage(day_stem, pillars[pos][1]) in {"长生", "临官", "帝旺"}
+        if twelve_life_stage(day_stem, pillars[pos][1], school=changsheng_school)
+        in {"长生", "临官", "帝旺"}
         and any(
             STEM_ELEMENTS[h][0] == day_elem
             for h in BRANCH_HIDDEN_STEMS[pillars[pos][1]]
@@ -432,6 +446,7 @@ def evaluate_strength_policy(
         "support_strength": round(support, 6),
         "weaken_strength": round(weaken, 6),
         "support_share": round(share, 6),
+        "support_share_unrounded": share,
         "vigorous_roots": vigorous_roots,
         "in_season": in_season,
         "month_phase": month_phase,
@@ -494,7 +509,9 @@ def _adjudicate_special_structure(
     effective = strength_eval["effective_elements_unrounded"]
     total = sum(effective.values()) or 1.0
     shares = {ELEMENT_TO_EN[e]: effective[ELEMENT_TO_EN[e]] / total for e in Element}
-    support_share = strength_eval["support_share"]
+    support_share = strength_eval.get(
+        "support_share_unrounded", strength_eval["support_share"]
+    )
     month_branch = pillars["month"][1]
     month_elem = BRANCH_ELEMENTS[month_branch][0]
 
@@ -851,7 +868,7 @@ def _adjudicate_month_pattern(
         avoid = [ELEMENT_TO_EN[roles["seal"]]] if "枭神夺食" in obstructions else []
     elif label == "伤官格":
         if "正印" in all_gods or "偏印" in all_gods:
-            rescues.append("伤官佩印")
+            rescues.append(_RESCUE_SHANG_GUAN_PEI_YIN)
             useful = [ELEMENT_TO_EN[roles["seal"]], ELEMENT_TO_EN[roles["peer"]]]
         elif ("正财" in all_gods or "偏财" in all_gods) and strength_eval[
             "strength_level"
@@ -987,7 +1004,9 @@ def analyze_elements_and_structure(
     raw_counts = count_elements(pillars)
     percentages = convert_to_percentage(raw_counts)
     phases = seasonal_phases(month_branch)
-    strength_eval = evaluate_strength_policy(pillars, phases, DEFAULT_POLICY)
+    strength_eval = evaluate_strength_policy(
+        pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
+    )
 
     # Active classical & structural adjudication
     special = _adjudicate_special_structure(pillars, strength_eval)
@@ -1103,7 +1122,7 @@ def analyze_elements_and_structure(
         ("羊刃驾杀", "yang_ren_jia_sha"),
         ("杀印相生", "sha_yin_xiang_sheng"),
         ("食神制杀", "shi_shen_zhi_sha"),
-        ("伤官配印", "shang_guan_pei_yin"),
+        (_RESCUE_SHANG_GUAN_PEI_YIN, "shang_guan_pei_yin"),
     ):
         if label in month_pattern.get("rescues", []):
             recognized.append(
@@ -1173,10 +1192,16 @@ def analyze_elements_and_structure(
     }
 
 
-def build_sensitivity_report(pillars: Pillars) -> dict[str, Any]:
+def build_sensitivity_report(
+    pillars: Pillars,
+    *,
+    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
+) -> dict[str, Any]:
     """Optional parameter sensitivity check (only computed when requested for audit)."""
     phases = seasonal_phases(pillars["month"][1])
-    base = evaluate_strength_policy(pillars, phases, DEFAULT_POLICY)
+    base = evaluate_strength_policy(
+        pillars, phases, DEFAULT_POLICY, changsheng_school=changsheng_school
+    )
     variants = []
     for field in (
         "branch_budget",
@@ -1187,7 +1212,10 @@ def build_sensitivity_report(pillars: Pillars) -> dict[str, Any]:
         val = getattr(DEFAULT_POLICY, field)
         for scale in (0.85, 1.15):
             alt = evaluate_strength_policy(
-                pillars, phases, replace(DEFAULT_POLICY, **{field: val * scale})
+                pillars,
+                phases,
+                replace(DEFAULT_POLICY, **{field: val * scale}),
+                changsheng_school=changsheng_school,
             )
             variants.append(
                 {

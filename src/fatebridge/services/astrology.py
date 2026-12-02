@@ -21,9 +21,11 @@ from fatebridge.core.astro.chart import build_core_chart_payload, build_midpoint
 from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import _sign_name, normalize_angle
 from fatebridge.core.astro.opaque_solar import opaque_solar_positions
+from fatebridge.core.astro.reference_frames import analytic_ecliptic_frame
 from fatebridge.core.astro.relationship import build_relative_payload
 from fatebridge.core.astro.sensitivity import enrich_specialty_sensitivity
 from fatebridge.core.astro.solar_arc import enrich_solar_arc
+from fatebridge.core.astro.time_scales import fallback_julian_day_tt
 from fatebridge.core.classical_western import HERMETIC_LOT_ORDER
 from fatebridge.utils.errors import (
     EphemerisSourceError,
@@ -106,7 +108,18 @@ def _enrich_natal_extras(
             mc_trop = (
                 normalize_angle(float(mc_lon) + ayan) if is_sidereal else float(mc_lon)
             )
-            eps_rad = math.radians(23.43929)
+            obs_obliquity = (result.get("classical") or {}).get("obliquity")
+            if not isinstance(obs_obliquity, (int, float)) or not math.isfinite(
+                float(obs_obliquity)
+            ):
+                times = birth_info.time_scales
+                frame_tt = (
+                    times.tt
+                    if times.tt is not None
+                    else fallback_julian_day_tt(times.jd_ut1, None)
+                )
+                obs_obliquity = analytic_ecliptic_frame(frame_tt).true_obliquity
+            eps_rad = math.radians(float(obs_obliquity))
             mc_rad = math.radians(mc_trop)
             armc_rad = math.atan2(
                 math.sin(mc_rad) * math.cos(eps_rad), math.cos(mc_rad)
@@ -134,12 +147,15 @@ def _enrich_natal_extras(
             )
 
     planets = result.get("planets") or []
-    result["aspect_patterns"] = detect_aspect_patterns(
-        planets, result.get("aspects") or [], result.get("minor_aspects") or ()
-    )
+    if "aspect_patterns" not in result:
+        result["aspect_patterns"] = detect_aspect_patterns(
+            planets, result.get("aspects") or [], result.get("minor_aspects") or ()
+        )
     result["declination_aspects"] = build_declination_aspects(planets)
     result["antiscia_contacts"] = build_natal_antiscia(planets)
-    lunar_phase = compute_lunar_phase(planets)
+    lunar_phase = compute_lunar_phase(
+        planets, julian_day_ut=birth_info.time_scales.jd_ut1
+    )
     if lunar_phase is not None:
         result["lunar_phase"] = lunar_phase
 

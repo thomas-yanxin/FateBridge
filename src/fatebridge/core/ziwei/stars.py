@@ -536,7 +536,12 @@ def natal_star_placement(
     )
 
 
-_YearBranchBasis = Literal["natal_lunar_year_branch", "target_lunar_year_branch"]
+_YearBranchBasis = Literal[
+    "natal_lunar_year_branch",
+    "target_lunar_year_branch",
+    "natal_lichun_year_branch",
+    "target_lichun_year_branch",
+]
 
 
 class _YearCyclePosition(TypedDict):

@@ -94,14 +94,25 @@ def _require_recorded_instant(birth: AstroBirthInfo) -> None:
 
 
 def uncertainty_sample_offsets(minutes: float) -> list[float]:
-    """Return symmetric second offsets across [-minutes, +minutes] for birth-time sensitivity."""
+    """Return symmetric second offsets across [-minutes, +minutes], always including exact bounds."""
     if not math.isfinite(minutes) or not 0 <= minutes <= 120:
         raise ValueError("出生时间不确定范围须在 0–120 分钟内。")
     if minutes == 0:
         return [0.0]
-    step = 30.0 if minutes < 1.0 else 60.0
-    n_steps = max(1, int(round(minutes * 60.0 / step)))
-    return [i * step for i in range(-n_steps, n_steps + 1)]
+    half_span = round(minutes * 60.0, 6)
+    step = 30.0 if minutes <= 1.0 else 60.0
+    max_mult = int(half_span // step)
+    offsets = {
+        -half_span,
+        0.0,
+        half_span,
+        *(
+            float(i * step)
+            for i in range(-max_mult, max_mult + 1)
+            if abs(i * step) < half_span
+        ),
+    }
+    return sorted(offsets)
 
 
 def moon_longitude(

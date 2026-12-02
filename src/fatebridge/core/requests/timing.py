@@ -224,7 +224,7 @@ class LiuyueAnalysisRequest(
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,
-        max_items=36,
+        max_items=37,
         default_span_days=365,
         reject_mixed_timezone=True,
     )

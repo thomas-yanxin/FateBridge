@@ -302,10 +302,6 @@ def _matches(
             span = (match.start, match.end)
             if span in components:
                 place_fields[span].add(match.key)
-        if not components.keys() <= (
-            place_fields.keys() | {(context.start, context.end) for context in contexts}
-        ):
-            place_fields.clear()
     return normalized, places, contexts, place_fields
 
 
@@ -473,24 +469,14 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
         if preferred_matches:
             return _resolve(preferred_matches[0])
         if exact:
-            # Bare prefecture names (南昌/吉林) retain their city meaning; a
-            # homonymous county requires 县/区 or a qualifying parent address.
             canonical = [
                 (score, m)
                 for score, m in scored
                 if normalize_birth_place_text(place_by_id[m.key]["canonical_name"])
                 == normalized
             ]
-            if canonical:
+            if len({m.key for _, m in canonical}) == 1:
                 scored = canonical
-                cities = [
-                    (s, m)
-                    for s, m in scored
-                    if place_by_id[m.key]["level"]
-                    in {"city", "municipality", "special_region"}
-                ]
-                if cities:
-                    scored = cities
         best = max(s for s, _ in scored)
         winners = {m.key: m for s, m in scored if s == best}
         # Explicit context always wins over the few stable, established aliases

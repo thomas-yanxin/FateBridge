@@ -11,7 +11,7 @@
 - `Partial` / `Limited`：已实现明确子集，存在未覆盖或未裁定的规则范围。
 - `Excluded`：当前仓库不提供该能力。
 
-> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **86 个工具**（含 `/api/batch` 批处理入口），MCP 通过三个入口提供 **86 项业务能力**，分为 **14 个 family**。目录共有 86 条记录，CLI 可执行 86 条。
+> 工具来自中央目录 `src/fatebridge/services/tool_catalog.py`。REST 公开 **86 个工具**（另设 `/api/batch` 批处理入口），MCP 通过三个入口提供 **86 项业务能力**，分为 **14 个 family**。目录共有 86 条记录，CLI 可执行 86 条。
 
 ## 怎样核对一次结果
 

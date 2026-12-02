@@ -109,6 +109,7 @@ def build_sanshiunited_result(
     liuren_shehai_method: ShehaiMethod = "depth_first",
     liuren_harm_include_terminal: bool = False,
     use_true_solar_time: bool = False,
+    true_solar_explicit: bool = True,
     corner_lodging: CornerLodging = "both",
 ) -> dict[str, Any]:
     date_text = f"{analysis_year:04d}-{analysis_month:02d}-{analysis_day:02d}"
@@ -151,6 +152,7 @@ def build_sanshiunited_result(
         analysis_utc_offset=analysis_utc_offset,
         analysis_longitude=parsed_longitude,
         use_true_solar_time=bool(use_true_solar_time),
+        true_solar_explicit=true_solar_explicit,
     )
     ren_policy = require_ren_calendar(
         base_seed,

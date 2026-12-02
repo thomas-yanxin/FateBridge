@@ -10,7 +10,6 @@ import json
 import math
 import os
 import re
-import ssl
 import struct
 import sys
 import tempfile
@@ -20,8 +19,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Final, Literal, Protocol, TypedDict
 
-import certifi
-
+from fatebridge.core.ephemeris_download import (
+    DEFAULT_TIMEOUT_SECONDS,
+    build_tls_context,
+)
 from fatebridge.core.ephemeris_installation import (
     default_jpl_dir,
     ephemeris_path_fits,
@@ -154,9 +155,7 @@ def _acquire(
     )
     try:
         with os.fdopen(descriptor, "wb") as output:
-            context = ssl.create_default_context(
-                cafile=str(ca_file) if ca_file else None
-            )
+            context = build_tls_context(ca_file)
             request = urllib.request.Request(
                 spec.url,
                 headers={
@@ -166,7 +165,7 @@ def _acquire(
             )
             operational["network_request_performed"] = True
             with urllib.request.urlopen(
-                request, timeout=60, context=context
+                request, timeout=DEFAULT_TIMEOUT_SECONDS, context=context
             ) as response:
                 operational["http_status"] = response.status
                 operational["headers"] = dict(response.headers.items())
@@ -255,7 +254,11 @@ def original_header(raw: bytes) -> tuple[float, float]:
 
 
 def source_range(
-    start: int, size: int, etag: str | None = None
+    start: int,
+    size: int,
+    etag: str | None = None,
+    *,
+    ca_file: Path | None = None,
 ) -> tuple[bytes, dict[str, str]]:
     end = start + size - 1
     headers = {
@@ -268,14 +271,28 @@ def source_range(
     request = urllib.request.Request(DE441_URL, headers=headers)
     with urllib.request.urlopen(
         request,
-        context=ssl.create_default_context(cafile=certifi.where()),
-        timeout=45,
+        context=build_tls_context(ca_file),
+        timeout=DEFAULT_TIMEOUT_SECONDS,
     ) as response:
         raw = response.read(size + 1)
         identity_fields = {"content-range": "Content-Range", "etag": "ETag"}
+        volatile_headers = frozenset(
+            {
+                "date",
+                "expires",
+                "age",
+                "set-cookie",
+                "cf-ray",
+                "x-request-id",
+                "x-amz-request-id",
+                "via",
+                "x-cache",
+            }
+        )
         received = {
             identity_fields.get(name.lower(), name): value
             for name, value in response.headers.items()
+            if name.lower() not in volatile_headers
         }
         content_range = re.fullmatch(
             r"bytes ([0-9]+)-([0-9]+)/([0-9]+)",
@@ -295,7 +312,13 @@ def source_range(
     return raw, received
 
 
-def prepare(output: Path, start_year: int, end_year: int) -> dict[str, object]:
+def prepare(
+    output: Path,
+    start_year: int,
+    end_year: int,
+    *,
+    ca_file: Path | None = None,
+) -> dict[str, object]:
     if not 1 <= start_year < end_year <= 10000:
         raise ValueError("Require 1 <= start-year < end-year <= 10000")
     manifest_path = output.with_suffix(output.suffix + ".manifest.json")
@@ -323,7 +346,11 @@ def prepare(output: Path, start_year: int, end_year: int) -> dict[str, object]:
 
     save()
     try:
-        raw, headers = source_range(0, 2 * RECORD_BYTES)
+        raw, headers = (
+            source_range(0, 2 * RECORD_BYTES, ca_file=ca_file)
+            if ca_file is not None
+            else source_range(0, 2 * RECORD_BYTES)
+        )
         header, constants = raw[:RECORD_BYTES], raw[RECORD_BYTES:]
         begin, end = original_header(header)
         total = int(headers["Content-Range"].split("/")[1])
@@ -359,7 +386,11 @@ def prepare(output: Path, start_year: int, end_year: int) -> dict[str, object]:
                 offset, size = (index + 2) * RECORD_BYTES, count * RECORD_BYTES
                 manifest["active_range"] = {"start": offset, "bytes": size}
                 save()
-                block, response_headers = source_range(offset, size, headers["ETag"])
+                block, response_headers = (
+                    source_range(offset, size, headers["ETag"], ca_file=ca_file)
+                    if ca_file is not None
+                    else source_range(offset, size, headers["ETag"])
+                )
                 if int(response_headers["Content-Range"].split("/")[1]) != total:
                     raise ValueError("Original DE441 object extent changed")
                 for k in range(count):
@@ -445,10 +476,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--verify-only", action="store_true")
     args = parser.parse_args(argv)
     if args.output is not None:
-        if args.dest is not None or args.ca_file is not None:
-            parser.error(
-                "--output span mode cannot be combined with --dest or --ca-file"
-            )
+        if args.dest is not None:
+            parser.error("--output span mode cannot be combined with --dest")
         if args.verify_only:
             if args.start_year is not None or args.end_year is not None:
                 parser.error(
@@ -456,6 +485,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
         try:
             output_path = args.output.expanduser()
+            ca_file = args.ca_file.expanduser() if args.ca_file is not None else None
             if args.verify_only:
                 result = verify(output_path)
             else:
@@ -465,7 +495,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     parser.error(
                         "span preparation requires --start-year and --end-year"
                     )
-                result = prepare(output_path, start_year, end_year)
+                result = prepare(output_path, start_year, end_year, ca_file=ca_file)
         except (OSError, ValueError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1

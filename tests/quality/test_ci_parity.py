@@ -63,7 +63,10 @@ def test_run_ci_checks_isolates_local_ephemeris_and_runtime_overrides() -> None:
     polluted["PATH"] = "/usr/bin"
     cleaned = isolated_ci_env(polluted, "/tmp/empty-ci-home")
     assert cleaned["FATEBRIDGE_HOME"] == "/tmp/empty-ci-home"
+    assert cleaned["FATEBRIDGE_DISABLE_DOTENV"] == "1"
     assert cleaned["PYTHONUTF8"] == "1"
     assert cleaned["PATH"] == "/usr/bin"
+    assert "FATEBRIDGE_AA1996_MANIFEST" in ISOLATED_ENV_KEYS
+    assert "FATEBRIDGE_VSOP2013_MANIFEST" in ISOLATED_ENV_KEYS
     for key in ISOLATED_ENV_KEYS:
         assert key not in cleaned

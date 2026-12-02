@@ -20,6 +20,7 @@ from fatebridge.core.time_window import (
     parse_window_bound,
 )
 from fatebridge.utils.astro_vocab import TransitBodyName
+from fatebridge.utils.civil_time import parse_strict_datetime_text
 
 WesternTimingTechnique = Literal[
     "firdaria",
@@ -55,6 +56,42 @@ class WesternTimingBaseRequest(
         default="error",
         description="Fallback when quadrant houses fail at high latitudes: error (default), porphyry, or whole_sign.",
     )
+    analysis_datetime: str | None = Field(
+        default=None,
+        description="Optional ISO-8601 analysis timestamp (YYYY-MM-DDTHH:MM[:SS][Z|±HH:MM]); preserves explicit UTC offset independently of relocation analysis_timezone.",
+    )
+
+    @model_validator(mode="after")
+    def _validate_analysis_datetime(self) -> WesternTimingBaseRequest:
+        if self.analysis_datetime is None:
+            return self
+        try:
+            parsed_date, (hour_i, min_i, _), _ = parse_strict_datetime_text(
+                self.analysis_datetime
+            )
+        except ValueError as exc:
+            raise PydanticCustomError(
+                "invalid_analysis_datetime",
+                "analysis_datetime 须为 YYYY-MM-DDTHH:MM[:SS][±HH:MM] 格式的有效日期时间",
+                {"path": "analysis_datetime"},
+            ) from exc
+        conflicts = (
+            (self.analysis_year is not None and self.analysis_year != parsed_date.year)
+            or (
+                self.analysis_month is not None
+                and self.analysis_month != parsed_date.month
+            )
+            or (self.analysis_day is not None and self.analysis_day != parsed_date.day)
+            or (self.analysis_hour is not None and self.analysis_hour != hour_i)
+            or (self.analysis_minute is not None and self.analysis_minute != min_i)
+        )
+        if conflicts:
+            raise PydanticCustomError(
+                "conflicting_analysis_datetime",
+                "analysis_datetime 与 analysis_year/month/day/hour/minute 不一致",
+                {"path": "analysis_datetime"},
+            )
+        return self
 
 
 class WesternAspectHitsFields(BaseModel):
@@ -74,21 +111,34 @@ class WesternAspectHitsFields(BaseModel):
     )
 
 
-class WesternReturnTimingRequest(
+class _WesternReturnTimingFields(
     AnalysisLocationMixin, WesternAspectHitsFields, WesternTimingBaseRequest
 ):
-    """Request model for solar and lunar return timing techniques."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=15,
-        default_span_days=366,
-    )
+    """Shared fields for solar and lunar return timing techniques."""
 
     max_returns: int | None = Field(
         default=None,
         ge=1,
         le=500,
         description="Optional cap on returned solar/lunar return entries in window mode (default None returns all passes).",
+    )
+
+
+class WesternSolarReturnRequest(_WesternReturnTimingFields):
+    """Request model for solar return timing."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=15,
+        default_span_days=366,
+    )
+
+
+class WesternLunarReturnRequest(_WesternReturnTimingFields):
+    """Request model for lunar return timing."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=15,
+        default_span_days=60,
     )
 
 
@@ -347,8 +397,44 @@ _PD_SHARED_FIELDS = frozenset(
 )
 
 
+_ASPECT_HITS_FIELDS = frozenset(WesternAspectHitsFields.model_fields)
+_TECHNIQUE_FIELD_GUARDS: tuple[tuple[frozenset[str], frozenset[str], str], ...] = (
+    (
+        _ANALYSIS_LOCATION_FIELDS,
+        _ANALYSIS_LOCATION_TECHNIQUES,
+        "solar_return / lunar_return / transit / given_year",
+    ),
+    (_FIRDARIA_FIELDS, frozenset({"firdaria"}), "firdaria"),
+    (_DECENNIALS_FIELDS, frozenset({"decennials"}), "decennials"),
+    (
+        _RETURN_FIELDS,
+        frozenset({"solar_return", "lunar_return"}),
+        "solar_return 或 lunar_return",
+    ),
+    (
+        _PD_SHARED_FIELDS,
+        frozenset({"primary_directions", "primary_direction_chart"}),
+        "primary_directions 或 primary_direction_chart",
+    ),
+    (
+        _ASPECT_HITS_FIELDS,
+        frozenset(
+            {
+                "solar_return",
+                "lunar_return",
+                "transit",
+                "secondary_progression",
+                "solar_arc",
+                "given_year",
+            }
+        ),
+        "solar_return / lunar_return / transit / secondary_progression / solar_arc / given_year",
+    ),
+)
+
+
 class WesternTimingRequest(
-    WesternReturnTimingRequest,
+    _WesternReturnTimingFields,
     WesternFirdariaRequest,
     WesternDecennialsRequest,
     WesternPrimaryDirectionsChartRequest,
@@ -362,8 +448,8 @@ class WesternTimingRequest(
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
-        default_span_days=366,
-        conditional_note="<=366d with transit",
+        default_span_days=30,
+        conditional_note="<=366d with transit; transit single-bound default 30d",
     )
 
     techniques: list[WesternTimingTechnique] | None = Field(
@@ -404,46 +490,13 @@ class WesternTimingRequest(
             return self
 
         fields_set = self.model_fields_set
-        if not (effective_techniques & _ANALYSIS_LOCATION_TECHNIQUES):
-            bad = sorted(fields_set & _ANALYSIS_LOCATION_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 solar_return / lunar_return / transit / given_year 时生效",
-                    {"path": bad[0]},
-                )
-        if "firdaria" not in effective_techniques:
-            bad = sorted(fields_set & _FIRDARIA_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 firdaria 时生效",
-                    {"path": bad[0]},
-                )
-        if "decennials" not in effective_techniques:
-            bad = sorted(fields_set & _DECENNIALS_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 decennials 时生效",
-                    {"path": bad[0]},
-                )
-        if not (effective_techniques & {"solar_return", "lunar_return"}):
-            bad = sorted(fields_set & _RETURN_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 solar_return 或 lunar_return 时生效",
-                    {"path": bad[0]},
-                )
-        if not (
-            effective_techniques & {"primary_directions", "primary_direction_chart"}
-        ):
-            bad = sorted(fields_set & _PD_SHARED_FIELDS)
-            if bad:
-                raise PydanticCustomError(
-                    "invalid_mode_parameters",
-                    f"{bad[0]} 仅在 techniques 包含 primary_directions 或 primary_direction_chart 时生效",
-                    {"path": bad[0]},
-                )
+        for guarded_fields, allowed_techniques, tech_label in _TECHNIQUE_FIELD_GUARDS:
+            if not (effective_techniques & allowed_techniques):
+                bad = sorted(fields_set & guarded_fields)
+                if bad:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{bad[0]} 仅在 techniques 包含 {tech_label} 时生效",
+                        {"path": bad[0]},
+                    )
         return self

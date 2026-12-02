@@ -1,6 +1,7 @@
 """Read fictional starter inputs and evidence views for public discovery."""
 
 import json
+from collections.abc import Sequence
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -58,8 +59,33 @@ def evidence_views(spec: ToolSpec) -> EvidenceViews:
     return views
 
 
-def batch_example_input() -> dict[str, JsonValue]:
-    """Build a valid BatchRequest example dynamically from packaged agent examples."""
+_SUBJECT_PROFILE_FIELDS = frozenset(
+    {
+        "name",
+        "gender",
+        "birth_year",
+        "birth_month",
+        "birth_day",
+        "birth_hour",
+        "birth_minute",
+        "birth_second",
+        "birth_date",
+        "birth_time",
+        "birth_place",
+        "birth_longitude",
+        "birth_latitude",
+        "birth_utc_offset",
+        "birth_timezone",
+        "birth_time_unknown",
+        "use_true_solar_time",
+    }
+)
+
+
+def batch_example_input(
+    specs: Sequence[ToolSpec] | None = None,
+) -> dict[str, JsonValue]:
+    """Build a valid BatchRequest example dynamically from packaged agent examples and active specs."""
     bundle = _examples()
     subjects = bundle["subjects"]
     tools = bundle["tools"]
@@ -94,31 +120,130 @@ def batch_example_input() -> dict[str, JsonValue]:
             "birth_latitude": 39.9042,
         }
 
-    calls: list[JsonValue] = [
-        {
-            "id": "bazi",
-            "tool": "bazi_overview",
-            "subject": "p1",
-            "fields": ["four_pillars", "day_master"],
-        },
-        {
-            "id": "compat",
-            "tool": "bazi_compatibility",
-            "subjects": ["p1", "p2"],
-            "arguments": {"relationship_type": "marriage"},
-            "fields": ["natal_contexts", "cross_chart_relations"],
-        },
-        {
-            "id": "qimen",
-            "tool": "qimen",
-            "include": ["hidden_stems"],
-        },
-        {
-            "id": "minggua",
-            "tool": "fengshui_minggua",
-            "subject": "p1",
-        },
-    ]
+    showcase_tools = (
+        "bazi_overview",
+        "bazi_compatibility",
+        "qimen",
+        "fengshui_minggua",
+    )
+    spec_names = {s.name for s in specs} if specs else None
+    use_showcase = spec_names is None or all(
+        name in spec_names for name in showcase_tools
+    )
+
+    calls: list[JsonValue]
+    chosen_specs: list[ToolSpec]
+    batch_subjects: dict[str, JsonValue]
+    defaults: dict[str, JsonValue] | None
+
+    if use_showcase:
+        chosen_specs = [s for s in (specs or ()) if s.name in showcase_tools]
+        calls = [
+            {
+                "id": "bazi",
+                "tool": "bazi_overview",
+                "subject": "p1",
+                "fields": ["four_pillars", "day_master"],
+            },
+            {
+                "id": "compat",
+                "tool": "bazi_compatibility",
+                "subjects": ["p1", "p2"],
+                "arguments": {"relationship_type": "marriage"},
+                "fields": ["natal_contexts", "cross_chart_relations"],
+            },
+            {
+                "id": "qimen",
+                "tool": "qimen",
+                "include": ["hidden_stems"],
+            },
+            {
+                "id": "minggua",
+                "tool": "fengshui_minggua",
+                "subject": "p1",
+            },
+        ]
+        batch_subjects = {"p1": p1_profile, "p2": p2_profile}
+        defaults = {"use_true_solar_time": True}
+    else:
+        assert specs is not None
+        candidates = [s for s in specs if example_input(s) is not None]
+        chosen_specs = []
+        seen_modes: set[str] = set()
+        for spec in candidates:
+            if spec.batch_policy.subject_mode not in seen_modes:
+                chosen_specs.append(spec)
+                seen_modes.add(spec.batch_policy.subject_mode)
+                if len(chosen_specs) >= 3:
+                    break
+        if len(chosen_specs) < 3:
+            for spec in candidates:
+                if spec not in chosen_specs:
+                    chosen_specs.append(spec)
+                    if len(chosen_specs) >= 3:
+                        break
+        calls = []
+        batch_subjects = {}
+        for idx, spec in enumerate(chosen_specs):
+            ex = example_input(spec) or {}
+            policy = spec.batch_policy
+            call_obj: dict[str, JsonValue] = {
+                "id": f"call_{idx + 1}",
+                "tool": spec.name,
+            }
+            if policy.subject_mode == "pair" and len(policy.pair_prefixes) == 2:
+                p_a, p_b = policy.pair_prefixes
+                prof_a: dict[str, JsonValue] = {}
+                prof_b: dict[str, JsonValue] = {}
+                extra_args: dict[str, JsonValue] = {}
+                for k, v in ex.items():
+                    if (
+                        k.startswith(p_a)
+                        and k.removeprefix(p_a) in _SUBJECT_PROFILE_FIELDS
+                    ):
+                        prof_a[k.removeprefix(p_a)] = v
+                    elif (
+                        k.startswith(p_b)
+                        and k.removeprefix(p_b) in _SUBJECT_PROFILE_FIELDS
+                    ):
+                        prof_b[k.removeprefix(p_b)] = v
+                    else:
+                        extra_args[k] = v
+                if "p1" not in batch_subjects:
+                    batch_subjects["p1"] = prof_a or p1_profile
+                if "p2" not in batch_subjects:
+                    batch_subjects["p2"] = prof_b or p2_profile
+                call_obj["subjects"] = ["p1", "p2"]
+                if extra_args:
+                    call_obj["arguments"] = extra_args
+            elif policy.subject_mode in {"birth_fields", "minggua"} and any(
+                k in ex for k in ("birth_year", "birth_date", "birth_at")
+            ):
+                if "p1" not in batch_subjects:
+                    subj_vals = {
+                        k: v for k, v in ex.items() if k in _SUBJECT_PROFILE_FIELDS
+                    }
+                    batch_subjects["p1"] = subj_vals or p1_profile
+                call_obj["subject"] = "p1"
+                extra_args = {
+                    k: v
+                    for k, v in ex.items()
+                    if batch_subjects["p1"].get(k) != v  # type: ignore[union-attr]
+                }
+                if extra_args:
+                    call_obj["arguments"] = extra_args
+            else:
+                if ex:
+                    call_obj["arguments"] = ex
+            calls.append(call_obj)
+        defaults = (
+            {"use_true_solar_time": True}
+            if any(
+                "use_true_solar_time" in s.request_model.model_fields
+                for s in chosen_specs
+            )
+            else None
+        )
 
     analysis_source = next(
         (
@@ -161,10 +286,11 @@ def batch_example_input() -> dict[str, JsonValue]:
     if isinstance(raw_p1.get("birth_place"), str):
         context_payload["analysis_place"] = raw_p1["birth_place"]
 
-    return {
-        "subjects": {"p1": p1_profile, "p2": p2_profile},
+    payload: dict[str, JsonValue] = {
+        **({"subjects": batch_subjects} if batch_subjects else {}),
         "context": context_payload,
-        "defaults": {"use_true_solar_time": True},
+        **({"defaults": defaults} if defaults is not None else {}),
         "calls": calls,
         "as_of": analysis_datetime,
     }
+    return payload

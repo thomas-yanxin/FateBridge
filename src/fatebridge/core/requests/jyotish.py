@@ -3,6 +3,7 @@
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
@@ -22,12 +23,19 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
         lat_field="birth_latitude",
         tz_field="birth_timezone",
     )
+    lon = getattr(model, "birth_longitude", None)
+    lat = getattr(model, "birth_latitude", None)
+    if (lon is None) != (lat is None):
+        missing = "birth_latitude" if lon is not None else "birth_longitude"
+        raise PydanticCustomError(
+            "incomplete_birth_location",
+            f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
+            {"path": missing},
+        )
     place_text = (getattr(model, "birth_place", None) or "").strip()
-    if not place_text or place_text == "未提供":
-        if getattr(model, "birth_longitude", None) is None:
-            setattr(model, "birth_longitude", _DEFAULT_DELHI_LONGITUDE)
-        if getattr(model, "birth_latitude", None) is None:
-            setattr(model, "birth_latitude", _DEFAULT_DELHI_LATITUDE)
+    if (not place_text or place_text == "未提供") and lon is None and lat is None:
+        setattr(model, "birth_longitude", _DEFAULT_DELHI_LONGITUDE)
+        setattr(model, "birth_latitude", _DEFAULT_DELHI_LATITUDE)
 
 
 class VedicChartRequest(FateBridgeBaseRequest):

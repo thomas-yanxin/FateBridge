@@ -42,6 +42,7 @@ class ToolRunOutcome:
     failed: bool
     status_code: int
     operation: str
+    clock_read: bool = False
 
 
 def strict_output_validation_enabled() -> bool:
@@ -79,7 +80,7 @@ def execute_with_receipt(
     request: BaseModel,
     *,
     options: ExecutionOptions | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: dict[tuple[object, ...], ServiceResult] | None = None,
 ) -> ServiceResult:
     """Run a validated request with a frozen clock and attach its execution receipt."""
     ensure_runtime_env_loaded()
@@ -103,7 +104,14 @@ def execute_with_receipt(
             and not (seed_policy is not None and seed_policy.needs_seed(request))
         )
         cache_key = (
-            (spec.name, request.model_dump_json(), clock_iso) if cacheable else None
+            (
+                spec.name,
+                request.model_dump_json(),
+                tuple(sorted(request.model_fields_set)),
+                clock_iso,
+            )
+            if cacheable
+            else None
         )
         started = perf_counter()
         if (
@@ -224,7 +232,7 @@ def run_tool(
     as_of: str | None = None,
     options: ExecutionOptions | None = None,
     executor: Callable[..., ServiceResult] | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: dict[tuple[object, ...], ServiceResult] | None = None,
     suppress_default_metadata_keys: Collection[str] = (),
 ) -> ToolRunOutcome:
     """Canonical pipeline: controls/request validation -> execution -> delivery."""
@@ -292,6 +300,10 @@ def run_tool(
         )
 
     failed = result_is_error(result)
+    raw_meta = result.get("run_metadata")
+    clock_read = isinstance(raw_meta, Mapping) and run_metadata.receipt_read_clock(
+        raw_meta
+    )
     try:
         delivered = deliver_response(
             result,
@@ -314,6 +326,7 @@ def run_tool(
             failed=True,
             status_code=int(failure.get("status_code", 500)),
             operation=spec.operation_label_zh,
+            clock_read=clock_read,
         )
 
     return ToolRunOutcome(
@@ -321,6 +334,7 @@ def run_tool(
         failed=failed,
         status_code=int(result.get("status_code", 500)) if failed else 200,
         operation=spec.operation_label_zh,
+        clock_read=clock_read,
     )
 
 

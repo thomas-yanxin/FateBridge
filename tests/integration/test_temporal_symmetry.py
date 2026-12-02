@@ -236,6 +236,7 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
         "2026-10-14",
         "2026-10-15",
         "2026-10-16",
+        "2026-10-17",
     ]
 
     luck = _call_tool(
@@ -258,9 +259,25 @@ def test_ziwei_timing_optional_and_partial_dates_with_reproducibility() -> None:
             "analysis_year": 2026,
         },
     )
-    assert partial["analysis_context"]["analysis_datetime"] == "2026-01-01 00:00:00"
+    assert partial["analysis_context"]["analysis_datetime"] == "2026-10-12 00:00:00"
     assert partial["analysis_context"]["basis"] == "declared_partial_components"
-    assert "current_time_frozen" not in partial["run_metadata"].get("warnings", [])
+    assert "current_time_frozen" in partial["run_metadata"].get("warnings", [])
+
+    date_only = _call_tool(
+        "ziwei_timing",
+        {
+            "gender": "male",
+            "birth_year": 1994,
+            "birth_month": 8,
+            "birth_day": 23,
+            "birth_hour": 14,
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+        },
+    )
+    assert date_only["analysis_context"]["analysis_datetime"] == "2026-10-12 00:00:00"
+    assert "current_time_frozen" not in date_only["run_metadata"].get("warnings", [])
 
     omitted = _call_tool(
         "ziwei_timing",

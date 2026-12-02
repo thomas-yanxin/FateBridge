@@ -127,4 +127,4 @@ Git 仓库与 Python 分发包（wheel / sdist）均不包含约 600 MiB 的 `de
 | `vsop2013` | 需先运行 `fatebridge.fetch_vsop2013`（默认写入 `~/.fatebridge/vsop2013/` 并自动发现，或用 `--output <dir>` 配合 `FATEBRIDGE_VSOP2013_MANIFEST`；1700–2300 年） |
 | `aa1996` | 需先运行 `fatebridge.fetch_aa1996`（默认写入 `~/.fatebridge/aa1996/` 并自动发现，或用 `--output <dir>` 配合 `FATEBRIDGE_AA1996_MANIFEST`） |
 
-严禁将显式 `analytic`、`spk`、`de440`、`aa1996`、`vsop2013` 与严格 `FATEBRIDGE_JPL_FILE` 混用，或在计算过程中替换外部文件，否则引擎返回 `ephemeris_source_inconsistent`（503，`retryable=false`）。如需校验或重建随包系数档案，运行 `uv run --extra dev python scripts/astronomy/build_coefficient_archives.py --check`；外部数据与三方许可见 [NOTICE](../../NOTICE)。
+严禁将显式 `analytic`、`spk`、`de440`、`aa1996`、`vsop2013` 与严格 `FATEBRIDGE_JPL_FILE` 混用，或在计算过程中替换外部文件，否则引擎返回 `ephemeris_source_inconsistent`（503，`retryable=false`）。如需校验或重建随包系数档案，运行 `uv run --extra dev python scripts/astronomy/build_coefficient_archives.py --de441-source <SPAN_PATH> --de441-source-manifest <MANIFEST_PATH> --output <DE441_DIR> --check`（校验 DE440 太阳剖面时附加 `--solar-profiles <PROFILES_PATH>`）；外部数据与三方许可见 [NOTICE](../../NOTICE)。

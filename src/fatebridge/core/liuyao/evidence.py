@@ -40,33 +40,6 @@ KINSHIPS = ("父母", "兄弟", "子孙", "妻财", "官鬼")
 FOCUS_KINDS = ("visible", "changed", "hidden", "month", "day")
 
 
-def month_model_comparison(
-    moment: datetime,
-    *,
-    month_branch: str,
-    boundary_models: tuple[str, str],
-) -> dict[str, object] | None:
-    """Report alternate path metadata only when analytic solar model is active."""
-    if MODEL_ID not in boundary_models:
-        return None
-    return {
-        "status": "not_compared_incomplete_native_probes",
-        "calculation_month_branch": month_branch,
-        "comparison_utc": moment.astimezone(timezone.utc).isoformat(),
-        "compared_month_boundaries": 0,
-        "missing_native_probes": [
-            f"{year}:{name}"
-            for year in range(moment.year - 1, moment.year + 2)
-            for name in SOLAR_TERM_NAMES
-            if name in BAZI_MONTH_START_TERMS
-        ],
-        "coverage_complete": False,
-        "selected_models": sorted(set(boundary_models)),
-        "native_models": [],
-        "active_boundary_differences": [],
-    }
-
-
 def _kinship(palace: str, element: str) -> str:
     return {
         "比和": "兄弟",
@@ -443,7 +416,11 @@ def build_liuyao_evidence(
     """Build compact, deterministic Liuyao structural evidence (<25 KB audit)."""
     void = xunkong(day_ganzhi)
     day = day_ganzhi[1]
-    moving_elements = {ELEMENTS[line["branch"]] for line in lines if line.get("change")}
+    moving_lines = [
+        (line["position"], ELEMENTS[line["branch"]])
+        for line in lines
+        if line.get("change")
+    ]
     rows: list[dict[str, Any]] = []
     dark_moving_positions: set[int] = set()
     for line in lines:
@@ -453,7 +430,9 @@ def build_liuyao_evidence(
         facts = branch_facts(branch, month_branch, day, void)
         monthly = month_strength(branch, month_branch)
         has_moving_support = any(
-            GENERATES[src] == elem or src == elem for src in moving_elements
+            (GENERATES[src] == elem or src == elem)
+            for src_pos, src in moving_lines
+            if src_pos != pos
         )
         clash_flags = classify_day_clash(
             branch=branch,

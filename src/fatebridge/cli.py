@@ -12,20 +12,37 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from fatebridge.cli_arguments import BUILTIN_CLI_COMMANDS, build_parser, emit_error
-from fatebridge.cli_inputs import load_json_input, load_json_object, preload_request
-from fatebridge.core.ephemeris_download import auto_download_ephemeris
-from fatebridge.fetch_data import run_fetch_data
-from fatebridge.services.tool_catalog import (
+from fatebridge.utils.runtime import load_runtime_env
+
+# Load .env before importing modules whose import-time setup configures ephemeris paths.
+load_runtime_env()
+
+from fatebridge.cli_arguments import (  # noqa: E402
+    BUILTIN_CLI_COMMANDS,
+    build_parser,
+    emit_error,
+)
+from fatebridge.cli_inputs import (  # noqa: E402
+    load_json_input,
+    load_json_object,
+    preload_request,
+)
+from fatebridge.core.ephemeris_download import auto_download_ephemeris  # noqa: E402
+from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
+from fatebridge.fetch_data import run_fetch_data  # noqa: E402
+from fatebridge.services.tool_catalog import (  # noqa: E402
     all_catalog,
     get_spec,
     known_tool_names,
     select_specs_for_batch,
     select_specs_for_discovery,
 )
-from fatebridge.utils.errors import EPHEMERIS_DOWNLOAD_ERROR_CODE, usage_error_payload
-from fatebridge.utils.formatting import format_json_response
-from fatebridge.utils.runtime import load_runtime_env
+from fatebridge.utils.errors import (  # noqa: E402
+    EPHEMERIS_DOWNLOAD_ERROR_CODE,
+    ParameterError,
+    usage_error_payload,
+)
+from fatebridge.utils.formatting import format_json_response  # noqa: E402
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -164,16 +181,82 @@ def _resolve_shared_refs(node: object, shared: Mapping[str, object]) -> object:
     return node
 
 
+def _index_batch_results(resolved_results: list[object]) -> dict[str, object]:
+    """Assign deterministic addressable IDs across batch results (first-wins + tool#idx)."""
+    indexed: dict[str, object] = {}
+    for idx, entry in enumerate(resolved_results):
+        if not isinstance(entry, dict):
+            continue
+        raw_id = entry.get("id")
+        key = (
+            raw_id
+            if isinstance(raw_id, str) and raw_id and raw_id not in indexed
+            else f"{entry.get('tool', 'call')}#{idx}"
+        )
+        while key in indexed:
+            key = f"{key}#{idx}"
+        indexed[key] = entry.get("result") if entry.get("ok") else entry.get("error")
+    return indexed
+
+
+def _project_offline_entry(
+    entry: dict[str, JsonValue],
+    fields: list[str],
+) -> dict[str, JsonValue]:
+    """Project one offline JSON object while retaining actionable run_metadata alerts and handling audit."""
+    from fatebridge.application.projection import project_fields
+    from fatebridge.application.response_delivery import _build_slim_run_metadata
+    from fatebridge.core.public_output import AUDIT_VIEW_NAME
+
+    include_audit = AUDIT_VIEW_NAME in fields and AUDIT_VIEW_NAME not in entry
+    active_fields = (
+        [f for f in fields if f != AUDIT_VIEW_NAME] if include_audit else fields
+    )
+    raw_meta = entry.get("run_metadata")
+
+    if include_audit and not active_fields:
+        return {"run_metadata": raw_meta} if isinstance(raw_meta, dict) else {}
+
+    projected = project_fields(entry, active_fields)
+    if isinstance(raw_meta, dict):
+        baseline_meta, _ = _build_slim_run_metadata(
+            raw_meta, include_receipt=include_audit
+        )
+        explicit_meta = projected.get("run_metadata")
+        merged_meta: dict[str, JsonValue] = {
+            **baseline_meta,
+            **(explicit_meta if isinstance(explicit_meta, dict) else {}),
+        }
+        if merged_meta:
+            projected = {**projected, "run_metadata": merged_meta}
+        elif "run_metadata" in projected and not merged_meta:
+            projected = {k: v for k, v in projected.items() if k != "run_metadata"}
+    return projected
+
+
 def _project_multi_call_fields(
     target: dict[str, object],
     fields: list[str],
 ) -> dict[str, object]:
     from fatebridge.application.projection import project_fields, projection_issues
+    from fatebridge.core.public_output import AUDIT_VIEW_NAME
     from fatebridge.utils.errors import ParameterError
 
     if not fields:
         return target
     if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
+        if (
+            len(fields) == 1
+            and fields[0].startswith("*.")
+            and all(isinstance(v, dict) for v in target.values())
+        ):
+            inner_field = fields[0].removeprefix("*.")
+            return {
+                cid: _project_offline_entry(
+                    cast(dict[str, "JsonValue"], raw_entry), [inner_field]
+                )
+                for cid, raw_entry in target.items()
+            }
         return project_fields(cast(dict[str, "JsonValue"], target), fields)
 
     dict_entries = {cid: val for cid, val in target.items() if isinstance(val, dict)}
@@ -188,6 +271,10 @@ def _project_multi_call_fields(
         matched_any = False
         unknown_available: list[str] = []
         for cid, entry in dict_entries.items():
+            if path == AUDIT_VIEW_NAME and AUDIT_VIEW_NAME not in entry:
+                valid_by_call[cid].append(path)
+                matched_any = True
+                continue
             issues = projection_issues(cast(dict[str, "JsonValue"], entry), [path])
             if not issues:
                 valid_by_call[cid].append(path)
@@ -223,7 +310,9 @@ def _project_multi_call_fields(
         if cid in valid_by_call:
             call_fields = valid_by_call[cid]
             projected[cid] = (
-                project_fields(cast(dict[str, "JsonValue"], raw_entry), call_fields)
+                _project_offline_entry(
+                    cast(dict[str, "JsonValue"], raw_entry), call_fields
+                )
                 if call_fields
                 else {}
             )
@@ -234,7 +323,6 @@ def _project_multi_call_fields(
 
 def _run_read_command(args: object) -> int:
     from fatebridge.application.columnar import encode_columnar
-    from fatebridge.application.projection import project_fields
     from fatebridge.utils.errors import ParameterError
 
     file_arg: str = getattr(args, "file")
@@ -258,23 +346,13 @@ def _run_read_command(args: object) -> int:
             shared_map,
         )
         assert isinstance(resolved_results, list)
+        all_map = _index_batch_results(resolved_results)
+        available = list(all_map)
 
         if call_ids:
-            by_id: dict[str, object] = {}
-            available: list[str] = []
-            for entry in resolved_results:
-                if not isinstance(entry, dict):
-                    continue
-                entry_id = entry.get("id")
-                if isinstance(entry_id, str):
-                    if entry_id not in by_id:
-                        available.append(entry_id)
-                    by_id[entry_id] = (
-                        entry.get("result") if entry.get("ok") else entry.get("error")
-                    )
             issues: list[dict[str, object]] = []
             for cid in dict.fromkeys(call_ids):
-                if cid not in by_id:
+                if cid not in all_map:
                     suggestions = difflib.get_close_matches(
                         cid, available, n=5, cutoff=0.5
                     )
@@ -295,25 +373,10 @@ def _run_read_command(args: object) -> int:
                     1,
                 )
             if len(call_ids) == 1:
-                target = by_id[call_ids[0]]
+                target = all_map[call_ids[0]]
             else:
-                target = {cid: by_id[cid] for cid in dict.fromkeys(call_ids)}
+                target = {cid: all_map[cid] for cid in dict.fromkeys(call_ids)}
         else:
-            all_map: dict[str, object] = {}
-            for idx, entry in enumerate(resolved_results):
-                if not isinstance(entry, dict):
-                    continue
-                raw_id = entry.get("id")
-                key = (
-                    raw_id
-                    if isinstance(raw_id, str) and raw_id and raw_id not in all_map
-                    else f"{entry.get('tool', 'call')}#{idx}"
-                )
-                while key in all_map:
-                    key = f"{key}#{idx}"
-                all_map[key] = (
-                    entry.get("result") if entry.get("ok") else entry.get("error")
-                )
             target = all_map
     else:
         if call_ids:
@@ -339,7 +402,9 @@ def _run_read_command(args: object) -> int:
             if _is_batch_response(data) and len(call_ids) != 1:
                 target = _project_multi_call_fields(target, fields)
             else:
-                target = project_fields(cast(dict[str, "JsonValue"], target), fields)
+                target = _project_offline_entry(
+                    cast(dict[str, "JsonValue"], target), fields
+                )
         except ParameterError as exc:
             return emit_error(exc.as_result(), 1)
 
@@ -432,7 +497,8 @@ def _build_batch_out_receipt(
 
 def run(argv: list[str] | None = None) -> int:
     """Load runtime configuration and dispatch the requested CLI command."""
-    load_runtime_env()
+    if load_runtime_env():
+        configure_ephemeris_path()
     command = _cli_command_token(argv)
     if command not in BUILTIN_CLI_COMMANDS and get_spec(command) is None:
         from fatebridge.utils.errors import unknown_tool_error
@@ -464,6 +530,8 @@ def run(argv: list[str] | None = None) -> int:
     if args.command == "fetch-data":
         try:
             report = run_fetch_data(args)
+        except ParameterError as error:
+            return emit_error(error.as_result(), 2)
         except (OSError, ValueError) as error:
             return emit_error(
                 {
@@ -555,7 +623,6 @@ def run(argv: list[str] | None = None) -> int:
             discover_specs,
             select_specs,
         )
-        from fatebridge.utils.errors import ParameterError
 
         pos_tools: list[str] = (
             list(getattr(args, "tool_pos", None) or [])
