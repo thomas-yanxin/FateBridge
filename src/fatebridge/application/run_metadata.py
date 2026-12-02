@@ -166,6 +166,11 @@ def build_execution_metadata(
         warnings.append("approximate_engine")
     if inspection.has_truncated_hits:
         warnings.append("hits_truncated")
+    domain_warnings = payload.get("warnings")
+    if isinstance(domain_warnings, list):
+        for item in domain_warnings:
+            if isinstance(item, str) and item and item not in warnings:
+                warnings.append(item)
 
     metadata: dict[str, JsonValue] = {
         "run_id": uuid4().hex,

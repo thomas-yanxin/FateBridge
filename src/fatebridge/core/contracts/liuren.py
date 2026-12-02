@@ -2704,6 +2704,14 @@ class LiurenRunyearTimelineEntry(PartialOutput):
     reason: str | None = None
 
 
+class LiurenRunyearCandidate(PartialOutput):
+    birth_effective_year: int | None = None
+    age: int | None = None
+    ganzhi: str | None = None
+    year_fate: LiurenYearFate | None = None
+    annual_timeline: list[LiurenRunyearTimelineEntry] | None = None
+
+
 class Runyear(PartialOutput):
     age: int | None = None
     engine: str | None = None
@@ -2720,3 +2728,4 @@ class Runyear(PartialOutput):
     age_calendar: RenRunyearAgeCalendar | None = None
     status: str | None = None
     reason: str | None = None
+    candidates: list[LiurenRunyearCandidate] | None = None

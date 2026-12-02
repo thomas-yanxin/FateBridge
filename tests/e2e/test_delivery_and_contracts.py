@@ -605,7 +605,7 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         )
         assert not err.ok and err.status_code == 422
 
-    # bazi_daily_timing window span (<= 31 days; day_rollover_at_23 covers 23:00..23:59 of window_end)
+    # bazi_daily_timing window span (<= 31 days; under day_rollover_at_23 civil 23:00..23:59 overlaps next day)
     dt_base = augmented_inputs_for("bazi_daily_timing", all_tool_specs)
     assert (
         len(
@@ -636,7 +636,12 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         len(
             call_python_run(
                 "bazi_daily_timing",
-                {**dt_base, "window_start": "2026-10-12", "window_end": "2026-11-11"},
+                {
+                    **dt_base,
+                    "zi_hour_policy": "night_zi_same_day_next_hour_stem",
+                    "window_start": "2026-10-12",
+                    "window_end": "2026-11-11",
+                },
                 as_of=e2e_as_of,
             ).payload["daily_timeline"]
         )

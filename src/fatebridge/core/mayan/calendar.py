@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from fatebridge.utils.errors import ParameterError
+
 METHOD_ID = "fatebridge.mayan_calendar.v1"
 LEAP_DAY_POLICY: Literal["hunab_ku_0_0_no_kin_advance"] = "hunab_ku_0_0_no_kin_advance"
 DREAMSPELL_ANCHOR_DATE = "2013-07-26"
@@ -405,13 +407,17 @@ def _oracle_kins(kin: int) -> dict[OracleRoleType, int]:
     }
 
 
+def _dreamspell_kin_proleptic(year: int, month: int, day: int) -> int:
+    delta = _abs_365(year, month, day) - _ANCHOR_ABS_365
+    return ((DREAMSPELL_ANCHOR_KIN - 1 + delta) % 260) + 1
+
+
 def dreamspell_kin_for_date(year: int, month: int, day: int) -> int | None:
     """Return Dreamspell Kin 1..260, or None on Feb 29 (Hunab Ku 0.0)."""
     _validate_civil_date(year, month, day)
     if month == 2 and day == 29:
         return None
-    delta = _abs_365(year, month, day) - _ANCHOR_ABS_365
-    return ((DREAMSPELL_ANCHOR_KIN - 1 + delta) % 260) + 1
+    return _dreamspell_kin_proleptic(year, month, day)
 
 
 def dreamspell_signature_from_kin(kin: int) -> dict[str, JsonValue]:
@@ -496,8 +502,7 @@ def dreamspell_signature_from_kin(kin: int) -> dict[str, JsonValue]:
 
 def _year_bearer_for_date(year: int, month: int, day: int) -> dict[str, JsonValue]:
     bearer_year = year if (month, day) >= (7, 26) else year - 1
-    bearer_kin = dreamspell_kin_for_date(bearer_year, 7, 26)
-    assert bearer_kin is not None
+    bearer_kin = _dreamspell_kin_proleptic(bearer_year, 7, 26)
     tone = _TONES[(bearer_kin - 1) % 13]
     seal = _SEALS[(bearer_kin - 1) % 20]
     return {
@@ -509,8 +514,12 @@ def _year_bearer_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
         "seal_name_en": seal.name_en,
         "seal_name_zh": seal.name_zh,
         "color": seal.color,
-        "year_start_date": f"{bearer_year:04d}-07-26",
-        "year_end_date": f"{bearer_year + 1:04d}-07-25",
+        "year_start_date": (
+            f"{bearer_year:04d}-07-26" if 1 <= bearer_year <= 9999 else None
+        ),
+        "year_end_date": (
+            f"{bearer_year + 1:04d}-07-25" if 1 <= bearer_year + 1 <= 9999 else None
+        ),
     }
 
 
@@ -845,6 +854,8 @@ def _build_destiny_cycle_52_years(
     is_feb29_birth = birth_month == 2 and birth_day == 29
     for cycle_year in range(52):
         greg_year = birth_year + cycle_year
+        if greg_year > 9999:
+            break
         quarter = (cycle_year // 13) + 1
         quarter_pos = (cycle_year % 13) + 1
         if is_feb29_birth:
@@ -1040,13 +1051,32 @@ def build_mayan_calendar_result(
     natal_kin_raw = natal_dream["kin"]
     natal_kin = natal_kin_raw if isinstance(natal_kin_raw, int) else None
 
+    if (
+        analysis_year is not None
+        and analysis_month is not None
+        and analysis_day is not None
+    ):
+        analysis_civil = _validate_civil_date(
+            analysis_year, analysis_month, analysis_day
+        )
+        birth_civil = _validate_civil_date(birth_year, birth_month, birth_day)
+        if analysis_civil < birth_civil:
+            raise ParameterError(
+                "analysis_date 不能早于 birth_date",
+                [{"path": "analysis_year", "code": "chronology_error"}],
+            )
+
+    destiny_cycle: list[JsonValue] = list(
+        _build_destiny_cycle_52_years(birth_year, birth_month, birth_day, natal_kin)
+    )
     result: dict[str, JsonValue] = {
         "natal": natal_snapshot,
-        "destiny_cycle_52_years": list(
-            _build_destiny_cycle_52_years(birth_year, birth_month, birth_day, natal_kin)
-        ),
+        "destiny_cycle_52_years": destiny_cycle,
         "provenance": _build_provenance(),
     }
+    if len(destiny_cycle) < 52:
+        result["destiny_cycle_52_years_total_count"] = 52
+        result["destiny_cycle_52_years_truncated"] = True
 
     if (
         analysis_year is not None

@@ -279,22 +279,22 @@ def test_jaynesprog_reuses_natal_declinations_and_deduplicates_ephemeris(
 def test_shared_analysis_subject_and_earth_attitude_and_firdaria_calendar(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import fatebridge.core.astro.equatorial_directions as eq_dir
     import fatebridge.core.predictive.firdaria as fird
-    import fatebridge.core.predictive.primary_directions as pd
     import fatebridge.core.predictive.profections as prof
     import fatebridge.core.predictive.transit as tr
     import fatebridge.core.predictive.western_timing as wt
 
     # 1. earth_attitude called once per PrimaryDirectionEquatorialContext (and pair).
     ea_calls = 0
-    orig_ea = pd.earth_attitude
+    orig_ea = eq_dir.earth_attitude
 
     def counted_ea(*args, **kwargs):
         nonlocal ea_calls
         ea_calls += 1
         return orig_ea(*args, **kwargs)
 
-    monkeypatch.setattr(pd, "earth_attitude", counted_ea)
+    monkeypatch.setattr(eq_dir, "earth_attitude", counted_ea)
     from datetime import datetime
 
     from fatebridge.core.predictive._common import build_predictive_birth_info

@@ -346,7 +346,7 @@ def positions_at_tt(
         if not all(math.isfinite(float(coords[i])) for i in (0, 3)):
             raise RuntimeError(f"Swiss Ephemeris 未返回有效的 {body} 位置")
         if require_swiss_files and model != "swieph":
-            raise RuntimeError("要求 Swiss Ephemeris 数据文件，但实际后端发生降级")
+            raise EphemerisSourceError("human_design_swiss_files_required")
         if backend == "moshier" and model != "moshier":
             raise RuntimeError("整盘参考后端未实际采用 Moshier")
         positions[body] = {

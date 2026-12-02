@@ -643,6 +643,8 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
             "status": "not_found",
             "resolved": None,
             "candidates": [],
+            "candidates_total_count": 0,
+            "candidates_truncated": False,
         }
 
     index = get_place_index()
@@ -661,6 +663,8 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
+                "candidates_total_count": 1,
+                "candidates_truncated": False,
             }
 
         preferred_id = index.get_preferred(normalized)
@@ -677,20 +681,26 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
             candidates = [
                 _candidate_record(place_by_id[k], index) for k in ordered_ids[:limit]
             ]
+            total_count = len(ordered_ids)
             return {
                 "query": cleaned,
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
+                "candidates_total_count": total_count,
+                "candidates_truncated": len(candidates) < total_count,
             }
 
         sorted_entries = sorted((place_by_id[k] for k in exact_ids), key=_sort_key)
         candidates = [_candidate_record(e, index) for e in sorted_entries[:limit]]
+        total_count = len(sorted_entries)
         return {
             "query": cleaned,
             "status": "ambiguous",
             "resolved": None,
             "candidates": candidates,
+            "candidates_total_count": total_count,
+            "candidates_truncated": len(candidates) < total_count,
         }
 
     resolution = resolve_birth_place_context(cleaned)
@@ -718,16 +728,21 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
                 "status": "resolved",
                 "resolved": resolved,
                 "candidates": candidates,
+                "candidates_total_count": 1,
+                "candidates_truncated": False,
             }
 
     qualified = _qualified_candidates(cleaned, index)
     if len(qualified) > 1:
         candidates = [_candidate_record(e, index) for e in qualified[:limit]]
+        total_count = len(qualified)
         return {
             "query": cleaned,
             "status": "ambiguous",
             "resolved": None,
             "candidates": candidates,
+            "candidates_total_count": total_count,
+            "candidates_truncated": len(candidates) < total_count,
         }
 
     return {
@@ -735,6 +750,8 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
         "status": "not_found",
         "resolved": None,
         "candidates": [],
+        "candidates_total_count": 0,
+        "candidates_truncated": False,
     }
 
 

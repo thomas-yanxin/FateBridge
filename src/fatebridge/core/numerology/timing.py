@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
@@ -307,48 +307,54 @@ def _active_segment(
     return data
 
 
-def _compact_liunian_rows(
-    birth_year: int,
-    periods: list[dict],
-    element: str,
-    horizon: int,
-    birth_civil_year: int,
-) -> list[dict[str, Any]]:
-    """Build lightweight 120-year rows without solving 121 solar roots."""
-    parsed_periods = [
-        (
-            ZonedCalendar.from_isoformat(p["start_at"]).local_parts[0],
-            ZonedCalendar.from_isoformat(p["end_at"]).local_parts[0],
-            p,
+def _compact_emitted_seg(seg: dict[str, Any]) -> dict[str, Any]:
+    compact: dict[str, Any] = {
+        "start_at": seg["start_at"],
+        "end_at": seg["end_at"],
+    }
+    if seg.get("status") == "not_started":
+        compact["status"] = "not_started"
+    else:
+        compact.update(
+            {
+                "dayun_branch": seg["dayun_branch"],
+                "num_shun": seg["num_shun"],
+                "num_ni": seg["num_ni"],
+            }
         )
-        for p in periods
-    ]
-    rows: list[dict[str, Any]] = []
-    for index in range(horizon):
-        year = birth_year + index
-        ganzhi = _year_ganzhi(year)
-        period = next(
-            (p for lo, hi, p in parsed_periods if lo <= year < hi),
-            None,
+    return compact
+
+
+def _compact_emitted_row(row: dict[str, Any]) -> dict[str, Any]:
+    compact: dict[str, Any] = {
+        "age": row["age"],
+        "year": row["year"],
+        "ganzhi": row["ganzhi"],
+    }
+    if row.get("status") == "split" and isinstance(row.get("segments"), list):
+        compact["status"] = "split"
+        compact["segments"] = [_compact_emitted_seg(s) for s in row["segments"]]
+    elif row.get("status") == "not_started":
+        compact["status"] = "not_started"
+    else:
+        compact.update(
+            {
+                "dayun_branch": row["dayun_branch"],
+                "num_shun": row["num_shun"],
+                "num_ni": row["num_ni"],
+            }
         )
-        row: dict[str, Any] = {
-            "age": index + 1,
-            "year": year,
-            "ganzhi": ganzhi,
-        }
-        if period is None:
-            row["status"] = "not_started"
-        else:
-            numbers = compute_number(ganzhi[1], period["branch"], element)
-            row.update(
-                {
-                    "dayun_branch": period["branch"],
-                    "num_shun": numbers["num_shun"],
-                    "num_ni": numbers["num_ni"],
-                }
-            )
-        rows.append(row)
-    return rows
+    return compact
+
+
+def _half_open_overlaps(
+    start_at: str,
+    end_at: str,
+    window_start: str | None,
+    window_end: str | None,
+) -> bool:
+    end_inclusive = datetime.fromisoformat(end_at) - timedelta(microseconds=1)
+    return overlaps_window(start_at, end_inclusive, window_start, window_end)
 
 
 def resolve_annual_series(
@@ -622,14 +628,13 @@ def build_canping_timing(
             }
         )
     birth_year = get_bazi_year(birth, zone)
-    birth_label = ZonedCalendar.from_datetime(birth)
-    origin_year = ZonedCalendar(birth_label.utc, parse_timezone_name(zone)).local_parts[
-        0
-    ]
     horizon = 120
+    annual_series = resolve_annual_series(birth, zone, periods, element, horizon)
+    series_record = annual_series.record
+    solar_ctx = series_record["solar_context"]
 
     if analysis_datetime is not None:
-        selected, solar_ctx = _resolve_queried_interval(
+        selected, _ = _resolve_queried_interval(
             birth=birth,
             zone=zone,
             periods=periods,
@@ -639,29 +644,57 @@ def build_canping_timing(
         )
     else:
         selected = {}
-        solar_ctx = boundary_context(birth, zone, birth_year, horizon, [])
 
-    rows = _compact_liunian_rows(birth_year, periods, element, horizon, origin_year)
+    rows = [dict(row) for row in series_record["rows"]]  # type: ignore[attr-defined]
     if window_start is not None or window_end is not None:
-        rows = [
-            row
-            for row in rows
-            if isinstance(row.get("year"), int)
-            and 1 <= row["year"] <= 9999
-            and overlaps_window(
-                f"{row['year']:04d}-01-01",
-                f"{row['year']:04d}-12-31",
-                window_start,
-                window_end,
-            )
-        ]
+        filtered_rows: list[dict[str, Any]] = []
+        for row in rows:
+            start_at = row.get("start_at")
+            end_at = row.get("end_at")
+            if not (isinstance(start_at, str) and isinstance(end_at, str)):
+                continue
+            if not _half_open_overlaps(start_at, end_at, window_start, window_end):
+                continue
+            segments = row.get("segments")
+            if isinstance(segments, list):
+                surviving = [
+                    seg
+                    for seg in segments
+                    if isinstance(seg.get("start_at"), str)
+                    and isinstance(seg.get("end_at"), str)
+                    and _half_open_overlaps(
+                        seg["start_at"], seg["end_at"], window_start, window_end
+                    )
+                ]
+                if not surviving:
+                    continue
+                if len(surviving) == 1:
+                    seg = surviving[0]
+                    updated = {k: v for k, v in row.items() if k != "segments"}
+                    updated["status"] = seg["status"]
+                    updated.update(
+                        {
+                            k: v
+                            for k, v in seg.items()
+                            if k not in {"start_at", "end_at", "status"}
+                        }
+                    )
+                    filtered_rows.append(updated)
+                else:
+                    filtered_rows.append({**row, "segments": surviving})
+            else:
+                filtered_rows.append(row)
+        rows = filtered_rows
         periods = [
             p
             for p in periods
-            if overlaps_window(
-                p.get("start_at"), p.get("end_at"), window_start, window_end
+            if isinstance(p.get("start_at"), str)
+            and isinstance(p.get("end_at"), str)
+            and _half_open_overlaps(
+                p["start_at"], p["end_at"], window_start, window_end
             )
         ]
+    rows = [_compact_emitted_row(row) for row in rows]
     series: dict[str, Any] = {
         "element": element,
         "rows": rows,

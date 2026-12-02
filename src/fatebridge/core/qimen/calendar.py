@@ -328,9 +328,6 @@ def resolve_ju_decision(seed: MetaphysicsSeed, ju_method: JuMethod) -> JuDecisio
 
 def _maoshan_elapsed_days(seed: MetaphysicsSeed, current_term_info: dict) -> float:
     """Compute exact elapsed days since astronomical current solar term for Maoshan."""
-    delta = seed.calendar_context.get("solar_term_delta") or {}
-    if isinstance(delta.get("days_since_current"), (int, float)):
-        return float(delta["days_since_current"])
     at_utc = utc_calendar(seed.input_datetime)
     term_iso = current_term_info.get("datetime_with_offset") or current_term_info.get(
         "datetime_utc"
@@ -338,4 +335,7 @@ def _maoshan_elapsed_days(seed: MetaphysicsSeed, current_term_info: dict) -> flo
     if isinstance(term_iso, str):
         term_utc = ZonedCalendar.from_isoformat(term_iso).utc
         return float(at_utc.julian_day_exact() - term_utc.julian_day_exact())
+    delta = seed.calendar_context.get("solar_term_delta") or {}
+    if isinstance(delta.get("days_since_current"), (int, float)):
+        return float(delta["days_since_current"])
     raise ValueError("茅山法需要当前节气精确时刻")

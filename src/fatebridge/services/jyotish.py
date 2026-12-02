@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal, TypedDict
 
 from typing_extensions import Required, Unpack
@@ -108,7 +108,7 @@ def calculate_vedic_chart(
         **india,
         "person_info": {
             "name": birth.name,
-            "birth_datetime": birth.local_datetime.isoformat(),
+            "birth_datetime": birth.local_isoformat,
             "utc_datetime": birth.utc_isoformat,
             "birth_timezone": birth.timezone,
             "birth_longitude": birth.longitude,
@@ -234,8 +234,9 @@ def calculate_vimshottari(
     )
     moon_lon = pos["longitudes"]["moon"]
 
+    birth_cal = birth.effective_utc_calendar
     result = vimshottari(
-        birth.utc_calendar,
+        birth_cal,
         moon_lon,
         analysis,
         year_basis=year_basis,
@@ -257,7 +258,12 @@ def calculate_vimshottari(
             dasha_depth,
             uncertainty_minutes=birth_time_uncertainty_minutes,
         )
-        base_utc = birth.require_utc_datetime
+        base_utc = (
+            birth.utc_datetime
+            if birth.utc_datetime is not None
+            else birth.local_datetime.astimezone(timezone.utc)
+            + (timedelta(seconds=1) if birth.is_leap_second else timedelta(0))
+        )
         for off in offsets:
             if off == 0.0:
                 grid.observe_moon(0.0, moon_lon)
@@ -273,6 +279,7 @@ def calculate_vimshottari(
 
     output: dict[str, Any] = {
         **result,
+        "ephemeris_model": pos["ephemeris_model"],
         "analysis_context": {
             "analysis_datetime": analysis.isoformat(),
             "timezone": target_timezone,
@@ -280,7 +287,7 @@ def calculate_vimshottari(
         },
         "person_info": {
             "name": birth.name,
-            "birth_datetime": birth.local_datetime.isoformat(),
+            "birth_datetime": birth.local_isoformat,
             "utc_datetime": birth.utc_isoformat,
             "birth_timezone": birth.timezone,
             "birth_longitude": birth.longitude,
@@ -289,7 +296,7 @@ def calculate_vimshottari(
         },
     }
     output["yogini"] = yogini_dasha(
-        birth.utc_calendar,
+        birth_cal,
         moon_lon,
         analysis,
         year_basis=year_basis,
@@ -297,7 +304,7 @@ def calculate_vimshottari(
         window_end=window_end,
     )
     output["ashtottari"] = ashtottari_dasha(
-        birth.utc_calendar,
+        birth_cal,
         moon_lon,
         analysis,
         year_basis=year_basis,
@@ -307,7 +314,7 @@ def calculate_vimshottari(
         ascendant=pos["ascendant"],
     )
     output["chara"] = chara_dasha(
-        birth.utc_calendar,
+        birth_cal,
         pos["longitudes"],
         pos["ascendant"],
         analysis,

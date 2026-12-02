@@ -587,6 +587,10 @@ class Placement(FengshuiInput):
     ) = None
     subject_id: str | None = None
     subject_ids: list[str] | None = Field(default=None, min_length=1, max_length=50)
+    is_primary: bool | None = Field(
+        default=None,
+        description="同用途多处安置（多扇门/多张床/多灶）时标记唯一主门/主卧/主灶，用于三要选主。",
+    )
     observation_basis: Basis = "user_confirmed"
 
     def applies_to_occupant(self, subject_id: str) -> bool:
@@ -838,6 +842,10 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
     )
     effective_year: StrictInt | None = Field(default=None, ge=1800, le=2199)
     solar_month_number: StrictInt | None = Field(default=None, ge=1, le=12)
+    hourly_dun_rule: Literal["nearest_jiazi", "solstice_split"] = Field(
+        default="nearest_jiazi",
+        description="时家紫白阴阳遁交界口径：nearest_jiazi（默认沿用日紫白近冬夏至甲子）或 solstice_split（按冬至/夏至精确交节时刻换遁）。",
+    )
 
     @model_validator(mode="after")
     def selected_month_clock(self) -> "MonthlyRequest":
@@ -1423,11 +1431,121 @@ class Coverage(PartialOutput):
     not_requested_layers: list[str] | None = None
 
 
+class DirectionsLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    directions: dict[str, Object] | None = None
+    bearing: Object | None = None
+    geomagnetic_reference: Object | None = None
+    missing_inputs: list[str] | None = None
+
+
+class MingguaLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    subject_id: str | None = None
+    time_context: Object | None = None
+    candidates: list[Object] | None = None
+    missing_inputs: list[str] | None = None
+
+
+class BazhaiLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    house: Object | None = None
+    house_candidates: list[Object] | None = None
+    house_orientation_context: Object | None = None
+    occupants: list[MingguaLayer] | None = None
+    placement_findings: list[Object] | None = None
+    yangzhai_sanyao: Object | None = None
+    missing_inputs: list[str] | None = None
+
+
+class JinsuoLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    feature_findings: list[Object] | None = None
+    palace_summary: Object | None = None
+    missing_inputs: list[str] | None = None
+
+
+class AnnualStarsLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    effective_year: int | None = None
+    time_context: Object | None = None
+    center_star_number: int | None = None
+    palaces: dict[str, Object] | None = None
+    periods: list[Object] | None = None
+    annual_afflictions: Object | None = None
+    flight_path: list[str] | None = None
+    current_period: Object | None = None
+    window_matched: bool | None = None
+    missing_inputs: list[str] | None = None
+
+
+class MonthlyStarsLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    time_context: Object | None = None
+    year_branch: str | None = None
+    year_group: Object | None = None
+    center_star_number: int | None = None
+    palaces: dict[str, Object] | None = None
+    periods: list[Object] | None = None
+    daily_stars: Object | None = None
+    hourly_stars: Object | None = None
+    flight_path: list[str] | None = None
+    window_matched: bool | None = None
+    missing_inputs: list[str] | None = None
+
+
+class XuankongLayer(PartialOutput):
+    status: Literal["complete", "partial"] | None = None
+    school: str | None = None
+    subject_id: str | None = None
+    period_context: Object | None = None
+    orientation_context: Object | None = None
+    candidates: list[Object] | None = None
+    interpretation: Object | None = None
+    city_gate_analysis: Object | None = None
+    missing_inputs: list[str] | None = None
+
+
+class DirectionsLayers(PartialOutput):
+    directions: DirectionsLayer | None = None
+
+
+class MingguaLayers(PartialOutput):
+    minggua: MingguaLayer | None = None
+
+
+class BazhaiLayers(PartialOutput):
+    bazhai: BazhaiLayer | None = None
+
+
+class JinsuoLayers(PartialOutput):
+    jinsuo: JinsuoLayer | None = None
+
+
+class AnnualStarsLayers(PartialOutput):
+    annual_stars: AnnualStarsLayer | None = None
+
+
+class MonthlyStarsLayers(PartialOutput):
+    monthly_stars: MonthlyStarsLayer | None = None
+
+
+class XuankongLayers(PartialOutput):
+    xuankong_natal: XuankongLayer | None = None
+
+
+class AssessLayers(PartialOutput):
+    bazhai: Object | None = None
+    jinsuo: Object | None = None
+    annual_stars: Object | None = None
+    monthly_stars: Object | None = None
+    xuankong_natal: Object | None = None
+
+
 class BaseFengshuiOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     status: Literal["complete", "partial"] | None = None
-    layers: dict[str, Object] | None = None
     coverage: Coverage | None = None
     conflicts: list[Object] | None = None
     summary: str | None = None
@@ -1435,34 +1553,35 @@ class BaseFengshuiOutput(ProjectedOutput):
 
 
 class DirectionsOutput(BaseFengshuiOutput):
-    pass
+    layers: DirectionsLayers | None = None
 
 
 class MingguaOutput(BaseFengshuiOutput):
-    pass
+    layers: MingguaLayers | None = None
 
 
 class BazhaiOutput(BaseFengshuiOutput):
-    pass
+    layers: BazhaiLayers | None = None
 
 
 class JinsuoOutput(BaseFengshuiOutput):
-    pass
+    layers: JinsuoLayers | None = None
 
 
 class AnnualStarsOutput(BaseFengshuiOutput):
-    pass
+    layers: AnnualStarsLayers | None = None
 
 
 class MonthlyStarsOutput(BaseFengshuiOutput):
-    pass
+    layers: MonthlyStarsLayers | None = None
 
 
 class XuankongOutput(BaseFengshuiOutput):
-    pass
+    layers: XuankongLayers | None = None
 
 
 class AssessOutput(BaseFengshuiOutput):
+    layers: AssessLayers | None = None
     palace_overlay: dict[str, Object] | None = None
     layout_analysis: Object | None = None
 
@@ -1471,7 +1590,12 @@ class FengshuiOutput(AssessOutput):
     @model_validator(mode="after")
     def require_declared_layers(self, info: ValidationInfo) -> "FengshuiOutput":
         if info.context and info.context.get("full_result") and self.coverage:
-            actual = {n for n, v in (self.layers or {}).items() if v is not None}
+            layers_map = (
+                self.layers.model_dump(exclude_none=True)
+                if isinstance(self.layers, BaseModel)
+                else (self.layers or {})
+            )
+            actual = {n for n, v in layers_map.items() if v is not None}
             if set(self.coverage.implemented_layers or []) - actual:
                 raise ValueError("完整风水结果缺少已声明计算的图层")
         return self

@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Mapping
 
-from fatebridge.utils.data import EARTHLY_BRANCHES, HEAVENLY_STEMS
+from fatebridge.utils.data import SEXAGENARY_INDEX
 
 ORDER = ("year", "month", "day", "hour")
 _GRADE_ZH_TO_EN: dict[str, str] = {
@@ -53,10 +53,7 @@ def pillar_values(payload: Mapping[str, Any]) -> list[str]:
 def input_consistency(values: list[str]) -> dict[str, Any]:
     return {
         "pillars": values,
-        "valid_sexagenary_characters": all(
-            len(v) == 2 and v[0] in HEAVENLY_STEMS and v[1] in EARTHLY_BRANCHES
-            for v in values
-        ),
+        "valid_sexagenary_characters": all(v in SEXAGENARY_INDEX for v in values),
     }
 
 

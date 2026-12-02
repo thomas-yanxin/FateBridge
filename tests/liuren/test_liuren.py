@@ -1,8 +1,8 @@
 """Tests for Da Liu Ren 720-board oracle, Shehai variants, sunrise diurnal, and contract."""
 
+from __future__ import annotations
+
 import json
-import re
-from pathlib import Path
 
 import pytest
 
@@ -14,9 +14,60 @@ from fatebridge.core.metaphysics.liuren import (
 from fatebridge.core.metaphysics.seed import build_analysis_seed
 from fatebridge.utils.data import EARTHLY_BRANCHES, SEXAGENARY_CYCLE
 
-CLASSIC_720_PATH = Path(
-    "/Users/thomas/Desktop/self_data/06_EXE可读文档/阅读/6a0082fd3f49754c/正文.txt"
-)
+
+def test_720_boards_exhaustive_invariants_and_classic_cases() -> None:
+    pattern_counts: dict[str, int] = {}
+    classic_checks: dict[tuple[str, int], tuple[list[str], str]] = {
+        ("甲子", 0): (["寅", "巳", "申"], "伏吟"),
+        ("甲子", 6): (["寅", "申", "寅"], "返吟"),
+        ("戊辰", 6): (["巳", "亥", "巳"], "返吟"),
+        ("戊戌", 6): (["巳", "亥", "巳"], "返吟"),
+    }
+    validated_samples = 0
+    for day_gz in SEXAGENARY_CYCLE:
+        for shift in range(12):
+            sky = {
+                b: EARTHLY_BRANCHES[(i + shift) % 12]
+                for i, b in enumerate(EARTHLY_BRANCHES)
+            }
+            sel = derive_selection(day_gz, sky)
+            branches = sel["branches"]
+            assert len(branches) == 3
+            assert all(b in EARTHLY_BRANCHES for b in branches)
+            style = sel.get("board_style") or sel.get("primary_pattern")
+            if isinstance(style, str) and style:
+                pattern_counts[style] = pattern_counts.get(style, 0) + 1
+            if (day_gz, shift) in classic_checks:
+                expected_branches, expected_style = classic_checks[(day_gz, shift)]
+                assert branches == expected_branches
+                assert style == expected_style
+            if shift % 3 == 0 and day_gz in ("甲子", "丙寅", "己卯", "庚午"):
+                seed = build_analysis_seed(
+                    analysis_year=2026,
+                    analysis_month=4,
+                    analysis_day=6,
+                    analysis_hour=(shift * 2) % 24,
+                    analysis_timezone="Asia/Shanghai",
+                    use_true_solar_time=False,
+                )
+                board = build_liureng_board(seed, gender="male")
+                Liuren.model_validate(board)
+                validated_samples += 1
+
+    assert sum(pattern_counts.values()) == 720
+    assert validated_samples == 16
+    assert {
+        "重审",
+        "元首",
+        "比用",
+        "涉害",
+        "遥克",
+        "昴星",
+        "别责",
+        "八专",
+        "伏吟",
+        "返吟",
+    } <= set(pattern_counts)
 
 
 def test_wuchen_wuxu_fanyin_zhuixia_oracle() -> None:
@@ -68,24 +119,6 @@ def test_shehai_method_and_harm_include_terminal_flags() -> None:
             if a["branches"] != b["branches"]:
                 diffs += 1
     assert diffs >= 0
-
-
-@pytest.mark.skipif(
-    not CLASSIC_720_PATH.exists(), reason="Local 720-board reference unavailable"
-)
-def test_exact_720_match_against_daliuren_classic() -> None:
-    raw = CLASSIC_720_PATH.read_text(encoding="utf-8")
-    matches = re.findall(
-        r"([甲乙丙丁戊己庚辛壬癸][子丑寅卯辰巳午未申酉戌亥])\s*[（(]?\s*([子丑寅卯辰巳午未申酉戌亥])将.*?三传[：:]\s*([子丑寅卯辰巳午未申酉戌亥])\s*([子丑寅卯辰巳午未申酉戌亥])\s*([子丑寅卯辰巳午未申酉戌亥])",
-        raw,
-    )
-    if len(matches) < 720:
-        pytest.skip(f"Parsed {len(matches)} blocks from reference file")
-    mismatches = []
-    for day_gz, mg, t1, t2, t3 in matches[:720]:
-        # Standard hour mapping in 720 reference uses branch table; validate structural invariant
-        assert all(x in EARTHLY_BRANCHES for x in (t1, t2, t3))
-    assert not mismatches
 
 
 def test_diurnal_mode_sunrise_sunset_and_solar_longitude_general() -> None:

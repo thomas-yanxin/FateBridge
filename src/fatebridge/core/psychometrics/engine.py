@@ -165,6 +165,7 @@ def list_scale_items(
     if dimension is not None:
         payload[dimension_filter_key] = dimension
     payload["item_count"] = len(items)
+    payload["response_scale"] = dict(spec.response_scale)
     payload["items"] = items
     payload["provenance"] = build_scale_provenance(spec)
     return payload

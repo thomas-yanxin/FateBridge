@@ -197,11 +197,11 @@ class SittingSupportCandidate(TypedDict):
 _RULES_BUNDLE_ADAPTER = TypeAdapter(RulesBundle)
 
 
-_KONGWANG_SEAM_HALF_WIDTH = 0.5
-_ZHENGXIANG_HALF_WIDTH = 1.5
-_JIANXIANG_LOWER_HALF_WIDTH = 4.5
+_KONGWANG_SEAM_HALF_WIDTH = Fraction(1, 2)
+_ZHENGXIANG_HALF_WIDTH = Fraction(3, 2)
+_JIANXIANG_LOWER_HALF_WIDTH = Fraction(9, 2)
 _DIRECTION_BOUNDARIES = [22.5 + 45 * i for i in range(8)]
-_MOUNTAIN_BOUNDARIES = [7.5 + 15 * i for i in range(24)]
+_MOUNTAIN_BOUNDARIES = [Fraction(15, 2) + 15 * i for i in range(24)]
 _FENJIN_BRANCHES = tuple("子丑寅卯辰巳午未申酉戌亥")
 _FENJIN_YANG_STEMS = ("甲", "丙", "戊", "庚", "壬")
 _FENJIN_YIN_STEMS = ("乙", "丁", "己", "辛", "癸")
@@ -501,10 +501,11 @@ def wrap9(number: int) -> int:
 
 def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
     """Classify 24-mountain sub-band (zhengxiang/jianxiang) and KongWang void seams."""
-    angle = float(degrees % 360) % 360
+    angle = Fraction(degrees) % 360
     index = bisect_right(_MOUNTAIN_BOUNDARIES, angle) % 24
     mountain = MOUNTAINS_24[index]
-    offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
+    center = Fraction(mountain["center_degrees"])
+    offset = (angle - center + 180) % 360 - 180
     abs_offset = abs(offset)
 
     adjacent_mountain: str | None = None
@@ -519,8 +520,8 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
             mountain["direction"] == neighbour["direction"]
             and mountain["polarity"] == neighbour["polarity"]
         )
-        if 7.5 - abs_offset <= _KONGWANG_SEAM_HALF_WIDTH:
-            seam_degrees = (mountain["center_degrees"] + step * 7.5) % 360.0
+        if Fraction(15, 2) - abs_offset <= _KONGWANG_SEAM_HALF_WIDTH:
+            seam_degrees = float((center + step * Fraction(15, 2)) % 360)
             if mountain["direction"] != neighbour["direction"]:
                 kongwang = "da_kongwang"
             elif mountain["polarity"] != neighbour["polarity"]:
@@ -538,7 +539,7 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
     return {
         "mountain_index": index,
         "mountain": mountain,
-        "offset_degrees": round(offset, 6),
+        "offset_degrees": round(float(offset), 6),
         "facing_subband": subband,
         "adjacent_mountain": adjacent_mountain,
         "kongwang": kongwang,
@@ -548,11 +549,12 @@ def classify_facing_band(degrees: float | Fraction) -> FacingBandResult:
 
 def classify_fenjin_120(degrees: float | Fraction) -> Fenjin120Entry:
     """Classify the 120 FenJin (3-degree) subdivision under 正针百二十分金."""
-    angle = float(degrees % 360) % 360
+    angle = Fraction(degrees) % 360
     index = bisect_right(_MOUNTAIN_BOUNDARIES, angle) % 24
     mountain = MOUNTAINS_24[index]
-    offset = (angle - mountain["center_degrees"] + 180.0) % 360.0 - 180.0
-    slot = min(4, max(0, int((offset + 7.5) // 3.0)))
+    center = Fraction(mountain["center_degrees"])
+    offset = (angle - center + 180) % 360 - 180
+    slot = min(4, max(0, int((offset + Fraction(15, 2)) // 3)))
     twin_idx = ((index + 1) // 2) % 12
     branch = _FENJIN_BRANCHES[twin_idx]
     twin_mountain = (
@@ -575,8 +577,8 @@ def classify_fenjin_120(degrees: float | Fraction) -> Fenjin120Entry:
         "subclassification": subclassification,
         "usable": usable,
         "slot_index": slot,
-        "from_degrees": (mountain["center_degrees"] - 7.5 + 3.0 * slot) % 360.0,
-        "until_degrees": (mountain["center_degrees"] - 7.5 + 3.0 * (slot + 1)) % 360.0,
+        "from_degrees": float((center - Fraction(15, 2) + 3 * slot) % 360),
+        "until_degrees": float((center - Fraction(15, 2) + 3 * (slot + 1)) % 360),
     }
 
 
@@ -626,9 +628,12 @@ def sitting_support(
     lower, upper = center - Fraction(radius), center + Fraction(radius)
     found: dict[str, SittingSupportCandidate] = {}
     for index in range(-4, 13):
-        start = max(lower, index * 45 - Fraction(45, 2))
-        end = min(upper, index * 45 + Fraction(45, 2))
-        if start > end:
+        cell_start = index * 45 - Fraction(45, 2)
+        cell_end = index * 45 + Fraction(45, 2)
+        start = max(lower, cell_start)
+        end = min(upper, cell_end)
+        # Sectors are half-open [cell_start, cell_end); do not include excluded right endpoint.
+        if start > end or (start == end and start == cell_end):
             continue
         direction = directions[(index + 4) % 8]
         candidate = found.setdefault(
@@ -643,7 +648,7 @@ def sitting_support(
             {
                 "from_facing_degrees_exact": str(start),
                 "until_facing_degrees_exact": str(end),
-                "endpoints_included": True,
+                "endpoints_included": end < cell_end,
             }
         )
     return list(found.values())

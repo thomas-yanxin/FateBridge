@@ -82,6 +82,8 @@ def _jie_month_branch(tropical_sun_longitude: float) -> str:
 
 
 def _utc_label(birth: AstroBirthInfo) -> str:
+    if birth.is_leap_second:
+        return birth.utc_isoformat
     return utc_calendar(birth.recorded_datetime or birth.local_datetime).isoformat()
 
 
@@ -181,7 +183,7 @@ def build_chart(
     validate_local_clock(
         birth.local_datetime, clock_label="出生钟时", allow_ambiguous=True
     )
-    if birth.recorded_datetime is not None:
+    if birth.recorded_datetime is not None and not birth.is_leap_second:
         birth = replace(
             birth,
             local_datetime=birth.recorded_datetime,
@@ -430,7 +432,7 @@ def build_chart(
             "birth_timezone": birth.timezone,
             "birth_longitude": birth.longitude,
             "birth_latitude": birth.latitude,
-            "birth_datetime": birth.local_datetime.isoformat(),
+            "birth_datetime": birth.local_isoformat,
             "utc_datetime": _utc_label(birth),
             **(
                 {"solar_datetime": birth.solar_datetime.isoformat()}

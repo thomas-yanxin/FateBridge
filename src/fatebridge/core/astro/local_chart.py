@@ -13,7 +13,7 @@ from fatebridge.core.astro.geometry import (
     longitude_float,
 )
 from fatebridge.core.astro.house_geometry import HouseGeometry, HouseRecord
-from fatebridge.utils.civil_clock import parse_local_datetime
+from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
 from fatebridge.utils.civil_time import normalize_date_text, normalize_time_text
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE, resolve_coordinates
 
@@ -42,8 +42,19 @@ def build_local_astro_birth_info(
     timezone_name: str | None,
     lat: Any = None,
     lon: Any = None,
+    utc_offset: str | None = None,
 ) -> tuple[AstroBirthInfo, float, float]:
-    moment = parse_local_datetime(date_text, time_text, timezone_name)
+    resolved_zone = timezone_name or DEFAULT_BIRTH_TIMEZONE
+    if utc_offset is not None:
+        naive = parse_local_datetime(date_text, time_text, "UTC").replace(tzinfo=None)
+        moment = resolve_civil_clock(
+            naive,
+            resolved_zone,
+            utc_offset,
+            offset_field="analysis_utc_offset",
+        )
+    else:
+        moment = parse_local_datetime(date_text, time_text, timezone_name)
     latitude, longitude = resolve_coordinates(lat=lat, lon=lon)
     birth_info = build_astro_birth_info(
         birth_year=moment.year,
@@ -53,7 +64,8 @@ def build_local_astro_birth_info(
         birth_minute=moment.minute,
         birth_second=moment.second,
         birth_microsecond=moment.microsecond,
-        birth_timezone=timezone_name or DEFAULT_BIRTH_TIMEZONE,
+        birth_timezone=resolved_zone,
+        birth_utc_offset=utc_offset,
         birth_longitude=longitude,
         birth_latitude=latitude,
     )
@@ -248,6 +260,7 @@ def build_local_chart_response(
     timezone_name: str | None,
     lat: Any = None,
     lon: Any = None,
+    utc_offset: str | None = None,
     tradition: bool = False,
     chart_variant: str = "chart",
     house_start_mode: int = 1,
@@ -266,6 +279,7 @@ def build_local_chart_response(
         timezone_name=timezone_name,
         lat=lat,
         lon=lon,
+        utc_offset=utc_offset,
     )
     lot_longitudes: dict[str, Fraction] = {}
     resolved_hsys: str | None = None

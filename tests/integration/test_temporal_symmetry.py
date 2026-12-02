@@ -230,6 +230,7 @@ def test_bazi_range_scans_yearly_monthly_daily_and_dayun_timeline(
         },
     )
     assert context_calls == 3
+    # Under default day_rollover_at_23, 2026-10-16 23:00..23:59:59 belongs to 2026-10-17.
     assert [row["date"] for row in daily["daily_timeline"]] == [
         "2026-10-12",
         "2026-10-13",

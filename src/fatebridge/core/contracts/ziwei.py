@@ -479,6 +479,8 @@ class ZiweiDecadalItem(PartialOutput):
 class ZiweiYearlyItem(PartialOutput):
     lunar_year: int | None = None
     nominal_age: int | None = None
+    start: str | None = None
+    end: str | None = None
     year_ganzhi: str | None = None
     palace_name: str | None = None
     palace_branch: str | None = None

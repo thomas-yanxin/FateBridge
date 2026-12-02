@@ -353,4 +353,6 @@ class MayanCalendarOutput(ProjectedOutput):
     destiny_cycle_52_years: Annotated[
         list[DestinyCycleYearEntryOutput] | None, FULL_FACT
     ] = None
+    destiny_cycle_52_years_total_count: int | None = None
+    destiny_cycle_52_years_truncated: bool | None = None
     provenance: MayanProvenance | None = audit_field(full_result="non_null")

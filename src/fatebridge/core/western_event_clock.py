@@ -62,6 +62,7 @@ def build_event_subject(
     longitude: float,
     latitude: float,
     timezone_name: str | None = None,
+    utc_offset: str | None = None,
     clock_basis: str = "civil",
     house_system: str = "regiomontanus",
     zodiac_type: str = "tropical",
@@ -114,6 +115,7 @@ def build_event_subject(
             longitude=longitude,
             latitude=latitude,
             timezone_name=chart_zone,
+            utc_offset=utc_offset if clock_basis == "civil" else None,
             house_system=normalize_house_system(house_system),
             zodiac_type=zodiac_type,
         )

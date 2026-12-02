@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime, timezone
+from collections.abc import Callable
+from datetime import datetime, timedelta, timezone
 from fractions import Fraction
 from typing import Any
 
 from fatebridge.core.astro import runtime
+from fatebridge.core.astro.time_scales import resolve_tt_from_ut1, utc_calendar_from_tt
+from fatebridge.core.jyotish.ephemeris import resolve_sid_mode
 from fatebridge.core.jyotish.vargas import longitude_ratio
 from fatebridge.utils.astro_vocab import canonical_body_id
 
@@ -83,16 +86,67 @@ def _jd_ut1_to_utc_iso(jd_ut1: float) -> str | None:
     if runtime.swe is None or not math.isfinite(jd_ut1):
         return None
     y, m, d, h = runtime.swe.revjul(jd_ut1, runtime.swe.GREG_CAL)
-    sec_total = h * 3600.0
-    hour = int(sec_total // 3600)
-    minute = int((sec_total % 3600) // 60)
-    sec = int(sec_total % 60)
-    micro = int(round((sec_total - int(sec_total)) * 1_000_000)) % 1_000_000
     try:
-        dt = datetime(y, m, d, hour % 24, minute, sec, micro, tzinfo=timezone.utc)
+        dt = datetime(y, m, d, tzinfo=timezone.utc) + timedelta(
+            microseconds=round(h * 3_600_000_000)
+        )
         return dt.isoformat()
-    except ValueError:
+    except (ValueError, OverflowError):
         return None
+
+
+def _jd_tt_to_utc_iso(jd_tt: float) -> str | None:
+    if not math.isfinite(jd_tt):
+        return None
+    try:
+        return utc_calendar_from_tt(jd_tt).isoformat()
+    except (ValueError, OverflowError):
+        return None
+
+
+def _solve_limb_end_tt(
+    start_tt: float,
+    rem_deg: float,
+    approx_rate: float,
+    measure_fn: Callable[[float], float],
+) -> float | None:
+    if rem_deg <= 0.0:
+        return start_tt
+    start_val = measure_fn(start_tt)
+    rate = max(approx_rate, 1.0)
+    guess_dt = max(1e-5, min(3.0, rem_deg / rate))
+
+    def _progress(jd: float) -> float:
+        delta = (measure_fn(jd) - start_val) % 360.0
+        # Guard tiny negative jitter near t=start_tt wrapping to ~360.
+        if delta > 330.0 and (jd - start_tt) < 0.25:
+            delta -= 360.0
+        return delta - rem_deg
+
+    t_lo = start_tt
+    f_lo = -rem_deg
+    t_hi = start_tt + guess_dt * 1.25
+    f_hi = _progress(t_hi)
+    for _ in range(16):
+        if f_hi >= 0.0:
+            break
+        t_lo, f_lo = t_hi, f_hi
+        t_hi += max(0.05, guess_dt)
+        f_hi = _progress(t_hi)
+        if t_hi - start_tt > 10.0:
+            return None
+    if f_hi < 0.0:
+        return None
+    for _ in range(44):
+        mid = 0.5 * (t_lo + t_hi)
+        f_mid = _progress(mid)
+        if f_mid == 0.0 or (t_hi - t_lo) < 1e-10:
+            return mid
+        if f_mid < 0.0:
+            t_lo = mid
+        else:
+            t_hi = mid
+    return 0.5 * (t_lo + t_hi)
 
 
 def fast_solar_context(
@@ -238,6 +292,8 @@ def compute_panchanga(
     sun_speed: float = 0.9856,
     moon_speed: float = 13.176,
     jd_ut1: float | None = None,
+    jd_tt: float | None = None,
+    ayanamsa: str = "lahiri",
 ) -> dict[str, Any]:
     """Compute all five classical Panchanga limbs with exact rational boundaries and end estimates."""
     sn, sd = longitude_ratio(sun_longitude)
@@ -340,13 +396,95 @@ def compute_panchanga(
     else:
         vara_info = {"status": "unavailable"}
 
-    def _end_utc(rem_deg: float, rate: float) -> str | None:
+    diff_rate = moon_speed - sun_speed
+    sum_rate = moon_speed + sun_speed
+
+    def _end_utc_linear(rem_deg: float, rate: float) -> str | None:
         if jd_ut1 is None or rate <= 0:
             return None
         return _jd_ut1_to_utc_iso(jd_ut1 + rem_deg / rate)
 
-    diff_rate = moon_speed - sun_speed
-    sum_rate = moon_speed + sun_speed
+    tithi_rem = float(1 - tithi_elapsed) * 12.0
+    nakshatra_rem = float((1 - (moon % yoga_span) / yoga_span) * yoga_span)
+    yoga_rem = float((1 - yoga_elapsed) * yoga_span)
+    karana_rem = float(1 - karana_elapsed) * 6.0
+
+    tithi_end_utc = None
+    nakshatra_end_utc = None
+    yoga_end_utc = None
+    karana_end_utc = None
+
+    start_tt = jd_tt
+    if start_tt is None and jd_ut1 is not None and math.isfinite(jd_ut1):
+        start_tt = resolve_tt_from_ut1(jd_ut1).as_float()
+
+    swe = runtime.swe
+    if swe is not None and start_tt is not None and math.isfinite(start_tt):
+        sid_mode, _ = resolve_sid_mode(swe, ayanamsa)
+        flags = swe.FLG_SWIEPH | swe.FLG_SIDEREAL
+        with runtime.preserve_ephemeris_path():
+            swe.set_sid_mode(sid_mode, 0.0, 0.0)
+
+            def _sidereal_sun_moon(t_eval: float) -> tuple[float, float]:
+                s_res, s_flag = runtime.ephemeris_call("calc", t_eval, swe.SUN, flags)
+                m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
+                if s_flag < 0 or m_flag < 0:
+                    raise RuntimeError("Panchanga ephemeris evaluation failed")
+                return float(s_res[0]) % 360.0, float(m_res[0]) % 360.0
+
+            try:
+                t_root = _solve_limb_end_tt(
+                    start_tt,
+                    tithi_rem,
+                    diff_rate,
+                    lambda t: (lambda sm: (sm[1] - sm[0]) % 360.0)(
+                        _sidereal_sun_moon(t)
+                    ),
+                )
+                if t_root is not None:
+                    tithi_end_utc = _jd_tt_to_utc_iso(t_root)
+
+                n_root = _solve_limb_end_tt(
+                    start_tt,
+                    nakshatra_rem,
+                    moon_speed,
+                    lambda t: _sidereal_sun_moon(t)[1],
+                )
+                if n_root is not None:
+                    nakshatra_end_utc = _jd_tt_to_utc_iso(n_root)
+
+                y_root = _solve_limb_end_tt(
+                    start_tt,
+                    yoga_rem,
+                    sum_rate,
+                    lambda t: (lambda sm: (sm[0] + sm[1]) % 360.0)(
+                        _sidereal_sun_moon(t)
+                    ),
+                )
+                if y_root is not None:
+                    yoga_end_utc = _jd_tt_to_utc_iso(y_root)
+
+                k_root = _solve_limb_end_tt(
+                    start_tt,
+                    karana_rem,
+                    diff_rate,
+                    lambda t: (lambda sm: (sm[1] - sm[0]) % 360.0)(
+                        _sidereal_sun_moon(t)
+                    ),
+                )
+                if k_root is not None:
+                    karana_end_utc = _jd_tt_to_utc_iso(k_root)
+            except RuntimeError:
+                pass
+
+    if tithi_end_utc is None:
+        tithi_end_utc = _end_utc_linear(tithi_rem, diff_rate)
+    if nakshatra_end_utc is None:
+        nakshatra_end_utc = _end_utc_linear(nakshatra_rem, moon_speed)
+    if yoga_end_utc is None:
+        yoga_end_utc = _end_utc_linear(yoga_rem, sum_rate)
+    if karana_end_utc is None:
+        karana_end_utc = _end_utc_linear(karana_rem, diff_rate)
 
     return {
         "method_id": "jyotish_panchanga_bit_hindu_rising_v2",
@@ -359,7 +497,7 @@ def compute_panchanga(
             "lord": tithi_lord,
             "elongation_degrees": round(float(elongation), 6),
             "fraction_elapsed": round(float(tithi_elapsed), 6),
-            "end_utc": _end_utc(float(1 - tithi_elapsed) * 12.0, diff_rate),
+            "end_utc": tithi_end_utc,
         },
         "vara": vara_info,
         "nakshatra": {
@@ -368,9 +506,7 @@ def compute_panchanga(
             "lord": moon_nakshatra["lord"],
             "pada": moon_nakshatra["pada"],
             "fraction_elapsed": round(float(moon_nakshatra["fraction_elapsed"]), 6),
-            "end_utc": _end_utc(
-                float((1 - (moon % yoga_span) / yoga_span) * yoga_span), moon_speed
-            ),
+            "end_utc": nakshatra_end_utc,
         },
         "yoga": {
             "number": yoga_zero + 1,
@@ -378,7 +514,7 @@ def compute_panchanga(
             "label_zh": yoga_zh,
             "lunisolar_sum_degrees": round(float(lunisolar_sum), 6),
             "fraction_elapsed": round(float(yoga_elapsed), 6),
-            "end_utc": _end_utc(float((1 - yoga_elapsed) * yoga_span), sum_rate),
+            "end_utc": yoga_end_utc,
         },
         "karana": {
             "half_tithi_index": half_idx + 1,
@@ -386,6 +522,6 @@ def compute_panchanga(
             "label_zh": karana_zh,
             "kind": karana_kind,
             "fraction_elapsed": round(float(karana_elapsed), 6),
-            "end_utc": _end_utc(float(1 - karana_elapsed) * 6.0, diff_rate),
+            "end_utc": karana_end_utc,
         },
     }

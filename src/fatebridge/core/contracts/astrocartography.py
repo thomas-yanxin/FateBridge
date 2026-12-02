@@ -14,6 +14,7 @@ from fatebridge.core.contracts.base import (
     OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
+    audit_field,
 )
 from fatebridge.core.contracts.midpoints import PhysicalEphemerisSource
 from fatebridge.core.receipt_models import RunMetadata
@@ -200,13 +201,13 @@ class AstrocartographyProfile(PartialOutput):
     body_count: int | None = Field(default=None, ge=1)
     included_bodies: list[str] | None = None
     unavailable_bodies: list[str] | None = None
-    gast_degrees: float | None = Field(default=None, ge=0, lt=360)
-    true_obliquity_degrees: float | None = None
-    engine_precision: str | None = None
-    engine_backend: str | None = None
-    ephemeris_model: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
+    gast_degrees: float | None = audit_field(ge=0, lt=360)
+    true_obliquity_degrees: float | None = audit_field()
+    engine_precision: str | None = audit_field()
+    engine_backend: str | None = audit_field()
+    ephemeris_model: str | None = audit_field()
+    julian_day_tt: float | None = audit_field()
+    julian_day_ut1: float | None = audit_field()
 
 
 class AstrocartographyProvenance(AuditOutput):

@@ -682,8 +682,8 @@ def calculate_liuri_analysis(
             timezone_name,
             default_span=timedelta(days=6),
         )
-        day_count = (we_local.date() - ws_local.date()).days + 1
         extra_rollover_day = 1 if zi_hour_policy == "day_rollover_at_23" else 0
+        day_count = (we_local.date() - ws_local.date()).days + 1 + extra_rollover_day
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         daily_timeline: list[dict[str, Any]] = []
@@ -795,12 +795,21 @@ def calculate_liushi_analysis(
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         zone = parse_timezone_name(timezone_name)
-        cursor_utc = ws_utc.replace(minute=0, second=0, microsecond=0)
+        cursor_local = ws_local.replace(minute=0, second=0, microsecond=0)
+        cursor_utc = cursor_local.astimezone(timezone.utc)
         hourly_timeline: list[dict[str, Any]] = []
         while cursor_utc <= we_utc:
-            slot_end_utc = cursor_utc + timedelta(
-                minutes=59, seconds=59, microseconds=999999
-            )
+            local_dt = cursor_utc.astimezone(zone)
+            next_utc = cursor_utc + timedelta(hours=1)
+            next_local = next_utc.astimezone(zone)
+            if next_local.minute != 0:
+                probe = cursor_utc + timedelta(minutes=15)
+                while probe <= cursor_utc + timedelta(hours=2):
+                    if probe.astimezone(zone).hour != local_dt.hour:
+                        next_utc = probe
+                        break
+                    probe += timedelta(minutes=15)
+            slot_end_utc = next_utc - timedelta(microseconds=1)
             if overlaps_window(cursor_utc, slot_end_utc, ws_utc, we_utc):
                 local_dt = cursor_utc.astimezone(zone)
                 step_res = BaziTimingEffectsAnalysis.analyze_liushi_effects(
@@ -819,6 +828,6 @@ def calculate_liushi_analysis(
                         step_res,
                     )
                 )
-            cursor_utc += timedelta(hours=1)
+            cursor_utc = next_utc
         result["hourly_timeline"] = hourly_timeline
     return result

@@ -190,6 +190,7 @@ def _build_primary_direction_pair(
         pd_method=pd_method,
         pd_time_key=pd_time_key,
         pd_type=pd_type,
+        direction_mode=pd_direction_mode,
         coordinate_system=primary_directions_payload["coordinate_system"],
         coordinate_label=primary_directions_payload["coordinate_label"],
         approximation=primary_directions_payload["approximation"],

@@ -831,6 +831,7 @@ class PlanetReturn(PartialOutput):
 
 
 class ExtraReturns(SystemOutput):
+    ephemeris_model: str | None = AUDIT_FACT
     reference_datetime: str | None = None
     returns: list[PlanetReturn] | None = None
     window_start: str | None = None

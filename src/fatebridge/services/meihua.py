@@ -49,6 +49,7 @@ from fatebridge.core.requests.meihua import (
     MeihuaInterpretationOptions,
 )
 from fatebridge.core.zhouyi import classical_hexagram
+from fatebridge.utils.civil_time import NominalClockLabel
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
@@ -412,14 +413,17 @@ def calculate_meihua_analysis(
             "retryable": False,
             "issues": [{"path": "analysis_date", "code": "unsupported_calendar_date"}],
         }
+    cast_label = NominalClockLabel.from_local_datetime(cast_datetime)
     pillars = BaZiCalendar.get_four_pillars(
-        cast_datetime,
+        cast_label,
         timezone_name=timezone_name,
+        civil_datetime=analysis_datetime,
     )
     calendar_context = build_calendar_context(
-        cast_datetime,
+        cast_label,
         timezone_name=timezone_name,
         pillars=pillars,
+        civil_datetime=analysis_datetime,
     )
     lunar_calendar = calendar_context.get("lunar_calendar") or {}
     raw_meihua = lunar_calendar.get("meihua")

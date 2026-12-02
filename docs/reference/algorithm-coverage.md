@@ -193,7 +193,7 @@
 | `ipip_big_five` | Goldberg (1992) IPIP 50 题大五人格因子标记量表：条目清单与 1–5 确定性计分 | Implemented |
 | `jungian_type` | 荣格心理类型 32 题双极量表（I/E 分类、四维 16 型、气质型与 Grant 八维认知功能栈） | Implemented |
 | `romantic_competence` | 恋爱能力 30 题五维评估量表（依恋安全、亲密开放、沟通修复、共情协调、边界自主与二维依恋象限） | Implemented |
-| `enneagram` | 九型人格 45 题标准量表（原始分、自模份额、z 分数、侧翼 Wing、Tritype 与动态箭头） | Implemented |
+| `enneagram` | 九型人格 45 题自编量表（原始分、自模份额、z 分数、侧翼 Wing、Tritype 与动态箭头） | Implemented |
 
 ### 2.13 `mayan` —— 玛雅历法（Implemented）
 

@@ -264,6 +264,8 @@ class DailyStarsResult(TypedDict):
 
 class HourlyStarsResult(TypedDict):
     status: Literal["complete"]
+    hourly_dun_rule: Literal["nearest_jiazi", "solstice_split"]
+    dun_boundary_basis: str
     local_moment: str
     day_ganzhi: str
     day_branch: str
@@ -582,7 +584,12 @@ def daily_stars(moment: datetime, timezone_name: str) -> DailyStarsResult:
     }
 
 
-def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
+def hourly_stars(
+    moment: datetime,
+    timezone_name: str,
+    *,
+    hourly_dun_rule: Literal["nearest_jiazi", "solstice_split"] = "nearest_jiazi",
+) -> HourlyStarsResult:
     """Compute 《紫白诀》 Hourly ZiBai with 晚子时 rollover and 9-palace yang/yin flight."""
     local = almanac.localize_datetime(moment, timezone_name)
     # 子初换日: 23:00-23:59 (晚子时) advances day pillar to the next civil day.
@@ -593,7 +600,11 @@ def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
     day_branch = day_gz[1]
     hour_index = ((local.hour + 1) // 2) % 12
     hour_branch = _BRANCHES[hour_index]
-    segment = zibai_solar_segment(effective_local, timezone_name)
+    segment = zibai_solar_segment(
+        local if hourly_dun_rule == "solstice_split" else effective_local,
+        timezone_name,
+        dun_rule=hourly_dun_rule,
+    )
     yang_anchor, yin_anchor = _HOURLY_ANCHOR_BY_BRANCH[day_branch]
     is_yang = segment["dun_half"] == "yang_dun"
     zi_anchor = yang_anchor if is_yang else yin_anchor
@@ -613,6 +624,12 @@ def hourly_stars(moment: datetime, timezone_name: str) -> HourlyStarsResult:
     }
     return {
         "status": "complete",
+        "hourly_dun_rule": hourly_dun_rule,
+        "dun_boundary_basis": (
+            "exact_solstice_instant"
+            if hourly_dun_rule == "solstice_split"
+            else "nearest_jiazi_to_solstice"
+        ),
         "local_moment": local.isoformat(),
         "day_ganzhi": day_gz,
         "day_branch": day_branch,
@@ -757,7 +774,11 @@ def monthly_stars(req: MonthlyRequest) -> MonthlyStarsResult:
             result["window_matched"] = True
     if req.query_at is not None:
         result["daily_stars"] = daily_stars(req.query_at, req.analysis_timezone)
-        result["hourly_stars"] = hourly_stars(req.query_at, req.analysis_timezone)
+        result["hourly_stars"] = hourly_stars(
+            req.query_at,
+            req.analysis_timezone,
+            hourly_dun_rule=req.hourly_dun_rule,
+        )
     return result
 
 

@@ -53,6 +53,24 @@ _CANONICAL_INPUT_MODES: tuple[str, ...] = tuple(get_args(InputMode))
 _VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
 
 _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
+_UNKNOWN_BIRTH_TIME_RE = re.compile(
+    r"(?:不知道|未知|不知|忘了|忘记|不记得|没有|没记|无|缺)(?:出生)?(?:时辰|时间|时刻|生时)"
+    r"|(?:unknown|without|no)[\s_]+(?:birth[\s_]*time|birth[\s_]*hour)",
+    re.IGNORECASE,
+)
+_HORIZON_TIME_TERMS: frozenset[str] = frozenset(
+    {
+        "未来",
+        "半年",
+        "未来半年",
+        "几个月",
+        "个月",
+        "季度",
+        "今年",
+        "明年",
+        "近期",
+    }
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -99,7 +117,7 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
         intents=frozenset({"compatibility"}),
     ),
     _TechnicalSynonym(
-        terms=frozenset({"推运", "流年", "大运", "运限"}),
+        terms=frozenset({"推运", "流年", "大运", "运限"} | _HORIZON_TIME_TERMS),
         intents=frozenset({"timing"}),
     ),
     _TechnicalSynonym(
@@ -232,29 +250,23 @@ def _term_matches_token(term: str, tok: str) -> bool:
     return term in tok
 
 
-def _technical_synonym_score(spec: ToolSpec, tok: str) -> int:
-    matched_modes = False
-    matched_tradition = False
-    matched_intent = False
-    for synonym in _TECHNICAL_SYNONYMS:
-        if not any(_term_matches_token(term, tok) for term in synonym.terms):
+def _matched_topic_expansions(tokens: list[str]) -> list[int]:
+    triggered: list[int] = []
+    for tok in tokens:
+        if len(tok) < 2 or _UNKNOWN_BIRTH_TIME_RE.search(tok):
             continue
-        if synonym.input_modes and any(
-            mode in synonym.input_modes for mode in spec.input_modes
-        ):
-            matched_modes = True
-        if spec.tradition is not None and spec.tradition in synonym.traditions:
-            matched_tradition = True
-        if any(intent_name in synonym.intents for intent_name in spec.intent):
-            matched_intent = True
-    if matched_modes:
-        return 8
-    if matched_tradition or matched_intent:
-        return 4
-    return 0
+        for idx, synonym in enumerate(_TECHNICAL_SYNONYMS):
+            if any(_term_matches_token(term, tok) for term in synonym.terms):
+                if idx not in triggered:
+                    triggered.append(idx)
+    return triggered
 
 
-def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]:
+def _score_spec_for_tokens(
+    spec: ToolSpec,
+    tokens: list[str],
+    triggered_expansions: list[int],
+) -> tuple[int, int, int, int]:
     """Score one tool against deduplicated query tokens across weighted tiers."""
     spec_name_cf = spec.name.casefold()
     normalized_keywords = tuple(
@@ -277,22 +289,72 @@ def _score_spec_for_tokens(spec: ToolSpec, tokens: list[str]) -> tuple[int, int]
 
     score = 0
     matched_tokens = 0
+    matched_expansions: set[int] = set()
+    matched_tool_expansions: set[int] = set()
     for tok in tokens:
         tok_score = 0
-        if tok == spec_name_cf or tok in normalized_keywords:
+        scoring_tok = tok
+        if _UNKNOWN_BIRTH_TIME_RE.search(tok):
+            if "birth_date_only" in spec.input_modes:
+                tok_score += 12
+                if any(
+                    marker in tier_a or marker in tier_b
+                    for marker in ("无需生时", "三柱", "不知时辰", "未知时辰")
+                ):
+                    tok_score += 4
+            else:
+                scoring_tok = _UNKNOWN_BIRTH_TIME_RE.sub("", tok).strip()
+                if not scoring_tok:
+                    continue
+
+        if scoring_tok == spec_name_cf or scoring_tok in normalized_keywords:
             tok_score += 12
-        elif tok in tier_a:
+        elif scoring_tok in tier_a:
             tok_score += 6
-        elif tok in tier_b:
+        elif scoring_tok in tier_b:
             tok_score += 3
-        elif tok in tier_c:
+        elif scoring_tok in tier_c:
             tok_score += 1
-        if len(tok) >= 2:
-            tok_score += _technical_synonym_score(spec, tok)
+        if len(scoring_tok) >= 2:
+            for exp_idx in triggered_expansions:
+                synonym = _TECHNICAL_SYNONYMS[exp_idx]
+                if not any(
+                    _term_matches_token(term, scoring_tok) for term in synonym.terms
+                ):
+                    continue
+                if synonym.input_modes and any(
+                    mode in synonym.input_modes for mode in spec.input_modes
+                ):
+                    tok_score += 8
+                    matched_expansions.add(exp_idx)
+                    matched_tool_expansions.add(exp_idx)
+                if spec.tradition is not None and spec.tradition in synonym.traditions:
+                    tok_score += 4
+                    matched_expansions.add(exp_idx)
+                    matched_tool_expansions.add(exp_idx)
+                elif (
+                    not synonym.traditions
+                    and not synonym.input_modes
+                    and any(
+                        intent_name in synonym.intents for intent_name in spec.intent
+                    )
+                ):
+                    tok_score += 4
+                    matched_expansions.add(exp_idx)
+        if len(scoring_tok) >= 3:
+            reverse_hits = sum(
+                1 for kw in normalized_keywords if len(kw) >= 2 and kw in scoring_tok
+            )
+            tok_score += 5 * reverse_hits
         if tok_score > 0:
             score += tok_score
             matched_tokens += 1
-    return matched_tokens, score
+    return (
+        matched_tokens,
+        len(matched_expansions),
+        len(matched_tool_expansions),
+        score,
+    )
 
 
 def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
@@ -304,18 +366,33 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
     if not tokens:
         return specs
 
-    scored: list[tuple[ToolSpec, int, int]] = []
+    triggered_expansions = _matched_topic_expansions(tokens)
+    has_horizon_term = any(
+        any(term in tok for term in _HORIZON_TIME_TERMS) for tok in tokens
+    )
+
+    scored: list[tuple[ToolSpec, int, int, int, int]] = []
     for spec in specs:
-        matched_tokens, score = _score_spec_for_tokens(spec, tokens)
+        matched_tokens, exp_hits, tool_exp_hits, score = _score_spec_for_tokens(
+            spec, tokens, triggered_expansions
+        )
         if score > 0:
-            scored.append((spec, matched_tokens, score))
+            scored.append((spec, matched_tokens, exp_hits, tool_exp_hits, score))
 
     full_matches = [item for item in scored if item[1] == len(tokens)]
     candidates = full_matches if full_matches else scored
+    if len(triggered_expansions) >= 2 and has_horizon_term:
+        intersection = [
+            item for item in candidates if item[2] == len(triggered_expansions)
+        ]
+        if intersection:
+            candidates = intersection
     candidates.sort(
         key=lambda item: (
             -item[1],
             -item[2],
+            -item[3],
+            -item[4],
             item[0].tradition or "",
             item[0].name,
         )

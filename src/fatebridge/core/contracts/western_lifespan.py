@@ -316,6 +316,8 @@ class VedicProgression(SystemOutput):
     aspect_events: list[SolarArcEvent] | None = None
     aspect_events_total_count: int | None = None
     aspect_events_truncated: bool | None = None
+    scanned_movers: list[str] | None = None
+    scanned_targets: list[str] | None = None
     window_start: str | None = None
     window_end: str | None = None
 
@@ -358,6 +360,7 @@ class JaynesDeclination(SystemOutput):
     orb_limit: float | None = None
     out_of_bounds: DeclinationOutOfBounds | None = None
     out_of_bounds_events: list[OutOfBoundsEvent] | None = None
+    body_declinations: dict[str, Object] | None = None
     parallels: list[DeclinationParallel] | None = None
     parallels_total_count: int | None = None
     parallels_truncated: bool | None = None

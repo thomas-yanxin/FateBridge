@@ -72,6 +72,35 @@ MINOR_GRID_DIAGONALS: tuple[tuple[str, tuple[int, int]], ...] = (
 
 _NON_LETTER_SPLIT_RE = re.compile(r"[^A-Za-z]+")
 _APOSTROPHE_RE = re.compile(r"['\u2019]")
+_LATIN_TRANSLITERATION_MAP: dict[str, str] = {
+    "Ł": "L",
+    "ł": "l",
+    "ß": "SS",
+    "ẞ": "SS",
+    "Æ": "AE",
+    "æ": "ae",
+    "Œ": "OE",
+    "œ": "oe",
+    "Ø": "O",
+    "ø": "o",
+    "Đ": "D",
+    "đ": "d",
+    "Ð": "D",
+    "ð": "d",
+    "Þ": "TH",
+    "þ": "th",
+    "ı": "i",
+    "İ": "I",
+    "Ħ": "H",
+    "ħ": "h",
+    "Ŧ": "T",
+    "ŧ": "t",
+    "Ŋ": "N",
+    "ŋ": "n",
+    "Ĳ": "IJ",
+    "ĳ": "ij",
+}
+_LATIN_TRANSLITERATION_TABLE = str.maketrans(_LATIN_TRANSLITERATION_MAP)
 
 
 @dataclass(frozen=True)
@@ -500,10 +529,22 @@ def _compute_core_birth_numbers(
     return core_payload, life_path
 
 
-def normalize_numerology_name(full_name: str, *, path: str = "full_name") -> list[str]:
-    """NFKD-fold Latin accents to uppercase ASCII A-Z word tokens."""
-    decomposed = unicodedata.normalize("NFKD", full_name)
+def _normalize_numerology_name_detailed(
+    full_name: str, *, path: str = "full_name"
+) -> tuple[list[str], list[str]]:
+    """CLDR-transliterate and NFKD-fold Latin letters, tracking ignored non-Latin chars."""
+    transliterated = full_name.translate(_LATIN_TRANSLITERATION_TABLE)
+    decomposed = unicodedata.normalize("NFKD", transliterated)
     stripped = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    ignored_chars = list(
+        dict.fromkeys(
+            ch
+            for ch in stripped
+            if unicodedata.category(ch)[:1] in {"L", "N"}
+            and not ch.isascii()
+            or ("0" <= ch <= "9")
+        )
+    )
     without_apostrophes = _APOSTROPHE_RE.sub("", stripped)
     words = [
         token.upper()
@@ -515,6 +556,12 @@ def normalize_numerology_name(full_name: str, *, path: str = "full_name") -> lis
             f"{path} 规范化后不包含有效的英文字母 A-Z",
             [{"path": path, "code": "no_ascii_letters"}],
         )
+    return words, ignored_chars
+
+
+def normalize_numerology_name(full_name: str, *, path: str = "full_name") -> list[str]:
+    """Transliterate and NFKD-fold Latin names to uppercase ASCII A-Z word tokens."""
+    words, _ = _normalize_numerology_name_detailed(full_name, path=path)
     return words
 
 
@@ -553,7 +600,7 @@ def _compute_name_profile(
     life_path: NumberReduction,
     path: str = "full_name",
 ) -> tuple[dict[str, JsonValue], list[str]]:
-    words = normalize_numerology_name(full_name, path=path)
+    words, ignored_chars = _normalize_numerology_name_detailed(full_name, path=path)
     letter_map = _letter_map_for_system(system)
     max_digit = 9 if system == "pythagorean" else 8
 
@@ -671,6 +718,8 @@ def _compute_name_profile(
         "word_numbers": word_numbers,
         "letter_breakdown": breakdown_json,
     }
+    if ignored_chars:
+        profile["ignored_characters"] = list(ignored_chars)
     return profile, words
 
 
@@ -1027,6 +1076,7 @@ def _build_provenance(system: NumerologySystem) -> dict[str, JsonValue]:
         "pinnacle_boundary_rule": "p1_end = 36 - life_path_single_digit; p2 = +9; p3 = +9; p4 = open",
         "life_period_cycle_boundary_rule": "c1_end = 36 - life_path_single_digit; c2_end = c1_end + 27; c3 = open",
         "y_vowel_rule": "y_is_vowel_iff_neither_adjacent_letter_in_word_is_aeiou",
+        "name_transliteration_rule": "cldr_latin_ascii_then_nfkd",
         "primary_grid_lines": primary_lines_json,
         "minor_grid_diagonals": minor_diags_json,
     }
@@ -1128,4 +1178,25 @@ def calculate_numerology_profile(
         )
 
     result["provenance"] = _build_provenance(system)
+    warnings: list[JsonValue] = []
+    name_profile_val = result.get("name_profile")
+    if isinstance(name_profile_val, dict):
+        ignored_p1 = name_profile_val.get("ignored_characters")
+        if isinstance(ignored_p1, list) and ignored_p1:
+            chars_text = "".join(str(ch) for ch in ignored_p1)
+            warnings.append(
+                f"full_name 包含非字母字符（{chars_text}），已从字母计分中排除"
+            )
+    compat_val = result.get("compatibility")
+    if isinstance(compat_val, dict):
+        p2_profile = compat_val.get("person2_name_profile")
+        if isinstance(p2_profile, dict):
+            ignored_p2 = p2_profile.get("ignored_characters")
+            if isinstance(ignored_p2, list) and ignored_p2:
+                chars_text = "".join(str(ch) for ch in ignored_p2)
+                warnings.append(
+                    f"person2_full_name 包含非字母字符（{chars_text}），已从字母计分中排除"
+                )
+    if warnings:
+        result["warnings"] = warnings
     return result

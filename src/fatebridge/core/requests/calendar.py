@@ -15,7 +15,9 @@ from fatebridge.utils.coordinates import parse_geo_coordinate
 class JieqiYearRequest(FateBridgeBaseRequest):
     """Request model for annual jieqi helper output."""
 
-    analysis_year: int = Field(description="Target year, e.g. 2028")
+    analysis_year: int = Field(
+        ge=1, le=9999, description="Target year in 1..9999, e.g. 2028"
+    )
     analysis_timezone: str | None = Field(
         default="Asia/Shanghai",
         description="Timezone spec (IANA name or UTC offset, e.g. Asia/Shanghai or +08:00)",

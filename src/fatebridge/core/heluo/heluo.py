@@ -19,6 +19,7 @@ from fatebridge.core.heluo.judgment import solar_term as _heluo_solar_term
 from fatebridge.core.heluo.timing import (
     HeluoYearContextError,
     build_heluo_timing,
+    lichun_range_overlaps_window,
 )
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed,
@@ -35,7 +36,6 @@ from fatebridge.core.numerology.numerology_inputs import (
     resolve_numerology_timezone,
     verified_computed_pillars,
 )
-from fatebridge.core.time_window import overlaps_window
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import normalize_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
@@ -166,10 +166,10 @@ def build_heluo_result(
             for p in dayun_all
             if isinstance(p.get("year_start"), int)
             and isinstance(p.get("year_end"), int)
-            and 1 <= p["year_start"] <= p["year_end"] <= 9999
-            and overlaps_window(
-                f"{p['year_start']:04d}-01-01",
-                f"{p['year_end']:04d}-12-31",
+            and lichun_range_overlaps_window(
+                p["year_start"],
+                p["year_end"],
+                seed.timezone,
                 window_start,
                 window_end,
             )

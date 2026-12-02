@@ -156,8 +156,10 @@ class PrimaryDirections(PartialOutput):
     future_window_total_count: int | None = None
     aspects: list[PrimaryDirectionHit] | None = None
     aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
     exact_aspects: list[PrimaryDirectionHit] | None = None
     exact_aspects_total_count: int | None = None
+    exact_aspects_truncated: bool | None = None
     coordinate_hits: list[PrimaryDirectionHit] | None = None
     approximation: str | None = None
     approximation_label: str | None = None

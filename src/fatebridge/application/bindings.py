@@ -124,14 +124,16 @@ def bind_person(
     """Bind the birth input and forward the remaining validated request fields."""
     forwarded_person_fields = PERSON_FIELDS.difference(also_pass)
     accepts_explicit_solar_time: bool | None = None
+    accepts_explicit_max_age: bool | None = None
 
     def bind(request: BaseModel) -> BoundServiceCall:
-        nonlocal accepts_explicit_solar_time
+        nonlocal accepts_explicit_solar_time, accepts_explicit_max_age
         resolved = resolve_service(service)
+        params = signature(resolved).parameters
         if accepts_explicit_solar_time is None:
-            accepts_explicit_solar_time = (
-                "true_solar_explicit" in signature(resolved).parameters
-            )
+            accepts_explicit_solar_time = "true_solar_explicit" in params
+        if accepts_explicit_max_age is None:
+            accepts_explicit_max_age = "max_age_explicit" in params
         arguments: dict[str, ServiceInput] = (
             dict(request.service_inputs())
             if isinstance(request, ServiceInputProvider)
@@ -151,6 +153,8 @@ def bind_person(
             kwargs["true_solar_explicit"] = (
                 "use_true_solar_time" in request.model_fields_set
             )
+        if accepts_explicit_max_age:
+            kwargs["max_age_explicit"] = "max_age_years" in request.model_fields_set
         return BoundServiceCall(resolved, (person,), kwargs)
 
     return bind
@@ -221,14 +225,16 @@ def bind_kwargs(
 ) -> Bind:
     """Forward validated service keywords, including declared clock presence."""
     accepts_explicit_solar_time: bool | None = None
+    accepts_explicit_max_age: bool | None = None
 
     def bind(request: BaseModel) -> BoundServiceCall:
-        nonlocal accepts_explicit_solar_time
+        nonlocal accepts_explicit_solar_time, accepts_explicit_max_age
         resolved = resolve_service(service)
+        params = signature(resolved).parameters
         if accepts_explicit_solar_time is None:
-            accepts_explicit_solar_time = (
-                "true_solar_explicit" in signature(resolved).parameters
-            )
+            accepts_explicit_solar_time = "true_solar_explicit" in params
+        if accepts_explicit_max_age is None:
+            accepts_explicit_max_age = "max_age_explicit" in params
         arguments: dict[str, ServiceInput] = (
             dict(request.service_inputs())
             if isinstance(request, ServiceInputProvider)
@@ -238,6 +244,8 @@ def bind_kwargs(
             arguments["true_solar_explicit"] = (
                 "use_true_solar_time" in request.model_fields_set
             )
+        if accepts_explicit_max_age:
+            arguments["max_age_explicit"] = "max_age_years" in request.model_fields_set
         if fixed:
             arguments.update(fixed)
         return BoundServiceCall(resolved, (), arguments)

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from fatebridge.core.astro.astrology_election import (
@@ -18,6 +18,7 @@ from fatebridge.utils.house_systems import (
     house_system_fields,
     normalize_zodiac_type,
 )
+from fatebridge.utils.timezones import format_utc_offset, parse_timezone_name
 
 
 def calculate_election(
@@ -87,16 +88,45 @@ def calculate_election(
         payload = build_election_payload(subject, topic_id=topic_id)
         if search_window_hours > 0:
             windows: list[dict[str, Any]] = []
+            zone_info = (
+                parse_timezone_name(analysis_timezone)
+                if analysis_clock_basis == "civil" and analysis_timezone is not None
+                else None
+            )
+            anchor_utc = (
+                datetime.fromisoformat(subject.iso_formatted_utc_datetime).astimezone(
+                    timezone.utc
+                )
+                if zone_info is not None
+                and subject.iso_formatted_utc_datetime is not None
+                else None
+            )
             for h_off in range(
                 0, search_window_hours + 1, max(1, search_window_hours // 24)
             ):
-                cand_dt = analysis_local + timedelta(hours=h_off)
+                if anchor_utc is not None and zone_info is not None:
+                    cand_local = (anchor_utc + timedelta(hours=h_off)).astimezone(
+                        zone_info
+                    )
+                    cand_dt = cand_local.replace(tzinfo=None)
+                    cand_offset_td = cand_local.utcoffset()
+                    cand_offset = (
+                        format_utc_offset(cand_offset_td)
+                        if cand_offset_td is not None
+                        else None
+                    )
+                    cand_label = cand_local.isoformat()
+                else:
+                    cand_dt = analysis_local + timedelta(hours=h_off)
+                    cand_offset = None
+                    cand_label = cand_dt.isoformat()
                 c_subj, _ = build_event_subject(
                     name=name or "择日候选",
                     local_datetime=cand_dt,
                     longitude=analysis_longitude,
                     latitude=analysis_latitude,
                     timezone_name=analysis_timezone,
+                    utc_offset=cand_offset,
                     clock_basis=analysis_clock_basis,
                     house_system=house_system,
                     zodiac_type=normalized_zodiac,
@@ -106,7 +136,7 @@ def calculate_election(
                 c_unresolved = {u["code"] for u in c_eval.get("unresolved_factors", [])}
                 windows.append(
                     {
-                        "datetime": cand_dt.isoformat(),
+                        "datetime": cand_label,
                         "offset_hours": h_off,
                         "moon_void_of_course": c_eval["moon"]["void_of_course"],
                         "planetary_hour_match": c_eval.get("planetary_hour_match"),

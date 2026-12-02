@@ -28,6 +28,7 @@ from fatebridge.utils.errors import (
 )
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 from fatebridge.utils.timezones import (
+    format_utc_offset,
     is_unspecified_local_time,
     parse_timezone_name,
     timezone_transition_calendar_candidates,
@@ -69,11 +70,6 @@ def utc_instant(moment: datetime) -> datetime:
     if moment.utcoffset() is None:
         raise ValueError("实际时刻比较必须带时区，不能默认服务器时区")
     return moment.astimezone(timezone.utc)
-
-
-def format_utc_offset(offset: timedelta) -> str:
-    """Render the actual offset at the same precision as an ISO clock label."""
-    return time(tzinfo=timezone(offset)).isoformat().removeprefix("00:00:00")
 
 
 def resolve_civil_clock(
@@ -120,7 +116,7 @@ def resolve_civil_clock(
     zone_info = parse_timezone_name(zone, issue_path=timezone_field)
     local = wall.replace(tzinfo=zone_info)
     if explicit_offset is None:
-        validate_local_clock(local)
+        validate_local_clock(local, offset_field=offset_field)
         return local
     match = (
         OFFSET.fullmatch(explicit_offset.strip())

@@ -205,7 +205,7 @@ def calculate_extrareturns(
         birth_day=birth_kwargs["birth_day"],
         birth_hour=birth_kwargs["birth_hour"],
         birth_minute=birth_kwargs.get("birth_minute", 0),
-        birth_second=birth_kwargs.get("birth_second"),
+        birth_second=birth_kwargs.get("birth_second", 0),
         birth_timezone=birth_kwargs.get("birth_timezone"),
         birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
         birth_longitude=birth_kwargs["birth_longitude"],
@@ -252,6 +252,7 @@ def calculate_extrareturns(
         RuntimeError,
     ) + runtime.native_ephemeris_errors()
 
+    observed_models: set[str] = set()
     use_fast_motion = (
         planet_motion_at_utc.__module__ == "fatebridge.core.astro.astrology_events"
         and planet_motion_at_utc.__name__ == "planet_motion_at_utc"
@@ -278,6 +279,10 @@ def calculate_extrareturns(
                     )
                 )
                 natal_longitude = natal_motion[0]
+                if len(natal_motion) >= 3 and isinstance(natal_motion[2], int):
+                    observed_models.add(
+                        runtime.ephemeris_model_from_retflag(natal_motion[2])
+                    )
                 if use_fast_resolve:
                     resolved = resolve_planet_returns(
                         planet_id,
@@ -378,8 +383,13 @@ def calculate_extrareturns(
                 }
             )
 
+    ephemeris_model: str | None = None
+    if len(observed_models) == 1:
+        ephemeris_model = next(iter(observed_models))
+    elif len(observed_models) > 1:
+        ephemeris_model = "mixed"
     house_fields = house_system_fields(house_system)
-    context = {
+    context: dict[str, JsonValue] = {
         "tool": label,
         "birth_datetime": birth_info.local_datetime.isoformat(),
         "timezone": birth_info.timezone,
@@ -390,12 +400,16 @@ def calculate_extrareturns(
         "zodiac_type": normalized_zodiac,
         "engine": "fatebridge-offline",
     }
+    if ephemeris_model is not None:
+        context["ephemeris_model"] = ephemeris_model
     payload: dict[str, JsonValue] = {
         "system": "extra_returns",
         "system_label": "多重回归（土/木/火/金/水/月交/凯龙返照）",
         "reference_datetime": analysis_local.isoformat(),
         "returns": returns,
     }
+    if ephemeris_model is not None:
+        payload["ephemeris_model"] = ephemeris_model
     if window_start is not None:
         payload["window_start"] = window_start
     if window_end is not None:

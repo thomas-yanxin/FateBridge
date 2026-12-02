@@ -217,7 +217,7 @@ SPECS: list[ToolSpec] = [
         output_model_loader=partial(_load_psychometrics_model, "EnneagramOutput"),
         required_output_fields=("mode", "scale_id", "provenance"),
         required_output_validator=_make_scale_validator("Enneagram-45", "types", 9),
-        summary="九型人格45题标准量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
+        summary="九型人格45题自编量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
         operation_label_zh="九型人格量表",
         tradition="psychometrics",
         intent=("natal",),
@@ -247,6 +247,10 @@ SPECS: list[ToolSpec] = [
         ),
         rest_path="/api/psychometrics/enneagram",
         omit_views={
+            "tie_candidates": OmitView(
+                paths=("tritype.tritype_candidates", "candidate_profiles"),
+                purpose="展开并列主导型候选侧翼/箭头档案与完整三元组候选组合。",
+            ),
             "item_breakdown": OmitView(
                 paths=("item_breakdown",),
                 purpose="展开 45 题逐项原始作答明细。",

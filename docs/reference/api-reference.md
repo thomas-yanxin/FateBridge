@@ -271,7 +271,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `/api/psychometrics/ipip-big-five` | `ipip_big_five` | Goldberg (1992) IPIP 50 题大五人格因子标记量表：支持 `action=list_items` 与 `action=score` |
 | `/api/psychometrics/jungian-type` | `jungian_type` | 荣格心理类型 32 题双极量表（I/E 及四维 16 型、Grant 八维认知功能栈） |
 | `/api/psychometrics/romantic-competence` | `romantic_competence` | 恋爱能力 30 题五维评估量表（含依恋安全与二维依恋象限） |
-| `/api/psychometrics/enneagram` | `enneagram` | 九型人格 45 题标准量表（九型得分、侧翼、Tritype 与动态箭头） |
+| `/api/psychometrics/enneagram` | `enneagram` | 九型人格 45 题自编量表（九型得分、侧翼、Tritype 与动态箭头） |
 
 ### 4.13 玛雅历法（family `mayan`）
 

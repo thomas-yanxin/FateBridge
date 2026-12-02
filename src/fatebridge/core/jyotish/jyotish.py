@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.astro.birth import AstroBirthInfo
@@ -89,6 +89,8 @@ def build_india(
         sun_speed=raw["speeds"]["sun"],
         moon_speed=raw["speeds"]["moon"],
         jd_ut1=raw["julian_day_ut1"],
+        jd_tt=raw["julian_day_tt"],
+        ayanamsa=ayanamsa,
     )
     yogas = evaluate_yogas(raw["longitudes"], raw["ascendant"])
     karakas = chara_karakas(raw["longitudes"])
@@ -118,12 +120,17 @@ def build_india(
         nak_counts: dict[str, dict[tuple[int, int], dict[str, Any]]] = {
             p: {} for p in GRAHAS
         }
-        assert birth.utc_datetime is not None
+        base_utc = (
+            birth.utc_datetime
+            if birth.utc_datetime is not None
+            else birth.local_datetime.astimezone(timezone.utc)
+            + (timedelta(seconds=1) if birth.is_leap_second else timedelta(0))
+        )
         for off in offsets:
             if off == 0.0:
                 s_raw, s_lons = raw, nominal_longitudes
             else:
-                s_moment = birth.utc_datetime + timedelta(seconds=off)
+                s_moment = base_utc + timedelta(seconds=off)
                 s_raw = positions(
                     birth,
                     moment=s_moment,
@@ -174,6 +181,7 @@ def build_india(
             "house_system": "whole_sign",
             "node_mode": node_mode,
             "swisseph_version": raw["swisseph_version"],
+            "ephemeris_model": raw["ephemeris_model"],
             "ephemeris_models": raw["ephemeris_models"],
             "ephemeris_by_body": raw["ephemeris_by_body"],
             "physical_ephemeris_source": raw["physical_ephemeris_source"],
