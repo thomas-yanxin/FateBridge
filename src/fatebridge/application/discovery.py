@@ -24,7 +24,6 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
-    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )
@@ -701,20 +700,30 @@ def _resolve_requested_tools(
     allowed_names: set[str] | None,
 ) -> ServiceResult:
     """Resolve tool/tools requests against facet filters with partial-match tolerance."""
-    facet_pool = select_specs(
+    structural_pool = select_specs(
         specs,
         family=query.family,
         intent=query.intent,
         tradition=query.tradition,
         input_mode=query.input_mode,
-        q=query.q,
         allowed_names=allowed_names,
     )
     requested_names = list(
         dict.fromkeys([query.tool] if query.tool is not None else (query.tools or []))
     )
     full_by_name = {spec.name: spec for spec in pool}
-    filtered_by_name = {spec.name: spec for spec in facet_pool}
+    structural_by_name = {spec.name: spec for spec in structural_pool}
+    q_tokens = (
+        list(
+            dict.fromkeys(
+                tok
+                for part in _QUERY_SPLIT_RE.split(query.q.strip())
+                if (tok := part.casefold())
+            )
+        )
+        if query.q
+        else []
+    )
     batch_allowed = (
         query.family is None
         and query.intent is None
@@ -723,12 +732,11 @@ def _resolve_requested_tools(
         and query.q is None
     )
     suggestion_candidates = sorted(
-        set(filtered_by_name) | ({"batch"} if batch_allowed else set())
+        set(structural_by_name) | ({"batch"} if batch_allowed else set())
     )
 
     if effective_detail == "brief":
         register_request_profiles(pool)
-
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
     for raw_name in requested_names:
@@ -737,8 +745,12 @@ def _resolve_requested_tools(
             batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
             batch_rec.pop("detail", None)
             records.append(batch_rec)
-        elif name in filtered_by_name:
-            records.append(describe(filtered_by_name[name]))
+        elif name in structural_by_name:
+            spec = structural_by_name[name]
+            if q_tokens and _score_spec_for_tokens(spec, q_tokens)[1] <= 0:
+                unmatched.append({"tool": name, "code": "filtered_out"})
+            else:
+                records.append(describe(spec))
         elif name == "batch" or name in full_by_name:
             unmatched.append({"tool": raw_name, "code": "filtered_out"})
         else:

@@ -22,7 +22,8 @@ from pydantic import (
 from pydantic.fields import FieldInfo
 from pydantic_core import PydanticCustomError
 
-from fatebridge.application.execution import run_tool
+from fatebridge.application.execution import BusinessCache, run_tool
+from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import BatchInputPolicy, ServiceResult, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
@@ -39,6 +40,7 @@ from fatebridge.utils.errors import (
     handle_calculation_error,
     unknown_tool_error,
 )
+from fatebridge.utils.input_guards import StrictNumericBaseModel
 from fatebridge.utils.places import BirthPlaceResolution, resolve_place_location
 from fatebridge.utils.runtime import ensure_runtime_env_loaded
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
@@ -98,7 +100,35 @@ def _effective_place_location(
     )
 
 
-class AnalysisContext(BaseModel):
+def _fill_missing_place_location(
+    place: str | None,
+    longitude: float | None,
+    latitude: float | None,
+    timezone_name: str | None,
+    *,
+    place_field: str,
+) -> tuple[float | None, float | None, str | None, set[str]]:
+    filled: set[str] = set()
+    place_text = (place or "").strip()
+    if (
+        place_text
+        and place_text != "未提供"
+        and (longitude is None or latitude is None or timezone_name is None)
+    ):
+        resolved = resolve_place_location(place_text, place_field=place_field)
+        if longitude is None:
+            longitude = resolved.longitude
+            filled.add("longitude")
+        if latitude is None:
+            latitude = resolved.latitude
+            filled.add("latitude")
+        if timezone_name is None and resolved.timezone is not None:
+            timezone_name = resolved.timezone
+            filled.add("timezone")
+    return longitude, latitude, timezone_name, filled
+
+
+class AnalysisContext(StrictNumericBaseModel):
     """Shared analysis clock and location context."""
 
     model_config = ConfigDict(extra="forbid")
@@ -119,6 +149,8 @@ class AnalysisContext(BaseModel):
     analysis_latitude: float | None = Field(default=None, ge=-90, le=90)
     use_true_solar_time: bool | None = None
     _resolved_place: BirthPlaceResolution | None = PrivateAttr(default=None)
+    _place_filled: set[str] = PrivateAttr(default_factory=set)
+    _resolved_instant: datetime | None = PrivateAttr(default=None)
 
     def effective_location(self) -> tuple[float | None, float | None, str | None]:
         return _effective_place_location(
@@ -130,6 +162,7 @@ class AnalysisContext(BaseModel):
 
     @model_validator(mode="after")
     def _normalize_clock_and_place(self) -> AnalysisContext:
+        norm_offset: str | None = None
         if self.analysis_datetime is not None:
             try:
                 parsed_dt_date, (hour_i, min_i, sec_i), offset_s = (
@@ -229,23 +262,109 @@ class AnalysisContext(BaseModel):
                     {"path": "analysis_day"},
                 )
 
+        explicit_tz = self.analysis_timezone
         self._resolved_place = _resolve_optional_place_location(
             self.analysis_place,
             self.analysis_longitude,
             self.analysis_latitude,
-            self.analysis_timezone,
+            explicit_tz,
             place_field="analysis_place",
         )
+        (
+            self.analysis_longitude,
+            self.analysis_latitude,
+            resolved_tz,
+            filled,
+        ) = _fill_missing_place_location(
+            self.analysis_place,
+            self.analysis_longitude,
+            self.analysis_latitude,
+            explicit_tz,
+            place_field="analysis_place",
+        )
+        self._place_filled = filled
+
+        effective_offset = self.analysis_utc_offset or norm_offset
+        if explicit_tz is not None:
+            self.analysis_timezone = explicit_tz
+        elif norm_offset is not None:
+            # Prefer place-resolved IANA zone when compatible with the offset; otherwise keep offset.
+            if (
+                resolved_tz is not None
+                and self.analysis_year is not None
+                and self.analysis_month is not None
+                and self.analysis_day is not None
+                and self.analysis_hour is not None
+            ):
+                wall = datetime(
+                    self.analysis_year,
+                    self.analysis_month,
+                    self.analysis_day,
+                    self.analysis_hour,
+                    self.analysis_minute or 0,
+                    self.analysis_second or 0,
+                )
+                try:
+                    resolved = resolve_civil_clock(
+                        wall,
+                        resolved_tz,
+                        explicit_offset=norm_offset,
+                        offset_field="analysis_utc_offset",
+                        timezone_field="analysis_timezone",
+                    )
+                except (ParameterError, ValueError):
+                    self.analysis_timezone = norm_offset
+                    self._place_filled.discard("timezone")
+                else:
+                    self.analysis_timezone = resolved_tz
+                    self._resolved_instant = resolved
+            else:
+                self.analysis_timezone = norm_offset
+                self._place_filled.discard("timezone")
+        else:
+            self.analysis_timezone = resolved_tz
+
+        if self._resolved_instant is None:
+            if (
+                self.analysis_year is not None
+                and self.analysis_month is not None
+                and self.analysis_day is not None
+                and self.analysis_hour is not None
+                and self.analysis_timezone is not None
+            ):
+                wall = datetime(
+                    self.analysis_year,
+                    self.analysis_month,
+                    self.analysis_day,
+                    self.analysis_hour,
+                    self.analysis_minute or 0,
+                    self.analysis_second or 0,
+                )
+                self._resolved_instant = resolve_civil_clock(
+                    wall,
+                    self.analysis_timezone,
+                    explicit_offset=effective_offset,
+                    offset_field="analysis_utc_offset",
+                    timezone_field="analysis_timezone",
+                )
+            elif self.analysis_timezone is not None:
+                parse_timezone_name(
+                    self.analysis_timezone, issue_path="analysis_timezone"
+                )
 
         return self
 
 
-class SubjectProfile(BaseModel):
+class SubjectProfile(StrictNumericBaseModel):
     """Reusable subject birth and location profile for batch calls."""
 
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = None
+    full_name: str | None = Field(
+        default=None,
+        description="Optional Latin/ASCII full name for Pythagorean/Chaldean numerology",
+    )
     gender: Literal["male", "female", "unknown"] | None = None
     birth_year: int | None = None
     birth_month: int | None = Field(default=None, ge=1, le=12)
@@ -263,6 +382,7 @@ class SubjectProfile(BaseModel):
     birth_time_unknown: bool | None = Field(default=None, description="未知时辰")
     use_true_solar_time: bool | None = None
     _resolved_place: BirthPlaceResolution | None = PrivateAttr(default=None)
+    _place_filled: set[str] = PrivateAttr(default_factory=set)
 
     def effective_location(self) -> tuple[float | None, float | None, str | None]:
         return _effective_place_location(
@@ -274,6 +394,18 @@ class SubjectProfile(BaseModel):
 
     @model_validator(mode="after")
     def _parse_and_validate_birth_clock(self) -> SubjectProfile:
+        if self.birth_time_unknown is True and (
+            self.birth_hour is not None
+            or self.birth_minute is not None
+            or self.birth_second is not None
+            or self.birth_time is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_unknown_birth_time",
+                "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second / birth_time",
+                {"path": "birth_hour"},
+            )
+
         if self.birth_date is not None:
             try:
                 parsed_date = parse_strict_date_text(self.birth_date)
@@ -384,6 +516,18 @@ class SubjectProfile(BaseModel):
                     )
 
         self._resolved_place = _resolve_optional_place_location(
+            self.birth_place,
+            self.birth_longitude,
+            self.birth_latitude,
+            self.birth_timezone,
+            place_field="birth_place",
+        )
+        (
+            self.birth_longitude,
+            self.birth_latitude,
+            self.birth_timezone,
+            self._place_filled,
+        ) = _fill_missing_place_location(
             self.birth_place,
             self.birth_longitude,
             self.birth_latitude,
@@ -679,6 +823,7 @@ def _map_subject_with_prefix(
     gender_key = f"{prefix}gender"
     candidate_values: dict[str, object | None] = {
         f"{prefix}name": name_value,
+        f"{prefix}full_name": profile.full_name,
         gender_key: profile.gender,
         f"{prefix}birth_year": profile.birth_year,
         f"{prefix}birth_month": profile.birth_month,
@@ -824,21 +969,22 @@ def _map_multi_subjects(
         and policy.partner_field is not None
         and policy.partner_field in target_fields
     ):
-        if len(subject_keys) != 2:
+        if len(subject_keys) not in {1, 2}:
             raise ParameterError(
-                f"工具 {spec.name} 需要恰好 2 个 subjects",
+                f"工具 {spec.name} 需要 1 或 2 个 subjects",
                 [
                     {
                         "path": "subjects",
                         "code": "invalid_subject_count",
                         "constraints": {
-                            "expected_count": 2,
+                            "min_count": 1,
+                            "max_count": 2,
                             "actual_count": len(subject_keys),
                         },
                     }
                 ],
             )
-        primary_key, partner_key = subject_keys
+        primary_key = subject_keys[0]
         merged = _map_subject_with_prefix(
             primary_key,
             subjects[primary_key],
@@ -846,29 +992,36 @@ def _map_multi_subjects(
             prefix="",
             explicit_args=args,
         )
-        partner_profile = subjects[partner_key]
-        _, _, partner_eff_tz = partner_profile.effective_location()
-        partner_unknown = bool(partner_profile.birth_time_unknown)
-        partner_candidates: dict[str, object | None] = {
-            "birth_year": partner_profile.birth_year,
-            "birth_month": partner_profile.birth_month,
-            "birth_day": partner_profile.birth_day,
-            "birth_hour": None if partner_unknown else partner_profile.birth_hour,
-            "birth_minute": (
-                None
+        if len(subject_keys) == 2:
+            partner_profile = subjects[subject_keys[1]]
+            _, _, partner_eff_tz = partner_profile.effective_location()
+            partner_unknown = bool(partner_profile.birth_time_unknown)
+            partner_candidates: dict[str, object | None] = {
+                "name": partner_profile.name,
+                "birth_year": partner_profile.birth_year,
+                "birth_month": partner_profile.birth_month,
+                "birth_day": partner_profile.birth_day,
+                "birth_hour": None if partner_unknown else partner_profile.birth_hour,
+                "birth_minute": (
+                    None
+                    if partner_unknown
+                    else (
+                        partner_profile.birth_minute
+                        if partner_profile.birth_minute is not None
+                        else (0 if partner_profile.birth_hour is not None else None)
+                    )
+                ),
+                "birth_second": None
                 if partner_unknown
-                else (
-                    partner_profile.birth_minute
-                    if partner_profile.birth_minute is not None
-                    else (0 if partner_profile.birth_hour is not None else None)
-                )
-            ),
-            "birth_second": None if partner_unknown else partner_profile.birth_second,
-            "birth_timezone": partner_eff_tz,
-        }
-        merged[policy.partner_field] = {
-            key: value for key, value in partner_candidates.items() if value is not None
-        }
+                else partner_profile.birth_second,
+                "birth_place": partner_profile.birth_place,
+                "birth_timezone": partner_eff_tz,
+            }
+            merged[policy.partner_field] = {
+                key: value
+                for key, value in partner_candidates.items()
+                if value is not None
+            }
         return merged
 
     if (
@@ -972,6 +1125,18 @@ def _context_aware_datetime_string(
         not has_location_override
         and timezone_override is None
         and utc_offset_override is None
+        and context._resolved_instant is not None
+    ):
+        utcoffset = context._resolved_instant.utcoffset()
+        if utcoffset is not None:
+            return (
+                f"{context._resolved_instant.strftime('%Y-%m-%dT%H:%M:%S')}"
+                f"{format_utc_offset(utcoffset)}"
+            )
+    if (
+        not has_location_override
+        and timezone_override is None
+        and utc_offset_override is None
         and context.analysis_datetime is not None
         and _DATETIME_OFFSET_SUFFIX_RE.search(context.analysis_datetime)
     ):
@@ -1010,6 +1175,50 @@ def _parse_context_aware_datetime(text: str) -> datetime | None:
     return datetime.fromisoformat(norm)
 
 
+def _strip_overridden_location_fields(
+    resolved: dict[str, object],
+    explicit_args: Mapping[str, object],
+    *,
+    prefix: str,
+    place_filled: set[str],
+) -> None:
+    """Invalidate inherited/place-resolved coords or timezone when call.arguments overrides location."""
+    place_key = f"{prefix}place"
+    lon_key = f"{prefix}longitude"
+    lat_key = f"{prefix}latitude"
+    tz_key = f"{prefix}timezone"
+    offset_key = f"{prefix}utc_offset"
+
+    explicit_place = explicit_args.get(place_key)
+    has_explicit_place = isinstance(explicit_place, str) and bool(
+        explicit_place.strip()
+    )
+    has_explicit_lon = explicit_args.get(lon_key) is not None
+    has_explicit_lat = explicit_args.get(lat_key) is not None
+
+    if has_explicit_place:
+        for key in (lon_key, lat_key, tz_key, offset_key):
+            if key not in explicit_args:
+                resolved.pop(key, None)
+    elif has_explicit_lon or has_explicit_lat:
+        if place_key not in explicit_args:
+            resolved.pop(place_key, None)
+        if (
+            not has_explicit_lon
+            and "longitude" in place_filled
+            and lon_key not in explicit_args
+        ):
+            resolved.pop(lon_key, None)
+        if (
+            not has_explicit_lat
+            and "latitude" in place_filled
+            and lat_key not in explicit_args
+        ):
+            resolved.pop(lat_key, None)
+        if "timezone" in place_filled and tz_key not in explicit_args:
+            resolved.pop(tz_key, None)
+
+
 def _map_analysis_context(
     context: AnalysisContext,
     target_fields: Mapping[str, FieldInfo],
@@ -1018,6 +1227,7 @@ def _map_analysis_context(
     policy: BatchInputPolicy,
     explicit_args: Mapping[str, object],
     defaults: Mapping[str, object],
+    requires_full_analysis_location: bool = False,
 ) -> dict[str, object]:
     """Map shared AnalysisContext clock and location fields to a tool's contract."""
     mapped: dict[str, object] = {}
@@ -1038,33 +1248,67 @@ def _map_analysis_context(
     )
 
     prefix = "analysis_"
-    skip_analysis_clock = explicit_args.get("analysis_age") is not None
+    skip_analysis_clock = (
+        explicit_args.get("analysis_age") is not None
+        or defaults.get("analysis_age") is not None
+    )
     explicit_place = explicit_args.get(f"{prefix}place")
     has_explicit_place = isinstance(explicit_place, str) and bool(
         explicit_place.strip()
     )
-    has_explicit_coords = (
-        explicit_args.get(f"{prefix}longitude") is not None
-        or explicit_args.get(f"{prefix}latitude") is not None
-    )
-    candidate_values.update(
-        _resolve_location_mapping(
-            place=context.analysis_place,
-            longitude=context.analysis_longitude,
-            latitude=context.analysis_latitude,
-            timezone_name=context.analysis_timezone,
-            utc_offset=context.analysis_utc_offset,
-            resolved_place=context._resolved_place,
-            field_prefix=prefix,
-            explicit_args=explicit_args,
-            include_utc_offset=not is_solar_clock,
-        )
-    )
-    if is_solar_clock:
-        candidate_values.pop(f"{prefix}timezone", None)
-        candidate_values.pop(f"{prefix}utc_offset", None)
+    has_explicit_lon = explicit_args.get(f"{prefix}longitude") is not None
+    has_explicit_lat = explicit_args.get(f"{prefix}latitude") is not None
+    has_explicit_coords = has_explicit_lon or has_explicit_lat
 
-    if not skip_analysis_clock:
+    if not has_explicit_place:
+        if not has_explicit_coords:
+            candidate_values[f"{prefix}place"] = context.analysis_place
+        if has_explicit_lon or not (
+            has_explicit_coords and "longitude" in context._place_filled
+        ):
+            candidate_values[f"{prefix}longitude"] = context.analysis_longitude
+        if has_explicit_lat or not (
+            has_explicit_coords and "latitude" in context._place_filled
+        ):
+            candidate_values[f"{prefix}latitude"] = context.analysis_latitude
+        if not is_solar_clock:
+            if not (has_explicit_coords and "timezone" in context._place_filled):
+                candidate_values[f"{prefix}timezone"] = context.analysis_timezone
+            candidate_values[f"{prefix}utc_offset"] = context.analysis_utc_offset
+
+    if requires_full_analysis_location and not is_solar_clock:
+        effective_place = (
+            explicit_place
+            if has_explicit_place
+            else candidate_values.get(f"{prefix}place")
+        )
+        effective_lon = (
+            explicit_args.get(f"{prefix}longitude")
+            if has_explicit_lon
+            else candidate_values.get(f"{prefix}longitude")
+        )
+        effective_lat = (
+            explicit_args.get(f"{prefix}latitude")
+            if has_explicit_lat
+            else candidate_values.get(f"{prefix}latitude")
+        )
+        has_loc = (
+            isinstance(effective_place, str) and bool(effective_place.strip())
+        ) or (effective_lon is not None and effective_lat is not None)
+        if not has_loc and f"{prefix}timezone" not in explicit_args:
+            candidate_values.pop(f"{prefix}timezone", None)
+            candidate_values.pop(f"{prefix}utc_offset", None)
+
+    has_explicit_ymd = any(
+        explicit_args.get(k) is not None
+        for k in ("analysis_year", "analysis_month", "analysis_day")
+    )
+    has_explicit_dt = any(
+        explicit_args.get(k) is not None
+        for k in ("analysis_datetime", "query_at", "transit_datetime")
+    )
+
+    if not skip_analysis_clock and not has_explicit_dt:
         candidate_values.update(
             {
                 f"{prefix}year": context.analysis_year,
@@ -1080,15 +1324,20 @@ def _map_analysis_context(
         "analysis_datetime" in target_fields
         and explicit_args.get("analysis_datetime") is None
         and not skip_analysis_clock
+        and not has_explicit_ymd
     )
     need_query_at = (
         "query_at" in target_fields
         and explicit_args.get("query_at") is None
         and explicit_args.get("effective_year") is None
+        and not skip_analysis_clock
+        and not has_explicit_ymd
     )
     need_transit_dt = (
         "transit_datetime" in target_fields
         and explicit_args.get("transit_datetime") is None
+        and not skip_analysis_clock
+        and not has_explicit_ymd
     )
     if need_analysis_dt or need_query_at or need_transit_dt:
         explicit_tz = explicit_args.get(f"{prefix}timezone")
@@ -1150,15 +1399,49 @@ def _clear_unknown_birth_time_defaults(
         resolved.pop(key, None)
 
 
-def resolve_call_arguments(
+def _subject_prefixes_for_call(
+    spec: ToolSpec,
+    call: BatchCall,
+    subjects: Mapping[str, SubjectProfile],
+) -> list[tuple[str, SubjectProfile]]:
+    policy = spec.batch_policy
+    if call.subjects is not None:
+        if policy.subject_mode == "pair":
+            return [
+                (prefix, subjects[key])
+                for key, prefix in zip(call.subjects, policy.pair_prefixes, strict=True)
+            ]
+        if (
+            policy.subject_mode == "birth_fields"
+            and policy.optional_pair_prefix is not None
+        ):
+            pairs = [("", subjects[call.subjects[0]])]
+            if len(call.subjects) == 2:
+                pairs.append((policy.optional_pair_prefix, subjects[call.subjects[1]]))
+            return pairs
+        if policy.subject_mode == "birth_fields" and policy.partner_field is not None:
+            return [("", subjects[call.subjects[0]])]
+        return []
+    if call.subject is not None:
+        if policy.subject_mode == "date_clock" or (
+            "analysis_year" in spec.request_model.model_fields
+            and "birth_year" not in spec.request_model.model_fields
+            and "birth_date" not in spec.request_model.model_fields
+        ):
+            return []
+        return [("", subjects[call.subject])]
+    return []
+
+
+def _resolve_call_with_clock(
     spec: ToolSpec,
     call: BatchCall,
     *,
     subjects: Mapping[str, SubjectProfile],
     defaults: Mapping[str, object],
     context: AnalysisContext | None = None,
-) -> dict[str, object]:
-    """Resolve tool arguments with precedence defaults < context < subject(s) < call.arguments."""
+) -> tuple[dict[str, object], str | None]:
+    """Resolve call arguments and optional per-call as_of override for instant parity."""
     policy = spec.batch_policy
     model_fields = spec.request_model.model_fields
     resolved: dict[str, object] = {
@@ -1174,6 +1457,9 @@ def resolve_call_arguments(
                 policy=policy,
                 explicit_args=call.arguments,
                 defaults=defaults,
+                requires_full_analysis_location=hasattr(
+                    spec.request_model, "_resolve_and_validate_analysis_location"
+                ),
             )
         )
 
@@ -1289,8 +1575,223 @@ def resolve_call_arguments(
             ):
                 resolved.pop(f"{prefix}{loc_suffix}", None)
 
+    # Validate dual-subject completeness for optional_pair_prefix (mayan_calendar, numerology).
+    if (
+        call.subjects is not None
+        and len(call.subjects) == 2
+        and policy.subject_mode == "birth_fields"
+        and policy.optional_pair_prefix is not None
+    ):
+        pair_prefix = policy.optional_pair_prefix
+        p2_profile = subjects[call.subjects[1]]
+        merged_preview = {**resolved, **call.arguments}
+        has_p2_ymd = all(
+            merged_preview.get(f"{pair_prefix}birth_{part}") is not None
+            for part in ("year", "month", "day")
+        )
+        has_p2_full_name = (
+            f"{pair_prefix}full_name" in model_fields
+            and isinstance(merged_preview.get(f"{pair_prefix}full_name"), str)
+            and bool(str(merged_preview.get(f"{pair_prefix}full_name")).strip())
+        )
+        if not has_p2_ymd and not has_p2_full_name:
+            raise ParameterError(
+                f"工具 {spec.name} 的第二个对象 {call.subjects[1]!r} 缺少合盘所需的出生日期或全名字段",
+                [
+                    {
+                        "path": "subjects.1",
+                        "code": "incomplete_pair_subject",
+                        "constraints": {
+                            "subject_key": call.subjects[1],
+                            "has_name_only": p2_profile.name is not None,
+                        },
+                    }
+                ],
+            )
+
+    # Handle exclusive_birth_record overrides (e.g. minggua).
+    if policy.subject_mode == "exclusive_birth_record":
+        override_birth_keys = {"birth_at", "birth_date", "birth_year"}.intersection(
+            call.arguments
+        )
+        if override_birth_keys:
+            for key in ("birth_at", "birth_date", "birth_year"):
+                if key not in call.arguments:
+                    resolved.pop(key, None)
+
+    # Invalidate inherited/place-resolved location fields overridden in call.arguments.
+    for prefix, profile in _subject_prefixes_for_call(spec, call, subjects):
+        _strip_overridden_location_fields(
+            resolved,
+            call.arguments,
+            prefix=f"{prefix}birth_",
+            place_filled=profile._place_filled,
+        )
+    if call.subject is not None and (
+        policy.subject_mode == "date_clock"
+        or (
+            "analysis_year" in model_fields
+            and "birth_year" not in model_fields
+            and "birth_date" not in model_fields
+        )
+    ):
+        _strip_overridden_location_fields(
+            resolved,
+            call.arguments,
+            prefix="analysis_",
+            place_filled=subjects[call.subject]._place_filled,
+        )
+    elif context is not None:
+        _strip_overridden_location_fields(
+            resolved,
+            call.arguments,
+            prefix="analysis_",
+            place_filled=context._place_filled,
+        )
+
+    # Prevent defaults from silently filling birth_hour for a birth_time_unknown=True subject.
+    is_date_clock = call.subject is not None and (
+        policy.subject_mode == "date_clock"
+        or (
+            "analysis_year" in model_fields
+            and "birth_year" not in model_fields
+            and "birth_date" not in model_fields
+        )
+    )
+    if is_date_clock and call.subject is not None:
+        if subjects[call.subject].birth_time_unknown is True:
+            for clock_key in ("analysis_hour", "analysis_minute", "analysis_second"):
+                if clock_key not in call.arguments:
+                    resolved.pop(clock_key, None)
+            if call.arguments.get("analysis_hour") is None:
+                raise ParameterError(
+                    f"对象 {call.subject!r} 声明了 birth_time_unknown=True，但工具 {spec.name} 需要确定的小时信息",
+                    [
+                        {
+                            "path": "analysis_hour",
+                            "code": "birth_time_unknown_unsupported",
+                        }
+                    ],
+                )
+    else:
+        for prefix, profile in _subject_prefixes_for_call(spec, call, subjects):
+            if profile.birth_time_unknown is not True:
+                continue
+            unknown_key = f"{prefix}birth_time_unknown"
+            hour_key = f"{prefix}birth_hour"
+            for clock_key in (
+                hour_key,
+                f"{prefix}birth_minute",
+                f"{prefix}birth_second",
+            ):
+                if clock_key not in call.arguments:
+                    resolved.pop(clock_key, None)
+            if (
+                unknown_key not in model_fields
+                and hour_key in model_fields
+                and model_fields[hour_key].is_required()
+                and call.arguments.get(hour_key) is None
+            ):
+                raise ParameterError(
+                    f"工具 {spec.name} 不支持未知时辰（birth_time_unknown=True），且不能由 defaults 补填 {hour_key}",
+                    [
+                        {
+                            "path": hour_key,
+                            "code": "birth_time_unknown_unsupported",
+                        }
+                    ],
+                )
+
     for key, value in call.arguments.items():
         resolved[key] = deepcopy(value)
+
+    # Project AnalysisContext aware instant into the target tool's birth timezone when the tool
+    # lacks analysis_timezone / analysis_datetime / query_at / transit_datetime.
+    call_as_of: str | None = None
+    has_explicit_clock_override = any(
+        key in call.arguments
+        for key in (
+            "analysis_year",
+            "analysis_month",
+            "analysis_day",
+            "analysis_hour",
+            "analysis_minute",
+            "analysis_second",
+            "analysis_datetime",
+            "query_at",
+            "transit_datetime",
+            "analysis_age",
+        )
+    )
+    skip_clock = defaults.get("analysis_age") is not None
+    if (
+        context is not None
+        and context._resolved_instant is not None
+        and not has_explicit_clock_override
+        and not skip_clock
+        and "analysis_year" in model_fields
+        and "analysis_timezone" not in model_fields
+        and "analysis_datetime" not in model_fields
+        and "query_at" not in model_fields
+        and "transit_datetime" not in model_fields
+    ):
+        target_tz_name = resolved.get("birth_timezone")
+        if isinstance(target_tz_name, str) and target_tz_name.strip():
+            target_zone = parse_timezone_name(target_tz_name)
+            local_dt = context._resolved_instant.astimezone(target_zone)
+            lossy_second = (
+                local_dt.second != 0 and "analysis_second" not in model_fields
+            )
+            lossy_fold = (
+                local_dt.utcoffset()
+                != local_dt.replace(fold=1 - local_dt.fold).utcoffset()
+                and "analysis_utc_offset" not in model_fields
+            )
+            if (lossy_second or lossy_fold) and not model_fields[
+                "analysis_year"
+            ].is_required():
+                for clock_key in (
+                    "analysis_year",
+                    "analysis_month",
+                    "analysis_day",
+                    "analysis_hour",
+                    "analysis_minute",
+                    "analysis_second",
+                ):
+                    resolved.pop(clock_key, None)
+                call_as_of = _context_aware_datetime_string(context)
+            else:
+                resolved["analysis_year"] = local_dt.year
+                if "analysis_month" in model_fields:
+                    resolved["analysis_month"] = local_dt.month
+                if "analysis_day" in model_fields:
+                    resolved["analysis_day"] = local_dt.day
+                if "analysis_hour" in model_fields:
+                    resolved["analysis_hour"] = local_dt.hour
+                if "analysis_minute" in model_fields:
+                    resolved["analysis_minute"] = local_dt.minute
+                if "analysis_second" in model_fields:
+                    resolved["analysis_second"] = local_dt.second
+
+    return resolved, call_as_of
+
+
+def resolve_call_arguments(
+    spec: ToolSpec,
+    call: BatchCall,
+    *,
+    subjects: Mapping[str, SubjectProfile],
+    defaults: Mapping[str, object],
+    context: AnalysisContext | None = None,
+) -> dict[str, object]:
+    """Resolve tool arguments with precedence defaults < context < subject(s) < call.arguments."""
+    resolved, _ = _resolve_call_with_clock(
+        spec,
+        call,
+        subjects=subjects,
+        defaults=defaults,
+        context=context,
+    )
     return resolved
 
 
@@ -1355,14 +1856,15 @@ def _hoist_shared_blocks(results: list[JsonValue]) -> dict[str, JsonValue]:
             occurrences[canonical].append((payload, key))
 
     shared: dict[str, JsonValue] = {}
-    used_ids: dict[str, int] = {}
     for canonical, targets in occurrences.items():
         if len(targets) < 2:
             continue
         base_key, value = first_values[canonical]
-        count = used_ids.get(base_key, 0) + 1
-        used_ids[base_key] = count
-        shared_id = base_key if count == 1 else f"{base_key}_{count}"
+        shared_id = base_key
+        suffix = 2
+        while shared_id in shared:
+            shared_id = f"{base_key}_{suffix}"
+            suffix += 1
         shared[shared_id] = value
         escaped_id = shared_id.replace("~", "~0").replace("/", "~1")
         ref_obj: dict[str, JsonValue] = {"$ref": f"#/shared/{escaped_id}"}
@@ -1437,7 +1939,7 @@ def execute_batch(
     succeeded = 0
     failed = 0
     emit_batch_as_of = request.as_of is not None
-    business_cache: dict[tuple[object, ...], ServiceResult] = {}
+    business_cache: BusinessCache = {}
     resolved_call_ids = _resolve_batch_call_ids(request.calls)
 
     with batch_cache_scope():
@@ -1464,7 +1966,7 @@ def execute_batch(
                 continue
 
             try:
-                resolved_args = resolve_call_arguments(
+                resolved_args, call_as_of = _resolve_call_with_clock(
                     spec,
                     call,
                     subjects=request.subjects,
@@ -1499,7 +2001,7 @@ def execute_batch(
                 resolved_args,
                 include=call.include,
                 fields=call.fields,
-                as_of=shared_as_of,
+                as_of=call_as_of or shared_as_of,
                 business_cache=business_cache,
                 suppress_default_metadata_keys=("tool_name", "as_of"),
             )

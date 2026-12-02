@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import date as civil_date
 from typing import Literal
 
 from pydantic import JsonValue
@@ -329,12 +328,33 @@ GAP_KINS: frozenset[int] = frozenset(_GAP_LEFT_KINS) | frozenset(
 )
 
 
-def _validate_civil_date(year: int, month: int, day: int) -> civil_date:
-    return civil_date(year, month, day)
+_DAYS_IN_MONTH: tuple[int, ...] = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
 
 
 def _is_leap_year(year: int) -> bool:
     return year % 4 == 0 and (year % 100 != 0 or year % 400 == 0)
+
+
+def _validate_civil_date(year: int, month: int, day: int) -> None:
+    if (
+        isinstance(year, bool)
+        or isinstance(month, bool)
+        or isinstance(day, bool)
+        or not isinstance(year, int)
+        or not isinstance(month, int)
+        or not isinstance(day, int)
+    ):
+        raise ValueError("Gregorian year, month, and day must be integers")
+    if not 1 <= month <= 12:
+        raise ValueError(f"month must be in 1..12, got {month}")
+    max_day = 29 if (month == 2 and _is_leap_year(year)) else _DAYS_IN_MONTH[month - 1]
+    if not 1 <= day <= max_day:
+        raise ValueError(f"day is out of range for {year}-{month:02d}: {day}")
+
+
+def _format_gregorian_date(year: int, month: int, day: int) -> str:
+    year_text = f"-{-year:04d}" if year < 0 else f"{year:04d}"
+    return f"{year_text}-{month:02d}-{day:02d}"
 
 
 def _doy_365(month: int, day: int) -> int:
@@ -529,12 +549,8 @@ def _year_bearer_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
         "seal_name_en": seal.name_en,
         "seal_name_zh": seal.name_zh,
         "color": seal.color,
-        "year_start_date": (
-            f"{bearer_year:04d}-07-26" if 1 <= bearer_year <= 9999 else None
-        ),
-        "year_end_date": (
-            f"{bearer_year + 1:04d}-07-25" if 1 <= bearer_year + 1 <= 9999 else None
-        ),
+        "year_start_date": _format_gregorian_date(bearer_year, 7, 26),
+        "year_end_date": _format_gregorian_date(bearer_year + 1, 7, 25),
     }
 
 
@@ -725,7 +741,7 @@ def classic_maya_for_date(year: int, month: int, day: int) -> dict[str, JsonValu
 def _date_snapshot(year: int, month: int, day: int) -> dict[str, JsonValue]:
     _validate_civil_date(year, month, day)
     return {
-        "gregorian_date": f"{year:04d}-{month:02d}-{day:02d}",
+        "gregorian_date": _format_gregorian_date(year, month, day),
         "dreamspell": dreamspell_for_date(year, month, day),
         "classic_maya": classic_maya_for_date(year, month, day),
     }
@@ -820,7 +836,7 @@ def _build_solar_return(
 
     if is_feb29_birth:
         if is_leap_birthday:
-            sr_date_str: str | None = f"{birthday_year:04d}-02-29"
+            sr_date_str: str | None = _format_gregorian_date(birthday_year, 2, 29)
             sr_dreamspell = dreamspell_for_date(birthday_year, 2, 29)
             is_hunab_ku = True
             before_kin = sr_dreamspell["adjacent_before_kin"]
@@ -853,7 +869,7 @@ def _build_solar_return(
             "relation_to_natal_kin": None,
         }
 
-    sr_date_str = f"{birthday_year:04d}-{birth_month:02d}-{birth_day:02d}"
+    sr_date_str = _format_gregorian_date(birthday_year, birth_month, birth_day)
     sr_dreamspell = dreamspell_for_date(birthday_year, birth_month, birth_day)
     sr_kin_val = sr_dreamspell["kin"]
     sr_kin = sr_kin_val if isinstance(sr_kin_val, int) else None
@@ -909,7 +925,9 @@ def _build_destiny_cycle_52_years(
                 {
                     "cycle_year": cycle_year,
                     "gregorian_year": greg_year,
-                    "solar_return_date": f"{greg_year:04d}-02-29" if is_leap else None,
+                    "solar_return_date": (
+                        _format_gregorian_date(greg_year, 2, 29) if is_leap else None
+                    ),
                     "destiny_castle_quarter": quarter,
                     "destiny_castle_quarter_color": _COLORS[quarter - 1],
                     "destiny_castle_quarter_position": quarter_pos,
@@ -942,7 +960,7 @@ def _build_destiny_cycle_52_years(
                 "cycle_year": cycle_year,
                 "gregorian_year": greg_year,
                 "solar_return_date": (
-                    f"{greg_year:04d}-{birth_month:02d}-{birth_day:02d}"
+                    _format_gregorian_date(greg_year, birth_month, birth_day)
                 ),
                 "destiny_castle_quarter": quarter,
                 "destiny_castle_quarter_color": _COLORS[quarter - 1],

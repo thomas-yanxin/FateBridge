@@ -515,10 +515,17 @@ def _project_descendants(
     return value, False, ([prefix] if prefix else [])
 
 
+def _has_nonempty_omitted_value(value: JsonValue) -> bool:
+    return value is not None and value != {} and value != []
+
+
 def _omit_node(
     node: JsonValue,
     active_omit: list[tuple[str, tuple[str, ...]]],
     active_include: list[tuple[str, ...]],
+    *,
+    current_path: tuple[str, ...] = (),
+    partial_wildcards: frozenset[str] = frozenset(),
 ) -> tuple[JsonValue, list[str]]:
     if () in active_include or not active_omit:
         return node, []
@@ -537,12 +544,23 @@ def _omit_node(
                 segs[1:] for segs in active_include if segs and segs[0] in (key, "*")
             ]
             terminating = [pat for pat, segs in next_omit if not segs]
+            concrete_key_path = ".".join((*current_path, key))
+            reported_terminating = [
+                concrete_key_path if pat in partial_wildcards else pat
+                for pat in terminating
+            ]
             if terminating:
                 if () in next_inc:
                     out[key] = child
                 elif next_inc:
                     projected, matched, sub_omitted = _project_descendants(
-                        child, next_inc, terminating[0]
+                        child,
+                        next_inc,
+                        (
+                            concrete_key_path
+                            if any(p in partial_wildcards for p in terminating)
+                            else terminating[0]
+                        ),
                     )
                     if matched:
                         out[key] = projected if sub_omitted else child
@@ -551,14 +569,31 @@ def _omit_node(
                             _extend_unique(omitted, sub_omitted)
                     else:
                         changed = True
-                        _extend_unique(omitted, terminating)
+                        if _has_nonempty_omitted_value(child):
+                            _extend_unique(omitted, reported_terminating)
                 else:
                     changed = True
-                    _extend_unique(omitted, terminating)
+                    if _has_nonempty_omitted_value(child):
+                        _extend_unique(omitted, reported_terminating)
             else:
                 deeper = [(pat, segs) for pat, segs in next_omit if segs]
                 if deeper:
-                    new_child, child_omitted = _omit_node(child, deeper, next_inc)
+                    new_child, child_omitted = _omit_node(
+                        child,
+                        deeper,
+                        next_inc,
+                        current_path=(*current_path, key),
+                        partial_wildcards=partial_wildcards,
+                    )
+                    if (
+                        isinstance(child, dict)
+                        and child
+                        and isinstance(new_child, dict)
+                        and not new_child
+                    ):
+                        changed = True
+                        _extend_unique(omitted, child_omitted)
+                        continue
                     if new_child is not child:
                         changed = True
                     out[key] = new_child
@@ -600,7 +635,13 @@ def _omit_node(
         out_list: list[JsonValue] = []
         omitted = []
         for elem in node:
-            new_elem, elem_omitted = _omit_node(elem, deeper, next_inc)
+            new_elem, elem_omitted = _omit_node(
+                elem,
+                deeper,
+                next_inc,
+                current_path=(*current_path, "*"),
+                partial_wildcards=partial_wildcards,
+            )
             if new_elem is not elem:
                 changed = True
             out_list.append(new_elem)
@@ -620,10 +661,23 @@ def prune_omitted_paths(
     if not omit_patterns:
         return result, []
     omit_rules = [(pattern, tuple(pattern.split("."))) for pattern in omit_patterns]
-    inc_rules = [
-        tuple(path.split(".")) for path in dict.fromkeys(include_paths) if path
-    ]
-    pruned, raw_omitted = _omit_node(result, omit_rules, inc_rules)
+    inc_strs = tuple(dict.fromkeys(path for path in include_paths if path))
+    inc_rules = [tuple(path.split(".")) for path in inc_strs]
+    partial_wildcards = frozenset(
+        pattern
+        for pattern in omit_patterns
+        if "*" in pattern
+        and any(
+            all(
+                x == y or x == "*" or y == "*"
+                for x, y in zip(pattern.split("."), inc.split("."))
+            )
+            for inc in inc_strs
+        )
+    )
+    pruned, raw_omitted = _omit_node(
+        result, omit_rules, inc_rules, partial_wildcards=partial_wildcards
+    )
     assert isinstance(pruned, dict)
     raw_set = set(raw_omitted)
     ordered_omitted: list[str] = []
@@ -757,6 +811,62 @@ def prune_audit_fields(
     return pruned, any_pruned
 
 
+def _extract_audit_node(
+    node: JsonValue,
+    active_schema: list[tuple[str, ...]],
+    *,
+    depth: int,
+) -> JsonValue | None:
+    if isinstance(node, dict):
+        out: dict[str, JsonValue] = {}
+        for key, child in node.items():
+            if depth == 0 and key == "run_metadata":
+                continue
+            next_schema = [
+                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
+            ]
+            if any(not segs for segs in next_schema) or is_audit_entry(
+                key, child, depth=depth
+            ):
+                out[key] = child
+                continue
+            deeper_schema = [segs for segs in next_schema if segs]
+            if isinstance(child, (dict, list)):
+                extracted = _extract_audit_node(child, deeper_schema, depth=depth + 1)
+                if extracted is not None and (
+                    not isinstance(extracted, (dict, list)) or len(extracted) > 0
+                ):
+                    out[key] = extracted
+        return out or None
+
+    if isinstance(node, list):
+        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
+        out_list: list[JsonValue] = []
+        for elem in node:
+            if isinstance(elem, (dict, list)):
+                extracted = _extract_audit_node(elem, next_schema, depth=depth + 1)
+                if extracted is not None and (
+                    not isinstance(extracted, (dict, list)) or len(extracted) > 0
+                ):
+                    out_list.append(extracted)
+        return out_list or None
+
+    return None
+
+
+def extract_audit_fields(
+    result: dict[str, JsonValue],
+    *,
+    schema_paths: Iterable[str] = (),
+) -> dict[str, JsonValue]:
+    """Extract Tier-2 domain audit fields and subtrees (dual of prune_audit_fields)."""
+    schema_rules = [
+        tuple(path.split(".")) for path in dict.fromkeys(schema_paths) if path
+    ]
+    extracted = _extract_audit_node(result, schema_rules, depth=0)
+    return extracted if isinstance(extracted, dict) else {}
+
+
 def build_selection_tree(fields: Iterable[str]) -> SelectionTree:
     root: SelectionTree = {}
     for field in fields:
@@ -816,6 +926,8 @@ def _apply_selection_matched(
             if matched:
                 out_list.append(projected_item)
                 any_matched = True
+            elif isinstance(item, dict):
+                out_list.append({})
         return (out_list, True) if any_matched else ([], False)
     if isinstance(value, dict):
         star_child = node.get("*")

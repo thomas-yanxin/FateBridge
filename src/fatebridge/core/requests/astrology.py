@@ -21,7 +21,7 @@ from fatebridge.core.requests.base import (
     OfflineHouseValidatorMixin,
     apply_place_location,
 )
-from fatebridge.core.requests.birth import AstroBirthBase
+from fatebridge.core.requests.birth import AstroBirthBase, RequiredBirthLocationMixin
 from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
 from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE, OfflineHouseSystem
 
@@ -72,7 +72,9 @@ def _exact_target_datetime(
 _ExactTargetDatetime = Annotated[AwareDatetime, WrapValidator(_exact_target_datetime)]
 
 
-class _AstroChartFields(OfflineHouseValidatorMixin, AstroBirthBase):
+class _AstroChartFields(
+    RequiredBirthLocationMixin, OfflineHouseValidatorMixin, AstroBirthBase
+):
     """Shared offline house-system and zodiac fields for Western chart requests."""
 
     house_system: OfflineHouseSystem | None = Field(

@@ -512,6 +512,16 @@ def build_heluo_timing(
 
     compact_rows = annual_timeline(chart, birth_ganzhi, compact=True)
     if window_start is not None or window_end is not None:
+        ws_bound = (
+            parse_local_window_bound(window_start, timezone, is_end=False)
+            if window_start is not None
+            else None
+        )
+        we_bound = (
+            parse_local_window_bound(window_end, timezone, is_end=True)
+            if window_end is not None
+            else None
+        )
         compact_rows = [
             row
             for row in compact_rows

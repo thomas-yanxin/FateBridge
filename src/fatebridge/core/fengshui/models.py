@@ -26,8 +26,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
-from fatebridge.core.fengshui.calendar import year_context
+from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.fengshui.calendar import sanyuan_period_number, year_context
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
     SLUG_TO_MOUNTAIN,
@@ -1441,6 +1441,7 @@ class Coverage(PartialOutput):
     missing_inputs: list[str] | None = None
     unavailable_layers: list[str] | None = None
     not_requested_layers: list[str] | None = None
+    requested_analysis_status: str | None = None
 
 
 class DirectionsLayer(PartialOutput):

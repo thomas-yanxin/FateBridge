@@ -196,6 +196,7 @@ class MidpointProfile(PartialOutput):
     calendar: str | None = None
     time_scale: str | None = None
     orb_degrees: float | None = None
+    dial_degrees: str | None = None
     orb_policy: str | None = None
     coordinate_rounding_before_comparison: bool | None = None
     factor_count: int | None = None

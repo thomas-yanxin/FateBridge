@@ -78,9 +78,14 @@ class WindowPolicy:
             base = f"<={self.max_span_years}y"
         elif self.max_items is not None:
             base = f"<={self.max_items} items"
-        if base is not None and self.conditional_note:
-            return f"{base} ({self.conditional_note})"
-        return base
+        if base is None:
+            return None
+        notes: list[str] = []
+        if self.require_both_bounds:
+            notes.append("both bounds required")
+        if self.conditional_note:
+            notes.append(self.conditional_note)
+        return f"{base} ({'; '.join(notes)})" if notes else base
 
     def to_schema_dict(self) -> dict[str, Any]:
         """Serialize active policy constraints for JSON Schema `x-window-policy`."""

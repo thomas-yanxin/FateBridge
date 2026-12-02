@@ -10,6 +10,7 @@ from pydantic_core import PydanticCustomError
 
 from fatebridge.core.life_numerology.calculator import NumerologySystem
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.utils.input_guards import IsoDateOrDatetimeAsDatetime
 
 
 class NumerologyRequest(FateBridgeBaseRequest):
@@ -60,7 +61,7 @@ class NumerologyRequest(FateBridgeBaseRequest):
         le=31,
         description="Optional analysis day (1-31)",
     )
-    analysis_datetime: datetime | None = Field(
+    analysis_datetime: IsoDateOrDatetimeAsDatetime = Field(
         default=None,
         description="Optional ISO-8601 analysis date/datetime (calendar date used for timing)",
     )

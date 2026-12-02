@@ -26,6 +26,10 @@ class AstroMundaneRequest(
 ):
     """Request model for the 世俗入宫盘 (mundane ingress) tool — cast at a solar ingress, no birth data."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "requires analysis_place OR (analysis_longitude and analysis_latitude)",
+    )
+
     name: str | None = Field(default=None, description="Optional chart name")
     analysis_year: int = Field(description="Civil year of the ingress, e.g. 2026")
     ingress_term: CardinalIngress = Field(
@@ -144,6 +148,11 @@ class WesternEventClockFields(
     AstroHouseValidatorMixin, WesternChartSystemFields, FateBridgeBaseRequest
 ):
     """Shared analysis clock, location, UT1 earth-rotation, and Regiomontanus defaults for horary/election."""
+
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "requires analysis_place OR (analysis_longitude and analysis_latitude)",
+        "analysis_clock_basis='civil' requires analysis_timezone (or analysis_place); otherwise omit analysis_timezone",
+    )
 
     input_profile: ClassVar[str | None] = "location"
     profile_fields: ClassVar[tuple[str, ...] | None] = (

@@ -277,8 +277,7 @@ def diagnose(
     mcp: bool = False,
     family: str | None = None,
 ) -> ServiceResult:
-    if mcp:
-        ensure_runtime_env_loaded()
+    ensure_runtime_env_loaded()
     family = family if family is not None else (get_mcp_families() or "")
     try:
         selected = select_mcp_specs(
@@ -293,10 +292,24 @@ def diagnose(
             env[key] = value
     if home_dir := get_configured_fatebridge_home():
         env["FATEBRIDGE_HOME"] = home_dir
+    if se_ephe := os.getenv("SE_EPHE_PATH", "").strip():
+        env["SE_EPHE_PATH"] = se_ephe
+    if jpl_file := get_jpl_file():
+        env["FATEBRIDGE_JPL_FILE"] = jpl_file
     if de440_dir := get_de440_solar_dir():
         env["FATEBRIDGE_DE440_SOLAR_DIR"] = de440_dir
     if archive_dir := get_de441_dir():
         env["FATEBRIDGE_DE441_DIR"] = archive_dir
+    if spk_file := get_solar_spk_file():
+        env["FATEBRIDGE_SOLAR_SPK_FILE"] = spk_file
+    if vsop_manifest := get_vsop2013_manifest():
+        env["FATEBRIDGE_VSOP2013_MANIFEST"] = vsop_manifest
+    if aa_manifest := get_aa1996_manifest():
+        env["FATEBRIDGE_AA1996_MANIFEST"] = aa_manifest
+    if solar_model := os.getenv("FATEBRIDGE_SOLAR_TERM_MODEL", "").strip():
+        env["FATEBRIDGE_SOLAR_TERM_MODEL"] = get_solar_term_model(solar_model)
+    if base_url := get_ephemeris_base_url():
+        env["FATEBRIDGE_EPHEMERIS_BASE_URL"] = base_url
     if auto_dl := get_auto_download_ephemeris():
         env["FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS"] = auto_dl
     if solar_model := os.getenv("FATEBRIDGE_SOLAR_TERM_MODEL", "").strip():
@@ -311,6 +324,8 @@ def diagnose(
         env["FATEBRIDGE_VSOP2013_MANIFEST"] = vsop_manifest
     if aa_manifest := get_aa1996_manifest():
         env["FATEBRIDGE_AA1996_MANIFEST"] = aa_manifest
+    if os.getenv("FATEBRIDGE_DISABLE_DOTENV", "").strip():
+        env["FATEBRIDGE_DISABLE_DOTENV"] = os.environ["FATEBRIDGE_DISABLE_DOTENV"]
     pkg_name = (
         importlib.metadata.packages_distributions().get("fatebridge") or ["fatebridge"]
     )[0]

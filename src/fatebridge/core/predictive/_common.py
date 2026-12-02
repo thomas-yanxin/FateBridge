@@ -103,7 +103,7 @@ def build_predictive_birth_info(
         birth_day=birth_day,
         birth_hour=birth_hour,
         birth_minute=birth_minute,
-        birth_second=0 if birth_second is None else birth_second,
+        birth_second=birth_second,
         birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
         birth_longitude=birth_longitude,
@@ -190,11 +190,26 @@ def build_analysis_datetime(
         assert now is not None
         hour = now.hour if analysis_hour is None else analysis_hour
         minute = now.minute if analysis_minute is None else analysis_minute
+        preserve_fold = (
+            analysis_hour is None
+            and analysis_minute is None
+            and year == now.year
+            and month == now.month
+            and day == now.day
+        )
+        fold = now.fold if preserve_fold else 0
     else:
         hour = 0 if analysis_hour is None else analysis_hour
         minute = 0 if analysis_minute is None else analysis_minute
-    target = datetime(year, month, day, hour, minute, tzinfo=tzinfo)
-    validate_local_clock(target, clock_label="分析钟时")
+        fold = 0
+    target = datetime(year, month, day, hour, minute, tzinfo=tzinfo, fold=fold)
+    validate_local_clock(
+        target,
+        clock_label="分析钟时",
+        allow_ambiguous=bool(
+            all_date_omitted and analysis_hour is None and analysis_minute is None
+        ),
+    )
     return target
 
 

@@ -46,7 +46,6 @@ def _western_event_spec(
     label: str,
     *,
     intent: tuple[Intent, ...],
-    required_output_fields: tuple[str, ...],
     input_modes: tuple[InputMode, ...] = ("event_clock",),
     keywords: tuple[str, ...] = (),
     batch_policy: BatchInputPolicy | None = None,
@@ -58,7 +57,6 @@ def _western_event_spec(
         bind=bind_kwargs(service),
         request_model_loader=request_model_ref(_REQ_MODULE, model_name),
         output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
-        required_output_fields=required_output_fields,
         summary=(
             "按明确提问时刻起盘，核算月亮出宫前黄经事件与原典条件。"
             if name == "horary_chart"
@@ -88,7 +86,6 @@ SPECS: list[ToolSpec] = [
         "MundaneIngressChartOutput",
         "世俗入宫盘",
         intent=("timing", "event_divination"),
-        required_output_fields=("system", "ingress_term", "points"),
         input_modes=("event_clock",),
         keywords=(
             "世俗入宫盘",
@@ -110,7 +107,6 @@ SPECS: list[ToolSpec] = [
         "PlanetaryReturnsOutput",
         "多重回归",
         intent=("timing",),
-        required_output_fields=("system", "returns"),
         input_modes=("birth_timed",),
         keywords=(
             "多重回归",
@@ -135,7 +131,6 @@ SPECS: list[ToolSpec] = [
         "HoraryChartOutput",
         "卜卦证据",
         intent=("event_divination",),
-        required_output_fields=("system", "significators", "perfection"),
         input_modes=("event_clock",),
         keywords=(
             "卜卦",
@@ -209,7 +204,6 @@ SPECS: list[ToolSpec] = [
         "EvaluateElectionTimeOutput",
         "择日",
         intent=("event_divination", "timing"),
-        required_output_fields=("system", "topic_id", "moon"),
         input_modes=("event_clock",),
         keywords=(
             "择日",

@@ -3,17 +3,25 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Annotated
 
 from pydantic import BaseModel, JsonValue, ValidationInfo, model_validator
 
-from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     FourPillars,
+    SanShiAnalysisContext,
 )
 from fatebridge.core.contracts.jinkou import (
     Jinkou,
+    JinkouOverview,
+    JinkouRow,
     align_branch_breaks,
     require_complete_branch_stars,
     require_complete_natal_course,
@@ -23,6 +31,8 @@ from fatebridge.core.contracts.jinkou import (
 )
 from fatebridge.core.contracts.liuren import (
     Liuren,
+    LiurenLesson,
+    LiurenTransmissions,
     Runyear,
     align_branch_relations,
     align_cross_harmony,
@@ -161,11 +171,15 @@ class SanshiFact(PartialOutput):
 
 class NobleSourceComparison(PartialOutput):
     source_id: str | None = None
+    source_edition: str | None = None
     source_branch: str | None = None
     matches: bool | None = None
 
 
 class NobleSourceAssessment(PartialOutput):
+    ruleset_id: str | None = None
+    ruleset_version: str | None = None
+    taiyi_mode: str | None = None
     status: str | None = None
     day_stem: str | None = None
     is_diurnal: bool | None = None
@@ -637,18 +651,27 @@ def require_complete_ren_anchors(
         natal_earth: object = None
         annual_earth: object = None
         if key == "liuren_yearly_timing":
-            if not isinstance(yin_roles, Mapping):
-                raise ValueError("完整类神阴神须保留同次年命上神及可空年命事实")
-            for role in ("natal", "annual"):
-                placement = _get(result, "runyear", "year_fate", role)
-                if not isinstance(placement, dict) or "sky_branch" not in placement:
+            if _get(result, "runyear", "status") == "boundary_ambiguous":
+                cands = _get(result, "runyear", "birth_year_candidates")
+                if not isinstance(cands, list) or len(cands) < 2:
+                    raise ValueError("交界未定六壬流年须保留所有候选出生年与行年")
+                if yin_roles != {"natal": None, "annual": None}:
+                    raise ValueError("交界未定时类神阴神不应单择年命上神")
+            else:
+                if not isinstance(yin_roles, Mapping):
                     raise ValueError("完整类神阴神须保留同次年命上神及可空年命事实")
-                if yin_roles[role] != placement["sky_branch"]:
-                    raise ValueError("完整类神阴神不能替换同次年命上神")
-            natal_earth = _get(result, "runyear", "year_fate", "natal", "earth_branch")
-            annual_earth = _get(
-                result, "runyear", "year_fate", "annual", "earth_branch"
-            )
+                for role in ("natal", "annual"):
+                    placement = _get(result, "runyear", "year_fate", role)
+                    if not isinstance(placement, dict) or "sky_branch" not in placement:
+                        raise ValueError("完整类神阴神须保留同次年命上神及可空年命事实")
+                    if yin_roles[role] != placement["sky_branch"]:
+                        raise ValueError("完整类神阴神不能替换同次年命上神")
+                natal_earth = _get(
+                    result, "runyear", "year_fate", "natal", "earth_branch"
+                )
+                annual_earth = _get(
+                    result, "runyear", "year_fate", "annual", "earth_branch"
+                )
         elif (
             key == "liuren_chart" and _get(result, "birth_year_derivation") is not None
         ):
@@ -718,7 +741,8 @@ def require_complete_ren_anchors(
             if board is not None:
                 liuren(board)
     if key == "liuren_yearly_timing":
-        require(result, ("runyear.year_fate.day_ganzhi",))
+        if _get(result, "runyear", "status") != "boundary_ambiguous":
+            require(result, ("runyear.year_fate.day_ganzhi",))
     if key == "jinkou":
         jinkou_board = result
         align_branch_breaks(jinkou_board, complete=True)
@@ -798,37 +822,41 @@ def require_complete_ren_anchors(
 
 class LiurenChartOutput(ProjectedOutput, Liuren, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
+    four_lessons: Annotated[list[LiurenLesson] | None, FULL_FACT] = None
     four_pillars: FourPillars | None = None
+    three_transmissions: Annotated[LiurenTransmissions | None, FULL_FACT] = None
 
 
 class LiurenYearlyTimingOutput(ProjectedOutput, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     coverage: Object | None = None
     four_pillars: FourPillars | None = None
-    liuren: Liuren | None = None
-    runyear: Runyear | None = None
+    liuren: Annotated[Liuren | None, FULL_FACT] = None
+    runyear: Annotated[Runyear | None, FULL_FACT] = None
 
 
 class JinkouOutput(ProjectedOutput, Jinkou, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
+    overview: Annotated[JinkouOverview | None, FULL_FACT] = None
+    rows: Annotated[list[JinkouRow] | None, FULL_FACT] = None
 
 
 class SanshiCombinedChartOutput(ProjectedOutput, RenAnchoredOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     four_pillars: FourPillars | None = None
-    liuren: Liuren | None = None
-    qimen: Qimen | None = None
-    taiyi: Taiyi | None = None
-    synthesis: SanshiSynthesis | None = None
+    liuren: Annotated[Liuren | None, FULL_FACT] = None
+    qimen: Annotated[Qimen | None, FULL_FACT] = None
+    taiyi: Annotated[Taiyi | None, FULL_FACT] = None
+    synthesis: Annotated[SanshiSynthesis | None, FULL_FACT] = None

@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, FiniteFloat, JsonValue, model_validator
 
-from fatebridge.core.contracts.base import AuditOutput, PartialOutput
+from fatebridge.core.contracts.base import AUDIT_FACT, AuditOutput, PartialOutput
 from fatebridge.core.numerology.numerology_clock_input import clock_input_representation
 from fatebridge.core.numerology.numerology_inputs import (
     CLOCK_INPUT_SCOPE,
@@ -396,3 +396,4 @@ class NumerologyEvidence(PartialOutput):
     selected_texts: list[dict[str, JsonValue]] | None = None
     birth_clock: NumerologyBirthClock | None = None
     pillar_links: NumerologyPillarLinks | None = None
+    ephemeris_model: str | None = AUDIT_FACT

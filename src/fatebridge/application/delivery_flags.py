@@ -6,15 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from fatebridge.core.execution_context import ExecutionOptions
 
-FIELDS_FLAG_DESC = (
-    "仅返回选定字段：支持顶层键、点号路径、'*' 或视图名（含 'audit'）；"
-    "可与 include 组合；无告警且未投影时省略 run_metadata。"
-)
+FIELDS_FLAG_DESC = "仅返回选定字段：支持顶层键、点号路径、'*'、视图名或 'audit'。"
 
-INCLUDE_FLAG_DESC = (
-    "展开路径、视图名、'audit'（溯源与回执）或 '*'（全量）；"
-    "可与 fields 组合；无效报错并给建议。"
-)
+INCLUDE_FLAG_DESC = "展开路径、视图名、'audit' 或 '*'。"
 
 
 class CallControls(BaseModel):

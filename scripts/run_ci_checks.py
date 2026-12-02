@@ -37,6 +37,8 @@ ISOLATED_ENV_KEYS: tuple[str, ...] = (
     "FATEBRIDGE_EPHEMERIS_BASE_URL",
     "FATEBRIDGE_MCP_FAMILIES",
     "FATEBRIDGE_API_KEYS",
+    "FATEBRIDGE_STRICT_OUTPUT_VALIDATION",
+    "FATEBRIDGE_HEAVY_CALC_MAX_CONCURRENCY",
 )
 
 
@@ -46,6 +48,9 @@ def isolated_ci_env(
 ) -> dict[str, str]:
     """Return a CI-isomorphic environment isolated from local ephemeris data."""
     env = dict(base_env)
+    for key in list(env):
+        if key == "SE_EPHE_PATH" or key.startswith("FATEBRIDGE_"):
+            env.pop(key, None)
     for key in ISOLATED_ENV_KEYS:
         env.pop(key, None)
     env["FATEBRIDGE_HOME"] = empty_home

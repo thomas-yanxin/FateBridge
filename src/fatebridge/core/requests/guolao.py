@@ -16,6 +16,7 @@ from fatebridge.core.requests.base import (
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.astro_vocab import ZodiacType
 from fatebridge.utils.house_systems import OfflineHouseSystem
+from fatebridge.utils.input_guards import IsoDatetime
 
 
 class GuolaoChartRequest(
@@ -33,7 +34,7 @@ class GuolaoChartRequest(
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(
         default=None, description="出生地名称（支持离线地名库自动补全经纬度与时区）"
@@ -64,7 +65,7 @@ class GuolaoChartRequest(
         default="sun_degree_in_palace",
         description="命度算法：sun_degree_in_palace（太阳所在宫度入命宫）或 ascendant",
     )
-    analysis_datetime: datetime | None = Field(
+    analysis_datetime: IsoDatetime = Field(
         default=None,
         description="可选带时区流年推运时刻（计算小限、洞微大限当前限及行运星象）",
     )

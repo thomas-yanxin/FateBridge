@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     BRANCH_TO_ZH,
@@ -266,6 +267,19 @@ class TaiyiAnalysisRequest(RequiredAnalysisClockFields, TaiyiOptions):
         description="年计农历岁首按输入钟表日期；月计按真实节气瞬间；日/时计为true时用真太阳钟，为false时按时区钟表计数。",
     )
 
+    @model_validator(mode="after")
+    def _require_explicit_minute_for_minute_mode(self) -> "TaiyiAnalysisRequest":
+        if (
+            self.calculation_mode == "minute"
+            and "analysis_minute" not in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "missing_analysis_minute",
+                "太乙刻计 (calculation_mode='minute') 须显式提供 analysis_minute，不能按默认 0 分起刻。",
+                {"path": "analysis_minute"},
+            )
+        return self
+
 
 class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for Jin Kou analysis."""
@@ -344,6 +358,10 @@ class JinkouAnalysisRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
 class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
     """Request model for sanshi_combined_chart."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "use_true_solar_time=true requires analysis_longitude (or supported analysis_place)",
+    )
+
     analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
@@ -396,3 +414,22 @@ class SanShiUnitedRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
             description="四维及中宫对应六壬地支寄支方式：both（默认并列同宫两支）、first_branch、second_branch 或 unassessed。",
         )
     )
+
+    @model_validator(mode="after")
+    def _validate_sanshi_longitude(self) -> "SanShiUnitedRequest":
+        if self.use_true_solar_time and self.analysis_longitude is None:
+            raise PydanticCustomError(
+                "missing_coordinates",
+                "真太阳时修正需要 analysis_longitude，或提供 FateBridge 支持的 analysis_place 自动补全经度",
+                {"path": "analysis_longitude"},
+            )
+        if (
+            self.taiyi_options.calculation_mode == "minute"
+            and "analysis_minute" not in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "missing_analysis_minute",
+                "太乙刻计 (calculation_mode='minute') 须显式提供 analysis_minute，不能按默认 0 分起刻。",
+                {"path": "analysis_minute"},
+            )
+        return self

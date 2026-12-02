@@ -6,6 +6,7 @@ from typing import Any
 
 from fatebridge.core.divination import BAGUA_BY_NAME
 from fatebridge.core.fengshui.calendar import (
+    SANYUAN_EPOCH_YEAR,
     boundary_dates,
     boundary_model_policy,
     lichun_resolution,
@@ -132,47 +133,29 @@ def yangzhai_sanyao(
 ) -> dict[str, Any] | None:
     """Evaluate 《阳宅三要》 (门/主/灶) trigram relations & East/West 4-house coherence."""
     directions = raw_rule_data("directions")
-    role_candidates: dict[str, list[tuple[str, Any]]] = {
-        "door": [],
-        "master_room": [],
-        "stove": [],
+    candidates_by_role: dict[str, set[str]] = {
+        "door": set(),
+        "master_room": set(),
+        "stove": set(),
     }
     for p in placements:
         if p.purpose == "door" and p.location_direction is not None:
-            role_candidates["door"].append((p.location_direction, p))
+            candidates_by_role["door"].add(p.location_direction)
         elif p.purpose == "bed" and p.location_direction is not None:
-            role_candidates["master_room"].append((p.location_direction, p))
+            candidates_by_role["master_room"].add(p.location_direction)
         elif p.purpose == "stove" and p.facing_direction is not None:
-            role_candidates["stove"].append((p.facing_direction, p))
+            candidates_by_role["stove"].add(p.facing_direction)
 
     role_dirs: dict[str, str] = {}
-    selected_objects: dict[str, str | None] = {}
-    ambiguous_roles: list[str] = []
-    candidates_summary: dict[str, list[dict[str, Any]]] = {}
-    for role, entries in role_candidates.items():
-        if not entries:
-            continue
-        primaries = [
-            item for item in entries if getattr(item[1], "is_primary", None) is True
-        ]
-        if len(primaries) == 1:
-            chosen_dir, chosen_obj = primaries[0]
-        else:
-            if len(entries) > 1:
-                ambiguous_roles.append(role)
-                candidates_summary[role] = [
-                    {
-                        "object_id": getattr(obj, "object_id", None),
-                        "direction": direction,
-                        "is_primary": getattr(obj, "is_primary", None),
-                    }
-                    for direction, obj in entries
-                ]
-            chosen_dir, chosen_obj = entries[0]
-        role_dirs[role] = chosen_dir
-        selected_objects[role] = getattr(chosen_obj, "object_id", None)
+    ambiguous_roles: dict[str, list[str]] = {}
+    for role in ("door", "master_room", "stove"):
+        dirs = candidates_by_role[role]
+        if len(dirs) == 1:
+            role_dirs[role] = next(iter(dirs))
+        elif len(dirs) > 1:
+            ambiguous_roles[role] = sorted(dirs)
 
-    if not role_dirs:
+    if not role_dirs and not ambiguous_roles:
         return None
 
     nodes: dict[str, dict[str, Any]] = {}
@@ -193,6 +176,10 @@ def yangzhai_sanyao(
         }
 
     groups = {n["group"] for n in nodes.values()}
+    for conflict_dirs in ambiguous_roles.values():
+        for direction in conflict_dirs:
+            tri = directions[direction]["trigram"]
+            groups.add("east" if tri in _EAST_TRIGRAMS else "west")
     coherence = (
         "east_four_coherent"
         if groups == {"east"}
@@ -222,7 +209,7 @@ def yangzhai_sanyao(
         relations["door_to_stove"] = _trigram_pair_relation(
             "门", nodes["door"]["trigram"], "灶", nodes["stove"]["trigram"]
         )
-    return {
+    result: dict[str, Any] = {
         "nodes": nodes,
         "selection_status": (
             "ambiguous_multiple_placements" if ambiguous_roles else "resolved"
@@ -232,10 +219,15 @@ def yangzhai_sanyao(
         **({"role_candidates": candidates_summary} if candidates_summary else {}),
         "east_west_coherence": coherence,
         "relations": relations,
-        "complete_sanyao": all(
-            k in role_dirs for k in ("door", "master_room", "stove")
+        "complete_sanyao": (
+            not ambiguous_roles
+            and all(k in role_dirs for k in ("door", "master_room", "stove"))
         ),
     }
+    if ambiguous_roles:
+        result["status"] = "ambiguous_multiple_roles"
+        result["ambiguous_roles"] = ambiguous_roles
+    return result
 
 
 def _minggua_candidate(

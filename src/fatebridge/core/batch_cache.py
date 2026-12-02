@@ -38,7 +38,12 @@ def freeze_cache_value(value: object) -> object:
     if hasattr(value, "isoformat") and callable(value.isoformat):
         return value.isoformat()
     if hasattr(value, "model_dump") and callable(value.model_dump):
-        return freeze_cache_value(value.model_dump(mode="json"))
+        fields_set = getattr(value, "model_fields_set", None)
+        return (
+            type(value).__qualname__,
+            freeze_cache_value(value.model_dump(mode="json")),
+            tuple(sorted(fields_set)) if fields_set is not None else (),
+        )
     return repr(value)
 
 
@@ -115,11 +120,14 @@ def _clone_cached_value(value: Any) -> Any:
             )
         return clone
     if hasattr(type(value), "model_fields") and hasattr(value, "model_copy"):
+        fields_set = set(getattr(value, "model_fields_set", ()))
         updates = {
             name: _clone_cached_value(getattr(value, name))
             for name in type(value).model_fields
         }
-        return value.model_copy(update=updates)
+        cloned = value.model_copy(update=updates)
+        object.__setattr__(cloned, "__pydantic_fields_set__", fields_set)
+        return cloned
     return deepcopy(value)
 
 

@@ -43,7 +43,7 @@ from fatebridge.utils.errors import (
     usage_error_payload,
 )
 from fatebridge.utils.formatting import format_json_response
-from fatebridge.utils.runtime import load_runtime_env
+from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
 if TYPE_CHECKING:
     from pydantic import JsonValue
@@ -235,10 +235,12 @@ def _project_saved_payload(
     fields: list[str],
     *,
     spec: ToolSpec | None = None,
+    batch_as_of: str | None = None,
 ) -> dict[str, "JsonValue"]:
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.projection import project_fields
     from fatebridge.application.response_delivery import _build_slim_run_metadata
+    from fatebridge.application.run_metadata import receipt_read_clock
     from fatebridge.core.public_output import AUDIT_VIEW_NAME
 
     views = evidence_views(spec) if spec is not None else None
@@ -259,8 +261,23 @@ def _project_saved_payload(
         output_model=output_model,
     )
     if isinstance(raw_meta, dict):
+        meta_for_slim = dict(raw_meta)
+        if (
+            batch_as_of is not None
+            and "as_of" not in meta_for_slim
+            and receipt_read_clock(meta_for_slim)
+        ):
+            meta_for_slim["as_of"] = batch_as_of
+        extra_keys = tuple(
+            f.removeprefix("run_metadata.")
+            for f in active_fields
+            if f.startswith("run_metadata.") and f != "run_metadata.*"
+        )
         baseline_meta, _ = _build_slim_run_metadata(
-            raw_meta, include_receipt=include_audit
+            cast(Mapping[str, "JsonValue"], meta_for_slim),
+            include_receipt=include_audit
+            or any(f in {"run_metadata", "run_metadata.*"} for f in active_fields),
+            extra_receipt_keys=extra_keys,
         )
         explicit_meta = projected.get("run_metadata")
         merged_meta: dict[str, JsonValue] = {
@@ -274,12 +291,52 @@ def _project_saved_payload(
     return projected
 
 
+def _preserve_read_actionable_metadata(
+    projected: dict[str, object],
+    raw_entry: dict[str, object],
+    fields: list[str],
+    *,
+    batch_as_of: str | None = None,
+) -> dict[str, object]:
+    from fatebridge.application.response_delivery import _build_slim_run_metadata
+    from fatebridge.application.run_metadata import receipt_read_clock
+
+    raw_meta = raw_entry.get("run_metadata")
+    if not isinstance(raw_meta, dict):
+        return projected
+    meta_for_slim = dict(raw_meta)
+    if (
+        batch_as_of is not None
+        and "as_of" not in meta_for_slim
+        and receipt_read_clock(meta_for_slim)
+    ):
+        meta_for_slim["as_of"] = batch_as_of
+    requested_full_meta = any(f in {"run_metadata", "run_metadata.*"} for f in fields)
+    extra_keys = tuple(
+        f.removeprefix("run_metadata.")
+        for f in fields
+        if f.startswith("run_metadata.") and f != "run_metadata.*"
+    )
+    slim_meta, _ = _build_slim_run_metadata(
+        cast(Mapping[str, "JsonValue"], meta_for_slim),
+        include_receipt=requested_full_meta,
+        extra_receipt_keys=extra_keys,
+    )
+    existing_proj_meta = projected.get("run_metadata")
+    if isinstance(existing_proj_meta, dict):
+        slim_meta = {**slim_meta, **existing_proj_meta}
+    if slim_meta:
+        return {**projected, "run_metadata": slim_meta}
+    return {k: v for k, v in projected.items() if k != "run_metadata"}
+
+
 def _project_multi_call_fields(
     target: dict[str, object],
     fields: list[str],
     *,
     specs_by_key: Mapping[str, ToolSpec | None] | None = None,
-    ok_by_key: Mapping[str, bool] | None = None,
+    failed_keys: set[str] | None = None,
+    batch_as_of: str | None = None,
 ) -> dict[str, object]:
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.projection import project_fields, projection_issues
@@ -288,28 +345,45 @@ def _project_multi_call_fields(
 
     if not fields:
         return target
+    failed_set = failed_keys or set()
     if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
-        if (
-            len(fields) == 1
-            and fields[0].startswith("*.")
-            and all(isinstance(v, dict) for v in target.values())
-        ):
-            inner_field = fields[0].removeprefix("*.")
-            return {
-                cid: _project_offline_entry(
-                    cast(dict[str, "JsonValue"], raw_entry), [inner_field]
-                )
-                for cid, raw_entry in target.items()
-            }
-        return project_fields(cast(dict[str, "JsonValue"], target), fields)
+        ok_target = {cid: val for cid, val in target.items() if cid not in failed_set}
+        projected_ok = (
+            project_fields(cast(dict[str, "JsonValue"], ok_target), fields)
+            if ok_target
+            else {}
+        )
+        out: dict[str, object] = {}
+        for cid, raw_entry in target.items():
+            if cid in failed_set:
+                out[cid] = raw_entry
+            elif cid in projected_ok:
+                proj_val = projected_ok[cid]
+                if isinstance(proj_val, dict) and isinstance(raw_entry, dict):
+                    sub_fields = [
+                        f.removeprefix("*.").removeprefix(f"{cid}.")
+                        for f in fields
+                        if f.startswith("*.")
+                        or f.startswith(f"{cid}.")
+                        or f in {"*", cid}
+                    ]
+                    out[cid] = _preserve_read_actionable_metadata(
+                        proj_val,
+                        raw_entry,
+                        sub_fields,
+                        batch_as_of=batch_as_of,
+                    )
+                else:
+                    out[cid] = proj_val
+        return out
 
     dict_entries = {
         cid: val
         for cid, val in target.items()
-        if isinstance(val, dict) and (ok_by_key is None or ok_by_key.get(cid, True))
+        if isinstance(val, dict) and cid not in failed_set
     }
     if not dict_entries:
-        if any(isinstance(val, dict) for val in target.values()):
+        if failed_set:
             return dict(target)
         raise ParameterError(
             "仅 JSON 对象支持 --fields 投影",
@@ -366,19 +440,28 @@ def _project_multi_call_fields(
 
     projected: dict[str, object] = {}
     for cid, raw_entry in target.items():
-        if cid in valid_by_call:
+        if cid in failed_set:
+            projected[cid] = raw_entry
+        elif cid in valid_by_call:
             call_fields = valid_by_call[cid]
+            assert isinstance(raw_entry, dict)
             spec = specs_by_key.get(cid) if specs_by_key is not None else None
-            if spec is None and isinstance(raw_entry, dict):
+            if spec is None:
                 spec = _spec_for_saved_payload(raw_entry)
             projected[cid] = (
                 _project_saved_payload(
                     cast(dict[str, "JsonValue"], raw_entry),
                     call_fields,
                     spec=spec,
+                    batch_as_of=batch_as_of,
                 )
                 if call_fields
-                else {}
+                else _preserve_read_actionable_metadata(
+                    {},
+                    raw_entry,
+                    call_fields,
+                    batch_as_of=batch_as_of,
+                )
             )
         else:
             projected[cid] = raw_entry
@@ -403,9 +486,14 @@ def _run_read_command(args: object) -> int:
     target: object
     is_batch = _is_batch_response(data)
     specs_by_key: dict[str, ToolSpec | None] = {}
-    ok_by_key: dict[str, bool] = {}
+    failed_keys: set[str] = set()
+    batch_as_of: str | None = None
+    all_selected_failed = False
+
     if is_batch:
         assert isinstance(data, dict)
+        raw_as_of = data.get("as_of")
+        batch_as_of = raw_as_of if isinstance(raw_as_of, str) else None
         raw_shared = data.get("shared")
         shared_map = raw_shared if isinstance(raw_shared, dict) else {}
         raw_results = data.get("results")
@@ -415,16 +503,25 @@ def _run_read_command(args: object) -> int:
         )
         assert isinstance(resolved_results, list)
         indexed_entries = _index_batch_results(resolved_results)
-        by_key: dict[str, tuple[str | None, bool, object]] = {
-            key: (tool_name, is_ok, body)
-            for key, tool_name, is_ok, body in indexed_entries
-        }
-        available = [key for key, _, _, _ in indexed_entries]
+        by_key: dict[str, tuple[str | None, bool, object]] = {}
+        all_map: dict[str, object] = {}
+        available: list[str] = []
+        for key, tool_name, is_ok, body in indexed_entries:
+            by_key[key] = (tool_name, is_ok, body)
+            all_map[key] = body
+            available.append(key)
+            if not is_ok:
+                failed_keys.add(key)
+            specs_by_key[key] = (
+                _spec_for_saved_payload(body, tool_name=tool_name)
+                if isinstance(body, Mapping)
+                else (get_spec(tool_name) if tool_name else None)
+            )
 
         if call_ids:
             issues: list[dict[str, object]] = []
             for cid in dict.fromkeys(call_ids):
-                if cid not in by_key:
+                if cid not in all_map:
                     suggestions = difflib.get_close_matches(
                         cid, available, n=5, cutoff=0.5
                     )
@@ -444,29 +541,13 @@ def _run_read_command(args: object) -> int:
                     ParameterError("批量结果中存在未知的 call_id", issues).as_result(),
                     1,
                 )
-            selected_keys = list(dict.fromkeys(call_ids))
-            for cid in selected_keys:
-                tool_name, is_ok, body = by_key[cid]
-                ok_by_key[cid] = is_ok
-                specs_by_key[cid] = (
-                    _spec_for_saved_payload(body, tool_name=tool_name)
-                    if isinstance(body, Mapping)
-                    else (get_spec(tool_name) if tool_name else None)
-                )
+            unique_ids = list(dict.fromkeys(call_ids))
+            all_selected_failed = all(cid in failed_keys for cid in unique_ids)
             if len(call_ids) == 1:
-                target = by_key[call_ids[0]][2]
+                target = all_map[call_ids[0]]
             else:
-                target = {cid: by_key[cid][2] for cid in selected_keys}
+                target = {cid: all_map[cid] for cid in unique_ids}
         else:
-            all_map: dict[str, object] = {}
-            for key, tool_name, is_ok, body in indexed_entries:
-                all_map[key] = body
-                ok_by_key[key] = is_ok
-                specs_by_key[key] = (
-                    _spec_for_saved_payload(body, tool_name=tool_name)
-                    if isinstance(body, Mapping)
-                    else (get_spec(tool_name) if tool_name else None)
-                )
             target = all_map
     else:
         if call_ids:
@@ -494,15 +575,17 @@ def _run_read_command(args: object) -> int:
                     target,
                     fields,
                     specs_by_key=specs_by_key,
-                    ok_by_key=ok_by_key,
+                    failed_keys=failed_keys,
+                    batch_as_of=batch_as_of,
                 )
             elif is_batch and len(call_ids) == 1:
                 single_cid = call_ids[0]
-                if ok_by_key.get(single_cid, True):
+                if single_cid not in failed_keys:
                     target = _project_saved_payload(
                         cast(dict[str, "JsonValue"], target),
                         fields,
                         spec=specs_by_key.get(single_cid),
+                        batch_as_of=batch_as_of,
                     )
             else:
                 single_spec = _spec_for_saved_payload(target)
@@ -510,12 +593,13 @@ def _run_read_command(args: object) -> int:
                     cast(dict[str, "JsonValue"], target),
                     fields,
                     spec=single_spec,
+                    batch_as_of=batch_as_of,
                 )
         except ParameterError as exc:
             return emit_error(exc.as_result(), 1)
 
     _emit_json(encode_columnar(target), pretty=pretty)
-    return 0
+    return 1 if all_selected_failed else 0
 
 
 def _build_batch_out_receipt(
@@ -559,10 +643,18 @@ def _build_batch_out_receipt(
             warnings: list[object] = []
             if isinstance(result_obj, dict):
                 metadata = result_obj.get("run_metadata")
-                if isinstance(metadata, dict) and isinstance(
-                    metadata.get("warnings"), list
-                ):
-                    warnings = [w for w in metadata["warnings"] if w is not None]
+                if isinstance(metadata, dict):
+                    if isinstance(metadata.get("warnings"), list):
+                        warnings = [w for w in metadata["warnings"] if w is not None]
+                    if (
+                        isinstance(metadata.get("replay_overrides"), dict)
+                        and metadata["replay_overrides"]
+                    ):
+                        call_entry["replay_overrides"] = metadata["replay_overrides"]
+                    if metadata.get("engine_is_approximate") is True:
+                        call_entry["engine_is_approximate"] = True
+                    if isinstance(metadata.get("ephemeris_model"), str):
+                        call_entry["ephemeris_model"] = metadata["ephemeris_model"]
             if warnings:
                 call_entry["warnings"] = warnings
                 warnings_count += len(warnings)
@@ -594,7 +686,7 @@ def _build_batch_out_receipt(
         if isinstance(failed_count, int)
         else sum(1 for c in calls if not c["ok"])
     )
-    return {
+    receipt: dict[str, object] = {
         "status": payload.get("status"),
         "output_file": output_file,
         "output_bytes": output_bytes,
@@ -607,6 +699,9 @@ def _build_batch_out_receipt(
         },
         "calls": calls,
     }
+    if "as_of" in payload and payload["as_of"] is not None:
+        receipt["as_of"] = payload["as_of"]
+    return receipt
 
 
 def run(argv: list[str] | None = None) -> int:
@@ -645,6 +740,8 @@ def run(argv: list[str] | None = None) -> int:
         return _run_read_command(args)
 
     if args.command == "fetch-data":
+        from fatebridge.fetch_data import run_fetch_data
+
         try:
             report = run_fetch_data(args)
         except ParameterError as error:

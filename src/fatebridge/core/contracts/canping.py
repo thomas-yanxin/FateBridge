@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, JsonValue, ValidationInfo, model_validator
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     CivilPointEvidence,
     CivilPointLabelEvidence,
@@ -633,17 +637,38 @@ class CanpingTiming(PartialOutput):
         return self
 
 
+class CanpingAnalysisContext(PartialOutput):
+    date: str | None = None
+    time: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    gender: str | None = None
+    method: str | None = None
+    dayun_method: str | None = None
+    use_true_solar_time: bool | None = None
+    applied_true_solar: bool | None = None
+    input_datetime: str | None = None
+    corrected_datetime: str | None = None
+    analysis_datetime: str | None = None
+    time_algorithm: str | None = None
+    total_correction_minutes: float | None = None
+    current_jieqi: str | None = None
+    next_jieqi: str | None = None
+    lunar_display: str | None = None
+
+
 class CanpingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: CanpingAnalysisContext | None = None
     analysis_type: str | None = None
-    benming: CanpingRow | None = None
+    benming: Annotated[CanpingRow | None, FULL_FACT] = None
     calendar_context: CalendarContext | None = None
-    canping_timing: CanpingTiming | None = None
+    canping_timing: Annotated[CanpingTiming | None, FULL_FACT] = None
     day_palace_branch: str | None = None
     dayun: list[CanpingRow] | None = None
     element: str | None = None
     four_pillars: FourPillars | None = None
     liunian_series: CanpingSeries | None = None
-    numerology_evidence: NumerologyEvidence | None = None
+    numerology_evidence: Annotated[NumerologyEvidence | None, FULL_FACT] = None
     part_name: str | None = None

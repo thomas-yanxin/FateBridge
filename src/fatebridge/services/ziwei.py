@@ -36,6 +36,7 @@ from fatebridge.core.ziwei.tables import (
     ZiweiScopeName,
 )
 from fatebridge.utils.birth_input import PersonInfo, canonical_gender
+from fatebridge.utils.civil_clock import format_utc_offset
 from fatebridge.utils.civil_time import (
     ZonedCalendar,
     parse_strict_date_text,
@@ -94,7 +95,11 @@ def _resolve_ziwei_analysis_clock(
     analysis_timezone: str,
     window_start: str | None = None,
     window_end: str | None = None,
-) -> tuple[datetime | None, tuple[int, int, int, int, int], dict[str, Any]]:
+) -> tuple[
+    datetime | None,
+    tuple[int, int, int, int, int, int, int | None, str | None],
+    dict[str, Any],
+]:
     fields = (
         "analysis_year",
         "analysis_month",
@@ -119,6 +124,7 @@ def _resolve_ziwei_analysis_clock(
                 tz_name=analysis_timezone,
             )
             anchor_dt = win.start_local
+            offset = anchor_dt.utcoffset()
             return (
                 anchor_dt,
                 (
@@ -127,6 +133,9 @@ def _resolve_ziwei_analysis_clock(
                     anchor_dt.day,
                     anchor_dt.hour,
                     anchor_dt.minute,
+                    anchor_dt.second,
+                    anchor_dt.fold,
+                    format_utc_offset(offset) if offset is not None else None,
                 ),
                 {
                     "basis": "window_anchor_start",
@@ -143,9 +152,19 @@ def _resolve_ziwei_analysis_clock(
             )
         zone = parse_timezone_name(analysis_timezone)
         now = current_datetime(zone, analysis_timezone)
+        offset = now.utcoffset()
         return (
             now,
-            (now.year, now.month, now.day, now.hour, now.minute),
+            (
+                now.year,
+                now.month,
+                now.day,
+                now.hour,
+                now.minute,
+                now.second,
+                now.fold,
+                format_utc_offset(offset) if offset is not None else None,
+            ),
             {
                 "basis": "implicit_execution_clock",
                 "provided_fields": [],
@@ -162,6 +181,12 @@ def _resolve_ziwei_analysis_clock(
         if defaulted_date
         else None
     )
+    clock_fold: int | None = None
+    clock_offset: str | None = None
+    if clock_now is not None and analysis_hour is None:
+        clock_fold = clock_now.fold
+        offset = clock_now.utcoffset()
+        clock_offset = format_utc_offset(offset) if offset is not None else None
     anchor: date | None = None
     if analysis_day is None and has_window:
         anchor_year = (
@@ -218,7 +243,16 @@ def _resolve_ziwei_analysis_clock(
     )
     return (
         None,
-        (resolved_year, resolved_month, resolved_day, resolved_hour, resolved_minute),
+        (
+            resolved_year,
+            resolved_month,
+            resolved_day,
+            resolved_hour,
+            resolved_minute,
+            0,
+            clock_fold,
+            clock_offset,
+        ),
         {
             "basis": basis,
             "provided_fields": provided,
@@ -325,6 +359,9 @@ def calculate_ziwei_horoscope(
             resolved_day,
             resolved_hour,
             resolved_minute,
+            resolved_second,
+            resolved_fold,
+            derived_utc_offset,
         ),
         clock_meta,
     ) = _resolve_ziwei_analysis_clock(
@@ -357,8 +394,14 @@ def calculate_ziwei_horoscope(
         analysis_day=resolved_day,
         analysis_hour=resolved_hour,
         analysis_minute=resolved_minute,
+        analysis_second=resolved_second,
+        analysis_fold=resolved_fold,
         analysis_timezone=analysis_timezone,
-        analysis_utc_offset=analysis_utc_offset,
+        analysis_utc_offset=(
+            analysis_utc_offset
+            if analysis_utc_offset is not None
+            else derived_utc_offset
+        ),
         resolved_datetime=resolved_dt,
     )
     horoscope = build_ziwei_horoscope(

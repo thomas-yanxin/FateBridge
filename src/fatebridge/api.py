@@ -37,6 +37,9 @@ ensure_runtime_env_loaded()
 # isort: split
 
 from fatebridge import __version__ as APP_VERSION  # noqa: E402
+from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
+
+configure_ephemeris_path()
 from fatebridge.application.discovery import (  # noqa: E402
     DiscoveryDetail,
     discover_specs,

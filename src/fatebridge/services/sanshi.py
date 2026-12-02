@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Any, Literal
 
+from dateutil.tz import resolve_imaginary
+
 from fatebridge.core.almanac import get_bazi_year, get_lunar_context, localize_datetime
 from fatebridge.core.metaphysics.jinkou import (
     build_jinkou_board,
@@ -47,11 +49,12 @@ from fatebridge.core.qimen import build_qimen_with_options
 from fatebridge.core.qimen.patterns import qimen_civil_clock_resolution
 from fatebridge.core.requests.base import BRANCH_TO_ZH, EarthlyBranch
 from fatebridge.services.birth_context import build_unknown_hour_coverage
-from fatebridge.utils.birth_input import PersonInfo
+from fatebridge.utils.birth_input import PersonInfo, canonical_gender
 from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.formatting import create_pillar_dict
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
+from fatebridge.utils.timezones import parse_timezone_name
 
 
 def calculate_liuren_gods(
@@ -224,11 +227,11 @@ def calculate_liuren_runyear(
             [{"path": "analysis_year", "code": "chronology_error"}],
         )
 
-    def _resolve_effective_year(moment: datetime) -> int:
+    def _effective_birth_year(moment: datetime) -> int:
         if birth_year_boundary == "lichun":
             return get_bazi_year(moment, birth_zone)
-        lunar = get_lunar_context(moment, timezone_name=birth_zone)
-        if lunar is None:
+        birth_lunar = get_lunar_context(moment, timezone_name=birth_zone)
+        if birth_lunar is None:
             raise ParameterError(
                 "行年需要出生日期的农历年",
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
@@ -236,53 +239,10 @@ def calculate_liuren_runyear(
         lunar_year = lunar.get("year")
         if not isinstance(lunar_year, int) or isinstance(lunar_year, bool):
             raise ParameterError(
-                "行年需要出生日期的农历年",
+                "行年需要有效的农历年",
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
             )
-        return lunar_year
-
-    birth_effective_year = _resolve_effective_year(birth_moment)
-    candidate_years = [birth_effective_year]
-    if unknown_hour:
-        from dateutil.tz import resolve_imaginary
-
-        day_start = resolve_imaginary(
-            localize_datetime(
-                datetime(
-                    birth_date_obj.year,
-                    birth_date_obj.month,
-                    birth_date_obj.day,
-                    0,
-                    0,
-                    0,
-                ),
-                birth_zone,
-            )
-        )
-        day_end = resolve_imaginary(
-            localize_datetime(
-                datetime(
-                    birth_date_obj.year,
-                    birth_date_obj.month,
-                    birth_date_obj.day,
-                    23,
-                    59,
-                    59,
-                    999999,
-                ),
-                birth_zone,
-            )
-        )
-        assert isinstance(day_start, datetime) and isinstance(day_end, datetime)
-        candidate_years = list(
-            dict.fromkeys(
-                [
-                    _resolve_effective_year(day_start),
-                    birth_effective_year,
-                    _resolve_effective_year(day_end),
-                ]
-            )
-        )
+        return birth_lunar_year
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -300,72 +260,128 @@ def calculate_liuren_runyear(
         latitude=analysis_latitude,
     )
     liuren["engine"] = "fatebridge-offline"
-    target_year = _resolve_effective_year(localize_datetime(analysis_civil, birth_zone))
-    valid_candidate_years = [y for y in candidate_years if y <= target_year]
-    if not valid_candidate_years:
-        raise ParameterError(
-            "行年分析日期不能早于出生日期",
-            [{"path": "analysis_year", "code": "chronology_error"}],
-        )
-    if birth_effective_year not in valid_candidate_years:
-        birth_effective_year = valid_candidate_years[0]
+    target_year = _effective_birth_year(localize_datetime(analysis_civil, birth_zone))
 
-    def _build_for_birth_year(eff_year: int) -> dict[str, Any]:
-        ry = build_liuren_runyear(
+    def _build_single_runyear(effective_year: int) -> dict[str, Any]:
+        entry = build_liuren_runyear(
             seed,
             gender=person.gender or "unknown",
             birth_year=person.birth_year,
-            birth_lunar_year=eff_year,
+            birth_lunar_year=effective_year,
             age_reference_timezone=birth_zone,
             birth_year_boundary=birth_year_boundary,
         )
-        ry["engine"] = "fatebridge-offline"
-        ry["birth_civil_clock"] = birth_clock
-        ry["year_fate"] = build_year_fate(
+        entry["engine"] = "fatebridge-offline"
+        entry["birth_civil_clock"] = birth_clock
+        entry["year_fate"] = build_year_fate(
             liuren,
             day_ganzhi="".join(seed.pillars["day"]),
-            birth_lunar_year=eff_year,
-            runyear_ganzhi=ry["ganzhi"],
-            runyear_reason=ry.get("reason"),
+            birth_lunar_year=effective_year,
+            runyear_ganzhi=entry["ganzhi"],
+            runyear_reason=entry.get("reason"),
         )
-        ry["annual_timeline"] = build_liuren_runyear_timeline(
+        entry["annual_timeline"] = build_liuren_runyear_timeline(
             liuren,
             gender=person.gender or "unknown",
-            birth_lunar_year=eff_year,
+            birth_lunar_year=effective_year,
             day_ganzhi="".join(seed.pillars["day"]),
             window_start=window_start,
             window_end=window_end,
             birth_year_boundary=birth_year_boundary,
             age_reference_timezone=birth_zone,
         )
-        return ry
+        return entry
 
-    runyear = _build_for_birth_year(birth_effective_year)
-    if unknown_hour and len(valid_candidate_years) > 1:
-        candidates = []
-        for eff_year in valid_candidate_years:
-            cand = (
-                runyear
-                if eff_year == birth_effective_year
-                else _build_for_birth_year(eff_year)
+    birth_tzinfo = parse_timezone_name(birth_zone)
+    boundary_candidates: list[dict[str, Any]] | None = None
+    if unknown_hour:
+        day_start = resolve_imaginary(
+            datetime(
+                birth_date_obj.year, birth_date_obj.month, birth_date_obj.day, 0, 0, 0
+            ).replace(tzinfo=birth_tzinfo)
+        )
+        day_end = resolve_imaginary(
+            datetime(
+                birth_date_obj.year,
+                birth_date_obj.month,
+                birth_date_obj.day,
+                23,
+                59,
+                59,
+            ).replace(tzinfo=birth_tzinfo, fold=1)
+        )
+        eff_start = _effective_birth_year(day_start)
+        eff_end = _effective_birth_year(day_end)
+        valid_cands = [y for y in dict.fromkeys((eff_start, eff_end)) if y <= target_year]
+        if not valid_cands:
+            raise ParameterError(
+                "行年分析日期不能早于出生日期",
+                [{"path": "analysis_year", "code": "chronology_error"}],
             )
-            candidates.append(
-                {
-                    "birth_effective_year": eff_year,
-                    "age": cand["age"],
-                    "ganzhi": cand["ganzhi"],
-                    "year_fate": cand["year_fate"],
-                    "annual_timeline": cand["annual_timeline"],
-                }
+        if len(valid_cands) > 1:
+            boundary_candidates = []
+            for clock_window, eff_yr in (
+                ("00:00:00", eff_start),
+                ("23:59:59", eff_end),
+            ):
+                cand = _build_single_runyear(eff_yr)
+                boundary_candidates.append(
+                    {
+                        "birth_clock_sample": clock_window,
+                        "birth_lunar_year": eff_yr,
+                        "age": cand["age"],
+                        "ganzhi": cand["ganzhi"],
+                        "status": cand["status"],
+                        "year_fate": cand["year_fate"],
+                        "annual_timeline": cand["annual_timeline"],
+                    }
+                )
+            runyear = {
+                "status": "boundary_ambiguous",
+                "reason": "出生公历日跨越岁首/立春交节边界且出生时辰未知，存在两个可能出生年与行年，不单选正午时辰作单一结论。",
+                "ganzhi": None,
+                "age": None,
+                "gender": canonical_gender(person.gender or "unknown"),
+                "age_basis": (
+                    "立春年差加一；立春交节换岁"
+                    if birth_year_boundary == "lichun"
+                    else "农历年差加一；正月初一换岁"
+                ),
+                "rule_id": "liuren.runyear_bingyin_renshen",
+                "source_section": "大六壬探原·年命",
+                "engine": "fatebridge-offline",
+                "birth_lunar_year": None,
+                "birth_civil_clock": birth_clock,
+                "birth_year_candidates": boundary_candidates,
+            }
+        else:
+            runyear = _build_single_runyear(valid_cands[0])
+    else:
+        birth_eff = _effective_birth_year(birth_moment)
+        if birth_eff > target_year:
+            raise ParameterError(
+                "行年分析日期不能早于出生日期",
+                [{"path": "analysis_year", "code": "chronology_error"}],
             )
-        runyear["status"] = "ambiguous_boundary"
-        runyear["candidates"] = candidates
-    add_year_fate_membership(liuren, runyear["year_fate"])
-    apply_year_fate_emptiness(
-        liuren["emptiness_evidence"],
-        natal=runyear["year_fate"]["natal"]["earth_branch"],
-        annual=runyear["year_fate"]["annual"]["earth_branch"],
-    )
+        runyear = _build_single_runyear(birth_eff)
+
+    year_fate = runyear.get("year_fate")
+    if boundary_candidates is None and isinstance(year_fate, dict):
+        add_year_fate_membership(liuren, year_fate)
+        natal_node = year_fate.get("natal")
+        annual_node = year_fate.get("annual")
+        natal_branch = (
+            natal_node.get("earth_branch") if isinstance(natal_node, dict) else None
+        )
+        annual_branch = (
+            annual_node.get("earth_branch") if isinstance(annual_node, dict) else None
+        )
+        if isinstance(natal_branch, str) and isinstance(annual_branch, str):
+            apply_year_fate_emptiness(
+                liuren["emptiness_evidence"],
+                natal=natal_branch,
+                annual=annual_branch,
+            )
     payload: dict[str, Any] = {
         "analysis_type": "大六壬行年",
         "analysis_context": _analysis_context_payload(seed),
@@ -545,6 +561,8 @@ def calculate_jinkou_analysis(
         )
     di_fen_zh = BRANCH_TO_ZH[di_fen] if di_fen is not None else None
     natal_branch_zh = BRANCH_TO_ZH[natal_branch] if natal_branch is not None else None
+    explicit_birth_year_ganzhi = birth_year_ganzhi
+    explicit_year_fate_age = year_fate_age
     seed = build_analysis_seed(
         analysis_year=analysis_year,
         analysis_month=analysis_month,
@@ -611,6 +629,20 @@ def calculate_jinkou_analysis(
         if year_fate_age is None:
             year_fate_age = derivation["year_fate_age"]
     natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch_zh, year_fate_age)
+    natal_source = (
+        "explicit_natal_branch"
+        if natal_branch_zh is not None
+        else (
+            "explicit_birth_year_ganzhi"
+            if explicit_birth_year_ganzhi is not None
+            else ("derived_from_birth_date" if derivation is not None else None)
+        )
+    )
+    age_basis_value = (
+        "derived_from_birth_date"
+        if derivation is not None and explicit_year_fate_age is None
+        else "explicit_one_based_ordinal"
+    )
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -622,11 +654,7 @@ def calculate_jinkou_analysis(
         gender=gender,
         di_fen=di_fen_zh,
         natal_branch=natal,
-        natal_branch_source=(
-            "explicit_natal_branch"
-            if natal_branch_zh is not None
-            else "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else None
-        ),
+        natal_branch_source=natal_source,
         is_diurnal_override=is_diurnal,
         diurnal_mode=diurnal_mode,
         month_general_mode=month_general_mode,
@@ -637,6 +665,7 @@ def calculate_jinkou_analysis(
         None,
         birth_year_ganzhi=birth_year_ganzhi,
         natal_branch=natal_branch_zh,
+        natal_branch_source=natal_source,
         gender=gender,
         is_diurnal=is_diurnal,
         diurnal_mode=diurnal_mode,
@@ -650,6 +679,8 @@ def calculate_jinkou_analysis(
         age=year_fate_age,
         gender=gender,
         natal_branch=natal_branch_zh,
+        natal_branch_source=natal_source,
+        age_basis=age_basis_value,
         is_diurnal=is_diurnal,
         diurnal_mode=diurnal_mode,
         month_general_mode=month_general_mode,

@@ -29,6 +29,14 @@ def load_runtime_env(
     }:
         return {}
 
+    if path is None and os.getenv("FATEBRIDGE_DISABLE_DOTENV", "").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }:
+        return {}
+
     env_path = Path(path) if path is not None else DEFAULT_ENV_PATH
     if not env_path.exists():
         return {}

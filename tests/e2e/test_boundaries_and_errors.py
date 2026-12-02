@@ -139,7 +139,8 @@ async def test_three_pillar_mode_all_4_tools_across_surfaces(
         # Context analysis_datetime overrides as_of analysis_date; natal four_pillars match
         assert batch_res["four_pillars"] == expected_biz["four_pillars"]
     else:
-        # SubjectProfile resolves birth_place -> birth_timezone cleanly across batch and direct calls.
+        # Context analysis_datetime carries explicit +08:00 offset compatible with analysis_place;
+        # BatchAnalysisContext preserves place-resolved Asia/Shanghai and SubjectProfile resolves birth_place.
         assert batch_res["analysis_context"]["timezone"] == "Asia/Shanghai"
         assert expected_biz["analysis_context"]["timezone"] == "Asia/Shanghai"
         for key in (

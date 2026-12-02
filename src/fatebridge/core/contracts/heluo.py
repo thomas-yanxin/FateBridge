@@ -6,9 +6,14 @@ from typing import Annotated, Literal
 
 from pydantic import BeforeValidator, Field, JsonValue, model_validator
 
-from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     CivilPointEvidence,
     CivilPointLabelEvidence,
@@ -727,6 +732,7 @@ class HeluoHalfYearResolution(PartialOutput):
 class HeluoYuantangDerivation(AuditOutput):
     ruleset_id: str | None = None
     version: str | None = None
+    source_title: str | None = None
     source_url: str | None = None
     source_pdf_pages: list[int] | None = None
     review_status: str | None = None
@@ -741,6 +747,9 @@ class HeluoSolarTermRecord(CivilPointLabelEvidence):
     """The source facts consumed here; other receipt fields remain intact."""
 
     name: str | None = None
+    timezone: str | None = None
+    ephemeris_model: str | None = AUDIT_FACT
+    resolution_provider: str | None = AUDIT_FACT
 
 
 class HeluoSolarBoundary(PartialOutput):
@@ -1488,6 +1497,7 @@ class HeluoChart(PartialOutput):
     yang_ming: bool | None = None
     hou: HeluoHexagram | None = None
     xian: HeluoHexagram | None = None
+    sovereign_hexagram: dict[str, JsonValue] | None = None
 
 
 class HeluoPeriod(PartialOutput):
@@ -1512,16 +1522,38 @@ class HeluoDayun(PartialOutput):
     xian_end_age: int | None = None
 
 
+class HeluoAnalysisContext(PartialOutput):
+    date: str | None = None
+    time: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    gender: str | None = None
+    analysis_year: int | None = None
+    month_index: int | None = None
+    day_index: int | None = None
+    month_assignment_method: str | None = None
+    use_true_solar_time: bool | None = None
+    applied_true_solar: bool | None = None
+    input_datetime: str | None = None
+    corrected_datetime: str | None = None
+    time_algorithm: str | None = None
+    total_correction_minutes: float | None = None
+    current_jieqi: str | None = None
+    next_jieqi: str | None = None
+    lunar_display: str | None = None
+
+
 class HeluoOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: HeluoAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    chart: HeluoChart | None = None
+    chart: Annotated[HeluoChart | None, FULL_FACT] = None
     dayun: HeluoDayun | None = None
     four_pillars: FourPillars | None = None
     heluo_timing: HeluoTiming | None = None
     jiehou_evidence: HeluoJiehouEvidence | None = None
     judge: HeluoJudge | None = None
-    numerology_evidence: NumerologyEvidence | None = None
+    numerology_evidence: Annotated[NumerologyEvidence | None, FULL_FACT] = None
     solar_term: HeluoSolarTermEvidence | None = None

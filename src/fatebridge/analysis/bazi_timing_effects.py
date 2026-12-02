@@ -6,12 +6,15 @@ from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
+from dateutil.tz import resolve_imaginary
+
 from fatebridge.core.almanac import (
     DEFAULT_TIMEZONE,
     elapsed_days_between,
     get_bazi_year,
     localize_datetime,
 )
+from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.policies import YearBoundaryPolicy, ZiHourPolicy
 from fatebridge.core.bazi.relations import (
     ELEMENT_TO_EN,
@@ -234,38 +237,56 @@ class BaziTimingEffectsAnalysis:
                 assert onset_interval is not None
                 before_early = instant < utc_ordering_key(onset_early)
                 before_late = instant < utc_ordering_key(onset_late)
-                idx_early = next(
-                    (
-                        i
-                        for i, item in enumerate(tl_early["periods"])
-                        if utc_ordering_key(parse_iso_datetime(item["start"]))
-                        <= instant
-                        < utc_ordering_key(parse_iso_datetime(item["end"]))
-                    ),
-                    len(tl_early["periods"]),
+
+                def _endpoint_state(
+                    clock_label: str,
+                    before_onset: bool,
+                    first_start: datetime,
+                    tl: dict[str, Any],
+                ) -> tuple[tuple[str, str | None], dict[str, Any]]:
+                    if before_onset:
+                        state: tuple[str, str | None] = ("before_dayun", None)
+                    else:
+                        matched = next(
+                            (
+                                item
+                                for item in tl["periods"]
+                                if utc_ordering_key(parse_iso_datetime(item["start"]))
+                                <= instant
+                                < utc_ordering_key(parse_iso_datetime(item["end"]))
+                            ),
+                            None,
+                        )
+                        state = (
+                            ("active", matched["pillar"])
+                            if matched is not None
+                            else ("beyond_calculation", None)
+                        )
+                    return state, {
+                        "birth_clock": clock_label,
+                        "status": state[0],
+                        "dayun_pillar": state[1],
+                        "first_start_at": first_start.isoformat(),
+                    }
+
+                early_state, early_rec = _endpoint_state(
+                    "00:00:00", before_early, onset_early, tl_early
                 )
-                idx_late = next(
-                    (
-                        i
-                        for i, item in enumerate(tl_late["periods"])
-                        if utc_ordering_key(parse_iso_datetime(item["start"]))
-                        <= instant
-                        < utc_ordering_key(parse_iso_datetime(item["end"]))
-                    ),
-                    len(tl_late["periods"]),
+                late_state, late_rec = _endpoint_state(
+                    "23:59:59", before_late, onset_late, tl_late
                 )
-                if before_early != before_late or (
-                    not before_early and idx_early != idx_late
-                ):
+                if early_state != late_state:
                     context["onset_interval"] = onset_interval
                     return {
-                        "status": "dayun_onset_uncertain_hour_unknown",
+                        "status": "dayun_boundary_uncertain",
                         "birth_time_unknown": True,
+                        "onset_window": onset_interval,
                         "onset_interval": onset_interval,
+                        "candidates": [early_rec, late_rec],
                         "child_limit": timeline["child_limit"],
                         "first_dayun": sequence[0],
                         "timing_context": context,
-                        "message": "分析时刻落入未知生时大运起运/换运边界区间，实际状态取决于出生时刻。",
+                        "message": "出生时辰未知，分析时刻落于当日不同生时对应的大运交运边界区间内，无法确定单一在运状态。",
                     }
             start_at = parse_iso_datetime(timeline["start_at"])
             before_start = instant < utc_ordering_key(start_at)

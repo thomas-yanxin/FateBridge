@@ -48,19 +48,6 @@ def format_utc_offset(offset: timedelta) -> str:
     return time(tzinfo=timezone(offset)).isoformat().removeprefix("00:00:00")
 
 
-class LocalClockError(ValueError):
-    def __init__(
-        self,
-        code: str,
-        message: str,
-        moment: datetime,
-        *,
-        issues: list[dict[str, object]] | None = None,
-    ) -> None:
-        super().__init__(message)
-        self.code = code
-        self.moment = moment
-        self.issues = issues
 def _timezone_bytes(value: str) -> bytes:
     try:
         with pytz.open_resource(value) as resource:

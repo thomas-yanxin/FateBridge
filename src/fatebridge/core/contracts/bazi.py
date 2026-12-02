@@ -15,7 +15,6 @@ from fatebridge.core.contracts.base import (
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     CivilPointEvidence,
     FourPillars,
@@ -483,11 +482,11 @@ def require_complete_bazi_anchors(key: str, result: Mapping[str, object]) -> Non
 
 class CompareBaziSourcesOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: LiteralSourceInputContext | None = None
+    analysis_context: Annotated[LiteralSourceInputContext | None, FULL_FACT] = None
     analysis_type: str | None = None
-    current_calculation: SourceCurrentCalculation | None = None
-    four_pillars: FourPillars | None = None
-    source_comparison: SourceAnnotationComparison | None = None
+    current_calculation: Annotated[SourceCurrentCalculation | None, FULL_FACT] = None
+    four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
+    source_comparison: Annotated[SourceAnnotationComparison | None, FULL_FACT] = None
 
 
 class _BaziUnifiedNatalBase(ProjectedOutput):
@@ -496,12 +495,12 @@ class _BaziUnifiedNatalBase(ProjectedOutput):
     avoid_elements: list[str] | None = None
     calendar_context: CalendarContext | None = None
     coverage: Object | None = None
-    day_master: DayMaster | None = None
+    day_master: Annotated[DayMaster | None, FULL_FACT] = None
     element_distribution: Object | None = None
     element_seasonal_phase: Object | None = None
     favorable_elements: list[str] | None = None
     favorable_elements_status: str | None = None
-    four_pillars: FourPillars | None = None
+    four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
     intra_month_duty: Object | None = None
     patterns: Object | list[JsonValue] | None = None
     person_info: PersonInfo | None = None
@@ -517,14 +516,14 @@ class BaziBirthChartOutput(_BaziUnifiedNatalBase):
     engine: str | None = None
     time_algorithm: str | None = None
     analysis_date: str | None = None
-    three_origins: dict[str, OpenJsonValue] | None = None
+    three_origins: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
     taixi: dict[str, OpenJsonValue] | None = None
     kongwang: dict[str, OpenJsonValue] | None = None
     shensha: list[dict[str, OpenJsonValue]] | None = None
     shensha_triggered: list[dict[str, OpenJsonValue]] | None = None
     three_origins_shensha: list[dict[str, OpenJsonValue]] | None = None
     analysis_calendar: CalendarContext | None = None
-    timing_overview: dict[str, OpenJsonValue] | None = None
+    timing_overview: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
 
 
 class BaziCompatibilityOutput(ProjectedOutput):
@@ -534,17 +533,18 @@ class BaziCompatibilityOutput(ProjectedOutput):
         Literal["general", "marriage", "friendship", "business", "family"] | None
     ) = None
     person_info: dict[Role, PersonInfo] | None = None
-    natal_contexts: dict[Role, PairNatalContext] | None = None
+    natal_contexts: Annotated[dict[Role, PairNatalContext] | None, FULL_FACT] = None
     element_relationship: Object | None = None
     nayin_comparison: dict[str, OpenJsonValue] | None = None
     day_pillar_synergy: dict[str, OpenJsonValue] | None = None
     element_complementarity: dict[str, OpenJsonValue] | None = None
     cross_shensha: dict[str, OpenJsonValue] | None = None
-    cross_chart_relations: CrossChartRelations | None = None
-    directional_ten_gods: (
+    cross_chart_relations: Annotated[CrossChartRelations | None, FULL_FACT] = None
+    directional_ten_gods: Annotated[
         dict[Literal["person1_to_person2", "person2_to_person1"], DirectionalTenGods]
-        | None
-    ) = None
+        | None,
+        FULL_FACT,
+    ] = None
 
 
 class BaziTimingOutput(ProjectedOutput):
@@ -556,11 +556,11 @@ class BaziTimingOutput(ProjectedOutput):
     calendar_context: CalendarContext | None = None
     combined_effects: Object | None = None
     coverage: Object | None = None
-    dayun: Object | list[JsonValue] | None = None
+    dayun: Annotated[Object | list[JsonValue] | None, FULL_FACT] = None
     element_distribution: Object | None = None
-    four_pillars: FourPillars | None = None
-    interaction_analysis: TimingInteractions | None = None
-    liunian: Object | None = None
+    four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
+    interaction_analysis: Annotated[TimingInteractions | None, FULL_FACT] = None
+    liunian: Annotated[Object | None, FULL_FACT] = None
     liuri: Object | None = None
     liushi: Object | None = None
     liuyue: Object | None = None
@@ -639,7 +639,7 @@ class BaziLuckCyclesOutput(ProjectedOutput):
     analysis_type: str | None = None
     birth_time_sensitivity: BirthTimeSensitivity | None = None
     calendar_context: CalendarContext | None = None
-    dayun: Object | list[JsonValue] | None = None
+    dayun: Annotated[Object | list[JsonValue] | None, FULL_FACT] = None
     dayun_timeline: list[DayunTimelineItem] | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
@@ -654,7 +654,7 @@ class BaziYearlyTimingOutput(ProjectedOutput):
     calendar_context: CalendarContext | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
-    liunian: Object | None = None
+    liunian: Annotated[Object | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
     yearly_timeline: list[BaziYearlyTimelineItem] | None = None
 
@@ -670,7 +670,7 @@ class BaziMonthlyTimingOutput(ProjectedOutput):
     element_distribution: Object | None = None
     element_effects: Object | None = None
     liunian: Object | None = None
-    liuyue: Object | None = None
+    liuyue: Annotated[Object | None, FULL_FACT] = None
     monthly_timeline: list[BaziMonthlyTimelineItem] | None = None
     person_info: PersonInfo | None = None
     timeline_sampling: Object | None = None
@@ -685,7 +685,7 @@ class BaziDailyTimingOutput(ProjectedOutput):
     daily_timeline: list[BaziDailyTimelineItem] | None = None
     element_distribution: Object | None = None
     element_effects: Object | None = None
-    liuri: Object | None = None
+    liuri: Annotated[Object | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
 
 
@@ -698,7 +698,7 @@ class BaziHourlyTimingOutput(ProjectedOutput):
     element_distribution: Object | None = None
     element_effects: Object | None = None
     hourly_timeline: list[BaziHourlyTimelineItem] | None = None
-    liushi: Object | None = None
+    liushi: Annotated[Object | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
 
 
@@ -707,29 +707,56 @@ class SolarTermTimelineOutput(ProjectedOutput):
     analysis_context: AnalysisReference | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    jieqi_timeline: list[JsonValue] | None = None
+    jieqi_timeline: Annotated[list[JsonValue] | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
     solar_terms: list[SolarTerm] | None = None
 
 
+class SolarTermsAnalysisContext(PartialOutput):
+    analysis_year: int | None = None
+    year: int | str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    requested_jieqis: list[str] | None = None
+
+
 class SolarTermsForYearOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[SolarTermsAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     solar_terms: list[SolarTerm] | None = None
     year: int | str | None = None
     warnings: list[str] | None = None
 
 
+class LunarCalendarAnalysisContext(PartialOutput):
+    analysis_year: int | None = None
+    analysis_month: int | None = None
+    analysis_day: int | None = None
+    analysis_hour: int | None = None
+    analysis_minute: int | None = None
+    date: str | None = None
+    time: str | None = None
+    input_datetime: str | None = None
+    corrected_datetime: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    use_true_solar_time: bool | None = None
+    time_algorithm: str | None = None
+    total_correction_minutes: float | None = None
+
+
 class LunarCalendarTimeOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: LunarCalendarAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     day: str | None = None
     day_ganzhi: str | None = None
     day_int: int | None = None
-    four_pillars: FourPillars | None = None
+    four_pillars: Annotated[FourPillars | None, FULL_FACT] = None
     jiedelta: str | None = None
     jieqi: str | None = None
     leap: bool | None = None

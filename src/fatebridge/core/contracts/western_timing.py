@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
 from fatebridge.core.contracts.astro import ChartHouse
-from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.western import (
     AspectHit,
     NatalReference,
@@ -16,6 +21,7 @@ from fatebridge.core.contracts.western import (
     SolarArcEvent,
     WesternCalculationBasis,
     WesternPoint,
+    WesternTimingAnalysisContext,
 )
 from fatebridge.core.receipt_models import RunMetadata
 
@@ -113,9 +119,11 @@ class CoordinateDiagnostic(PartialOutput):
     quadrant: str | None = None
     quadrant_label: str | None = None
     mundane_position_degrees: float | None = None
+    circumpolar: bool | None = None
 
 
 class PrimaryDirections(PartialOutput):
+    significators: list[str] | None = None
     method: str | None = None
     canonical_method: str | None = None
     method_label: str | None = None
@@ -349,6 +357,8 @@ class TransitChart(PartialOutput):
 
 
 class SolarArcChart(PartialOutput):
+    calculation_basis: WesternCalculationBasis | None = None
+    solar_ephemeris_models: list[str] | None = AUDIT_FACT
     calculation_options: SolarArcCalculationOptions | None = None
     arc_degrees: float | None = None
     ascendant: WesternPoint | None = None
@@ -551,7 +561,7 @@ class ZodiacalReleasing(PartialOutput):
     status: str | None = None
     ascendant_resolved: bool | None = None
     unavailable_reason: str | None = None
-    calculation_basis: ReleasingCalculationBasis | None = None
+    calculation_basis: ReleasingCalculationBasis | WesternCalculationBasis | None = None
     spirit: ReleasingTrack | None = None
     fortune: ReleasingTrack | None = None
     eros: ReleasingTrack | None = None
@@ -586,10 +596,11 @@ class Transits(PartialOutput):
 
 class WesternTimingOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     directions: Directions | None = None
-    natal_reference: NatalReference | None = None
+    natal_reference: Annotated[NatalReference | None, FULL_FACT] = None
     returns: Returns | None = None
     time_lords: TimeLords | None = None
     transits: Transits | None = None
@@ -597,23 +608,27 @@ class WesternTimingOutput(ProjectedOutput):
 
 class SolarReturnOutput(ReturnChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
+    planets: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
+    return_datetime: Annotated[str | None, FULL_FACT] = None
 
 
 class LunarReturnOutput(ReturnChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
+    planets: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
+    return_datetime: Annotated[str | None, FULL_FACT] = None
 
 
 class TransitChartOutput(TransitChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -621,23 +636,28 @@ class TransitChartOutput(TransitChart, ProjectedOutput):
 
 class SolarArcOutput(SolarArcChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    arc_degrees: Annotated[float | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
 
 class ChartForYearOutput(ChartForYear, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    annual_profection: Annotated[ProfectionChart | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
 
 class ProfectionOutput(ProfectionChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    activated_house: Annotated[int | None, FULL_FACT] = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -645,23 +665,29 @@ class ProfectionOutput(ProfectionChart, ProjectedOutput):
 
 class PrimaryDirectionsOutput(PrimaryDirections, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    current_arc_degrees: Annotated[float | None, FULL_FACT] = None
+    current_window: Annotated[list[PrimaryDirectionHit] | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
 
 class PrimaryDirectionsChartOutput(PrimaryDirections, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    current_arc_degrees: Annotated[float | None, FULL_FACT] = None
+    directed_points: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
 
 
 class ZodiacalReleasingOutput(ZodiacalReleasing, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[WesternTimingAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -669,15 +695,21 @@ class ZodiacalReleasingOutput(ZodiacalReleasing, ProjectedOutput):
 
 class FirdariaOutput(Firdaria, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    current_major: Annotated[FirdariaMajor | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
+    sect: Annotated[str | None, FULL_FACT] = None
 
 
 class DecennialsOutput(Decennials, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    analysis_context: WesternTimingAnalysisContext | None = None
     analysis_type: str | None = None
+    current_level_1: Annotated[DecennialPeriod | None, FULL_FACT] = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
+    resolved_start_planet: Annotated[str | None, FULL_FACT] = None

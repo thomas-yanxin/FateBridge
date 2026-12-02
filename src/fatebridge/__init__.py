@@ -101,12 +101,13 @@ def run(
     **kwargs: object,
 ) -> ServiceResult:
     """Validate inputs, run a deterministic tool calculation, and project the response."""
-    from fatebridge.application.execution import run_tool
-    from fatebridge.services.tool_catalog import get_spec, known_tool_names
-    from fatebridge.utils.errors import ParameterError, unknown_tool_error
     from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
     ensure_runtime_env_loaded()
+    from fatebridge.application.execution import run_tool
+    from fatebridge.services.tool_catalog import get_spec, known_tool_names
+    from fatebridge.utils.errors import ParameterError, unknown_tool_error
+
     if not isinstance(tool, str) or not tool.strip():
         return ParameterError(
             "工具名必须为非空字符串",
@@ -164,12 +165,12 @@ def batch(
     stop_on_error: bool = False,
 ) -> ServiceResult:
     """Validate and execute a stateless multi-subject, multi-tool batch calculation."""
-    from fatebridge.application.batch import BatchRequest, execute_batch
-    from fatebridge.application.execution import run_guarded_operation
-    from fatebridge.services.tool_catalog import select_specs_for_batch
     from fatebridge.utils.runtime import ensure_runtime_env_loaded
 
     ensure_runtime_env_loaded()
+    from fatebridge.application.batch import BatchRequest, execute_batch
+    from fatebridge.application.execution import run_guarded_operation
+    from fatebridge.services.tool_catalog import select_specs_for_batch
 
     def _run_batch() -> ServiceResult:
         batch_request = BatchRequest.model_validate(

@@ -42,7 +42,6 @@ def _chart_spec(
     output_model_name: str,
     label: str,
     *,
-    required_output_fields: tuple[str, ...],
     tradition: Tradition = "western",
     intent: tuple[Intent, ...] = ("natal",),
     input_modes: tuple[InputMode, ...] = ("birth_timed",),
@@ -59,7 +58,6 @@ def _chart_spec(
             "AstroSpecialtyRequest" if variant == "chart13" else "AstroChartRequest",
         ),
         output_model_loader=request_model_ref(_ASTRO_OUT, output_model_name),
-        required_output_fields=required_output_fields,
         summary=f"离线{label}（高精度星历或近似回退）。",
         operation_label_zh=label,
         tradition=tradition,
@@ -84,13 +82,6 @@ SPECS: list[ToolSpec] = [
         ),
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.human_design", "HumanDesignOutput"
-        ),
-        required_output_fields=(
-            "activations",
-            "variables",
-            "bodygraph",
-            "profile",
-            "incarnation_cross",
         ),
         summary="人类图：88°双时刻、26激活、通道与类型权威；区分已定义/未定义中心。",
         operation_label_zh="人类图",
@@ -164,7 +155,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_astro_natal_chart,
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroNatalChartRequest"),
         output_model_loader=request_model_ref(_ASTRO_OUT, "AstrologyChartOutput"),
-        required_output_fields=("planets", "chart_profile"),
         summary="离线西占本命盘（高精度星历或近似回退）；可选 opaque_solar 偏折层。",
         operation_label_zh="星盘",
         tradition="western",
@@ -231,7 +221,6 @@ SPECS: list[ToolSpec] = [
         "chart13",
         "ThirteenSectorChartOutput",
         "13等分扇区盘",
-        required_output_fields=("planets", "chart_profile", "thirteen_sectors"),
         input_modes=("birth_timed",),
         keywords=(
             "星盘",
@@ -297,7 +286,6 @@ SPECS: list[ToolSpec] = [
         "hellen_chart",
         "HellenisticChartOutput",
         "希腊盘",
-        required_output_fields=("planets", "chart_profile", "hellenistic"),
         input_modes=("birth_timed",),
         keywords=(
             "星盘",
@@ -363,7 +351,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.guolao", "GuolaoChartOutput"
         ),
-        required_output_fields=("bodies", "life_palace", "palaces", "dongwei_daxian"),
         summary="果老研究盘：七政四余坐标、赤经宿界、宫度主、命度身宫、十干化曜、神煞与洞微大限。",
         operation_label_zh="果老星宗盘",
         tradition="guolao",
@@ -464,7 +451,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.jyotish", "VedicChartOutput"
         ),
-        required_output_fields=("charts", "ayanamsa", "person_info"),
         summary="印占整宫与十六分盘，含 Shadbala、Bhava Bala、Yoga、Arudha 与 Ashtakavarga。",
         operation_label_zh="印度盘",
         tradition="vedic",
@@ -580,11 +566,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.jyotish", "VimshottariDashaOutput"
         ),
-        required_output_fields=(
-            "analysis_context",
-            "person_info",
-            "timeline",
-        ),
         summary="印占 Vimshottari 分期（含 Yogini / Ashtottari / Chara 视图）：2–6层大运子期与出生剩余运。",
         operation_label_zh="印占 Vimshottari 分期",
         tradition="vedic",
@@ -642,7 +623,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_germany_chart_analysis),
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroGermanyRequest"),
         output_model_loader=request_model_ref(_ASTRO_OUT, "HamburgMidpointChartOutput"),
-        required_output_fields=("base_chart", "midpoints", "chart_profile"),
         summary="德国中点盘：22因素、231中点轴、90/45/22.5度盘及可选真太阳弧。",
         operation_label_zh="德国盘",
         tradition="western",
@@ -725,7 +705,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_relationship_chart,
         request_model_loader=request_model_ref(_ASTRO_REQ, "AstroRelativeFlatRequest"),
         output_model_loader=request_model_ref(_ASTRO_OUT, "RelationshipChartOutput"),
-        required_output_fields=("relationship_profile",),
         summary="关系/合盘：比较、影响、组合盘、Davison 变体及 Marks 个人盘。",
         operation_label_zh="关系星盘分析",
         tradition="western",
@@ -820,15 +799,6 @@ SPECS: list[ToolSpec] = [
         ),
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.astrocartography", "AstrocartographyOutput"
-        ),
-        required_output_fields=(
-            "person_info",
-            "chart_profile",
-            "planetary_lines",
-            "birth_location",
-            "target_locations",
-            "matched_cities",
-            "total_matched_cities",
         ),
         summary=(
             "幸运地图（Astrocartography / ACG）：精确计算各星体 MC/IC/ASC/DSC 行星线、"

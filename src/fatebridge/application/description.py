@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
+from types import MappingProxyType
 from typing import Literal, get_args, get_origin
 
 from pydantic import BaseModel
@@ -67,10 +69,10 @@ class _ProfileFieldSpec:
 
 @dataclass(frozen=True, slots=True)
 class _LiveProfileEntry:
-    """Canonical profile definition derived from a live BaseModel mixin."""
+    """Canonical immutable profile definition derived from canonical BaseModel mixins."""
 
     profile_name: str
-    field_specs: dict[str, _ProfileFieldSpec]
+    field_specs: Mapping[str, _ProfileFieldSpec]
     canonical_line: str
     rank: tuple[int, int, int, int, int]
 
@@ -176,8 +178,6 @@ def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
         for name in (*ordered, *extra)
         if name in registry
     }
-
-
 def _format_default_value(value: object) -> str | None:
     """Format a non-None, non-empty scalar/literal/list default for compact signatures."""
     if value is None:

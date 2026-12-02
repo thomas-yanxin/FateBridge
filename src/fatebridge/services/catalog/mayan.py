@@ -53,7 +53,6 @@ SPECS: list[ToolSpec] = [
             "fatebridge.core.requests.mayan", "MayanCalendarRequest"
         ),
         output_model_loader=_load_mayan_output_model,
-        required_output_fields=("natal", "destiny_cycle_52_years", "provenance"),
         required_output_validator=_validate_mayan_output,
         summary=(
             "玛雅历法确定性计算（Dreamspell 13月亮历星系印记 + 古典玛雅长历法/卓尔金/哈布历 GMT 584283）："

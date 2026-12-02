@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext, CivilPointEvidence
+from typing import Annotated
+
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    PartialOutput,
+    ProjectedOutput,
+)
+from fatebridge.core.contracts.common import CivilPointEvidence
 from fatebridge.core.contracts.midpoints import PhysicalEphemerisSource
 from fatebridge.core.contracts.western import (
     AspectHit,
@@ -12,6 +19,8 @@ from fatebridge.core.contracts.western import (
     ProgressionClockOptions,
     SolarArcEvent,
     SystemOutput,
+    WesternCalculationBasis,
+    WesternLifespanAnalysisContext,
     WesternPoint,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
@@ -35,12 +44,12 @@ class HarmonicAspect(PartialOutput):
 
 
 class HarmonicChart(PartialOutput):
-    harmonic: int | None = None
+    harmonic: Annotated[int | None, FULL_FACT] = None
     orb_limit: float | None = None
     method: str | None = None
     method_label: str | None = None
-    positions: dict[str, WesternPoint] | None = None
-    resonant_conjunctions: list[HarmonicConjunction] | None = None
+    positions: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
+    resonant_conjunctions: Annotated[list[HarmonicConjunction] | None, FULL_FACT] = None
     aspects: list[HarmonicAspect] | None = None
     aspects_total_count: int | None = None
 
@@ -59,7 +68,7 @@ class PlanetaryAges(SystemOutput):
     active_planet: str | None = None
     active_planet_label: str | None = None
     current_age_years: float | None = None
-    bands: list[AgeBand] | None = None
+    bands: Annotated[list[AgeBand] | None, FULL_FACT] = None
 
 
 class PhaseIngress(PartialOutput):
@@ -91,7 +100,7 @@ class LunationPhase(SystemOutput):
     solver: LunationPhaseSolver | None = None
     max_age_years: float | None = None
     natal_elongation_degree: float | None = None
-    natal_phase: str | None = None
+    natal_phase: Annotated[str | None, FULL_FACT] = None
     natal_phase_label: str | None = None
     phase_ingresses: list[PhaseIngress] | None = None
     phase_ingress_count: int | None = None
@@ -126,7 +135,7 @@ class Distributions(SystemOutput):
     max_age_years: float | None = None
     rate_deg_per_year: float | None = None
     time_key: str | None = None
-    periods: list[DistributionPeriod] | None = None
+    periods: Annotated[list[DistributionPeriod] | None, FULL_FACT] = None
     window_start: str | None = None
     window_end: str | None = None
 
@@ -153,7 +162,7 @@ class Balbillus(SystemOutput):
     start_planet_label: str | None = None
     reduction_model: Object | None = None
     zodiacal_order: list[str] | None = None
-    periods: list[BalbillusPeriod] | None = None
+    periods: Annotated[list[BalbillusPeriod] | None, FULL_FACT] = None
     window_start: str | None = None
     window_end: str | None = None
 
@@ -166,7 +175,7 @@ class YearSystem129(SystemOutput):
     start_planet_label: str | None = None
     zodiacal_order: list[str] | None = None
     total_cycle_years: int | None = None
-    periods: list[AgePeriod] | None = None
+    periods: Annotated[list[AgePeriod] | None, FULL_FACT] = None
     window_start: str | None = None
     window_end: str | None = None
 
@@ -191,7 +200,7 @@ class Keypoints(SystemOutput):
     release_mode: str | None = None
     release_mode_label: str | None = None
     release_sign_index: int | None = None
-    positions: list[KeypointPosition] | None = None
+    positions: Annotated[list[KeypointPosition] | None, FULL_FACT] = None
     activations: list[KeypointActivation] | None = None
     activation_count: int | None = None
     activations_total_count: int | None = None
@@ -202,7 +211,7 @@ class Keypoints(SystemOutput):
 class PlanetaryArc(SystemOutput):
     progressed_datetime: str | None = None
     progression_options: ProgressionCalculationOptions | None = None
-    arc_degrees: float | None = None
+    arc_degrees: Annotated[float | None, FULL_FACT] = None
     arc_source: str | None = None
     arc_source_label: str | None = None
     orb_limit: float | None = None
@@ -237,7 +246,7 @@ class PersianDirected(SystemOutput):
     aspects_total_count: int | None = None
     aspects_truncated: bool | None = None
     max_age_years: float | None = None
-    rate_deg_per_year: float | None = None
+    rate_deg_per_year: Annotated[float | None, FULL_FACT] = None
     promissors: list[str] | None = None
     target_bodies: list[str] | None = None
     calculation_options: PersianCalculationOptions | None = None
@@ -296,7 +305,7 @@ class AgePoint(SystemOutput):
     years_per_house: float | None = None
     points: list[AgePointPosition] | None = None
     point_count: int | None = None
-    contacts: list[AgePointContact] | None = None
+    contacts: Annotated[list[AgePointContact] | None, FULL_FACT] = None
     aspects: list[AgePointAspect] | None = None
     aspect_count: int | None = None
     low_points: list[AgePointLowPoint] | None = None
@@ -308,7 +317,7 @@ class VedicProgression(SystemOutput):
     progressed_datetime: str | None = None
     calculation_options: ProgressionCalculationOptions | None = None
     orb_limit: float | None = None
-    zodiac: str | None = None
+    zodiac: Annotated[str | None, FULL_FACT] = None
     positions: dict[str, WesternPoint] | None = None
     aspects: list[AspectHit] | None = None
     aspects_total_count: int | None = None
@@ -355,9 +364,12 @@ class OutOfBoundsEvent(PartialOutput):
 
 
 class JaynesDeclination(SystemOutput):
+    calculation_basis: WesternCalculationBasis | None = None
+    ephemeris_model: str | None = AUDIT_FACT
+    ephemeris_models: list[str] | None = AUDIT_FACT
     progressed_datetime: str | None = None
     calculation_options: ProgressionClockOptions | None = None
-    orb_limit: float | None = None
+    orb_limit: Annotated[float | None, FULL_FACT] = None
     out_of_bounds: DeclinationOutOfBounds | None = None
     out_of_bounds_events: list[OutOfBoundsEvent] | None = None
     body_declinations: dict[str, Object] | None = None
@@ -395,12 +407,12 @@ class TriplicityRulers(SystemOutput):
     sect_light_label: str | None = None
     sect_light_sign: str | None = None
     sect_light_sign_label: str | None = None
-    stages: list[TriplicityStage] | None = None
+    stages: Annotated[list[TriplicityStage] | None, FULL_FACT] = None
 
 
 class HarmonicChartOutput(HarmonicChart, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -408,15 +420,16 @@ class HarmonicChartOutput(HarmonicChart, ProjectedOutput):
 
 class PlanetaryAgesOutput(PlanetaryAges, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
+    status: str | None = None
     natal_reference: NatalReference | None = None
 
 
 class TriplicityRulerPeriodsOutput(TriplicityRulers, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -424,7 +437,7 @@ class TriplicityRulerPeriodsOutput(TriplicityRulers, ProjectedOutput):
 
 class LunarPhaseProgressionsOutput(LunationPhase, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -432,7 +445,7 @@ class LunarPhaseProgressionsOutput(LunationPhase, ProjectedOutput):
 
 class BoundsDirectionsOutput(Distributions, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -440,7 +453,7 @@ class BoundsDirectionsOutput(Distributions, ProjectedOutput):
 
 class BalbillusPeriodsOutput(Balbillus, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -448,7 +461,7 @@ class BalbillusPeriodsOutput(Balbillus, ProjectedOutput):
 
 class NumericAspectPeriodsOutput(Keypoints, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -456,7 +469,7 @@ class NumericAspectPeriodsOutput(Keypoints, ProjectedOutput):
 
 class PlanetaryPeriods129YearsOutput(YearSystem129, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -464,7 +477,7 @@ class PlanetaryPeriods129YearsOutput(YearSystem129, ProjectedOutput):
 
 class PlanetaryArcDirectionsOutput(PlanetaryArc, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -472,7 +485,7 @@ class PlanetaryArcDirectionsOutput(PlanetaryArc, ProjectedOutput):
 
 class PersianDirectionsOutput(PersianDirected, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -480,7 +493,7 @@ class PersianDirectionsOutput(PersianDirected, ProjectedOutput):
 
 class AgePointOutput(AgePoint, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -488,7 +501,7 @@ class AgePointOutput(AgePoint, ProjectedOutput):
 
 class SiderealProgressionsOutput(VedicProgression, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
@@ -496,7 +509,7 @@ class SiderealProgressionsOutput(VedicProgression, ProjectedOutput):
 
 class DeclinationProgressionsOutput(JaynesDeclination, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternLifespanAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None

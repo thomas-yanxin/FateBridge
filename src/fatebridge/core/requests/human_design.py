@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.utils.input_guards import StrictNumericBaseModel
 
 
 def _validate_hd_birth_clock(model: BaseModel) -> None:
@@ -36,7 +37,7 @@ def _validate_hd_birth_clock(model: BaseModel) -> None:
     )
 
 
-class HumanDesignPartner(BaseModel):
+class HumanDesignPartner(StrictNumericBaseModel):
     """合盘对象出生时间参数（与主盘同口径，不采纳地理坐标或宫位制）。"""
 
     model_config = ConfigDict(extra="forbid")

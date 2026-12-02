@@ -9,6 +9,8 @@ from typing import Any
 from dateutil.tz import resolve_imaginary
 
 from fatebridge.core.almanac import (
+    LUNAR_SUPPLEMENT_END,
+    LUNAR_SUPPORTED_SOLAR_START,
     LunarDate,
     fast_lunar_dict,
     get_bazi_year,
@@ -67,12 +69,14 @@ from fatebridge.core.ziwei.tables import (
     ziwei_ruleset_metadata,
 )
 from fatebridge.utils.birth_input import canonical_gender
+from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.data import (
     EARTHLY_BRANCHES,
     HEAVENLY_STEMS,
     ZIWEI_BRANCH_SEQUENCE,
 )
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
+from fatebridge.utils.timezones import parse_timezone_name
 
 XIAOXIAN_START_BY_YEAR_BRANCH = {
     "寅": "辰",
@@ -296,6 +300,44 @@ def _natal_prerequisites(chart: dict[str, Any]) -> dict[str, Any]:
         "shen_gong": dict(chart["shen_gong"]),
         "wuxing_ju": dict(chart["wuxing_ju"]),
     }
+
+
+def _civil_date_range_to_local_datetimes(
+    start_d: date,
+    end_d: date,
+    timezone_name: str,
+) -> tuple[datetime, datetime]:
+    zone = parse_timezone_name(timezone_name)
+    start_dt = resolve_imaginary(
+        datetime(start_d.year, start_d.month, start_d.day, 0, 0, 0).replace(tzinfo=zone)
+    )
+    end_dt = resolve_imaginary(
+        datetime(end_d.year, end_d.month, end_d.day, 23, 59, 59, 999999).replace(
+            tzinfo=zone, fold=1
+        )
+    )
+    return start_dt, end_dt
+
+
+def _normal_lunar_datetime_span(timezone_name: str) -> tuple[datetime, datetime]:
+    return _civil_date_range_to_local_datetimes(
+        LUNAR_SUPPORTED_SOLAR_START, LUNAR_SUPPLEMENT_END, timezone_name
+    )
+
+
+def _window_within_supported_lunar_range(
+    ws_bound: WindowValue | None,
+    we_bound: WindowValue | None,
+    timezone_name: str,
+) -> bool:
+    min_dt, max_dt = _normal_lunar_datetime_span(timezone_name)
+    if ws_bound is not None and isinstance(ws_bound, datetime):
+        if utc_ordering_key(ws_bound) < utc_ordering_key(min_dt):
+            return False
+    if we_bound is not None and isinstance(we_bound, datetime):
+        if utc_ordering_key(we_bound) > utc_ordering_key(max_dt):
+            return False
+    return True
 
 
 def _resolve_window_bounds_for_divide(
@@ -1333,6 +1375,8 @@ def build_ziwei_horoscope(
             "lichun" if is_exact_month else "lunar_new_year"
         )
         for yr in range(max(min_yr, ws_yr), we_yr + 1):
+            if month_in_supported_normal and (yr < 1899 or yr > 2100):
+                continue
             yr_start, yr_end = _year_bounds_for_divide(
                 yr,
                 year_divide=month_yr_divide,

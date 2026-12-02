@@ -12,8 +12,14 @@ from fatebridge.core.contracts.astro import (
     HousePositionProjection,
     LongitudeMotionPolicy,
 )
-from fatebridge.core.contracts.base import AuditOutput, OpenJsonValue, PartialOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    AuditOutput,
+    OpenJsonValue,
+    PartialOutput,
+)
 from fatebridge.core.contracts.common import (
+    AnalysisContext,
     UTCDefinitionEvidence,
     WesternUTCRepresentation,
 )
@@ -64,6 +70,69 @@ class WesternCalculationBasis(AuditOutput):
     horizon_method: str | None = None
     ayanamsa_model: str | None = None
     ayanamsa_degrees: float | None = None
+    ephemeris_source_identity: dict[str, OpenJsonValue] | None = None
+
+
+class WesternTimingAnalysisContext(AnalysisContext):
+    name: str | None = None
+    birth_datetime: str | None = None
+    birth_place: str | None = None
+    analysis_location: str | dict[str, OpenJsonValue] | None = None
+    age_years: float | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    zodiac_type: str | None = None
+    orb_profile: str | None = None
+
+
+class WesternLifespanAnalysisContext(PartialOutput):
+    tool: str | None = None
+    engine: str | None = None
+    birth_datetime: str | None = None
+    analysis_datetime: str | None = None
+    age_years: float | None = None
+    timezone: str | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    zodiac_type: str | None = None
+    sect: str | None = None
+    sect_label: str | None = None
+    max_age_years: float | None = None
+    ayanamsa: str | None = None
+
+
+class WesternEventAnalysisContext(PartialOutput):
+    tool: str | None = None
+    engine: str | None = None
+    analysis_year: int | None = None
+    analysis_datetime: str | None = None
+    birth_datetime: str | None = None
+    reference_datetime: str | None = None
+    timezone: str | None = None
+    chart_timezone: str | None = None
+    location: str | dict[str, OpenJsonValue] | None = None
+    house_system: str | None = None
+    house_system_code: str | int | None = None
+    house_system_label_zh: str | None = None
+    zodiac_type: str | None = None
+    orb_profile: str | None = None
+    input_calendar: str | None = None
+    input_clock_basis: str | None = None
+    input_date: str | dict[str, OpenJsonValue] | None = None
+    input_hour_origin: str | None = None
+    ut1_source: str | None = None
+    category: str | None = None
+    category_label: str | None = None
+    radicality_context: dict[str, OpenJsonValue] | None = None
+    topic_id: str | None = None
+    topic_label: str | None = None
+    ingress_term: str | None = None
+    ingress_term_label: str | None = None
+    ingress_longitude: float | None = None
+    ingress_datetime_utc: str | None = None
+    ingress_datetime_local: str | None = None
 
 
 class NatalReference(PartialOutput):
@@ -97,7 +166,8 @@ class AspectHit(PartialOutput):
 
 
 class SystemOutput(PartialOutput):
-    system: str | None = None
+    calculation_basis: WesternCalculationBasis | None = None
+    system: Annotated[str | None, FULL_FACT] = None
     system_label: str | None = None
 
 

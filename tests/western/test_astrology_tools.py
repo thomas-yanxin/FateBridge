@@ -898,7 +898,12 @@ def test_astro_chart_request_accepts_use_true_solar_time_by_python_name() -> Non
     """Canonical snake_case flag controls the clock; retired spelling is rejected."""
     assert (
         AstroChartRequest(
-            birth_year=1988, birth_month=8, birth_day=8, birth_hour=8
+            birth_year=1988,
+            birth_month=8,
+            birth_day=8,
+            birth_hour=8,
+            birth_longitude=116.4,
+            birth_latitude=39.9,
         ).use_true_solar_time
         is False
     )
@@ -907,6 +912,8 @@ def test_astro_chart_request_accepts_use_true_solar_time_by_python_name() -> Non
         birth_month=8,
         birth_day=8,
         birth_hour=8,
+        birth_longitude=116.4,
+        birth_latitude=39.9,
         use_true_solar_time=True,
     )
     assert by_name.use_true_solar_time is True
@@ -916,6 +923,8 @@ def test_astro_chart_request_accepts_use_true_solar_time_by_python_name() -> Non
             birth_month=8,
             birth_day=8,
             birth_hour=8,
+            birth_longitude=116.4,
+            birth_latitude=39.9,
             useTrueSolarTime=True,
         )
     assert caught.value.errors()[0]["type"] == "extra_forbidden"

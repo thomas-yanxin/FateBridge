@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from fatebridge.core.astro import runtime
@@ -302,7 +302,9 @@ def _build_planet_states(
                 ephemeris_states[planet] = state
                 models[planet] = model
                 native_count += 1
-            elif planet not in EXTRA_BODY_SWISSEPH_IDS:
+            elif planet in EXTRA_BODY_SWISSEPH_IDS:
+                unavailable_bodies.append(planet)
+            else:
                 if fallback is None:
                     fallback = ApproximateEphemeris(julian_day, julian_day_tt)
                 if planet == "south_node":
@@ -319,13 +321,11 @@ def _build_planet_states(
                         MEAN_NODE_MODEL if planet == "north_node" else ORBITAL_MODEL
                     )
                     trace.observe(planet, models[planet])
-            else:
-                unavailable_bodies.append(planet)
             assert_physical_configuration(selected)
         if source_trace is None:
             trace.finish()
 
-    if native_count == len(planet_names):
+    if native_count == len(ephemeris_states):
         return PlanetStateBatch(
             ephemeris_states,
             "ephemeris_runtime_model",

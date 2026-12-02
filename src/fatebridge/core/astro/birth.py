@@ -195,8 +195,13 @@ def build_astro_birth_info(
         birth_latitude if birth_latitude is not None else place_context.latitude
     )
     if effective_longitude is None or effective_latitude is None:
-        raise ValueError(
-            "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
+        msg = "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
+        missing_path = (
+            "birth_longitude" if effective_longitude is None else "birth_latitude"
+        )
+        raise ParameterError(
+            msg,
+            [{"path": missing_path, "code": "missing_coordinates", "message": msg}],
         )
     effective_second = 0 if birth_second is None else birth_second
     if birth_clock_basis != "civil":
@@ -211,6 +216,11 @@ def build_astro_birth_info(
             )
         if resolved_second == 60:
             raise ValueError("UTC闰秒60仅适用于民用UTC时钟")
+        if birth_utc_offset is not None:
+            raise ParameterError(
+                "Local solar birth clocks require birth_utc_offset omitted",
+                [{"path": "birth_utc_offset", "code": "invalid_parameter"}],
+            )
         wall = datetime(
             birth_year,
             birth_month,
@@ -319,10 +329,8 @@ def build_astro_birth_info(
 
 
 def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any]:
-    """Lazily resolve birth_place into coordinates/timezone while preserving birth_second and birth_utc_offset."""
+    """Lazily resolve birth_place into coordinates/timezone while preserving precision and offset inputs."""
     resolved = dict(payload)
-    if resolved.get("birth_second") is None:
-        resolved["birth_second"] = 0
     birth_place = resolved.get("birth_place")
     longitude = resolved.get("birth_longitude")
     latitude = resolved.get("birth_latitude")

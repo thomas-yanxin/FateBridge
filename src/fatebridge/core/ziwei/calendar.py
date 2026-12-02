@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from calendar import monthrange
 from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any
@@ -50,6 +49,7 @@ from fatebridge.utils.birth_input import PersonInfo
 from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel, ZonedCalendar, utc_calendar
 from fatebridge.utils.data import year_ganzhi
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 from fatebridge.utils.timezones import (
     is_unspecified_local_time,
@@ -84,8 +84,15 @@ def lunar_year_bounds(lunar_year: int) -> tuple[date, date]:
         return LUNAR_SUPPLEMENT_START, LUNAR_SUPPLEMENT_END
     if lunar_year == 1899 and next_cny is not None:
         return LUNAR_SUPPORTED_SOLAR_START, next_cny - timedelta(days=1)
-    raise ValueError(
-        f"农历年区间仅支持农历 1900 至 2100 年（及 1899 年尾边界），不支持 {lunar_year} 年"
+    raise ParameterError(
+        f"农历年 {lunar_year} 超出离线历表支持范围（1899–2100），无法按农历分界确定起止日期。",
+        [
+            {
+                "path": "window_end" if lunar_year > 2100 else "window_start",
+                "code": "unsupported_calendar_date",
+                "constraints": {"min_year": 1899, "max_year": 2100},
+            }
+        ],
     )
 
 
@@ -102,8 +109,15 @@ def lunar_month_bounds_for_year(
     if LunarDate is None or not 1900 <= lunar_year <= 2100:
         if lunar_year == 1899 and LunarDate is not None:
             return {12: lunar_year_bounds(1899)}
-        raise ValueError(
-            f"农历月区间仅支持农历 1900 至 2100 年（及 1899 腊月边界），不支持 {lunar_year} 年"
+        raise ParameterError(
+            f"农历年 {lunar_year} 超出离线历表支持范围（1899–2100），无法确定农历月界。",
+            [
+                {
+                    "path": "window_end" if lunar_year > 2100 else "window_start",
+                    "code": "unsupported_calendar_date",
+                    "constraints": {"min_year": 1899, "max_year": 2100},
+                }
+            ],
         )
 
     year_start, year_end = lunar_year_bounds(lunar_year)
@@ -312,6 +326,8 @@ def build_ziwei_analysis_seed(
     analysis_day: int,
     analysis_hour: int,
     analysis_minute: int = 0,
+    analysis_second: int = 0,
+    analysis_fold: int | None = None,
     analysis_timezone: str | None = None,
     analysis_utc_offset: str | None = None,
     resolved_datetime: datetime | None = None,
@@ -340,15 +356,18 @@ def build_ziwei_analysis_seed(
                     raise ValueError("analysis_utc_offset 与已解析分析时刻的偏移不一致")
             civil = resolved_datetime
     else:
+        wall = datetime(
+            analysis_year,
+            analysis_month,
+            analysis_day,
+            analysis_hour,
+            analysis_minute,
+            analysis_second,
+        )
+        if analysis_fold is not None:
+            wall = wall.replace(fold=analysis_fold)
         civil = resolve_civil_clock(
-            datetime(
-                analysis_year,
-                analysis_month,
-                analysis_day,
-                analysis_hour,
-                analysis_minute,
-                0,
-            ),
+            wall,
             timezone_name,
             analysis_utc_offset,
             offset_field="analysis_utc_offset",

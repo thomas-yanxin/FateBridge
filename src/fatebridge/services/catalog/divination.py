@@ -112,7 +112,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_gua_lookup),
         request_model_loader=request_model_ref(_DIV_REQ, "GuaLookupRequest"),
         output_model_loader=request_model_ref(_DIV_OUT, "GuaLookupOutput"),
-        required_output_fields=("results",),
         summary="卦象查询：按八卦或六十四卦名、卦码批量查结构，六十四卦附《周易》经文与出处。",
         operation_label_zh="卦象查询",
         tradition="yijing",
@@ -180,13 +179,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.meihua", "MeihuaCastOutput"
         ),
-        required_output_fields=(
-            "analysis_type",
-            "analysis_context",
-            "base_hexagram",
-            "changed_hexagram",
-            "interpretation",
-        ),
         summary="梅花显式起卦与解卦：支持物数、声音、尺寸、字形笔画/字数、农历加数或已有卦码。",
         operation_label_zh="梅花显式起卦",
         tradition="yijing",
@@ -213,7 +205,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_tongshefa_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "TongSheFaRequest"),
         output_model_loader=request_model_ref(_DIV_OUT, "CombineFourGuaOutput"),
-        required_output_fields=("base_left", "base_right", "main_relation"),
         summary=(
             "统摄四卦组合：按实际给定的 taiyin/taiyang/shaoyang/shaoyin "
             "组合左右卦、潜藏与亲和；不实现蓍草十八变或大衍随机起卦，固定默认不是用户起卦。"
@@ -240,7 +231,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_liuyao_analysis),
         request_model_loader=request_model_ref(_DIV_REQ, "LiuyaoRequest"),
         output_model_loader=request_model_ref(_DIV_OUT, "LiuyaoOutput"),
-        required_output_fields=("cast", "current_code", "current_hexagram"),
         summary="六爻纳甲：支持摇钱(coin/coins/seed)、已有卦码(gua_code/lines)或时间起卦；可指定用神与日级候选。",
         operation_label_zh="六爻",
         tradition="yijing",
@@ -298,7 +288,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.canping", "CanpingOutput"
         ),
-        required_output_fields=("benming", "numerology_evidence", "canping_timing"),
         summary="邵子参评数：需明确性别，默认卷六日支起数并配子平大运，支持时刻分段查询。",
         operation_label_zh="邵子参评数",
         tradition="yijing",
@@ -357,7 +346,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.heluo", "HeluoOutput"
         ),
-        required_output_fields=("chart", "numerology_evidence"),
         summary="河洛理数：须明确性别，生成天地数、元堂、先后天卦、大限与流年月日卦序。",
         operation_label_zh="河洛理数",
         tradition="yijing",
@@ -433,13 +421,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.sukuyo", "SuzhanOutput"
         ),
-        required_output_fields=(
-            "analysis_context",
-            "analysis_type",
-            "params",
-            "sukuyo",
-            "validation",
-        ),
         summary="宿占：按日期定农历二十七宿、七曜与T1299事项条文；提供钟时和经纬度可排星图与现代天文28宿。",
         operation_label_zh="宿占",
         tradition="sukuyo",
@@ -513,7 +494,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.astrodice", "InterpretAstrologyDiceOutput"
         ),
-        required_output_fields=("planet", "sign", "house"),
         summary="占星骰解读：解读已掷出的 planet/sign/house(0..11) 符号与喜乐关系；可选时间地点仅作独立天象背景。",
         operation_label_zh="占星骰解读",
         tradition="western",

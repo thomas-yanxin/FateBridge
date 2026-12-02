@@ -13,7 +13,11 @@ from typing import Any
 
 from dateutil.relativedelta import relativedelta
 
-from fatebridge.core.almanac import get_bazi_year, localize_datetime
+from fatebridge.core.almanac import (
+    _solar_terms_for_context_year,
+    get_bazi_year,
+    localize_datetime,
+)
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.numerology.canping import _verses, _year_ganzhi, compute_number
 from fatebridge.core.numerology.solar import (
@@ -21,7 +25,7 @@ from fatebridge.core.numerology.solar import (
     boundary_context,
     resolve_projection_boundary,
 )
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.utils.civil_time import (
     CivilPoint,
     UTCCalendar,

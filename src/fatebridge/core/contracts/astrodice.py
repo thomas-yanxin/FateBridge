@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import JsonValue
 
@@ -21,8 +21,7 @@ from fatebridge.core.contracts.astro import (
     SymbolicHouse,
     TriplicityCondition,
 )
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext
+from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
 from fatebridge.core.receipt_models import RunMetadata
 
 
@@ -112,16 +111,32 @@ class DiceSkyChart(PartialOutput):
     params: DiceSkyParams | None = None
 
 
+class AstroDiceAnalysisContext(PartialOutput):
+    date: str | None = None
+    time: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    fortune_method: str | None = None
+    house_system: str | None = None
+    zodiac_type: str | None = None
+    planet_set: str | None = None
+    planet: str | None = None
+    sign: str | None = None
+    house: int | None = None
+    question: JsonValue | str | None = None
+
+
 class InterpretAstrologyDiceOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: AstroDiceAnalysisContext | None = None
     analysis_type: str | None = None
     chart: DiceSkyChart | None = None
     dice_chart: LocalChartBundle | None = None
-    house: int | None = None
+    house: Annotated[int | None, FULL_FACT] = None
     method_id: str | None = None
-    planet: str | None = None
+    planet: Annotated[str | None, FULL_FACT] = None
     question: JsonValue | str | None = None
-    sign: str | None = None
+    sign: Annotated[str | None, FULL_FACT] = None
     symbolic_details: DiceDetails | None = None
     validation: DiceValidation | None = None

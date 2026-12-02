@@ -8,6 +8,7 @@ from typing import Any, Literal, TypedDict
 from typing_extensions import Required, Unpack
 
 from fatebridge.core.astro.birth import build_astro_birth_info
+from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.execution_context import current_datetime
 from fatebridge.core.jyotish.dasha import (
     DashaGrid,
@@ -23,6 +24,7 @@ from fatebridge.core.jyotish.ephemeris import (
 )
 from fatebridge.core.jyotish.jyotish import build_india
 from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
@@ -42,22 +44,26 @@ def _default_delhi_if_no_place(
     birth_place: str | None,
     birth_longitude: float | None,
     birth_latitude: float | None,
-) -> tuple[float | None, float | None]:
+) -> tuple[float | None, float | None, str]:
+    place_text = (birth_place or "").strip()
+    has_place = bool(place_text and place_text != "未提供")
     if (birth_longitude is None) != (birth_latitude is None):
+        if has_place:
+            return birth_longitude, birth_latitude, "birth_place"
         missing = "birth_latitude" if birth_longitude is not None else "birth_longitude"
         raise ParameterError(
             f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
             [{"path": missing, "code": "incomplete_birth_location"}],
         )
-    place_text = (birth_place or "").strip()
-    if (
-        (not place_text or place_text == "未提供")
-        and birth_longitude is None
-        and birth_latitude is None
-    ):
-        birth_longitude = _DEFAULT_DELHI_LONGITUDE
-        birth_latitude = _DEFAULT_DELHI_LATITUDE
-    return birth_longitude, birth_latitude
+    if birth_longitude is not None and birth_latitude is not None:
+        return (
+            birth_longitude,
+            birth_latitude,
+            "birth_place" if has_place else "explicit_coordinates",
+        )
+    if not has_place:
+        return _DEFAULT_DELHI_LONGITUDE, _DEFAULT_DELHI_LATITUDE, "default_new_delhi"
+    return birth_longitude, birth_latitude, "birth_place"
 
 
 def calculate_vedic_chart(
@@ -71,6 +77,7 @@ def calculate_vedic_chart(
     name: str | None = None,
     birth_place: str | None = None,
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     birth_longitude: float | None = None,
     birth_latitude: float | None = None,
     ayanamsa: str = "lahiri",
@@ -83,7 +90,7 @@ def calculate_vedic_chart(
     birth_time_uncertainty_minutes: float | None = None,
 ) -> dict[str, Any]:
     """Standalone Vedic Chart calculation without 135 KB Western natal payload (<10 ms)."""
-    eff_lon, eff_lat = _default_delhi_if_no_place(
+    eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
         birth_place, birth_longitude, birth_latitude
     )
     birth = build_astro_birth_info(
@@ -96,6 +103,7 @@ def calculate_vedic_chart(
         name=name,
         birth_place=birth_place,
         birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
         birth_longitude=eff_lon,
         birth_latitude=eff_lat,
         use_true_solar_time=False,
@@ -123,6 +131,7 @@ def calculate_vedic_chart(
             "birth_longitude": birth.longitude,
             "birth_latitude": birth.latitude,
             "birth_place": birth.birth_place,
+            "location_source": location_source,
         },
     }
 
@@ -137,6 +146,7 @@ class VimshottariBirthArguments(TypedDict, total=False):
     birth_microsecond: int
     birth_clock_basis: str
     birth_timezone: str | None
+    birth_utc_offset: str | None
     birth_longitude: float | None
     birth_latitude: float | None
     name: str | None
@@ -196,7 +206,7 @@ def calculate_vimshottari(
     }
     birth_args["solar_clock_ephemeris_policy"] = ephemeris_policy
     birth_args["require_resolved_timezone"] = True
-    eff_lon, eff_lat = _default_delhi_if_no_place(
+    eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
         birth_args.get("birth_place"),
         birth_args.get("birth_longitude"),
         birth_args.get("birth_latitude"),
@@ -209,31 +219,41 @@ def calculate_vimshottari(
 
     target_timezone = birth.timezone if analysis_timezone is None else analysis_timezone
     zone = parse_timezone_name(target_timezone)
+    need_now = (
+        analysis_year is None
+        or (analysis_month is None and analysis_year is None)
+        or (analysis_day is None and analysis_year is None and analysis_month is None)
+    )
     now = (
         current_datetime(zone, target_timezone, issue_path="analysis_timezone")
-        if analysis_year is None
-        else datetime(analysis_year, 1, 1, tzinfo=zone)
+        if need_now
+        else None
     )
-    year = now.year if analysis_year is None else analysis_year
+    if analysis_year is None:
+        assert now is not None
+        year = now.year
+    else:
+        year = analysis_year
     month = (
         analysis_month
         if analysis_month is not None
-        else (1 if analysis_year is not None else now.month)
+        else (1 if analysis_year is not None else now.month)  # type: ignore[union-attr]
     )
     day = (
         analysis_day
         if analysis_day is not None
-        else (1 if analysis_year is not None or analysis_month is not None else now.day)
+        else (
+            1
+            if analysis_year is not None or analysis_month is not None
+            else now.day  # type: ignore[union-attr]
+        )
     )
-    analysis = datetime(
-        year, month, day, analysis_hour or 0, analysis_minute or 0, tzinfo=zone
+    analysis = resolve_civil_clock(
+        datetime(year, month, day, analysis_hour or 0, analysis_minute or 0),
+        target_timezone,
+        offset_field="analysis_utc_offset",
+        timezone_field="analysis_timezone",
     )
-    if is_unspecified_local_time(analysis):
-        return ParameterError(
-            "分析钟时的当地 UTC 偏移未指定。",
-            [{"path": "analysis_timezone", "code": "unresolved_timezone_offset"}],
-        ).as_result()
-    validate_local_clock(analysis, clock_label="分析钟时")
 
     pos = positions(
         birth,
@@ -255,6 +275,7 @@ def calculate_vimshottari(
         window_start=window_start,
         window_end=window_end,
     )
+    sampled_models: set[str] = set()
     if birth_time_uncertainty_minutes is None:
         result["birth_time_sensitivity"] = {
             "status": "not_assessed",
@@ -286,13 +307,11 @@ def calculate_vimshottari(
                 grid.observe_moon(off, sample["moon_longitude"])
         result["birth_time_sensitivity"] = grid.result()
 
-    sorted_models = sorted(sampled_models)
-    downgraded_models = [m for m in sorted_models if is_downgraded_ephemeris_model(m)]
-    effective_model = (
-        downgraded_models[0]
-        if downgraded_models
-        else (sorted_models[0] if sorted_models else None)
+    summary_model, sorted_models = summarize_observed_models(
+        [*pos.get("ephemeris_models", ()), *sampled_models]
     )
+    downgraded_models = [m for m in sorted_models if is_downgraded_ephemeris_model(m)]
+    effective_model = downgraded_models[0] if downgraded_models else summary_model
     output: dict[str, Any] = {
         **result,
         "ephemeris_model": effective_model,
@@ -319,6 +338,7 @@ def calculate_vimshottari(
             "birth_longitude": birth.longitude,
             "birth_latitude": birth.latitude,
             "birth_place": birth.birth_place,
+            "location_source": location_source,
         },
     }
     output["yogini"] = yogini_dasha(

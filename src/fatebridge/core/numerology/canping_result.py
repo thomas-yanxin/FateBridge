@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed,
     build_metaphysics_analysis_context,
@@ -171,6 +172,14 @@ def build_canping_result(
     evidence = canping_evidence(result)
     attach_birth_clock(evidence, clock)
     attach_pillar_links(evidence, pillar_links)
+    solar_models = [
+        seed.calendar_context[term_key].get("ephemeris_model")
+        for term_key in ("current_solar_term", "next_solar_term")
+        if isinstance(seed.calendar_context.get(term_key), dict)
+    ]
+    solar_model, _ = summarize_observed_models(solar_models)
+    if solar_model is not None:
+        evidence["ephemeris_model"] = solar_model
     four_pillars = create_pillar_dict(seed.pillars)
 
     return {

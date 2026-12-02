@@ -13,6 +13,9 @@ from typing_extensions import NotRequired, TypedDict
 
 from fatebridge.core import almanac
 from fatebridge.core.fengshui.calendar import (
+    SANYUAN_EPOCH_YEAR,
+    sanyuan_period_bounds,
+    sanyuan_period_index,
     solar_month_context,
     year_context,
     zibai_solar_segment,
@@ -430,7 +433,7 @@ def _half_open_overlaps_window(
 def _annual_year_payload(
     year: int,
 ) -> tuple[int, dict[str, AnnualPalaceEntry], AnnualAfflictions, PeriodWindow]:
-    center = wrap9(1 - (year - 1864))
+    center = wrap9(1 - (year - SANYUAN_EPOCH_YEAR))
     palaces: dict[str, AnnualPalaceEntry] = {
         direction: {
             "direction": direction,
@@ -441,12 +444,13 @@ def _annual_year_payload(
         }
         for direction, palace_number, trigram, number, star in _fly_palace_steps(center)
     }
-    period_index = (year - 1864) // 20
-    period_start = 1864 + period_index * 20
+    period_number, period_start, period_end = sanyuan_period_bounds(
+        sanyuan_period_index(year)
+    )
     current_period: PeriodWindow = {
-        "number": period_index % 9 + 1,
+        "number": period_number,
         "start_year": period_start,
-        "end_year": period_start + 19,
+        "end_year": period_end,
     }
     return center, palaces, annual_afflictions(year, palaces), current_period
 

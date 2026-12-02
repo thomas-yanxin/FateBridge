@@ -73,7 +73,6 @@ SPECS: list[ToolSpec] = [
             "fatebridge.core.requests.psychometrics", "IpipBigFiveRequest"
         ),
         output_model_loader=partial(_load_psychometrics_model, "IpipBigFiveOutput"),
-        required_output_fields=("mode", "scale_id", "provenance"),
         required_output_validator=_make_scale_validator("IPIP-50", "domains", 5),
         summary="IPIP 50题大五人格量表（Goldberg 1992）：列题项或按1–5分确定性正反向计分，返回原始维度得分。",
         operation_label_zh="IPIP大五人格量表",
@@ -116,7 +115,6 @@ SPECS: list[ToolSpec] = [
             "fatebridge.core.requests.psychometrics", "JungianTypeRequest"
         ),
         output_model_loader=partial(_load_psychometrics_model, "JungianTypeOutput"),
-        required_output_fields=("mode", "scale_id", "provenance"),
         required_output_validator=_make_scale_validator("Jungian-32", "dichotomies", 4),
         summary="荣格心理类型32题双极量表（I人/E人及四维16型）：列题项或计算四维连续极性分、四字母类型、气质型与Grant八维认知功能栈。",
         operation_label_zh="荣格心理类型量表",
@@ -166,7 +164,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=partial(
             _load_psychometrics_model, "RomanticCompetenceOutput"
         ),
-        required_output_fields=("mode", "scale_id", "provenance"),
         required_output_validator=_make_scale_validator(
             "RomanticCompetence-30", "dimensions", 5
         ),
@@ -215,7 +212,6 @@ SPECS: list[ToolSpec] = [
             "fatebridge.core.requests.psychometrics", "EnneagramRequest"
         ),
         output_model_loader=partial(_load_psychometrics_model, "EnneagramOutput"),
-        required_output_fields=("mode", "scale_id", "provenance"),
         required_output_validator=_make_scale_validator("Enneagram-45", "types", 9),
         summary="九型人格45题自编量表：列题项或计算九型原始均值、自模份额、z分数、侧翼(Wing)、三元组(Tritype)与动态箭头。",
         operation_label_zh="九型人格量表",

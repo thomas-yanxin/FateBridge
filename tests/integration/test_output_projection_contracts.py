@@ -54,7 +54,7 @@ def projectable_objects(
     path: tuple[str, ...] = (),
     refs: set[tuple[str, bool]] | None = None,
 ) -> Iterator[tuple[tuple[str, ...], ServiceResult]]:
-    """Follow references/unions/map values, but never traverse array items.
+    """Follow references/unions/map values/array items.
 
     run_metadata is preserved whole by the projector, even when a child is
     requested. Required receipt facts therefore cannot cause this defect.
@@ -87,6 +87,13 @@ def projectable_objects(
     values = node.get("additionalProperties")
     if isinstance(values, dict):
         yield from projectable_objects(root, values, (*path, "{}"), refs)
+    items = node.get("items")
+    if isinstance(items, dict):
+        yield from projectable_objects(root, items, (*path, "*"), refs)
+    elif isinstance(items, list):
+        for child in items:
+            if isinstance(child, dict):
+                yield from projectable_objects(root, child, (*path, "*"), refs)
     for keyword in ("anyOf", "oneOf", "allOf"):
         for child in node.get(keyword, []):
             yield from projectable_objects(root, child, path, refs)
@@ -95,7 +102,7 @@ def projectable_objects(
 def leaves(
     value: JsonValue, path: tuple[str, ...] = ()
 ) -> Iterator[tuple[str, JsonValue]]:
-    # The API traverses objects only; nulls, scalars and arrays are whole values.
+    # Traverse objects and arrays-of-objects (`array.*.leaf`) to mirror wildcard projection.
     if isinstance(value, dict) and value:
         if any("." in key or key.strip() != key for key in value):
             yield ".".join(path), value
@@ -103,8 +110,38 @@ def leaves(
             for key, child in value.items():
                 if path or key != "run_metadata":
                     yield from leaves(child, (*path, key))
+    elif (
+        isinstance(value, list)
+        and path
+        and any(isinstance(item, dict) for item in value)
+    ):
+        seen_subpaths: set[str] = set()
+        for item in value:
+            if isinstance(item, dict):
+                for subpath, leaf_value in leaves(item, (*path, "*")):
+                    if subpath not in seen_subpaths:
+                        seen_subpaths.add(subpath)
+                        yield subpath, leaf_value
     elif path:
         yield ".".join(path), value
+
+
+def _projected_leaf_values(node: JsonValue, parts: list[str]) -> list[JsonValue]:
+    if not parts:
+        return [node]
+    if node is None:
+        return []
+    head, *tail = parts
+    if head == "*":
+        if not isinstance(node, list):
+            return []
+        out: list[JsonValue] = []
+        for item in node:
+            out.extend(_projected_leaf_values(item, tail))
+        return out
+    if not isinstance(node, dict):
+        return []
+    return _projected_leaf_values(node[head], tail) if head in node else []
 
 
 @pytest.mark.parametrize("key", list(SPECS))
@@ -116,14 +153,14 @@ def test_every_current_leaf_projection_validates_without_rewriting_facts(
     before = copy.deepcopy(result)
     spec.output_model.model_validate(result)
     validator = cached_output_validator(spec.output_model)
-    for field, expected in leaves(result):
+    for field, _expected in leaves(result):
         projected = project_fields(result, [field])
         spec.output_model.model_validate(projected)
         validator.validate(projected)
-        value = projected
-        for part in field.split("."):
-            value = value[part]
-        assert value == expected
+        parts = field.split(".")
+        assert _projected_leaf_values(projected, parts) == _projected_leaf_values(
+            before, parts
+        )
     assert result == before
 
 

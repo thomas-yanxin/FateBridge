@@ -20,6 +20,8 @@ from fatebridge.core.astro.native_chart import (
     NativeSubject,
 )
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.profiles import summarize_observed_models
+from fatebridge.core.astro.reference import NON_PHYSICAL_BODIES
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
@@ -80,7 +82,7 @@ def _body_lon_speed_tt(
     if result is None:
         raise ValueError(f"Native ephemeris failed for transit scan body {body}")
     state, model = result
-    if observed_models is not None and isinstance(model, str) and model:
+    if observed_models is not None and model and body not in NON_PHYSICAL_BODIES:
         observed_models.add(model)
     lon = float(state["longitude"]) % 360.0
     if sidereal:
@@ -104,16 +106,25 @@ def _bisect_target_crossing(
     *,
     sidereal: bool,
     iterations: int = 32,
+    observed_models: set[str] | None = None,
 ) -> float:
     f_low = math.remainder(
-        _body_lon_speed_tt(body, t_low, sidereal=sidereal)[0] - target_lon, 360.0
+        _body_lon_speed_tt(
+            body, t_low, sidereal=sidereal, observed_models=observed_models
+        )[0]
+        - target_lon,
+        360.0,
     )
     if abs(f_low) == 0.0:
         return t_low
     for _ in range(iterations):
         mid = 0.5 * (t_low + t_high)
         f_mid = math.remainder(
-            _body_lon_speed_tt(body, mid, sidereal=sidereal)[0] - target_lon, 360.0
+            _body_lon_speed_tt(
+                body, mid, sidereal=sidereal, observed_models=observed_models
+            )[0]
+            - target_lon,
+            360.0,
         )
         if f_mid == 0.0:
             return mid
@@ -133,10 +144,13 @@ def _bisect_orb_boundary(
     *,
     sidereal: bool,
     iterations: int = 24,
+    observed_models: set[str] | None = None,
 ) -> float:
     for _ in range(iterations):
         mid = 0.5 * (t_in + t_out)
-        lon_m, _ = _body_lon_speed_tt(body, mid, sidereal=sidereal)
+        lon_m, _ = _body_lon_speed_tt(
+            body, mid, sidereal=sidereal, observed_models=observed_models
+        )
         if abs(math.remainder(lon_m - target_lon, 360.0)) <= orb_limit:
             t_in = mid
         else:
@@ -151,11 +165,16 @@ def _bisect_station(
     *,
     sidereal: bool,
     iterations: int = 24,
+    observed_models: set[str] | None = None,
 ) -> float:
-    _, s_low = _body_lon_speed_tt(body, t_low, sidereal=sidereal)
+    _, s_low = _body_lon_speed_tt(
+        body, t_low, sidereal=sidereal, observed_models=observed_models
+    )
     for _ in range(iterations):
         mid = 0.5 * (t_low + t_high)
-        _, s_mid = _body_lon_speed_tt(body, mid, sidereal=sidereal)
+        _, s_mid = _body_lon_speed_tt(
+            body, mid, sidereal=sidereal, observed_models=observed_models
+        )
         if (s_low < 0.0 and s_mid < 0.0) or (s_low > 0.0 and s_mid > 0.0):
             t_low, s_low = mid, s_mid
         else:
@@ -173,6 +192,7 @@ def _find_orb_entry_exit(
     t_peak: float,
     *,
     sidereal: bool,
+    observed_models: set[str] | None = None,
 ) -> tuple[str | None, str | None]:
     entry_at: str | None = None
     exit_at: str | None = None
@@ -188,11 +208,18 @@ def _find_orb_entry_exit(
                 ts[left_idx],
                 ts[left_idx - 1],
                 sidereal=sidereal,
+                observed_models=observed_models,
             )
             entry_at = _format_tt_utc(t_entry)
     else:
         t_entry = _bisect_orb_boundary(
-            body, target_lon, orb_limit, t_peak, ts[center_idx], sidereal=sidereal
+            body,
+            target_lon,
+            orb_limit,
+            t_peak,
+            ts[center_idx],
+            sidereal=sidereal,
+            observed_models=observed_models,
         )
         entry_at = _format_tt_utc(t_entry)
 
@@ -208,11 +235,18 @@ def _find_orb_entry_exit(
                 ts[right_idx],
                 ts[right_idx + 1],
                 sidereal=sidereal,
+                observed_models=observed_models,
             )
             exit_at = _format_tt_utc(t_exit)
     else:
         t_exit = _bisect_orb_boundary(
-            body, target_lon, orb_limit, t_peak, ts[right_idx], sidereal=sidereal
+            body,
+            target_lon,
+            orb_limit,
+            t_peak,
+            ts[right_idx],
+            sidereal=sidereal,
+            observed_models=observed_models,
         )
         exit_at = _format_tt_utc(t_exit)
     return entry_at, exit_at
@@ -564,6 +598,7 @@ def _build_transit_range_scan(
                                     i,
                                     t_stat,
                                     sidereal=sidereal,
+                                    observed_models=observed_models,
                                 )
                                 ev = {
                                     "source": body,
@@ -592,29 +627,23 @@ def _build_transit_range_scan(
         aspect_events[:max_hits] if max_hits is not None else aspect_events
     )
     basis_src = natal_subject.calculation_basis
-    downgraded_models = sorted(
-        m for m in observed_models if is_downgraded_ephemeris_model(m)
+    natal_model = basis_src.get("ephemeris_model")
+    summary_model, sorted_models = summarize_observed_models(
+        [
+            natal_model if isinstance(natal_model, str) else None,
+            *observed_models,
+        ]
     )
-    scan_models = sorted(observed_models)
-    effective_model = (
-        downgraded_models[0]
-        if downgraded_models
-        else (
-            scan_models[0]
-            if scan_models
-            else basis_src.get("ephemeris_model", "swisseph")
-        )
-    )
-    calculation_basis: dict[str, Any] = {
+    basis_payload: dict[str, Any] = {
         "engine_backend": basis_src.get("engine_backend", "fatebridge-offline"),
-        "ephemeris_model": effective_model,
+        "ephemeris_model": summary_model or basis_src.get("ephemeris_model", "swieph"),
         "time_scale": "TT",
         "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
     }
-    if len(scan_models) > 1:
-        calculation_basis["ephemeris_models"] = scan_models
+    if len(sorted_models) > 1:
+        basis_payload["ephemeris_models"] = sorted_models
     payload: dict[str, Any] = {
-        "calculation_basis": calculation_basis,
+        "calculation_basis": basis_payload,
         "window_start": ws_label,
         "window_end": we_label,
         "location": {

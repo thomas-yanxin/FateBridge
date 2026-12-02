@@ -243,7 +243,7 @@ fatebridge read out/batch.json bazi compat --fields four_pillars
 - **第 3 层 · 通用审计视图（`include=["audit"]`）**：所有工具均提供通用 `"audit"` 视图（由 `run_metadata.omitted_views` 自动宣告）。默认交付自动裁剪学术书目/规则版本溯源、历法/星历工程依据、常态静默项以及高熵回执字段；传入 `include=["audit"]` 即在核心层基础上一次性恢复全部学术/工程溯源与完整执行回执（不影响领域 `omit_views` 折叠），传入 `include=["*"]` 则无损返回全量业务载荷、全部溯源与完整回执（此时不输出 `omitted_views` / `omitted_fields`）。
 - **`include` 与 `fields` 可组合控制（严格无损）**：
   - `include` 支持领域 `omit_views` / `evidence_views` 视图名、通用 `"audit"`、点号路径（支持通配 `*`）或 `["*"]`。
-  - `fields` 支持直接传入已声明视图名（如 `fields=["interactions"]`）、点号对象路径（支持 `*` 通配，如 `scopes.*.mutagen_natal_links`）或 `"audit"`；路径从输出根开始，针对完整规范结果执行严格白名单投影（不支持数组数字索引，传入返回 `non_object_projection_path`）。
+  - `fields` 支持直接传入已声明视图名（如 `fields=["interactions"]`）、点号对象路径（支持 `*` 通配，如 `scopes.*.mutagen_natal_links`）、`"audit"`（按需展开 Tier-2 审计字段与完整 `run_metadata` 回执）或 `"run_metadata"`（仅展开完整执行回执）；路径从输出根开始，针对完整规范结果执行严格白名单投影（不支持数组数字索引，传入返回 `non_object_projection_path`）。
   - 同时传入 `include` 与 `fields` 时，先由 `include` 解锁目标视图或 `"audit"`（决定是否在投影结果内保留对应切片的完整审计字段与完整 `run_metadata` 回执），再由 `fields` 对展开结果做最终白名单裁剪，且 `hits_truncated`、`engine_is_approximate`/`ephemeris_model`、`replay_overrides` 等可操作信号在 `fields` 投影下依然强制保留。无效路径或视图名返回 `validation_error`（`unknown_projection_path`、`retryable=false`）并在 `constraints.available`（含根键与可用视图名）和 `suggestions` 给出候选；使用 `fields` 时不输出 `omitted_views` / `omitted_fields`，若不存在可操作告警且未显式投影 `run_metadata`（或未组合 `include=["audit"]`）则完全省略 `run_metadata`。
 
 ```bash
@@ -308,7 +308,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
 | `unknown_tool` | `unknown_tool` | 各端发现路由（`/api/tools?tool=...`、`discover_tools`、`fatebridge discover`、`fatebridge.discover`）、执行入口（`/api/{tool}`、MCP `run_calculation`/未知网关工具、CLI 未知命令、Python `fatebridge.run`）与 `batch` 单条调用统一返回顶层 `error_code="unknown_tool"` 并在 `issues[].constraints.suggestions` 给出近义建议 |
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
-| `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
+| `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `required_swiss_backend_unavailable` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
 
 **端差异说明**：MCP 失败返回原生 `isError=true`（FastMCP Python Client 读取 `structuredContent` 须传 `raise_on_error=False`）。CLI 成功退出码为 `0`，计算/校验错误为 `1`，用法错误（及未知 CLI 工具命令 / `discover` 未知工具 404）为 `2`；结构化输出与错误 JSON 写往 stdout，诊断日志写往 stderr。更多排错见[故障排除](../developer/troubleshooting.md)。
 

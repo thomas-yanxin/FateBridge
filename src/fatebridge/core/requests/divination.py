@@ -515,6 +515,9 @@ class SuZhanRequest(_LocalChartSystemFields):
 class NumerologyBirthRequest(FateBridgeBaseRequest):
     """Shared birth clock, timezone, longitude and gender fields for Canping and Heluo."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "use_true_solar_time=true requires birth_longitude (or supported birth_place)",
+    )
     input_profile: ClassVar[str | None] = "numerology_birth_clock"
     profile_fields: ClassVar[tuple[str, ...] | None] = (
         "birth_year",

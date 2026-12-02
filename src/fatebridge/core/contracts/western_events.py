@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -16,13 +16,13 @@ from fatebridge.core.contracts.astro import (
 )
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
+    FULL_FACT,
     AuditOutput,
     OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     C04UT1Evidence,
     WesternUTCRepresentation,
 )
@@ -33,6 +33,7 @@ from fatebridge.core.contracts.midpoints import (
 from fatebridge.core.contracts.western import (
     SystemOutput,
     WesternCalculationBasis,
+    WesternEventAnalysisContext,
     WesternPoint,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
@@ -693,7 +694,7 @@ class Horary(SystemOutput):
     turned_house: int | None = None
     ascendant: WesternPoint | None = None
     moon: HoraryMoon | None = None
-    significators: HorarySignificators | None = None
+    significators: Annotated[HorarySignificators | None, FULL_FACT] = None
     planets: dict[str, HoraryPlanet] | None = None
     chart_almuten: dict[str, OpenJsonValue] | None = None
     antiscia_contacts: list[HoraryAntisciaContact] | None = None
@@ -832,20 +833,21 @@ class PlanetReturn(PartialOutput):
 
 class ExtraReturns(SystemOutput):
     ephemeris_model: str | None = AUDIT_FACT
+    calculation_basis: WesternCalculationBasis | None = None
     reference_datetime: str | None = None
-    returns: list[PlanetReturn] | None = None
+    returns: Annotated[list[PlanetReturn] | None, FULL_FACT] = None
     window_start: str | None = None
     window_end: str | None = None
 
 
 class Mundane(SystemOutput):
     calculation_basis: WesternCalculationBasis | None = None
-    ingress_term: str | None = None
+    ingress_term: Annotated[str | None, FULL_FACT] = None
     ingress_datetime_local: str | None = None
     ingress_datetime_utc: str | None = None
     ascendant: WesternPoint | None = None
     midheaven: WesternPoint | None = None
-    points: dict[str, WesternPoint] | None = None
+    points: Annotated[dict[str, WesternPoint] | None, FULL_FACT] = None
 
 
 class ElectionFactor(PartialOutput):
@@ -882,6 +884,7 @@ class ElectionMoon(PartialOutput):
     elongation_degrees: float | None = None
     solar_condition: str | None = None
     motion_basis: HoraryMotionBasis | None = None
+    next_applying_aspect: dict[str, OpenJsonValue] | None = None
 
 
 class ElectionAscendant(PartialOutput):
@@ -973,31 +976,37 @@ class Election(PartialOutput):
 
 class MundaneIngressChartOutput(Mundane, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternEventAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
 
 
 class PlanetaryReturnsOutput(ExtraReturns, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternEventAnalysisContext | None = None
     analysis_type: str | None = None
     engine: str | None = None
 
 
 class HoraryChartOutput(Horary, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternEventAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_conversion: WesternCivilCalendarConversion | None = None
     clock_conversion: WesternEventClockConversion | None = None
     engine: str | None = None
+    perfection: Annotated[HoraryPerfection | None, FULL_FACT] = None
 
 
 class EvaluateElectionTimeOutput(Election, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: WesternEventAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_conversion: WesternCivilCalendarConversion | None = None
     clock_conversion: WesternEventClockConversion | None = None
     engine: str | None = None
+    system: Annotated[str | None, FULL_FACT] = None
+    topic_id: Annotated[str | None, FULL_FACT] = None
+    moon: Annotated[ElectionMoon | None, FULL_FACT] = None
+    planetary_hour: dict[str, OpenJsonValue] | None = None
+    planetary_hour_match: bool | None = None

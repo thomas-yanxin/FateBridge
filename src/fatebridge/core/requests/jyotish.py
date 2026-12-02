@@ -45,7 +45,7 @@ class VedicChartRequest(FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
@@ -107,7 +107,7 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(

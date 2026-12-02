@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import JsonValue
 
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
+    FULL_FACT,
     AuditOutput,
     PartialOutput,
     ProjectedOutput,
@@ -30,6 +33,7 @@ class ClassicalHexagram(PartialOutput):
     daxiang: str | None = None
     yaoci: list[ClassicalLine] | None = None
     special: ClassicalLine | None = None
+    source_url: str | None = AUDIT_FACT
     source_revision: int | None = AUDIT_FACT
 
 
@@ -294,5 +298,7 @@ class Meihua(PartialOutput):
 class MeihuaCastOutput(Meihua, ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_type: str | None = None
-    analysis_context: dict[str, JsonValue] | None = None
-    interpretation: dict[str, JsonValue] | None = None
+    analysis_context: Annotated[dict[str, JsonValue] | None, FULL_FACT] = None
+    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    interpretation: Annotated[dict[str, JsonValue] | None, FULL_FACT] = None

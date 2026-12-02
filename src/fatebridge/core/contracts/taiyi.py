@@ -13,9 +13,9 @@ from fatebridge.core.contracts.base import (
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     FourPillars,
+    SanShiAnalysisContext,
     SolarTerm,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
@@ -1096,6 +1096,7 @@ class TaiyiCalendarRules(PartialOutput):
     shiji_profile: str | None = None
     historical_calendar: TaiyiHistoricalYearCalendar | None = None
     civil_lunar_calendar: TaiyiCivilLunarCalendar | None = None
+    used_lunar_date: str | None = None
     month_profile: str | None = None
     month_origin: TaiyiMonthOrigin | None = None
     input_calendar: str | None = None
@@ -1213,7 +1214,7 @@ class Taiyi(PartialOutput):
 
 class TaiyiOutput(ProjectedOutput, Taiyi):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
