@@ -270,7 +270,14 @@ def test_active_structure_strength_diaohou_and_month_duty() -> None:
     res_cc = analyze_elements_and_structure(cong_cai)
     assert res_cc["favorable_elements"]
     assert res_cc["structure_profile"]["assessment_status"] == "adjudicated"
-    assert "从" in res_cc["structure_profile"]["dominant_structure"]["label"]
+    assert "reason" not in res_cc["structure_profile"]["dominant_structure"]
+    assert "classical_adjudication" not in res_cc["day_master"]
+    assert res_cc["strength_model"]["method_id"] == "bazi_engineering_strength_v1"
+    assert (
+        res_cc["strength_model"]["basis"]
+        == "engineering_weights_not_unique_classical_rule"
+    )
+    assert "从" in res_cc["strength_model"]["special_structure"]["label"]
 
     # 2. 专旺格 (曲直仁寿格): 寅卯辰三会东方木局、扶身极旺无金破局
     zhuan_wang = {
@@ -281,10 +288,8 @@ def test_active_structure_strength_diaohou_and_month_duty() -> None:
     }
     res_zw = analyze_elements_and_structure(zhuan_wang)
     assert res_zw["structure_profile"]["assessment_status"] == "adjudicated"
-    assert (
-        res_zw["structure_profile"]["dominant_structure"]["key"] == "zhuan_wang_qu_zhi"
-    )
-    assert "wood" in res_zw["favorable_elements"]
+    assert res_zw["strength_model"]["special_structure"]["key"] == "zhuan_wang_qu_zhi"
+    assert "wood" in res_zw["strength_model"]["favorable_elements"]
 
     # 3. 人元司令分野 profile distinction at day 6.0 of 巳月:
     # 《三命通会》巳月: 戊7 庚5 丙18 -> day 6.0 is 戊

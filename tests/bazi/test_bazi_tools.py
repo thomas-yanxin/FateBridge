@@ -8,6 +8,7 @@ import fatebridge.services.bazi as bazi_service
 from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
+from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.services.bazi import _resolve_analysis_date, calculate_bazi_birth
 from fatebridge.services.bazi_timing import (
     calculate_comprehensive_timing,
@@ -572,9 +573,57 @@ def test_bazi_overview_retains_structure_formation_and_ten_gods_across_transport
         == business(protocol.structured_content)
         == business(output)
     )
-    assert output["day_master"]["strength"] == expected_strength
+    assert "classical_adjudication" not in output["day_master"]
+    assert "strength_model" not in output
     dominant = output["structure_profile"]["dominant_structure"]
     assert dominant["label"] == expected_structure
     assert dominant["formation_status"] == expected_status
-    assert {"formation_status", "obstructions", "rescues", "reason"} <= dominant.keys()
+    assert {
+        "formation_status",
+        "obstructions",
+        "rescues",
+        "transparent_stems",
+    } <= dominant.keys()
+    assert "reason" not in dominant
     assert set(output["ten_gods"]) == {"year", "month", "day", "hour"}
+
+    req = spec.request_model(**case_input)
+    default_raw = execute_with_receipt(
+        spec, req, options=ExecutionOptions(as_of="2026-10-12T02:00:00Z")
+    )
+    default_output = deliver_response(default_raw, spec=spec, request=req)
+    assert "strength" not in default_output["day_master"]
+    assert "support_share" not in default_output["day_master"]
+    assert "engineering_index" not in default_output["day_master"]
+    assert "classical_adjudication" not in default_output["day_master"]
+    assert "strength_model" not in default_output
+    assert "favorable_elements" not in default_output
+    assert "avoid_elements" not in default_output
+    assert "useful_elements" not in default_output["structure_profile"]
+    assert (
+        "useful_elements"
+        not in default_output["structure_profile"]["dominant_structure"]
+    )
+    assert (
+        "avoid_elements"
+        not in default_output["structure_profile"]["dominant_structure"]
+    )
+    assert "strength_model" in default_output["run_metadata"]["omitted_views"]
+
+    model_fields = ["day_master", "strength_model", "favorable_elements"]
+    model_params = {"include": ["strength_model"], "fields": model_fields}
+    _, _, _, model_output = surface_calls(
+        spec,
+        case_input,
+        params={**model_params, "as_of": "2026-10-12T02:00:00Z"},
+        options={**model_params, "as_of": "2026-10-12T02:00:00Z"},
+        flags=["--include", "strength_model", "--fields", *model_fields],
+        cli_first=False,
+    )
+    assert model_output["day_master"]["strength"] == expected_strength
+    assert model_output["strength_model"]["strength_level"] == expected_strength
+    assert model_output["strength_model"]["method_id"] == "bazi_engineering_strength_v1"
+    assert (
+        model_output["strength_model"]["basis"]
+        == "engineering_weights_not_unique_classical_rule"
+    )

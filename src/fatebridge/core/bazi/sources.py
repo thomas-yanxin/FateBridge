@@ -58,7 +58,11 @@ def input_consistency(values: list[str]) -> dict[str, Any]:
 
 
 def compare_registered_annotations(
-    pillars: Mapping[str, tuple[str, str]], computed_strength: str | None
+    pillars: Mapping[str, tuple[str, str]],
+    computed_strength: str | None,
+    *,
+    strength_model_name: str | None = None,
+    strength_model_basis: str | None = None,
 ) -> dict[str, Any]:
     index, metadata = _load_annotations_index()
     key = tuple("".join(pillars[p]) for p in ORDER)
@@ -96,6 +100,22 @@ def compare_registered_annotations(
     return {
         "status": status,
         "computed_strength": computed_strength,
+        "strength_model": (
+            strength_model_name
+            or (
+                "bazi_engineering_strength_v1"
+                if computed_strength is not None
+                else None
+            )
+        ),
+        "strength_model_basis": (
+            strength_model_basis
+            or (
+                "engineering_weights_not_unique_classical_rule"
+                if computed_strength is not None
+                else "not_evaluated"
+            )
+        ),
         "literal_match_count": len(rows),
         "known_annotation_count": len(known),
         "unknown_or_unannotated_count": len(rows) - len(known),

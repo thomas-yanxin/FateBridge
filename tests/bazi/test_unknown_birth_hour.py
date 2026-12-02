@@ -87,8 +87,14 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
         spec=specs["bazi_overview"],
     )
     assert overview["four_pillars"]["hour"] is None
-    assert set(overview["ten_gods"]) == {"year", "month", "day"}
+    assert {"year", "month", "day"} <= overview["ten_gods"].keys()
+    assert overview["ten_gods"]["status"] == "boundary_ambiguous"
+    assert overview["ten_gods"]["day"] is None
+    assert len(overview["ten_gods"]["candidates"]) >= 2
+    assert overview["structure_profile"]["assessment_status"] == "boundary_ambiguous"
+    assert overview["day_master"].get("strength") is None
     assert overview["coverage"]["mode"] == "three_pillars_hour_unknown"
+    assert "day" in overview["coverage"]["boundary_sensitive_pillars"]
     assert overview["coverage"]["computed_pillars"] == ["year", "month", "day"]
     assert overview["coverage"]["boundary_sensitive_pillars"] == ["day"]
     assert overview["coverage"]["known_pillars"] == ["year", "month"]
@@ -361,9 +367,13 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
         star["pillar"] != "hour"
         for star in mixed_full["directional_ten_gods"]["person1_to_person2"]["stars"]
     )
-    assert any(
-        star["pillar"] == "hour"
-        for star in mixed_full["directional_ten_gods"]["person2_to_person1"]["stars"]
+    p2_to_p1 = mixed_full["directional_ten_gods"]["person2_to_person1"]
+    assert p2_to_p1["status"] == "boundary_ambiguous"
+    assert p2_to_p1["target_day_stem"] is None
+    assert p2_to_p1["candidates"]
+    assert all(
+        any(star["pillar"] == "hour" for star in cand["conditional_stars"])
+        for cand in p2_to_p1["candidates"]
     )
     assert compact_json_bytes(mixed_out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
@@ -463,3 +473,128 @@ def test_batch_unknown_birth_hour_end_to_end() -> None:
     assert len(by_id["bm"]["monthly_timeline"]) == 3
     assert _resolve(by_id["jk"]["birth_year_derivation"])["birth_year_ganzhi"] == "癸未"
     assert _resolve(by_id["lr"]["birth_year_derivation"])["natal_branch"] == "未"
+
+
+def test_unknown_hour_1990_05_15_never_adjudicates_and_guards_day_anchors() -> None:
+    specs = {s.name: s for s in get_specs(["bazi_overview", "bazi_birth_chart"])}
+    base_kwargs: dict[str, object] = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_time_unknown": True,
+        "birth_timezone": "Asia/Shanghai",
+        "gender": "male",
+    }
+
+    bo_req = BaziOverviewRequest(**base_kwargs)
+    bo_raw = execute_with_receipt(
+        specs["bazi_overview"],
+        bo_req,
+        options=ExecutionOptions(as_of="2026-10-12T02:00:00Z"),
+    )
+    bo_default = deliver_response(bo_raw, spec=specs["bazi_overview"], request=bo_req)
+    bo_full = deliver_response(
+        bo_raw,
+        spec=specs["bazi_overview"],
+        request=bo_req,
+        include=["strength_model"],
+    )
+
+    assert compact_json_bytes(bo_default) <= DEFAULT_PAYLOAD_BUDGET_BYTES
+    assert [c["pillar"] for c in bo_default["coverage"]["day_pillar_candidates"]] == [
+        "庚辰",
+        "辛巳",
+    ]
+    assert bo_default["coverage"]["boundary_sensitive_pillars"] == ["day"]
+    assert bo_default["structure_profile"]["assessment_status"] == "boundary_ambiguous"
+    assert "strength" not in bo_default["day_master"]
+    assert "strength_model" not in bo_default
+    assert bo_full["day_master"]["strength"] is None
+    assert bo_full["favorable_elements"] is None
+    assert bo_full["strength_model"]["status"] == "boundary_ambiguous"
+    assert bo_full["strength_model"]["strength_level"] is None
+    assert (
+        bo_full["strength_model"]["basis"]
+        == "engineering_weights_not_unique_classical_rule"
+    )
+    assert len(bo_full["strength_model"]["candidates"]) == 2
+
+    bc_req = BaziBirthRequest(**base_kwargs)
+    bc_raw = execute_with_receipt(
+        specs["bazi_birth_chart"],
+        bc_req,
+        options=ExecutionOptions(as_of="2026-10-12T02:00:00Z"),
+    )
+    bc_default = deliver_response(
+        bc_raw, spec=specs["bazi_birth_chart"], request=bc_req
+    )
+    assert compact_json_bytes(bc_default) <= DEFAULT_PAYLOAD_BUDGET_BYTES
+    assert bc_default["three_origins"]["taiyuan"]["status"] == "boundary_ambiguous"
+    assert bc_default["three_origins"]["taiyuan"]["ten_god"] is None
+    assert bc_default["kongwang"]["status"] == "boundary_ambiguous"
+    assert bc_default["kongwang"]["day_kongwang"] is None
+    assert bc_default["timing_overview"]["liunian"]["status"] == "boundary_ambiguous"
+    assert bc_default["timing_overview"]["liunian"]["stem_ten_god"] is None
+
+
+def test_unknown_hour_lichun_2003_02_04_guards_year_and_month_derivations() -> None:
+    specs = {s.name: s for s in get_specs(["bazi_overview", "bazi_birth_chart"])}
+    kwargs: dict[str, object] = {
+        "birth_year": 2003,
+        "birth_month": 2,
+        "birth_day": 4,
+        "birth_time_unknown": True,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_place": "北京",
+        "gender": "male",
+    }
+
+    bo_req = BaziOverviewRequest(**kwargs)
+    bo_default = deliver_response(
+        execute_with_receipt(
+            specs["bazi_overview"],
+            bo_req,
+            options=ExecutionOptions(as_of="2026-10-12T02:00:00Z"),
+        ),
+        spec=specs["bazi_overview"],
+        request=bo_req,
+    )
+    assert compact_json_bytes(bo_default) <= DEFAULT_PAYLOAD_BUDGET_BYTES
+    assert set(bo_default["coverage"]["boundary_sensitive_pillars"]) == {
+        "year",
+        "month",
+        "day",
+    }
+    assert [c["pillar"] for c in bo_default["coverage"]["year_pillar_candidates"]] == [
+        "壬午",
+        "癸未",
+    ]
+    assert [c["pillar"] for c in bo_default["coverage"]["month_pillar_candidates"]] == [
+        "癸丑",
+        "甲寅",
+    ]
+
+    bc_req = BaziBirthRequest(**kwargs)
+    bc_default = deliver_response(
+        execute_with_receipt(
+            specs["bazi_birth_chart"],
+            bc_req,
+            options=ExecutionOptions(as_of="2026-10-12T02:00:00Z"),
+        ),
+        spec=specs["bazi_birth_chart"],
+        request=bc_req,
+    )
+    assert compact_json_bytes(bc_default) <= DEFAULT_PAYLOAD_BUDGET_BYTES
+    assert bc_default["three_origins"]["taiyuan"]["status"] == "boundary_ambiguous"
+    assert bc_default["three_origins"]["taiyuan"]["anchor_pillar"] == "month"
+    assert bc_default["three_origins"]["taiyuan"]["pillar"] is None
+    assert bc_default["kongwang"]["status"] == "boundary_ambiguous"
+    assert bc_default["kongwang"]["year_kongwang"] is None
+    assert (
+        bc_default["timing_overview"]["dayun"]["status"] == "dayun_boundary_uncertain"
+    )
+    assert bc_default["timing_overview"]["dayun"]["current_dayun"] is None
+    assert bc_default["timing_overview"]["dayun"]["first_dayun"] is None
+    assert [
+        c["dayun_pillar"] for c in bc_default["timing_overview"]["dayun"]["candidates"]
+    ] == ["丙辰", "辛亥"]

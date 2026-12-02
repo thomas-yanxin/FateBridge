@@ -586,9 +586,13 @@ def test_birth_strength_uses_one_assessment_on_every_transport(
     for birth in births:
         assert "element_distribution_adjusted" not in birth
         assert "element_relations" not in birth
-        adjudication = birth["day_master"]["classical_adjudication"]
-        assert adjudication["status"] == "adjudicated"
-        assert adjudication["body_strength"] == "balanced"
+        assert "classical_adjudication" not in birth["day_master"]
+        strength_model = birth["strength_model"]
+        assert strength_model["status"] == "adjudicated"
+        assert strength_model["strength_level"] == "balanced"
+        assert (
+            strength_model["basis"] == "engineering_weights_not_unique_classical_rule"
+        )
         assert birth["element_seasonal_phase"] == {
             "wood": "resting",
             "fire": "prosperous",
