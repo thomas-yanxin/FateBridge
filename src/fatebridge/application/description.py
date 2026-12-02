@@ -6,7 +6,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from functools import lru_cache
 from types import MappingProxyType
-from typing import Literal, get_args, get_origin
+from typing import Annotated, Literal, get_args, get_origin
 
 from pydantic import BaseModel
 from pydantic.fields import FieldInfo
@@ -22,6 +22,7 @@ from fatebridge.application.tool_spec import (
 )
 from fatebridge.core.public_output import (
     AUDIT_VIEW_NAME,
+    is_audit_model,
     is_audit_schema_field,
 )
 from fatebridge.core.schema_cache import model_schema
@@ -181,7 +182,7 @@ def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
 
 
 def _format_default_value(value: object) -> str | None:
-    """Format a non-None, non-empty scalar/literal/list default for compact signatures."""
+    """Format a scalar, literal, container, or BaseModel default for compact signatures."""
     if value is None:
         return None
     if isinstance(value, bool):
@@ -192,7 +193,7 @@ def _format_default_value(value: object) -> str | None:
         return value if value != "" else None
     if isinstance(value, (list, tuple)):
         if not value:
-            return None
+            return "[]"
         formatted_items: list[str] = []
         for item in value:
             item_text = _format_default_value(item)
@@ -200,6 +201,12 @@ def _format_default_value(value: object) -> str | None:
                 return None
             formatted_items.append(item_text)
         return "[" + ",".join(formatted_items) + "]"
+    if isinstance(value, dict):
+        if not value:
+            return "{}"
+        return None
+    if isinstance(value, BaseModel):
+        return "{}"
     return None
 
 
@@ -295,20 +302,66 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
     }
 
 
-def _brief_type_label(annotation: object) -> str:
+def _extract_numeric_bounds(
+    annotation: object,
+) -> tuple[int | float | None, int | float | None]:
+    """Extract Ge/Le bounds from Annotated metadata (including FieldInfo wrappers)."""
+    ge: int | float | None = None
+    le: int | float | None = None
+    current = annotation
+    while get_origin(current) is Annotated:
+        args = get_args(current)
+        for meta in args[1:]:
+            candidates = getattr(meta, "metadata", None)
+            items = candidates if isinstance(candidates, Iterable) else (meta,)
+            for item in items:
+                item_ge = getattr(item, "ge", None)
+                item_le = getattr(item, "le", None)
+                if isinstance(item_ge, (int, float)) and not isinstance(item_ge, bool):
+                    ge = item_ge
+                if isinstance(item_le, (int, float)) and not isinstance(item_le, bool):
+                    le = item_le
+        current = args[0]
+    return ge, le
+
+
+def _apply_bounds_suffix(
+    label: str, ge: int | float | None, le: int | float | None
+) -> str:
+    if "(" in label:
+        return label
+    if ge is not None and le is not None:
+        return f"{label}({ge}..{le})"
+    if ge is not None:
+        return f"{label}(>={ge})"
+    if le is not None:
+        return f"{label}(<={le})"
+    return label
+
+
+def _brief_type_label(annotation: object, *, preserve_null: bool = False) -> str:
+    ge, le = _extract_numeric_bounds(annotation)
     unwrapped = unwrap_annotated(annotation)
     if get_origin(unwrapped) in UNION_ORIGINS:
-        non_none = [a for a in get_args(unwrapped) if a is not type(None)]
+        args = get_args(unwrapped)
+        has_none = type(None) in args
+        non_none = [a for a in args if a is not type(None)]
         if len(non_none) == 1:
-            return _brief_type_label(non_none[0])
-        labels = list(dict.fromkeys(_brief_type_label(a) for a in non_none))
+            base_label = _apply_bounds_suffix(
+                _brief_type_label(non_none[0], preserve_null=False), ge, le
+            )
+            return f"{base_label}|null" if (preserve_null and has_none) else base_label
+        labels = list(
+            dict.fromkeys(_brief_type_label(a, preserve_null=False) for a in non_none)
+        )
         if len(labels) <= 3 or all(
             isinstance(unwrap_annotated(a), type)
             and issubclass(unwrap_annotated(a), BaseModel)  # type: ignore[arg-type]
             for a in non_none
         ):
-            return "|".join(labels)
-        return "union"
+            joined = "|".join(labels)
+            return f"{joined}|null" if (preserve_null and has_none) else joined
+        return "union|null" if (preserve_null and has_none) else "union"
     origin = get_origin(unwrapped)
     if origin is Literal:
         args = get_args(unwrapped)
@@ -317,17 +370,28 @@ def _brief_type_label(annotation: object) -> str:
     if origin is list:
         args = get_args(unwrapped)
         if args:
+            elem_unwrapped = unwrap_annotated(args[0])
+            elem_has_none = get_origin(elem_unwrapped) in UNION_ORIGINS and type(
+                None
+            ) in get_args(elem_unwrapped)
             inner_base = unwrap_optional(args[0])
             if isinstance(inner_base, type) and issubclass(inner_base, BaseModel):
-                return f"list[{inner_base.__name__}]"
-            inner = _brief_type_label(args[0])
-            if len(inner) <= 12:
-                return f"list[{inner}]"
+                suffix = "|null" if elem_has_none else ""
+                return f"list[{inner_base.__name__}{suffix}]"
+            inner = _brief_type_label(args[0], preserve_null=True)
+            return f"list[{inner}]"
         return "list"
     if origin is dict:
+        args = get_args(unwrapped)
+        if len(args) == 2:
+            key_label = _brief_type_label(args[0], preserve_null=True)
+            val_label = _brief_type_label(args[1], preserve_null=True)
+            return f"dict[{key_label},{val_label}]"
         return "dict"
+    if unwrapped is object:
+        return "json"
     if isinstance(unwrapped, type):
-        return unwrapped.__name__
+        return _apply_bounds_suffix(unwrapped.__name__, ge, le)
     return "json"
 
 
@@ -624,13 +688,14 @@ def _collect_input_constraints(request_model: type[BaseModel]) -> list[str]:
     return constraints
 
 
-def _compact_input_signature(
-    spec: ToolSpec,
+def _compact_input_for_model(
+    request_model: type[BaseModel],
+    *,
+    profiles: list[str] | None = None,
+    profiled_fields: set[str] | None = None,
 ) -> tuple[dict[str, object], dict[str, str]]:
-    """Emit required fields, MRO-derived shared input_profiles, window badge, constraints, tool-own optionals, and input_models."""
-    request_model = spec.request_model
-    profiles, profiled_fields = _resolve_input_profiles(spec)
-
+    """Emit required fields, optional shared input_profiles, window badge, constraints, optionals, and input_models."""
+    excluded = profiled_fields or set()
     required_fields = [
         (name, field_info)
         for name, field_info in request_model.model_fields.items()
@@ -639,8 +704,7 @@ def _compact_input_signature(
     optional_fields = [
         (name, request_model.model_fields[name])
         for name in _leaf_first_field_names(request_model)
-        if not request_model.model_fields[name].is_required()
-        and name not in profiled_fields
+        if not request_model.model_fields[name].is_required() and name not in excluded
     ]
     required = [
         _field_signature(name, field_info, is_required=True)
@@ -677,6 +741,16 @@ def _compact_input_signature(
     return signature, input_models
 
 
+def _compact_input_signature(
+    spec: ToolSpec,
+) -> tuple[dict[str, object], dict[str, str]]:
+    """Emit required fields, MRO-derived shared input_profiles, window badge, constraints, tool-own optionals, and input_models."""
+    profiles, profiled_fields = _resolve_input_profiles(spec)
+    return _compact_input_for_model(
+        spec.request_model, profiles=profiles, profiled_fields=profiled_fields
+    )
+
+
 def _build_omit_tree(omit_patterns: tuple[str, ...]) -> dict[str, object]:
     tree: dict[str, object] = {}
     for pattern in omit_patterns:
@@ -688,6 +762,38 @@ def _build_omit_tree(omit_patterns: tuple[str, ...]) -> dict[str, object]:
                 node[part] = child
             node = child
     return tree
+
+
+def _child_omit_tree(
+    omit_tree: dict[str, object] | None, key: str
+) -> dict[str, object] | None:
+    if not isinstance(omit_tree, dict):
+        return None
+    child = omit_tree.get(key)
+    return child if isinstance(child, dict) else None
+
+
+def _merge_omit_trees(
+    primary: dict[str, object] | None,
+    wildcard: dict[str, object] | None,
+) -> dict[str, object] | None:
+    if not isinstance(primary, dict):
+        return wildcard
+    if not isinstance(wildcard, dict):
+        return primary
+    merged: dict[str, object] = dict(primary)
+    for key, val in wildcard.items():
+        if key not in merged:
+            merged[key] = val
+        elif isinstance(merged[key], dict) and isinstance(val, dict):
+            sub_primary = merged[key]
+            assert isinstance(sub_primary, dict)
+            # Empty dict `{}` denotes a leaf omit and takes precedence over deeper paths.
+            if sub_primary and val:
+                merged[key] = _merge_omit_trees(sub_primary, val)
+            else:
+                merged[key] = {}
+    return merged
 
 
 def _visible_model_fields(
@@ -706,47 +812,68 @@ def _visible_model_fields(
     return visible
 
 
-def _item_model_skeleton(
+def _model_body_skeleton(
     model: type[BaseModel],
     omit_tree: dict[str, object] | None,
+    seen: frozenset[type[BaseModel]],
 ) -> str:
-    visible = [fname for fname, _ in _visible_model_fields(model, omit_tree)]
-    if not visible:
+    """Recursively expand core visible fields of a BaseModel with cycle protection."""
+    if model in seen:
+        return model.__name__
+    next_seen = seen | {model}
+    vis = _visible_model_fields(model, omit_tree)
+    if not vis:
         return "{}"
-    return "{" + ", ".join(visible) + "}"
+    star_omit = _child_omit_tree(omit_tree, "*")
+    parts = [
+        _nested_child_skeleton(
+            cfn,
+            cann,
+            _merge_omit_trees(_child_omit_tree(omit_tree, cfn), star_omit),
+            next_seen,
+        )
+        for cfn, cann in vis
+    ]
+    return "{" + ", ".join(parts) + "}"
 
 
 def _nested_child_skeleton(
     fname: str,
     annotation: object,
     sub_omit: dict[str, object] | None,
+    seen: frozenset[type[BaseModel]],
 ) -> str:
     unwrapped = unwrap_optional(annotation)
     origin = get_origin(unwrapped)
+    if origin in UNION_ORIGINS:
+        non_none = [a for a in get_args(unwrapped) if a is not type(None)]
+        model_branches: list[str] = []
+        for branch in non_none:
+            base = unwrap_annotated(branch)
+            if isinstance(base, type) and issubclass(base, BaseModel):
+                if not is_audit_model(base):
+                    model_branches.append(_model_body_skeleton(base, sub_omit, seen))
+        if model_branches:
+            deduped = list(dict.fromkeys(model_branches))
+            if len(deduped) == 1:
+                return f"{fname}: {deduped[0]}"
+            if len(deduped) <= 3:
+                return f"{fname}: {'|'.join(deduped)}"
+        return fname
     if origin is list:
         args = get_args(unwrapped)
         inner = unwrap_optional(args[0]) if args else None
         if isinstance(inner, type) and issubclass(inner, BaseModel):
-            star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
-            return (
-                f"{fname}: ["
-                f"{_item_model_skeleton(inner, star_omit if isinstance(star_omit, dict) else None)}"
-                "]"
-            )
+            star_omit = _child_omit_tree(sub_omit, "*")
+            return f"{fname}: [{_model_body_skeleton(inner, star_omit, seen)}]"
     if origin is dict:
         args = get_args(unwrapped)
         val = unwrap_optional(args[1]) if len(args) == 2 else None
         if isinstance(val, type) and issubclass(val, BaseModel):
-            star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
-            return (
-                f"{fname}: dict[str, "
-                f"{_item_model_skeleton(val, star_omit if isinstance(star_omit, dict) else None)}"
-                "]"
-            )
+            star_omit = _child_omit_tree(sub_omit, "*")
+            return f"{fname}: dict[str, {_model_body_skeleton(val, star_omit, seen)}]"
     if isinstance(unwrapped, type) and issubclass(unwrapped, BaseModel):
-        vis = [k for k, _ in _visible_model_fields(unwrapped, sub_omit)]
-        if 1 <= len(vis) <= 4:
-            return f"{fname}: {{{', '.join(vis)}}}"
+        return f"{fname}: {_model_body_skeleton(unwrapped, sub_omit, seen)}"
     return fname
 
 
@@ -756,6 +883,7 @@ def _root_type_skeleton(
     sub_omit: dict[str, object] | None,
     *,
     shallow: bool = False,
+    seen: frozenset[type[BaseModel]] = frozenset(),
 ) -> str | None:
     """Derive a typed structural skeleton from one output_model field annotation.
 
@@ -765,12 +893,18 @@ def _root_type_skeleton(
     if get_origin(unwrapped) in UNION_ORIGINS:
         non_none = [a for a in get_args(unwrapped) if a is not type(None)]
         if len(non_none) == 1:
-            return _root_type_skeleton(fname, non_none[0], sub_omit, shallow=shallow)
+            return _root_type_skeleton(
+                fname, non_none[0], sub_omit, shallow=shallow, seen=seen
+            )
         labels = list(
             dict.fromkeys(
                 lbl
                 for a in non_none
-                if (lbl := _root_type_skeleton(fname, a, sub_omit, shallow=shallow))
+                if (
+                    lbl := _root_type_skeleton(
+                        fname, a, sub_omit, shallow=shallow, seen=seen
+                    )
+                )
                 is not None
             )
         )
@@ -790,15 +924,8 @@ def _root_type_skeleton(
             if isinstance(inner, type) and issubclass(inner, BaseModel):
                 if shallow:
                     return "list[dict]"
-                star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
-                return (
-                    "["
-                    + _item_model_skeleton(
-                        inner,
-                        star_omit if isinstance(star_omit, dict) else None,
-                    )
-                    + "]"
-                )
+                star_omit = _child_omit_tree(sub_omit, "*")
+                return "[" + _model_body_skeleton(inner, star_omit, seen) + "]"
             inner_lbl = _brief_type_label(args[0])
             if len(inner_lbl) <= 12:
                 return f"list[{inner_lbl}]"
@@ -810,15 +937,8 @@ def _root_type_skeleton(
             if isinstance(val, type) and issubclass(val, BaseModel):
                 if shallow:
                     return "dict[str, dict]"
-                star_omit = sub_omit.get("*") if isinstance(sub_omit, dict) else None
-                return (
-                    "dict[str, "
-                    + _item_model_skeleton(
-                        val,
-                        star_omit if isinstance(star_omit, dict) else None,
-                    )
-                    + "]"
-                )
+                star_omit = _child_omit_tree(sub_omit, "*")
+                return "dict[str, " + _model_body_skeleton(val, star_omit, seen) + "]"
         return "dict"
     if isinstance(unwrapped, type):
         if issubclass(unwrapped, BaseModel):
@@ -827,29 +947,21 @@ def _root_type_skeleton(
                 return None if (sub_omit or unwrapped.model_fields) else "{}"
             if shallow or fname in _SHARED_META_OUTPUT_FIELDS:
                 return "{" + ", ".join(cfn for cfn, _ in vis) + "}"
-            parts = [
-                _nested_child_skeleton(
-                    cfn,
-                    cann,
-                    (
-                        csub
-                        if isinstance(sub_omit, dict)
-                        and isinstance(csub := sub_omit.get(cfn), dict)
-                        else None
-                    ),
-                )
-                for cfn, cann in vis
-            ]
-            return "{" + ", ".join(parts) + "}"
+            return _model_body_skeleton(unwrapped, sub_omit, seen)
         return unwrapped.__name__
     return "json"
 
 
-def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
-    omit_tree = _build_omit_tree(spec.default_omit)
+def _compact_output_shape_for_model(
+    output_model: type[BaseModel] | None,
+    *,
+    default_omit: tuple[str, ...] = (),
+) -> dict[str, str]:
+    omit_tree = _build_omit_tree(default_omit)
+    star_root = _child_omit_tree(omit_tree, "*")
     shape: dict[str, str] = {}
-    if spec.output_model is not None:
-        for fname, field_info in spec.output_model.model_fields.items():
+    if output_model is not None:
+        for fname, field_info in output_model.model_fields.items():
             if fname == "run_metadata":
                 continue
             if is_audit_schema_field(fname, field_info, depth=0):
@@ -860,8 +972,7 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
                 )
                 shape[f"{fname}*"] = skeleton or "omit"
                 continue
-            raw_sub = omit_tree.get(fname)
-            sub_omit = raw_sub if isinstance(raw_sub, dict) else None
+            sub_omit = _merge_omit_trees(_child_omit_tree(omit_tree, fname), star_root)
             skeleton = _root_type_skeleton(fname, field_info.annotation, sub_omit)
             if skeleton is None:
                 if sub_omit is not None:
@@ -878,6 +989,22 @@ def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
             else:
                 shape[fname] = "any"
     return shape
+
+
+def _compact_output_shape(spec: ToolSpec) -> dict[str, str]:
+    return _compact_output_shape_for_model(
+        spec.output_model, default_omit=spec.default_omit
+    )
+
+
+def describe_models_brief(
+    request_model: type[BaseModel],
+    output_model: type[BaseModel],
+) -> tuple[dict[str, object], dict[str, str], dict[str, str]]:
+    """Derive compact brief input signature, nested input_models, and output_shape from Pydantic models."""
+    input_sig, input_models = _compact_input_for_model(request_model)
+    output_shape = _compact_output_shape_for_model(output_model)
+    return input_sig, input_models, output_shape
 
 
 def _compact_evidence_views(spec: ToolSpec) -> dict[str, str]:

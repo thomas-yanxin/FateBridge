@@ -13,7 +13,6 @@ from fatebridge.core.contracts.base import (
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    CalendarContext,
     CivilPointEvidence,
     CivilPointLabelEvidence,
     FourPillars,
@@ -663,7 +662,6 @@ class CanpingOutput(ProjectedOutput):
     analysis_context: CanpingAnalysisContext | None = None
     analysis_type: str | None = None
     benming: Annotated[CanpingRow | None, FULL_FACT] = None
-    calendar_context: CalendarContext | None = None
     canping_timing: Annotated[CanpingTiming | None, FULL_FACT] = None
     day_palace_branch: str | None = None
     dayun: list[CanpingRow] | None = None

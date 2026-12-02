@@ -233,87 +233,6 @@ class MoiraPattern(PartialOutput):
     evidence: GuolaoPatternEvidence | None = None
 
 
-class GuolaoMoiraCounts(PartialOutput):
-    source_declarations: int | None = None
-    predicate_rules: int | None = None
-    aliases: int | None = None
-    evaluated: int | None = None
-    uncomputed: int | None = None
-    active: int | None = None
-    suppressed: int | None = None
-    unknown_conditions: int | None = None
-    unresolved_visibility: int | None = None
-    undefined_symbols: int | None = None
-
-
-class GuolaoMoiraRule(PartialOutput):
-    rule_id: str | None = None
-    source_line: int | None = None
-    polarity: Literal["good", "bad"] | None = None
-    priority: list[int] | None = None
-    never_output: bool | None = None
-    raw_state: Literal["uncomputed", "evaluating", "computed"] | None = None
-    value_status: (
-        Literal["known", "unknown", "undefined", "null", "uncomputed"] | None
-    ) = None
-    value: str | list[str] | None = None
-    condition_status: (
-        Literal["true", "false", "unknown", "undefined", "uncomputed"] | None
-    ) = None
-    condition_value: bool | None = None
-    hidden: bool | None = None
-    suppressed_by: list[str] | None = None
-    possibly_suppressed_by: list[str] | None = None
-    visibility: (
-        Literal["active", "suppressed", "unknown", "inactive", "internal", "uncomputed"]
-        | None
-    ) = None
-    missing_facts: list[str] | None = None
-    undefined_symbols: list[str] | None = None
-    evaluation_errors: list[str] | None = None
-
-
-class GuolaoMoiraAlias(PartialOutput):
-    name: str | None = None
-    rule_id: str | None = None
-    source_line: int | None = None
-    status: (
-        Literal[
-            "active", "suppressed", "unknown", "inactive", "undefined", "uncomputed"
-        ]
-        | None
-    ) = None
-    visible: bool | None = None
-
-
-class GuolaoMoiraEvaluation(PartialOutput):
-    profile_id: str | None = None
-    source_commit: str | None = None
-    scope: str | None = None
-    fact_provenance: dict[str, str] | None = None
-    counts: GuolaoMoiraCounts | None = None
-    rules: list[GuolaoMoiraRule] | None = None
-    aliases: list[GuolaoMoiraAlias] | None = None
-
-
-class GuolaoMoiraCalendar(PartialOutput):
-    year_pillar: str | None = None
-    month_pillar: str | None = None
-    hour_branch: str | None = None
-    lunar_day: int | None = None
-    provenance: dict[str, str] | None = None
-
-
-class GuolaoMoiraSourceProvider(AuditOutput):
-    profile_id: str | None = None
-    source_commit: str | None = None
-    source_url: str | None = None
-    calendar: GuolaoMoiraCalendar | None = None
-    known_absent: list[str] | None = None
-    provenance: dict[str, str] | None = None
-    scope: str | None = None
-
-
 class GuolaoBoundary(PartialOutput):
     su28: str | None = None
     star: str | None = None
@@ -352,33 +271,6 @@ class GuolaoGodPositions(PartialOutput):
     selected_noble_branch: str | None = None
     source_id: str | None = None
     locator: str | None = AUDIT_FACT
-
-
-class GuolaoPurpleModelAudit(AuditOutput):
-    model_in_use: str | None = None
-    period_days: float | None = None
-    epoch_jd: float | None = None
-    epoch_longitude: float | None = None
-    software_source_url: str | None = None
-    software_source_commit: str | None = None
-    software_source_function: str | None = None
-    fixture_fitting_used: bool | None = None
-    source_id: str | None = None
-    source_epoch_description: str | None = None
-    source_validation_status: str | None = None
-    source_period_days: str | None = None
-    source_offset_days: str | None = None
-    source_days_per_historical_du: str | None = None
-    source_circle_historical_du: str | None = None
-    source_circle_basis: str | None = None
-    source_printed_circle_historical_du: str | None = None
-    source_printed_xu_width_du: str | None = None
-    source_facsimile_locator: str | None = None
-    source_corrected_period_days: str | None = None
-    source_rounding_discrepancy_days: str | None = None
-    modern_epoch_calibration_status: str | None = None
-    historical_period_used_as_modern_longitude: bool | None = None
-    corrected_offset_recalibrated: bool | None = None
 
 
 class GuolaoSmallLimit(PartialOutput):
@@ -533,8 +425,6 @@ class GuolaoSiYuSignIndex(PartialOutput):
 
 
 class GuolaoResearch(PartialOutput):
-    moira_rule_evaluation: GuolaoMoiraEvaluation | None = AUDIT_FACT
-    moira_source_provider: GuolaoMoiraSourceProvider | None = None
     lunar_mansion_system: str | None = None
     mansion_frame: str | None = None
     zi_shen_precession_inverted: bool | None = None
@@ -556,7 +446,6 @@ class GuolaoResearch(PartialOutput):
     mansion_boundaries: list[GuolaoBoundary] | None = None
     validation: GuolaoValidation | None = None
     god_positions: GuolaoGodPositions | None = None
-    purple_model_audit: GuolaoPurpleModelAudit | None = None
     timing: GuolaoTiming | None = None
 
 

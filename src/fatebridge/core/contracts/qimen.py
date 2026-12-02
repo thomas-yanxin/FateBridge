@@ -117,15 +117,6 @@ class QimenLeader(PartialOutput):
     door: str | None = None
 
 
-class QimenOptions(PartialOutput):
-    ju_method: str | None = None
-    lodging_policy: str | None = None
-    god_profile: str | None = None
-    season_profile: str | None = None
-    layout: str | None = None
-    reverse: bool | None = None
-
-
 class Qimen(PartialOutput):
     god_profile: str | None = None
     season_profile: str | None = None
@@ -155,14 +146,12 @@ class Qimen(PartialOutput):
     ju_text: str | None = None
     kongwang: str | None = None
     layout: str | None = None
-    options_applied: QimenOptions | None = None
     palaces: Annotated[list[QimenPalace] | None, FULL_FACT] = Field(
         default=None,
         min_length=9,
         max_length=9,
         json_schema_extra={"x-fatebridge-full-result-unique-by": "index"},
     )
-    reference: str | None = None
     xun_head: str | None = None
     yuan: str | None = None
     zhifu: QimenLeader | None = None

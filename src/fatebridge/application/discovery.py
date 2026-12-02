@@ -20,8 +20,10 @@ from pydantic import (
 from pydantic_core import PydanticCustomError
 
 from fatebridge.application.batch import MAX_BATCH_CALLS, BatchRequest
+from fatebridge.application.batch_models import BatchResponse
 from fatebridge.application.description import (
     describe_brief_spec,
+    describe_models_brief,
     describe_shared_profiles,
     describe_spec,
     register_request_profiles,
@@ -55,22 +57,35 @@ _VALID_INPUT_MODES: frozenset[str] = frozenset(_CANONICAL_INPUT_MODES)
 _QUERY_SPLIT_RE = re.compile(r"[\s,，、;；/+]+")
 _UNKNOWN_BIRTH_TIME_RE = re.compile(
     r"(?:不知道|未知|不知|忘了|忘记|不记得|没有|没记|无|缺)(?:出生)?(?:时辰|时间|时刻|生时)"
-    r"|(?:unknown|without|no)[\s_]+(?:birth[\s_]*time|birth[\s_]*hour)",
+    r"|(?:unknown|without|no)[\s_]+(?:birth[\s_]*time|birth[\s_]*hour)"
+    r"|不知道几点(?:出生)?",
     re.IGNORECASE,
 )
-_HORIZON_TIME_TERMS: frozenset[str] = frozenset(
-    {
-        "未来",
-        "半年",
-        "未来半年",
-        "几个月",
-        "个月",
-        "季度",
-        "今年",
-        "明年",
-        "近期",
-    }
+_BIRTH_DATE_ONLY_PHRASES: tuple[str, ...] = (
+    "时辰未知",
+    "不知生时",
+    "无生时",
+    "无需生时",
+    "仅生日",
+    "只知道生日",
+    "birth_date_only",
+    "unknown_hour",
+    "unknown_time",
+    "no_birth_time",
 )
+_NATURAL_SENTENCE_RE = re.compile(
+    r"[?？!！。]|[吗呢吧啊了的我和你他她它谁啥么怎哪]"
+    r"|(?:什么|怎么|如何|为何|为什么|适合|可以|能否|会不会|请问|帮我|告诉)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class _ParsedQuery:
+    """Normalized search query split into required input modes and scoring tokens."""
+
+    tokens: tuple[str, ...]
+    triggered_expansions: tuple[int, ...]
+    required_input_modes: frozenset[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,8 +104,12 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
         traditions=frozenset({"vedic"}),
     ),
     _TechnicalSynonym(
-        terms=frozenset({"西占", "占星", "星座", "星盘"}),
+        terms=frozenset({"西占", "星座"}),
         traditions=frozenset({"western"}),
+    ),
+    _TechnicalSynonym(
+        terms=frozenset({"占星", "星盘"}),
+        traditions=frozenset({"western", "vedic", "guolao"}),
     ),
     _TechnicalSynonym(
         terms=frozenset({"八字", "四柱", "子平"}),
@@ -250,10 +269,10 @@ def _term_matches_token(term: str, tok: str) -> bool:
     return term in tok
 
 
-def _matched_topic_expansions(tokens: list[str]) -> list[int]:
+def _matched_topic_expansions(tokens: Sequence[str]) -> list[int]:
     triggered: list[int] = []
     for tok in tokens:
-        if len(tok) < 2 or _UNKNOWN_BIRTH_TIME_RE.search(tok):
+        if len(tok) < 2:
             continue
         for idx, synonym in enumerate(_TECHNICAL_SYNONYMS):
             if any(_term_matches_token(term, tok) for term in synonym.terms):
@@ -262,10 +281,67 @@ def _matched_topic_expansions(tokens: list[str]) -> list[int]:
     return triggered
 
 
+def _parse_query(q: str | None) -> _ParsedQuery:
+    """Normalize raw query, extract hard unknown-birth-time constraints, and tokenize."""
+    if not q:
+        return _ParsedQuery(
+            tokens=(), triggered_expansions=(), required_input_modes=frozenset()
+        )
+    normalized = " ".join(q.strip().split())
+    required_modes: set[str] = set()
+    cleaned = normalized
+    if _UNKNOWN_BIRTH_TIME_RE.search(cleaned):
+        required_modes.add("birth_date_only")
+        cleaned = _UNKNOWN_BIRTH_TIME_RE.sub(" ", cleaned)
+    for phrase in _BIRTH_DATE_ONLY_PHRASES:
+        if phrase.isascii():
+            pattern = re.compile(
+                rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", re.IGNORECASE
+            )
+            if pattern.search(cleaned):
+                required_modes.add("birth_date_only")
+                cleaned = pattern.sub(" ", cleaned)
+        elif phrase in cleaned:
+            required_modes.add("birth_date_only")
+            cleaned = cleaned.replace(phrase, " ")
+    if "三柱" in cleaned:
+        required_modes.add("birth_date_only")
+
+    tokens = tuple(
+        dict.fromkeys(
+            tok
+            for part in _QUERY_SPLIT_RE.split(cleaned.strip())
+            if (tok := part.casefold())
+        )
+    )
+    triggered = tuple(_matched_topic_expansions(tokens)) if tokens else ()
+    return _ParsedQuery(
+        tokens=tokens,
+        triggered_expansions=triggered,
+        required_input_modes=frozenset(required_modes),
+    )
+
+
+def _matches_tier_c(tok: str, view_names_cf: str, view_purposes_cf: str) -> bool:
+    """Match omit_views names/purposes without mid-word CJK substring false positives."""
+    if tok.isascii():
+        pattern = rf"(?<![a-z0-9]){re.escape(tok)}(?![a-z0-9])"
+        return bool(
+            re.search(pattern, view_names_cf) or re.search(pattern, view_purposes_cf)
+        )
+    if not view_purposes_cf:
+        return False
+    # Require at least one non-CJK edge so e.g. "星盘" never matches inside "飞星盘面".
+    cjk_edge = (
+        rf"(?<![\u4e00-\u9fff]){re.escape(tok)}|{re.escape(tok)}(?![\u4e00-\u9fff])"
+    )
+    return bool(re.search(cjk_edge, view_purposes_cf))
+
+
 def _score_spec_for_tokens(
     spec: ToolSpec,
-    tokens: list[str],
-    triggered_expansions: list[int],
+    tokens: Sequence[str],
+    triggered_expansions: Sequence[int],
 ) -> tuple[int, int, int, int]:
     """Score one tool against deduplicated query tokens across weighted tiers."""
     spec_name_cf = spec.name.casefold()
@@ -283,8 +359,9 @@ def _score_spec_for_tokens(
         )
     ).casefold()
     tier_b = " ".join((spec.summary, spec.family)).casefold()
-    tier_c = " ".join(
-        f"{view_name} {view.purpose}" for view_name, view in spec.omit_views.items()
+    view_names_cf = " ".join(spec.omit_views).casefold()
+    view_purposes_cf = " ".join(
+        view.purpose for view in spec.omit_views.values()
     ).casefold()
 
     score = 0
@@ -293,34 +370,18 @@ def _score_spec_for_tokens(
     matched_tool_expansions: set[int] = set()
     for tok in tokens:
         tok_score = 0
-        scoring_tok = tok
-        if _UNKNOWN_BIRTH_TIME_RE.search(tok):
-            if "birth_date_only" in spec.input_modes:
-                tok_score += 12
-                if any(
-                    marker in tier_a or marker in tier_b
-                    for marker in ("无需生时", "三柱", "不知时辰", "未知时辰")
-                ):
-                    tok_score += 4
-            else:
-                scoring_tok = _UNKNOWN_BIRTH_TIME_RE.sub("", tok).strip()
-                if not scoring_tok:
-                    continue
-
-        if scoring_tok == spec_name_cf or scoring_tok in normalized_keywords:
+        if tok == spec_name_cf or tok in normalized_keywords:
             tok_score += 12
-        elif scoring_tok in tier_a:
+        elif tok in tier_a:
             tok_score += 6
-        elif scoring_tok in tier_b:
+        elif tok in tier_b:
             tok_score += 3
-        elif scoring_tok in tier_c:
+        elif _matches_tier_c(tok, view_names_cf, view_purposes_cf):
             tok_score += 1
-        if len(scoring_tok) >= 2:
+        if len(tok) >= 2:
             for exp_idx in triggered_expansions:
                 synonym = _TECHNICAL_SYNONYMS[exp_idx]
-                if not any(
-                    _term_matches_token(term, scoring_tok) for term in synonym.terms
-                ):
+                if not any(_term_matches_token(term, tok) for term in synonym.terms):
                     continue
                 if synonym.input_modes and any(
                     mode in synonym.input_modes for mode in spec.input_modes
@@ -341,10 +402,16 @@ def _score_spec_for_tokens(
                 ):
                     tok_score += 4
                     matched_expansions.add(exp_idx)
-        if len(scoring_tok) >= 3:
-            reverse_hits = sum(
-                1 for kw in normalized_keywords if len(kw) >= 2 and kw in scoring_tok
-            )
+        if 3 <= len(tok) <= 8 and not _NATURAL_SENTENCE_RE.search(tok):
+            reverse_hits = 0
+            for kw in normalized_keywords:
+                if len(kw) < 2:
+                    continue
+                if kw.isascii():
+                    if re.search(rf"(?<![a-z0-9]){re.escape(kw)}(?![a-z0-9])", tok):
+                        reverse_hits += 1
+                elif kw in tok:
+                    reverse_hits += 1
             tok_score += 5 * reverse_hits
         if tok_score > 0:
             score += tok_score
@@ -358,49 +425,31 @@ def _score_spec_for_tokens(
 
 
 def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
-    tokens = list(
-        dict.fromkeys(
-            tok for part in _QUERY_SPLIT_RE.split(q.strip()) if (tok := part.casefold())
-        )
+    parsed = _parse_query(q)
+    pool = (
+        [
+            spec
+            for spec in specs
+            if parsed.required_input_modes.intersection(spec.input_modes)
+        ]
+        if parsed.required_input_modes
+        else specs
     )
-    if not tokens:
-        return specs
-
-    triggered_expansions = _matched_topic_expansions(tokens)
-    has_horizon_term = any(
-        any(term in tok for term in _HORIZON_TIME_TERMS) for tok in tokens
-    )
+    if not parsed.tokens:
+        if parsed.required_input_modes:
+            return sorted(pool, key=lambda spec: (spec.tradition or "", spec.name))
+        return pool
 
     scored: list[tuple[ToolSpec, int, int, int, int]] = []
-    for spec in specs:
+    for spec in pool:
         matched_tokens, exp_hits, tool_exp_hits, score = _score_spec_for_tokens(
-            spec, tokens, triggered_expansions
+            spec, parsed.tokens, parsed.triggered_expansions
         )
         if score > 0:
             scored.append((spec, matched_tokens, exp_hits, tool_exp_hits, score))
 
-    full_matches = [item for item in scored if item[1] == len(tokens)]
+    full_matches = [item for item in scored if item[1] == len(parsed.tokens)]
     candidates = full_matches if full_matches else scored
-    if len(triggered_expansions) >= 2 and has_horizon_term:
-        intersection = [
-            item for item in candidates if item[2] == len(triggered_expansions)
-        ]
-        if intersection:
-            candidates = intersection
-    if has_horizon_term and candidates:
-        horizon_timing = [item for item in candidates if "timing" in item[0].intent]
-        if horizon_timing:
-            candidates = [
-                (
-                    spec,
-                    matched_tokens,
-                    exp_hits,
-                    tool_exp_hits,
-                    score
-                    + (4 if "monthly" in spec.name or "month" in spec.name else 2),
-                )
-                for spec, matched_tokens, exp_hits, tool_exp_hits, score in horizon_timing
-            ]
     candidates.sort(
         key=lambda item: (
             -item[1],
@@ -454,10 +503,49 @@ def _build_by_intent_index(specs: list[ToolSpec]) -> dict[str, dict[str, list[st
     return ordered
 
 
+def _balanced_brace_blocks(text: str) -> list[str]:
+    """Return every balanced {...} substring inside text of length >= 20."""
+    blocks: list[str] = []
+    stack: list[int] = []
+    for idx, ch in enumerate(text):
+        if ch == "{":
+            stack.append(idx)
+        elif ch == "}" and stack:
+            start = stack.pop()
+            if idx - start + 1 >= 20:
+                blocks.append(text[start : idx + 1])
+    return blocks
+
+
+def _replace_exact_brace_block(text: str, target: str, token: str) -> str:
+    """Replace exact balanced {...} spans equal to target with token."""
+    if target not in text:
+        return text
+    out: list[str] = []
+    stack: list[int] = []
+    cursor = 0
+    tlen = len(target)
+    for idx, ch in enumerate(text):
+        if ch == "{":
+            stack.append(idx)
+        elif ch == "}" and stack:
+            start = stack.pop()
+            if (
+                idx - start + 1 == tlen
+                and start >= cursor
+                and text[start : idx + 1] == target
+            ):
+                out.append(text[cursor:start])
+                out.append(token)
+                cursor = idx + 1
+    out.append(text[cursor:])
+    return "".join(out)
+
+
 def _factor_shared_output_shapes(
     records: list[ServiceResult],
 ) -> tuple[list[ServiceResult], dict[str, str]]:
-    """Hoist identical output_shape strings repeated >=2 times losslessly when bytes shrink."""
+    """Hoist repeated top-level (#sN) and nested (#mN) output_shape blocks losslessly when bytes shrink."""
     if len(records) < 2:
         return records, {}
 
@@ -481,29 +569,111 @@ def _factor_shared_output_shapes(
 
     shared_shapes: dict[str, str] = {}
     token_by_shape: dict[str, str] = {}
-    seq = 1
+    seq_s = 1
     for _, val in candidates:
-        token = f"#s{seq}"
+        token = f"#s{seq_s}"
         cnt = occ_counts[val]
         val_bytes = len(val.encode("utf-8"))
         tok_bytes = len(token.encode("utf-8"))
         if cnt * val_bytes > cnt * tok_bytes + tok_bytes + val_bytes + 6:
             shared_shapes[token] = val
             token_by_shape[val] = token
-            seq += 1
+            seq_s += 1
+
+    working_shapes: list[dict[str, str] | None] = []
+    for rec in records:
+        shape = rec.get("output_shape")
+        if isinstance(shape, dict):
+            working_shapes.append(
+                {
+                    k: token_by_shape.get(v, v) if isinstance(v, str) else v
+                    for k, v in shape.items()
+                }
+            )
+        else:
+            working_shapes.append(None)
+
+    # Second pass: hoist repeated nested {...} sub-model blocks across records & #s/#m entries.
+    seq_m = 1
+    while True:
+        block_counts: Counter[str] = Counter()
+        for shape in working_shapes:
+            if shape is None:
+                continue
+            for val in shape.values():
+                if isinstance(val, str) and "{" in val:
+                    for block in _balanced_brace_blocks(val):
+                        block_counts[block] += 1
+        for tok, val in shared_shapes.items():
+            if "{" in val:
+                for block in _balanced_brace_blocks(val):
+                    if block != val:
+                        block_counts[block] += 1
+
+        # Reuse any existing #s/#m token whose whole body appears nested inside another string.
+        reused = False
+        for existing_tok, existing_val in list(shared_shapes.items()):
+            if existing_val.startswith("{") and block_counts.get(existing_val, 0) >= 1:
+                val_bytes = len(existing_val.encode("utf-8"))
+                tok_bytes = len(existing_tok.encode("utf-8"))
+                if val_bytes > tok_bytes:
+                    for shape in working_shapes:
+                        if shape is None:
+                            continue
+                        for k, v in list(shape.items()):
+                            if isinstance(v, str) and existing_val in v:
+                                shape[k] = _replace_exact_brace_block(
+                                    v, existing_val, existing_tok
+                                )
+                    for tok2, val2 in list(shared_shapes.items()):
+                        if tok2 != existing_tok and existing_val in val2:
+                            shared_shapes[tok2] = _replace_exact_brace_block(
+                                val2, existing_val, existing_tok
+                            )
+                    reused = True
+        if reused:
+            continue
+
+        best_block: str | None = None
+        best_savings = 0
+        next_tok = f"#m{seq_m}"
+        tok_bytes = len(next_tok.encode("utf-8"))
+        for block, cnt in sorted(
+            block_counts.items(), key=lambda kv: (-len(kv[0]), kv[0])
+        ):
+            if cnt < 2:
+                continue
+            val_bytes = len(block.encode("utf-8"))
+            savings = cnt * val_bytes - (cnt * tok_bytes + tok_bytes + val_bytes + 6)
+            if savings > best_savings:
+                best_savings = savings
+                best_block = block
+
+        if best_block is None:
+            break
+
+        shared_shapes[next_tok] = best_block
+        seq_m += 1
+        for shape in working_shapes:
+            if shape is None:
+                continue
+            for k, v in list(shape.items()):
+                if isinstance(v, str) and best_block in v:
+                    shape[k] = _replace_exact_brace_block(v, best_block, next_tok)
+        for tok2, val2 in list(shared_shapes.items()):
+            if tok2 != next_tok and best_block in val2:
+                shared_shapes[tok2] = _replace_exact_brace_block(
+                    val2, best_block, next_tok
+                )
 
     if not shared_shapes:
         return records, {}
 
     factored: list[ServiceResult] = []
-    for rec in records:
+    for rec, new_shape in zip(records, working_shapes, strict=True):
         copied = dict(rec)
-        shape = copied.get("output_shape")
-        if isinstance(shape, dict):
-            copied["output_shape"] = {
-                k: token_by_shape.get(v, v) if isinstance(v, str) else v
-                for k, v in shape.items()
-            }
+        if new_shape is not None:
+            copied["output_shape"] = new_shape
         factored.append(copied)
     return factored, shared_shapes
 
@@ -708,17 +878,7 @@ def _resolve_requested_tools(
     )
     full_by_name = {spec.name: spec for spec in pool}
     structural_by_name = {spec.name: spec for spec in structural_pool}
-    q_tokens = (
-        list(
-            dict.fromkeys(
-                tok
-                for part in _QUERY_SPLIT_RE.split(query.q.strip())
-                if (tok := part.casefold())
-            )
-        )
-        if query.q
-        else []
-    )
+    parsed_q = _parse_query(query.q)
     batch_allowed = (
         query.family is None
         and query.intent is None
@@ -734,7 +894,6 @@ def _resolve_requested_tools(
         register_request_profiles(pool)
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
-    q_expansions: list[int] = _matched_topic_expansions(q_tokens) if q_tokens else []
     for raw_name in requested_names:
         name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
         if name == "batch" and batch_allowed:
@@ -744,8 +903,16 @@ def _resolve_requested_tools(
         elif name in structural_by_name:
             spec = structural_by_name[name]
             if (
-                q_tokens
-                and _score_spec_for_tokens(spec, q_tokens, q_expansions)[3] <= 0
+                parsed_q.required_input_modes
+                and not parsed_q.required_input_modes.intersection(spec.input_modes)
+            ):
+                unmatched.append({"tool": name, "code": "filtered_out"})
+            elif (
+                parsed_q.tokens
+                and _score_spec_for_tokens(
+                    spec, parsed_q.tokens, parsed_q.triggered_expansions
+                )[3]
+                <= 0
             ):
                 unmatched.append({"tool": name, "code": "filtered_out"})
             else:
@@ -966,17 +1133,22 @@ def describe_batch_interface(
         "limits": {"max_calls": MAX_BATCH_CALLS},
     }
     if detail == "brief":
+        input_sig, input_models, output_shape = describe_models_brief(
+            BatchRequest, BatchResponse
+        )
         return {
             **base,
             "detail": "brief",
-            "input": {
-                "subjects": "dict[str, dict]",
-                "context": "dict",
-                "defaults": "dict",
-                "calls": "list[{id?, tool*, subject?, subjects?, arguments?, include?, fields?}]",
-                "as_of": "str",
-                "stop_on_error": "bool=false",
-            },
+            "input": input_sig,
+            **({"input_models": input_models} if input_models else {}),
+            "output_shape": output_shape,
+            "example_input": example_input,
+            "cli_example": "fatebridge batch --request-file batch.json",
+        }
+    if detail == "summary":
+        return {
+            **base,
+            "detail": "summary",
             "example_input": example_input,
             "cli_example": "fatebridge batch --request-file batch.json",
         }
@@ -984,6 +1156,7 @@ def describe_batch_interface(
         **base,
         **({"detail": detail} if detail is not None else {}),
         "input_schema": model_schema(BatchRequest),
+        "output_schema": model_schema(BatchResponse),
         "example_input": example_input,
         "cli_example": "fatebridge batch --request-file batch.json",
     }
