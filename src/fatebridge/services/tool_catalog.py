@@ -123,6 +123,31 @@ def _load_full_catalog() -> tuple[tuple[DomainPlugin, ...], list[ToolSpec]]:
         _plugin("psychometrics", PSYCHOMETRICS_SPECS),
     )
     catalog = assemble_catalog(plugins)
+    from fatebridge.application.description import register_canonical_profile_models
+    from fatebridge.core.fengshui.models import TimeInput
+    from fatebridge.core.requests.base import (
+        AnalysisDateFields,
+        AnalysisLocationMixin,
+        OptionalAnalysisClockFields,
+        WesternChartSystemFields,
+    )
+    from fatebridge.core.requests.birth import BaziClockRequest, BirthClockBase
+    from fatebridge.core.requests.western_events import WesternEventClockFields
+    from fatebridge.core.time_window import TimeWindowMixin
+
+    register_canonical_profile_models(
+        (
+            BirthClockBase,
+            BaziClockRequest,
+            AnalysisDateFields,
+            OptionalAnalysisClockFields,
+            WesternChartSystemFields,
+            AnalysisLocationMixin,
+            TimeWindowMixin,
+            WesternEventClockFields,
+            TimeInput,
+        )
+    )
     return plugins, catalog
 
 

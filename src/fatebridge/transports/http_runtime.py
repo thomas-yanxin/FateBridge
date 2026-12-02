@@ -3,13 +3,30 @@
 import hmac
 from collections import defaultdict
 from dataclasses import dataclass
+from pathlib import Path
 from threading import Lock
 from typing import Final, Literal, TypedDict
 
 from fastapi import Request
 
+import fatebridge.core.de440_solar as de440_solar
 import fatebridge.core.ephemeris_runtime as ephemeris_runtime
 from fatebridge.core.astro.de441_source import coefficient_files_available
+from fatebridge.core.ephemeris_download import is_auto_download_enabled
+from fatebridge.core.ephemeris_installation import (
+    default_aa1996_dir,
+    default_spk_dir,
+    default_vsop2013_dir,
+)
+from fatebridge.core.jpl_ephemeris import configured_jpl_file
+from fatebridge.core.solar_model_policy import solar_model_policy
+from fatebridge.utils.runtime import (
+    get_aa1996_manifest,
+    get_de440_solar_dir,
+    get_solar_spk_file,
+    get_solar_term_model,
+    get_vsop2013_manifest,
+)
 
 API_KEY_EXEMPT_PATHS: Final = frozenset(
     {"/health", "/ready", "/metrics", "/docs", "/redoc", "/openapi.json"}
@@ -81,9 +98,15 @@ class ApiAuthenticationCheck(ReadinessCheck):
     configured_keys: int
 
 
+class SolarTermModelCheck(ReadinessCheck):
+    mode: str
+    detail: str
+
+
 class ReadinessChecks(TypedDict):
     core_api: CoreApiCheck
     offline_astrology: OfflineAstrologyCheck
+    solar_term_model: SolarTermModelCheck
     western_predictive_runtime: PredictiveRuntimeCheck
     api_key_auth: ApiAuthenticationCheck
 
@@ -91,6 +114,145 @@ class ReadinessChecks(TypedDict):
 class ReadinessPayload(TypedDict):
     status: ReadinessStatus
     checks: ReadinessChecks
+
+
+def _build_solar_term_model_check(is_swisseph_available: bool) -> SolarTermModelCheck:
+    """Inspect active FATEBRIDGE_SOLAR_TERM_MODEL readiness without network I/O."""
+    try:
+        mode = solar_model_policy()
+    except ValueError as exc:
+        return {
+            "ok": False,
+            "required": True,
+            "mode": get_solar_term_model(),
+            "detail": str(exc),
+        }
+
+    if mode == "de440":
+        ok = de440_solar.atlas_available(
+            allow_auto_download=False, explicit_mode=True
+        ) or is_auto_download_enabled("de440_solar", explicit_mode=True)
+        detail = (
+            "DE440 solar atlas available"
+            if de440_solar.atlas_available(
+                allow_auto_download=False, explicit_mode=True
+            )
+            else (
+                "DE440 auto-download enabled"
+                if ok
+                else "solar_de440_missing: DE440 solar atlas missing and auto-download disabled"
+            )
+        )
+        return {"ok": ok, "required": True, "mode": mode, "detail": detail}
+
+    if mode == "auto":
+        if get_de440_solar_dir() is not None and configured_jpl_file() is None:
+            installed = de440_solar.atlas_available(
+                allow_auto_download=False, explicit_mode=True
+            )
+            auto_dl = is_auto_download_enabled("de440_solar", explicit_mode=True)
+            ok = installed or auto_dl
+            detail = (
+                "DE440 solar atlas available"
+                if installed
+                else (
+                    "DE440 auto-download enabled"
+                    if ok
+                    else "solar_de440_missing: configured DE440 dir missing atlas and auto-download disabled"
+                )
+            )
+            return {"ok": ok, "required": True, "mode": mode, "detail": detail}
+        return {"ok": True, "required": True, "mode": mode, "detail": "auto mode ready"}
+
+    if mode == "spk":
+        explicit = get_solar_spk_file()
+        if explicit:
+            path = Path(explicit).expanduser()
+            ok = path.is_file() or (
+                path.name == "solar-de440.bsp"
+                and is_auto_download_enabled("solar_spk", explicit_mode=True)
+            )
+            detail = (
+                f"SPK kernel ready ({path})"
+                if ok
+                else f"solar_spk_unavailable ({path})"
+            )
+        else:
+            candidate = default_spk_dir() / "solar-de440.bsp"
+            ok = candidate.is_file() or is_auto_download_enabled(
+                "solar_spk", explicit_mode=True
+            )
+            detail = (
+                f"SPK kernel ready ({candidate})"
+                if ok
+                else f"solar_spk_unavailable ({candidate})"
+            )
+        return {"ok": ok, "required": True, "mode": mode, "detail": detail}
+
+    if mode == "swiss":
+        has_files = ephemeris_runtime.has_swiss_data_files()
+        ok = is_swisseph_available and has_files
+        detail = (
+            "Swiss Ephemeris data files available"
+            if ok
+            else "solar_swiss_files_required"
+        )
+        return {"ok": ok, "required": True, "mode": mode, "detail": detail}
+
+    if mode == "native":
+        return {
+            "ok": is_swisseph_available,
+            "required": True,
+            "mode": mode,
+            "detail": (
+                "Swiss Ephemeris runtime available"
+                if is_swisseph_available
+                else "dependency_missing: swisseph unavailable"
+            ),
+        }
+
+    if mode == "analytic":
+        return {
+            "ok": True,
+            "required": True,
+            "mode": mode,
+            "detail": "Analytic solar model ready",
+        }
+
+    if mode == "aa1996":
+        manifest = (
+            Path(env_val).expanduser()
+            if (env_val := get_aa1996_manifest())
+            else default_aa1996_dir() / "manifest.json"
+        )
+        ok = manifest.is_file()
+        return {
+            "ok": ok,
+            "required": True,
+            "mode": mode,
+            "detail": (
+                f"AA1996 manifest available ({manifest})"
+                if ok
+                else f"solar_aa1996_unavailable ({manifest})"
+            ),
+        }
+
+    manifest = (
+        Path(env_val).expanduser()
+        if (env_val := get_vsop2013_manifest())
+        else default_vsop2013_dir() / "manifest.json"
+    )
+    ok = manifest.is_file()
+    return {
+        "ok": ok,
+        "required": True,
+        "mode": mode,
+        "detail": (
+            f"VSOP2013 manifest available ({manifest})"
+            if ok
+            else f"solar_vsop2013_unavailable ({manifest})"
+        ),
+    }
 
 
 def build_readiness_payload(authenticator: ApiKeyAuthenticator) -> ReadinessPayload:
@@ -104,6 +266,7 @@ def build_readiness_payload(authenticator: ApiKeyAuthenticator) -> ReadinessPayl
             "swisseph_available": is_swisseph_available,
             "fallback_available": has_de441_coefficients,
         },
+        "solar_term_model": _build_solar_term_model_check(is_swisseph_available),
         "western_predictive_runtime": {
             "ok": is_swisseph_available,
             "required": False,
@@ -121,6 +284,7 @@ def build_readiness_payload(authenticator: ApiKeyAuthenticator) -> ReadinessPayl
     readiness_checks: tuple[ReadinessCheck, ...] = (
         checks["core_api"],
         checks["offline_astrology"],
+        checks["solar_term_model"],
         checks["western_predictive_runtime"],
         checks["api_key_auth"],
     )

@@ -178,6 +178,7 @@ def _birth_context_cache_key(
 ) -> tuple[object, ...]:
     return (
         freeze_cache_value(person.model_dump(mode="json")),
+        tuple(sorted(person.model_fields_set)),
         field_prefix,
         zi_hour_policy,
         changsheng_school,
@@ -199,6 +200,7 @@ def apply_civil_utc8_lunar_calendar(
     lunar_context = get_lunar_context(
         utc8_label,
         timezone_name=timezone_name,
+        label_timezone="+08:00",
         pillars=pillars,
         civil_datetime=aware_civil,
     )

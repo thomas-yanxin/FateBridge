@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from pydantic.warnings import UnsupportedFieldAttributeWarning
 from pydantic_core import ErrorDetails
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 from starlette.routing import Match, Mount, Route, WebSocketRoute
@@ -210,6 +211,7 @@ def _build_error_detail(result: ServiceResult) -> ServiceResult:
         error_code=result.get("error_code", "internal_error"),
         retryable=result.get("retryable", False),
         issues=result.get("issues"),
+        run_metadata=result.get("run_metadata"),
     ).model_dump(exclude_none=True)
 
 
@@ -254,13 +256,15 @@ _HTTP_STATUS_ERROR_CODES: dict[int, str] = {
     401: AUTH_ERROR_CODE,
     403: "forbidden",
     404: "not_found",
+    405: "method_not_allowed",
     429: "rate_limited",
 }
 
 
+@app.exception_handler(StarletteHTTPException)
 @app.exception_handler(HTTPException)
 async def _http_error_envelope(
-    _request: Request, exception: HTTPException
+    _request: Request, exception: StarletteHTTPException
 ) -> JSONResponse:
     """Render HTTP exceptions in the common top-level error format."""
     detail = exception.detail
@@ -276,7 +280,11 @@ async def _http_error_envelope(
                 "retryable": False,
             }
         )
-    return JSONResponse(status_code=exception.status_code, content=response_body)
+    return JSONResponse(
+        status_code=exception.status_code,
+        content=response_body,
+        headers=exception.headers,
+    )
 
 
 async def _execute_service(

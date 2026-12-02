@@ -161,12 +161,14 @@ def deliver_response(
     include_audit = ("*" in include_items) or (AUDIT_VIEW_NAME in include_items)
     unomit_patterns: list[str] = []
 
+    output_model = spec.output_model if spec is not None else None
     if include_items:
         issues = include_issues(
             payload,
             include_items,
             views=views,
             default_omit=omit_patterns,
+            output_model=output_model,
         )
         if issues:
             raise ParameterError("输出包含字段无效", issues)
@@ -205,6 +207,7 @@ def deliver_response(
             field_items,
             views=views,
             default_omit=omit_patterns,
+            output_model=output_model,
         )
         if issues:
             raise ParameterError("输出字段投影无效", issues)
@@ -221,39 +224,32 @@ def deliver_response(
                 include_paths=[*unomit_patterns, *expanded_fields],
             )
 
-        requested_meta = any(
-            field == "run_metadata" or field.startswith("run_metadata.")
-            for field in expanded_fields
-        )
-        include_receipt = (
+        full_meta_requested = (
             include_audit
             or ("run_metadata" in unomit_patterns)
             or ("run_metadata.*" in unomit_patterns)
-            or requested_meta
+            or ("run_metadata" in expanded_fields)
+            or ("run_metadata.*" in expanded_fields)
         )
         extra_receipt_keys = tuple(
-            path.removeprefix("run_metadata.")
-            for path in unomit_patterns
-            if path.startswith("run_metadata.")
-        )
-        if requested_meta:
-            projected = _slim_run_metadata(
-                projected,
-                include_receipt=True,
-                include_audit=include_audit,
-                extra_receipt_keys=extra_receipt_keys,
+            dict.fromkeys(
+                path.removeprefix("run_metadata.").split(".", 1)[0]
+                for path in (*unomit_patterns, *expanded_fields)
+                if path.startswith("run_metadata.")
             )
-        else:
-            raw_meta = payload.get("run_metadata")
-            if isinstance(raw_meta, dict):
-                meta_out, _ = _build_slim_run_metadata(
-                    raw_meta,
-                    include_receipt=include_receipt,
-                    extra_receipt_keys=extra_receipt_keys,
-                    suppress_default_metadata_keys=suppress_default_metadata_keys,
-                )
-                if meta_out:
-                    projected = {**projected, "run_metadata": meta_out}
+        )
+        raw_meta = payload.get("run_metadata")
+        if isinstance(raw_meta, dict):
+            meta_out, _ = _build_slim_run_metadata(
+                raw_meta,
+                include_receipt=full_meta_requested,
+                extra_receipt_keys=extra_receipt_keys,
+                suppress_default_metadata_keys=suppress_default_metadata_keys,
+            )
+            if meta_out:
+                projected = {**projected, "run_metadata": meta_out}
+            else:
+                projected.pop("run_metadata", None)
         return projected
 
     if include_items and "*" in include_items:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import difflib
 import logging
 from collections.abc import Collection, Iterable, Mapping, Sequence
+from datetime import datetime
 from traceback import walk_tb
 from typing import Any, get_args, get_origin
 
@@ -193,6 +194,7 @@ class ErrorEnvelope(BaseModel):
     error_code: str
     retryable: bool
     issues: list[ValidationIssue] | None = None
+    run_metadata: dict[str, Any] | None = None
 
 
 class ParameterError(ValueError):
@@ -219,6 +221,15 @@ class ParameterError(ValueError):
             "retryable": False,
             "issues": self.issues,
         }
+
+
+class LocalClockError(ValueError):
+    """Non-existent or ambiguous civil local clock moment in a timezone."""
+
+    def __init__(self, code: str, message: str, moment: datetime) -> None:
+        super().__init__(message)
+        self.code = code
+        self.moment = moment
 
 
 def unknown_tool_issue(
@@ -433,7 +444,11 @@ def validation_issues_result(
                             suggestions = ["arguments", *suggestions][:5]
                     if suggestions:
                         constraints["suggestions"] = suggestions
-        if field := context.get("path"):
+        if (
+            (field := context.get("path"))
+            and path != field
+            and not path.endswith(f".{field}")
+        ):
             path = f"{path}.{field}" if path else field
         issue_message = item["msg"]
         if extra_hint:
@@ -500,6 +515,15 @@ def handle_calculation_error(
             "issues": [{"path": "request", "code": error.type}],
         }
 
+    if isinstance(error, LocalClockError):
+        return {
+            "error": str(error).strip() or f"{operation}输入无效",
+            "error_code": VALIDATION_ERROR_CODE,
+            "status_code": 400,
+            "retryable": False,
+            "issues": [{"path": "request", "code": error.code}],
+        }
+
     if isinstance(error, ValueError):
         return {
             "error": str(error).strip() or f"{operation}输入无效",
@@ -550,14 +574,19 @@ def handle_calculation_error(
     }
 
 
-def usage_error_payload(message: str) -> dict[str, Any]:
+def usage_error_payload(
+    message: str, *, issues: list[dict[str, object]] | None = None
+) -> dict[str, Any]:
     """Return the shared CLI/transport usage-error envelope."""
-    return {
+    payload: dict[str, Any] = {
         "error": message,
         "error_code": USAGE_ERROR_CODE,
         "status_code": 400,
         "retryable": False,
     }
+    if issues:
+        payload["issues"] = list(issues)
+    return payload
 
 
 def error_response_payload(data: dict[str, Any], operation: str) -> dict[str, Any]:
@@ -569,4 +598,5 @@ def error_response_payload(data: dict[str, Any], operation: str) -> dict[str, An
         "retryable": data.get("retryable", False),
         "operation": operation,
         **({"issues": data["issues"]} if "issues" in data else {}),
+        **({"run_metadata": data["run_metadata"]} if "run_metadata" in data else {}),
     }

@@ -17,6 +17,7 @@ from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 from fatebridge.utils.errors import (
     UNRESOLVED_OFFSET_MESSAGE,
     EphemerisSourceError,
+    LocalClockError,
     ParameterError,
 )
 from fatebridge.utils.tzif_transitions import TZifTransitions, read_tzif_transitions
@@ -40,13 +41,6 @@ class _ParsedTimezone:
 
 class _InvalidTimezoneError(ValueError):
     pass
-
-
-class LocalClockError(ValueError):
-    def __init__(self, code: str, message: str, moment: datetime) -> None:
-        super().__init__(message)
-        self.code = code
-        self.moment = moment
 
 
 def _timezone_bytes(value: str) -> bytes:

@@ -21,7 +21,7 @@
 | --- | --- | --- | --- |
 | `summary`（未指定 `tool`/`tools` 时默认） | 可不传 | 无过滤返回二维 `by_intent`（`intent` → `tradition` → 工具名）、`counts`/`families`/`traditions`/`input_modes` 计数与 `tradition_profiles`；带分面筛选返回工具精简摘要列表 | 全局索引浏览或分面筛选 |
 | `brief`（指定 `tool`/`tools` 时默认） | **必须**传至少一个过滤参数（否则报 `filter_required_for_brief_detail`） | 无损字典编码：顶层附带带类型/枚举/默认值的 `shared_profiles` 速查表、`shared_input_models` 与 `shared_output_shapes`（`#s1`...）；每条返回完整 `input`（必填字段、`input_profiles`、全部工具自有及存在默认/枚举差异的可选参数并内联展开 `<=64` 项枚举与 `list[enum]`、递归展开嵌套模型的 `input_models`、`window` 条件上限徽章）、保留完整键名（零 `+N` 截断）与默认省略字段骨架（`fname*`）的 `output_shape`、`input_modes` 与含精确 `[paths: ...]` 的 `evidence_views` 导航 | 单工具或批量预检，零盲猜零重试拼装参数与视图 |
-| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `input_schema`、`output_fields`、`output_schema`、`input_modes` 等）；多工具自动将重复输入属性提升至顶层 `shared_input_properties`（`$ref`） | 需要完整字段说明或严格 JSON Output Schema |
+| `full` | **必须**传至少一个过滤参数（否则报 `filter_required_for_full_detail`） | 完整契约（含 `input_schema`、`output_fields`、`output_schema`、`input_modes` 等）；每条工具返回自包含的标准 JSON `input_schema`（零跨工具外部 `$ref`） | 需要完整字段说明或严格 JSON Output Schema |
 
 ### 检索分面与多词排序
 
@@ -70,7 +70,7 @@ REST、FastMCP、CLI 与 Python SDK 共用三项正交控制参数（**`include`
 | --- | --- | --- | --- | --- | --- |
 | `include` | `?include=view&include=a.b` 或 `?include=*` | `include=["view", "a.b"]` 或 `include=["*"]` | `--include view a.b` 或 `--include "*"` | `include=["view"]` | 在核心层基础上增量展开领域 `omit_views`、通用 `"audit"` 视图、点号路径或 `["*"]` 无损全量 |
 | `fields` | `?fields=view&fields=b.c` | `fields=["view", "b.c"]` | `--fields view b.c` | `fields=["view", "b.c"]` | 严格校验并按声明视图名、`*` 通配或点号对象路径执行最终白名单投影；无告警且未显式投影 `run_metadata` 时省略之 |
-| `as_of` | `?as_of=2026-06-01T12:00:00+08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
+| `as_of` | `?as_of=2026-06-01T12:00:00%2B08:00` | `as_of="2026-06-01T12:00:00+08:00"` | `--as-of 2026-06-01T12:00:00+08:00` | `as_of="..."` | 带时区 ISO 8601 时刻，冻结隐式当前时钟以便复现 |
 
 ### 出生与时空输入硬性约束
 
@@ -196,7 +196,7 @@ fatebridge read out/batch.json bazi compat --fields four_pillars
 ```
 
 - `--out <PATH>`：自动禁用 `#/shared/$ref` 提升，将 100% 自包含且无损的完整批量 JSON 写入 `<PATH>`（自动创建父目录，配合 `--pretty` 时同步缩进），仅向 stdout 输出紧凑索引清单（含 `status`、`output_file`、`output_bytes`、`summary.{total, ok, failed, warnings_count, truncated_count}` 与逐条 `calls[].{id, tool, ok, bytes, warnings?, truncated?, error_code?}`）；若顶层请求校验失败则仍仅返回错误退出码 `1` 而不写入输出文件。
-- `fatebridge read <FILE> [call_id ...] [--fields FIELD ...] [--pretty]`：从本地文件或 `-`（标准输入）读取 `batch` 或单工具结果 JSON，自动递归解析 `{"$ref": "#/shared/..."}`；可选按 `call_id` 筛选（传单个 `call_id` 直接输出该调用的 `result` 或错误对象，不传或传多个返回 `{call_id: ...}` 映射，未知 `call_id` 报 `validation_error` 并附 `constraints.available`）与 `--fields` 严格投影（规则同单工具 `--fields`），并对 `>=3` 行且 `>=3` 列的记录数组在严格净减字节时采用双射无损列式编码（`_cols` / `_rows` / 可选 `_omit_null: true`；含隐式空值与可选键冲突或保留键时自动回退原对象数组）。
+- `fatebridge read <FILE> [call_id ...] [--fields FIELD ...] [--pretty]`：从本地文件或 `-`（标准输入）读取 `batch` 或单工具结果 JSON（支持直接回读之前导出的列式编码结果），自动递归解析 `{"$ref": "#/shared/..."}`；可选按 `call_id` 筛选（传单个 `call_id` 直接输出该调用的 `result` 或错误对象，不传或传多个返回 `{call_id: ...}` 映射，重复 `id` 自动消歧为 `#2`/`#3` 并可在全量与筛选间双向回读，未知 `call_id` 报 `validation_error` 并附 `constraints.available`）与 `--fields` 严格投影（支持已声明视图名、`audit` 与点号路径，规则同单工具 `--fields`，混合批次中的失败调用按原始错误对象原样保留），并对 `>=3` 行且 `>=3` 列的记录数组在严格净减字节时采用双射无损列式编码（`_cols` / `_rows` / 可选 `_omit_null: true`；对与编码键冲突的对象自动双射转义并无损还原）。
 
 ```json
 {
@@ -284,7 +284,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `error_code` | HTTP 状态 / CLI 退出 | `retryable` | 含义与处理方式 |
 | --- | --- | --- | --- |
 | `validation_error` | 400 / 422 / 404（发现路由） · CLI `1` / `2` | `false` | 字段缺失、格式/取值非法、未知参数、发现过滤缺失或无效 `include`/`fields` 路径；按 `issues[].code`、`path` 与 `constraints` 修正输入 |
-| `unknown_tool` | 404（MCP / `batch` 单条错误） · CLI `1` / `2` | `false` | 工具名不存在或未公开；读取 `issues[].constraints.suggestions` 或重新调用发现接口核对公开工具名 |
+| `unknown_tool` | 404（REST / MCP / `batch` 单条错误） · CLI `2` | `false` | 工具名不存在、网关工具名拼错或未公开；读取 `issues[].constraints.suggestions` 或重新调用发现接口核对公开工具名 |
 | `authentication_required` | 401 · — | `false` | REST 启用了 `FATEBRIDGE_API_KEYS` 但请求头缺少或携带无效 `X-API-Key` |
 | `dependency_missing` | 503 · CLI `1` | `false` | 缺少必需运行时依赖（如 `swisseph`），需检查部署环境 |
 | `ephemeris_calculation_failed` | 503 · CLI `1` | `false` | 原生星历计算失败，检查星历环境与输入时间/坐标范围 |
@@ -306,7 +306,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
 | `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
-| `validation_error` / `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`）或 CLI `discover` 将其包在 `validation_error`（HTTP 404 / 退出码 `2`）的 `issues[]` 中；MCP `run_calculation` 与 `batch` 单条调用将其提升为顶层 `error_code="unknown_tool"` |
+| `unknown_tool` | `unknown_tool` | 各端发现路由（`/api/tools?tool=...`、`discover_tools`、`fatebridge discover`、`fatebridge.discover`）、执行入口（`/api/{tool}`、MCP `run_calculation`/未知网关工具、CLI 未知命令、Python `fatebridge.run`）与 `batch` 单条调用统一返回顶层 `error_code="unknown_tool"` 并在 `issues[].constraints.suggestions` 给出近义建议 |
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
 | `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
 

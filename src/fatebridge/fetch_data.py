@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -14,6 +13,21 @@ from fatebridge.core.ephemeris_download import (
     fetch_datasets_report,
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
+from fatebridge.utils.errors import EPHEMERIS_DOWNLOAD_ERROR_CODE, ParameterError
+
+
+def _emit_error(payload: dict[str, object], code: int) -> int:
+    print(json.dumps(payload, ensure_ascii=False, separators=(",", ":")))
+    return code
+
+
+def _dataset_choice(value: str) -> str:
+    allowed = (*ALL_DATASETS, "all")
+    if value not in allowed:
+        raise argparse.ArgumentTypeError(
+            f"invalid choice: {value!r} (choose from {', '.join(allowed)})"
+        )
+    return value
 
 
 def build_fetch_data_parser(
@@ -27,7 +41,8 @@ def build_fetch_data_parser(
     target.add_argument(
         "datasets",
         nargs="*",
-        choices=[*ALL_DATASETS, "all"],
+        type=_dataset_choice,
+        metavar="{" + ",".join([*ALL_DATASETS, "all"]) + "}",
         default=[],
         help=(
             "Datasets to download or verify (default: de440_solar). "
@@ -97,9 +112,28 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         report = run_fetch_data(args)
-    except (OSError, ValueError) as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 1
+    except ParameterError as error:
+        return _emit_error(error.as_result(), 2)
+    except ValueError as error:
+        return _emit_error(
+            {
+                "error": str(error),
+                "error_code": EPHEMERIS_DOWNLOAD_ERROR_CODE,
+                "status_code": 503,
+                "retryable": False,
+            },
+            1,
+        )
+    except OSError as error:
+        return _emit_error(
+            {
+                "error": str(error),
+                "error_code": EPHEMERIS_DOWNLOAD_ERROR_CODE,
+                "status_code": 503,
+                "retryable": True,
+            },
+            1,
+        )
     if args.pretty:
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:

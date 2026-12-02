@@ -6,6 +6,7 @@ from functools import cache
 from typing import TYPE_CHECKING, Annotated, get_args
 
 from fastmcp import FastMCP
+from fastmcp.exceptions import NotFoundError as MCPNotFoundError
 from fastmcp.exceptions import ValidationError as MCPValidationError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
@@ -62,6 +63,17 @@ class _ToolValidationFeedback(Middleware):
     ) -> ToolResult:
         try:
             return await call_next(context)
+        except MCPNotFoundError:
+            from fatebridge.utils.errors import unknown_tool_error
+
+            tool_name = context.message.name
+            return _render_protocol_error(
+                unknown_tool_error(
+                    tool_name,
+                    ("discover_tools", "run_calculation", "run_batch"),
+                ).as_result(),
+                tool_name,
+            )
         except (MCPValidationError, ValidationError) as exc:
             from pydantic_core import ErrorDetails
 

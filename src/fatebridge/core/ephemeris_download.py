@@ -32,7 +32,7 @@ from fatebridge.core.ephemeris_installation import (
     user_ephemeris_dir,
     verified_user_ephemeris_dir,
 )
-from fatebridge.utils.errors import EphemerisSourceError
+from fatebridge.utils.errors import EphemerisSourceError, ParameterError
 from fatebridge.utils.runtime import (
     get_auto_download_ephemeris,
     get_ephemeris_base_url,
@@ -449,8 +449,16 @@ def resolve_datasets(tokens: Sequence[str] | None) -> list[str]:
         expanded = RELEASE_DATASETS if token == "all" else (token,)
         for name in expanded:
             if name not in ALL_DATASETS:
-                raise ValueError(
-                    f"Unknown dataset {name!r}; choose from {', '.join(ALL_DATASETS)}, all"
+                raise ParameterError(
+                    f"Unknown dataset {name!r}; choose from {', '.join(ALL_DATASETS)}, all",
+                    [
+                        {
+                            "path": "datasets",
+                            "code": "unknown_dataset",
+                            "constraints": {"allowed": [*ALL_DATASETS, "all"]},
+                        }
+                    ],
+                    status_code=400,
                 )
             if name not in seen:
                 seen.add(name)
@@ -483,7 +491,16 @@ def fetch_datasets_report(
     """Fetch or verify one or more datasets and return a structured report."""
     selected = resolve_datasets(datasets)
     if dest is not None and len(selected) > 1:
-        raise ValueError("--dest only supports fetching a single dataset at a time")
+        raise ParameterError(
+            "--dest only supports fetching a single dataset at a time",
+            [
+                {
+                    "path": "dest",
+                    "code": "multiple_datasets_with_dest",
+                }
+            ],
+            status_code=400,
+        )
     loaded_manifest = load_release_manifest(manifest)
     results: dict[str, dict[str, object]] = {}
     for name in selected:

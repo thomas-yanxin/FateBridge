@@ -172,7 +172,7 @@ class LiuriAnalysisRequest(
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_days=31,
-        max_items=31,
+        max_items=32,
         default_span_days=6,
         reject_mixed_timezone=True,
     )

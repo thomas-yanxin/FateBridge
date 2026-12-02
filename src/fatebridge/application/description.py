@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Literal, get_args, get_origin
 
@@ -75,7 +75,107 @@ class _LiveProfileEntry:
     rank: tuple[int, int, int, int, int]
 
 
-_LIVE_PROFILE_REGISTRY: dict[str, _LiveProfileEntry] = {}
+def _build_profile_entry_from_model(
+    profile_name: str,
+    cls: type[BaseModel],
+) -> _LiveProfileEntry:
+    raw_pfields = cls.__dict__.get("profile_fields")
+    p_fields: tuple[str, ...] = (
+        tuple(raw_pfields)
+        if isinstance(raw_pfields, tuple) and raw_pfields
+        else tuple(cls.model_fields.keys())
+    )
+    valid_fields = tuple(f for f in p_fields if f in cls.model_fields)
+    field_specs = {
+        fname: _profile_field_spec_from_field(cls.model_fields[fname])
+        for fname in valid_fields
+    }
+    canonical_line = ", ".join(
+        _canonical_profile_field_sig(fname, fspec)
+        for fname, fspec in field_specs.items()
+    )
+    return _LiveProfileEntry(
+        profile_name=profile_name,
+        field_specs=field_specs,
+        canonical_line=canonical_line,
+        rank=_profile_rank(cls, valid_fields, field_specs),
+    )
+
+
+_CANONICAL_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] | None = None
+_FALLBACK_PROFILE_REGISTRY: Mapping[str, _LiveProfileEntry] = {}
+
+
+def _build_profile_registry_from_models(
+    models: Iterable[type[BaseModel]],
+) -> dict[str, _LiveProfileEntry]:
+    """Build a canonical profile registry deterministically from owner BaseModel classes."""
+    registry: dict[str, _LiveProfileEntry] = {}
+    for cls in models:
+        profile_name = cls.__dict__.get("input_profile")
+        if not isinstance(profile_name, str) or not profile_name:
+            continue
+        candidate = _build_profile_entry_from_model(profile_name, cls)
+        existing = registry.get(profile_name)
+        if existing is None or candidate.rank > existing.rank:
+            registry[profile_name] = candidate
+
+    birth_entry = registry.get("birth_clock")
+    if birth_entry is not None:
+        pair_specs = {
+            suffix: birth_entry.field_specs[suffix]
+            for suffix in _PAIR_CORE_SUFFIXES
+            if suffix in birth_entry.field_specs
+        }
+        registry["pair_birth_clock"] = _LiveProfileEntry(
+            profile_name="pair_birth_clock",
+            field_specs=pair_specs,
+            canonical_line="person1_/person2_ (or inner_/outer_) + "
+            + ", ".join(
+                _canonical_profile_field_sig(fname, fspec)
+                for fname, fspec in pair_specs.items()
+            ),
+            rank=(len(pair_specs), 0, 0, 0, 1),
+        )
+    return registry
+
+
+def register_canonical_profile_models(models: Iterable[type[BaseModel]]) -> None:
+    """Install the immutable canonical profile registry from owner mixin classes."""
+    global _CANONICAL_PROFILE_REGISTRY
+    _CANONICAL_PROFILE_REGISTRY = _build_profile_registry_from_models(models)
+
+
+def _active_profile_registry() -> Mapping[str, _LiveProfileEntry]:
+    if _CANONICAL_PROFILE_REGISTRY is not None:
+        return _CANONICAL_PROFILE_REGISTRY
+    return _FALLBACK_PROFILE_REGISTRY
+
+
+def register_request_profiles(specs: Iterable[ToolSpec]) -> None:
+    """Derive a per-call fallback profile registry only if canonical models are unregistered."""
+    global _FALLBACK_PROFILE_REGISTRY
+    if _CANONICAL_PROFILE_REGISTRY is not None:
+        return
+    mro_models: list[type[BaseModel]] = []
+    for spec in specs:
+        for cls in reversed(spec.request_model.__mro__):
+            if isinstance(cls, type) and issubclass(cls, BaseModel):
+                mro_models.append(cls)
+    _FALLBACK_PROFILE_REGISTRY = _build_profile_registry_from_models(mro_models)
+
+
+def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
+    """Map referenced brief input_profile tokens to comma-separated parameter lists."""
+    registry = _active_profile_registry()
+    requested = set(profile_names)
+    ordered = [name for name in _PROFILE_ORDER if name in requested]
+    extra = sorted(name for name in requested if name not in _PROFILE_ORDER)
+    return {
+        name: registry[name].canonical_line
+        for name in (*ordered, *extra)
+        if name in registry
+    }
 
 
 def _format_default_value(value: object) -> str | None:
@@ -138,67 +238,6 @@ def _profile_rank(
         total_enum_items,
         is_public,
     )
-
-
-def _register_mro_profiles(
-    request_model: type[BaseModel],
-) -> list[tuple[str, type[BaseModel], tuple[str, ...]]]:
-    """Discover and cache canonical input profiles declared on live MRO classes."""
-    declared: list[tuple[str, type[BaseModel], tuple[str, ...]]] = []
-    for cls in reversed(request_model.__mro__):
-        profile_name = cls.__dict__.get("input_profile")
-        if (
-            not isinstance(profile_name, str)
-            or not profile_name
-            or not issubclass(cls, BaseModel)
-        ):
-            continue
-        raw_pfields = cls.__dict__.get("profile_fields")
-        p_fields: tuple[str, ...] = (
-            tuple(raw_pfields)
-            if isinstance(raw_pfields, tuple) and raw_pfields
-            else tuple(cls.model_fields.keys())
-        )
-        valid_fields = tuple(f for f in p_fields if f in cls.model_fields)
-        if len(valid_fields) < 2:
-            continue
-        field_specs = {
-            fname: _profile_field_spec_from_field(cls.model_fields[fname])
-            for fname in valid_fields
-        }
-        canonical_line = ", ".join(
-            _canonical_profile_field_sig(fname, fspec)
-            for fname, fspec in field_specs.items()
-        )
-        rank = _profile_rank(cls, valid_fields, field_specs)
-        existing = _LIVE_PROFILE_REGISTRY.get(profile_name)
-        if existing is None or rank > existing.rank:
-            _LIVE_PROFILE_REGISTRY[profile_name] = _LiveProfileEntry(
-                profile_name=profile_name,
-                field_specs=field_specs,
-                canonical_line=canonical_line,
-                rank=rank,
-            )
-        declared.append((profile_name, cls, valid_fields))
-    return declared
-
-
-def register_request_profiles(specs: Iterable[ToolSpec]) -> None:
-    """Prime the live profile registry from all specs before rendering brief records."""
-    for spec in specs:
-        _register_mro_profiles(spec.request_model)
-
-
-def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
-    """Map referenced brief input_profile tokens to comma-separated parameter lists."""
-    requested = set(profile_names)
-    ordered = [name for name in _PROFILE_ORDER if name in requested]
-    extra = sorted(name for name in requested if name not in _PROFILE_ORDER)
-    return {
-        name: _LIVE_PROFILE_REGISTRY[name].canonical_line
-        for name in (*ordered, *extra)
-        if name in _LIVE_PROFILE_REGISTRY
-    }
 
 
 def resolve_spec(specs: list[ToolSpec], name: str) -> ToolSpec | None:
@@ -424,30 +463,11 @@ def _collect_input_models(fields: Iterable[FieldInfo]) -> dict[str, str]:
     return collected
 
 
-def _resolve_pair_birth_specs(
-    request_model: type[BaseModel],
-    prefixes: tuple[str, ...],
-) -> dict[str, _ProfileFieldSpec]:
-    birth_entry = _LIVE_PROFILE_REGISTRY.get("birth_clock")
-    p0 = prefixes[0]
-    specs: dict[str, _ProfileFieldSpec] = {}
-    for suffix in _PAIR_CORE_SUFFIXES:
-        if birth_entry is not None and suffix in birth_entry.field_specs:
-            specs[suffix] = birth_entry.field_specs[suffix]
-        else:
-            fi = request_model.model_fields[f"{p0}{suffix}"]
-            specs[suffix] = _ProfileFieldSpec(
-                _brief_type_label(fi.annotation),
-                default=_extract_field_default(fi),
-            )
-    return specs
-
-
 def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
-    """Derive active shared input profiles and matching covered fields from live request MRO & batch_policy."""
+    """Derive active shared input profiles and matching covered fields from immutable canonical profiles."""
+    registry = _active_profile_registry()
     request_model = spec.request_model
     model_fields = request_model.model_fields
-    mro_declared = _register_mro_profiles(request_model)
 
     matched_profiles: set[str] = set()
     covered_fields: set[str] = set()
@@ -455,7 +475,7 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
     def _apply_profile(
         profile_name: str, candidate_names: Iterable[str] | None = None
     ) -> None:
-        entry = _LIVE_PROFILE_REGISTRY.get(profile_name)
+        entry = registry.get(profile_name)
         if entry is None:
             return
         canon_map = entry.field_specs
@@ -478,13 +498,19 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
         if any_covered or any_required:
             matched_profiles.add(profile_name)
 
-    for profile_name, cls, _ in mro_declared:
-        _apply_profile(profile_name, cls.model_fields.keys())
+    for cls in reversed(request_model.__mro__):
+        profile_name = cls.__dict__.get("input_profile")
+        if (
+            isinstance(profile_name, str)
+            and profile_name in registry
+            and issubclass(cls, BaseModel)
+        ):
+            _apply_profile(profile_name, cls.model_fields.keys())
 
     # Flat models that declare canonical clock/system fields directly without inheriting the mixin.
     # Sort richest-first so a superset profile (e.g. analysis_clock) is checked before its subset (analysis_date).
     for profile_name, entry in sorted(
-        _LIVE_PROFILE_REGISTRY.items(),
+        registry.items(),
         key=lambda item: (-len(item[1].field_specs), item[0]),
     ):
         if profile_name in matched_profiles or profile_name == "pair_birth_clock":
@@ -495,38 +521,30 @@ def _resolve_input_profiles(spec: ToolSpec) -> tuple[list[str], set[str]]:
     # Remove redundant subset profiles when a strict superset profile already matched (e.g. analysis_date under analysis_clock).
     subsumed: set[str] = set()
     for p_sub in matched_profiles:
-        entry_sub = _LIVE_PROFILE_REGISTRY.get(p_sub)
+        entry_sub = registry.get(p_sub)
         if entry_sub is None:
             continue
         sub_keys = set(entry_sub.field_specs)
         for p_sup in matched_profiles:
             if p_sub == p_sup:
                 continue
-            entry_sup = _LIVE_PROFILE_REGISTRY.get(p_sup)
+            entry_sup = registry.get(p_sup)
             if entry_sup is not None and sub_keys < set(entry_sup.field_specs):
                 subsumed.add(p_sub)
                 break
     matched_profiles -= subsumed
 
-    if spec.batch_policy.subject_mode == "pair" and spec.batch_policy.pair_prefixes:
+    if (
+        spec.batch_policy.subject_mode == "pair"
+        and spec.batch_policy.pair_prefixes
+        and "pair_birth_clock" in registry
+    ):
         prefixes = spec.batch_policy.pair_prefixes
+        pair_entry = registry["pair_birth_clock"]
+        pair_specs = pair_entry.field_specs
         if all(
-            f"{p}{suffix}" in model_fields
-            for p in prefixes
-            for suffix in _PAIR_CORE_SUFFIXES
+            f"{p}{suffix}" in model_fields for p in prefixes for suffix in pair_specs
         ):
-            pair_specs = _resolve_pair_birth_specs(request_model, prefixes)
-            if "pair_birth_clock" not in _LIVE_PROFILE_REGISTRY:
-                pair_line = "person1_/person2_ (or inner_/outer_) + " + ", ".join(
-                    _canonical_profile_field_sig(fname, fspec)
-                    for fname, fspec in pair_specs.items()
-                )
-                _LIVE_PROFILE_REGISTRY["pair_birth_clock"] = _LiveProfileEntry(
-                    profile_name="pair_birth_clock",
-                    field_specs=pair_specs,
-                    canonical_line=pair_line,
-                    rank=(len(pair_specs), 0, 0, 0, 1),
-                )
             pair_covered = False
             pair_required = False
             for p in prefixes:
