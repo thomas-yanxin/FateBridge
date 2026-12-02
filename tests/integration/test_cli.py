@@ -808,7 +808,19 @@ def test_batch_self_description_and_discover_batch(
     batch_brief = discover_payload["tools"][0]
     assert batch_brief["tool"] == "batch"
     assert batch_brief["surfaces"] == schema_payload["surfaces"]
-    assert batch_brief["input"]["calls"].startswith("list[{id?, tool*")
+    assert "calls:list[BatchCall]" in batch_brief["input"]["required"]
+    assert "subjects:dict[str,SubjectProfile]={}" in batch_brief["input"]["optional"]
+    assert {"BatchCall", "SubjectProfile", "AnalysisContext"} <= set(
+        batch_brief["input_models"]
+    )
+    assert {
+        "status",
+        "as_of",
+        "succeeded",
+        "failed",
+        "results",
+        "shared",
+    } <= set(batch_brief["output_shape"])
     assert "input_schema" not in batch_brief
 
     assert run(["discover", "--tool", "batch", "--detail", "full"]) == 0
@@ -1140,6 +1152,7 @@ def test_cli_read_resolves_refs_projects_fields_and_encodes_columnar(
 ) -> None:
     import io
 
+    import fatebridge
     from fatebridge.application.columnar import decode_columnar
 
     shared_pillars = {
@@ -1402,6 +1415,7 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """cli read --fields audit / run_metadata.as_of / view names match online delivery."""
+    import fatebridge
     from fatebridge.application.columnar import decode_columnar
 
     req_file = _write(
@@ -1445,10 +1459,27 @@ def test_cli_read_audit_and_as_of_parity_with_online(
     assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
     capsys.readouterr()
 
-    # 1. Hydrated run_metadata.as_of before validation
+    # 1. Hydrated run_metadata.as_of before validation (preserving any ephemeris degradation signals just like online)
     assert run(["read", str(out_file), "b1", "--fields", "run_metadata.as_of"]) == 0
     b1_as_of = json.loads(capsys.readouterr().out)
-    assert b1_as_of == {"run_metadata": {"as_of": "2026-10-12T04:00:00Z"}}
+    assert set(b1_as_of) == {"run_metadata"}
+    assert b1_as_of["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+    online_b1_as_of = fatebridge.run(
+        "bazi_overview",
+        {
+            "gender": "male",
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "birth_place": "北京",
+        },
+        as_of="2026-10-12T12:00:00+08:00",
+        fields=["run_metadata.as_of"],
+    )
+    assert b1_as_of == online_b1_as_of
 
     # 2. Single-call --fields audit includes hydrated as_of (and full receipt/domain audit when saved with audit/*)
     assert run(["read", str(out_file), "b1", "--fields", "audit"]) == 0
@@ -1476,7 +1507,7 @@ def test_cli_read_audit_and_as_of_parity_with_online(
         run(["read", str(out_file), "b1", "bt", "--fields", "run_metadata.as_of"]) == 0
     )
     multi_as_of = json.loads(capsys.readouterr().out)
-    assert multi_as_of["b1"] == {"run_metadata": {"as_of": "2026-10-12T04:00:00Z"}}
+    assert multi_as_of["b1"] == online_b1_as_of
     assert multi_as_of["bt"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
 
     assert (

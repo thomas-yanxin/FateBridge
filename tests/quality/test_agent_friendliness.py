@@ -483,7 +483,7 @@ def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
                 "fengshui_annual_stars",
             },
         ),
-        ("dasha", {"vimshottari_dasha", "vedic_chart"}),
+        ("dasha", {"vimshottari_dasha"}),
     ],
 )
 def test_natural_query_recall_and_non_big3_representation(

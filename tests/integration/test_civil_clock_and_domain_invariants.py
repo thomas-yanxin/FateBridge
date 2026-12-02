@@ -90,24 +90,60 @@ def test_non_offset_birth_tools_reject_ambiguous_dst(
 
 
 @pytest.mark.parametrize(
-    "tool_name", ["vedic_chart", "vimshottari_dasha", "guolao_chart", "human_design"]
+    ("tool_name", "with_coords"),
+    [
+        ("vedic_chart", True),
+        ("vimshottari_dasha", True),
+        ("guolao_chart", True),
+        ("human_design", False),
+    ],
 )
-def test_leap_second_60_supported_consistently(tool_name: str) -> None:
-    res = fatebridge.run(
-        tool_name,
-        {
-            "birth_year": 2016,
-            "birth_month": 12,
-            "birth_day": 31,
-            "birth_hour": 23,
-            "birth_minute": 59,
-            "birth_second": 60,
-            "birth_timezone": "UTC",
-            "birth_latitude": 51.4779,
-            "birth_longitude": 0.0,
-        },
-    )
+def test_leap_second_60_supported_consistently(
+    tool_name: str, with_coords: bool
+) -> None:
+    payload: dict[str, object] = {
+        "birth_year": 2016,
+        "birth_month": 12,
+        "birth_day": 31,
+        "birth_hour": 23,
+        "birth_minute": 59,
+        "birth_second": 60,
+        "birth_timezone": "UTC",
+    }
+    if with_coords:
+        payload.update({"birth_latitude": 51.4779, "birth_longitude": 0.0})
+    res = fatebridge.run(tool_name, payload)
     assert isinstance(res, dict)
+    assert "error_code" not in res, res
+    if tool_name == "human_design":
+        assert ":60" in str(res["birth_utc"])
+    else:
+        assert ":60" in str(res["person_info"]["birth_datetime"])
+        assert ":60" in str(res["person_info"]["utc_datetime"])
+
+    # Polar + leap second combination remains consistent and honestly qualified.
+    if tool_name == "vedic_chart":
+        polar_leap = fatebridge.run(
+            "vedic_chart",
+            {
+                "birth_year": 2016,
+                "birth_month": 12,
+                "birth_day": 31,
+                "birth_hour": 23,
+                "birth_minute": 59,
+                "birth_second": 60,
+                "birth_timezone": "UTC",
+                "birth_latitude": 90.0,
+                "birth_longitude": 0.0,
+            },
+        )
+        assert "error_code" not in polar_leap, polar_leap
+        assert ":60" in str(polar_leap["person_info"]["birth_datetime"])
+        assert polar_leap["ascendant_status"] == "geographic_pole_meridian_convention"
+        assert (
+            polar_leap["angle_definition"]["fixed_direction_diurnal_rising_defined"]
+            is False
+        )
 
 
 def test_suzhan_and_election_handle_dst_transitions() -> None:
@@ -647,9 +683,15 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert "bazi_overview" in unk_tools
     assert "bazi_hourly_timing" not in unk_tools
 
-    future_timing = fatebridge.discover(q="未来半年八字")["tools"]
-    assert len(future_timing) <= 25
-    assert "bazi_monthly_timing" in {t["tool"] for t in future_timing[:5]}
+    bazi_all = {t["tool"] for t in fatebridge.discover(q="八字")["tools"]}
+    assert {"bazi_overview", "bazi_monthly_timing"} <= bazi_all
+    bazi_timing_structured = {
+        t["tool"]
+        for t in fatebridge.discover(intent="timing", tradition="bazi")["tools"]
+    }
+    assert "bazi_monthly_timing" in bazi_timing_structured
+    # Natural-language horizon phrase does not trigger hardcoded monthly-tool boosting.
+    assert fatebridge.discover(q="未来半年")["matched_count"] == 0
 
     # Warnings preserved under fields projection
     st = fatebridge.run(

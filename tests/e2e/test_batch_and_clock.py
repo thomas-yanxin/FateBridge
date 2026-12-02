@@ -339,8 +339,24 @@ async def test_batch_per_call_delivery_partial_error_and_stop_on_error(
     for out in (mcp_mix, rest_mix, cli_mix):
         assert out.ok and out.payload["status"] == "partial_error"
         assert out.payload["succeeded"] == 3 and out.payload["failed"] == 1
+        shared = out.payload.get("shared") or {}
+
+        def _deref(node: Any) -> Any:
+            if isinstance(node, dict):
+                ref = node.get("$ref")
+                if isinstance(ref, str) and ref.startswith("#/shared/"):
+                    key = ref.removeprefix("#/shared/")
+                    if key in shared:
+                        return _deref(shared[key])
+                return {k: _deref(v) for k, v in node.items()}
+            if isinstance(node, list):
+                return [_deref(item) for item in node]
+            return node
+
         by_id = {r["id"]: r for r in out.payload["results"]}
-        assert_isomorphic_subset(by_id["ok_def"]["result"], by_id["ok_star"]["result"])
+        assert_isomorphic_subset(
+            _deref(by_id["ok_def"]["result"]), _deref(by_id["ok_star"]["result"])
+        )
         assert set(strip_run_metadata(by_id["ok_fld"]["result"])) == {"day_master"}
         bad_issues = extract_error_issues(by_id["bad_inc"]["error"])
         assert bad_issues and bad_issues[0]["code"] == "unknown_projection_path"
@@ -846,3 +862,11 @@ def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
     assert matching_root["status"] == "ok"
     assert matching_root["as_of"] == "2026-06-15T04:00:15Z"
     assert "as_of" not in matching_root["results"][0]["result"]["run_metadata"]
+
+    invalid_offset = fatebridge.batch(
+        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        subjects=subjects,
+        context=context,
+        as_of="2026-06-15T12:00:15+00:99",
+    )
+    assert invalid_offset["error_code"] == "validation_error"

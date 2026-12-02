@@ -251,6 +251,8 @@ def build_current_timing_state(
         analysis_moment=analysis_date if analysis_age is None else None,
         allow_missing_gender=True,
     )
+    sensitive_pillars = (birth_context.coverage or {}).get("boundary_sensitive_pillars")
+    candidate_pillars = birth_context.candidate_three_pillars or None
     liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
         analysis_date.year,
@@ -258,6 +260,8 @@ def build_current_timing_state(
         moment=None if liunian_year_only else analysis_date,
         timezone_name=timezone_name,
         year_boundary_policy=year_boundary_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
     liuyue_analysis = BaziTimingEffectsAnalysis.analyze_liuyue_effects(
         birth_context.birth_pillars,
@@ -268,6 +272,8 @@ def build_current_timing_state(
         target_date=analysis_date,
         liuyue_info=liuyue_info,
         original_element_counts=birth_context.original_element_counts,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
     liuri_analysis = BaziTimingEffectsAnalysis.analyze_liuri_effects(
         birth_context.birth_pillars,
@@ -276,6 +282,8 @@ def build_current_timing_state(
         liuri_info=liuri_info,
         original_element_counts=birth_context.original_element_counts,
         zi_hour_policy=zi_hour_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
     liushi_analysis = BaziTimingEffectsAnalysis.analyze_liushi_effects(
         birth_context.birth_pillars,
@@ -284,6 +292,8 @@ def build_current_timing_state(
         liushi_info=liushi_info,
         original_element_counts=birth_context.original_element_counts,
         zi_hour_policy=zi_hour_policy,
+        boundary_sensitive_pillars=sensitive_pillars,
+        candidate_pillars=candidate_pillars,
     )
 
     combined_timing_pillars: dict[str, dict[str, str]] = {}

@@ -181,7 +181,7 @@ async def test_new_psychometrics_tools_parity_across_sdk_mcp_and_rest(
     expected_omitted = (
         ["tie_candidates", "item_breakdown", "audit"]
         if tool_name == "enneagram"
-        else ["item_breakdown", "audit"]
+        else ["engineering_indices", "item_breakdown", "audit"]
     )
     assert sdk_default["run_metadata"]["omitted_views"] == expected_omitted
 

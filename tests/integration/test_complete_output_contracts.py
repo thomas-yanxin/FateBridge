@@ -365,3 +365,29 @@ def test_no_catalog_tool_accepts_empty_objects_for_all_required_business_roots(
     body = {field: {} for field in spec.required_output_fields}
     with pytest.raises(execution.OutputContractError):
         execution.validate_output(spec, body)
+
+
+def test_output_contract_top_level_fields_are_live_in_production_code() -> None:
+    """Every declared top-level field on every output_model must be referenced in non-contract source."""
+    from pathlib import Path
+
+    src_root = Path(__file__).resolve().parents[2] / "src" / "fatebridge"
+    production_texts = [
+        path.read_text(encoding="utf-8")
+        for path in src_root.rglob("*.py")
+        if "core/contracts" not in path.as_posix()
+        and "core/fengshui/models.py" not in path.as_posix()
+    ]
+    ghosts: list[tuple[str, str, str]] = []
+    seen_models: set[type[BaseModel]] = set()
+    for spec in all_catalog():
+        model = spec.output_model
+        if model in seen_models:
+            continue
+        seen_models.add(model)
+        for field_name in model.model_fields:
+            if field_name == "run_metadata":
+                continue
+            if not any(field_name in text for text in production_texts):
+                ghosts.append((spec.name, model.__name__, field_name))
+    assert not ghosts, f"Zero-production ghost contract fields detected: {ghosts}"

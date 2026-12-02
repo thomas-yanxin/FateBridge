@@ -299,7 +299,22 @@ def test_canping_classical_texts_gating_on_dayun_verses() -> None:
     assert len(out_both["dayun"]) > 2
     assert all("verses" in row and row["verses"] for row in out_both["dayun"])
     assert "verses" in out_both["benming"]
-    assert "verses" in out_both["canping_timing"]["selected"]
     assert "classical_texts" not in (
         out_both["run_metadata"].get("omitted_views") or []
     )
+
+    # 5. Targeted analysis_datetime: canping_timing.selected.verses gated by default, restored with classical_texts.
+    req_targeted = spec.request_model.model_validate(
+        {**base, "analysis_datetime": "2026-06-15T12:00:00+08:00"}
+    )
+    raw_targeted = execute_with_receipt(spec, req_targeted)
+    out_targeted_def = deliver_response(raw_targeted, spec=spec, request=req_targeted)
+    assert out_targeted_def["canping_timing"]["selected"]
+    assert "verses" not in out_targeted_def["canping_timing"]["selected"]
+    out_targeted_inc = deliver_response(
+        raw_targeted,
+        spec=spec,
+        request=req_targeted,
+        include=["classical_texts"],
+    )
+    assert "verses" in out_targeted_inc["canping_timing"]["selected"]
