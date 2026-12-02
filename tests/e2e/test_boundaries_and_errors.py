@@ -592,7 +592,8 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
     assert rest_unk_issues and rest_unk_issues[0]["code"] == "unknown_tool"
     assert "bazi_birth_chart" in rest_unk_issues[0]["constraints"]["suggestions"]
 
-    # 3. CLI usage_error (exit 2) for legacy --detail flag and missing batch --request-file
+    # 3. CLI usage_error (exit 2) for legacy --detail flag and missing batch --request-file;
+    #    CLI --request-file partial JSON missing required business fields -> validation_error (exit 1)
     cli_detail = call_cli_tool(
         "gua_lookup",
         augmented_inputs_for("gua_lookup", all_tool_specs),
@@ -603,6 +604,28 @@ async def test_unknown_tool_invalid_date_auth_401_and_cli_usage_error(
     for out in (cli_detail, cli_no_file):
         assert not out.ok and out.exit_code == 2
         assert out.payload.get("error_code") == "usage_error"
+
+    cli_partial_file = call_cli(
+        ["bazi_overview", "--request-file", "-"],
+        stdin_text="{}",
+    )
+    assert not cli_partial_file.ok and cli_partial_file.exit_code == 1
+    assert cli_partial_file.payload.get("error_code") == "validation_error"
+    assert any(
+        issue["code"] == "missing"
+        for issue in extract_error_issues(cli_partial_file.payload)
+    )
+
+    # 3b. REST unmatched route -> not_found (404) & wrong HTTP method -> method_not_allowed (405)
+    rest_not_found = call_rest(rest_client, "GET", "/api/does-not-exist-route")
+    assert not rest_not_found.ok and rest_not_found.status_code == 404
+    assert rest_not_found.payload.get("error_code") == "not_found"
+
+    rest_method_not_allowed = call_rest(
+        rest_client, "GET", rest_path_for("bazi_overview", all_tool_specs)
+    )
+    assert not rest_method_not_allowed.ok and rest_method_not_allowed.status_code == 405
+    assert rest_method_not_allowed.payload.get("error_code") == "method_not_allowed"
 
     # 4. REST 401 authentication_required with WWW-Authenticate: APIKey
     api._reset_runtime_state_for_tests()

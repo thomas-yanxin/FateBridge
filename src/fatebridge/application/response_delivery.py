@@ -1,6 +1,8 @@
 """Prepare shared output before transport-specific JSON serialization."""
 
-from collections.abc import Collection, Iterable, Mapping
+import difflib
+from collections.abc import Callable, Collection, Iterable, Mapping
+from typing import cast
 
 from pydantic import BaseModel, JsonValue
 
@@ -54,7 +56,10 @@ def _summarize_omitted(
         if not matched:
             continue
         partially_kept = any(
-            any(_segments_overlap(p, inc) for inc in unomit_patterns)
+            (
+                p not in omitted_set
+                and any(_segments_overlap(p, inc) for inc in unomit_patterns)
+            )
             or any(o.startswith(f"{p}.") for o in omitted)
             for p in view.paths
         )
@@ -143,19 +148,6 @@ def _slim_run_metadata(
     return {**payload, "run_metadata": cleaned}
 
 
-def _deep_merge_dicts(
-    base: dict[str, JsonValue], overlay: dict[str, JsonValue]
-) -> dict[str, JsonValue]:
-    merged: dict[str, JsonValue] = dict(base)
-    for key, val in overlay.items():
-        existing = merged.get(key)
-        if isinstance(existing, dict) and isinstance(val, dict):
-            merged[key] = _deep_merge_dicts(existing, val)
-        else:
-            merged[key] = val
-    return merged
-
-
 def deliver_response(
     payload: dict[str, JsonValue],
     *,
@@ -168,7 +160,19 @@ def deliver_response(
 ) -> dict[str, JsonValue]:
     """Deliver isomorphic canonical output with default_omit/audit pruning, composable include, and fields projection."""
     if failed:
-        return _slim_run_metadata(payload, include_receipt=True, include_audit=True)
+        include_items = list(dict.fromkeys(include)) if include else []
+        field_items = list(dict.fromkeys(fields)) if fields else []
+        include_audit_requested = (
+            "*" in include_items
+            or AUDIT_VIEW_NAME in include_items
+            or AUDIT_VIEW_NAME in field_items
+        )
+        return _slim_run_metadata(
+            payload,
+            include_receipt=bool(include_audit_requested),
+            include_audit=True,
+            suppress_default_metadata_keys=suppress_default_metadata_keys,
+        )
 
     views = evidence_views(spec) if spec is not None else None
     omit_patterns = spec.effective_omit_paths(request) if spec is not None else ()
@@ -233,13 +237,13 @@ def deliver_response(
             raise ParameterError("输出字段投影无效", issues)
         expanded_fields = expand_field_views(field_items, payload=payload, views=views)
         domain_payload = {k: v for k, v in payload.items() if k != "run_metadata"}
-        projected = _apply_projection(domain_payload, expanded_fields)
+        projected = _apply_projection(
+            domain_payload,
+            expanded_fields,
+            audit_schema=audit_schema if wants_audit_projection else None,
+        )
 
-        if wants_audit_projection:
-            extracted_audit = extract_audit_fields(payload, schema_paths=audit_schema)
-            if extracted_audit:
-                projected = _deep_merge_dicts(extracted_audit, projected)
-        elif not include_audit:
+        if not include_audit:
             projected, _ = prune_audit_fields(
                 projected,
                 schema_paths=audit_schema,
@@ -344,3 +348,269 @@ def deliver_response(
         audit_fields_pruned=audit_fields_pruned,
         suppress_default_metadata_keys=suppress_default_metadata_keys,
     )
+
+
+def hydrate_saved_payload(
+    payload: Mapping[str, object],
+    *,
+    batch_as_of: str | None = None,
+) -> dict[str, JsonValue]:
+    """Hydrate batch-level as_of into a saved payload's run_metadata before validation."""
+    out: dict[str, JsonValue] = {
+        str(key): cast(JsonValue, value) for key, value in payload.items()
+    }
+    if batch_as_of is not None:
+        raw_meta = out.get("run_metadata")
+        if isinstance(raw_meta, dict) and "as_of" not in raw_meta:
+            out["run_metadata"] = {**raw_meta, "as_of": batch_as_of}
+    return out
+
+
+def deliver_saved_payload(
+    payload: Mapping[str, object],
+    fields: list[str],
+    *,
+    spec: ToolSpec | None = None,
+    batch_as_of: str | None = None,
+) -> dict[str, JsonValue]:
+    """Project a saved single-tool or single-call payload using online delivery rules."""
+    hydrated = hydrate_saved_payload(payload, batch_as_of=batch_as_of)
+    if not fields:
+        return hydrated
+    return deliver_response(hydrated, spec=spec, fields=fields)
+
+
+def _validate_saved_entry_field(
+    entry: dict[str, JsonValue],
+    path: str,
+    spec: ToolSpec | None,
+) -> list[dict[str, object]]:
+    if path == AUDIT_VIEW_NAME and AUDIT_VIEW_NAME not in entry:
+        return []
+    return projection_issues(
+        entry,
+        [path],
+        views=evidence_views(spec) if spec is not None else None,
+        default_omit=spec.default_omit if spec is not None else (),
+        output_model=spec.output_model if spec is not None else None,
+    )
+
+
+def _raise_unknown_projection_path(
+    path: str,
+    available_pool: Iterable[str],
+) -> None:
+    candidates = sorted(set(available_pool))[:60]
+    constraints: dict[str, object] = {"available": candidates}
+    suggestions = difflib.get_close_matches(path, candidates, n=5, cutoff=0.6)
+    if suggestions:
+        constraints["suggestions"] = suggestions
+    raise ParameterError(
+        "输出字段投影无效",
+        [{"path": path, "code": "unknown_projection_path", "constraints": constraints}],
+    )
+
+
+def _resolve_entry_spec(
+    cid: str,
+    entry: Mapping[str, object],
+    specs_by_key: Mapping[str, ToolSpec | None] | None,
+    spec_resolver: Callable[[Mapping[str, object]], ToolSpec | None] | None,
+) -> ToolSpec | None:
+    spec = specs_by_key.get(cid) if specs_by_key is not None else None
+    if spec is None and spec_resolver is not None:
+        return spec_resolver(entry)
+    return spec
+
+
+def deliver_saved_multi_call(
+    target: Mapping[str, object],
+    fields: list[str],
+    *,
+    specs_by_key: Mapping[str, ToolSpec | None] | None = None,
+    failed_keys: Collection[str] = (),
+    batch_as_of: str | None = None,
+    spec_resolver: Callable[[Mapping[str, object]], ToolSpec | None] | None = None,
+) -> dict[str, object]:
+    """Project a multi-call saved mapping (prefixed or unprefixed) with online parity."""
+    if not fields:
+        return dict(target)
+
+    failed_set = set(failed_keys)
+    hydrated_entries: dict[str, dict[str, JsonValue]] = {
+        cid: hydrate_saved_payload(entry, batch_as_of=batch_as_of)
+        for cid, entry in target.items()
+        if isinstance(entry, Mapping) and cid not in failed_set
+    }
+    if not hydrated_entries:
+        if failed_set:
+            return dict(target)
+        raise ParameterError(
+            "仅 JSON 对象支持 --fields 投影",
+            [{"path": "fields", "code": "non_object_projection_path"}],
+        )
+
+    is_prefixed = any(
+        (head := field.split(".", 1)[0]) == "*" or head in target for field in fields
+    )
+    if is_prefixed:
+        return _deliver_saved_multi_call_prefixed(
+            target,
+            fields,
+            hydrated_entries=hydrated_entries,
+            failed_set=failed_set,
+            specs_by_key=specs_by_key,
+            batch_as_of=batch_as_of,
+            spec_resolver=spec_resolver,
+        )
+
+    valid_by_call: dict[str, list[str]] = {cid: [] for cid in hydrated_entries}
+    for path in dict.fromkeys(fields):
+        matched_any = False
+        unknown_available: list[str] = []
+        for cid, hydrated in hydrated_entries.items():
+            spec = _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver)
+            issues = _validate_saved_entry_field(hydrated, path, spec)
+            if not issues:
+                valid_by_call[cid].append(path)
+                matched_any = True
+                continue
+            issue = issues[0]
+            if issue.get("code") != "unknown_projection_path":
+                raise ParameterError("输出字段投影无效", issues)
+            constraints = issue.get("constraints")
+            if isinstance(constraints, dict):
+                avail = constraints.get("available")
+                if isinstance(avail, list):
+                    unknown_available.extend(str(item) for item in avail)
+        if not matched_any:
+            _raise_unknown_projection_path(path, unknown_available)
+
+    projected: dict[str, object] = {}
+    for cid, raw_entry in target.items():
+        if cid in failed_set:
+            projected[cid] = raw_entry
+        elif cid in valid_by_call:
+            assert isinstance(raw_entry, Mapping)
+            call_fields = valid_by_call[cid]
+            if call_fields:
+                spec = _resolve_entry_spec(cid, raw_entry, specs_by_key, spec_resolver)
+                projected[cid] = deliver_saved_payload(
+                    raw_entry, call_fields, spec=spec, batch_as_of=batch_as_of
+                )
+            else:
+                raw_meta = hydrated_entries[cid].get("run_metadata")
+                if isinstance(raw_meta, dict):
+                    slim_meta, _ = _build_slim_run_metadata(
+                        raw_meta, include_receipt=False
+                    )
+                    projected[cid] = {"run_metadata": slim_meta} if slim_meta else {}
+                else:
+                    projected[cid] = {}
+        else:
+            projected[cid] = raw_entry
+    return projected
+
+
+def _deliver_saved_multi_call_prefixed(
+    target: Mapping[str, object],
+    fields: list[str],
+    *,
+    hydrated_entries: Mapping[str, dict[str, JsonValue]],
+    failed_set: set[str],
+    specs_by_key: Mapping[str, ToolSpec | None] | None,
+    batch_as_of: str | None,
+    spec_resolver: Callable[[Mapping[str, object]], ToolSpec | None] | None,
+) -> dict[str, object]:
+    whole_selected: set[str] = set()
+    per_call_fields: dict[str, list[str]] = {}
+    include_failed_entries = False
+
+    for path in dict.fromkeys(fields):
+        if path == "*":
+            whole_selected.update(target.keys())
+            include_failed_entries = True
+            continue
+        if path in target:
+            whole_selected.add(path)
+            continue
+        if "." not in path:
+            _raise_unknown_projection_path(path, target.keys())
+        head, subpath = path.split(".", 1)
+        if not subpath or any(not seg or seg.strip() != seg for seg in path.split(".")):
+            raise ParameterError(
+                "输出字段投影无效",
+                [{"path": path, "code": "invalid_projection_path"}],
+            )
+        if head == "*":
+            include_failed_entries = True
+            matched_any = False
+            unknown_available: list[str] = []
+            for cid, hydrated in hydrated_entries.items():
+                spec = _resolve_entry_spec(cid, hydrated, specs_by_key, spec_resolver)
+                issues = _validate_saved_entry_field(hydrated, subpath, spec)
+                if not issues:
+                    per_call_fields.setdefault(cid, []).append(subpath)
+                    matched_any = True
+                    continue
+                issue = issues[0]
+                if issue.get("code") != "unknown_projection_path":
+                    raise ParameterError("输出字段投影无效", [{**issue, "path": path}])
+                constraints = issue.get("constraints")
+                if isinstance(constraints, dict):
+                    avail = constraints.get("available")
+                    if isinstance(avail, list):
+                        unknown_available.extend(str(item) for item in avail)
+            if not matched_any:
+                _raise_unknown_projection_path(path, unknown_available)
+            continue
+        if head in target:
+            if head in failed_set:
+                raw_failed = target[head]
+                if not isinstance(raw_failed, Mapping):
+                    raise ParameterError(
+                        "输出字段投影无效",
+                        [{"path": path, "code": "non_object_projection_path"}],
+                    )
+                failed_dict = hydrate_saved_payload(raw_failed, batch_as_of=None)
+                issues = _validate_saved_entry_field(failed_dict, subpath, None)
+                if issues:
+                    raise ParameterError(
+                        "输出字段投影无效", [{**issues[0], "path": path}]
+                    )
+                per_call_fields.setdefault(head, []).append(subpath)
+                continue
+            hydrated_entry = hydrated_entries.get(head)
+            if hydrated_entry is None:
+                raise ParameterError(
+                    "输出字段投影无效",
+                    [{"path": path, "code": "non_object_projection_path"}],
+                )
+            spec = _resolve_entry_spec(
+                head, hydrated_entry, specs_by_key, spec_resolver
+            )
+            issues = _validate_saved_entry_field(hydrated_entry, subpath, spec)
+            if issues:
+                raise ParameterError("输出字段投影无效", [{**issues[0], "path": path}])
+            per_call_fields.setdefault(head, []).append(subpath)
+            continue
+        _raise_unknown_projection_path(path, target.keys())
+
+    out: dict[str, object] = {}
+    for cid, raw_entry in target.items():
+        if cid in failed_set:
+            if cid in whole_selected or include_failed_entries:
+                out[cid] = raw_entry
+            elif cid in per_call_fields and isinstance(raw_entry, Mapping):
+                out[cid] = deliver_saved_payload(
+                    raw_entry, per_call_fields[cid], spec=None, batch_as_of=None
+                )
+        elif cid in whole_selected:
+            out[cid] = raw_entry
+        elif cid in per_call_fields:
+            assert isinstance(raw_entry, Mapping)
+            spec = _resolve_entry_spec(cid, raw_entry, specs_by_key, spec_resolver)
+            out[cid] = deliver_saved_payload(
+                raw_entry, per_call_fields[cid], spec=spec, batch_as_of=batch_as_of
+            )
+    return out

@@ -230,244 +230,6 @@ def _spec_for_saved_payload(
     return None
 
 
-def _project_saved_payload(
-    payload: dict[str, "JsonValue"],
-    fields: list[str],
-    *,
-    spec: ToolSpec | None = None,
-    batch_as_of: str | None = None,
-) -> dict[str, "JsonValue"]:
-    from fatebridge.application.examples import evidence_views
-    from fatebridge.application.projection import project_fields
-    from fatebridge.application.response_delivery import _build_slim_run_metadata
-    from fatebridge.application.run_metadata import receipt_read_clock
-    from fatebridge.core.public_output import AUDIT_VIEW_NAME
-
-    views = evidence_views(spec) if spec is not None else None
-    default_omit = spec.default_omit if spec is not None else ()
-    output_model = spec.output_model if spec is not None else None
-    include_audit = AUDIT_VIEW_NAME in fields and AUDIT_VIEW_NAME not in payload
-    active_fields = (
-        [f for f in fields if f != AUDIT_VIEW_NAME] if include_audit else fields
-    )
-    raw_meta = payload.get("run_metadata")
-    if include_audit and not active_fields:
-        return {"run_metadata": raw_meta} if isinstance(raw_meta, dict) else {}
-    projected = project_fields(
-        payload,
-        active_fields,
-        views=views,
-        default_omit=default_omit,
-        output_model=output_model,
-    )
-    if isinstance(raw_meta, dict):
-        meta_for_slim = dict(raw_meta)
-        if (
-            batch_as_of is not None
-            and "as_of" not in meta_for_slim
-            and receipt_read_clock(meta_for_slim)
-        ):
-            meta_for_slim["as_of"] = batch_as_of
-        extra_keys = tuple(
-            f.removeprefix("run_metadata.")
-            for f in active_fields
-            if f.startswith("run_metadata.") and f != "run_metadata.*"
-        )
-        baseline_meta, _ = _build_slim_run_metadata(
-            cast(Mapping[str, "JsonValue"], meta_for_slim),
-            include_receipt=include_audit
-            or any(f in {"run_metadata", "run_metadata.*"} for f in active_fields),
-            extra_receipt_keys=extra_keys,
-        )
-        explicit_meta = projected.get("run_metadata")
-        merged_meta: dict[str, JsonValue] = {
-            **baseline_meta,
-            **(explicit_meta if isinstance(explicit_meta, dict) else {}),
-        }
-        if merged_meta:
-            projected = {**projected, "run_metadata": merged_meta}
-        elif "run_metadata" in projected:
-            projected = {k: v for k, v in projected.items() if k != "run_metadata"}
-    return projected
-
-
-def _preserve_read_actionable_metadata(
-    projected: dict[str, object],
-    raw_entry: dict[str, object],
-    fields: list[str],
-    *,
-    batch_as_of: str | None = None,
-) -> dict[str, object]:
-    from fatebridge.application.response_delivery import _build_slim_run_metadata
-    from fatebridge.application.run_metadata import receipt_read_clock
-
-    raw_meta = raw_entry.get("run_metadata")
-    if not isinstance(raw_meta, dict):
-        return projected
-    meta_for_slim = dict(raw_meta)
-    if (
-        batch_as_of is not None
-        and "as_of" not in meta_for_slim
-        and receipt_read_clock(meta_for_slim)
-    ):
-        meta_for_slim["as_of"] = batch_as_of
-    requested_full_meta = any(f in {"run_metadata", "run_metadata.*"} for f in fields)
-    extra_keys = tuple(
-        f.removeprefix("run_metadata.")
-        for f in fields
-        if f.startswith("run_metadata.") and f != "run_metadata.*"
-    )
-    slim_meta, _ = _build_slim_run_metadata(
-        cast(Mapping[str, "JsonValue"], meta_for_slim),
-        include_receipt=requested_full_meta,
-        extra_receipt_keys=extra_keys,
-    )
-    existing_proj_meta = projected.get("run_metadata")
-    if isinstance(existing_proj_meta, dict):
-        slim_meta = {**slim_meta, **existing_proj_meta}
-    if slim_meta:
-        return {**projected, "run_metadata": slim_meta}
-    return {k: v for k, v in projected.items() if k != "run_metadata"}
-
-
-def _project_multi_call_fields(
-    target: dict[str, object],
-    fields: list[str],
-    *,
-    specs_by_key: Mapping[str, ToolSpec | None] | None = None,
-    failed_keys: set[str] | None = None,
-    batch_as_of: str | None = None,
-) -> dict[str, object]:
-    from fatebridge.application.examples import evidence_views
-    from fatebridge.application.projection import project_fields, projection_issues
-    from fatebridge.core.public_output import AUDIT_VIEW_NAME
-    from fatebridge.utils.errors import ParameterError
-
-    if not fields:
-        return target
-    failed_set = failed_keys or set()
-    if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
-        ok_target = {cid: val for cid, val in target.items() if cid not in failed_set}
-        projected_ok = (
-            project_fields(cast(dict[str, "JsonValue"], ok_target), fields)
-            if ok_target
-            else {}
-        )
-        out: dict[str, object] = {}
-        for cid, raw_entry in target.items():
-            if cid in failed_set:
-                out[cid] = raw_entry
-            elif cid in projected_ok:
-                proj_val = projected_ok[cid]
-                if isinstance(proj_val, dict) and isinstance(raw_entry, dict):
-                    sub_fields = [
-                        f.removeprefix("*.").removeprefix(f"{cid}.")
-                        for f in fields
-                        if f.startswith("*.")
-                        or f.startswith(f"{cid}.")
-                        or f in {"*", cid}
-                    ]
-                    out[cid] = _preserve_read_actionable_metadata(
-                        proj_val,
-                        raw_entry,
-                        sub_fields,
-                        batch_as_of=batch_as_of,
-                    )
-                else:
-                    out[cid] = proj_val
-        return out
-
-    dict_entries = {
-        cid: val
-        for cid, val in target.items()
-        if isinstance(val, dict) and cid not in failed_set
-    }
-    if not dict_entries:
-        if failed_set:
-            return dict(target)
-        raise ParameterError(
-            "仅 JSON 对象支持 --fields 投影",
-            [{"path": "fields", "code": "non_object_projection_path"}],
-        )
-
-    valid_by_call: dict[str, list[str]] = {cid: [] for cid in dict_entries}
-    for path in dict.fromkeys(fields):
-        matched_any = False
-        unknown_available: list[str] = []
-        for cid, entry in dict_entries.items():
-            spec = specs_by_key.get(cid) if specs_by_key is not None else None
-            if spec is None:
-                spec = _spec_for_saved_payload(entry)
-            if path == AUDIT_VIEW_NAME and AUDIT_VIEW_NAME not in entry:
-                valid_by_call[cid].append(path)
-                matched_any = True
-                continue
-            issues = projection_issues(
-                cast(dict[str, "JsonValue"], entry),
-                [path],
-                views=evidence_views(spec) if spec is not None else None,
-                default_omit=spec.default_omit if spec is not None else (),
-                output_model=spec.output_model if spec is not None else None,
-            )
-            if not issues:
-                valid_by_call[cid].append(path)
-                matched_any = True
-                continue
-            issue = issues[0]
-            if issue.get("code") != "unknown_projection_path":
-                raise ParameterError("输出字段投影无效", issues)
-            constraints = issue.get("constraints")
-            if isinstance(constraints, dict):
-                avail = constraints.get("available")
-                if isinstance(avail, list):
-                    unknown_available.extend(str(item) for item in avail)
-        if not matched_any:
-            candidates = sorted(set(unknown_available))[:60]
-            suggestions = difflib.get_close_matches(path, candidates, n=5, cutoff=0.6)
-            constraints_obj: dict[str, object] = {"available": candidates}
-            if suggestions:
-                constraints_obj["suggestions"] = suggestions
-            raise ParameterError(
-                "输出字段投影无效",
-                [
-                    {
-                        "path": path,
-                        "code": "unknown_projection_path",
-                        "constraints": constraints_obj,
-                    }
-                ],
-            )
-
-    projected: dict[str, object] = {}
-    for cid, raw_entry in target.items():
-        if cid in failed_set:
-            projected[cid] = raw_entry
-        elif cid in valid_by_call:
-            call_fields = valid_by_call[cid]
-            assert isinstance(raw_entry, dict)
-            spec = specs_by_key.get(cid) if specs_by_key is not None else None
-            if spec is None:
-                spec = _spec_for_saved_payload(raw_entry)
-            projected[cid] = (
-                _project_saved_payload(
-                    cast(dict[str, "JsonValue"], raw_entry),
-                    call_fields,
-                    spec=spec,
-                    batch_as_of=batch_as_of,
-                )
-                if call_fields
-                else _preserve_read_actionable_metadata(
-                    {},
-                    raw_entry,
-                    call_fields,
-                    batch_as_of=batch_as_of,
-                )
-            )
-        else:
-            projected[cid] = raw_entry
-    return projected
-
-
 def _run_read_command(args: object) -> int:
     from fatebridge.application.columnar import decode_columnar, encode_columnar
     from fatebridge.utils.errors import ParameterError
@@ -569,28 +331,34 @@ def _run_read_command(args: object) -> int:
                 ).as_result(),
                 1,
             )
+        from fatebridge.application.response_delivery import (
+            deliver_saved_multi_call,
+            deliver_saved_payload,
+        )
+
         try:
             if is_batch and len(call_ids) != 1:
-                target = _project_multi_call_fields(
+                target = deliver_saved_multi_call(
                     target,
                     fields,
                     specs_by_key=specs_by_key,
                     failed_keys=failed_keys,
                     batch_as_of=batch_as_of,
+                    spec_resolver=_spec_for_saved_payload,
                 )
             elif is_batch and len(call_ids) == 1:
                 single_cid = call_ids[0]
                 if single_cid not in failed_keys:
-                    target = _project_saved_payload(
-                        cast(dict[str, "JsonValue"], target),
+                    target = deliver_saved_payload(
+                        target,
                         fields,
                         spec=specs_by_key.get(single_cid),
                         batch_as_of=batch_as_of,
                     )
             else:
                 single_spec = _spec_for_saved_payload(target)
-                target = _project_saved_payload(
-                    cast(dict[str, "JsonValue"], target),
+                target = deliver_saved_payload(
+                    target,
                     fields,
                     spec=single_spec,
                     batch_as_of=batch_as_of,
@@ -725,7 +493,11 @@ def run(argv: list[str] | None = None) -> int:
                 2,
             )
     relaxed = set(request_data) if request_data is not None else set()
-    parser = build_parser(relaxed, command=command)
+    parser = build_parser(
+        relaxed,
+        command=command,
+        relax_all_required=(request_data is not None),
+    )
     try:
         args = parser.parse_args(argv)
     except SystemExit as exc:

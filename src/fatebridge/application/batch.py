@@ -30,6 +30,7 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
 from fatebridge.utils.civil_time import (
+    parse_iso_datetime,
     parse_strict_date_text,
     parse_strict_datetime_text,
     parse_strict_time_text,
@@ -1179,7 +1180,7 @@ def _parse_context_aware_datetime(text: str) -> datetime | None:
     if not _DATETIME_OFFSET_SUFFIX_RE.search(text):
         return None
     norm = f"{text[:-1]}+00:00" if text.endswith("Z") else text
-    return datetime.fromisoformat(norm)
+    return parse_iso_datetime(norm)
 
 
 def _strip_overridden_location_fields(
@@ -1980,6 +1981,7 @@ def execute_batch(
                     defaults=request.defaults,
                     context=request.context,
                 )
+                normalized_call_as_of = ExecutionOptions.aware_timestamp(call_as_of)
             except Exception as exc:  # noqa: BLE001 - isolate per-call failures
                 failed += 1
                 failure = handle_calculation_error(
@@ -2003,14 +2005,19 @@ def execute_batch(
                     break
                 continue
 
+            uses_shared_clock = (
+                normalized_call_as_of is None or normalized_call_as_of == shared_as_of
+            )
             outcome = run_tool(
                 spec,
                 resolved_args,
                 include=call.include,
                 fields=call.fields,
-                as_of=call_as_of or shared_as_of,
+                as_of=normalized_call_as_of or shared_as_of,
                 business_cache=business_cache,
-                suppress_default_metadata_keys=("tool_name", "as_of"),
+                suppress_default_metadata_keys=(
+                    ("tool_name", "as_of") if uses_shared_clock else ("tool_name",)
+                ),
             )
             if outcome.failed:
                 failed += 1
@@ -2029,7 +2036,7 @@ def execute_batch(
                     break
                 continue
 
-            if not emit_batch_as_of:
+            if not emit_batch_as_of and uses_shared_clock:
                 raw_meta = outcome.payload.get("run_metadata")
                 if outcome.read_clock or (
                     isinstance(raw_meta, Mapping)

@@ -182,6 +182,15 @@ def test_all_tools_evidence_views_and_wildcard_default_omit(
                         receipt_key in inc_meta
                     ), f"{tool_name} include=['audit'] missing run_metadata.{receipt_key}"
             for fp in fields_list:
+                parts = fp.split(".")
+                parent_omitted = any(
+                    not has_dotted_path(inc_out.payload, ".".join(parts[:idx]))
+                    and has_dotted_path(full_out.payload, ".".join(parts[:idx]))
+                    for idx in range(1, len(parts))
+                    if parts[idx - 1] != "*"
+                )
+                if parent_omitted:
+                    continue
                 if has_dotted_path(full_out.payload, fp):
                     assert has_dotted_path(
                         inc_out.payload, fp
@@ -672,3 +681,92 @@ def test_bazi_knowledge_and_solar_terms_scope_boundaries(
         if isinstance(v, list) and v and isinstance(v[0], dict)
     ]
     assert len(term_lists) == 1 and len(term_lists[0]) == 2
+
+
+def test_audit_and_business_array_union_and_nested_omit_precedence(
+    e2e_as_of: str,
+) -> None:
+    """Single-pass audit+business selection preserves dict array length/order and nested omit precedence."""
+    from fatebridge.application.columnar import decode_columnar, encode_columnar
+    from fatebridge.application.projection import project_fields, prune_omitted_paths
+
+    astro_birth = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_place": "北京",
+    }
+    full = call_python_run(
+        "astrology_chart", astro_birth, as_of=e2e_as_of, include=["*"]
+    )
+    assert full.ok
+    union = call_python_run(
+        "astrology_chart",
+        astro_birth,
+        as_of=e2e_as_of,
+        fields=["audit", "planets.*.id"],
+    )
+    assert union.ok
+    assert len(union.payload["planets"]) == 11
+    assert [p["id"] for p in union.payload["planets"]] == [
+        p["id"] for p in full.payload["planets"]
+    ]
+    assert union.payload["planets"][0]["dignity"]["scope"]
+    assert_isomorphic_subset(
+        strip_run_metadata(union.payload), strip_run_metadata(full.payload)
+    )
+
+    audit_only = call_python_run(
+        "astrology_chart", astro_birth, as_of=e2e_as_of, fields=["audit"]
+    )
+    assert audit_only.ok
+    assert len(audit_only.payload["planets"]) == 11
+    assert all(isinstance(p, dict) for p in audit_only.payload["planets"])
+    assert audit_only.payload["planets"][7] == {}
+    assert_isomorphic_subset(
+        strip_run_metadata(audit_only.payload), strip_run_metadata(full.payload)
+    )
+    encoded_planets = encode_columnar(audit_only.payload["planets"])
+    assert decode_columnar(encoded_planets) == audit_only.payload["planets"]
+
+    # Nested-omit precedence in _omit_node
+    sample = {
+        "dayun": [
+            {"index": 1, "pillar": "甲子", "verses": ["v1"]},
+            {"index": 2, "pillar": "乙丑", "verses": ["v2"]},
+        ],
+        "core": {"ok": True},
+    }
+    omitted_child, omitted_paths = prune_omitted_paths(
+        sample,
+        default_omit=("dayun", "dayun.*.verses"),
+        include_paths=("dayun",),
+    )
+    assert omitted_child["dayun"] == [
+        {"index": 1, "pillar": "甲子"},
+        {"index": 2, "pillar": "乙丑"},
+    ]
+    assert omitted_paths == ["dayun.*.verses"]
+
+    both_included, none_omitted = prune_omitted_paths(
+        sample,
+        default_omit=("dayun", "dayun.*.verses"),
+        include_paths=("dayun", "dayun.*.verses"),
+    )
+    assert both_included == sample
+    assert none_omitted == []
+
+    # Including only child path without omitted parent list must not leak unlabelled shells.
+    no_shells, parent_omitted = prune_omitted_paths(
+        sample,
+        default_omit=("dayun", "dayun.*.verses"),
+        include_paths=("dayun.*.verses",),
+    )
+    assert "dayun" not in no_shells
+    assert parent_omitted == ["dayun"]
+
+    # Explicit fields projection of child path works directly.
+    explicit = project_fields(sample, ["dayun.*.verses"])
+    assert explicit == {"dayun": [{"verses": ["v1"]}, {"verses": ["v2"]}]}

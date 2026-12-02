@@ -28,7 +28,7 @@ OpenAPI 发布 86 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 `FATEBRIDGE_API_KEYS` 为空时 REST 不鉴权；非空时需发送 `X-API-Key: <secret>`（请求头名可通过 `FATEBRIDGE_API_KEY_HEADER_NAME` 修改）。`/health`、`/ready`、`/metrics`、`/docs`、`/redoc`、`/openapi.json` 及 `OPTIONS` 免检，其余接口均受保护；MCP 与 CLI 不使用 REST API Key。
 
-模型校验与业务错误共享统一错误包络（`error`、`error_code`、`retryable`、`issues`）。全部 10 项顶层 `error_code`（`validation_error`、`unknown_tool`、`authentication_required`、`dependency_missing`、`ephemeris_calculation_failed`、`ephemeris_source_inconsistent`、`numerology_source_inconsistent`、`timeout`、`internal_error`、`usage_error`）、`issues[].code` 子码及恢复策略详见[接入协议 § 统一错误包络与恢复矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)。
+模型校验与业务错误共享统一错误包络（`error`、`error_code`、`retryable`、`issues`）。全部 10 项共享顶层 `error_code`（`validation_error`、`unknown_tool`、`authentication_required`、`dependency_missing`、`ephemeris_calculation_failed`、`ephemeris_source_inconsistent`、`numerology_source_inconsistent`、`timeout`、`internal_error`、`usage_error`）、REST 网关专用的 HTTP 路由 `not_found`（404，区分于 `/api/tools` 发现路由的 `unknown_tool`）与 `method_not_allowed`（405）、`issues[].code` 子码及恢复策略详见[接入协议 § 统一错误包络与恢复矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)。
 
 ### 2.2 三端能力边界
 
@@ -43,7 +43,7 @@ OpenAPI 发布 86 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.3 输出控制与字段投影
 
-三端统一支持可组合的无损三层交付控制（核心层保留全部决策熵与唯一结构事实，零静默截断；原始探测轨迹与完整溯源归入按需视图）：`include`（在默认确定性核心层基础上增量追加指定点号路径、领域 `omit_views` / `evidence_views` 名称、通用 `"audit"` 视图或 `["*"]` 无损全量）、`fields`（支持直接传入声明视图名、`*` 通配与严格点号路径执行最终白名单投影；保留可操作告警信号，无告警且未显式投影 `run_metadata` 时省略之）与 `as_of`（带时区 ISO 8601 冻结时钟）。**`include` 与 `fields` 可组合使用**（先由 `include` 解锁视图/`audit`，再由 `fields` 对展开结果做最终投影）；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available`（含根键与可用视图名）与 `suggestions` 给出可用字段；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
+三端统一支持可组合的无损三层交付控制（核心层保留全部决策熵与唯一结构事实，零静默截断；原始探测轨迹与完整溯源归入按需视图）：`include`（在默认确定性核心层基础上增量追加指定点号路径、领域 `omit_views` / `evidence_views` 名称、通用 `"audit"` 视图或 `["*"]` 无损全量）、`fields`（支持直接传入声明视图名、`*` 通配与严格点号路径执行最终白名单投影；保留可操作告警信号，无告警且未显式投影 `run_metadata` 时省略之）与 `as_of`（带时区 ISO 8601 冻结时钟）。**`include` 与 `fields` 可组合使用**（先由 `include` 解锁视图/`audit`，再由 `fields` 对展开结果做最终投影）；无效 `include` / `fields` 路径或视图名返回 `validation_error`（`unknown_projection_path` 等）并在 `issues[].constraints.available`（含根键与可用视图名）与 `suggestions` 给出可用字段；宽窗口查询不设字节游标分页，需沿领域原生的 `window_start`/`window_end` 时间区间分段切分；`ToolSpec.required_output_fields` 声明完整结果必需业务根，启用 `FATEBRIDGE_STRICT_OUTPUT_VALIDATION=1` 后触发完整嵌套模型核验。详细用法与代码示例见[接入协议 § 输出控制与结果读取](../agent/protocol.md#输出控制与结果读取)。
 
 ### 2.4 精度与依赖
 

@@ -347,6 +347,7 @@ def build_parser(
     relaxed_required: set[str] | None = None,
     *,
     command: str | None = None,
+    relax_all_required: bool = False,
 ) -> argparse.ArgumentParser:
     relaxed = relaxed_required or set()
     parser = _JsonErrorParser(
@@ -474,7 +475,7 @@ def build_parser(
                 sp,
                 fname,
                 field,
-                relax_required=fname in relaxed,
+                relax_required=relax_all_required or (fname in relaxed),
                 preserve_raw_str=fname in before_fields,
             )
         sp.add_argument(

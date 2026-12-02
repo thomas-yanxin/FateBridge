@@ -245,6 +245,7 @@ fatebridge read out/batch.json bazi compat --fields four_pillars
   - `include` 支持领域 `omit_views` / `evidence_views` 视图名、通用 `"audit"`、点号路径（支持通配 `*`）或 `["*"]`。
   - `fields` 支持直接传入已声明视图名（如 `fields=["interactions"]`）、点号对象路径（支持 `*` 通配，如 `scopes.*.mutagen_natal_links`）、`"audit"`（按需展开 Tier-2 审计字段与完整 `run_metadata` 回执）或 `"run_metadata"`（仅展开完整执行回执）；路径从输出根开始，针对完整规范结果执行严格白名单投影（不支持数组数字索引，传入返回 `non_object_projection_path`）。
   - 同时传入 `include` 与 `fields` 时，先由 `include` 解锁目标视图或 `"audit"`（决定是否在投影结果内保留对应切片的完整审计字段与完整 `run_metadata` 回执），再由 `fields` 对展开结果做最终白名单裁剪，且 `hits_truncated`、`engine_is_approximate`/`ephemeris_model`、`replay_overrides` 等可操作信号在 `fields` 投影下依然强制保留。无效路径或视图名返回 `validation_error`（`unknown_projection_path`、`retryable=false`）并在 `constraints.available`（含根键与可用视图名）和 `suggestions` 给出候选；使用 `fields` 时不输出 `omitted_views` / `omitted_fields`，若不存在可操作告警且未显式投影 `run_metadata`（或未组合 `include=["audit"]`）则完全省略 `run_metadata`。
+- **宽窗口按领域原生时间区间切分**：引擎不提供字节游标分页（无 byte-cursor pagination）；当 `transit_chart`、`ziwei_timing`、`bazi_monthly_timing` 等宽窗口查询触及窗口上限或返回 `hits_truncated` 时，按领域原生的 `window_start` / `window_end` 时间区间切分后分段调用。
 
 ```bash
 fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
@@ -279,12 +280,12 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 }
 ```
 
-#### 顶层错误码（`error_code`，共 10 种）
+#### 顶层错误码（`error_code`，共 10 种共享码 + REST HTTP 路由 `not_found` / `method_not_allowed`）
 
 | `error_code` | HTTP 状态 / CLI 退出 | `retryable` | 含义与处理方式 |
 | --- | --- | --- | --- |
 | `validation_error` | 400 / 422 / 404（发现路由） · CLI `1` / `2` | `false` | 字段缺失、格式/取值非法、未知参数、发现过滤缺失或无效 `include`/`fields` 路径；按 `issues[].code`、`path` 与 `constraints` 修正输入 |
-| `unknown_tool` | 404（REST / MCP / `batch` 单条错误） · CLI `2` | `false` | 工具名不存在、网关工具名拼错或未公开；读取 `issues[].constraints.suggestions` 或重新调用发现接口核对公开工具名 |
+| `unknown_tool` | 404（REST `/api/tools` 发现 / MCP / `batch` 单条错误） · CLI `2` | `false` | 工具名不存在、网关工具名拼错或未公开；读取 `issues[].constraints.suggestions` 或重新调用发现接口核对公开工具名（区别于未匹配 HTTP 路由的 `not_found`） |
 | `authentication_required` | 401 · — | `false` | REST 启用了 `FATEBRIDGE_API_KEYS` 但请求头缺少或携带无效 `X-API-Key` |
 | `dependency_missing` | 503 · CLI `1` | `false` | 缺少必需运行时依赖（如 `swisseph`），需检查部署环境 |
 | `ephemeris_calculation_failed` | 503 · CLI `1` | `false` | 原生星历计算失败，检查星历环境与输入时间/坐标范围 |
@@ -293,6 +294,8 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `timeout` | 504 · CLI `1` | `true` | 计算或请求处理超时，可按原参数适度退避重试 |
 | `internal_error` | 500 · CLI `1` | `true`（未捕获计算异常）/ `false` | 服务端内部未预期异常；可有限重试，持续出现需检查日志与输入边界 |
 | `usage_error` | — · CLI `2` | `false` | 仅 CLI：`--request-file` 读取失败、缺少必需 CLI 子命令参数或未知命令行 flag |
+| `not_found` | 404（仅 REST 未匹配路径） · — | `false` | 仅 REST：请求的 HTTP 路径未匹配任何已注册路由；请核对 `/openapi.json` 或 `/api/tools`（不同于 `/api/tools?tool=...` 的 `unknown_tool`） |
+| `method_not_allowed` | 405（仅 REST 错误 HTTP 方法） · — | `false` | 仅 REST：当前路由不支持该 HTTP 方法（如对 `POST` 计算端点发起 `GET`） |
 
 #### 常见诊断子码（`issues[].code`）
 
@@ -306,7 +309,7 @@ fatebridge bazi_birth_chart --birth-year 1990 --birth-month 6 --birth-day 15 \
 | `validation_error` | `extra_forbidden` | 传入了当前模型不允许的多余字段（常见于把工具专属参数放进 `batch.calls[]` 顶层而非 `arguments`）；按 `constraints.allowed_fields`、`suggestions` 与 `hint` 调整位置或删去 |
 | `validation_error` | `unknown_family` / `unknown_intent` / `unknown_tradition` / `unknown_input_mode` | 发现过滤分面枚举非法；从 `constraints.allowed` 取合法值 |
 | `validation_error` | `unresolved_timezone_offset` / `json_invalid` / Pydantic 约束码（`missing`、`less_than_equal` 等） | 历史时区偏移未定需补 `birth_utc_offset`；或按 `issues[].path` 与 `constraints` 修正类型/范围 |
-| `unknown_tool` | `unknown_tool` | 各端发现路由（`/api/tools?tool=...`、`discover_tools`、`fatebridge discover`、`fatebridge.discover`）、执行入口（`/api/{tool}`、MCP `run_calculation`/未知网关工具、CLI 未知命令、Python `fatebridge.run`）与 `batch` 单条调用统一返回顶层 `error_code="unknown_tool"` 并在 `issues[].constraints.suggestions` 给出近义建议 |
+| `unknown_tool` | `unknown_tool` | REST 发现路由（`/api/tools?tool=...`、`/api/tools?tools=...` 全部无效时）、MCP `run_calculation`/未知网关工具、CLI 未知命令、Python `fatebridge.run` 与 `batch` 单条调用统一返回顶层 `error_code="unknown_tool"` 并在 `issues[].constraints.suggestions` 给出近义建议；未匹配任何已注册路径的 HTTP 请求或错误 HTTP 方法由 REST 网关返回 `not_found`（404）与 `method_not_allowed`（405） |
 | `ephemeris_source_inconsistent` | `de441_archive_missing` | 缺少所选 DE441 系数分片档案；检查并设置 `FATEBRIDGE_DE441_DIR` 指向匹配版本的系数归档目录 |
 | `ephemeris_source_inconsistent` | `solar_swiss_files_required` / `required_swiss_backend_unavailable` / `model_changed` / `timezone_rules_unavailable` 等 | 星历文件缺失、跨样本模型不一致或时区规则不可读；核对星历目录与系统环境 |
 
