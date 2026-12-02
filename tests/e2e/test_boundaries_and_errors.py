@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
-from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.e2e.conftest import (
     augmented_inputs_for,
     call_cli,
@@ -22,6 +21,7 @@ from tests.e2e.conftest import (
     rest_path_for,
     strip_run_metadata,
 )
+from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 
 def _assert_python_parameter_error(

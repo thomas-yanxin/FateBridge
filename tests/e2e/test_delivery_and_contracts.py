@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 from fastmcp import Client
 
-from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.e2e.conftest import (
     AUGMENTED_TOOL_INPUTS,
     EXTRA_DOMAIN_INPUTS,
@@ -27,6 +26,7 @@ from tests.e2e.conftest import (
     rest_path_for,
     strip_run_metadata,
 )
+from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 ALL_TOOL_NAMES: tuple[str, ...] = tuple(sorted(get_all_full_specs()))
 

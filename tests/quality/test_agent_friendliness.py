@@ -28,7 +28,7 @@ from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.mcp_server import MCP_INSTRUCTIONS, create_mcp_app
 from fatebridge.services.tool_catalog import all_catalog
 from fatebridge.utils.errors import ParameterError
-from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
+from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 from tests.support.transports import cached_mcp_app
 
 FORBIDDEN_SURFACE_KEYS = {

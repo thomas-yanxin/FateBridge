@@ -1,4 +1,4 @@
-"""Regression suite locking every finding in out/fatebridge-calculation-audit-2026-12-02.md."""
+"""Cross-domain invariants for civil clocks, DST, leap seconds, calendar boundaries, and delivery budgets."""
 
 from __future__ import annotations
 
@@ -12,11 +12,7 @@ from fatebridge.core.public_output import AUDIT_VIEW_NAME
 from fatebridge.services.tool_catalog import get_spec
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import lookup_place
-
-
-def _compact_json_bytes(payload: object) -> int:
-    return len(json.dumps(payload, ensure_ascii=False).encode("utf-8"))
-
+from tests.support.budget import compact_json_bytes
 
 # ---------------------------------------------------------------------------
 # 1. Civil Clocks, DST, Leap Seconds & Ephemeris Honesty
@@ -243,7 +239,7 @@ def test_bazi_daily_hourly_ziwei_unknown_hour_and_los_angeles_lunar() -> None:
     assert la_lunar["lunar_calendar"]["day"] == 1
 
 
-def test_divination_and_metaphysics_audit_fixes() -> None:
+def test_divination_and_metaphysics_boundary_invariants() -> None:
     mh_false = fatebridge.run(
         "meihua_time_cast",
         {
@@ -410,7 +406,7 @@ def test_divination_and_metaphysics_audit_fixes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_western_and_jyotish_precision_audit_fixes() -> None:
+def test_western_and_jyotish_precision_invariants() -> None:
     narrow = fatebridge.run(
         "transit_chart",
         {
@@ -527,7 +523,7 @@ def test_western_and_jyotish_precision_audit_fixes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_fengshui_audit_fixes() -> None:
+def test_fengshui_direction_and_period_invariants() -> None:
     band = classify_facing_band(64.49999999999999)
     assert band["facing_subband"] == "jianxiang_lower"
 
@@ -571,7 +567,7 @@ def test_fengshui_audit_fixes() -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_mayan_and_numerology_audit_fixes() -> None:
+def test_mayan_and_numerology_boundary_invariants() -> None:
     m_0001 = fatebridge.run(
         "mayan_calendar",
         {"birth_year": 1, "birth_month": 1, "birth_day": 1},
@@ -694,7 +690,7 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     tied_en = fatebridge.run(
         "enneagram", {"responses": {str(i): 3 for i in range(1, 46)}}
     )
-    assert _compact_json_bytes(tied_en) <= 10_240
+    assert compact_json_bytes(tied_en) <= 10_240
     tied_full = fatebridge.run(
         "enneagram",
         {"responses": {str(i): 3 for i in range(1, 46)}},
@@ -707,7 +703,7 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
         0
     ]["example_input"]
     acg = fatebridge.run("astrocartography", acg_example)
-    assert _compact_json_bytes(acg) <= 10_240
+    assert compact_json_bytes(acg) <= 10_240
     assert AUDIT_VIEW_NAME in acg["run_metadata"]["omitted_views"]
     acg_audit = fatebridge.run("astrocartography", acg_example, include=["audit"])
     assert "gast_degrees" in acg_audit["chart_profile"]

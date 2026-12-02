@@ -1,4 +1,4 @@
-"""First-principles regression suite locking every reported P1 and P2/P3 scenario."""
+"""Cross-surface invariants for batch overrides, discovery immutability, delivery alerts, OpenAPI, and CLI."""
 
 from __future__ import annotations
 
@@ -61,11 +61,11 @@ def _external_schema_refs(node: object) -> list[str]:
 
 
 # ---------------------------------------------------------------------------
-# P1 · Batch execution
+# Batch execution
 # ---------------------------------------------------------------------------
 
 
-def test_p1_batch_place_override_updates_coordinates_and_timezone() -> None:
+def test_batch_place_override_updates_coordinates_and_timezone() -> None:
     """Overriding birth_place per call recomputes longitude/latitude/timezone atomically."""
     subject = {
         "gender": "male",
@@ -99,7 +99,7 @@ def test_p1_batch_place_override_updates_coordinates_and_timezone() -> None:
     assert row["result"]["person_info"]["birth_timezone"] == "America/New_York"
 
 
-def test_p1_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
+def test_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
     """Subject birth_time_unknown=true prevents defaults.birth_hour from leaking into BaZi or Western."""
     resp = fatebridge.batch(
         [
@@ -126,7 +126,7 @@ def test_p1_batch_unknown_birth_time_blocks_defaults_backfill() -> None:
     assert by_id["wst"]["error"]["error_code"] == "validation_error"
 
 
-def test_p1_batch_true_solar_cache_order_and_stop_on_error() -> None:
+def test_batch_true_solar_cache_order_and_stop_on_error() -> None:
     """Business cache distinguishes omitted vs explicit use_true_solar_time and obeys stop_on_error."""
     subject = {
         "gender": "male",
@@ -158,7 +158,7 @@ def test_p1_batch_true_solar_cache_order_and_stop_on_error() -> None:
     assert res["results"][1]["error"]["error_code"] == "validation_error"
 
 
-def test_p1_batch_shorthand_merged_without_dropping_fine_components() -> None:
+def test_batch_shorthand_merged_without_dropping_fine_components() -> None:
     """Consistent birth_time+birth_hour and birth_date+birth_year preserve minute/second/month/day."""
     direct = fatebridge.run(
         "bazi_birth_chart",
@@ -192,7 +192,7 @@ def test_p1_batch_shorthand_merged_without_dropping_fine_components() -> None:
     assert batched["results"][0]["result"]["four_pillars"] == direct["four_pillars"]
 
 
-def test_p1_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
+def test_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
     """Shared context detects both DST fold ambiguity and spring gap consistently across tools."""
     fold = fatebridge.batch(
         [
@@ -234,21 +234,24 @@ def test_p1_batch_context_dst_fold_and_gap_rejected_consistently() -> None:
 
 
 # ---------------------------------------------------------------------------
-# P1 · Discovery & Delivery
+# Discovery & delivery
 # ---------------------------------------------------------------------------
 
 
-def test_p1_discovery_brief_profile_immutable_across_queries() -> None:
-    """Querying canping (+08:00) never mutates bazi_compatibility shared_profiles."""
-    before = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
+def test_discovery_brief_profile_immutable_across_queries() -> None:
+    """Querying canping (+08:00) never mutates bazi_compatibility or relationship_chart profiles."""
+    compat_before = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
+    rel_before = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
     fatebridge.discover(tool="canping")
     fatebridge.discover(tool="bazi_overview")
-    after = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
-    assert before == after
-    assert "+08:00" not in after.get("pair_birth_clock", "")
+    compat_after = fatebridge.discover(tool="bazi_compatibility")["shared_profiles"]
+    rel_after = fatebridge.discover(tool="relationship_chart")["shared_profiles"]
+    assert compat_before == compat_after
+    assert rel_before == rel_after
+    assert "+08:00" not in compat_after.get("pair_birth_clock", "")
 
 
-def test_p1_receipt_subfields_preserve_alerts_and_batch_out_truncated_count(
+def test_receipt_subfields_preserve_alerts_and_batch_out_truncated_count(
     tmp_path: Path,
 ) -> None:
     """Requesting run_metadata.* keeps frozen-clock/seed alerts; --out counts aspect truncation."""
@@ -325,7 +328,7 @@ def test_p1_receipt_subfields_preserve_alerts_and_batch_out_truncated_count(
     assert receipt["calls"][0]["truncated"] is True
 
 
-def test_p1_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
+def test_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
     """Failed unseeded liuyao returns replay_overrides.seed so fixing focus_kinship replays cleanly."""
     base_args: dict[str, Any] = {
         "method": "coin",
@@ -358,11 +361,11 @@ def test_p1_liuyao_unseeded_validation_error_preserves_replay_seed() -> None:
 
 
 # ---------------------------------------------------------------------------
-# P1 · Domain time & location
+# Domain time & location
 # ---------------------------------------------------------------------------
 
 
-def test_p1_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
+def test_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
     """ziwei_timing window_start/end near Asia/Shanghai CNY includes 甲辰 month 1."""
     res = fatebridge.run(
         "ziwei_timing",
@@ -382,7 +385,7 @@ def test_p1_ziwei_timing_cny_boundary_uses_local_timezone() -> None:
     assert any(item["lunar_month"] == 1 for item in res["monthly_list"])
 
 
-def test_p1_bazi_daily_timing_respects_day_rollover_at_23() -> None:
+def test_bazi_daily_timing_respects_day_rollover_at_23() -> None:
     """At Beijing 2024-02-09 23:30 under day_rollover_at_23, daily_timeline marks 甲辰."""
     res = fatebridge.run(
         "bazi_daily_timing",
@@ -405,7 +408,7 @@ def test_p1_bazi_daily_timing_respects_day_rollover_at_23() -> None:
     assert matching[0]["start"] == "2024-02-09T23:00:00+08:00"
 
 
-def test_p1_transit_chart_honors_birth_second_and_utc_offset() -> None:
+def test_transit_chart_honors_birth_second_and_utc_offset() -> None:
     """transit_chart propagates birth_second, validates birth_utc_offset, and disambiguates DST fold."""
     base = {
         "birth_year": 1990,
@@ -449,7 +452,7 @@ def test_p1_transit_chart_honors_birth_second_and_utc_offset() -> None:
     assert "error_code" not in fold_ok
 
 
-def test_p1_fengshui_assess_preserves_top_level_timezone() -> None:
+def test_fengshui_assess_preserves_top_level_timezone() -> None:
     """Nested monthly query_at inherits top-level analysis_timezone rather than Asia/Shanghai."""
     base = {
         "house": {
@@ -476,11 +479,11 @@ def test_p1_fengshui_assess_preserves_top_level_timezone() -> None:
 
 
 # ---------------------------------------------------------------------------
-# P2 / P3 regressions
+# OpenAPI, CLI & operational checks
 # ---------------------------------------------------------------------------
 
 
-def test_p2_semantic_discovery_and_trimmed_mcp_batch_example(
+def test_semantic_discovery_and_trimmed_mcp_batch_example(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """q='八字 时辰未知' surfaces three-pillar tools; trimmed MCP batch example has only exposed tools."""
@@ -507,7 +510,7 @@ def test_p2_semantic_discovery_and_trimmed_mcp_batch_example(
     assert out["status"] == "ok"
 
 
-def test_p2_openapi_window_policy_and_standalone_full_schemas() -> None:
+def test_openapi_window_policy_and_standalone_full_schemas() -> None:
     """OpenAPI exposes x-window-policy; multi-tool detail='full' emits standalone schemas."""
     client = TestClient(api.app)
     schema = client.get("/openapi.json").json()
@@ -524,7 +527,7 @@ def test_p2_openapi_window_policy_and_standalone_full_schemas() -> None:
         assert not _external_schema_refs(entry["input_schema"])
 
 
-def test_p2_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> None:
+def test_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> None:
     """CLI handles 12e1 raw string, negative UTC offset, --is-diurnal null, lunar TZ, and empty [].*.leaf."""
     c_cli, r_cli = _run_cli_json(
         [
@@ -649,7 +652,7 @@ def test_p2_cli_args_lunar_tz_and_empty_wildcard_projection(tmp_path: Path) -> N
     assert empty_hits["aspect_events"] == []
 
 
-def test_p2_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
+def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     """read supports views, audit, mixed-batch errors, duplicate IDs, and literal {_cols,_rows} objects."""
     batch_file = tmp_path / "dup.json"
     batch_file.write_text(
@@ -724,7 +727,7 @@ def test_p2_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     assert decode_columnar(enc_rec) == records
 
 
-def test_p3_uniform_errors_readiness_doctor_and_fetch_data(
+def test_uniform_errors_readiness_doctor_and_fetch_data(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Covers uniform error envelopes, /ready de440 check, doctor env forwarding, and fetch-data."""

@@ -303,7 +303,7 @@ def test_default_outputs_contain_no_editorialized_verdict_keys() -> None:
     assert not leaks, f"Forbidden keys found in default outputs: {leaks}"
 
 
-def test_first_principles_structural_delivery_regressions() -> None:
+def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
     """Verify view gating, schema completeness, and neutral defaults on key divination/event tools."""
     # 1. suzhan without analysis_hour omits activity/clothing fields from candidate_days by default
     suzhan_default = run_tool_api(

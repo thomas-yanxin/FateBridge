@@ -1,4 +1,4 @@
-"""End-to-end regression suite locking every P1 and boundary audit finding."""
+"""End-to-end invariants for batch isolation, ephemeris downgrade propagation, strict type guards, and boundary rules."""
 
 from __future__ import annotations
 
@@ -11,7 +11,6 @@ from pydantic import ValidationError
 
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
-from fatebridge.application.discovery import discover_specs
 from fatebridge.application.execution import execute_with_receipt, run_tool
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.cli import run as cli_run
@@ -276,15 +275,6 @@ def test_batch_subject_guards_unknown_hour_and_single_subject_rejection() -> Non
     assert by_id["astro"]["ok"] is False
     assert by_id["maya"]["ok"] is False
     assert by_id["num"]["ok"] is False
-
-
-def test_discovery_brief_is_invariant_across_call_history() -> None:
-    catalog = all_catalog()
-    first = discover_specs(catalog, tool="relationship_chart", detail="brief")
-    _ = discover_specs(catalog, tool="canping", detail="brief")
-    _ = discover_specs(catalog, tool="bazi_overview", detail="brief")
-    second = discover_specs(catalog, tool="relationship_chart", detail="brief")
-    assert first == second
 
 
 def test_western_tools_honor_birth_second_and_birth_utc_offset() -> None:

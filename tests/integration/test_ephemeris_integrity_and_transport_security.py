@@ -1,4 +1,4 @@
-"""Targeted public-API regressions locking in fixes from the hardcode audit."""
+"""Public-API invariants for ephemeris hash verification, transport security, CLI exit codes, and domain constants."""
 
 from __future__ import annotations
 
@@ -178,7 +178,7 @@ async def test_mcp_tool_annotations_track_auto_download_policy(
     assert tools_offline["run_calculation"].annotations.open_world_hint is False
 
 
-def test_wave4_and_wave5_domain_invariants() -> None:
+def test_cross_domain_astronomy_and_calendar_invariants() -> None:
     specs = {spec.name: spec for spec in all_catalog()}
 
     # 1. Western transit event scan tracks ephemeris_models cleanly across a station window

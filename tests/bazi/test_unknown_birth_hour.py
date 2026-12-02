@@ -19,7 +19,7 @@ from fatebridge.core.requests.bazi_timing import (
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
 from fatebridge.services.tool_catalog import get_specs
-from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
+from tests.support.budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 
 def test_unknown_birth_hour_requires_explicit_opt_in_and_rejects_conflicts() -> None:
