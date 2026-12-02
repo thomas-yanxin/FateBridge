@@ -40,7 +40,11 @@ def confirmed_natal_branch(
 
 
 def ordinal_year_fate(
-    *, birth_year_ganzhi: str | None, age: int | None, gender: str | None
+    *,
+    birth_year_ganzhi: str | None,
+    age: int | None,
+    gender: str | None,
+    age_basis: str = "explicit_one_based_ordinal",
 ) -> dict[str, Any]:
     confirmed_natal_branch(birth_year_ganzhi, None, age)
     sex = canonical_gender(gender)
@@ -76,7 +80,7 @@ def ordinal_year_fate(
         birth_xun=xun,
         gender=sex,
         age_ordinal=age,
-        age_basis="explicit_one_based_ordinal",
+        age_basis=age_basis,
         course_basis="annual_branch_as_ground_reading",
         course_ground_is_observed=False,
         start_ganzhi=start,
@@ -93,7 +97,10 @@ def ordinal_year_fate(
 
 
 def natal_course_metadata(
-    birth_year_ganzhi: str | None, natal_branch: str | None
+    birth_year_ganzhi: str | None,
+    natal_branch: str | None,
+    *,
+    natal_branch_source: str | None = None,
 ) -> dict[str, Any]:
     if natal_branch is not None and (
         not isinstance(natal_branch, str)
@@ -102,20 +109,19 @@ def natal_course_metadata(
     ):
         raise ValueError("本命另课需要明确且合法的本命支")
     natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch, None)
+    resolved_source = natal_branch_source or (
+        "explicit_natal_branch"
+        if natal_branch is not None
+        else (
+            "explicit_birth_year_ganzhi" if birth_year_ganzhi is not None else "missing"
+        )
+    )
     return dict(
         method_id="jingben_natal_branch_course_v1",
         status="calculated" if natal is not None else "missing_inputs",
         birth_year_ganzhi=birth_year_ganzhi,
         natal_branch=natal,
-        natal_branch_source=(
-            "explicit_natal_branch"
-            if natal_branch is not None
-            else (
-                "explicit_birth_year_ganzhi"
-                if birth_year_ganzhi is not None
-                else "missing"
-            )
-        ),
+        natal_branch_source=resolved_source,
         missing_inputs=(
             [] if natal is not None else ["natal_branch_or_birth_year_ganzhi"]
         ),
@@ -133,6 +139,7 @@ def build_natal_course(
     *,
     birth_year_ganzhi: str | None = None,
     natal_branch: str | None = None,
+    natal_branch_source: str | None = None,
     gender: str = "unknown",
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",
@@ -140,7 +147,11 @@ def build_natal_course(
     month_general_override: str | None = None,
     latitude: float | None = None,
 ) -> dict[str, Any]:
-    result = natal_course_metadata(birth_year_ganzhi, natal_branch)
+    result = natal_course_metadata(
+        birth_year_ganzhi,
+        natal_branch,
+        natal_branch_source=natal_branch_source,
+    )
     result["course"] = {}
     if result["natal_branch"] is not None:
         child = build_jinkou_board(
@@ -171,6 +182,8 @@ def build_jinkou_year_fate(
     age: int | None = None,
     gender: str | None = "unknown",
     natal_branch: str | None = None,
+    natal_branch_source: str | None = None,
+    age_basis: str = "explicit_one_based_ordinal",
     is_diurnal: bool | None = None,
     diurnal_mode: DiurnalMode = "clock",
     month_general_mode: MonthGeneralMode = "solar_term",
@@ -179,10 +192,13 @@ def build_jinkou_year_fate(
 ) -> dict[str, Any]:
     natal = confirmed_natal_branch(birth_year_ganzhi, natal_branch, age)
     result = ordinal_year_fate(
-        birth_year_ganzhi=birth_year_ganzhi, age=age, gender=gender
+        birth_year_ganzhi=birth_year_ganzhi,
+        age=age,
+        gender=gender,
+        age_basis=age_basis,
     )
     result["natal_branch"] = natal
-    result["natal_branch_source"] = (
+    result["natal_branch_source"] = natal_branch_source or (
         "explicit_natal_branch"
         if natal_branch is not None
         else (

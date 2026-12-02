@@ -232,31 +232,18 @@ def meihua_traditional_readings(
     internal_countercontrol: dict[str, Any] | None = None,
     seasonal_qualification: dict[str, Any] | None = None,
 ) -> tuple[list[dict[str, Any]], str]:
-    """Render concise structural stage summary without counseling prose walls."""
-    stage_labels = {
-        "use": "初应之用",
-        "body_mutual": "中间之体互",
-        "use_mutual": "中间之用互",
-        "changed_use": "终应之变用",
-    }
+    """Return structured stage relation records without counseling prose."""
+    _ = seasonal, internal_countercontrol, seasonal_qualification
     readings = [
         {
             "role": row["role"],
             "fact_path": row["fact_path"],
             "relation": row["relation"],
             "symbol": row["traditional_tendency"],
-            "text": f"{stage_labels[row['role']]}{row['trigram']}({row['element']})对原体{row['body']}({row['body_element']})为{row['relation']}。",
         }
         for row in stages
     ]
-    text = "".join(row["text"] for row in readings)
-    if seasonal:
-        body = next(row for row in seasonal["trigrams"] if row["role"] == "body")
-        text += (
-            f"节月{seasonal['month_branch']}({seasonal['season']})，"
-            f"体卦{body['trigram']}季令为{body['strength']}。"
-        )
-    return readings, text
+    return readings, ""
 
 
 def build_meihua_evidence(

@@ -43,7 +43,11 @@ from fatebridge.core.predictive.zodiacal_releasing import (
     build_zodiacal_releasing_payload,
 )
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
-from fatebridge.utils.house_systems import house_system_fields, normalize_zodiac_type
+from fatebridge.utils.house_systems import (
+    house_system_fields,
+    house_system_name_for_letter,
+    normalize_zodiac_type,
+)
 from fatebridge.utils.timezones import parse_timezone_name
 
 ALL_WESTERN_TIMING_TECHNIQUES = frozenset(
@@ -116,6 +120,7 @@ def _build_western_timing_analysis_context(
     house_system: str,
     zodiac_type: str,
     analysis_location: dict[str, Any],
+    effective_house_system: str | None = None,
 ) -> dict[str, Any]:
     age_years = calculate_age_years(birth_info, analysis_datetime)
     return {
@@ -124,7 +129,7 @@ def _build_western_timing_analysis_context(
         "birth_datetime": birth_info.local_datetime.isoformat(),
         "analysis_datetime": analysis_datetime.isoformat(),
         "age_years": round(age_years, 4),
-        **house_system_fields(house_system),
+        **house_system_fields(effective_house_system or house_system),
         "zodiac_type": normalize_zodiac_type(zodiac_type),
         "analysis_location": analysis_location,
     }
@@ -289,12 +294,17 @@ def build_western_timing_tool_payload(
         analysis_latitude=analysis_latitude,
         analysis_timezone=analysis_timezone,
     )
+    effective_house_system = (
+        house_system_name_for_letter(natal_subject.houses_system_identifier)
+        or house_system
+    )
     analysis_context = _build_western_timing_analysis_context(
         birth_info,
         analysis_datetime=analysis_datetime,
         house_system=house_system,
         zodiac_type=zodiac_type,
         analysis_location=analysis_location,
+        effective_house_system=effective_house_system,
     )
 
     payload: dict[str, Any]
@@ -311,6 +321,7 @@ def build_western_timing_tool_payload(
             max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         payload = returns_payload[tool_name]
     elif tool_name == "transit_chart":
@@ -340,6 +351,7 @@ def build_western_timing_tool_payload(
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
             max_hits=max_hits,
+            high_latitude_fallback=high_latitude_fallback,
         )
         payload = build_solar_arc_payload(
             natal_subject,
@@ -414,6 +426,7 @@ def build_western_timing_tool_payload(
             max_hits=max_hits,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
     elif tool_name == "zodiacal_releasing":
         payload = build_zodiacal_releasing_payload(
@@ -452,16 +465,17 @@ def build_western_timing_tool_payload(
         )
 
     engine_backend = (
-        natal_reference.get("calculation_basis", {}).get("engine_backend")
-        or "fatebridge-offline"
+        natal_subject.calculation_basis.get("engine_backend") or "fatebridge-offline"
     )
-    return {
+    out: dict[str, Any] = {
         "analysis_type": STANDALONE_TOOL_ANALYSIS_TYPES[tool_name],
         "engine": engine_backend,
         "analysis_context": analysis_context,
         "natal_reference": natal_reference,
         **payload,
     }
+    out.setdefault("calculation_basis", dict(natal_subject.calculation_basis))
+    return out
 
 
 def build_western_timing_payload(
@@ -540,6 +554,7 @@ def build_western_timing_payload(
             max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         if returns_include
         else None
@@ -597,6 +612,7 @@ def build_western_timing_payload(
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
             max_hits=max_hits,
+            high_latitude_fallback=high_latitude_fallback,
         )
         progressed_subject = progression_payload.pop("subject")
         if "secondary_progression" in selected:
@@ -675,6 +691,7 @@ def build_western_timing_payload(
             ),
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         directions_section["given_year"] = given_year_payload
 
@@ -718,14 +735,20 @@ def build_western_timing_payload(
         )
         time_lords_section["zodiacal_releasing"] = zodiacal_releasing_payload
 
+    effective_house_system = (
+        house_system_name_for_letter(natal_subject.houses_system_identifier)
+        or house_system
+    )
     result: dict[str, Any] = {
         "analysis_type": "西占推运与返照分析",
+        "calculation_basis": dict(natal_subject.calculation_basis),
         "analysis_context": _build_western_timing_analysis_context(
             birth_info,
             analysis_datetime=analysis_datetime,
             house_system=house_system,
             zodiac_type=zodiac_type,
             analysis_location=analysis_location,
+            effective_house_system=effective_house_system,
         ),
         "natal_reference": natal_reference,
     }

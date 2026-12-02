@@ -3,6 +3,7 @@
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
@@ -22,11 +23,19 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
         lat_field="birth_latitude",
         tz_field="birth_timezone",
     )
+    lon = getattr(model, "birth_longitude", None)
+    lat = getattr(model, "birth_latitude", None)
+    if (lon is None) != (lat is None):
+        missing_path = "birth_latitude" if lon is not None else "birth_longitude"
+        raise PydanticCustomError(
+            "missing_coordinates",
+            "需要同时提供 birth_longitude 和 birth_latitude，或提供 birth_place",
+            {"path": missing_path},
+        )
     place_text = (getattr(model, "birth_place", None) or "").strip()
     if not place_text or place_text == "未提供":
-        if getattr(model, "birth_longitude", None) is None:
+        if lon is None and lat is None:
             setattr(model, "birth_longitude", _DEFAULT_DELHI_LONGITUDE)
-        if getattr(model, "birth_latitude", None) is None:
             setattr(model, "birth_latitude", _DEFAULT_DELHI_LATITUDE)
 
 
@@ -37,7 +46,7 @@ class VedicChartRequest(FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
@@ -99,7 +108,7 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=60, description="出生秒（0-60）")
+    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(

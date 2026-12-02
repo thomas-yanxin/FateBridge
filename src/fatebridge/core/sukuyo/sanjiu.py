@@ -61,18 +61,18 @@ RELATION_PAIR = {
     "成": "危成",
 }
 
-RELATION_BRIEF = {
-    "命": ("同宿共鸣", "吉"),
-    "業": ("前世因缘", "吉"),
-    "胎": ("未来承接", "吉"),
-    "栄": ("繁荣滋养", "吉"),
-    "親": ("亲厚护持", "吉"),
-    "友": ("志趣相投", "吉"),
-    "衰": ("消磨耗损", "凶"),
-    "安": ("安定受助", "吉"),
-    "壊": ("破耗受克", "凶"),
-    "危": ("险阻试炼", "凶"),
-    "成": ("成就助缘", "吉"),
+RELATION_ASSESSMENT = {
+    "命": "吉",
+    "業": "吉",
+    "胎": "吉",
+    "栄": "吉",
+    "親": "吉",
+    "友": "吉",
+    "衰": "凶",
+    "安": "吉",
+    "壊": "凶",
+    "危": "凶",
+    "成": "吉",
 }
 
 LINGBI_SOURCE = (
@@ -142,13 +142,12 @@ def relation_between_su27(
     rel = RELATION_TEMPLATE[offset]
     pair = RELATION_PAIR[rel]
     dist = distance_band_for_offset(offset, distance_rule=distance_rule)
-    meaning, assessment = RELATION_BRIEF[rel]
+    assessment = RELATION_ASSESSMENT[rel]
     return {
         "relation": rel,
         "pair": pair,
         "distance": dist,
         "distance_rule": distance_rule,
-        "meaning": meaning,
         "self_su27": s,
         "other_su27": o,
         "offset": offset,
@@ -215,10 +214,11 @@ def assess_ryohan(
     leap_month_policy: str = "repeat_month",
 ) -> dict[str, Any]:
     """Check Kenyu Lingbi Ryohan (凌犯期間) and invert Sanjiu + 甘露/金刚峰/罗刹 assessments."""
+    _ = urgent
     normalized_specials = [s for s in special_labels]
     rasetsu_present = any(s in ("罗刹", "羅刹") for s in normalized_specials)
     effective_assessment: str | None = (
-        RELATION_BRIEF[relation][1] if relation in RELATION_BRIEF else None
+        RELATION_ASSESSMENT[relation] if relation in RELATION_ASSESSMENT else None
     )
     if is_leap_month and leap_month_policy == "unresolved":
         return {
@@ -245,12 +245,10 @@ def assess_ryohan(
     if in_ryohan and relation is not None:
         if relation in ("衰", "危", "壊"):
             relation_inverted = True
-            effective_assessment = (
-                "急事可用（反吉）" if urgent else "吉凶翻转（衰危壊反可用）"
-            )
+            effective_assessment = "反吉"
         elif relation in ("栄", "成", "友", "親", "安", "命", "胎", "業"):
             relation_inverted = True
-            effective_assessment = "不可取用（反凶）"
+            effective_assessment = "反凶"
 
     inverted_specials = (
         [s for s in normalized_specials if s in ("甘露", "金刚峰", "金剛峯")]

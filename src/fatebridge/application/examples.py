@@ -1,6 +1,7 @@
 """Read fictional starter inputs and evidence views for public discovery."""
 
 import json
+from collections.abc import Sequence
 from copy import deepcopy
 from functools import lru_cache
 from pathlib import Path
@@ -58,11 +59,35 @@ def evidence_views(spec: ToolSpec) -> EvidenceViews:
     return views
 
 
-def batch_example_input() -> dict[str, JsonValue]:
+def batch_example_input(
+    specs: Sequence[ToolSpec] | None = None,
+) -> dict[str, JsonValue]:
     """Build a valid BatchRequest example dynamically from packaged agent examples."""
     bundle = _examples()
     subjects = bundle["subjects"]
     tools = bundle["tools"]
+
+    canonical_tools = {
+        "bazi_overview",
+        "bazi_compatibility",
+        "qimen",
+        "fengshui_minggua",
+    }
+    if specs is not None:
+        exposed_names = {spec.name for spec in specs}
+        if not canonical_tools <= exposed_names:
+            scoped_calls: list[JsonValue] = []
+            for idx, spec in enumerate(specs[:4], start=1):
+                ex = example_input(spec)
+                call_obj: dict[str, JsonValue] = {
+                    "id": f"call_{idx}",
+                    "tool": spec.name,
+                }
+                if ex is not None:
+                    call_obj["arguments"] = ex
+                scoped_calls.append(call_obj)
+            if scoped_calls:
+                return {"calls": scoped_calls}
 
     raw_p1 = subjects.get("demo") or next(iter(subjects.values()))
     p1_profile: dict[str, JsonValue] = {

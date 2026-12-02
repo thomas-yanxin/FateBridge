@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import AuditOutput, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    AuditOutput,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.psychometrics.engine import DimensionStatus, Keying, ScaleStatus
 from fatebridge.core.psychometrics.enneagram import (
     EnneagramCenter,
@@ -66,11 +71,11 @@ class IpipScaleProvenance(ScaleProvenanceBase):
 
 
 class IpipItemDefinitionOutput(PartialOutput):
-    item_id: int
-    domain: BigFiveDomain
-    keying: Keying
-    text: str
-    gloss_zh: str
+    item_id: Annotated[int | None, FULL_FACT] = None
+    domain: Annotated[BigFiveDomain | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
+    text: Annotated[str | None, FULL_FACT] = None
+    gloss_zh: Annotated[str | None, FULL_FACT] = None
 
 
 class IpipDomainScoreOutput(PartialOutput):
@@ -106,20 +111,21 @@ class IpipResponseValidityOutput(PartialOutput):
 
 
 class IpipItemBreakdownOutput(PartialOutput):
-    item_id: int
-    domain: BigFiveDomain
-    keying: Keying
+    item_id: Annotated[int | None, FULL_FACT] = None
+    domain: Annotated[BigFiveDomain | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
     raw_score: int | None = None
     scored_value: int | None = None
-    status: Literal["answered", "missing"]
+    status: Annotated[Literal["answered", "missing"] | None, FULL_FACT] = None
 
 
 class IpipBigFiveOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    mode: Literal["score", "list_items"] | None = None
-    scale_id: str | None = None
+    mode: Annotated[Literal["score", "list_items"] | None, FULL_FACT] = None
+    scale_id: Annotated[str | None, FULL_FACT] = None
     status: ScaleStatus | None = None
     domain_filter: BigFiveDomain | None = None
+    response_scale: dict[str, str] | None = None
     item_count: int | None = None
     items: list[IpipItemDefinitionOutput] | None = None
     answered_count: int | None = None
@@ -140,11 +146,11 @@ class JungianScaleProvenance(ScaleProvenanceBase):
 
 
 class JungianItemDefinitionOutput(PartialOutput):
-    item_id: int
-    axis: JungianAxis
-    keying: Keying
-    text: str
-    gloss_zh: str
+    item_id: Annotated[int | None, FULL_FACT] = None
+    axis: Annotated[JungianAxis | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
+    text: Annotated[str | None, FULL_FACT] = None
+    gloss_zh: Annotated[str | None, FULL_FACT] = None
     low_anchor: str | None = None
     high_anchor: str | None = None
     low_anchor_zh: str | None = None
@@ -174,28 +180,29 @@ class JungianDichotomyOutput(PartialOutput):
 
 
 class CognitiveFunctionOutput(PartialOutput):
-    position: int
-    role: str
-    function: str
-    attitude: Literal["introverted", "extraverted"]
-    kind: Literal["perceiving", "judging"]
+    position: Annotated[int | None, FULL_FACT] = None
+    role: Annotated[str | None, FULL_FACT] = None
+    function: Annotated[str | None, FULL_FACT] = None
+    attitude: Annotated[Literal["introverted", "extraverted"] | None, FULL_FACT] = None
+    kind: Annotated[Literal["perceiving", "judging"] | None, FULL_FACT] = None
 
 
 class JungianItemBreakdownOutput(PartialOutput):
-    item_id: int
-    axis: JungianAxis
-    keying: Keying
+    item_id: Annotated[int | None, FULL_FACT] = None
+    axis: Annotated[JungianAxis | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
     raw_score: int | None = None
     scored_value: int | None = None
-    status: Literal["answered", "missing"]
+    status: Annotated[Literal["answered", "missing"] | None, FULL_FACT] = None
 
 
 class JungianTypeOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    mode: Literal["score", "list_items"] | None = None
-    scale_id: str | None = None
+    mode: Annotated[Literal["score", "list_items"] | None, FULL_FACT] = None
+    scale_id: Annotated[str | None, FULL_FACT] = None
     status: ScaleStatus | None = None
     axis_filter: JungianAxis | None = None
+    response_scale: dict[str, str] | None = None
     item_count: int | None = None
     items: list[JungianItemDefinitionOutput] | None = None
     answered_count: int | None = None
@@ -220,11 +227,11 @@ class RomanticScaleProvenance(ScaleProvenanceBase):
 
 
 class RomanticItemDefinitionOutput(PartialOutput):
-    item_id: int
-    dimension: RomanticDimension
-    keying: Keying
-    text: str
-    gloss_zh: str
+    item_id: Annotated[int | None, FULL_FACT] = None
+    dimension: Annotated[RomanticDimension | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
+    text: Annotated[str | None, FULL_FACT] = None
+    gloss_zh: Annotated[str | None, FULL_FACT] = None
 
 
 class RomanticDimensionOutput(PartialOutput):
@@ -271,20 +278,21 @@ class RomanticCompositeOutput(PartialOutput):
 
 
 class RomanticItemBreakdownOutput(PartialOutput):
-    item_id: int
-    dimension: RomanticDimension
-    keying: Keying
+    item_id: Annotated[int | None, FULL_FACT] = None
+    dimension: Annotated[RomanticDimension | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
     raw_score: int | None = None
     scored_value: int | None = None
-    status: Literal["answered", "missing"]
+    status: Annotated[Literal["answered", "missing"] | None, FULL_FACT] = None
 
 
 class RomanticCompetenceOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    mode: Literal["score", "list_items"] | None = None
-    scale_id: str | None = None
+    mode: Annotated[Literal["score", "list_items"] | None, FULL_FACT] = None
+    scale_id: Annotated[str | None, FULL_FACT] = None
     status: ScaleStatus | None = None
     dimension_filter: RomanticDimension | None = None
+    response_scale: dict[str, str] | None = None
     item_count: int | None = None
     items: list[RomanticItemDefinitionOutput] | None = None
     answered_count: int | None = None
@@ -305,11 +313,11 @@ class EnneagramScaleProvenance(ScaleProvenanceBase):
 
 
 class EnneagramItemDefinitionOutput(PartialOutput):
-    item_id: int
-    type_key: EnneagramTypeKey
-    keying: Keying
-    text: str
-    gloss_zh: str
+    item_id: Annotated[int | None, FULL_FACT] = None
+    type_key: Annotated[EnneagramTypeKey | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
+    text: Annotated[str | None, FULL_FACT] = None
+    gloss_zh: Annotated[str | None, FULL_FACT] = None
 
 
 class EnneagramTypeScoreOutput(PartialOutput):
@@ -390,28 +398,29 @@ class EnneagramTriadProfilesOutput(PartialOutput):
 
 class EnneagramRankEntryOutput(PartialOutput):
     rank: int | None = None
-    type_key: EnneagramTypeKey
-    type_number: int
+    type_key: Annotated[EnneagramTypeKey | None, FULL_FACT] = None
+    type_number: Annotated[int | None, FULL_FACT] = None
     mean: float | None = None
     ipsative_share: float | None = None
     z_score: float | None = None
 
 
 class EnneagramItemBreakdownOutput(PartialOutput):
-    item_id: int
-    type_key: EnneagramTypeKey
-    keying: Keying
+    item_id: Annotated[int | None, FULL_FACT] = None
+    type_key: Annotated[EnneagramTypeKey | None, FULL_FACT] = None
+    keying: Annotated[Keying | None, FULL_FACT] = None
     raw_score: int | None = None
     scored_value: int | None = None
-    status: Literal["answered", "missing"]
+    status: Annotated[Literal["answered", "missing"] | None, FULL_FACT] = None
 
 
 class EnneagramOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    mode: Literal["score", "list_items"] | None = None
-    scale_id: str | None = None
+    mode: Annotated[Literal["score", "list_items"] | None, FULL_FACT] = None
+    scale_id: Annotated[str | None, FULL_FACT] = None
     status: ScaleStatus | None = None
     type_filter: EnneagramTypeKey | None = None
+    response_scale: dict[str, str] | None = None
     item_count: int | None = None
     items: list[EnneagramItemDefinitionOutput] | None = None
     answered_count: int | None = None

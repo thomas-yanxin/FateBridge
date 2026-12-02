@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from contextvars import ContextVar
 from datetime import datetime
 from typing import Any
 
@@ -29,6 +31,7 @@ from fatebridge.core.astro.astrology_lifespan import (
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.reference import PLANET_SWISSEPH_IDS
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import (
@@ -98,7 +101,9 @@ def _prepare_chart(
         birth_day=birth_kwargs["birth_day"],
         birth_hour=birth_kwargs["birth_hour"],
         birth_minute=birth_kwargs.get("birth_minute", 0),
+        birth_second=birth_kwargs.get("birth_second", 0),
         birth_timezone=birth_kwargs.get("birth_timezone"),
+        birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
         birth_longitude=birth_kwargs["birth_longitude"],
         birth_latitude=birth_kwargs["birth_latitude"],
         name=birth_kwargs.get("name"),
@@ -138,14 +143,18 @@ def _envelope(
     context: dict[str, object],
     natal_reference: dict[str, dict[str, Any]],
     payload: dict[str, object],
+    calculation_basis: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    return {
+    out: dict[str, Any] = {
         "analysis_type": analysis_type,
         "engine": "fatebridge-offline",
         "analysis_context": context,
         "natal_reference": natal_reference,
         **payload,
     }
+    if calculation_basis is not None and "calculation_basis" not in out:
+        out["calculation_basis"] = dict(calculation_basis)
+    return out
 
 
 def calculate_harmonic_chart(
@@ -177,6 +186,7 @@ def calculate_harmonic_chart(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -225,6 +235,7 @@ def calculate_planetary_ages(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -256,6 +267,7 @@ def calculate_triplicity_rulers(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -292,6 +304,7 @@ def calculate_lunation_phase(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=subject.calculation_basis,
     )
 
 
@@ -340,6 +353,7 @@ def calculate_distributions(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=subject.calculation_basis,
     )
 
 
@@ -380,6 +394,7 @@ def calculate_balbillus(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -418,6 +433,7 @@ def calculate_keypoints(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -456,6 +472,7 @@ def calculate_yearsystem129(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=_subject.calculation_basis,
     )
 
 
@@ -539,6 +556,7 @@ def calculate_planetary_arc(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=natal_subject.calculation_basis,
     )
 
 
@@ -587,6 +605,7 @@ def calculate_persian_directed(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=natal_subject.calculation_basis,
     )
 
 
@@ -633,6 +652,7 @@ def calculate_age_point(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=natal_subject.calculation_basis,
     )
 
 
@@ -712,17 +732,26 @@ def calculate_vedicprog(
         context=context,
         natal_reference=natal_reference,
         payload=payload,
+        calculation_basis=natal_subject.calculation_basis,
     )
+
+
+_DECLINATION_MODELS_CTX: ContextVar[set[str] | None] = ContextVar(
+    "_DECLINATION_MODELS_CTX", default=None
+)
 
 
 def _body_declinations(utc: datetime | UTCCalendar) -> dict[str, float]:
     """Equatorial declination of each tracked body at a UTC moment (swisseph)."""
     times = ephemeris_time(utc)
     declinations: dict[str, float] = {}
+    sink = _DECLINATION_MODELS_CTX.get()
     for body in DECLINATION_BODIES:
         state = _swisseph_planet_state(body, julian_day_tt=times.jd_tt)
         if state is not None and state[0].get("declination") is not None:
             declinations[body] = float(state[0]["declination"])
+            if sink is not None and state[1]:
+                sink.add(state[1])
     return declinations
 
 
@@ -754,24 +783,43 @@ def calculate_jaynesprog(
     progressed_utc, clock_options = calculate_secondary_progression_clock(
         birth_info, analysis_datetime=analysis_datetime
     )
-    natal_declinations = {
-        body: float(point.declination)
-        for body in DECLINATION_BODIES
-        if (point := natal_subject.points.get(body)) is not None
-        and point.declination is not None
-    }
-    if len(natal_declinations) < len(DECLINATION_BODIES):
-        natal_declinations = _body_declinations(birth_info.utc_calendar)
-    prog_obl = _true_obliquity_tt(ephemeris_time(progressed_utc).jd_tt)
-    nat_obl = _true_obliquity_tt(natal_subject.tt.as_float())
+    observed_models: set[str] = set()
+    natal_model = natal_subject.calculation_basis.get("ephemeris_model")
+    if isinstance(natal_model, str) and natal_model:
+        observed_models.add(natal_model)
+    token = _DECLINATION_MODELS_CTX.set(observed_models)
+    try:
+        natal_declinations = {
+            body: float(point.declination)
+            for body in DECLINATION_BODIES
+            if (point := natal_subject.points.get(body)) is not None
+            and point.declination is not None
+        }
+        if len(natal_declinations) < len(DECLINATION_BODIES):
+            natal_declinations = _body_declinations(birth_info.utc_calendar)
+        prog_obl = _true_obliquity_tt(ephemeris_time(progressed_utc).jd_tt)
+        nat_obl = _true_obliquity_tt(natal_subject.tt.as_float())
+        prog_declinations = _body_declinations(progressed_utc)
+    finally:
+        _DECLINATION_MODELS_CTX.reset(token)
     payload = build_jaynes_declination_payload(
-        _body_declinations(progressed_utc),
+        prog_declinations,
         natal_declinations,
         orb_limit=orb_limit,
         max_hits=max_hits,
         progressed_obliquity=prog_obl,
         natal_obliquity=nat_obl,
     )
+    summary_model, sorted_models = summarize_observed_models(observed_models)
+    if summary_model is not None:
+        payload["ephemeris_model"] = summary_model
+    if sorted_models:
+        payload["ephemeris_models"] = sorted_models
+    payload["calculation_basis"] = {
+        **dict(natal_subject.calculation_basis),
+        **({"ephemeris_model": summary_model} if summary_model is not None else {}),
+        **({"ephemeris_models": sorted_models} if sorted_models else {}),
+    }
     payload["progressed_datetime"] = progressed_utc.isoformat()
     payload["calculation_options"] = clock_options
     if window_start is not None or window_end is not None:

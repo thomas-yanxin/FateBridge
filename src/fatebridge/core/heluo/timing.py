@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from copy import deepcopy
+from datetime import datetime, timedelta
 from fractions import Fraction
 from functools import lru_cache
 from pathlib import Path
@@ -12,7 +13,7 @@ from typing import Any
 from fatebridge.core.almanac import _solar_terms_for_context_year
 from fatebridge.core.heluo.chart import _flip_line, _ying, assess_nayin_relation, da_yun
 from fatebridge.core.heluo.texts import GAN, ZHI, lines_to_gua, yao_text
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.core.zhouyi import classical_hexagram
 from fatebridge.utils.errors import NumerologySourceError
 
@@ -434,6 +435,36 @@ def _gregorian_lichun_bounds(year: int, zone: str) -> dict[str, Any]:
     }
 
 
+def lichun_year_range_overlaps_window(
+    start_year: int,
+    end_year: int,
+    ws_bound: datetime | None,
+    we_bound: datetime | None,
+    zone: str,
+) -> bool:
+    """Return True when the Lichun solar-year span [start_year, end_year] overlaps the window."""
+    if not (1 <= start_year <= end_year <= 9999):
+        return False
+    if ws_bound is not None and end_year < ws_bound.year - 1:
+        return False
+    if we_bound is not None and start_year > we_bound.year + 1:
+        return False
+    if 1700 <= start_year and end_year <= 2500:
+        start_dt = _solar_terms_for_context_year(
+            start_year, zone, start_year, term_index=2
+        )[0].calendar.require_datetime()
+        end_dt = _solar_terms_for_context_year(
+            end_year + 1, zone, end_year + 1, term_index=2
+        )[0].calendar.require_datetime() - timedelta(microseconds=1)
+        return overlaps_window(start_dt, end_dt, ws_bound, we_bound)
+    return overlaps_window(
+        f"{start_year:04d}-01-01",
+        f"{end_year:04d}-12-31",
+        ws_bound,
+        we_bound,
+    )
+
+
 def build_heluo_timing(
     chart: dict[str, Any],
     birth_ganzhi: str,
@@ -460,16 +491,22 @@ def build_heluo_timing(
 
     compact_rows = annual_timeline(chart, birth_ganzhi, compact=True)
     if window_start is not None or window_end is not None:
+        ws_bound = (
+            parse_local_window_bound(window_start, timezone, is_end=False)
+            if window_start is not None
+            else None
+        )
+        we_bound = (
+            parse_local_window_bound(window_end, timezone, is_end=True)
+            if window_end is not None
+            else None
+        )
         compact_rows = [
             row
             for row in compact_rows
             if isinstance(row.get("year_label"), int)
-            and 1 <= row["year_label"] <= 9999
-            and overlaps_window(
-                f"{row['year_label']:04d}-01-01",
-                f"{row['year_label']:04d}-12-31",
-                window_start,
-                window_end,
+            and lichun_year_range_overlaps_window(
+                row["year_label"], row["year_label"], ws_bound, we_bound, timezone
             )
         ]
     result: dict[str, Any] = {

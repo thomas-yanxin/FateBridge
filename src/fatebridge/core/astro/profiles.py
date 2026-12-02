@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any, Mapping
+from collections.abc import Iterable, Mapping
+from typing import Any
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.reference import (
@@ -49,6 +50,34 @@ def physical_ephemeris_summary(models: Mapping[str, str]) -> str:
     if len(physical) == 1:
         return next(iter(physical))
     return "mixed"
+
+
+_NON_PHYSICAL_MODEL_LABELS = frozenset(
+    {
+        "",
+        "analytical_mean_node",
+        ANALYTICAL_MEAN_NODE_MODEL,
+        ANALYTICAL_MEAN_APOGEE_MODEL,
+    }
+)
+
+
+def summarize_observed_models(
+    models: Iterable[str | None],
+) -> tuple[str | None, list[str]]:
+    """Aggregate observed physical ephemeris model strings into (summary, sorted_list)."""
+    cleaned = sorted(
+        {
+            model
+            for model in models
+            if isinstance(model, str) and model not in _NON_PHYSICAL_MODEL_LABELS
+        }
+    )
+    if not cleaned:
+        return None, []
+    if len(cleaned) == 1:
+        return cleaned[0], cleaned
+    return "mixed", cleaned
 
 
 def _derive_engine_profile(

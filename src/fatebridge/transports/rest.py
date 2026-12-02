@@ -29,16 +29,17 @@ CALC_ALLOWED_QUERY_PARAMS = tuple(CallControls.model_fields)
 
 def _require_allowed_query_params(
     allowed_fields: tuple[str, ...],
+    *,
+    multi_value_fields: tuple[str, ...] = (),
 ) -> Callable[[Request], None]:
     allowed = set(allowed_fields)
     allowed_list = list(allowed_fields)
+    multi_allowed = set(multi_value_fields)
 
     def _validate_query_params(http_request: Request) -> None:
         unexpected = [
             name for name in http_request.query_params.keys() if name not in allowed
         ]
-        if not unexpected:
-            return
         issues: list[dict[str, object]] = [
             {
                 "path": name,
@@ -48,6 +49,18 @@ def _require_allowed_query_params(
             }
             for name in unexpected
         ]
+        for name in dict.fromkeys(http_request.query_params.keys()):
+            if name in allowed and name not in multi_allowed:
+                if len(http_request.query_params.getlist(name)) > 1:
+                    issues.append(
+                        {
+                            "path": name,
+                            "code": "duplicate_query_param",
+                            "message": f"Query parameter '{name}' must not be repeated",
+                        }
+                    )
+        if not issues:
+            return
         failure = ParameterError("请求参数无效", issues).as_result()
         raise HTTPException(
             status_code=int(failure["status_code"]),
@@ -57,7 +70,10 @@ def _require_allowed_query_params(
     return _validate_query_params
 
 
-_CALC_QUERY_GUARD = _require_allowed_query_params(CALC_ALLOWED_QUERY_PARAMS)
+_CALC_QUERY_GUARD = _require_allowed_query_params(
+    CALC_ALLOWED_QUERY_PARAMS,
+    multi_value_fields=("include", "fields"),
+)
 _BATCH_QUERY_GUARD = _require_allowed_query_params(())
 DISCOVER_ALLOWED_QUERY_PARAMS = tuple(DiscoveryQuery.model_fields)
 DISCOVER_QUERY_GUARD = _require_allowed_query_params(DISCOVER_ALLOWED_QUERY_PARAMS)

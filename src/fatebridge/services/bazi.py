@@ -7,8 +7,10 @@ from datetime import datetime
 from typing import Any
 
 from fatebridge.core.almanac import (
+    DEFAULT_TIMEZONE,
     build_calendar_context,
     current_local_datetime,
+    get_solar_terms_for_year,
 )
 from fatebridge.core.bazi.calendar import (
     BaZiCalendar,
@@ -21,6 +23,7 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.shensha import build_shensha_profile
+from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.services.birth_context import (
     BirthComputationContext,
     apply_civil_utc8_lunar_calendar,
@@ -47,6 +50,18 @@ def _resolve_analysis_date(
         and analysis_day is not None
     ):
         return datetime(analysis_year, analysis_month, analysis_day)
+    if analysis_year is not None and analysis_month is None and analysis_day is None:
+        tz_name = timezone_name or DEFAULT_TIMEZONE
+        lichun_term = next(
+            term
+            for term in get_solar_terms_for_year(analysis_year, tz_name)
+            if term.name == "立春"
+        )
+        anchor = TimingAnalysis._next_supported_analysis_anchor(lichun_term, tz_name)
+        if anchor is not None:
+            return datetime(
+                anchor.year, anchor.month, anchor.day, anchor.hour, anchor.minute
+            )
     now = (
         current_local_datetime(timezone_name)
         if timezone_name is not None

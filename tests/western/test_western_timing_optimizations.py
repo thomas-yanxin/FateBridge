@@ -156,6 +156,7 @@ def test_western_timing_selective_techniques_and_validate_output(
     assert set(raw.keys()) == {
         "analysis_type",
         "analysis_context",
+        "calculation_basis",
         "natal_reference",
         "transits",
         "time_lords",
@@ -196,7 +197,9 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "summary" not in full
     assert "lunar_return" not in delivered["returns"]
     assert "zodiacal_releasing" not in delivered["time_lords"]
-    assert "primary_directions" not in delivered["directions"]
+    assert "directions" not in delivered or (
+        "primary_directions" not in delivered["directions"]
+    )
     assert "solar_return" in delivered["returns"]
     assert "firdaria" in delivered["time_lords"]
     assert "zodiacal_releasing" in full["time_lords"]

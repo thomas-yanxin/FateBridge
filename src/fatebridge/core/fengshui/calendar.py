@@ -46,6 +46,24 @@ from fatebridge.utils.timezones import (
 HISTORICAL_SOLAR_MODEL = de440_solar.HISTORICAL_MODEL_ID
 SOFTWARE_YEARS = (1784, 2204)
 BASE_SOFTWARE_YEARS = (1800, 2200)
+SANYUAN_EPOCH_YEAR = 1864
+
+
+def sanyuan_period_index(year: int) -> int:
+    """Return 0-based 20-year SanYuan period index anchored on 1864 = Period 1."""
+    return (year - SANYUAN_EPOCH_YEAR) // 20
+
+
+def sanyuan_period_number(year: int) -> int:
+    """Return 1..9 JiuYun period number anchored on 1864 = Period 1."""
+    return sanyuan_period_index(year) % 9 + 1
+
+
+def sanyuan_period_bounds(index: int) -> tuple[int, int, int]:
+    """Return (number_1_to_9, start_year, end_year) for a 0-based 20-year index."""
+    start_year = SANYUAN_EPOCH_YEAR + index * 20
+    return (index % 9 + 1, start_year, start_year + 19)
+
 
 MOSHIER_BOUNDARY_GUARD_SECONDS = 5.0
 MODEL_GUARD_NAMES = {

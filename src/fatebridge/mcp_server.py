@@ -145,7 +145,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="discover_tools",
-        description="发现工具与契约；无参返回索引与 tradition_profiles，传 tool/tools 统一返回 tools[]（默认 brief，支持 'batch' 与部分匹配容错 unknown_tools），detail=brief/full 需筛选。",
+        description="发现工具与契约；无参返回索引，传 tool/tools 返回 tools[]（默认 brief，含 batch）。",
         annotations=meta_annotations,
         tags={"meta"},
     )
@@ -182,7 +182,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_calculation",
-        description="执行确定性计算；支持 include/fields/as_of。",
+        description="执行确定性计算。",
         annotations=meta_annotations,
         tags={"meta"},
     )
@@ -210,7 +210,7 @@ def _register_mcp_tools(server: FastMCP, exposed: "list[ToolSpec]") -> None:
 
     @server.tool(
         name="run_batch",
-        description=f"无状态批量执行(1-{MAX_BATCH_CALLS} calls)，共享 subjects/context/defaults/as_of。",
+        description=f"无状态批量执行(1-{MAX_BATCH_CALLS} calls)。",
         annotations=meta_annotations,
         tags={"meta"},
     )

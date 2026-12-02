@@ -283,10 +283,17 @@ def _add_field_argument(
             help=_escape_help(help_text),
         )
     else:
+        arg_type: type[int] | type[float] | type[str]
+        if annotation is int:
+            arg_type = int
+        elif annotation is float and not name.endswith(("latitude", "longitude")):
+            arg_type = float
+        else:
+            arg_type = str
         parser.add_argument(
             flag,
             dest=name,
-            type=int if annotation is int else float if annotation is float else str,
+            type=arg_type,
             default=default,
             required=required,
             help=_escape_help(help_text),

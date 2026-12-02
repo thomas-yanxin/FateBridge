@@ -10,6 +10,7 @@ from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.ephemeris import _swisseph_planet_state
 from fatebridge.core.astro.geometry import longitude_float, native_lahiri_ayanamsha
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import (
     ASPECT_DEGREES,
@@ -47,6 +48,7 @@ def _solar_arc_at(
     moment_utc: datetime,
     *,
     sidereal: bool,
+    observed_models: set[str] | None = None,
 ) -> float:
     prog_utc, _ = calculate_secondary_progression_clock(
         birth_info, analysis_datetime=moment_utc
@@ -59,6 +61,8 @@ def _solar_arc_at(
     )
     if state_res is None:
         raise ValueError("Solar arc ephemeris failed for progressed Sun")
+    if observed_models is not None and state_res[1]:
+        observed_models.add(state_res[1])
     prog_sun = float(state_res[0]["longitude"]) % 360.0
     if sidereal:
         prog_sun = (prog_sun - native_lahiri_ayanamsha(julian_day_tt=jd_prog)) % 360.0
@@ -73,6 +77,7 @@ def _scan_solar_arc_events(
     window_start: str | None,
     window_end: str | None,
     max_hits: int | None,
+    observed_models: set[str] | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
     if window_start is not None and window_end is not None:
         ws_utc = parse_window_bound(window_start, is_end=False)
@@ -99,7 +104,16 @@ def _scan_solar_arc_events(
     ts = [
         ws_utc + timedelta(seconds=total_seconds * i / steps) for i in range(steps + 1)
     ]
-    arcs = [_solar_arc_at(birth_info, natal_sun_lon, t, sidereal=sidereal) for t in ts]
+    arcs = [
+        _solar_arc_at(
+            birth_info,
+            natal_sun_lon,
+            t,
+            sidereal=sidereal,
+            observed_models=observed_models,
+        )
+        for t in ts
+    ]
 
     events: list[dict[str, Any]] = []
     for source_name, source_lon in natal_longitudes.items():
@@ -225,6 +239,17 @@ def build_solar_arc_payload(
     }
     if len(selected_hits) < hits_total_count:
         payload["aspects_truncated"] = True
+    natal_basis = dict(natal_subject.calculation_basis)
+    prog_basis = dict(progressed_subject.calculation_basis)
+    observed_solar_models: set[str] = set()
+    all_models: set[str] = set()
+    for basis in (natal_basis, prog_basis):
+        basis_model = basis.get("ephemeris_model")
+        if isinstance(basis_model, str) and basis_model:
+            all_models.add(basis_model)
+        basis_models = basis.get("ephemeris_models")
+        if isinstance(basis_models, (list, tuple, set)):
+            all_models.update(m for m in basis_models if isinstance(m, str) and m)
     if (window_start is not None or window_end is not None) and birth_info is not None:
         aspect_events, aspect_events_total = _scan_solar_arc_events(
             birth_info,
@@ -233,6 +258,7 @@ def build_solar_arc_payload(
             window_start=window_start,
             window_end=window_end,
             max_hits=max_hits,
+            observed_models=observed_solar_models,
         )
         payload["aspect_events"] = aspect_events
         payload["aspect_events_total_count"] = aspect_events_total
@@ -242,4 +268,15 @@ def build_solar_arc_payload(
             payload["window_start"] = window_start
         if window_end is not None:
             payload["window_end"] = window_end
+    all_models.update(observed_solar_models)
+    summary_model, sorted_models = summarize_observed_models(all_models)
+    _, sorted_solar_models = summarize_observed_models(observed_solar_models)
+    if sorted_solar_models:
+        payload["solar_ephemeris_models"] = sorted_solar_models
+    if summary_model is not None or sorted_models:
+        payload["calculation_basis"] = {
+            **natal_basis,
+            "ephemeris_model": summary_model or natal_basis.get("ephemeris_model"),
+            "ephemeris_models": sorted_models,
+        }
     return payload

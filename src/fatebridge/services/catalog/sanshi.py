@@ -126,7 +126,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_liureng_gods),
         request_model_loader=request_model_ref(_SANSHI_REQ, "LiurenChartRequest"),
         output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenChartOutput"),
-        required_output_fields=("four_lessons", "three_transmissions"),
         summary="六壬起课：输出四课、九宗门三传、天将、旬遁与细课名。",
         operation_label_zh="六壬课",
         tradition="sanshi",
@@ -160,7 +159,6 @@ SPECS: list[ToolSpec] = [
             _SANSHI_REQ, "LiurenYearlyTimingRequest"
         ),
         output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenYearlyTimingOutput"),
-        required_output_fields=("liuren", "runyear"),
         summary="六壬行年：按农历虚岁推男女行年并起课。",
         operation_label_zh="六壬流年",
         tradition="sanshi",
@@ -190,7 +188,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.qimen", "QimenOutput"
         ),
-        required_output_fields=("dun_type", "ju_number", "palaces"),
         summary="奇门遁甲排盘：计算九宫地盘、天盘、八门、九星、八神、三奇六仪与古典格局。",
         operation_label_zh="奇门遁甲",
         tradition="sanshi",
@@ -245,7 +242,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.taiyi", "TaiyiOutput"
         ),
-        required_output_fields=("core_board", "palace_marks"),
         summary="太乙神数：年/月/日/时四计，返回二目、主客算、四将与规则路径；日计用金钥匙积日。",
         operation_label_zh="太乙",
         tradition="sanshi",
@@ -298,7 +294,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_jinkou_analysis),
         request_model_loader=request_model_ref(_SANSHI_REQ, "JinkouAnalysisRequest"),
         output_model_loader=request_model_ref(_SANSHI_OUT, "JinkouOutput"),
-        required_output_fields=("overview", "rows"),
         summary="金口诀：按日干、月将、占时与地分起四位，含五动三动、六十四课钤及本命另课。",
         operation_label_zh="金口诀",
         tradition="sanshi",
@@ -358,12 +353,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_sanshiunited_analysis),
         request_model_loader=request_model_ref(_SANSHI_REQ, "SanShiUnitedRequest"),
         output_model_loader=request_model_ref(_SANSHI_OUT, "SanshiCombinedChartOutput"),
-        required_output_fields=(
-            "qimen",
-            "taiyi",
-            "liuren",
-            "synthesis",
-        ),
         summary="三式合参：同盘排太乙、六壬与奇门并列五将星门神对应及异文范围；未作联合胜率或吉凶投票。",
         operation_label_zh="三式合参",
         tradition="sanshi",

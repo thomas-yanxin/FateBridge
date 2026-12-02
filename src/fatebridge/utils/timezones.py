@@ -42,9 +42,20 @@ class _InvalidTimezoneError(ValueError):
     pass
 
 
-class LocalClockError(ValueError):
-    def __init__(self, code: str, message: str, moment: datetime) -> None:
-        super().__init__(message)
+class LocalClockError(ParameterError):
+    def __init__(
+        self,
+        code: str,
+        message: str,
+        moment: datetime,
+        *,
+        path: str = "request",
+    ) -> None:
+        super().__init__(
+            message,
+            [{"path": path, "code": code, "message": message}],
+            status_code=400,
+        )
         self.code = code
         self.moment = moment
 

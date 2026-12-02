@@ -649,6 +649,10 @@ def build_lunation_phase_payload(
                 coords, flag = swe_mod.calc(jd_tt, body_id, fast_lun_flags)
                 if flag < 0:
                     raise ValueError("Progressed lunation ephemeris source unavailable")
+                model = runtime.ephemeris_model_from_retflag(flag)
+                factor_name = "sun" if body_id == swe_mod.SUN else "moon"
+                if model and trace._factors.get(factor_name, {}).get("model") != model:
+                    trace.observe(factor_name, model)
                 longitudes.append(Fraction(float(coords[0]) % 360.0))
                 speeds.append(float(coords[3]))
         else:
@@ -679,6 +683,10 @@ def build_lunation_phase_payload(
             c_moon, f_moon = swe_mod.calc(jd_tt, swe_mod.MOON, fast_lun_flags)
             if f_sun < 0 or f_moon < 0:
                 raise ValueError("Progressed lunation ephemeris source unavailable")
+            for factor_name, flag in (("sun", f_sun), ("moon", f_moon)):
+                model = runtime.ephemeris_model_from_retflag(flag)
+                if model and trace._factors.get(factor_name, {}).get("model") != model:
+                    trace.observe(factor_name, model)
             if float(c_moon[3]) <= float(c_sun[3]):
                 raise ValueError(
                     "Progressed lunation requires increasing Moon–Sun motion"

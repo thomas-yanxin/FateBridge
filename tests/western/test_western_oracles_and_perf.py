@@ -37,6 +37,8 @@ PROSE_KEYS = frozenset(
         "reading_zh",
         "practical_prompt_zh",
         "conditional_reading_zh",
+        "symbolic_theme_zh",
+        "backend_reading_zh",
         "reading_guide",
         "limitations",
     }

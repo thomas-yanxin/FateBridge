@@ -19,6 +19,7 @@ from fatebridge.core.heluo.judgment import solar_term as _heluo_solar_term
 from fatebridge.core.heluo.timing import (
     HeluoYearContextError,
     build_heluo_timing,
+    lichun_year_range_overlaps_window,
 )
 from fatebridge.core.metaphysics.seed import (
     build_local_metaphysics_seed,
@@ -35,7 +36,7 @@ from fatebridge.core.numerology.numerology_inputs import (
     resolve_numerology_timezone,
     verified_computed_pillars,
 )
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import parse_local_window_bound
 from fatebridge.utils.birth_input import canonical_gender
 from fatebridge.utils.civil_time import normalize_date_text
 from fatebridge.utils.coordinates import parse_geo_coordinate
@@ -161,17 +162,23 @@ def build_heluo_result(
     dayun_raw = _heluo_da_yun(chart["xian"], chart["hou"], chart["cycle_year"])
     dayun_all = [{k: v for k, v in p.items() if k != "lines"} for p in dayun_raw["all"]]
     if window_start is not None or window_end is not None:
+        ws_bound = (
+            parse_local_window_bound(window_start, seed.timezone, is_end=False)
+            if window_start is not None
+            else None
+        )
+        we_bound = (
+            parse_local_window_bound(window_end, seed.timezone, is_end=True)
+            if window_end is not None
+            else None
+        )
         dayun_all = [
             p
             for p in dayun_all
             if isinstance(p.get("year_start"), int)
             and isinstance(p.get("year_end"), int)
-            and 1 <= p["year_start"] <= p["year_end"] <= 9999
-            and overlaps_window(
-                f"{p['year_start']:04d}-01-01",
-                f"{p['year_end']:04d}-12-31",
-                window_start,
-                window_end,
+            and lichun_year_range_overlaps_window(
+                p["year_start"], p["year_end"], ws_bound, we_bound, seed.timezone
             )
         ]
     dayun = {"all": dayun_all}
@@ -227,6 +234,7 @@ def build_heluo_result(
                     "name",
                     "datetime_with_offset",
                     "timezone",
+                    "ephemeris_model",
                     "resolution_provider",
                 )
                 if k in dep["record"]

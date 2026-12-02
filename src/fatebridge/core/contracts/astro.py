@@ -103,6 +103,26 @@ PlanetsField = Annotated[
     ),
 ]
 
+RequiredPlanetsField = Annotated[
+    list[ChartPlanet] | None,
+    Field(
+        min_length=7,
+        json_schema_extra={
+            "x-fatebridge-full-result": "non_null",
+            "x-fatebridge-full-result-unique-by": "id",
+            "x-fatebridge-full-result-identities": [
+                "sun",
+                "moon",
+                "mercury",
+                "venus",
+                "mars",
+                "jupiter",
+                "saturn",
+            ],
+        },
+    ),
+]
+
 
 class ChartAngle(PartialOutput):
     longitude: float | None = Field(default=None, ge=0, lt=360)
@@ -795,20 +815,42 @@ class OpaqueSolarLightTimeSolution(PartialOutput):
 
 
 class OpaqueSolarPosition(PartialOutput):
-    body: TransitBodyName
-    longitude: float = Field(ge=0, lt=360, allow_inf_nan=False)
-    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
-    distance_au: float = Field(gt=0, allow_inf_nan=False)
-    apparent_icrs_unit_direction: list[float] = Field(min_length=3, max_length=3)
-    solar_disc_intercepted: bool
-    solar_deflection_applied: bool
-    emission_jd_tt: float = Field(allow_inf_nan=False)
-    solar_passage_jd_tt: float = Field(allow_inf_nan=False)
-    light_time_iterations: int = Field(ge=1, le=20)
-    light_time_solution: OpaqueSolarLightTimeSolution
-    target_barycentric_icrs_au_au_day: list[float] = Field(min_length=6, max_length=6)
-    solar_barycentric_icrs_au_au_day: list[float] = Field(min_length=6, max_length=6)
-    input_state_return_flags: list[int] = Field(min_length=2, max_length=2)
+    body: Annotated[TransitBodyName | None, FULL_FACT] = None
+    longitude: Annotated[float | None, FULL_FACT] = Field(
+        default=None, ge=0, lt=360, allow_inf_nan=False
+    )
+    latitude: Annotated[float | None, FULL_FACT] = Field(
+        default=None, ge=-90, le=90, allow_inf_nan=False
+    )
+    distance_au: Annotated[float | None, FULL_FACT] = Field(
+        default=None, gt=0, allow_inf_nan=False
+    )
+    apparent_icrs_unit_direction: Annotated[list[float] | None, FULL_FACT] = Field(
+        default=None, min_length=3, max_length=3
+    )
+    solar_disc_intercepted: Annotated[bool | None, FULL_FACT] = None
+    solar_deflection_applied: Annotated[bool | None, FULL_FACT] = None
+    emission_jd_tt: Annotated[float | None, FULL_FACT] = Field(
+        default=None, allow_inf_nan=False
+    )
+    solar_passage_jd_tt: Annotated[float | None, FULL_FACT] = Field(
+        default=None, allow_inf_nan=False
+    )
+    light_time_iterations: Annotated[int | None, FULL_FACT] = Field(
+        default=None, ge=1, le=20
+    )
+    light_time_solution: Annotated[OpaqueSolarLightTimeSolution | None, FULL_FACT] = (
+        None
+    )
+    target_barycentric_icrs_au_au_day: Annotated[list[float] | None, FULL_FACT] = Field(
+        default=None, min_length=6, max_length=6
+    )
+    solar_barycentric_icrs_au_au_day: Annotated[list[float] | None, FULL_FACT] = Field(
+        default=None, min_length=6, max_length=6
+    )
+    input_state_return_flags: Annotated[list[int] | None, FULL_FACT] = Field(
+        default=None, min_length=2, max_length=2
+    )
 
 
 class OpaqueSolarPositions(PartialOutput):
@@ -858,6 +900,7 @@ class ChartProfile(PartialOutput):
     aspect_policy: ChartAspectPolicy | None = None
     aspects_total_count: int | None = None
     aspects_returned_count: int | None = None
+    aspects_truncated: bool | None = None
     house_position_projection: HousePositionProjection | None = None
     coordinate_precision: str | None = None
     midpoint_coordinate_source: str | None = None
@@ -875,6 +918,10 @@ class ChartProfile(PartialOutput):
     ayanamsha_includes_nutation: bool | None = None
     sidereal_position_method: str | None = None
     sidereal_house_method: str | None = None
+    high_latitude_fallback: str | None = None
+    node_mode: str | None = None
+    reference_frame: str | None = None
+    unavailable_extra_bodies: dict[str, str] | None = None
     chart_type: Annotated[str | None, FULL_FACT] = None
     engine_backend: Annotated[str | None, FULL_FACT] = None
     engine_precision: str | None = None
@@ -1087,6 +1134,7 @@ class SyzygySampleSource(PartialOutput):
 
 
 class SyzygyEphemerisSource(PartialOutput):
+    model: str | None = None
     method_id: str | None = None
     models_by_body: dict[str, list[str]] | None = None
     models_stable: bool | None = None
@@ -1406,6 +1454,7 @@ class BirthClockConversion(PartialOutput):
 
 class ChartTrueSolar(PartialOutput):
     applied: bool | None = None
+    changes_instant: bool | None = None
     correction_minutes: float | None = Field(default=None, allow_inf_nan=False)
 
 
@@ -1417,8 +1466,10 @@ class ChartPerson(PersonInfo):
     birth_longitude: float | None = None
     birth_place: str | None = None
     birth_timezone: str | None = None
+    location_source: str | None = None
     name: str | None = None
     birth_datetime: str | None = None
+    solar_datetime: str | None = None
     utc_datetime: str | None = None
     clock_conversion: BirthClockConversion | None = None
     true_solar: ChartTrueSolar | None = None
@@ -1428,6 +1479,7 @@ class Chart(PartialOutput):
     aspect_evidence: list[ChartAspect] | None = None
     angles: dict[str, ChartAngle] | None = None
     aspects: list[ChartAspect] | None = None
+    aspects_truncated: bool | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
     chart_profile: ChartProfile | None = None
@@ -1491,8 +1543,15 @@ class LocalObject(PartialOutput):
     )
     id: str | None = None
     longitude: float | None = None
+    declination: float | None = None
+    right_ascension: float | None = None
     sign: str | None = None
     degree_in_sign: float | None = None
+    su28: str | None = None
+    su28_boundary_distance: float | None = None
+    su28_degree: float | None = None
+    su28_method: str | None = None
+    su28_width: float | None = None
 
 
 class LocalChart(PartialOutput):
@@ -1637,9 +1696,10 @@ class AstrologyChartOutput(ProjectedOutput):
     aspect_evidence: list[ChartAspect] | None = None
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
+    aspects_truncated: bool | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
-    chart_profile: ChartProfile | None = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
     declination_aspects: list[DeclinationAspect] | None = None
@@ -1650,7 +1710,7 @@ class AstrologyChartOutput(ProjectedOutput):
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
-    planets: PlanetsField = None
+    planets: RequiredPlanetsField = None
 
 
 class ThirteenSectorChartOutput(ProjectedOutput):
@@ -1660,9 +1720,10 @@ class ThirteenSectorChartOutput(ProjectedOutput):
     aspect_evidence: list[ChartAspect] | None = None
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
+    aspects_truncated: bool | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
-    chart_profile: ChartProfile | None = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
     declination_aspects: list[DeclinationAspect] | None = None
@@ -1673,8 +1734,8 @@ class ThirteenSectorChartOutput(ProjectedOutput):
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
-    planets: PlanetsField = None
-    thirteen_sectors: list[ThirteenSector] | None = None
+    planets: RequiredPlanetsField = None
+    thirteen_sectors: Annotated[list[ThirteenSector] | None, FULL_FACT] = None
     sector_profile: SectorProfile | None = AUDIT_FACT
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
 
@@ -1686,30 +1747,31 @@ class HellenisticChartOutput(ProjectedOutput):
     aspect_evidence: list[ChartAspect] | None = None
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
+    aspects_truncated: bool | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None
-    chart_profile: ChartProfile | None = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
     classical: Classical | None = None
     classical_patterns: ClassicalPatterns | None = None
     declination_aspects: list[DeclinationAspect] | None = None
     element_balance: dict[str, float] | None = None
     fixed_stars: list[FixedStar] | None = None
-    hellenistic: Hellenistic | None = None
+    hellenistic: Annotated[Hellenistic | None, FULL_FACT] = None
     houses: list[ChartHouse] | None = None
     lunar_phase: LunarPhase | None = None
     modality_balance: dict[str, float] | None = None
     person_info: ChartPerson | None = None
     planetary_hours: PlanetaryHours | None = None
-    planets: PlanetsField = None
+    planets: RequiredPlanetsField = None
 
 
 class HamburgMidpointChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    base_chart: Chart | None = None
-    chart_profile: ChartProfile | None = None
+    base_chart: Annotated[Chart | None, FULL_FACT] = None
+    chart_profile: Annotated[ChartProfile | None, FULL_FACT] = None
     planets: PlanetsField = None
     midpoint_aspects: list[MidpointAspect] | None = None
-    midpoints: list[Midpoint] | None = None
+    midpoints: Annotated[list[Midpoint] | None, FULL_FACT] = None
     midpoint_analysis: MidpointAnalysis | None = None
 
 
@@ -1731,5 +1793,5 @@ class RelationshipChartOutput(ProjectedOutput):
     out_to_in_midpoint: dict[str, list[RelativeMidpointHit]] | None = None
     outer: InnerOuter | None = None
     outer_chart: Chart | None = None
-    relationship_profile: RelationshipProfile | None = None
+    relationship_profile: Annotated[RelationshipProfile | None, FULL_FACT] = None
     synastry_aspects: list[SynastryAspect] | None = None

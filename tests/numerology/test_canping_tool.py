@@ -221,7 +221,7 @@ def test_canping_window_filter_empty_selected_and_legacy_rejection() -> None:
         include=["annual_series", "periods"],
     ).payload
     rows = windowed["liunian_series"]["rows"]
-    assert [row["year"] for row in rows] == list(range(2020, 2031))
+    assert [row["year"] for row in rows] == list(range(2019, 2031))
     assert windowed["liunian_series"]["window_start"] == "2020-01-01"
     assert windowed["liunian_series"]["window_end"] == "2030-12-31"
     assert 1 <= len(windowed["dayun"]) <= 3

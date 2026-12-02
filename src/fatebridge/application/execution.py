@@ -74,12 +74,15 @@ def invoke_validated_service(
     return result
 
 
+BusinessCache = dict[tuple[object, ...], tuple[ServiceResult, tuple[str, ...]]]
+
+
 def execute_with_receipt(
     spec: ToolSpec,
     request: BaseModel,
     *,
     options: ExecutionOptions | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: BusinessCache | None = None,
 ) -> ServiceResult:
     """Run a validated request with a frozen clock and attach its execution receipt."""
     ensure_runtime_env_loaded()
@@ -95,7 +98,7 @@ def execute_with_receipt(
             seed_was_generated = True
         replay_overrides[seed_policy.field] = seed
 
-    with call_clock(controls.as_of) as clock, batch_cache_scope() as batch_scope:
+    with call_clock(controls.as_of) as clock, batch_cache_scope():
         clock_iso = clock.instant.isoformat().replace("+00:00", "Z")
         cacheable = (
             business_cache is not None
@@ -103,7 +106,14 @@ def execute_with_receipt(
             and not (seed_policy is not None and seed_policy.needs_seed(request))
         )
         cache_key = (
-            (spec.name, request.model_dump_json(), clock_iso) if cacheable else None
+            (
+                spec.name,
+                request.model_dump_json(),
+                tuple(sorted(request.model_fields_set)),
+                clock_iso,
+            )
+            if cacheable
+            else None
         )
         started = perf_counter()
         if (
@@ -111,12 +121,11 @@ def execute_with_receipt(
             and business_cache is not None
             and cache_key in business_cache
         ):
-            result = deepcopy(business_cache[cache_key])
-            cached_reads = batch_scope.get(("__clock_reads__", cache_key))
-            if isinstance(cached_reads, list):
-                for tz_name in cached_reads:
-                    if isinstance(tz_name, str) and tz_name not in clock.reads:
-                        clock.reads.append(tz_name)
+            cached_result, cached_reads = business_cache[cache_key]
+            result = deepcopy(cached_result)
+            for tz_name in cached_reads:
+                if tz_name not in clock.reads:
+                    clock.reads.append(tz_name)
         else:
             try:
                 service_result = invoke_validated_service(spec, request)
@@ -131,9 +140,7 @@ def execute_with_receipt(
                 return service_result
             result = public_payload(service_result)
             if cache_key is not None and business_cache is not None:
-                business_cache[cache_key] = deepcopy(result)
-                if clock.reads:
-                    batch_scope[("__clock_reads__", cache_key)] = list(clock.reads)
+                business_cache[cache_key] = (deepcopy(result), tuple(clock.reads))
 
         elapsed_ms = (perf_counter() - started) * 1000
         try:
@@ -224,7 +231,7 @@ def run_tool(
     as_of: str | None = None,
     options: ExecutionOptions | None = None,
     executor: Callable[..., ServiceResult] | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: BusinessCache | None = None,
     suppress_default_metadata_keys: Collection[str] = (),
 ) -> ToolRunOutcome:
     """Canonical pipeline: controls/request validation -> execution -> delivery."""
@@ -254,11 +261,14 @@ def run_tool(
     resolved_options = (
         options if options is not None else ExecutionOptions(as_of=controls.as_of)
     )
+
     try:
         if isinstance(arguments, spec.request_model):
             request = arguments
         elif isinstance(arguments, BaseModel):
-            request = spec.request_model.model_validate(arguments.model_dump())
+            request = spec.request_model.model_validate(
+                arguments.model_dump(exclude_unset=True)
+            )
         else:
             request = spec.request_model.model_validate(
                 dict(arguments) if arguments else {}

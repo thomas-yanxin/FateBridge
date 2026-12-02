@@ -15,6 +15,8 @@ from typing_extensions import NotRequired, TypedDict
 from fatebridge.core.fengshui.calendar import (
     lichun_resolution,
     normalize_approximate_resolution,
+    sanyuan_period_bounds,
+    sanyuan_period_index,
     year_context,
 )
 from fatebridge.core.fengshui.directions import (
@@ -784,13 +786,13 @@ def _period_timing_entry(res: Mapping[str, object]) -> dict[str, object]:
 
 
 def _period_interval(index: int, timezone_name: str) -> PeriodInterval:
-    start = 1864 + index * 20
+    number, start, end = sanyuan_period_bounds(index)
     first = lichun_resolution(start, timezone_name)
     last = lichun_resolution(start + 20, timezone_name)
     return {
-        "number": index % 9 + 1,
+        "number": number,
         "start_year": start,
-        "end_year": start + 19,
+        "end_year": end,
         "valid_from": str(first["moment"]),
         "valid_until": str(last["moment"]),
         "timing": {
@@ -820,7 +822,7 @@ def period_context(period: HousePeriod) -> PeriodContext:
         if year_uncertain
         else [time["effective_year"]]
     )
-    indices = sorted({(year - 1864) // 20 for year in years})
+    indices = sorted({sanyuan_period_index(year) for year in years})
     event_boundary = None
     if period.event_at is not None:
         local_year = period.event_at.astimezone(

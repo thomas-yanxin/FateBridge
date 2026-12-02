@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    OpenJsonValue,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     FourPillars,
 )
@@ -218,7 +224,9 @@ class SixyaoLine(PartialOutput):
     changed_liuqin: str | None = None
     is_fuyin_line: bool | None = None
     branch: str | None = None
+    stem: str | None = None
     change: bool | None = None
+    changed_stem: str | None = None
     element: str | None = None
     god: str | None = None
     liuqin: str | None = None
@@ -311,25 +319,68 @@ class GuaLookupOutput(ProjectedOutput):
     analysis_type: str | None = None
     lookup_mode: str | None = None
     queries: list[str] | None = None
-    results: list[GuaLookupResult] | None = None
+    results: Annotated[list[GuaLookupResult] | None, FULL_FACT] = None
+
+
+class MeihuaTimeCastAnalysisContext(PartialOutput):
+    analysis_datetime: str | None = None
+    civil_instant_utc: str | None = None
+    civil_utc_offset: str | None = None
+    current_jieqi: str | None = None
+    next_jieqi: str | None = None
+    lunar_display: str | None = None
+    timezone: str | None = None
+    interpretation_topic: str | None = None
+    question: JsonValue | str | None = None
+
+
+class MeihuaCastAnalysisContext(PartialOutput):
+    casting: str | None = None
+    interpretation_topic: str | None = None
+    question: JsonValue | str | None = None
+
+
+class FourGuaAnalysisContext(PartialOutput):
+    taiyang: str | None = None
+    shaoyin: str | None = None
+    shaoyang: str | None = None
+    taiyin: str | None = None
+
+
+class LiuyaoAnalysisContext(PartialOutput):
+    gua_code: str | None = None
+    changed_code: str | None = None
+    date: str | None = None
+    time: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    timing_days: list[str] | int | None = None
+    focus_kind: str | None = None
+    focus_kinship: str | None = None
+    focus_line: int | None = None
+    question: JsonValue | str | None = None
 
 
 class MeihuaTimeCastOutput(Meihua, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: MeihuaTimeCastAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None
+    base_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    changed_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
+    body_use_relation: Annotated[str | None, FULL_FACT] = None
     interpretation: Object | None = None
 
 
 class CombineFourGuaOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: FourGuaAnalysisContext | None = None
     analysis_type: str | None = None
     selected: dict[str, str] | None = None
-    base_left: Hexagram | None = None
-    base_right: Hexagram | None = None
+    base_left: Annotated[Hexagram | None, FULL_FACT] = None
+    base_right: Annotated[Hexagram | None, FULL_FACT] = None
     mutual_left: Hexagram | None = None
     mutual_right: Hexagram | None = None
     opposite_left: Hexagram | None = None
@@ -337,7 +388,7 @@ class CombineFourGuaOutput(ProjectedOutput):
     zong_left: Hexagram | None = None
     zong_right: Hexagram | None = None
     relation: str | None = None
-    main_relation: str | None = None
+    main_relation: Annotated[str | None, FULL_FACT] = None
     lower_relation: str | None = None
     mutual_relations: dict[str, str] | None = None
     opposite_relations: dict[str, str] | None = None
@@ -350,14 +401,14 @@ class CombineFourGuaOutput(ProjectedOutput):
 
 class LiuyaoOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: LiuyaoAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    cast: SixyaoCast | None = None
+    cast: Annotated[SixyaoCast | None, FULL_FACT] = None
     changed_code: str | None = None
     changed_hexagram: Hexagram | None = None
-    current_code: str | None = None
-    current_hexagram: Hexagram | None = None
+    current_code: Annotated[str | None, FULL_FACT] = None
+    current_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
     descriptions: SixyaoDescriptions | None = None
     hexagram_info: SixyaoHexagramInfo | None = None
     lines: list[SixyaoLine] | None = None

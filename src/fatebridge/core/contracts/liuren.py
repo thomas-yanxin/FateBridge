@@ -19,6 +19,8 @@ from pydantic import (
 
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
+    FULL_FACT,
+    PRESENT_FACT,
     AuditOutput,
     OpenJsonValue,
     PartialOutput,
@@ -380,6 +382,8 @@ class LiurenAuxiliaryStars(PartialOutput):
     stars: list[LiurenAuxiliaryStar] | None = Field(
         default=None, min_length=7, max_length=20
     )
+    tai_shen: dict[str, OpenJsonValue] | None = None
+    transmission_category_spirits: list[dict[str, OpenJsonValue]] | None = None
     complete_classical_conformance: StrictBool | None = None
     scope: str | None = None
 
@@ -388,15 +392,19 @@ class LiurenAuxiliaryStars(PartialOutput):
     def unique_complete_ids(
         cls, value: list[LiurenAuxiliaryStar] | None
     ) -> list[LiurenAuxiliaryStar] | None:
-        if value is not None and not {
-            "heaven_de",
-            "month_de",
-            "day_de",
-            "branch_de",
-            "day_lu",
-            "day_horse",
-            "heaven_horse",
-        }.issubset({star.id for star in value}):
+        if (
+            value is not None
+            and all(star.id is not None for star in value)
+            and not {
+                "heaven_de",
+                "month_de",
+                "day_de",
+                "branch_de",
+                "day_lu",
+                "day_horse",
+                "heaven_horse",
+            }.issubset({star.id for star in value})
+        ):
             raise ValueError("德禄马需保留七项不同的规则标识")
         return value
 
@@ -468,8 +476,13 @@ class LiurenBranchRelations(PartialOutput):
     scope: str | None = None
 
     @model_validator(mode="after")
-    def ledger_matches_context(self) -> "LiurenBranchRelations":
-        if self.rows is not None and len(self.rows) != 47:
+    def ledger_matches_context(self, info: ValidationInfo) -> "LiurenBranchRelations":
+        if (
+            info.context
+            and info.context.get("full_result")
+            and self.rows is not None
+            and len(self.rows) != 47
+        ):
             raise ValueError("六壬支位关系须保留47个比较对象")
         if self.calendar_branches is not None and self.day_ganzhi is not None:
             if (
@@ -673,6 +686,9 @@ class LiurenCourseConditions(PartialOutput):
     xun_tail_branch: Branch | None = None
     day_xun_head: Branch | None = None
     day_xun_tail: Branch | None = None
+    god_pairs: list[dict[str, OpenJsonValue]] | None = None
+    stage_god_pairs: list[dict[str, OpenJsonValue]] | None = None
+    structural_clauses: list[dict[str, OpenJsonValue]] | None = None
     stage_god_patterns: list[CoursePattern] | None = Field(
         default=None, min_length=12, max_length=12
     )
@@ -1117,14 +1133,14 @@ def require_complete_day_placements(board: Mapping[str, object]) -> None:
 
 
 class LiurenEmptyRow(PartialOutput):
-    earth_branch: Branch
-    sky_branch: Branch
-    sky_xun_kong: StrictBool
-    earth_xun_kong: StrictBool
-    earth_is_day_stem_house: StrictBool
-    earth_stem_house_exception: StrictBool
-    sky_authority_roles: list[AuthorityRole]
-    sky_authority_xunkong_exception: StrictBool
+    earth_branch: Annotated[Branch | None, FULL_FACT] = None
+    sky_branch: Annotated[Branch | None, FULL_FACT] = None
+    sky_xun_kong: Annotated[StrictBool | None, FULL_FACT] = None
+    earth_xun_kong: Annotated[StrictBool | None, FULL_FACT] = None
+    earth_is_day_stem_house: Annotated[StrictBool | None, FULL_FACT] = None
+    earth_stem_house_exception: Annotated[StrictBool | None, FULL_FACT] = None
+    sky_authority_roles: Annotated[list[AuthorityRole] | None, FULL_FACT] = None
+    sky_authority_xunkong_exception: Annotated[StrictBool | None, FULL_FACT] = None
     earth_year_fate_roles: list[Literal["natal", "annual"]] | None = None
     earth_year_fate_xunkong_exception: StrictBool | None = None
     earth_xunkong_after_seat_and_year_fate: StrictBool | None = None
@@ -1132,6 +1148,12 @@ class LiurenEmptyRow(PartialOutput):
 
     @model_validator(mode="after")
     def seat_exception_is_local(self) -> "LiurenEmptyRow":
+        if (
+            self.earth_stem_house_exception is None
+            or self.earth_xun_kong is None
+            or self.earth_is_day_stem_house is None
+        ):
+            return self
         if self.earth_stem_house_exception != (
             self.earth_xun_kong and self.earth_is_day_stem_house
         ):
@@ -1140,10 +1162,10 @@ class LiurenEmptyRow(PartialOutput):
 
 
 class LiurenEmptyRole(PartialOutput):
-    role: AuthorityRole
-    branch: Branch
-    branch_xun_kong: StrictBool
-    xunkong_exception_applies: StrictBool
+    role: Annotated[AuthorityRole | None, FULL_FACT] = None
+    branch: Annotated[Branch | None, FULL_FACT] = None
+    branch_xun_kong: Annotated[StrictBool | None, FULL_FACT] = None
+    xunkong_exception_applies: Annotated[StrictBool | None, FULL_FACT] = None
 
 
 class LiurenYearFateEarthBranches(PartialOutput):
@@ -1179,17 +1201,23 @@ class LiurenEmptinessEvidence(PartialOutput):
 
     @model_validator(mode="after")
     def empty_facts_match_context(self) -> "LiurenEmptinessEvidence":
-        if self.rows is not None and [r.earth_branch for r in self.rows] != list(
-            EARTHLY_BRANCHES
+        if (
+            self.rows is not None
+            and all(r.earth_branch is not None for r in self.rows)
+            and [r.earth_branch for r in self.rows] != list(EARTHLY_BRANCHES)
         ):
             raise ValueError("六壬空亡依据必须保留十二地盘位，不得删减或调序")
-        if self.rows is not None and {r.sky_branch for r in self.rows} != set(
-            EARTHLY_BRANCHES
+        if (
+            self.rows is not None
+            and all(r.sky_branch is not None for r in self.rows)
+            and {r.sky_branch for r in self.rows} != set(EARTHLY_BRANCHES)
         ):
             raise ValueError("六壬空亡依据的天盘须含十二个不同支位")
-        if self.role_conditions is not None and [
-            r.role for r in self.role_conditions
-        ] != ["太岁", "月建", "月将"]:
+        if (
+            self.role_conditions is not None
+            and all(r.role is not None for r in self.role_conditions)
+            and [r.role for r in self.role_conditions] != ["太岁", "月建", "月将"]
+        ):
             raise ValueError("六壬空亡角色条件不得删减、合并或调序")
         if self.day_ganzhi is not None:
             if self.day_ganzhi not in SEXAGENARY_INDEX:
@@ -1206,13 +1234,21 @@ class LiurenEmptinessEvidence(PartialOutput):
                 raise ValueError("六壬空亡依据的日干寄宫不一致")
             for row in self.rows or []:
                 if (
-                    row.sky_xun_kong != (row.sky_branch in empty)
-                    or row.earth_xun_kong != (row.earth_branch in empty)
+                    (
+                        row.sky_branch is not None
+                        and row.sky_xun_kong != (row.sky_branch in empty)
+                    )
+                    or (
+                        row.earth_branch is not None
+                        and row.earth_xun_kong != (row.earth_branch in empty)
+                    )
                     or row.earth_is_day_stem_house != (row.earth_branch == house)
                 ):
                     raise ValueError("天盘本空、地盘本空或日干地盘位与占日不一致")
             for role in self.role_conditions or []:
-                if role.branch_xun_kong != (role.branch in empty):
+                if role.branch is not None and role.branch_xun_kong != (
+                    role.branch in empty
+                ):
                     raise ValueError("六壬空亡角色的本空事实与占日不一致")
             if (
                 self.hour_branch is not None
@@ -1226,6 +1262,8 @@ class LiurenEmptinessEvidence(PartialOutput):
             "月将": self.month_general_branch,
         }
         for role in self.role_conditions or []:
+            if role.role is None:
+                continue
             branch = role_branches[role.role]
             if branch is not None and role.branch != branch:
                 raise ValueError("六壬空亡角色支位与本次依据不一致")
@@ -1243,7 +1281,11 @@ class LiurenEmptinessEvidence(PartialOutput):
                 month_branch=self.month_building_branch,
                 month_general_branch=self.month_general_branch,
                 hour_branch=self.hour_branch,
-                sky_by_earth={r.earth_branch: r.sky_branch for r in self.rows},
+                sky_by_earth={
+                    r.earth_branch: r.sky_branch
+                    for r in self.rows
+                    if r.earth_branch is not None and r.sky_branch is not None
+                },
             )
             placements = self.year_fate_earth_branches
             if (
@@ -1318,29 +1360,47 @@ def require_complete_emptiness(
 
 
 class LiurenSeasonalRow(PartialOutput):
-    earth_branch: Branch
-    sky_branch: Branch
-    sky_element: Element
-    sky_seasonal_power: Power
-    god: God
-    god_element: Element
-    god_seasonal_power: Power
-    earth_element: Element
-    earth_seasonal_power: Power
-    sky_xun_kong: StrictBool
-    sky_empty_seasonal_condition: Literal["真空条件", "半空条件"] | None
-    effective_empty_class: None
+    earth_branch: Annotated[Branch | None, FULL_FACT] = None
+    sky_branch: Annotated[Branch | None, FULL_FACT] = None
+    sky_element: Annotated[Element | None, FULL_FACT] = None
+    sky_seasonal_power: Annotated[Power | None, FULL_FACT] = None
+    god: Annotated[God | None, FULL_FACT] = None
+    god_element: Annotated[Element | None, FULL_FACT] = None
+    god_seasonal_power: Annotated[Power | None, FULL_FACT] = None
+    earth_element: Annotated[Element | None, FULL_FACT] = None
+    earth_seasonal_power: Annotated[Power | None, FULL_FACT] = None
+    sky_xun_kong: Annotated[StrictBool | None, FULL_FACT] = None
+    sky_empty_seasonal_condition: Annotated[
+        Literal["真空条件", "半空条件"] | None, PRESENT_FACT
+    ] = None
+    effective_empty_class: Annotated[None, PRESENT_FACT] = None
 
     @model_validator(mode="after")
     def inherent_and_raw_facts(self) -> "LiurenSeasonalRow":
         if (
-            self.sky_element != branch_element_text(self.sky_branch)
-            or self.earth_element != branch_element_text(self.earth_branch)
-            or self.god_element != GOD_ELEMENTS[self.god]
+            (
+                self.sky_element is not None
+                and self.sky_branch is not None
+                and self.sky_element != branch_element_text(self.sky_branch)
+            )
+            or (
+                self.earth_element is not None
+                and self.earth_branch is not None
+                and self.earth_element != branch_element_text(self.earth_branch)
+            )
+            or (
+                self.god_element is not None
+                and self.god is not None
+                and self.god_element != GOD_ELEMENTS[self.god]
+            )
         ):
             raise ValueError("季节条件的支神、天将或地盘固有五行不符")
-        if self.sky_empty_seasonal_condition != empty_condition(
-            self.sky_seasonal_power, self.sky_xun_kong
+        if (
+            "sky_empty_seasonal_condition" in self.model_fields_set
+            and self.sky_seasonal_power is not None
+            and self.sky_xun_kong is not None
+            and self.sky_empty_seasonal_condition
+            != empty_condition(self.sky_seasonal_power, self.sky_xun_kong)
         ):
             raise ValueError("真半条件必须按本支五态及本空，不能套天将或日干")
         return self
@@ -1432,9 +1492,18 @@ class LiurenSeasonalEvidence(PartialOutput):
             raise ValueError("季节条件须保留两支本空")
         if self.rows is not None:
             if (
-                [r.earth_branch for r in self.rows] != list(EARTHLY_BRANCHES)
-                or len({r.sky_branch for r in self.rows}) != 12
-                or len({r.god for r in self.rows}) != 12
+                (
+                    all(r.earth_branch is not None for r in self.rows)
+                    and [r.earth_branch for r in self.rows] != list(EARTHLY_BRANCHES)
+                )
+                or (
+                    all(r.sky_branch is not None for r in self.rows)
+                    and len({r.sky_branch for r in self.rows}) != 12
+                )
+                or (
+                    all(r.god is not None for r in self.rows)
+                    and len({r.god for r in self.rows}) != 12
+                )
             ):
                 raise ValueError("季节条件须保留十二地盘顺序与完整支神天将")
             for row in self.rows:
@@ -1444,10 +1513,17 @@ class LiurenSeasonalEvidence(PartialOutput):
                         (row.god_element, row.god_seasonal_power),
                         (row.earth_element, row.earth_seasonal_power),
                     ]:
-                        if elem in known_powers and power != known_powers[elem]:
+                        if (
+                            elem is not None
+                            and elem in known_powers
+                            and power != known_powers[elem]
+                        ):
                             raise ValueError("季节五态与同时返回的对象五行不符")
-                if self.day_ganzhi is not None and row.sky_xun_kong != (
-                    row.sky_branch in kongwang_for_ganzhi(self.day_ganzhi)[:2]
+                if (
+                    self.day_ganzhi is not None
+                    and row.sky_branch is not None
+                    and row.sky_xun_kong
+                    != (row.sky_branch in kongwang_for_ganzhi(self.day_ganzhi)[:2])
                 ):
                     raise ValueError("季节条件支神本空与日干支不符")
             for field_name, condition in [
@@ -1469,8 +1545,16 @@ class LiurenSeasonalEvidence(PartialOutput):
                 expected = seasonal_evidence(
                     day_ganzhi=self.day_ganzhi,
                     month_branch=self.month_branch,
-                    sky_by_earth={r.earth_branch: r.sky_branch for r in self.rows},
-                    god_by_sky={r.sky_branch: r.god for r in self.rows},
+                    sky_by_earth={
+                        r.earth_branch: r.sky_branch
+                        for r in self.rows
+                        if r.earth_branch is not None and r.sky_branch is not None
+                    },
+                    god_by_sky={
+                        r.sky_branch: r.god
+                        for r in self.rows
+                        if r.sky_branch is not None and r.god is not None
+                    },
                 )
                 compare_present_branches(self.model_dump(exclude_unset=True), expected)
         return self
@@ -1796,6 +1880,7 @@ class LiurenLifeStages(PartialOutput):
     changsheng_branch: str | None = None
     linguan_branch: str | None = None
     tomb_branch: str | None = None
+    tai_branch: str | None = None
     stage_by_branch: dict[BranchSlug, LiurenLifeStage] | None = None
     placements: list[LiurenLifePlacement] | None = None
     scope: str | None = None
@@ -2303,11 +2388,11 @@ class LiurenTransmissionRelations(PartialOutput):
                     and row.day_relation != liuqin_against_day(day, row.element)
                 ):
                     raise ValueError("三传六亲没有采用支神本五行")
-        if self.rows is not None and [r.position for r in self.rows] != [
-            "initial",
-            "middle",
-            "final",
-        ]:
+        if (
+            self.rows is not None
+            and all(r.position is not None for r in self.rows)
+            and [r.position for r in self.rows] != ["initial", "middle", "final"]
+        ):
             raise ValueError("三传关系必须保留初中末三位")
         if self.rows is not None and self.named_structures is not None:
             if all(r.branch is not None for r in self.rows):
@@ -2340,7 +2425,7 @@ class LiurenTransmissionRelations(PartialOutput):
                         },
                     ),
                 )
-        if self.rules is not None:
+        if self.rules is not None and all(r.id is not None for r in self.rules):
             if [r.id for r in self.rules] != [i for i, _ in RULE_NAMES]:
                 raise ValueError("三传九条结构账本不能遗漏、重复或调序")
             if self.matched_rule_ids is not None and all(
@@ -2426,6 +2511,7 @@ class LiurenPattern(PartialOutput):
 
 class RenDiurnalEvidence(AuditOutput):
     method_id: str | None = None
+    diurnal_mode: str | None = None
     hour_branch: str | None = None
     explicit_choice: bool | None = None
     is_diurnal: bool | None = None
@@ -2440,10 +2526,15 @@ class RenDiurnalEvidence(AuditOutput):
 
 class LiurenMeta(AuditOutput):
     guiren_profile: str | None = None
+    guiren_start_branch: str | None = None
     current_term: str | None = None
     month_general_basis: str | None = None
+    month_general_mode: str | None = None
     guiren_earth_branch: str | None = None
     is_diurnal: bool | None = None
+    diurnal_mode: str | None = None
+    harm_include_terminal: bool | None = None
+    shehai_method: str | None = None
     lunar_display: str | None = None
     questioner_gender: str | None = None
     selected_lesson_index: int | None = None
@@ -2477,6 +2568,7 @@ class LiurenClassification(PartialOutput):
     source_url: str | None = None
     source_section: str | None = None
     labels: list[str] | None = None
+    named_patterns: list[str] | None = None
     detail: str | None = None
     transmission_method: str | None = None
     lower_thief_lessons: list[int] | None = None
@@ -2718,5 +2810,6 @@ class Runyear(PartialOutput):
     year_fate: LiurenYearFate | None = None
     annual_timeline: list[LiurenRunyearTimelineEntry] | None = None
     age_calendar: RenRunyearAgeCalendar | None = None
+    birth_year_candidates: list[dict[str, OpenJsonValue]] | None = None
     status: str | None = None
     reason: str | None = None

@@ -245,6 +245,7 @@ def calculate_liunian_analysis(
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
+        year_boundary_policy=year_boundary_policy,
     )
     analysis_date = resolution.moment
     target_year = analysis_date.year

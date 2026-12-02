@@ -5,6 +5,15 @@ from __future__ import annotations
 import json
 
 _RESERVED_COLUMNAR_KEYS = frozenset({"_cols", "_rows", "_omit_null"})
+_ESCAPE_KEY = "_literal"
+
+
+def _is_columnar_like_keys(keys: set[object]) -> bool:
+    return keys in (
+        {"_cols", "_rows"},
+        {"_cols", "_rows", "_omit_null"},
+        {_ESCAPE_KEY},
+    )
 
 
 def _compact_json_bytes(value: object) -> int:
@@ -62,7 +71,10 @@ def _decode_columnar_table(
 def encode_columnar(obj: object) -> object:
     """Recursively encode eligible list[dict] arrays into a bijective columnar table when strictly smaller."""
     if isinstance(obj, dict):
-        return {key: encode_columnar(val) for key, val in obj.items()}
+        encoded = {key: encode_columnar(val) for key, val in obj.items()}
+        if _is_columnar_like_keys(set(encoded.keys())):
+            return {_ESCAPE_KEY: encoded}
+        return encoded
     if not isinstance(obj, list):
         return obj
 
@@ -112,6 +124,9 @@ def decode_columnar(obj: object) -> object:
         return [decode_columnar(item) for item in obj]
     if not isinstance(obj, dict):
         return obj
+    if set(obj.keys()) == {_ESCAPE_KEY} and isinstance(obj[_ESCAPE_KEY], dict):
+        inner = obj[_ESCAPE_KEY]
+        return {key: decode_columnar(val) for key, val in inner.items()}
     decoded_table = _decode_columnar_table(obj)
     if decoded_table is not None:
         return decoded_table

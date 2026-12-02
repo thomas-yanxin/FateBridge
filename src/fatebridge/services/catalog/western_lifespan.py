@@ -106,7 +106,6 @@ def _western_lifespan_spec(
     output_model_name: str,
     label: str,
     *,
-    required_output_fields: tuple[str, ...],
     summary: str | None = None,
     rest_path: str | None = None,
     intent: tuple[Intent, ...] = ("timing",),
@@ -120,7 +119,6 @@ def _western_lifespan_spec(
         bind=bind_kwargs(service),
         request_model_loader=request_model_ref(_REQ_MODULE, model_name),
         output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
-        required_output_fields=required_output_fields,
         summary=summary or f"{label}：古典全生命周期技法（不需目标时刻）。",
         operation_label_zh=label,
         tradition="western",
@@ -142,7 +140,6 @@ SPECS: list[ToolSpec] = [
         "AstroHarmonicRequest",
         "HarmonicChartOutput",
         "调波盘",
-        required_output_fields=("harmonic", "positions", "resonant_conjunctions"),
         rest_path="/api/astrology/harmonic-chart",
         intent=("natal",),
         keywords=(
@@ -161,7 +158,6 @@ SPECS: list[ToolSpec] = [
         "AstroPlanetaryAgesRequest",
         "PlanetaryAgesOutput",
         "行星年龄",
-        required_output_fields=("system", "bands"),
         keywords=(
             "行星年龄",
             "托勒密七年龄段",
@@ -179,7 +175,6 @@ SPECS: list[ToolSpec] = [
         "AstroTriplicityRulersRequest",
         "TriplicityRulerPeriodsOutput",
         "三分主星推运",
-        required_output_fields=("system", "stages"),
         keywords=(
             "三分主星推运",
             "三分主星",
@@ -198,7 +193,6 @@ SPECS: list[ToolSpec] = [
         "AstroLunationPhaseRequest",
         "LunarPhaseProgressionsOutput",
         "月相推运",
-        required_output_fields=("system", "natal_phase"),
         summary="月相推运：按出生后实际日月八相交点推演象征年龄阶段。",
         keywords=(
             "月相推运",
@@ -227,7 +221,6 @@ SPECS: list[ToolSpec] = [
         "AstroDistributionsRequest",
         "BoundsDirectionsOutput",
         "界推运",
-        required_output_fields=("system", "periods"),
         keywords=(
             "界推运",
             "埃及界",
@@ -247,7 +240,6 @@ SPECS: list[ToolSpec] = [
         "AstroBalbillusRequest",
         "BalbillusPeriodsOutput",
         "Balbillus 129年系统",
-        required_output_fields=("system", "periods"),
         keywords=(
             "Balbillus",
             "129年系统",
@@ -275,7 +267,6 @@ SPECS: list[ToolSpec] = [
         "AstroKeypointsRequest",
         "NumericAspectPeriodsOutput",
         "数字相位推运",
-        required_output_fields=("system", "positions"),
         keywords=(
             "数字相位推运",
             "行星年数",
@@ -301,7 +292,6 @@ SPECS: list[ToolSpec] = [
         "AstroYearSystem129Request",
         "PlanetaryPeriods129YearsOutput",
         "129年系统",
-        required_output_fields=("system", "periods"),
         keywords=(
             "129年系统",
             "行星小年",
@@ -320,7 +310,6 @@ SPECS: list[ToolSpec] = [
         "AstroPlanetaryArcRequest",
         "PlanetaryArcDirectionsOutput",
         "行星弧方向",
-        required_output_fields=("system", "arc_degrees"),
         keywords=(
             "行星弧方向",
             "行星弧",
@@ -351,7 +340,6 @@ SPECS: list[ToolSpec] = [
         "AstroPersianDirectedRequest",
         "PersianDirectionsOutput",
         "波斯向运",
-        required_output_fields=("system", "rate_deg_per_year"),
         keywords=(
             "波斯向运",
             "七政向运",
@@ -378,7 +366,6 @@ SPECS: list[ToolSpec] = [
         "AstroAgePointRequest",
         "AgePointOutput",
         "年龄推进点",
-        required_output_fields=("system", "contacts"),
         keywords=(
             "年龄推进点",
             "Huber年龄点",
@@ -411,7 +398,6 @@ SPECS: list[ToolSpec] = [
         "AstroVedicProgRequest",
         "SiderealProgressionsOutput",
         "恒星推运",
-        required_output_fields=("system", "zodiac"),
         keywords=(
             "恒星推运",
             "恒星黄道二次推运",
@@ -441,7 +427,6 @@ SPECS: list[ToolSpec] = [
         "AstroJaynesProgRequest",
         "DeclinationProgressionsOutput",
         "赤纬推运",
-        required_output_fields=("system", "orb_limit"),
         keywords=(
             "赤纬推运",
             "平行",

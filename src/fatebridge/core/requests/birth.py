@@ -237,12 +237,36 @@ class AstroBirthBase(BirthClockBase):
     birth_place: str | None = Field(default=None, description="Birth place")
 
 
-class AstroBirthRequest(AstroBirthBase):
-    """Base birth request model accepting coordinates or a supported birth_place."""
+class RequiredBirthLocationMixin(BaseModel):
+    """Require birth_place OR (birth_longitude and birth_latitude) at request validation."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "requires birth_place OR (birth_longitude and birth_latitude)",
     )
+
+    @model_validator(mode="after")
+    def _require_coordinates_or_place(self) -> RequiredBirthLocationMixin:
+        if (
+            getattr(self, "birth_longitude", None) is None
+            or getattr(self, "birth_latitude", None) is None
+        ):
+            place = (getattr(self, "birth_place", None) or "").strip()
+            if not place or place == "未提供":
+                missing_path = (
+                    "birth_longitude"
+                    if getattr(self, "birth_longitude", None) is None
+                    else "birth_latitude"
+                )
+                raise PydanticCustomError(
+                    "missing_coordinates",
+                    "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
+                    {"path": missing_path},
+                )
+        return self
+
+
+class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
+    """Base birth request model accepting coordinates or a supported birth_place."""
 
     birth_second: int | None = Field(
         default=None,
@@ -270,23 +294,6 @@ class AstroBirthRequest(AstroBirthBase):
         le=90,
         description="Birth latitude (optional when birth_place is given)",
     )
-
-    @model_validator(mode="after")
-    def _require_coordinates_or_place(self) -> AstroBirthRequest:
-        if self.birth_longitude is None or self.birth_latitude is None:
-            place = (self.birth_place or "").strip()
-            if not place or place == "未提供":
-                missing_path = (
-                    "birth_longitude"
-                    if self.birth_longitude is None
-                    else "birth_latitude"
-                )
-                raise PydanticCustomError(
-                    "missing_coordinates",
-                    "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
-                    {"path": missing_path},
-                )
-        return self
 
     def service_inputs(self) -> dict[str, object]:
         from fatebridge.core.astro.birth import resolve_astro_birth_request_inputs

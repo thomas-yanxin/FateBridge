@@ -104,7 +104,6 @@ def original_example_reading(
         "occupant_longitude": _display_angle(values["midheaven"]),
         "direct_orb_degrees": float(abs(direct)),
         "maximum_orb_degrees": float(axis_orb * 2),
-        "symbolic_theme_zh": "以行动取得成效的个人目标",
         "claim_type": "source_attributed_symbolic_interpretation",
         "rule_id": "hamburg.udo1996.symbolic_example.v1",
     }

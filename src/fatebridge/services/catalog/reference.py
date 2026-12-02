@@ -18,7 +18,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.reference", "PlaceLookupOutput"
         ),
-        required_output_fields=("query", "status", "candidates"),
         summary="查询内置地名坐标、时区与行政层级，同名地名返回消歧候选。",
         operation_label_zh="地名坐标查询",
         tradition="reference",

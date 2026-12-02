@@ -119,6 +119,7 @@ def calculate_comprehensive_timing(
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
+        year_boundary_policy=year_boundary_policy,
     )
     analysis_date = resolution.moment
     analysis_calendar_context = build_calendar_context(

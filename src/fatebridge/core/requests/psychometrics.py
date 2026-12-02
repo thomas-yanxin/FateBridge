@@ -82,7 +82,6 @@ class LikertScaleRequestBase(FateBridgeBaseRequest):
                     {
                         "item_key": str(raw_key),
                         "max_items": max_items,
-                        "path": "responses",
                     },
                 )
             canonical_key = str(item_id)
@@ -90,7 +89,7 @@ class LikertScaleRequestBase(FateBridgeBaseRequest):
                 raise PydanticCustomError(
                     "duplicate_item_id",
                     "存在重复题号：{item_id}",
-                    {"item_id": item_id, "path": "responses"},
+                    {"item_id": item_id},
                 )
             normalized[canonical_key] = raw_score
         return normalized

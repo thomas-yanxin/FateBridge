@@ -31,6 +31,7 @@ from fatebridge.utils.house_systems import (
     normalize_house_system,
     resolve_offline_house_code,
 )
+from fatebridge.utils.input_guards import StrictNumericBaseModel
 
 
 def _allows_none(annotation: object) -> bool:
@@ -85,7 +86,7 @@ def apply_place_location(
         setattr(model, tz_field, resolved.timezone)
 
 
-class FateBridgeBaseRequest(BaseModel):
+class FateBridgeBaseRequest(StrictNumericBaseModel):
     """Build request schemas on first use and reject undeclared fields."""
 
     model_config = ConfigDict(defer_build=True, extra="forbid")

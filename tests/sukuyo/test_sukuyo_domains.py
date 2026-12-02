@@ -55,14 +55,14 @@ def test_ryohan_and_special_day_inversion() -> None:
     )
     assert hit["in_ryohan"] is True
     assert hit["relation_inverted"] is True
-    assert hit["effective_assessment"] == "不可取用（反凶）"
+    assert hit["effective_assessment"] == "反凶"
     assert hit["special_days_inverted"] is True
     assert hit["inverted_special_labels"] == ["甘露"]
 
     urgent_hit = assess_ryohan(8, 15, "火", relation="壊", urgent=True)
     assert urgent_hit["in_ryohan"] is True
     assert urgent_hit["relation_inverted"] is True
-    assert urgent_hit["effective_assessment"] == "急事可用（反吉）"
+    assert urgent_hit["effective_assessment"] == "反吉"
 
     miss = assess_ryohan(8, 28, "火", relation="栄", special_labels=("甘露",))
     assert miss["in_ryohan"] is False
@@ -490,4 +490,4 @@ def test_suzhan_request_birth_year_urgent_batch_and_ryohan_activity_wiring() -> 
     sz = out["results"][0]["result"]
     assert sz["sukuyo"]["day_mansion"] == "斗"
     assert sz["sukuyo"]["kuyou_annual"]["star"] == "月曜星"
-    assert sz["sukuyo"]["ryohan"]["effective_assessment"] == "急事可用（反吉）"
+    assert sz["sukuyo"]["ryohan"]["effective_assessment"] == "反吉"

@@ -479,7 +479,7 @@ def dongwei_daxian(
     if target_age is not None:
         current = next(
             (s for s in spans if s["start_age"] <= target_age < s["end_age"]),
-            spans[-1],
+            None,
         )
     return {
         "method": "dongwei_daxian_sun_degree_3deg_per_year",

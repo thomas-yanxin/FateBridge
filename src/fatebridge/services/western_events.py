@@ -29,6 +29,10 @@ from fatebridge.core.astro.physical_epoch import (
     local_leap_second_label,
     utc_representation,
 )
+from fatebridge.core.astro.profiles import (
+    native_factor_model,
+    summarize_observed_models,
+)
 from fatebridge.core.astro.western_points import (
     longitude_to_point_dict,
     planet_label,
@@ -205,7 +209,9 @@ def calculate_extrareturns(
         birth_day=birth_kwargs["birth_day"],
         birth_hour=birth_kwargs["birth_hour"],
         birth_minute=birth_kwargs.get("birth_minute", 0),
+        birth_second=birth_kwargs.get("birth_second", 0),
         birth_timezone=birth_kwargs.get("birth_timezone"),
+        birth_utc_offset=birth_kwargs.get("birth_utc_offset"),
         birth_longitude=birth_kwargs["birth_longitude"],
         birth_latitude=birth_kwargs["birth_latitude"],
         name=birth_kwargs.get("name"),
@@ -244,6 +250,7 @@ def calculate_extrareturns(
             ws_utc = birth_utc_dt
 
     returns: list[JsonValue] = []
+    observed_models: set[str] = set()
     chiron_errors: tuple[type[BaseException], ...] = (
         EphemerisSourceError,
         ValueError,
@@ -276,6 +283,7 @@ def calculate_extrareturns(
                     )
                 )
                 natal_longitude = natal_motion[0]
+                observed_models.add(native_factor_model(planet_id, natal_motion[2]))
                 if use_fast_resolve:
                     resolved = resolve_planet_returns(
                         planet_id,
@@ -344,11 +352,33 @@ def calculate_extrareturns(
                 if event is None:
                     return_moments[key] = None
                     continue
+                if isinstance(event.source_identity, dict):
+                    backend = event.source_identity.get("backend")
+                    if isinstance(backend, dict):
+                        p_models = backend.get("planetary_models")
+                        if isinstance(p_models, dict):
+                            observed_models.update(
+                                m for m in p_models.values() if isinstance(m, str)
+                            )
+                        e_model = backend.get("ephemeris_model")
+                        if isinstance(e_model, str):
+                            observed_models.add(e_model)
                 event_record, _ = _format_return_crossing(event, local_tz)
                 return_moments[key] = event_record
             if is_windowed:
                 window_records: list[JsonValue] = []
                 for w_event in window_crossings:
+                    if isinstance(w_event.source_identity, dict):
+                        backend = w_event.source_identity.get("backend")
+                        if isinstance(backend, dict):
+                            p_models = backend.get("planetary_models")
+                            if isinstance(p_models, dict):
+                                observed_models.update(
+                                    m for m in p_models.values() if isinstance(m, str)
+                                )
+                            e_model = backend.get("ephemeris_model")
+                            if isinstance(e_model, str):
+                                observed_models.add(e_model)
                     w_record, _ = _format_return_crossing(w_event, local_tz)
                     w_utc = w_record.get("datetime_utc")
                     if isinstance(w_utc, str):
@@ -388,9 +418,20 @@ def calculate_extrareturns(
         "zodiac_type": normalized_zodiac,
         "engine": "fatebridge-offline",
     }
+    summary_model, sorted_models = summarize_observed_models(observed_models)
+    calculation_basis: dict[str, JsonValue] = {
+        "engine_backend": "fatebridge-offline",
+        "time_scale": "TT",
+        "zodiac_type": normalized_zodiac,
+    }
+    if summary_model is not None:
+        calculation_basis["ephemeris_model"] = summary_model
+    if sorted_models:
+        calculation_basis["ephemeris_models"] = list(sorted_models)
     payload: dict[str, JsonValue] = {
         "system": "extra_returns",
         "system_label": "多重回归（土/木/火/金/水/月交/凯龙返照）",
+        "calculation_basis": calculation_basis,
         "reference_datetime": analysis_local.isoformat(),
         "returns": returns,
     }

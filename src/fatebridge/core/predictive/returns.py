@@ -15,6 +15,7 @@ from fatebridge.core.astro.event_reference import ASC_INDEPENDENT_HOUSES
 from fatebridge.core.astro.geometry import native_lahiri_ayanamsha, normalize_angle
 from fatebridge.core.astro.native_chart import HOUSE_ATTRIBUTES, NativeSubject
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
+from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.reference import PHYSICAL_BODIES
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.core.astro.western_points import (
@@ -37,7 +38,8 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
 )
 from fatebridge.core.time_window import parse_window_bound
-from fatebridge.utils.civil_time import utc_calendar
+from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
+from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.house_systems import house_system_name_for_letter
 
 _RETURN_TROPICAL_YEAR_DAYS = 365.24219
@@ -45,7 +47,11 @@ _MAX_WINDOW_RETURN_GUARD = 500
 
 
 def _longitude_tt(
-    body_id: int, julian_day_tt: float, *, sidereal: bool = False
+    body_id: int,
+    julian_day_tt: float,
+    *,
+    sidereal: bool = False,
+    observed_models: set[str] | None = None,
 ) -> float:
     if (
         runtime.ephemeris_call is _ORIG_EPHEMERIS_CALL
@@ -55,6 +61,10 @@ def _longitude_tt(
         coords, flag = fast_swe_call("calc", julian_day_tt, body_id, swe.FLG_SWIEPH)
         if flag < 0:
             raise ValueError("Return search ephemeris failed")
+        if observed_models is not None:
+            model = runtime.ephemeris_model_from_retflag(flag)
+            if model:
+                observed_models.add(model)
         longitude = float(coords[0]) % 360.0
     else:
         state = _swisseph_planet_state(
@@ -64,6 +74,8 @@ def _longitude_tt(
         )
         if state is None:
             raise ValueError("Return search ephemeris failed")
+        if observed_models is not None and state[1]:
+            observed_models.add(state[1])
         longitude = state[0]["longitude"]
     if sidereal:
         longitude -= native_lahiri_ayanamsha(julian_day_tt=julian_day_tt)
@@ -76,7 +88,12 @@ def _signed_offset(longitude: float, target: float) -> float:
 
 
 def governing_return_tt(
-    body_id: int, target_longitude: float, analysis_tt: float, *, sidereal: bool = False
+    body_id: int,
+    target_longitude: float,
+    analysis_tt: float,
+    *,
+    sidereal: bool = False,
+    observed_models: set[str] | None = None,
 ) -> float:
     """Latest positive-motion zero crossing at or before analysis_tt.
 
@@ -90,13 +107,19 @@ def governing_return_tt(
     lookback, step = (370.0, 10.0) if body_id == swe.SUN else (32.0, 1.0)
     left = analysis_tt - lookback
     previous = _signed_offset(
-        _longitude_tt(body_id, left, sidereal=sidereal), target_longitude
+        _longitude_tt(
+            body_id, left, sidereal=sidereal, observed_models=observed_models
+        ),
+        target_longitude,
     )
     bracket = None
     while left < analysis_tt:
         right = min(left + step, analysis_tt)
         current = _signed_offset(
-            _longitude_tt(body_id, right, sidereal=sidereal), target_longitude
+            _longitude_tt(
+                body_id, right, sidereal=sidereal, observed_models=observed_models
+            ),
+            target_longitude,
         )
         if previous <= 0 <= current and current - previous < 180:
             bracket = (left, right)
@@ -115,7 +138,10 @@ def governing_return_tt(
         if middle in {low, high}:
             break
         value = _signed_offset(
-            _longitude_tt(body_id, middle, sidereal=sidereal), target_longitude
+            _longitude_tt(
+                body_id, middle, sidereal=sidereal, observed_models=observed_models
+            ),
+            target_longitude,
         )
         if value < 0:
             low = middle
@@ -125,7 +151,10 @@ def governing_return_tt(
         (low, high),
         key=lambda jd: abs(
             _signed_offset(
-                _longitude_tt(body_id, jd, sidereal=sidereal), target_longitude
+                _longitude_tt(
+                    body_id, jd, sidereal=sidereal, observed_models=observed_models
+                ),
+                target_longitude,
             )
         ),
     )
@@ -300,8 +329,28 @@ def build_return_payload(
     max_returns: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     calendar = utc_calendar(analysis_datetime)
+    iso_utc = natal_subject.iso_formatted_utc_datetime
+    if iso_utc is None:
+        raise ParameterError(
+            "缺少出生 UTC 时刻，无法计算行星返照。",
+            [{"path": "birth_year", "code": "missing_birth_utc"}],
+        )
+    natal_utc = ZonedCalendar.from_isoformat(iso_utc).utc
+    if calendar < natal_utc:
+        raise ParameterError(
+            "分析时刻不能早于出生时刻。",
+            [{"path": "analysis_year", "code": "pre_birth_analysis"}],
+        )
+    if window_end is not None:
+        we_check = utc_calendar(parse_window_bound(window_end, is_end=True))
+        if we_check <= natal_utc:
+            raise ParameterError(
+                "返照时间窗口结束于出生时刻之前。",
+                [{"path": "window_end", "code": "pre_birth_window"}],
+            )
     times = ephemeris_time(calendar)
     if times.jd_tt is None:
         raise ModuleNotFoundError("Swiss Ephemeris is required for planetary returns")
@@ -326,7 +375,17 @@ def build_return_payload(
             continue
         target = float(getattr(natal_subject, planet).abs_pos)
         sidereal = str(natal_subject.zodiac_type).casefold() == "sidereal"
-        solved = governing_return_tt(body_id, target, times.jd_tt, sidereal=sidereal)
+        observed_models: set[str] = set()
+        natal_model = natal_subject.calculation_basis.get("ephemeris_model")
+        if isinstance(natal_model, str) and natal_model:
+            observed_models.add(natal_model)
+        solved = governing_return_tt(
+            body_id,
+            target,
+            times.jd_tt,
+            sidereal=sidereal,
+            observed_models=observed_models,
+        )
         if solved == times.jd_tt:
             # This civil input witnesses the same native scalar query, not
             # equality of the exact TT points or a continuous physical root.
@@ -344,6 +403,7 @@ def build_return_payload(
             timezone_name=analysis_timezone,
             house_system=house_system_name,
             zodiac_type=natal_subject.zodiac_type,
+            high_latitude_fallback=high_latitude_fallback,
         )
         entry = _build_return_entry(
             key=key,
@@ -383,7 +443,11 @@ def build_return_payload(
             cursor_tt = we_tt
             for _ in range(_MAX_WINDOW_RETURN_GUARD):
                 r_tt = governing_return_tt(
-                    body_id, target, cursor_tt, sidereal=sidereal
+                    body_id,
+                    target,
+                    cursor_tt,
+                    sidereal=sidereal,
+                    observed_models=observed_models,
                 )
                 if r_tt < ws_tt:
                     break
@@ -396,7 +460,11 @@ def build_return_payload(
                     timezone_name=analysis_timezone,
                     house_system=house_system_name,
                     zodiac_type=natal_subject.zodiac_type,
+                    high_latitude_fallback=high_latitude_fallback,
                 )
+                r_model = r_chart.calculation_basis.get("ephemeris_model")
+                if isinstance(r_model, str) and r_model:
+                    observed_models.add(r_model)
                 returns_in_window.append(
                     _build_return_entry(
                         key=key,
@@ -430,5 +498,18 @@ def build_return_payload(
                 entry["window_start"] = window_start
             if window_end is not None:
                 entry["window_end"] = window_end
+        chart_model = chart.calculation_basis.get("ephemeris_model")
+        if isinstance(chart_model, str) and chart_model:
+            observed_models.add(chart_model)
+        chart_models = chart.calculation_basis.get("ephemeris_models")
+        if isinstance(chart_models, (list, tuple, set)):
+            observed_models.update(m for m in chart_models if isinstance(m, str) and m)
+        summary_model, sorted_models = summarize_observed_models(observed_models)
+        basis = dict(entry.get("calculation_basis") or {})
+        if summary_model is not None:
+            basis["ephemeris_model"] = summary_model
+        if sorted_models:
+            basis["ephemeris_models"] = sorted_models
+        entry["calculation_basis"] = basis
         payload[key] = entry
     return payload

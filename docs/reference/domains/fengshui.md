@@ -28,7 +28,7 @@ FateBridge 的 `fengshui` family 提供 8 个确定性风水计算工具，覆�
 ### 历法边界、八宅与金锁玉关
 
 - **立春与十二节月界**：`annual_stars`、默认 `minggua`（可选 `january_1`）及玄空定运以 `1864` 年为一运锚点，每 `20` 年一运，按立春交节换年；`monthly_stars` 以立春换年支、十二个「节」（1=立春寅月至 12=次年小寒丑月）换月。交节前后 `5` 秒（Moshier 数值保护窗口）或无确定时刻的边界日期保留候选，不擅自裁定唯一年份或节月。
-- **八宅与阳宅三要**：命卦按 `1 - (year - 1864)`（男）与 `5 + (year - 1864)`（女）模 9 取数，五黄男寄坤 2、女寄艮 8；按 `8×8` 八卦变爻计算大游年八星与宫星五行生克。`BazhaiRequest`/`AssessRequest` 自动为省略 `subject_id`/`object_id` 的住户与布局对象分配 `occupant_1` / `placement_1` 等唯一标识。`placements` 严格区分落宫（`location_direction`）与朝向（`facing_direction` + 可选 `facing_role`，省略时按 `purpose` 自动填充），约定 `stove` 落宫（`location`）偏凶、火门（`fire_mouth`）及门/床/桌其余位置与朝向偏吉；《阳宅三要》（`yangzhai_sanyao`）以门/主落宫与灶口火门（`stove.facing_direction`）配合宅坐山评估 `house_to_door`、`house_to_master`、`door_to_master`、`master_to_stove`、`door_to_stove` 与东西四宅一致性。
+- **八宅与阳宅三要**：命卦按 `1 - (year - 1864)`（男）与 `5 + (year - 1864)`（女）模 9 取数，五黄男寄坤 2、女寄艮 8；按 `8×8` 八卦变爻计算大游年八星与宫星五行生克。`BazhaiRequest`/`AssessRequest` 自动为省略 `subject_id`/`object_id` 的住户与布局对象分配 `occupant_1` / `placement_1` 等唯一标识。`placements` 严格区分落宫（`location_direction`）与朝向（`facing_direction` + 可选 `facing_role`，省略时按 `purpose` 自动填充），约定 `stove` 落宫（`location`）偏凶、火门（`fire_mouth`）及门/床/桌其余位置与朝向偏吉；《阳宅三要》（`yangzhai_sanyao`）以门/主落宫与灶口火门（`stove.facing_direction`）配合宅坐山评估 `house_to_door`、`house_to_master`、`door_to_master`、`master_to_stove`、`door_to_stove` 与东西四宅一致性；同角色出现多方向冲突时与列表顺序无关地标记 `status="ambiguous_multiple_roles"`、`complete_sanyao=false` 并列出 `ambiguous_roles`。
 - **金锁玉关**：固定洛书 `1, 2, 3, 4` 宫（坎/坤/震/巽所属 12 山）喜砂（`sand`），`6, 7, 8, 9` 宫（乾/兑/艮/离所属 12 山）喜水（`water`）。支持八宫 `direction` 或精确 24 山 `mountain`（二者同传须一致）；省略 `object_id` 时自动编号，默认 `classification_basis="user_confirmed"`；`mixed` 与 `unknown` 保持 `undetermined`，不从名称猜测砂水。
 
 ### 紫白四层与中州派玄空

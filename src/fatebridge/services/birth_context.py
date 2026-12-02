@@ -178,6 +178,7 @@ def _birth_context_cache_key(
 ) -> tuple[object, ...]:
     return (
         freeze_cache_value(person.model_dump(mode="json")),
+        tuple(sorted(person.model_fields_set)),
         field_prefix,
         zi_hour_policy,
         changsheng_school,
@@ -242,14 +243,14 @@ def build_birth_computation_context(
     birth_calendar_context = build_calendar_context(
         corrected_birth_datetime,
         timezone_name=normalized_birth_time.timezone,
-        pillars=raw_pillars,
+        pillars=birth_pillars,
         civil_datetime=normalized_birth_time.input_datetime,
     )
     apply_civil_utc8_lunar_calendar(
         birth_calendar_context,
         civil_datetime=normalized_birth_time.input_datetime,
         timezone_name=normalized_birth_time.timezone,
-        pillars=raw_pillars,
+        pillars=birth_pillars,
     )
     birth_calendar_context["birth_time_input"] = birth_clock_input_receipt(
         person, normalized_birth_time

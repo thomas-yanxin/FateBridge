@@ -6,6 +6,7 @@ from typing import Any
 
 from fatebridge.core.divination import BAGUA_BY_NAME
 from fatebridge.core.fengshui.calendar import (
+    SANYUAN_EPOCH_YEAR,
     boundary_dates,
     boundary_model_policy,
     lichun_resolution,
@@ -143,28 +144,29 @@ def yangzhai_sanyao(
 ) -> dict[str, Any] | None:
     """Evaluate 《阳宅三要》 (门/主/灶) trigram relations & East/West 4-house coherence."""
     directions = raw_rule_data("directions")
-    role_dirs: dict[str, str] = {}
+    candidates_by_role: dict[str, set[str]] = {
+        "door": set(),
+        "master_room": set(),
+        "stove": set(),
+    }
     for p in placements:
-        if (
-            p.purpose == "door"
-            and p.location_direction is not None
-            and "door" not in role_dirs
-        ):
-            role_dirs["door"] = p.location_direction
-        elif (
-            p.purpose == "bed"
-            and p.location_direction is not None
-            and "master_room" not in role_dirs
-        ):
-            role_dirs["master_room"] = p.location_direction
-        elif (
-            p.purpose == "stove"
-            and p.facing_direction is not None
-            and "stove" not in role_dirs
-        ):
-            role_dirs["stove"] = p.facing_direction
+        if p.purpose == "door" and p.location_direction is not None:
+            candidates_by_role["door"].add(p.location_direction)
+        elif p.purpose == "bed" and p.location_direction is not None:
+            candidates_by_role["master_room"].add(p.location_direction)
+        elif p.purpose == "stove" and p.facing_direction is not None:
+            candidates_by_role["stove"].add(p.facing_direction)
 
-    if not role_dirs:
+    role_dirs: dict[str, str] = {}
+    ambiguous_roles: dict[str, list[str]] = {}
+    for role in ("door", "master_room", "stove"):
+        dirs = candidates_by_role[role]
+        if len(dirs) == 1:
+            role_dirs[role] = next(iter(dirs))
+        elif len(dirs) > 1:
+            ambiguous_roles[role] = sorted(dirs)
+
+    if not role_dirs and not ambiguous_roles:
         return None
 
     nodes: dict[str, dict[str, Any]] = {}
@@ -185,6 +187,10 @@ def yangzhai_sanyao(
         }
 
     groups = {n["group"] for n in nodes.values()}
+    for conflict_dirs in ambiguous_roles.values():
+        for direction in conflict_dirs:
+            tri = directions[direction]["trigram"]
+            groups.add("east" if tri in _EAST_TRIGRAMS else "west")
     coherence = (
         "east_four_coherent"
         if groups == {"east"}
@@ -214,14 +220,19 @@ def yangzhai_sanyao(
         relations["door_to_stove"] = _trigram_pair_relation(
             "门", nodes["door"]["trigram"], "灶", nodes["stove"]["trigram"]
         )
-    return {
+    result: dict[str, Any] = {
         "nodes": nodes,
         "east_west_coherence": coherence,
         "relations": relations,
-        "complete_sanyao": all(
-            k in role_dirs for k in ("door", "master_room", "stove")
+        "complete_sanyao": (
+            not ambiguous_roles
+            and all(k in role_dirs for k in ("door", "master_room", "stove"))
         ),
     }
+    if ambiguous_roles:
+        result["status"] = "ambiguous_multiple_roles"
+        result["ambiguous_roles"] = ambiguous_roles
+    return result
 
 
 def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]:
@@ -304,7 +315,9 @@ def minggua(req: MingguaRequest, subject_id: str = "occupant") -> dict[str, Any]
         directions = raw_rule_data("directions")
         for convention in [known_gender] if known_gender else ["male", "female"]:
             raw = wrap9(
-                1 - (year - 1864) if convention == "male" else 5 + (year - 1864)
+                1 - (year - SANYUAN_EPOCH_YEAR)
+                if convention == "male"
+                else 5 + (year - SANYUAN_EPOCH_YEAR)
             )
             number = (2 if convention == "male" else 8) if raw == 5 else raw
             trigram = next(

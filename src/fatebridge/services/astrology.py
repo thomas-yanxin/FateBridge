@@ -10,6 +10,7 @@ from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.aspects import (
+    _build_aspects,
     build_declination_aspects,
     build_natal_antiscia,
     compute_lunar_phase,
@@ -52,6 +53,7 @@ def _build_birth_info(payload: dict[str, Any]) -> AstroBirthInfo:
         birth_microsecond=payload.get("birth_microsecond", 0),
         birth_clock_basis=payload.get("birth_clock_basis", "civil"),
         birth_timezone=payload.get("birth_timezone"),
+        birth_utc_offset=payload.get("birth_utc_offset"),
         birth_longitude=payload.get("birth_longitude"),
         birth_latitude=payload.get("birth_latitude"),
         name=payload.get("name"),
@@ -134,8 +136,16 @@ def _enrich_natal_extras(
             )
 
     planets = result.get("planets") or []
+    full_aspects = (
+        [
+            {key: item[key] for key in ("source", "target", "aspect", "orb")}
+            for item in _build_aspects(planets, include_evidence=False)
+        ]
+        if result.get("aspects_truncated")
+        else (result.get("aspects") or [])
+    )
     result["aspect_patterns"] = detect_aspect_patterns(
-        planets, result.get("aspects") or [], result.get("minor_aspects") or ()
+        planets, full_aspects, result.get("minor_aspects") or ()
     )
     result["declination_aspects"] = build_declination_aspects(planets)
     result["antiscia_contacts"] = build_natal_antiscia(planets)
@@ -170,6 +180,7 @@ def calculate_core_chart_analysis(
     birth_second: int = 0,
     birth_clock_basis: str = "civil",
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
     house_system: str | None = None,
@@ -296,6 +307,7 @@ def calculate_core_chart_analysis(
             "birth_second": birth_second,
             "birth_clock_basis": birth_clock_basis,
             "birth_timezone": birth_timezone,
+            "birth_utc_offset": birth_utc_offset,
             "birth_longitude": birth_longitude,
             "birth_latitude": birth_latitude,
             "name": name,
@@ -344,6 +356,7 @@ def calculate_germany_chart_analysis(
     birth_second: int = 0,
     birth_clock_basis: str = "civil",
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     name: str | None = None,
     birth_place: str | None = None,
     house_system: str | None = None,
@@ -375,6 +388,7 @@ def calculate_germany_chart_analysis(
             "birth_second": birth_second,
             "birth_clock_basis": birth_clock_basis,
             "birth_timezone": birth_timezone,
+            "birth_utc_offset": birth_utc_offset,
             "birth_longitude": birth_longitude,
             "birth_latitude": birth_latitude,
             "name": name,

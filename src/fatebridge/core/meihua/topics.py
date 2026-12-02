@@ -431,15 +431,30 @@ def _build_weather_one(
             dependencies.update(pair)
         dependency_slugs = {_TRIGRAM_TO_SLUG[d] for d in dependencies}
         controlled: set[str] = set()
+        unresolved_scopes: set[str] = set()
         for control in controls:
+            affected = control.get("affected_targets", {})
+            matched_tags = {
+                t
+                for trigram_slug, tags in affected.items()
+                if trigram_slug in dependency_slugs
+                for t in tags
+                if t in rule["tags"]
+            }
+            if not matched_tags:
+                continue
             if control["status"] == "met_under_declared_threshold_and_scope_probes":
-                for trigram_slug, tags in control["affected_targets"].items():
-                    if trigram_slug in dependency_slugs:
-                        controlled.update(t for t in tags if t in rule["tags"])
+                controlled.update(matched_tags)
+            elif control["status"] == "scope_unresolved":
+                unresolved_scopes.update(matched_tags)
         effective_status = (
             "qualified_by_source_control"
             if status == "matched" and controlled
-            else status
+            else (
+                "scope_unresolved"
+                if status == "matched" and unresolved_scopes
+                else status
+            )
         )
         traces.append(
             {

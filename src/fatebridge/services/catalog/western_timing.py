@@ -56,7 +56,6 @@ def _western_module_spec(
     label: str,
     output_model_name: str,
     *,
-    required_output_fields: tuple[str, ...],
     request_model_name: str = "WesternTimingBaseRequest",
     input_modes: tuple[InputMode, ...] = ("birth_timed",),
     keywords: tuple[str, ...] = (),
@@ -67,7 +66,6 @@ def _western_module_spec(
         bind=bind_kwargs(calculate_timing_tool, fixed={"tool_name": name}),
         request_model_loader=request_model_ref(_REQ_MODULE, request_model_name),
         output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
-        required_output_fields=required_output_fields,
         summary=f"{label}：单项西占行运。",
         operation_label_zh=label,
         tradition="western",
@@ -87,7 +85,6 @@ SPECS: list[ToolSpec] = [
         bind=bind_kwargs(calculate_western_timing_analysis),
         request_model_loader=request_model_ref(_REQ_MODULE, "WesternTimingRequest"),
         output_model_loader=request_model_ref(_OUT_MODULE, "WesternTimingOutput"),
-        required_output_fields=("analysis_context", "natal_reference"),
         summary="西占时运聚合分析：整合返照、行运、太阳弧、小限与法达等时运技法。",
         operation_label_zh="西占时运",
         tradition="western",
@@ -194,7 +191,6 @@ SPECS: list[ToolSpec] = [
         "solar_return",
         "西占太阳返照",
         "SolarReturnOutput",
-        required_output_fields=("analysis_context", "solver"),
         request_model_name="WesternReturnTimingRequest",
         keywords=(
             "太阳返照",
@@ -211,8 +207,7 @@ SPECS: list[ToolSpec] = [
         "lunar_return",
         "西占月亮返照",
         "LunarReturnOutput",
-        required_output_fields=("analysis_context", "solver"),
-        request_model_name="WesternReturnTimingRequest",
+        request_model_name="WesternLunarReturnTimingRequest",
         keywords=(
             "月亮返照",
             "月返",
@@ -228,7 +223,6 @@ SPECS: list[ToolSpec] = [
         "transit_chart",
         "西占行运盘",
         "TransitChartOutput",
-        required_output_fields=("analysis_context",),
         request_model_name="WesternTransitRequest",
         keywords=(
             "行运",
@@ -253,7 +247,6 @@ SPECS: list[ToolSpec] = [
         "solar_arc",
         "西占太阳弧",
         "SolarArcOutput",
-        required_output_fields=("arc_degrees",),
         request_model_name="WesternAspectTimingRequest",
         keywords=(
             "太阳弧",
@@ -269,7 +262,6 @@ SPECS: list[ToolSpec] = [
         "chart_for_year",
         "西占指定年盘",
         "ChartForYearOutput",
-        required_output_fields=("annual_profection",),
         request_model_name="WesternAspectTimingRequest",
         keywords=(
             "指定年盘",
@@ -286,7 +278,6 @@ SPECS: list[ToolSpec] = [
         "profection",
         "西占年小限",
         "ProfectionOutput",
-        required_output_fields=("activated_house",),
         keywords=(
             "小限",
             "年小限",
@@ -304,7 +295,6 @@ SPECS: list[ToolSpec] = [
         "primary_directions",
         "西占主限",
         "PrimaryDirectionsOutput",
-        required_output_fields=("current_arc_degrees", "current_window"),
         request_model_name="WesternPrimaryDirectionsRequest",
         keywords=(
             "主限",
@@ -353,7 +343,6 @@ SPECS: list[ToolSpec] = [
         "primary_directions_chart",
         "西占主限法盘",
         "PrimaryDirectionsChartOutput",
-        required_output_fields=("current_arc_degrees", "directed_points"),
         request_model_name="WesternPrimaryDirectionsChartRequest",
         keywords=(
             "主限法盘",
@@ -392,7 +381,6 @@ SPECS: list[ToolSpec] = [
         "zodiacal_releasing",
         "西占黄道释放",
         "ZodiacalReleasingOutput",
-        required_output_fields=("analysis_context",),
         request_model_name="WesternZodiacalReleasingRequest",
         keywords=(
             "黄道释放",
@@ -440,7 +428,6 @@ SPECS: list[ToolSpec] = [
         "firdaria",
         "西占法达星限",
         "FirdariaOutput",
-        required_output_fields=("sect", "current_major"),
         request_model_name="WesternFirdariaRequest",
         keywords=(
             "法达",
@@ -466,7 +453,6 @@ SPECS: list[ToolSpec] = [
         "decennials",
         "西占十年星限",
         "DecennialsOutput",
-        required_output_fields=("resolved_start_planet", "current_level_1"),
         request_model_name="WesternDecennialsRequest",
         keywords=(
             "十年星限",

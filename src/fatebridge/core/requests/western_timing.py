@@ -92,6 +92,15 @@ class WesternReturnTimingRequest(
     )
 
 
+class WesternLunarReturnTimingRequest(WesternReturnTimingRequest):
+    """Request model for lunar return timing (60-day default scan window)."""
+
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=15,
+        default_span_days=60,
+    )
+
+
 class WesternDecennialsRequest(WesternTimingBaseRequest):
     """Request model for Hellenistic Decennials planetary periods."""
 

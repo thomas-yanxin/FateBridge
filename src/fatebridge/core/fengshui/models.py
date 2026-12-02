@@ -26,8 +26,8 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from fatebridge.core.contracts.base import PartialOutput, ProjectedOutput
-from fatebridge.core.fengshui.calendar import year_context
+from fatebridge.core.contracts.base import FULL_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.fengshui.calendar import sanyuan_period_number, year_context
 from fatebridge.core.fengshui.directions import (
     MOUNTAIN_BY_NAME,
     SLUG_TO_MOUNTAIN,
@@ -1290,7 +1290,7 @@ class AssessRequest(BazhaiRequest):
             ).get("effective_year")
         if eval_year is None:
             return None
-        return ((eval_year - 1864) // 20) % 9 + 1
+        return sanyuan_period_number(eval_year)
 
     @model_validator(mode="after")
     def validate_layers(self) -> "AssessRequest":
@@ -1391,44 +1391,49 @@ class Coverage(PartialOutput):
     missing_inputs: list[str] | None = None
     unavailable_layers: list[str] | None = None
     not_requested_layers: list[str] | None = None
+    requested_analysis_status: str | None = None
 
 
 class BaseFengshuiOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
-    status: Literal["complete", "partial"] | None = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
     layers: dict[str, Object] | None = None
-    coverage: Coverage | None = None
+    coverage: Annotated[Coverage | None, FULL_FACT] = None
     conflicts: list[Object] | None = None
     summary: str | None = None
     run_metadata: RunMetadata | None = None
 
 
-class DirectionsOutput(BaseFengshuiOutput):
+class _FengshuiLayerOutput(BaseFengshuiOutput):
+    layers: Annotated[dict[str, Object] | None, FULL_FACT] = None
+
+
+class DirectionsOutput(_FengshuiLayerOutput):
     pass
 
 
-class MingguaOutput(BaseFengshuiOutput):
+class MingguaOutput(_FengshuiLayerOutput):
     pass
 
 
-class BazhaiOutput(BaseFengshuiOutput):
+class BazhaiOutput(_FengshuiLayerOutput):
     pass
 
 
-class JinsuoOutput(BaseFengshuiOutput):
+class JinsuoOutput(_FengshuiLayerOutput):
     pass
 
 
-class AnnualStarsOutput(BaseFengshuiOutput):
+class AnnualStarsOutput(_FengshuiLayerOutput):
     pass
 
 
-class MonthlyStarsOutput(BaseFengshuiOutput):
+class MonthlyStarsOutput(_FengshuiLayerOutput):
     pass
 
 
-class XuankongOutput(BaseFengshuiOutput):
+class XuankongOutput(_FengshuiLayerOutput):
     pass
 
 

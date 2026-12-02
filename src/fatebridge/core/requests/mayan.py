@@ -9,6 +9,7 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest
+from fatebridge.utils.input_guards import IsoDateOrDatetime
 
 
 class MayanCalendarRequest(FateBridgeBaseRequest):
@@ -53,7 +54,7 @@ class MayanCalendarRequest(FateBridgeBaseRequest):
         le=31,
         description="Optional analysis day (1-31)",
     )
-    analysis_datetime: datetime | date | None = Field(
+    analysis_datetime: IsoDateOrDatetime = Field(
         default=None,
         description="Optional ISO-8601 analysis date or datetime (extracts calendar date for timing and solar return)",
     )

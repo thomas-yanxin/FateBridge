@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from fatebridge.core.astro import runtime
@@ -260,6 +260,7 @@ class PlanetStateBatch:
     physical_model: str
     models: dict[str, str]
     fallback: ApproximateEphemeris | None
+    unavailable_bodies: dict[str, str] = field(default_factory=dict)
 
 
 def _build_planet_states(
@@ -280,6 +281,7 @@ def _build_planet_states(
     planet_names = _planet_set(chart_variant, extra_bodies=extra_bodies)
     ephemeris_states: dict[str, dict[str, float]] = {}
     models: dict[str, str] = {}
+    unavailable_bodies: dict[str, str] = {}
     native_count = 0
     fallback = None
     trace = source_trace if source_trace is not None else PhysicalEphemerisTrace()
@@ -299,7 +301,9 @@ def _build_planet_states(
                 ephemeris_states[planet] = state
                 models[planet] = model
                 native_count += 1
-            elif planet not in EXTRA_BODY_SWISSEPH_IDS:
+            elif planet in EXTRA_BODY_SWISSEPH_IDS:
+                unavailable_bodies[planet] = "ephemeris_file_unavailable"
+            else:
                 if fallback is None:
                     fallback = ApproximateEphemeris(julian_day, julian_day_tt)
                 if planet == "south_node":
@@ -320,7 +324,7 @@ def _build_planet_states(
         if source_trace is None:
             trace.finish()
 
-    if native_count == len(planet_names):
+    if native_count == len(ephemeris_states):
         return PlanetStateBatch(
             ephemeris_states,
             "ephemeris_runtime_model",
@@ -328,6 +332,7 @@ def _build_planet_states(
             physical_ephemeris_summary(models),
             models,
             None,
+            unavailable_bodies,
         )
     return PlanetStateBatch(
         ephemeris_states,
@@ -344,4 +349,5 @@ def _build_planet_states(
         physical_ephemeris_summary(models),
         models,
         fallback,
+        unavailable_bodies,
     )

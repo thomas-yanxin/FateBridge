@@ -1,8 +1,15 @@
 """Projectable Human Design calculation contracts (pure structured facts)."""
 
+from typing import Annotated
+
 from pydantic import JsonValue
 
-from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.receipt_models import RunMetadata
 
 
@@ -167,12 +174,12 @@ class HumanDesignOutput(ProjectedOutput):
     design_solver: DesignSolver | None = None
     time_scales: HDTimeScales | None = None
     calculation_policy: dict[str, JsonValue] | None = AUDIT_FACT
-    activations: Activations | None = None
-    variables: HDVariables | None = None
-    bodygraph: BodyGraph | None = None
+    activations: Annotated[Activations | None, FULL_FACT] = None
+    variables: Annotated[HDVariables | None, FULL_FACT] = None
+    bodygraph: Annotated[BodyGraph | None, FULL_FACT] = None
     definition_bridging: dict[str, JsonValue] | None = None
-    profile: str | None = None
-    incarnation_cross: IncarnationCross | None = None
+    profile: Annotated[str | None, FULL_FACT] = None
+    incarnation_cross: Annotated[IncarnationCross | None, FULL_FACT] = None
     depth_evidence: HDDepthEvidence | None = None
     cycle_context: dict[str, JsonValue] | None = None
     cycle_summary: dict[str, JsonValue] | None = None

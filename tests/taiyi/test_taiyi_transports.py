@@ -417,15 +417,18 @@ def test_taiyi_solar_anchors_view_fields_succeed_across_all_modes(mode: str) -> 
     views = evidence_views(spec) or {}
     solar_fields = list(views["solar_anchors"]["fields"])
     base = dict(example_input(spec) or {})
-    inc = run_tool(spec, {**base, "calculation_mode": mode}, include=["solar_anchors"])
+    mode_args = {
+        **base,
+        "calculation_mode": mode,
+        **({"analysis_minute": 30} if mode == "minute" else {}),
+    }
+    inc = run_tool(spec, mode_args, include=["solar_anchors"])
     assert not inc.failed and inc.status_code == 200, inc.payload
     assert "calendar_summary" not in inc.payload
-    inc_audit = run_tool(
-        spec, {**base, "calculation_mode": mode}, include=["solar_anchors", "audit"]
-    )
+    inc_audit = run_tool(spec, mode_args, include=["solar_anchors", "audit"])
     assert not inc_audit.failed and inc_audit.status_code == 200, inc_audit.payload
     assert inc_audit.payload["calendar_summary"]["calculation_mode"] == mode
     if mode in {"month", "day", "hour", "minute"}:
-        out = run_tool(spec, {**base, "calculation_mode": mode}, fields=solar_fields)
+        out = run_tool(spec, mode_args, fields=solar_fields)
         assert not out.failed and out.status_code == 200, out.payload
         assert "solar_anchors" in out.payload

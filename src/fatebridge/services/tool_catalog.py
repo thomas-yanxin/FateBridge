@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from functools import lru_cache
 
+from fatebridge.application.description import set_canonical_profile_provider
 from fatebridge.application.domain_plugin import DomainPlugin, assemble_catalog
 from fatebridge.application.tool_spec import (
     _UNSET_OUTPUT_MODEL,
@@ -15,8 +16,6 @@ from fatebridge.application.tool_spec import (
 
 
 def _enrich_builtin_spec(spec: ToolSpec, *, family: str | None = None) -> ToolSpec:
-    if not spec.required_output_fields:
-        raise ValueError(f"ToolSpec {spec.name!r} must declare required_output_fields")
     if not spec.rest_path:
         raise ValueError(f"ToolSpec {spec.name!r} must declare rest_path")
     if spec.tradition is None:
@@ -134,6 +133,9 @@ def all_plugins() -> tuple[DomainPlugin, ...]:
 def all_catalog() -> list[ToolSpec]:
     """Return the full enriched catalog, materializing it on first access."""
     return _load_full_catalog()[1]
+
+
+set_canonical_profile_provider(all_catalog)
 
 
 def select_specs_for_discovery(

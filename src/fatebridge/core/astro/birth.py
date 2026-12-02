@@ -13,6 +13,7 @@ from fatebridge.core.solar_time import (
     SOLAR_TIME_STRATEGY_APPARENT,
     calculate_solar_time_adjustment,
 )
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import resolve_birth_place_context
@@ -126,10 +127,11 @@ def build_astro_birth_info(
     birth_day: int,
     birth_hour: int,
     birth_minute: int = 0,
-    birth_second: int = 0,
+    birth_second: int | None = 0,
     birth_microsecond: int = 0,
     birth_clock_basis: str = "civil",
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     birth_longitude: float | None = None,
     birth_latitude: float | None = None,
     name: str | None = None,
@@ -139,6 +141,7 @@ def build_astro_birth_info(
     require_resolved_timezone: bool = False,
     allow_native_solar_epoch: bool = False,
 ) -> AstroBirthInfo:
+    second_value = 0 if birth_second is None else birth_second
     place_context = resolve_birth_place_context(birth_place)
     timezone_name = birth_timezone or place_context.timezone or "UTC"
     timezone_source: Literal["birth_timezone", "birth_place", "default_utc"] = (
@@ -155,13 +158,23 @@ def build_astro_birth_info(
         birth_latitude if birth_latitude is not None else place_context.latitude
     )
     if effective_longitude is None or effective_latitude is None:
-        raise ValueError(
-            "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
+        msg = "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
+        missing_path = (
+            "birth_longitude" if effective_longitude is None else "birth_latitude"
+        )
+        raise ParameterError(
+            msg,
+            [{"path": missing_path, "code": "missing_coordinates", "message": msg}],
         )
     if birth_clock_basis != "civil":
         if birth_timezone is not None or use_true_solar_time:
             raise ValueError(
                 "Local solar birth clocks require birth_timezone omitted and use_true_solar_time=false"
+            )
+        if birth_utc_offset is not None:
+            raise ParameterError(
+                "Local solar birth clocks require birth_utc_offset omitted",
+                [{"path": "birth_utc_offset", "code": "invalid_parameter"}],
             )
         wall = datetime(
             birth_year,
@@ -169,7 +182,7 @@ def build_astro_birth_info(
             birth_day,
             birth_hour,
             birth_minute,
-            birth_second,
+            second_value,
             birth_microsecond,
         )
         epoch, conversion = resolve_solar_epoch(
@@ -206,18 +219,22 @@ def build_astro_birth_info(
             timezone_source="solar_clock_conversion",
             native_epoch=epoch,
         )
-    tzinfo = parse_timezone_name(timezone_name)
-    local_datetime = datetime(
+    wall = datetime(
         birth_year,
         birth_month,
         birth_day,
         birth_hour,
         birth_minute,
-        birth_second,
+        second_value,
         birth_microsecond,
-        tzinfo=tzinfo,
     )
-    validate_local_clock(local_datetime)
+    local_datetime = resolve_civil_clock(
+        wall,
+        timezone_name,
+        birth_utc_offset,
+        offset_field="birth_utc_offset",
+        timezone_field="birth_timezone",
+    )
     recorded_datetime = local_datetime
     # Always preserve the physical civil instant; solar_datetime is a wall-clock
     # label only, never a shifted zone timestamp.
@@ -225,15 +242,7 @@ def build_astro_birth_info(
     solar_datetime = None
     if use_true_solar_time:
         adjustment = calculate_solar_time_adjustment(
-            datetime(
-                birth_year,
-                birth_month,
-                birth_day,
-                birth_hour,
-                birth_minute,
-                birth_second,
-                birth_microsecond,
-            ),
+            local_datetime,
             timezone_name,
             effective_longitude,
             strategy=SOLAR_TIME_STRATEGY_APPARENT,
@@ -262,10 +271,8 @@ def build_astro_birth_info(
 
 
 def resolve_astro_birth_request_inputs(payload: dict[str, Any]) -> dict[str, Any]:
-    """Lazily resolve birth_place into coordinates/timezone and drop cross-family padding fields."""
+    """Lazily resolve birth_place into coordinates/timezone while preserving precision and offset inputs."""
     resolved = dict(payload)
-    for unused_field in ("birth_second", "birth_utc_offset"):
-        resolved.pop(unused_field, None)
     birth_place = resolved.get("birth_place")
     longitude = resolved.get("birth_longitude")
     latitude = resolved.get("birth_latitude")

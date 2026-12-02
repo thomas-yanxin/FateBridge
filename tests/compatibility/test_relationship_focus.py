@@ -36,7 +36,7 @@ def test_bazi_compatibility_include_dotted_paths_and_wildcard_specialization() -
     assert "calendar_context" in with_p1_cal["natal_contexts"]["person1"]
     assert "calendar_context" not in with_p1_cal["natal_contexts"]["person2"]
     assert (
-        "natal_contexts.*.calendar_context"
+        "natal_contexts.person2.calendar_context"
         in with_p1_cal["run_metadata"]["omitted_fields"]
     )
 
@@ -45,7 +45,10 @@ def test_bazi_compatibility_include_dotted_paths_and_wildcard_specialization() -
     )
     assert "day_master" in with_p1_dm["natal_contexts"]["person1"]
     assert "day_master" not in with_p1_dm["natal_contexts"]["person2"]
-    assert "natal_contexts.*.day_master" in with_p1_dm["run_metadata"]["omitted_fields"]
+    assert (
+        "natal_contexts.person2.day_master"
+        in with_p1_dm["run_metadata"]["omitted_fields"]
+    )
 
 
 @pytest.mark.parametrize(

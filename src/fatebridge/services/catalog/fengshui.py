@@ -418,18 +418,12 @@ def _build_fengshui_specs() -> list[ToolSpec]:
             )
         else:
             batch_policy = BatchInputPolicy()
-        required_output_fields = (
-            ("status", "coverage")
-            if public_name == "assess"
-            else ("status", "layers", "coverage")
-        )
         specs.append(
             ToolSpec(
                 name=tool_name,
                 bind=bind_request(service_ref("fatebridge.services.fengshui", service)),
                 request_model_loader=partial(_load_fengshui_model, req_model),
                 output_model_loader=partial(_load_fengshui_model, out_model),
-                required_output_fields=required_output_fields,
                 summary=summary,
                 operation_label_zh=label,
                 tradition="fengshui",

@@ -4,6 +4,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Literal, TypedDict
 
+from fatebridge.core.almanac import get_solar_terms_for_year
+from fatebridge.core.bazi.policies import YearBoundaryPolicy
+from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.execution_context import current_datetime
 from fatebridge.utils.civil_time import utc_calendar
 from fatebridge.utils.errors import ParameterError
@@ -60,6 +63,7 @@ def resolve_analysis_moment(
     analysis_day: int | None = None,
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
+    year_boundary_policy: YearBoundaryPolicy = "lichun",
 ) -> AnalysisMoment:
     """Preserve the implicit instant or validate the explicitly supplied local wall label."""
     inherited = {
@@ -99,6 +103,36 @@ def resolve_analysis_moment(
         defaulted = list(DATE_FIELDS)
         basis = "implicit_execution_clock"
         precision = "execution_clock"
+    elif (
+        provided == ["analysis_year"]
+        and year_boundary_policy == "lichun"
+        and tool in {"timing_analysis", "liunian_analysis", "dayun_analysis"}
+    ):
+        assert analysis_year is not None
+        lichun_term = next(
+            term
+            for term in get_solar_terms_for_year(analysis_year, timezone_name)
+            if term.name == "立春"
+        )
+        anchor = TimingAnalysis._next_supported_analysis_anchor(
+            lichun_term, timezone_name
+        )
+        if anchor is None:
+            raise ParameterError(
+                f"无法为 {analysis_year} 年立春所在时区 {timezone_name} 构造有效的民用分析时刻。",
+                [{"path": "analysis_year", "code": "unresolved_local_time"}],
+            )
+        aware = anchor
+        moment = anchor.replace(tzinfo=None)
+        defaulted = []
+        fixed = {
+            "analysis_month": aware.month,
+            "analysis_day": aware.day,
+            "analysis_hour": aware.hour,
+            "analysis_minute": aware.minute,
+        }
+        basis = "declared_partial_components"
+        precision = "minute"
     else:
         defaulted = [name for name in inherited[tool] if supplied[name] is None]
         now = current_datetime(zone, timezone_name) if defaulted else None

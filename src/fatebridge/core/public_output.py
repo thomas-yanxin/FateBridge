@@ -15,6 +15,7 @@ INTEGRITY_FIELD = re.compile(
     r"(?:^|_)(?:sha\d*|md5|hash(?:es)?|digest(?:s)?|fingerprint(?:s)?)(?:_|$)",
     re.IGNORECASE,
 )
+PDF_PAGE_FIELD = re.compile(r"(?:^|_)pdf_pages?(?:_|$)")
 
 AUDIT_VIEW_NAME = "audit"
 AUDIT_VIEW_PURPOSE = (
@@ -158,7 +159,7 @@ def _annotation_is_audit_tier(annotation: object) -> bool:
 
 def is_audit_schema_field(name: str, field_info: FieldInfo, *, depth: int = 1) -> bool:
     """Return True when a contract field is statically audit-tier."""
-    if name in AUDIT_EXACT_KEYS:
+    if name in AUDIT_EXACT_KEYS or PDF_PAGE_FIELD.search(name) is not None:
         return True
     if depth == 0 and name == "analysis_type":
         return True
@@ -222,7 +223,7 @@ def schema_audit_paths(model: type[BaseModel] | None) -> tuple[str, ...]:
 
 def is_audit_entry(key: str, value: JsonValue, *, depth: int) -> bool:
     """Return True when a runtime key/value pair belongs to the opt-in Tier-2 audit view."""
-    if key in AUDIT_EXACT_KEYS:
+    if key in AUDIT_EXACT_KEYS or PDF_PAGE_FIELD.search(key) is not None:
         return True
     if key == "analysis_type" and depth == 0:
         return True

@@ -200,13 +200,15 @@ class AstrocartographyProfile(PartialOutput):
     body_count: int | None = Field(default=None, ge=1)
     included_bodies: list[str] | None = None
     unavailable_bodies: list[str] | None = None
-    gast_degrees: float | None = Field(default=None, ge=0, lt=360)
-    true_obliquity_degrees: float | None = None
+    gast_degrees: Annotated[float | None, AUDIT_FACT] = Field(
+        default=None, ge=0, lt=360
+    )
+    true_obliquity_degrees: Annotated[float | None, AUDIT_FACT] = None
     engine_precision: str | None = None
     engine_backend: str | None = None
     ephemeris_model: str | None = None
-    julian_day_tt: float | None = None
-    julian_day_ut1: float | None = None
+    julian_day_tt: Annotated[float | None, AUDIT_FACT] = None
+    julian_day_ut1: Annotated[float | None, AUDIT_FACT] = None
 
 
 class AstrocartographyProvenance(AuditOutput):

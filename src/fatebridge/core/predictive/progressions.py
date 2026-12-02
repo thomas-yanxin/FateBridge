@@ -70,6 +70,7 @@ def build_secondary_progression_payload(
     zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     progressed_utc, clock_options = calculate_secondary_progression_clock(
         birth_info, analysis_datetime=analysis_datetime
@@ -85,6 +86,7 @@ def build_secondary_progression_payload(
         timezone_name=birth_info.timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
+        high_latitude_fallback=high_latitude_fallback,
     )
     positions = extract_named_points(progressed_subject, TRANSIT_POINT_NAMES)
 

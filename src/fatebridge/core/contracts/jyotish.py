@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
 from pydantic import Field
 
 from fatebridge.core.contracts.astro import ChartPerson
-from fatebridge.core.contracts.base import AUDIT_FACT, PartialOutput, ProjectedOutput
-from fatebridge.core.contracts.common import AnalysisContext
+from fatebridge.core.contracts.base import (
+    AUDIT_FACT,
+    FULL_FACT,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.midpoints import (
     ApparentPositionPolicy,
     EarthRotationPolicy,
@@ -524,18 +530,32 @@ class Vimshottari(PartialOutput):
     birth_time_sensitivity: Object | None = None
     natal_ruler_context: list[Object] | None = None
     rule_ids: list[str] | None = AUDIT_FACT
+    ephemeris_model: str | None = AUDIT_FACT
+    ephemeris_models: list[str] | None = AUDIT_FACT
     interpretation_scope: str | None = None
+
+
+class JyotishAnalysisContext(PartialOutput):
+    analysis_datetime: str | None = None
+    ayanamsa: str | None = None
+    timezone: str | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    birth_datetime: str | None = None
 
 
 class VedicChartOutput(JyotishIndia, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    person_info: ChartPerson | None = None
+    ayanamsa: Annotated[str | None, FULL_FACT] = None
+    charts: Annotated[VargaCharts | None, FULL_FACT] = None
+    person_info: Annotated[ChartPerson | None, FULL_FACT] = None
 
 
 class VimshottariDashaOutput(Vimshottari, ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: Annotated[JyotishAnalysisContext | None, FULL_FACT] = None
     ashtottari: Object | None = None
     chara: Object | None = None
-    person_info: ChartPerson | None = None
+    person_info: Annotated[ChartPerson | None, FULL_FACT] = None
+    timeline: Annotated[list[Mahadasha] | None, FULL_FACT] = None
     yogini: Object | None = None

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from fatebridge.core.contracts.astro import (
     ChartAngle,
@@ -13,6 +13,7 @@ from fatebridge.core.contracts.astro import (
 )
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
+    FULL_FACT,
     AuditOutput,
     OpenJsonValue,
     PartialOutput,
@@ -543,13 +544,13 @@ class GuolaoResearch(PartialOutput):
     si_yu_sign_index: GuolaoSiYuSignIndex | None = None
     god_sign_index: dict[str, int | list[int]] | None = None
     moira_patterns: list[MoiraPattern] | None = None
-    bodies: list[GuolaoBody] | None = None
-    life_palace: GuolaoLifePalace | None = None
+    bodies: Annotated[list[GuolaoBody] | None, FULL_FACT] = None
+    life_palace: Annotated[GuolaoLifePalace | None, FULL_FACT] = None
     body_palace: GuolaoBodyPalace | None = None
     hua_yao: GuolaoHuaYao | None = None
     en_yong_nan_chou: GuolaoEnYongNanChou | None = None
-    dongwei_daxian: dict[str, OpenJsonValue] | None = None
-    palaces: list[GuolaoPalace] | None = None
+    dongwei_daxian: Annotated[dict[str, OpenJsonValue] | None, FULL_FACT] = None
+    palaces: Annotated[list[GuolaoPalace] | None, FULL_FACT] = None
     conditions: GuolaoConditions | None = None
     profile: GuolaoProfile | None = None
     mansion_boundaries: list[GuolaoBoundary] | None = None

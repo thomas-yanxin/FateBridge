@@ -9,11 +9,11 @@ from pydantic import Field
 from fatebridge.core.contracts.base import (
     FULL_FACT,
     AuditOutput,
+    OpenJsonValue,
     PartialOutput,
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     BranchName,
     LunarDate,
     PersonInfo,
@@ -123,8 +123,8 @@ class ZiweiStructuralEvidence(PartialOutput):
 
 
 class ZiweiBrightnessAlias(PartialOutput):
-    alias: str
-    target: str
+    alias: Annotated[str | None, FULL_FACT] = None
+    target: Annotated[str | None, FULL_FACT] = None
 
 
 class ZiweiBrightnessTableReceipt(PartialOutput):
@@ -159,8 +159,8 @@ class ZiweiRuleset(AuditOutput):
 
 
 class ZiweiYearCyclePosition(PartialOutput):
-    name: str
-    branch: str
+    name: Annotated[str | None, FULL_FACT] = None
+    branch: Annotated[str | None, FULL_FACT] = None
 
 
 class ZiweiYearCycle(PartialOutput):
@@ -504,16 +504,16 @@ class ZiweiMonthlyItem(PartialOutput):
 
 
 class ZiweiStackedSihuaStar(PartialOutput):
-    star: str
+    star: Annotated[str | None, FULL_FACT] = None
     natal_palace_name: str | None = None
     natal_branch: str | None = None
-    hits: list[str]
+    hits: Annotated[list[str] | None, FULL_FACT] = None
 
 
 class ZiweiStackedSihuaPalace(PartialOutput):
-    natal_palace_name: str
-    natal_branch: str
-    hits: list[str]
+    natal_palace_name: Annotated[str | None, FULL_FACT] = None
+    natal_branch: Annotated[str | None, FULL_FACT] = None
+    hits: Annotated[list[str] | None, FULL_FACT] = None
 
 
 class ZiweiStackedSihua(PartialOutput):
@@ -565,19 +565,45 @@ class ZiweiRuleCatalogue(PartialOutput):
     cycle_methods: dict[str, str] | None = None
 
 
+class ZiweiAnalysisContext(PartialOutput):
+    context_role: str | None = None
+    analysis_year: int | None = None
+    analysis_month: int | None = None
+    analysis_day: int | None = None
+    analysis_hour: int | None = None
+    analysis_minute: int | None = None
+    analysis_datetime: str | None = None
+    input_datetime: str | None = None
+    corrected_datetime: str | None = None
+    timezone: str | None = None
+    longitude: float | None = None
+    time_algorithm: str | None = None
+    total_correction_minutes: float | None = None
+    lunar_display: str | None = None
+    lunar_date_basis: str | None = None
+    calendar_date_shift_days: int | None = None
+    time_input_status: str | None = None
+    basis: str | None = None
+    provided_fields: list[str] | None = None
+    defaulted_from_clock: list[str] | None = None
+    fixed_defaults: dict[str, OpenJsonValue] | None = None
+
+
 class ZiweiBirthChartOutput(ProjectedOutput, ZiweiBirth):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: ZiweiAnalysisContext | None = None
     analysis_type: str | None = None
     person_info: PersonInfo | None = None
 
 
 class ZiweiTimingOutput(ProjectedOutput, ZiweiHoroscope):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: ZiweiAnalysisContext | None = None
     analysis_type: str | None = None
-    birth_context: AnalysisContext | None = None
+    birth_context: ZiweiAnalysisContext | None = None
+    nominal_age: Annotated[int | None, FULL_FACT] = None
     person_info: PersonInfo | None = None
+    scopes: Annotated[dict[ZiweiScopeName, ZiweiScope] | None, FULL_FACT] = None
 
 
 class ZiweiRulesOutput(ProjectedOutput):
@@ -586,4 +612,4 @@ class ZiweiRulesOutput(ProjectedOutput):
     engine: str | None = None
     focused_rules: ZiweiFocusedRules | None = None
     requested_year_stem: str | None = None
-    rule_catalogue: ZiweiRuleCatalogue | None = None
+    rule_catalogue: Annotated[ZiweiRuleCatalogue | None, FULL_FACT] = None

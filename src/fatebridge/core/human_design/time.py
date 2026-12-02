@@ -205,7 +205,7 @@ def sun_at_tt(
     if not math.isfinite(longitude_degrees):
         raise RuntimeError("Swiss Ephemeris 太阳位置或实际后端标记无效")
     if require_swiss_files and model != "swieph":
-        raise RuntimeError("设计时刻求解要求 Swiss Ephemeris 数据文件")
+        raise EphemerisSourceError("required_swiss_backend_unavailable")
     if backend == "moshier" and model != "moshier":
         raise RuntimeError("设计时刻参考后端未实际采用 Moshier")
     return longitude_degrees % 360.0

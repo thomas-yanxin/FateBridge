@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.almanac import fast_lunar_dict
@@ -197,8 +197,11 @@ def enrich_guolao_timing(
             "palace_lord": m_palace["lord"],
         }
     elif month_basis == "chinese_lunar_utc8":
-        b_lunar = fast_lunar_dict(recorded.date())
-        t_lunar = fast_lunar_dict(calendar_clock.date())
+        utc8 = timezone(timedelta(hours=8))
+        b_utc8 = ZonedCalendar(utc_calendar(recorded), utc8).require_datetime()
+        t_utc8 = ZonedCalendar(target_calendar, utc8).require_datetime()
+        b_lunar = fast_lunar_dict(b_utc8.date())
+        t_lunar = fast_lunar_dict(t_utc8.date())
         bm_num = max(1, min(12, int(b_lunar.get("month", 1))))
         tm_num = max(1, min(12, int(t_lunar.get("month", 1))))
         m_branch = classical.month_limit_branch(branch, bm_num, tm_num)

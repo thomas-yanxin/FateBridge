@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from copy import deepcopy
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
@@ -13,7 +13,11 @@ from typing import Any
 
 from dateutil.relativedelta import relativedelta
 
-from fatebridge.core.almanac import get_bazi_year, localize_datetime
+from fatebridge.core.almanac import (
+    _solar_terms_for_context_year,
+    get_bazi_year,
+    localize_datetime,
+)
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.numerology.canping import _verses, _year_ganzhi, compute_number
 from fatebridge.core.numerology.solar import (
@@ -21,7 +25,7 @@ from fatebridge.core.numerology.solar import (
     boundary_context,
     resolve_projection_boundary,
 )
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.utils.civil_time import (
     CivilPoint,
     UTCCalendar,
@@ -640,24 +644,48 @@ def build_canping_timing(
 
     rows = _compact_liunian_rows(birth_year, periods, element, horizon, origin_year)
     if window_start is not None or window_end is not None:
+        ws_bound = (
+            parse_local_window_bound(window_start, zone, is_end=False)
+            if window_start is not None
+            else None
+        )
+        we_bound = (
+            parse_local_window_bound(window_end, zone, is_end=True)
+            if window_end is not None
+            else None
+        )
+
+        def _row_overlaps(yr: int) -> bool:
+            if ws_bound is not None and yr < ws_bound.year - 1:
+                return False
+            if we_bound is not None and yr > we_bound.year + 1:
+                return False
+            if 1700 <= yr <= 2500:
+                start_dt = _solar_terms_for_context_year(yr, zone, yr, term_index=2)[
+                    0
+                ].calendar.require_datetime()
+                end_dt = _solar_terms_for_context_year(
+                    yr + 1, zone, yr + 1, term_index=2
+                )[0].calendar.require_datetime() - timedelta(microseconds=1)
+                return overlaps_window(start_dt, end_dt, ws_bound, we_bound)
+            return overlaps_window(
+                f"{yr:04d}-01-01",
+                f"{yr:04d}-12-31",
+                ws_bound,
+                we_bound,
+            )
+
         rows = [
             row
             for row in rows
             if isinstance(row.get("year"), int)
             and 1 <= row["year"] <= 9999
-            and overlaps_window(
-                f"{row['year']:04d}-01-01",
-                f"{row['year']:04d}-12-31",
-                window_start,
-                window_end,
-            )
+            and _row_overlaps(row["year"])
         ]
         periods = [
             p
             for p in periods
-            if overlaps_window(
-                p.get("start_at"), p.get("end_at"), window_start, window_end
-            )
+            if overlaps_window(p.get("start_at"), p.get("end_at"), ws_bound, we_bound)
         ]
     series: dict[str, Any] = {
         "element": element,

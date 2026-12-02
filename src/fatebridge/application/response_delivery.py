@@ -8,6 +8,7 @@ from fatebridge.application.examples import evidence_views
 from fatebridge.application.projection import (
     _apply_projection,
     expand_field_views,
+    extract_audit_fields,
     include_issues,
     projection_issues,
     prune_audit_fields,
@@ -139,6 +140,19 @@ def _slim_run_metadata(
     return {**payload, "run_metadata": cleaned}
 
 
+def _deep_merge_dicts(
+    base: dict[str, JsonValue], overlay: dict[str, JsonValue]
+) -> dict[str, JsonValue]:
+    merged: dict[str, JsonValue] = dict(base)
+    for key, val in overlay.items():
+        existing = merged.get(key)
+        if isinstance(existing, dict) and isinstance(val, dict):
+            merged[key] = _deep_merge_dicts(existing, val)
+        else:
+            merged[key] = val
+    return merged
+
+
 def deliver_response(
     payload: dict[str, JsonValue],
     *,
@@ -181,15 +195,18 @@ def deliver_response(
                 else:
                     unomit_patterns.append(item)
 
+    audit_schema = schema_audit_paths(spec.output_model if spec is not None else None)
     requested_audit_only = False
+    wants_audit_projection = False
     if AUDIT_VIEW_NAME in field_items and AUDIT_VIEW_NAME not in payload:
         include_audit = True
+        wants_audit_projection = True
         field_items = [item for item in field_items if item != AUDIT_VIEW_NAME]
         requested_audit_only = not field_items
 
     if requested_audit_only:
+        projected = extract_audit_fields(payload, schema_paths=audit_schema)
         raw_meta = payload.get("run_metadata")
-        projected: dict[str, JsonValue] = {}
         if isinstance(raw_meta, dict):
             projected["run_metadata"] = raw_meta
             projected = _slim_run_metadata(
@@ -211,10 +228,11 @@ def deliver_response(
         expanded_fields = expand_field_views(field_items, payload=payload, views=views)
         projected = _apply_projection(payload, expanded_fields)
 
-        if not include_audit:
-            audit_schema = schema_audit_paths(
-                spec.output_model if spec is not None else None
-            )
+        if wants_audit_projection:
+            extracted_audit = extract_audit_fields(payload, schema_paths=audit_schema)
+            if extracted_audit:
+                projected = _deep_merge_dicts(extracted_audit, projected)
+        elif not include_audit:
             projected, _ = prune_audit_fields(
                 projected,
                 schema_paths=audit_schema,
@@ -232,19 +250,44 @@ def deliver_response(
             or requested_meta
         )
         extra_receipt_keys = tuple(
-            path.removeprefix("run_metadata.")
-            for path in unomit_patterns
-            if path.startswith("run_metadata.")
-        )
-        if requested_meta:
-            projected = _slim_run_metadata(
-                projected,
-                include_receipt=True,
-                include_audit=include_audit,
-                extra_receipt_keys=extra_receipt_keys,
+            dict.fromkeys(
+                [
+                    *(
+                        path.removeprefix("run_metadata.")
+                        for path in unomit_patterns
+                        if path.startswith("run_metadata.")
+                    ),
+                    *(
+                        field.removeprefix("run_metadata.")
+                        for field in expanded_fields
+                        if field.startswith("run_metadata.")
+                    ),
+                ]
             )
+        )
+        raw_meta = payload.get("run_metadata")
+        if requested_meta:
+            projected_meta = projected.get("run_metadata")
+            if isinstance(raw_meta, dict):
+                meta_out, _ = _build_slim_run_metadata(
+                    raw_meta,
+                    include_receipt=include_audit
+                    or ("run_metadata" in expanded_fields)
+                    or ("run_metadata.*" in expanded_fields)
+                    or ("run_metadata" in unomit_patterns)
+                    or ("run_metadata.*" in unomit_patterns),
+                    extra_receipt_keys=extra_receipt_keys,
+                    suppress_default_metadata_keys=suppress_default_metadata_keys,
+                )
+                if isinstance(projected_meta, dict):
+                    meta_out = {**meta_out, **projected_meta}
+                if meta_out:
+                    projected = {**projected, "run_metadata": meta_out}
+                else:
+                    projected = {
+                        k: v for k, v in projected.items() if k != "run_metadata"
+                    }
         else:
-            raw_meta = payload.get("run_metadata")
             if isinstance(raw_meta, dict):
                 meta_out, _ = _build_slim_run_metadata(
                     raw_meta,

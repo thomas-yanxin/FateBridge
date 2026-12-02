@@ -193,15 +193,20 @@ class PersonInfo(PartialOutput):
     birth_latitude: float | None = None
     normalized_birth_datetime: str | None = None
     time_algorithm: str | None = None
+    zi_hour_policy: str | None = None
+    time_adjustment: dict[str, OpenJsonValue] | None = None
 
 
 class AnalysisContext(PartialOutput):
+    """Minimal shared base for time/clock analysis context without domain leakage."""
+
     context_role: str | None = None
     analysis_year: int | None = None
     analysis_month: int | None = None
     analysis_day: int | None = None
     analysis_hour: int | None = None
     analysis_minute: int | None = None
+    analysis_datetime: str | None = None
     input_datetime: str | None = None
     corrected_datetime: str | None = None
     timezone: str | None = None
@@ -220,19 +225,29 @@ class AnalysisContext(PartialOutput):
     time_input_minute_sensitive: bool | None = None
     civil_utc_offset: str | None = None
     civil_instant_utc: str | None = None
-    birth_datetime: str | None = None
-    analysis_datetime: str | None = None
-    age_years: float | None = None
-    house_system: str | None = None
-    zodiac_type: str | None = None
-    orb_profile: str | None = None
-    planet_set: str | None = None
     use_true_solar_time: bool | None = None
-    chart_variant: str | None = None
-    house_orientation: str | None = None
-    house_start_mode: str | None = None
     name: str | None = None
-    birth_place: str | None = None
+
+
+class SanShiAnalysisContext(AnalysisContext):
+    analysis_day: int | None = None
+    analysis_hour: int | None = None
+    analysis_minute: int | None = None
+    analysis_month: int | None = None
+    analysis_year: int | None = None
+    date: str | None = None
+    time: str | None = None
+    latitude: float | None = None
+    corner_lodging: str | bool | None = None
+    liuren_diurnal_mode: str | None = None
+    liuren_guiren_profile: str | None = None
+    liuren_harm_include_terminal: bool | None = None
+    liuren_is_diurnal: bool | None = None
+    liuren_month_general_mode: str | None = None
+    liuren_shehai_method: str | None = None
+    liuren_yue: str | None = None
+    qimen_options: dict[str, OpenJsonValue] | None = None
+    taiyi_options: dict[str, OpenJsonValue] | None = None
 
 
 class SolarTerm(CivilPointLabelEvidence):
@@ -369,6 +384,7 @@ class CalendarContext(PartialOutput):
     solar_term_delta: SolarTermDelta | None = None
     lunar_calendar_support: LunarSupport | None = None
     birth_time_input: BirthTimeInput | None = None
+    ren_calendar_policy: dict[str, OpenJsonValue] | None = None
 
 
 class BranchName(PartialOutput):

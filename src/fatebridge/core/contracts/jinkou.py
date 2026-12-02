@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from itertools import combinations
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import (
     BaseModel,
@@ -18,7 +18,7 @@ from pydantic import (
     model_validator,
 )
 
-from fatebridge.core.contracts.base import PartialOutput
+from fatebridge.core.contracts.base import FULL_FACT, PRESENT_FACT, PartialOutput
 from fatebridge.core.contracts.common import BranchName
 from fatebridge.core.contracts.liuren import (
     RenCalendarPolicy,
@@ -414,43 +414,60 @@ JINKOU_STAR_NAMES = {
 JINKOU_STAR_IDS = tuple(JINKOU_STAR_NAMES)
 
 
-class JinkouBranchStarCheck(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
-    id: Literal[
-        "tianxi",
-        "tianma",
-        "yima",
-        "sangche",
-        "sangmen",
-        "diaoke",
-        "tianshe",
-        "youdu",
-        "ludu",
-        "jiesha",
-        "zaisha",
-        "tiande",
-        "yuede",
-        "huagai",
-        "taohua",
-        "wugui",
-        "feifu",
-    ]
-    name: str
-    category: Literal[
-        "month_building",
-        "year_branch",
-        "season_and_day",
-        "day_stem",
-        "day_branch",
-    ]
-    target_kind: Literal["branch", "day_ganzhi"]
-    target: str
-    matched_positions: list[StarPosition]
-    matched_day: StrictBool | None
+class JinkouBranchStarCheck(PartialOutput):
+    id: Annotated[
+        Literal[
+            "tianxi",
+            "tianma",
+            "yima",
+            "sangche",
+            "sangmen",
+            "diaoke",
+            "tianshe",
+            "youdu",
+            "ludu",
+            "jiesha",
+            "zaisha",
+            "tiande",
+            "yuede",
+            "huagai",
+            "taohua",
+            "wugui",
+            "feifu",
+        ]
+        | None,
+        FULL_FACT,
+    ] = None
+    name: Annotated[str | None, FULL_FACT] = None
+    category: Annotated[
+        Literal[
+            "month_building",
+            "year_branch",
+            "season_and_day",
+            "day_stem",
+            "day_branch",
+        ]
+        | None,
+        FULL_FACT,
+    ] = None
+    target_kind: Annotated[Literal["branch", "day_ganzhi"] | None, FULL_FACT] = None
+    target: Annotated[str | None, FULL_FACT] = None
+    matched_positions: Annotated[list[StarPosition] | None, FULL_FACT] = None
+    matched_day: Annotated[StrictBool | None, PRESENT_FACT] = None
     original_pdf_page: Literal[118, 119, 120] | None = None
 
     @model_validator(mode="after")
     def whole_item(self) -> JinkouBranchStarCheck:
+        if (
+            self.id is None
+            or self.name is None
+            or self.category is None
+            or self.target_kind is None
+            or self.target is None
+            or self.matched_positions is None
+            or "matched_day" not in self.model_fields_set
+        ):
+            return self
         day = self.id == "tianshe"
         if (
             self.target_kind != ("day_ganzhi" if day else "branch")
@@ -535,11 +552,15 @@ class JinkouBranchStars(PartialOutput):
                 and self.season_partition != "春夏秋冬"[i // 3]
             ):
                 raise ValueError("本节四季按三个月序分组，不借用土旺月五态分组")
-        if self.checks is not None:
+        if self.checks is not None and all(c.id is not None for c in self.checks):
             if [c.id for c in self.checks] != list(JINKOU_STAR_IDS):
                 raise ValueError("京本神煞条目须完整有序")
             for c in self.checks:
-                if c.target_kind == "branch" and self.input_branches is not None:
+                if (
+                    c.target_kind == "branch"
+                    and c.matched_positions is not None
+                    and self.input_branches is not None
+                ):
                     for p, b in self.input_branches.items():
                         p_zh = next(
                             k for k, v in JINKOU_STAR_POSITION_TO_KEY.items() if v == p
@@ -610,38 +631,45 @@ def require_complete_branch_stars(board: Mapping[str, object]) -> None:
 
 
 class JinkouPositionPair(PartialOutput):
-    upper_position: Position
-    lower_position: Position
-    upper_element: Phase
-    lower_element: Phase
-    adjacent: StrictBool
-    relation: Literal["比和", "上生下", "下生上", "上克下", "下克上"]
+    upper_position: Annotated[Position | None, FULL_FACT] = None
+    lower_position: Annotated[Position | None, FULL_FACT] = None
+    upper_element: Annotated[Phase | None, FULL_FACT] = None
+    lower_element: Annotated[Phase | None, FULL_FACT] = None
+    adjacent: Annotated[StrictBool | None, FULL_FACT] = None
+    relation: Annotated[
+        Literal["比和", "上生下", "下生上", "上克下", "下克上"] | None, FULL_FACT
+    ] = None
 
 
 class JinkouInteractionCondition(PartialOutput):
-    source_position: Position
-    target_position: Position
-    source_element: Phase
-    target_element: Phase
-    relation: Literal["生", "克", "比和"]
-    matched: StrictBool
+    source_position: Annotated[Position | None, FULL_FACT] = None
+    target_position: Annotated[Position | None, FULL_FACT] = None
+    source_element: Annotated[Phase | None, FULL_FACT] = None
+    target_element: Annotated[Phase | None, FULL_FACT] = None
+    relation: Annotated[Literal["生", "克", "比和"] | None, FULL_FACT] = None
+    matched: Annotated[StrictBool | None, FULL_FACT] = None
 
 
 class JinkouInteractionRule(PartialOutput):
-    id: InteractionRuleId
-    name: str
-    quantifier: Literal["all", "any"]
-    matched: StrictBool
+    id: Annotated[InteractionRuleId | None, FULL_FACT] = None
+    name: Annotated[str | None, FULL_FACT] = None
+    quantifier: Annotated[Literal["all", "any"] | None, FULL_FACT] = None
+    matched: Annotated[StrictBool | None, FULL_FACT] = None
     condition_checks: list[JinkouInteractionCondition] | None = None
     original_pdf_pages: list[int] | None = None
 
     @model_validator(mode="after")
     def matches_its_conditions(self) -> JinkouInteractionRule:
-        if self.condition_checks is not None:
+        if (
+            self.condition_checks is not None
+            and self.quantifier is not None
+            and self.matched is not None
+        ):
             values = [c.matched for c in self.condition_checks]
-            expected = any(values) if self.quantifier == "any" else all(values)
-            if self.matched != expected:
-                raise ValueError("四位结构判断与所列条件不一致")
+            if all(v is not None for v in values):
+                expected = any(values) if self.quantifier == "any" else all(values)
+                if self.matched != expected:
+                    raise ValueError("四位结构判断与所列条件不一致")
         return self
 
 
@@ -677,13 +705,18 @@ class JinkouPositionInteractions(PartialOutput):
     def all_six_ordered_pairs(
         cls, value: list[JinkouPositionPair] | None
     ) -> list[JinkouPositionPair] | None:
-        if value is not None:
+        if value is not None and all(
+            p.upper_position is not None and p.lower_position is not None for p in value
+        ):
             expected = set(combinations(("人元", "贵神", "将神", "地分"), 2))
             if {(p.upper_position, p.lower_position) for p in value} != expected:
                 raise ValueError("四位关系须列全六对不同位置")
             order = ["人元", "贵神", "将神", "地分"]
             if any(
-                p.adjacent
+                p.adjacent is not None
+                and p.lower_position is not None
+                and p.upper_position is not None
+                and p.adjacent
                 != (order.index(p.lower_position) - order.index(p.upper_position) == 1)
                 for p in value
             ):
@@ -695,7 +728,11 @@ class JinkouPositionInteractions(PartialOutput):
     def all_fourteen_clauses(
         cls, value: list[JinkouInteractionRule] | None
     ) -> list[JinkouInteractionRule] | None:
-        if value is not None and {r.id for r in value} != INTERACTION_RULE_IDS:
+        if (
+            value is not None
+            and all(r.id is not None for r in value)
+            and {r.id for r in value} != INTERACTION_RULE_IDS
+        ):
             raise ValueError("四位关系须保留十四条不同来源规则")
         return value
 
@@ -928,7 +965,12 @@ class JinkouNatalAbsolute(PartialOutput):
     element: Literal["木", "火", "金", "水"] | None = None
     status: Literal["computed", "missing_birth_branch"] | None = None
     input_source: (
-        Literal["explicit_natal_branch", "explicit_birth_year_ganzhi", "not_provided"]
+        Literal[
+            "explicit_natal_branch",
+            "explicit_birth_year_ganzhi",
+            "derived_from_birth_date",
+            "not_provided",
+        ]
         | None
     ) = None
     original_pdf_page: Literal[109] | None = None
@@ -941,7 +983,11 @@ class JinkouNatalAbsolute(PartialOutput):
             return self
         provided = self.right_branch is not None
         allowed_sources = (
-            {"explicit_natal_branch", "explicit_birth_year_ganzhi"}
+            {
+                "explicit_natal_branch",
+                "explicit_birth_year_ganzhi",
+                "derived_from_birth_date",
+            }
             if provided
             else {"not_provided"}
         )
@@ -1213,16 +1259,22 @@ def _compare_relations(
             raise ValueError("京本结构关系须保留所选完整队列")
         if path.endswith(".checks") and expected:
             first = expected[0]
-            keys = (
+            keys: tuple[str, ...] | None = (
                 ("left_position", "right_position")
                 if isinstance(first, dict) and "left_position" in first
                 else (
                     ("rule_id", "position")
                     if isinstance(first, dict) and "rule_id" in first
-                    else ("position",)
+                    else (
+                        ("position",)
+                        if path.endswith(".si_bai.checks")
+                        and isinstance(first, dict)
+                        and "position" in first
+                        else None
+                    )
                 )
             )
-            if all(
+            if keys is not None and all(
                 isinstance(r, dict) and all(isinstance(r.get(k), str) for k in keys)
                 for r in actual
             ):
@@ -1884,12 +1936,15 @@ class JinkouGanzhiPairFacts(PartialOutput):
 
 
 class JinkouStemRule(PartialOutput):
-    id: StemRuleId
-    relation: Literal["神干生将干", "将干生神干", "神干克将干", "将干克神干"]
+    id: Annotated[StemRuleId | None, FULL_FACT] = None
+    relation: Annotated[
+        Literal["神干生将干", "将干生神干", "神干克将干", "将干克神干"] | None,
+        FULL_FACT,
+    ] = None
     source_position: Literal["贵神", "将神"] | None = None
     target_position: Literal["贵神", "将神"] | None = None
     phase_relation: Literal["生", "克"] | None = None
-    matched: StrictBool
+    matched: Annotated[StrictBool | None, FULL_FACT] = None
     original_pdf_pages: list[int] | None = None
 
     @model_validator(mode="after")
@@ -1985,7 +2040,8 @@ class JinkouStemRelations(PartialOutput):
             if self.relation is not None and self.relation != derived:
                 raise ValueError("干类关系须符合实际两遁干五行")
             if self.rule_evaluations is not None and any(
-                r.matched != phase_matches[r.relation] for r in self.rule_evaluations
+                r.relation is not None and r.matched != phase_matches[r.relation]
+                for r in self.rule_evaluations
             ):
                 raise ValueError("干类条目须符合实际两遁干五行")
         if self.relation is not None and self.rule_evaluations is not None:
@@ -2124,6 +2180,7 @@ class JinkouPatternCounts(PartialOutput):
     matched: int | None = Field(default=None, ge=0, le=64)
     not_matched: int | None = Field(default=None, ge=0, le=64)
     unresolved: int | None = Field(default=None, ge=0, le=64)
+    input_unavailable: int | None = Field(default=None, ge=0, le=64)
 
 
 class JinkouPatternMatch(PartialOutput):
@@ -2196,6 +2253,7 @@ class JinkouPatterns(PartialOutput):
         matched_ids = (
             _distinct_ids(self.matched, "命中列表")
             if self.matched is not None
+            and all(row.id is not None for row in self.matched)
             else None
         )
         counts = self.evaluation_counts
@@ -2206,7 +2264,9 @@ class JinkouPatterns(PartialOutput):
         ):
             if len(matched_ids) != counts.matched:
                 raise ValueError("六十四课钤命中列表与命中计数不一致")
-        if self.evaluations is not None:
+        if self.evaluations is not None and all(
+            row.id is not None for row in self.evaluations
+        ):
             ids = _distinct_ids(self.evaluations, "逐条判定")
             if ids != {f"P{i:02}" for i in range(1, 65)}:
                 raise ValueError("六十四课钤逐条判定必须保留完整64个ID")
@@ -2515,6 +2575,7 @@ class JinkouOverview(PartialOutput):
     xun_head: str | None = None
     power_basis: str | None = None
     diurnal_basis: str | None = None
+    diurnal_mode: str | None = None
     is_diurnal: bool | None = None
     diurnal_evidence: RenDiurnalEvidence | None = None
 
@@ -2794,6 +2855,7 @@ def expected_natal_metadata(value: Mapping[str, object]) -> dict[str, object] | 
     if not isinstance(source, str) or source not in {
         "explicit_natal_branch",
         "explicit_birth_year_ganzhi",
+        "derived_from_birth_date",
         "missing",
     }:
         raise ValueError("本命另课来源无效")
@@ -2806,6 +2868,7 @@ def expected_natal_metadata(value: Mapping[str, object]) -> dict[str, object] | 
             if source == "explicit_natal_branch" and isinstance(natal_branch, str)
             else None
         ),
+        natal_branch_source=source,
     )
 
 
@@ -2912,7 +2975,9 @@ class JinkouYearFate(PartialOutput):
     birth_xun: str | None = None
     gender: str | None = None
     age_ordinal: int | None = Field(default=None, strict=True, ge=1, le=150)
-    age_basis: Literal["explicit_one_based_ordinal"] | None = None
+    age_basis: (
+        Literal["explicit_one_based_ordinal", "derived_from_birth_date"] | None
+    ) = None
     course_basis: Literal["annual_branch_as_ground_reading"] | None = None
     course_ground_is_observed: Literal[False] | None = None
     start_ganzhi: str | None = None
@@ -2922,7 +2987,13 @@ class JinkouYearFate(PartialOutput):
     missing_inputs: list[str] | None = None
     natal_branch: str | None = None
     natal_branch_source: (
-        Literal["explicit_natal_branch", "explicit_birth_year_ganzhi", "missing"] | None
+        Literal[
+            "explicit_natal_branch",
+            "explicit_birth_year_ganzhi",
+            "derived_from_birth_date",
+            "missing",
+        ]
+        | None
     ) = None
     age_boundary_classically_verified: Literal[False] | None = None
     birth_year_calendar_boundary_verified: Literal[False] | None = None
@@ -2953,6 +3024,7 @@ class JinkouYearFate(PartialOutput):
                 birth_year_ganzhi=self.birth_year_ganzhi,
                 age=self.age_ordinal,
                 gender=self.gender,
+                age_basis=self.age_basis or "explicit_one_based_ordinal",
             )
             actual = self.model_dump(exclude_unset=True)
             if any(actual[k] != expected[k] for k in actual.keys() & expected.keys()):
@@ -2998,7 +3070,13 @@ class JinkouNatalCourse(PartialOutput):
     birth_year_ganzhi: str | None = None
     natal_branch: str | None = None
     natal_branch_source: (
-        Literal["explicit_natal_branch", "explicit_birth_year_ganzhi", "missing"] | None
+        Literal[
+            "explicit_natal_branch",
+            "explicit_birth_year_ganzhi",
+            "derived_from_birth_date",
+            "missing",
+        ]
+        | None
     ) = None
     missing_inputs: list[str] | None = None
     course_basis: Literal["natal_branch_as_ground_reading"] | None = None

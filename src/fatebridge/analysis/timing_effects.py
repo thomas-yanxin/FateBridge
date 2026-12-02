@@ -6,12 +6,15 @@ from datetime import datetime
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
+from dateutil.tz import resolve_imaginary
+
 from fatebridge.core.almanac import (
     DEFAULT_TIMEZONE,
     elapsed_days_between,
     get_bazi_year,
     localize_datetime,
 )
+from fatebridge.core.bazi.calendar import BaZiCalendar
 from fatebridge.core.bazi.policies import YearBoundaryPolicy, ZiHourPolicy
 from fatebridge.core.bazi.relations import (
     ELEMENT_TO_EN,
@@ -31,6 +34,7 @@ from fatebridge.utils.civil_time import (
 )
 from fatebridge.utils.civil_time import utc_ordering_key
 from fatebridge.utils.data import BRANCH_HIDDEN_STEMS, Element, get_shishen
+from fatebridge.utils.timezones import parse_timezone_name
 
 
 class ElementShareChange(TypedDict):
@@ -182,6 +186,95 @@ class TimingEffectsAnalysis:
             moment = localize_datetime(analysis_moment, timezone_name)
             instant = utc_ordering_key(moment)
             context["analysis_at"] = moment.isoformat()
+            if "hour" not in birth_pillars:
+                tzinfo = parse_timezone_name(timezone_name)
+                birth_day = resolution.birth.date()
+                endpoint_dts = (
+                    (
+                        "00:00:00",
+                        resolve_imaginary(
+                            datetime(
+                                birth_day.year, birth_day.month, birth_day.day, 0, 0, 0
+                            ).replace(tzinfo=tzinfo)
+                        ),
+                    ),
+                    (
+                        "23:59:59",
+                        resolve_imaginary(
+                            datetime(
+                                birth_day.year,
+                                birth_day.month,
+                                birth_day.day,
+                                23,
+                                59,
+                                59,
+                                999999,
+                            ).replace(tzinfo=tzinfo)
+                        ),
+                    ),
+                )
+                endpoint_records: list[dict[str, Any]] = []
+                endpoint_states: list[tuple[str, str | None]] = []
+                endpoint_first_starts: list[datetime] = []
+                for clock_label, ep_dt in endpoint_dts:
+                    ep_pillars = BaZiCalendar.get_four_pillars(
+                        ep_dt,
+                        timezone_name=timezone_name,
+                        civil_datetime=ep_dt,
+                    )
+                    ep_res = TimingAnalysis.resolve_dayun_start(
+                        ep_dt, gender, timezone_name
+                    )
+                    ep_timeline = TimingAnalysis.build_dayun_timeline(
+                        ep_res, gender, ep_pillars["month"], timezone_name
+                    )
+                    ep_start_at = parse_iso_datetime(ep_timeline["start_at"])
+                    endpoint_first_starts.append(ep_start_at)
+                    ep_seq = ep_timeline["periods"]
+                    if instant < utc_ordering_key(ep_start_at):
+                        ep_state: tuple[str, str | None] = ("before_dayun", None)
+                    else:
+                        matched = next(
+                            (
+                                item
+                                for item in ep_seq
+                                if utc_ordering_key(
+                                    parse_iso_datetime(item["start_at"])
+                                )
+                                <= instant
+                                < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                            ),
+                            None,
+                        )
+                        ep_state = (
+                            ("active", matched["pillar"])
+                            if matched is not None
+                            else ("beyond_calculation", None)
+                        )
+                    endpoint_states.append(ep_state)
+                    endpoint_records.append(
+                        {
+                            "birth_clock": clock_label,
+                            "status": ep_state[0],
+                            "dayun_pillar": ep_state[1],
+                            "first_start_at": ep_start_at.isoformat(),
+                        }
+                    )
+                if len(set(endpoint_states)) > 1:
+                    earliest_start = min(endpoint_first_starts, key=utc_ordering_key)
+                    latest_start = max(endpoint_first_starts, key=utc_ordering_key)
+                    return {
+                        "status": "dayun_boundary_uncertain",
+                        "message": "出生时辰未知，分析时刻落于当日不同生时对应的大运交运边界区间内，无法确定单一在运状态。",
+                        "onset_window": {
+                            "earliest_start_at": earliest_start.isoformat(),
+                            "latest_start_at": latest_start.isoformat(),
+                        },
+                        "candidates": endpoint_records,
+                        "child_limit": timeline["child_limit"],
+                        "first_dayun": sequence[0],
+                        "timing_context": context,
+                    }
             start_at = parse_iso_datetime(timeline["start_at"])
             before_start = instant < utc_ordering_key(start_at)
             period_index = next(

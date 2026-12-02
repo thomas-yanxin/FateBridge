@@ -46,7 +46,11 @@ from fatebridge.core.jpl_ephemeris import (
     prepare_jpl_call,
 )
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.runtime import get_configured_fatebridge_home, get_jpl_file
+from fatebridge.utils.runtime import (
+    get_configured_fatebridge_home,
+    get_home_env_key,
+    get_jpl_file,
+)
 
 try:  # pragma: no cover - optional runtime dependency
     import swisseph as swe
@@ -60,6 +64,10 @@ except ImportError:  # pragma: no cover - exercised only in minimal installs
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 EPHEMERIS_LOCK = RLock()
 _configured_path: str | None = None
+_explicit_configured_path: bool = False
+_auto_configured_snapshot: (
+    tuple[tuple[str | None, str | None, str | None, str | None], str | None] | None
+) = None
 _EPHEMERIS_GENERATION: int = 0
 THREAD_STATE = local()
 # Some native builds share this path across threads. Keep both caches under
@@ -149,12 +157,31 @@ def default_ephe_dir() -> str | None:
     return None
 
 
+def _env_ephemeris_snapshot() -> tuple[str | None, str | None, str | None, str | None]:
+    return (*get_home_env_key(), get_jpl_file())
+
+
 def configured_ephemeris_path() -> str | None:
     """Return the selected path, including Swiss's nonempty environment override."""
+    global _configured_path, _auto_configured_snapshot, _EPHEMERIS_GENERATION
     with EPHEMERIS_LOCK:
-        return _validated_ephemeris_path(
-            os.environ.get("SE_EPHE_PATH") or _configured_path
-        )
+        if env_path := os.environ.get("SE_EPHE_PATH"):
+            return _validated_ephemeris_path(env_path)
+        if _explicit_configured_path:
+            return _validated_ephemeris_path(_configured_path)
+        env_snapshot = _env_ephemeris_snapshot()
+        if _auto_configured_snapshot is not None:
+            snap_env, snap_path = _auto_configured_snapshot
+            if _configured_path != snap_path or snap_env == env_snapshot:
+                return _validated_ephemeris_path(_configured_path)
+        elif _configured_path is not None:
+            return _validated_ephemeris_path(_configured_path)
+        resolved = _validated_ephemeris_path(default_ephe_dir())
+        if resolved != _configured_path:
+            _EPHEMERIS_GENERATION += 1
+        _configured_path = resolved
+        _auto_configured_snapshot = (env_snapshot, resolved)
+        return resolved
 
 
 def effective_ephemeris_search_path() -> str | None:
@@ -180,14 +207,14 @@ def configure_ephemeris_path(path: str | None = None) -> str | None:
     Direct calls also initialise the path in their calling thread; configuring
     the importing thread alone is insufficient for a fresh REST worker.
     """
-    global _configured_path, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
+    global _configured_path, _explicit_configured_path, _auto_configured_snapshot, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
     with EPHEMERIS_LOCK:
         _EPHEMERIS_GENERATION += 1
         if swe is None:
             return None
+        env_se_ephe = os.environ.get("SE_EPHE_PATH")
         resolved = _validated_ephemeris_path(
-            os.environ.get("SE_EPHE_PATH")
-            or (path if path is not None else default_ephe_dir())
+            env_se_ephe or (path if path is not None else default_ephe_dir())
         )
         # Initialisation and reset also matter with no custom data directory.
         swe.set_ephe_path(resolved or "")
@@ -195,6 +222,12 @@ def configure_ephemeris_path(path: str | None = None) -> str | None:
         THREAD_STATE.signature = signature
         _LAST_APPLIED_PATH = signature
         _configured_path = resolved
+        _explicit_configured_path = path is not None and not env_se_ephe
+        _auto_configured_snapshot = (
+            (_env_ephemeris_snapshot(), resolved)
+            if (path is None and not env_se_ephe)
+            else None
+        )
         return resolved
 
 
@@ -227,8 +260,13 @@ def preserve_ephemeris_path() -> Iterator[None]:
 
 
 def _maybe_auto_download_swiss_ephemeris() -> str | None:
-    global _configured_path, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
-    if swe is None or os.environ.get("SE_EPHE_PATH") or _configured_path is not None:
+    global _configured_path, _auto_configured_snapshot, _LAST_APPLIED_PATH, _EPHEMERIS_GENERATION
+    if (
+        swe is None
+        or os.environ.get("SE_EPHE_PATH")
+        or _explicit_configured_path
+        or _configured_path is not None
+    ):
         return _configured_path
     if not is_auto_download_enabled("se1"):
         return None
@@ -244,6 +282,7 @@ def _maybe_auto_download_swiss_ephemeris() -> str | None:
         THREAD_STATE.signature = signature
         _LAST_APPLIED_PATH = signature
         _configured_path = resolved
+        _auto_configured_snapshot = (_env_ephemeris_snapshot(), resolved)
         _EPHEMERIS_GENERATION += 1
     return resolved
 
@@ -350,8 +389,3 @@ def native_ephemeris_errors(
     if isinstance(swe_error, type) and issubclass(swe_error, BaseException):
         return (swe_error, RuntimeError, OSError, OverflowError, ValueError)
     return (RuntimeError, OSError, OverflowError, ValueError)
-
-
-# Apply any operator-supplied ephemeris path at import time so it is in effect
-# before the first calc_ut call, regardless of which module imports swe first.
-configure_ephemeris_path()

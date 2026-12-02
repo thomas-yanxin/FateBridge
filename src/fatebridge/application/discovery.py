@@ -6,7 +6,7 @@ import difflib
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Literal, get_args
 
@@ -24,7 +24,6 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
-    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )
@@ -113,7 +112,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "enneagram",
             }
         ),
-        intents=frozenset({"natal", "timing"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -161,7 +159,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "liuren_chart",
             }
         ),
-        intents=frozenset({"compatibility"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -203,7 +200,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "numerology",
             }
         ),
-        intents=frozenset({"natal", "timing"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -241,7 +237,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "solar_return",
             }
         ),
-        intents=frozenset({"timing"}),
     ),
     _TopicExpansion(
         terms=frozenset({"健康", "身体", "养生", "疾厄", "health"}),
@@ -264,7 +259,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "ipip_big_five",
             }
         ),
-        intents=frozenset({"natal"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -298,7 +292,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "jungian_type",
             }
         ),
-        intents=frozenset({"event_divination", "timing"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -328,7 +321,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "solar_terms_for_year",
             }
         ),
-        intents=frozenset({"event_divination"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -361,7 +353,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "astrocartography",
             }
         ),
-        intents=frozenset({"spatial"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -392,7 +383,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
             }
         ),
         traditions=frozenset({"psychometrics"}),
-        intents=frozenset({"natal"}),
     ),
     _TopicExpansion(
         terms=frozenset(
@@ -424,7 +414,6 @@ _TOPIC_QUERY_EXPANSIONS: tuple[_TopicExpansion, ...] = (
                 "suzhan",
             }
         ),
-        intents=frozenset({"event_divination"}),
     ),
     _TopicExpansion(
         terms=frozenset({"印占", "印度占星", "吠陀", "吠陀占星", "达莎", "jyotish"}),
@@ -487,16 +476,12 @@ class DiscoveryQuery(BaseModel):
         if isinstance(value, str):
             parts = [part.strip() for part in value.split(",") if part.strip()]
             if not parts:
-                raise PydanticCustomError(
-                    "empty_tools", "tools 至少包含一个工具名", {"path": "tools"}
-                )
+                raise PydanticCustomError("empty_tools", "tools 至少包含一个工具名")
             return parts
         if isinstance(value, (list, tuple)):
             parts = [str(item).strip() for item in value if str(item).strip()]
             if not parts:
-                raise PydanticCustomError(
-                    "empty_tools", "tools 至少包含一个工具名", {"path": "tools"}
-                )
+                raise PydanticCustomError("empty_tools", "tools 至少包含一个工具名")
             return parts
         raise ValueError("tools 须为工具名列表或逗号分隔字符串")
 
@@ -627,9 +612,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
         if score > 0:
             scored.append((spec, matched_tokens, score))
 
-    full_matches = [item for item in scored if item[1] == len(tokens)]
-    candidates = full_matches if full_matches else scored
-    candidates.sort(
+    scored.sort(
         key=lambda item: (
             -item[1],
             -item[2],
@@ -637,7 +620,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
             item[0].name,
         )
     )
-    return [item[0] for item in candidates]
+    return [item[0] for item in scored]
 
 
 def _build_input_mode_counts(pool: list[ToolSpec]) -> dict[str, int]:
@@ -1003,20 +986,30 @@ def _resolve_requested_tools(
     allowed_names: set[str] | None,
 ) -> ServiceResult:
     """Resolve tool/tools requests against facet filters with partial-match tolerance."""
-    facet_pool = select_specs(
+    structural_pool = select_specs(
         specs,
         family=query.family,
         intent=query.intent,
         tradition=query.tradition,
         input_mode=query.input_mode,
-        q=query.q,
         allowed_names=allowed_names,
     )
     requested_names = list(
         dict.fromkeys([query.tool] if query.tool is not None else (query.tools or []))
     )
     full_by_name = {spec.name: spec for spec in pool}
-    filtered_by_name = {spec.name: spec for spec in facet_pool}
+    structural_by_name = {spec.name: spec for spec in structural_pool}
+    q_tokens = (
+        list(
+            dict.fromkeys(
+                tok
+                for part in _QUERY_SPLIT_RE.split(query.q.strip())
+                if (tok := part.casefold())
+            )
+        )
+        if query.q
+        else []
+    )
     batch_allowed = (
         query.family is None
         and query.intent is None
@@ -1025,25 +1018,22 @@ def _resolve_requested_tools(
         and query.q is None
     )
     suggestion_candidates = sorted(
-        set(filtered_by_name) | ({"batch"} if batch_allowed else set())
+        set(structural_by_name) | ({"batch"} if batch_allowed else set())
     )
-
-    if effective_detail == "brief":
-        register_request_profiles(
-            filtered_by_name[name]
-            for name in requested_names
-            if name in filtered_by_name
-        )
 
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
     for name in requested_names:
         if name == "batch" and batch_allowed:
-            batch_rec = describe_batch_interface(detail=effective_detail)
+            batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
             batch_rec.pop("detail", None)
             records.append(batch_rec)
-        elif name in filtered_by_name:
-            records.append(describe(filtered_by_name[name]))
+        elif name in structural_by_name:
+            spec = structural_by_name[name]
+            if q_tokens and _score_spec_for_tokens(spec, q_tokens)[1] <= 0:
+                unmatched.append({"tool": name, "code": "filtered_out"})
+            else:
+                records.append(describe(spec))
         elif name == "batch" or name in full_by_name:
             unmatched.append({"tool": name, "code": "filtered_out"})
         else:
@@ -1225,8 +1215,6 @@ def discover_specs(
             "by_intent": _build_by_intent_index(selected),
         }
 
-    if effective_detail == "brief":
-        register_request_profiles(selected)
     records = [describe(spec) for spec in selected]
     return _build_tool_list_envelope(
         records,
@@ -1239,9 +1227,13 @@ def discover_specs(
     )
 
 
-def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceResult:
+def describe_batch_interface(
+    detail: DiscoveryDetail | None = None,
+    *,
+    specs: Sequence[ToolSpec] | None = None,
+) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
-    example_input = batch_example_input()
+    example_input = batch_example_input(specs=specs)
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {
         "tool": "batch",

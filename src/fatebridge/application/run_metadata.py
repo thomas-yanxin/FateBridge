@@ -16,6 +16,46 @@ from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 
 DEFAULT_ENGINE = "fatebridge-offline"
 
+_EPHEMERIS_MODEL_SINGULAR_KEYS = (
+    "ephemeris_model",
+    "solar_ephemeris_model",
+    "anchor_ephemeris_model",
+    "winter_anchor_ephemeris_model",
+)
+_EPHEMERIS_MODEL_COLLECTION_KEYS = (
+    "ephemeris_models",
+    "sun_ephemeris_models",
+    "solar_ephemeris_models_observed",
+    "ephemeris_models_observed",
+    "planetary_models",
+    "models_by_body",
+)
+_KNOWN_EPHEMERIS_MODELS = frozenset({"swieph", "swisseph", "jpl", "jpleph", "mixed"})
+_NON_PHYSICAL_EPHEMERIS_BODIES = frozenset(
+    {
+        "north_node",
+        "south_node",
+        "mean_node",
+        "true_node",
+        "rahu",
+        "ketu",
+        "mean_apogee",
+        "lilith",
+        "part_of_fortune",
+        "vertex",
+        "east_point",
+        "asc",
+        "mc",
+    }
+)
+_IGNORED_EPHEMERIS_MODEL_VALUES = frozenset(
+    {
+        "analytical_mean_node",
+        "swisseph_analytical_mean_node",
+        "swisseph_analytical_mean_apogee",
+    }
+)
+
 
 @dataclass(frozen=True, kw_only=True)
 class RuntimeInspection:
@@ -94,12 +134,53 @@ def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
                                 engine = engine_precision
                                 break
 
-            model = current.get("ephemeris_model")
-            if isinstance(model, str) and model:
+            observed_models: list[str] = []
+            for key in _EPHEMERIS_MODEL_SINGULAR_KEYS:
+                val = current.get(key)
+                if (
+                    isinstance(val, str)
+                    and val
+                    and val not in _IGNORED_EPHEMERIS_MODEL_VALUES
+                ):
+                    observed_models.append(val)
+            raw_model = current.get("model")
+            if isinstance(raw_model, str) and (
+                raw_model in _KNOWN_EPHEMERIS_MODELS
+                or is_downgraded_ephemeris_model(raw_model)
+            ):
+                observed_models.append(raw_model)
+            for key in _EPHEMERIS_MODEL_COLLECTION_KEYS:
+                coll = current.get(key)
+                if isinstance(coll, dict):
+                    for body_key, val in coll.items():
+                        if (
+                            isinstance(body_key, str)
+                            and body_key in _NON_PHYSICAL_EPHEMERIS_BODIES
+                        ):
+                            continue
+                        if (
+                            isinstance(val, str)
+                            and val
+                            and val not in _IGNORED_EPHEMERIS_MODEL_VALUES
+                        ):
+                            observed_models.append(val)
+                elif isinstance(coll, (list, tuple, set, frozenset)):
+                    for val in coll:
+                        if (
+                            isinstance(val, str)
+                            and val
+                            and val not in _IGNORED_EPHEMERIS_MODEL_VALUES
+                        ):
+                            observed_models.append(val)
+
+            for model in observed_models:
                 model_is_downgraded = is_downgraded_ephemeris_model(model)
                 if ephemeris_model is None or (
                     model_is_downgraded
-                    and not is_downgraded_ephemeris_model(ephemeris_model)
+                    and (
+                        not is_downgraded_ephemeris_model(ephemeris_model)
+                        or (ephemeris_model == "mixed" and model != "mixed")
+                    )
                 ):
                     ephemeris_model = model
                 if not has_downgraded_model:

@@ -4,10 +4,9 @@ from __future__ import annotations
 
 from datetime import datetime
 from fractions import Fraction
-from functools import lru_cache
 from typing import Any
 
-from fatebridge.core.almanac import get_bazi_year
+from fatebridge.core.almanac import _solar_terms_for_context_year, get_bazi_year
 from fatebridge.core.astro import runtime
 from fatebridge.core.astro.birth import AstroBirthInfo
 from fatebridge.core.astro.lunar_mansions import (
@@ -21,7 +20,7 @@ from fatebridge.core.astro.lunar_mansions import (
 )
 from fatebridge.core.astro.native_coordinates import require_spherical_coordinates
 from fatebridge.core.astro.native_motion import require_longitude_speed
-from fatebridge.core.ephemeris_runtime import configured_ephemeris_path, solcross_tt
+from fatebridge.core.ephemeris_runtime import configured_ephemeris_path
 from fatebridge.core.guolao.moira import (
     PURPLE_CLOUDS_MODEL_ID,
     PURPLE_CLOUDS_RATE_DEG_PER_DAY,
@@ -42,18 +41,22 @@ __all__ = [
 ]
 
 
-@lru_cache(maxsize=128)
 def _lichun_jd_tt(year: int) -> float:
-    """Fast Sun = 315° LiChun instant via C swe.solcross (<0.1 ms)."""
-    if runtime.swe is None:
-        raise RuntimeError("Swiss Ephemeris is required for fast LiChun calculation")
-    jan1_tt = runtime.swe.julday(year, 1, 1, 0.0, runtime.swe.GREG_CAL)
-    jd_tt, _ = solcross_tt(315.0, jan1_tt, runtime.swe.FLG_SWIEPH)
-    return jd_tt
+    """Shared almanac Sun = 315° LiChun TT instant, cache-keyed on ephemeris config."""
+    term = _solar_terms_for_context_year(year, "UTC", year, term_index=2)[0]
+    if term.tt_instant is not None:
+        return term.tt_instant.as_float()
+    if term.point is not None:
+        from fatebridge.core.astro.time_scales import ephemeris_time
+
+        times = ephemeris_time(term.point.as_calendar())
+        if times.tt is not None:
+            return times.tt.as_float()
+    raise RuntimeError("无法解析该年份的立春星历 TT 时刻")
 
 
 def fast_lichun_year(local_dt: datetime, jd_tt: float) -> int:
-    """Determine the LiChun-anchored year in <0.1 ms without full 24-term almanac scan."""
+    """Determine the LiChun-anchored year using shared almanac solar term boundaries."""
     year = local_dt.year
     if runtime.swe is not None:
         lichun_tt = _lichun_jd_tt(year)

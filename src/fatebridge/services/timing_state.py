@@ -155,6 +155,16 @@ def format_dayun_section(
             section["first_start_at"] = dayun_analysis["timing_context"]["timeline"][
                 "start_at"
             ]
+    elif dayun_analysis.get("status") == "dayun_boundary_uncertain":
+        section = {
+            "status": "dayun_boundary_uncertain",
+            "current_dayun": None,
+            "message": dayun_analysis.get("message", "大运交运边界不确定"),
+            "onset_window": dayun_analysis["onset_window"],
+            "candidates": dayun_analysis["candidates"],
+            "child_limit": dayun_analysis.get("child_limit") or {},
+            "first_dayun": dayun_analysis.get("first_dayun"),
+        }
     else:
         section = {
             "status": dayun_analysis.get("status"),

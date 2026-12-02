@@ -182,6 +182,7 @@ asyncio.run(verify_default_app())
 """
     environment = os.environ.copy()
     environment.pop("FATEBRIDGE_MCP_FAMILIES", None)
+    environment.pop("FATEBRIDGE_DISABLE_DOTENV", None)
     child = subprocess.run(
         [sys.executable, "-c", script, str(dotenv)],
         env=environment,

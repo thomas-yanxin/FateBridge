@@ -263,16 +263,26 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         "birth_place": "北京",
     }
 
-    # 1. Clean clock-free fields projection -> no run_metadata at all
+    # 1. Clean clock-free fields projection -> no run_metadata at all; explicit run_id -> exact leaf
     clean = fatebridge.run("ziwei_birth_chart", bazi_birth, fields=["ming_gong"])
     assert set(clean) == {"ming_gong"}
+    clean_id = fatebridge.run(
+        "ziwei_birth_chart", bazi_birth, fields=["run_metadata.run_id"]
+    )
+    assert set(clean_id) == {"run_metadata"}
+    assert set(clean_id["run_metadata"]) == {"run_id"}
 
-    # 2. Explicit receipt field projection -> returns exact requested run_metadata leaf
+    # 2. Explicit receipt field projection preserves any active ephemeris degradation alert alongside run_id
     explicit_id = fatebridge.run(
         "bazi_overview", bazi_birth, fields=["run_metadata.run_id"]
     )
     assert set(explicit_id) == {"run_metadata"}
-    assert set(explicit_id["run_metadata"]) == {"run_id"}
+    expected_meta_keys = (
+        {"run_id", "engine_is_approximate", "ephemeris_model", "warnings"}
+        if explicit_id["run_metadata"].get("engine_is_approximate") is True
+        else {"run_id"}
+    )
+    assert set(explicit_id["run_metadata"]) == expected_meta_keys
     assert isinstance(explicit_id["run_metadata"]["run_id"], str)
     assert explicit_id["run_metadata"]["run_id"]
 
@@ -312,19 +322,25 @@ def test_fields_projection_cleanliness_actionable_alerts_and_audit_typo_suggesti
         audited_proj["run_metadata"].get("omitted_views") or []
     )
 
-    # 6. fields=["four_pillars", "audit"] enables audit receipt while projecting strictly
+    # 6. fields=["four_pillars", "audit"] returns projected fields + domain audit fields + full receipt
     fields_with_audit = fatebridge.run(
         "bazi_overview",
         bazi_birth,
         fields=["four_pillars", AUDIT_VIEW_NAME],
     )
-    assert set(fields_with_audit) == {"four_pillars", "run_metadata"}
+    assert {"four_pillars", "analysis_type", "run_metadata"} <= set(fields_with_audit)
+    assert "day_master" not in fields_with_audit
     assert FULL_RECEIPT_KEYS <= set(fields_with_audit["run_metadata"])
 
-    # 6b. fields=["audit"] alone returns only run_metadata (never leaks unrequested domain keys)
+    # 6b. fields=["audit"] returns domain audit fields + full receipt, while fields=["run_metadata"] is receipt-only
     audit_only = fatebridge.run("bazi_overview", bazi_birth, fields=[AUDIT_VIEW_NAME])
-    assert set(audit_only) == {"run_metadata"}
+    assert {"analysis_type", "run_metadata"} <= set(audit_only)
+    assert "four_pillars" not in audit_only
+    assert "day_master" not in audit_only
     assert FULL_RECEIPT_KEYS <= set(audit_only["run_metadata"])
+    receipt_only = fatebridge.run("bazi_overview", bazi_birth, fields=["run_metadata"])
+    assert set(receipt_only) == {"run_metadata"}
+    assert FULL_RECEIPT_KEYS <= set(receipt_only["run_metadata"])
 
     # 7. View-name fields + composable include + fields on bazi_timing and ziwei_timing
     timing_view_proj = fatebridge.run(

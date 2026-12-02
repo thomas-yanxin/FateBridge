@@ -234,6 +234,26 @@ class ToolSpec:
         return tuple(dict.fromkeys(active))
 
     def __getattribute__(self, name: str) -> Any:
+        if name == "required_output_fields":
+            attrs = object.__getattribute__(self, "__dict__")
+            explicit = attrs.get("required_output_fields", ())
+            if explicit:
+                return explicit
+            output_model = self.output_model
+            if output_model is None:
+                return ()
+            from fatebridge.core.public_output import is_audit_schema_field
+
+            derived = tuple(
+                field_name
+                for field_name, field_info in output_model.model_fields.items()
+                if not is_audit_schema_field(field_name, field_info, depth=0)
+                and isinstance(field_info.json_schema_extra, dict)
+                and field_info.json_schema_extra.get("x-fatebridge-full-result")
+                == "non_null"
+            )
+            object.__setattr__(self, "required_output_fields", derived)
+            return derived
         if name == "output_model":
             attrs = object.__getattribute__(self, "__dict__")
             value = attrs.get("output_model", _UNSET_OUTPUT_MODEL)

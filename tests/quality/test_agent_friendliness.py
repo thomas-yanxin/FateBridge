@@ -415,7 +415,7 @@ def test_every_tool_delivers_default_within_budget() -> None:
     for spec in all_catalog():
         request = spec.request_model.model_validate(example_input(spec))
         raw = execute_with_receipt(spec, request, options=options)
-        delivered = deliver_response(raw, spec=spec)
+        delivered = deliver_response(raw, spec=spec, request=request)
         size = len(json.dumps(delivered, ensure_ascii=False).encode("utf-8"))
         assert size <= 10240, f"{spec.name} default output too large: {size} bytes"
 

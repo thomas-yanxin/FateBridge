@@ -324,13 +324,17 @@ class MayanCompatibilityOutput(PartialOutput):
 
 
 class DestinyCycleYearEntryOutput(PartialOutput):
-    cycle_year: int = Field(ge=0, le=51)
-    gregorian_year: int
+    cycle_year: Annotated[int | None, FULL_FACT] = Field(default=None, ge=0, le=51)
+    gregorian_year: Annotated[int | None, FULL_FACT] = None
     solar_return_date: str | None = None
-    destiny_castle_quarter: int = Field(ge=1, le=4)
-    destiny_castle_quarter_color: ColorType
-    destiny_castle_quarter_position: int = Field(ge=1, le=13)
-    is_hunab_ku_leap_day: bool
+    destiny_castle_quarter: Annotated[int | None, FULL_FACT] = Field(
+        default=None, ge=1, le=4
+    )
+    destiny_castle_quarter_color: Annotated[ColorType | None, FULL_FACT] = None
+    destiny_castle_quarter_position: Annotated[int | None, FULL_FACT] = Field(
+        default=None, ge=1, le=13
+    )
+    is_hunab_ku_leap_day: Annotated[bool | None, FULL_FACT] = None
     adjacent_before_kin: int | None = Field(default=None, ge=1, le=260)
     adjacent_after_kin: int | None = Field(default=None, ge=1, le=260)
     kin: int | None = Field(default=None, ge=1, le=260)

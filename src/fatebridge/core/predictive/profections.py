@@ -255,6 +255,7 @@ def build_given_year_payload(
     transit_hits: list[dict[str, Any]] | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     zone = parse_timezone_name(analysis_timezone)
     year_start_iso = annual_profection.get("year_start")
@@ -291,6 +292,7 @@ def build_given_year_payload(
         timezone_name=analysis_timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
+        high_latitude_fallback=high_latitude_fallback,
     )
     natal_asc_resolved = is_ascendant_resolved(natal_subject)
     given_year_asc_resolved = is_ascendant_resolved(given_year_subject)

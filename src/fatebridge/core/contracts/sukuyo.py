@@ -2,8 +2,15 @@
 
 from __future__ import annotations
 
+from typing import Annotated, Literal
+
 from fatebridge.core.contracts.astro import LocalChart
-from fatebridge.core.contracts.base import OpenJsonValue, PartialOutput, ProjectedOutput
+from fatebridge.core.contracts.base import (
+    FULL_FACT,
+    OpenJsonValue,
+    PartialOutput,
+    ProjectedOutput,
+)
 from fatebridge.core.contracts.guolao import GuolaoBoundary, GuolaoMansion
 from fatebridge.core.receipt_models import Object, RunMetadata
 
@@ -683,7 +690,7 @@ class SukuyoRyohan(PartialOutput):
     month_start_luminary: str | None = None
     matched_window: dict[str, int] | None = None
     relation_inverted: bool | None = None
-    effective_assessment: str | None = None
+    effective_assessment: Literal["吉", "凶", "反吉", "反凶"] | None = None
     special_days_inverted: bool | None = None
     inverted_special_labels: list[str] | None = None
     rasetsu_present: bool | None = None
@@ -762,7 +769,6 @@ class SukuyoRelation(PartialOutput):
     pair: str | None = None
     distance: str | None = None
     distance_rule: str | None = None
-    meaning: str | None = None
     self_su27: str | None = None
     other_su27: str | None = None
     offset: int | None = None
@@ -851,12 +857,12 @@ class SuzhanAnalysisContext(PartialOutput):
 
 class SuzhanOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
-    analysis_context: SuzhanAnalysisContext | None = None
+    analysis_context: Annotated[SuzhanAnalysisContext | None, FULL_FACT] = None
     analysis_type: str | None = None
     astronomy: SuzhanAstronomy | None = None
     chart: LocalChart | None = None
-    params: Object | None = None
-    sukuyo: SukuyoDay | None = None
+    params: Annotated[Object | None, FULL_FACT] = None
+    sukuyo: Annotated[SukuyoDay | None, FULL_FACT] = None
     validation: Object | None = None
 
 
@@ -865,9 +871,9 @@ class SukuyoCompatibilityOutput(ProjectedOutput):
     analysis_type: str | None = None
     candidate_relation_analysis: SukuyoCandidateAnalysis | None = None
     pair: str | None = None
-    person1: SukuyoPerson | None = None
+    person1: Annotated[SukuyoPerson | None, FULL_FACT] = None
     person1_to_person2: SukuyoRelation | None = None
-    person2: SukuyoPerson | None = None
+    person2: Annotated[SukuyoPerson | None, FULL_FACT] = None
     person2_to_person1: SukuyoRelation | None = None
-    status: str | None = None
+    status: Annotated[str | None, FULL_FACT] = None
     su27_basis: str | None = None

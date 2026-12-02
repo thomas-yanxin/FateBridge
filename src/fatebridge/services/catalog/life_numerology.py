@@ -23,14 +23,6 @@ SPECS: list[ToolSpec] = [
         output_model_loader=request_model_ref(
             "fatebridge.core.contracts.life_numerology", "NumerologyOutput"
         ),
-        required_output_fields=(
-            "birth_date",
-            "life_path",
-            "life_path_straight_sum",
-            "natal_grid",
-            "life_code_triangle",
-            "provenance",
-        ),
         summary=(
             "西方生命灵数与生命密码：毕达哥拉斯/迦勒底灵数（主命数、天赋数、九宫格与连线、"
             "五层倒三角生命密码、高峰/挑战/生命周期）、姓名数字、个人流年流月流日及双人合盘。"

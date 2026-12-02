@@ -7,6 +7,8 @@ from typing import Literal
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 from typing_extensions import TypedDict
 
+from fatebridge.utils.input_guards import StrictNumericBaseModel
+
 # Existing service limits, shared with the public individual-birth contract.
 # Publishing them does not extend the independently validated calendar range.
 MIN_PERSON_BIRTH_YEAR = 1900
@@ -50,7 +52,7 @@ class _BirthClockComponents(TypedDict, total=False):
     birth_second: int
 
 
-class PersonInfo(BaseModel):
+class PersonInfo(StrictNumericBaseModel):
     """个人信息模型"""
 
     name: str | None = Field(default="未提供", description="姓名（可选）")

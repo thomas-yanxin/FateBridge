@@ -13,9 +13,9 @@ from fatebridge.core.contracts.base import (
     ProjectedOutput,
 )
 from fatebridge.core.contracts.common import (
-    AnalysisContext,
     CalendarContext,
     FourPillars,
+    SanShiAnalysisContext,
 )
 from fatebridge.core.receipt_models import Object, RunMetadata
 
@@ -171,7 +171,7 @@ class Qimen(PartialOutput):
 
 class QimenOutput(ProjectedOutput, Qimen):
     run_metadata: RunMetadata | None = None
-    analysis_context: AnalysisContext | None = None
+    analysis_context: SanShiAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
     four_pillars: FourPillars | None = None

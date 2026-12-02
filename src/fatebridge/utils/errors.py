@@ -6,12 +6,16 @@ import difflib
 import logging
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from traceback import walk_tb
-from typing import Any, get_args, get_origin
+from typing import Annotated, Any, Literal, get_args, get_origin
 
 from pydantic import BaseModel, ValidationError
 from pydantic_core import ErrorDetails, PydanticCustomError
 
-from fatebridge.utils.typing_utils import non_none_branches
+from fatebridge.utils.typing_utils import (
+    UNION_ORIGINS,
+    non_none_branches,
+    unwrap_annotated,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -161,6 +165,7 @@ class EphemerisSourceError(DomainSourceError, ValueError):
         "nominal_source_mismatch": "Physical ephemeris source differs between the nominal chart and recalculated same-epoch factors",
         "fictitious_identity": "Fictitious element slot does not identify the requested Hamburg factor; cannot label an unrelated orbit as a Hamburg factor",
         "ayanamsha_unavailable": "Native sidereal ayanamsha calculation is unavailable",
+        "required_swiss_backend_unavailable": "Required Swiss Ephemeris data files are unavailable; analytical Moshier fallback is disallowed when require_swiss_files=true",
     }
 
     def __init__(self, reason: str) -> None:
@@ -283,15 +288,75 @@ _EXTRA_FIELD_SYNONYMS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _resolve_model_fields_at_loc(
+def _non_none_raw_branches(annotation: object) -> list[object]:
+    """Flatten top-level union branches while preserving outer Annotated metadata."""
+    if get_origin(annotation) in UNION_ORIGINS:
+        branches: list[object] = []
+        for member in get_args(annotation):
+            if member is type(None):
+                continue
+            branches.extend(_non_none_raw_branches(member))
+        return branches
+    return [annotation]
+
+
+def _match_discriminated_union_members(
+    cursor_types: Sequence[object], tag: str
+) -> list[object]:
+    """If cursor_types contains a discriminated union matching tag, return its matched members."""
+    matched: list[object] = []
+    for candidate in cursor_types:
+        for branch in _non_none_raw_branches(candidate):
+            if get_origin(branch) is not Annotated:
+                continue
+            args = get_args(branch)
+            base = args[0]
+            discriminator: str | None = None
+            for meta in args[1:]:
+                disc = getattr(meta, "discriminator", None)
+                if isinstance(disc, str):
+                    discriminator = disc
+                    break
+            if discriminator is None:
+                continue
+            for member in non_none_branches(base):
+                if not (isinstance(member, type) and issubclass(member, BaseModel)):
+                    continue
+                field_info = member.model_fields.get(discriminator)
+                if field_info is None or field_info.annotation is None:
+                    continue
+                lit_type = unwrap_annotated(field_info.annotation)
+                if get_origin(lit_type) is Literal and tag in get_args(lit_type):
+                    matched.append(member)
+    return matched
+
+
+def _resolve_loc_and_fields(
     root_model: type[BaseModel] | None,
     loc: tuple[str | int, ...],
-) -> set[str] | None:
-    """Walk Pydantic error location path to recover allowed fields of the failing container model."""
+) -> tuple[tuple[str | int, ...], set[str] | None]:
+    """Walk Pydantic error loc, stripping synthetic discriminator tags and resolving container fields."""
     if root_model is None:
-        return None
+        return loc, None
     cursor_types: list[object] = [root_model]
-    for part in loc[:-1]:
+    public_loc: list[str | int] = []
+    container_types: list[object] | None = None
+
+    for idx, part in enumerate(loc):
+        is_last = idx == len(loc) - 1
+        if isinstance(part, str):
+            matched_members = _match_discriminated_union_members(cursor_types, part)
+            if matched_members:
+                # Discriminator tag added by Pydantic is not a caller-facing path segment.
+                cursor_types = matched_members
+                if is_last:
+                    container_types = cursor_types
+                continue
+        if is_last:
+            container_types = cursor_types
+            public_loc.append(part)
+            break
+        public_loc.append(part)
         next_types: list[object] = []
         expanded_cursor: list[object] = []
         for candidate in cursor_types:
@@ -327,15 +392,27 @@ def _resolve_model_fields_at_loc(
                 if len(args) == 2:
                     next_types.append(args[1])
         if not next_types:
-            return None
+            public_loc.extend(loc[idx + 1 :])
+            return tuple(public_loc), None
         cursor_types = next_types
 
+    if container_types is None:
+        return tuple(public_loc), None
     fields: set[str] = set()
-    for candidate in cursor_types:
+    for candidate in container_types:
         for concrete in non_none_branches(candidate):
             if isinstance(concrete, type) and issubclass(concrete, BaseModel):
                 fields.update(concrete.model_fields.keys())
-    return fields or None
+    return tuple(public_loc), (fields or None)
+
+
+def _resolve_model_fields_at_loc(
+    root_model: type[BaseModel] | None,
+    loc: tuple[str | int, ...],
+) -> set[str] | None:
+    """Walk Pydantic error location path to recover allowed fields of the failing container model."""
+    _, fields = _resolve_loc_and_fields(root_model, loc)
+    return fields
 
 
 def validation_error_result(
@@ -369,14 +446,27 @@ def validation_issues_result(
         loc = item["loc"]
         context = item.get("ctx") or {}
         code = item["type"]
-        path = ".".join(str(part) for part in loc)
+        public_loc, resolved_target_fields = _resolve_loc_and_fields(
+            root_model, tuple(loc)
+        )
+        path = ".".join(str(part) for part in public_loc)
         cause = context.get("error")
         if isinstance(cause, ParameterError):
             issues.extend(
                 {
                     "message": str(cause),
                     **issue,
-                    "path": f"{path}.{issue['path']}" if path else issue["path"],
+                    "path": (
+                        f"{path}.{issue['path']}"
+                        if (
+                            path
+                            and issue["path"]
+                            and issue["path"] != "request"
+                            and path != str(issue["path"])
+                            and not path.endswith(f".{issue['path']}")
+                        )
+                        else (path or issue["path"])
+                    ),
                 }
                 for issue in cause.issues
             )
@@ -400,15 +490,15 @@ def validation_issues_result(
             if key in context
         }
         extra_hint: str | None = None
-        if code == "extra_forbidden" and loc:
-            target_fields = _resolve_model_fields_at_loc(root_model, tuple(loc))
-            if target_fields is None and allowed_fields and len(loc) == 1:
+        if code == "extra_forbidden" and public_loc:
+            target_fields = resolved_target_fields
+            if target_fields is None and allowed_fields and len(public_loc) == 1:
                 target_fields = set(allowed_fields)
             if target_fields:
                 sorted_fields = sorted(target_fields)
                 constraints["allowed_fields"] = sorted_fields
                 if "suggestions" not in constraints:
-                    unknown_name = str(loc[-1])
+                    unknown_name = str(public_loc[-1])
                     synonym_hits = [
                         candidate
                         for candidate in _EXTRA_FIELD_SYNONYMS.get(
@@ -434,7 +524,11 @@ def validation_issues_result(
                     if suggestions:
                         constraints["suggestions"] = suggestions
         if field := context.get("path"):
-            path = f"{path}.{field}" if path else field
+            field_str = str(field)
+            if not path:
+                path = field_str
+            elif path != field_str and not path.endswith(f".{field_str}"):
+                path = f"{path}.{field_str}"
         issue_message = item["msg"]
         if extra_hint:
             issue_message = f"{issue_message}（{extra_hint}）"
@@ -569,4 +663,5 @@ def error_response_payload(data: dict[str, Any], operation: str) -> dict[str, An
         "retryable": data.get("retryable", False),
         "operation": operation,
         **({"issues": data["issues"]} if "issues" in data else {}),
+        **({"run_metadata": data["run_metadata"]} if "run_metadata" in data else {}),
     }

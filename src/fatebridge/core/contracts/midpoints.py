@@ -87,7 +87,6 @@ class SensitivePoint(ReferenceAngleGeometry):
 
 class SourceInterpretation(ReferenceAngleGeometry):
     source_application_status: str | None = None
-    backend_reading_zh: str | None = None
     claim_id: str | None = None
     factor_longitudes: dict[str, float] | None = None
     contains_hypothetical: bool | None = None
@@ -99,9 +98,6 @@ class SourceInterpretation(ReferenceAngleGeometry):
     occupant_longitude: float | None = None
     direct_orb_degrees: float | None = None
     maximum_orb_degrees: float | None = None
-    symbolic_theme_zh: str | None = None
-    reading_zh: str | None = None
-    practical_prompt_zh: str | None = None
     claim_type: str | None = None
     rule_id: str | None = None
     birth_time_sampled_status: str | None = None
@@ -222,6 +218,7 @@ class MidpointProfile(PartialOutput):
     calendar: str | None = None
     time_scale: str | None = None
     orb_degrees: float | None = None
+    dial_degrees: str | None = None
     orb_policy: str | None = None
     coordinate_rounding_before_comparison: bool | None = None
     factor_count: int | None = None
