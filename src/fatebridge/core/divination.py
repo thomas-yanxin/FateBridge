@@ -19,11 +19,7 @@ from fatebridge.core.hexagram_relations import (
 )
 from fatebridge.core.meihua.relations import meihua_traditional_readings
 from fatebridge.core.meihua.texts import render_yaoci_text
-from fatebridge.core.meihua.topics import (
-    ALL_TOPICS,
-    build_topic_interpretation,
-    build_weather_interpretation,
-)
+from fatebridge.core.meihua.topics import build_weather_interpretation
 from fatebridge.core.zhouyi import _corpus, classical_hexagram
 from fatebridge.utils.data import EARTHLY_BRANCHES
 
@@ -334,20 +330,17 @@ def resolve_body_use(hexagram: dict[str, Any], moving_line: int) -> dict[str, An
 def build_meihua_interpretation(
     meihua: dict[str, Any],
     *,
-    interpretation_topic: str = "general",
+    analysis_mode: str = "body_use",
     weather_context: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    if interpretation_topic not in ("general", "weather", *ALL_TOPICS):
-        raise ValueError(f"不支持的梅花占断主题：{interpretation_topic}")
-    if weather_context is not None and interpretation_topic != "weather":
-        raise ValueError("weather_context须与interpretation_topic=weather一起提供")
-    if interpretation_topic == "weather":
+    if analysis_mode not in ("body_use", "weather"):
+        raise ValueError(f"不支持的梅花分析模式：{analysis_mode}")
+    if weather_context is not None and analysis_mode != "weather":
+        raise ValueError("weather_context须与analysis_mode=weather一起提供")
+    if analysis_mode == "weather":
         interpretation = build_weather_interpretation(meihua, weather_context)
-        interpretation["topic_reading"] = {}
         interpretation["classical_text_reference"] = {}
         return interpretation
-    if interpretation_topic != "general":
-        return build_topic_interpretation(meihua, interpretation_topic)
     base = meihua["base_hexagram"]
     moving_line = meihua["seed"]["moving_line"]
     line_oracles = build_line_oracles(base, moving_line)
@@ -358,9 +351,8 @@ def build_meihua_interpretation(
     )
 
     return {
-        "interpretation_topic": "general",
+        "analysis_mode": "body_use",
         "weather": {},
-        "topic_reading": {},
         "line_oracles": line_oracles,
         "moving_line_oracle": moving_line_oracle,
         "traditional_stage_readings": stage_readings,

@@ -74,7 +74,6 @@ def bind_relationship_chart(
             "relative_mode": arguments["relative_mode"],
             "house_system": arguments["house_system"],
             "zodiac_type": arguments["zodiac_type"],
-            "relationship_focus": arguments["relationship_focus"],
             "davison_variant": arguments["davison_variant"],
             "composite_house_method": arguments.get(
                 "composite_house_method", "mc_latitude"

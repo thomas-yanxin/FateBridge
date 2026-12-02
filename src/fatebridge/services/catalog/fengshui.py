@@ -352,10 +352,9 @@ def _build_fengshui_specs() -> list[ToolSpec]:
                 "layout_details": OmitView(
                     paths=(
                         "conflicts",
-                        "layout_analysis.adjustment_options",
                         "layout_analysis.element_relationships",
                     ),
-                    purpose="布局调整候选方位、五行生克关系与吉凶分歧。",
+                    purpose="五行生克关系与宅盘/住户八方极性分歧对照。",
                 ),
                 "bazhai_details": OmitView(
                     paths=(

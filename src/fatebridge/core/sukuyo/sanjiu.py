@@ -61,35 +61,21 @@ RELATION_PAIR = {
     "成": "危成",
 }
 
-RELATION_BRIEF = {
-    "命": ("同宿共鸣", "吉"),
-    "業": ("前世因缘", "吉"),
-    "胎": ("未来承接", "吉"),
-    "栄": ("繁荣滋养", "吉"),
-    "親": ("亲厚护持", "吉"),
-    "友": ("志趣相投", "吉"),
-    "衰": ("消磨耗损", "凶"),
-    "安": ("安定受助", "吉"),
-    "壊": ("破耗受克", "凶"),
-    "危": ("险阻试炼", "凶"),
-    "成": ("成就助缘", "吉"),
-}
-
 LINGBI_SOURCE = (
     Path(__file__).resolve().parents[2] / "data/sukuyo_kenyu_selected_lingbi.json"
 )
 
 # 九執當年星 (九曜星): nominal age 1..9 cycle (余数1=羅睺 ... 9=木曜).
 KUYOU_CYCLE: tuple[dict[str, Any], ...] = (
-    {"ordinal": 1, "star": "羅睺星", "luminary": "羅睺", "fortune": "大凶"},
-    {"ordinal": 2, "star": "土曜星", "luminary": "土", "fortune": "凶/半吉"},
-    {"ordinal": 3, "star": "水曜星", "luminary": "水", "fortune": "吉"},
-    {"ordinal": 4, "star": "金曜星", "luminary": "金", "fortune": "半吉"},
-    {"ordinal": 5, "star": "日曜星", "luminary": "日", "fortune": "大吉"},
-    {"ordinal": 6, "star": "火曜星", "luminary": "火", "fortune": "大凶"},
-    {"ordinal": 7, "star": "計都星", "luminary": "計都", "fortune": "大凶"},
-    {"ordinal": 8, "star": "月曜星", "luminary": "月", "fortune": "大吉/半吉"},
-    {"ordinal": 9, "star": "木曜星", "luminary": "木", "fortune": "大吉"},
+    {"ordinal": 1, "star": "羅睺星", "luminary": "羅睺"},
+    {"ordinal": 2, "star": "土曜星", "luminary": "土"},
+    {"ordinal": 3, "star": "水曜星", "luminary": "水"},
+    {"ordinal": 4, "star": "金曜星", "luminary": "金"},
+    {"ordinal": 5, "star": "日曜星", "luminary": "日"},
+    {"ordinal": 6, "star": "火曜星", "luminary": "火"},
+    {"ordinal": 7, "star": "計都星", "luminary": "計都"},
+    {"ordinal": 8, "star": "月曜星", "luminary": "月"},
+    {"ordinal": 9, "star": "木曜星", "luminary": "木"},
 )
 
 _MODELS = (
@@ -142,18 +128,15 @@ def relation_between_su27(
     rel = RELATION_TEMPLATE[offset]
     pair = RELATION_PAIR[rel]
     dist = distance_band_for_offset(offset, distance_rule=distance_rule)
-    meaning, assessment = RELATION_BRIEF[rel]
     return {
         "relation": rel,
         "pair": pair,
         "distance": dist,
         "distance_rule": distance_rule,
-        "meaning": meaning,
         "self_su27": s,
         "other_su27": o,
         "offset": offset,
         "sequence_group": offset // 9 + 1,
-        "traditional_assessment": assessment,
     }
 
 
@@ -214,11 +197,17 @@ def assess_ryohan(
     is_leap_month: bool = False,
     leap_month_policy: str = "repeat_month",
 ) -> dict[str, Any]:
-    """Check Kenyu Lingbi Ryohan (凌犯期間) and invert Sanjiu + 甘露/金刚峰/罗刹 assessments."""
+    """Check Kenyu Lingbi Ryohan (凌犯期間) and invert Sanjiu + 甘露/金刚峰/罗刹 rule flags."""
     normalized_specials = [s for s in special_labels]
     rasetsu_present = any(s in ("罗刹", "羅刹") for s in normalized_specials)
-    effective_assessment: str | None = (
-        RELATION_BRIEF[relation][1] if relation in RELATION_BRIEF else None
+    polarity_group: str | None = (
+        "shuai_wei_huai"
+        if relation in ("衰", "危", "壊")
+        else (
+            "other_sanjiu"
+            if relation in ("栄", "成", "友", "親", "安", "命", "胎", "業")
+            else None
+        )
     )
     if is_leap_month and leap_month_policy == "unresolved":
         return {
@@ -230,8 +219,9 @@ def assess_ryohan(
             "leap_month_policy": leap_month_policy,
             "month_start_luminary": month_start_luminary,
             "matched_window": {},
+            "sanjiu_polarity_group": polarity_group,
             "relation_inverted": False,
-            "effective_assessment": effective_assessment,
+            "urgent_reversal_applicable": False,
             "special_days_inverted": False,
             "inverted_special_labels": [],
             "rasetsu_present": rasetsu_present,
@@ -241,16 +231,10 @@ def assess_ryohan(
 
     window = _ryohan_index().get((lunar_month, month_start_luminary))
     in_ryohan = bool(window and window[0] <= lunar_day <= window[1])
-    relation_inverted = False
-    if in_ryohan and relation is not None:
-        if relation in ("衰", "危", "壊"):
-            relation_inverted = True
-            effective_assessment = (
-                "急事可用（反吉）" if urgent else "吉凶翻转（衰危壊反可用）"
-            )
-        elif relation in ("栄", "成", "友", "親", "安", "命", "胎", "業"):
-            relation_inverted = True
-            effective_assessment = "不可取用（反凶）"
+    relation_inverted = in_ryohan and polarity_group is not None
+    urgent_reversal_applicable = (
+        in_ryohan and polarity_group == "shuai_wei_huai" and urgent
+    )
 
     inverted_specials = (
         [s for s in normalized_specials if s in ("甘露", "金刚峰", "金剛峯")]
@@ -273,8 +257,9 @@ def assess_ryohan(
             if in_ryohan and window
             else {}
         ),
+        "sanjiu_polarity_group": polarity_group,
         "relation_inverted": relation_inverted,
-        "effective_assessment": effective_assessment,
+        "urgent_reversal_applicable": urgent_reversal_applicable,
         "special_days_inverted": bool(inverted_specials),
         "inverted_special_labels": inverted_specials,
         "rasetsu_present": rasetsu_present,

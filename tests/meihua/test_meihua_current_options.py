@@ -13,18 +13,15 @@ from tests.support.transports import AS_OF, SPECS, business
 
 FIELDS = [
     "external_observations",
-    "matter_scenario",
     "observer_activity",
     "observation_context",
     "response_context",
-    "reputation_context",
 ]
 VALID = [
     (
         "external_observations",
         [{"manifestation": "actual_water", "label": "declared test input"}],
     ),
-    ("matter_scenario", "favorable_matter"),
     ("observer_activity", "seated"),
     ("observation_context", {"label": "declared test input", "quiet_room": True}),
     (
@@ -34,10 +31,6 @@ VALID = [
             "same_casting_episode_confirmed": True,
             "weather": ["clear"],
         },
-    ),
-    (
-        "reputation_context",
-        {"label": "declared test input", "currently_in_office": False},
     ),
 ]
 
@@ -61,12 +54,12 @@ def result(kind, **kwargs):
 
 
 @pytest.mark.parametrize("kind", ["cast", "time"])
-@pytest.mark.parametrize("topic", ["general", "reputation"])
+@pytest.mark.parametrize("mode", ["body_use", "weather"])
 def test_omitted_and_null_optional_facts_have_identical_current_business(
-    kind: str, topic: str
+    kind: str, mode: str
 ) -> None:
-    omitted = result(kind, interpretation_topic=topic)
-    explicit_null = result(kind, interpretation_topic=topic, **dict.fromkeys(FIELDS))
+    omitted = result(kind, analysis_mode=mode)
+    explicit_null = result(kind, analysis_mode=mode, **dict.fromkeys(FIELDS))
     assert "error" not in omitted and "error" not in explicit_null
     assert canonical_json(omitted) == canonical_json(explicit_null)
 
@@ -76,8 +69,7 @@ def test_omitted_and_null_optional_facts_have_identical_current_business(
 def test_supplied_facts_survive_the_current_options_boundary(
     kind: str, field, value
 ) -> None:
-    topic = "reputation" if field == "reputation_context" else "general"
-    output = result(kind, interpretation_topic=topic, **{field: value})
+    output = result(kind, analysis_mode="body_use", **{field: value})
     assert "error" not in output
     facts = output["analysis_context"]
     if field == "external_observations":
@@ -99,9 +91,7 @@ def test_invalid_supplied_optional_facts_are_rejected(field) -> None:
     with pytest.raises(ValidationError):
         MeihuaInterpretationOptions.model_validate(
             {
-                "interpretation_topic": (
-                    "reputation" if field == "reputation_context" else "general"
-                ),
+                "analysis_mode": "body_use",
                 field: "invalid",
             }
         )
@@ -119,16 +109,18 @@ def test_current_observation_model_retains_soil_generation_qualification() -> No
 
 
 @pytest.mark.parametrize(
-    "observation,wording,orientation_state",
+    "observation,expected_full_match,orientation_state",
     [
-        ({"orientation": "approaching"}, "器物方來則吉", True),
-        ({"orientation": "departing"}, "去則吉已過矣", True),
-        ({"motion": "stationary"}, None, False),
-        ({"motion": "moving"}, None, None),
+        ({"orientation": "approaching"}, True, True),
+        ({"orientation": "departing"}, True, True),
+        ({"motion": "stationary"}, False, False),
+        ({"motion": "moving"}, False, None),
     ],
 )
 def test_xiangbei_keeps_orientation_and_motion_separate(
-    observation: dict[str, str], wording: str | None, orientation_state: bool | None
+    observation: dict[str, str],
+    expected_full_match: bool,
+    orientation_state: bool | None,
 ) -> None:
     output = calculate_meihua_cast(
         casting={"method": "existing", "hexagram_code": "111111", "moving_line": 6},
@@ -151,11 +143,11 @@ def test_xiangbei_keeps_orientation_and_motion_separate(
     ]
     assert len(matched) == 2
     assert all(c["cross_chapter_qualification_met"] is None for c in matched)
-    if wording is None:
+    assert all("relative_wording" not in c for c in matched)
+    if not expected_full_match:
         assert all(c["orientation_condition_met"] is orientation_state for c in matched)
     else:
         (clause,) = [c for c in matched if c["orientation_condition_met"] is True]
-        assert clause["relative_wording"] == wording
         assert clause["full_clause_applies"] is None
 
 

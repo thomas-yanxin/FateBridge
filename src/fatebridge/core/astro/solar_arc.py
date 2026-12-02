@@ -32,7 +32,6 @@ from fatebridge.core.astro.progression_key_sources import (
     progression_key_source_comparison,
 )
 from fatebridge.core.astro.reference_angles import qualify_reference_geometry
-from fatebridge.core.astro.sensitive import original_example_reading
 from fatebridge.core.astro.sensitivity_grid import RecordedBirthSample
 from fatebridge.core.astro.sensitivity_timing import (
     SpecialtySampleTime,
@@ -344,14 +343,6 @@ def biwheel_geometry(
     return {"dials": dials, "contact_counts": counts}
 
 
-def _reading(values: Mapping[str, float], arc: Fraction) -> dict[str, Any] | None:
-    factors = {k: Fraction(v) for k, v in values.items()}
-    factors["midheaven"] = (factors["midheaven"] + Fraction(arc)) % 360
-    return original_example_reading(
-        "mars", "jupiter", "zeus", "midheaven", factors, axis_orb=Fraction(1)
-    )
-
-
 def enrich_solar_arc(
     payload: dict[str, Any],
     birth: AstroBirthInfo,
@@ -468,25 +459,6 @@ def enrich_solar_arc(
     values = {f["id"]: f["longitude"] for f in layer["factors"]}
     arc = nominal_state.arc
     rotated = rotate_factors(values, arc)
-    reading = _reading(values, arc)
-    interpretations = []
-    if reading is not None:
-        reading = {
-            **reading,
-            # The source helper identifies the actual coordinate evidence.
-            # Keep that identity at zero arc: a second diagram is not new evidence.
-            "factor_layers": {
-                "mars": "natal",
-                "jupiter": "natal",
-                "zeus": "natal",
-                "midheaven": "solar_arc",
-            },
-            "analysis_utc": profile["analysis_utc"],
-            "solar_arc_degrees": float(arc),
-            "basis_expression": "mars.natal+jupiter.natal-zeus.natal=midheaven.solar_arc",
-            "rule_id": "hamburg.udo1996.directed_mc.v1",
-        }
-        interpretations.append(reading)
     day_samples = []
     sensitivity = {
         "status": uncertainty["status"],
@@ -642,8 +614,6 @@ def enrich_solar_arc(
             sensitivity.update(
                 status="partial", unresolved_reference_sample_count=unresolved
             )
-        for item in interpretations:
-            item["birth_time_sampled_status"] = state_name
     layer["solar_arc_analysis"] = {
         "status": "computed",
         "ruleset_id": RULESET,
@@ -683,7 +653,6 @@ def enrich_solar_arc(
             hypothetical_ids=HYPOTHETICAL_BODIES,
             max_contacts_per_field=max_mixed_pair_contacts,
         ),
-        "interpretations": interpretations,
         "birth_time_sensitivity": sensitivity,
         "daily_meridian": build_day_meridian(
             natal_upper_meridian=values["midheaven"],

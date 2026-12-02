@@ -33,7 +33,7 @@
 | `tradition`（14 套） | `bazi`、`ziwei`、`western`、`vedic`、`guolao`、`sanshi`、`yijing`、`human_design`、`fengshui`、`sukuyo`、`mayan`、`numerology`、`psychometrics`、`reference` | 按计算传统筛选；与 `tradition_profiles` 键一致 |
 | `input_mode`（8 种） | `birth_timed`（完整生辰含时辰）、`birth_date_only`（仅生日/缺生时）、`pair_birth`（双人合盘）、`event_clock`（起局/事件时刻，无需生辰）、`explicit_casting`（手摇/物数/骰面等显式起卦）、`spatial`（空间方位/宅盘）、`questionnaire`（量表作答）、`reference_lookup`（历法/典籍/地名查表） | 按用户实际能提供的输入形态精准匹配可用工具 |
 | `family` | 14 个内部能力分类（如 `bazi`、`astro`、`fengshui`、`mayan`、`numerology`、`psychometrics` 等） | 对应中央目录与 `FATEBRIDGE_MCP_FAMILIES` 裁剪粒度 |
-| `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词与语义排序检索：结合名称/中文标签/关键词/摘要/视图权重与主题词扩展（「事业」「感情」「财运」「印占」等）跨体系召回并按全词覆盖度排序 |
+| `q` | 自由文本（支持空格、逗号、顿号、分号、`/`、`+` 分词） | 多词与技术同义检索：结合名称/中文标签/关键词/摘要/视图权重与技术/传统同义词（「八字」「紫微」「西占」「印占」「命盘」「合盘」「推运」等）召回并按全词覆盖度排序 |
 
 ```bash
 # REST 能力发现

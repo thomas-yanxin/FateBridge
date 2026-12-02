@@ -85,31 +85,6 @@ class SensitivePoint(ReferenceAngleGeometry):
     rule_id: str | None = None
 
 
-class SourceInterpretation(ReferenceAngleGeometry):
-    source_application_status: str | None = None
-    backend_reading_zh: str | None = None
-    claim_id: str | None = None
-    factor_longitudes: dict[str, float] | None = None
-    contains_hypothetical: bool | None = None
-    source_id: str | None = None
-    source_section: str | None = None
-    source_expression: str | None = None
-    basis_expression: str | None = None
-    sensitive_point_longitude: float | None = None
-    occupant_longitude: float | None = None
-    direct_orb_degrees: float | None = None
-    maximum_orb_degrees: float | None = None
-    symbolic_theme_zh: str | None = None
-    reading_zh: str | None = None
-    practical_prompt_zh: str | None = None
-    claim_type: str | None = None
-    rule_id: str | None = None
-    birth_time_sampled_status: str | None = None
-    factor_layers: dict[str, str] | None = None
-    analysis_utc: str | None = None
-    solar_arc_degrees: float | None = None
-
-
 class SymmetryContact(ReferenceAngleGeometry):
     point: str | None = None
     id_a: str | None = None
@@ -123,7 +98,6 @@ class SymmetryContact(ReferenceAngleGeometry):
     rule_id: str | None = None
     contains_hypothetical: bool | None = None
     sensitive_point: SensitivePoint | None = None
-    source_interpretation: SourceInterpretation | None = None
 
 
 class TwoFactorContact(ReferenceAngleGeometry):
@@ -1008,7 +982,6 @@ class SolarArcAnalysis(PartialOutput):
     dials: dict[str, DirectionDial] | None = None
     mixed_pair_geometry: MixedPairGeometry | None = None
     contact_counts: dict[str, dict[str, int]] | None = None
-    interpretations: list[SourceInterpretation] | None = None
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
     daily_meridian: DayMeridianAnalysis | None = None
     original_table_1925: Witte1925SourceTable | None = None
@@ -1235,7 +1208,6 @@ class MidpointAnalysis(PartialOutput):
     dials: dict[str, MidpointDial] | None = None
     contact_counts: dict[str, DialCounts] | None = None
     unique_two_factor_pair_count: int | None = None
-    interpretations: list[SourceInterpretation] | None = None
     birth_time_sensitivity: SpecialtyTimeSensitivity | None = None
     solar_arc_analysis: SolarArcAnalysis | None = None
     meridian_houses: MeridianHouseAnalysis | None = None

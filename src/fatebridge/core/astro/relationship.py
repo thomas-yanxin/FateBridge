@@ -4,9 +4,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import JsonValue
-from typing_extensions import TypedDict
-
 from fatebridge.core.astro.aspects import (
     _build_directional_relative_antiscia,
     _build_directional_relative_aspects,
@@ -19,10 +16,7 @@ from fatebridge.core.astro.profiles import (
     _resolve_relative_house_system,
     _resolve_relative_zodiacal_mode,
 )
-from fatebridge.core.astro.reference import (
-    RELATIONSHIP_FOCUS_DEFS,
-    RELATIVE_MODE_LABELS_ZH,
-)
+from fatebridge.core.astro.reference import RELATIVE_MODE_LABELS_ZH
 from fatebridge.core.astro.relationship_charts import (
     _build_marks_chart,
     _build_relative_base_chart,
@@ -33,15 +27,6 @@ from fatebridge.core.astro.relationship_charts import (
 from fatebridge.core.astro.relationship_geometry import DAVISON_VARIANTS, davison_birth
 
 
-class RelationshipFocusFacts(TypedDict):
-    focus: str
-    focus_label_zh: str
-    emphasis_houses: list[int]
-    emphasis_bodies: list[str]
-    focused_synastry_aspects: list[dict[str, JsonValue]]
-    focused_aspect_count: int
-
-
 def _normalize_relative_mode(value: str | None) -> str:
     if value is None:
         return "compare"
@@ -50,45 +35,6 @@ def _normalize_relative_mode(value: str | None) -> str:
     raise ValueError(
         "relative_mode must be one of: compare, composite, influence, timespace, marks"
     )
-
-
-def relationship_focus_block(
-    focus: str | None, synastry_aspects: list[dict[str, JsonValue]]
-) -> RelationshipFocusFacts:
-    """Retain contacts involving either of the selected focus's significators."""
-    if focus is None:
-        normalized = "general"
-    elif focus in ("general", "marriage", "romance"):
-        normalized = focus
-    else:
-        raise ValueError(
-            "relationship_focus must be 'general', 'marriage', or 'romance'"
-        )
-    if normalized == "general":
-        return {
-            "focus": "general",
-            "focus_label_zh": "泛",
-            "emphasis_houses": [],
-            "emphasis_bodies": [],
-            "focused_synastry_aspects": [],
-            "focused_aspect_count": 0,
-        }
-    focus_definition = RELATIONSHIP_FOCUS_DEFS[normalized]
-    significators = set(focus_definition["bodies"])
-    focused_aspects = [
-        aspect
-        for aspect in synastry_aspects
-        if aspect.get("source") in significators
-        or aspect.get("target") in significators
-    ]
-    return {
-        "focus": normalized,
-        "focus_label_zh": focus_definition["label_zh"],
-        "emphasis_houses": list(focus_definition["houses"]),
-        "emphasis_bodies": list(focus_definition["bodies"]),
-        "focused_synastry_aspects": focused_aspects,
-        "focused_aspect_count": len(focused_aspects),
-    }
 
 
 def _synastry_points(chart: dict[str, Any]) -> list[dict[str, Any]]:
@@ -108,7 +54,6 @@ def build_relative_payload(
     relative_mode: str | None = None,
     hsys: str = "placidus",
     zodiacal: int = 0,
-    relationship_focus: str | None = None,
     davison_variant: str = "uncorrected",
     composite_house_method: str = "mc_latitude",
     high_latitude_fallback: str = "error",
@@ -260,9 +205,6 @@ def build_relative_payload(
         ]["derivation_policy"]
     relationship_profile["relative_midpoint_policy"] = (
         "unrounded shorter-arc points; exact diametric pairs retain both undecided candidates"
-    )
-    relationship_profile["focus"] = relationship_focus_block(
-        relationship_focus, synastry_aspects
     )
     payload: dict[str, Any] = {
         "relationship_profile": relationship_profile,

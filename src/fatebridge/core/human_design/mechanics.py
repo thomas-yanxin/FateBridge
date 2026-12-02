@@ -169,13 +169,6 @@ CIRCUIT_GROUP: dict[str, str] = {
     "integration": "individual",
 }
 
-STRATEGY_BY_TYPE: dict[str, str] = {
-    "generator": "wait_to_respond",
-    "manifestor": "inform_before_acting",
-    "projector": "wait_for_invitation",
-    "reflector": "wait_a_lunar_cycle",
-}
-
 # Variable Color & Tone Lookup Tables (Jovian Archive / Ra Uru Hu)
 PHS_DETERMINATION: dict[int, tuple[str, str, str]] = {
     1: ("Appetite", "Consecutive", "Alternating"),
@@ -491,7 +484,6 @@ def _evaluate_bodygraph(active: set[int]) -> dict[str, Any]:
         "type": type_id,
         "subtype": subtype,
         "authority": authority,
-        "strategy": STRATEGY_BY_TYPE[type_id],
         "motor_to_throat": motor_path,
         "definition": {
             "kind": def_kind,

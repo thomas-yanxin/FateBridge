@@ -1147,11 +1147,10 @@ def test_astrology_aspects_dignity_post_prune_summary_and_strict_modes() -> None
             AstroRelativeFlatRequest.model_validate(
                 {**rel_ex, "relative_mode": bad_mode}
             )
-    for bad_focus in ("婚姻", "恋爱", "marry", "love", ""):
-        with pytest.raises(ValidationError):
-            AstroRelativeFlatRequest.model_validate(
-                {**rel_ex, "relationship_focus": bad_focus}
-            )
+    with pytest.raises(ValidationError):
+        AstroRelativeFlatRequest.model_validate(
+            {**rel_ex, "relationship_focus": "marriage"}
+        )
 
 
 def test_hellenistic_and_core_chart_layers_reflect_retained_structure() -> None:

@@ -33,6 +33,7 @@ def calculate_horary(
     analysis_longitude: float,
     analysis_latitude: float,
     category: str = "general",
+    quesited_house: int | None = None,
     name: str | None = None,
     house_system: str = "regiomontanus",
     zodiac_type: str = "tropical",
@@ -58,6 +59,11 @@ def calculate_horary(
                         "constraints": {"allowed": sorted(HOUSE_BY_CATEGORY)},
                     }
                 ],
+            )
+        if quesited_house is not None and category != "general":
+            raise ParameterError(
+                "quesited_house 与非 general 的 category 不能同时指定",
+                [{"path": "quesited_house", "code": "conflicting_quesited_selector"}],
             )
         full_orbs(orb_profile)
         house_system = canonical_house_system_name(house_system)
@@ -91,6 +97,7 @@ def calculate_horary(
         payload = build_horary_payload(
             subject,
             category=category,
+            quesited_house=quesited_house,
             orb_profile=orb_profile,
             radicality_context=radicality_context,
             clock_basis=analysis_clock_basis,

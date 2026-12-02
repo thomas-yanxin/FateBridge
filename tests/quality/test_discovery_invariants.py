@@ -119,8 +119,8 @@ def test_brief_surfaces_high_order_controls_window_badges_and_typed_skeletons() 
         "primary_directions",
         "secondary_progression",
         "lunar_return",
-        "career",
     } <= set(by_name["western_timing"]["evidence_views"])
+    assert "career" not in by_name["western_timing"]["evidence_views"]
 
     # Typed structural output_shape skeletons
     planets_shape = by_name["astrology_chart"]["output_shape"]["planets"]
@@ -525,9 +525,9 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "relative_mode(compare|composite|influence|timespace|marks)=compare"
         in by_name["relationship_chart"]["input"]["optional"]
     )
-    assert (
-        "relationship_focus(general|marriage|romance)"
-        in by_name["relationship_chart"]["input"]["optional"]
+    assert all(
+        not opt.startswith("relationship_focus")
+        for opt in by_name["relationship_chart"]["input"]["optional"]
     )
     assert (
         "inner_use_true_solar_time:bool=false"
@@ -547,7 +547,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["ziwei_birth_chart"]["input"]["optional"]
     )
     assert (
-        "interpretation_topic(general|weather|planning|reputation|wealth|transaction|travel|meeting|lost_property|traveler|household|dwelling|marriage|dining)=general"
+        "analysis_mode(body_use|weather)=body_use"
         in by_name["meihua_cast"]["input"]["optional"]
     )
     assert (
@@ -871,79 +871,45 @@ def test_brief_zero_phantom_fields_and_surfaces_cross_field_constraints() -> Non
 @pytest.mark.parametrize(
     ("query", "expected_tools"),
     [
-        (
-            "事业",
-            {
-                "bazi_overview",
-                "ziwei_birth_chart",
-                "vedic_chart",
-                "astrology_chart",
-                "western_timing",
-                "qimen",
-            },
-        ),
-        (
-            "career",
-            {
-                "bazi_overview",
-                "ziwei_birth_chart",
-                "vedic_chart",
-                "astrology_chart",
-                "western_timing",
-            },
-        ),
-        (
-            "感情",
-            {
-                "bazi_compatibility",
-                "relationship_chart",
-                "romantic_competence",
-                "bazi_overview",
-                "ziwei_birth_chart",
-            },
-        ),
-        ("love", {"bazi_compatibility", "relationship_chart", "romantic_competence"}),
-        (
-            "财运",
-            {
-                "bazi_overview",
-                "ziwei_birth_chart",
-                "vedic_chart",
-                "fengshui_assess",
-                "qimen",
-            },
-        ),
-        (
-            "运势",
-            {"bazi_timing", "ziwei_timing", "western_timing", "vimshottari_dasha"},
-        ),
-        ("健康", {"bazi_overview", "vedic_chart", "fengshui_assess"}),
-        ("学业", {"bazi_overview", "ziwei_birth_chart", "qimen"}),
         ("择日", {"election_chart", "qimen", "suzhan"}),
         ("风水", {"fengshui_assess", "fengshui_directions", "fengshui_minggua"}),
-        ("性格", {"ipip_big_five", "jungian_type", "enneagram", "human_design"}),
+        ("心理", {"ipip_big_five", "jungian_type", "enneagram", "romantic_competence"}),
         ("占卜", {"liuyao", "meihua_time_cast", "qimen", "horary_chart"}),
         ("印占", {"vedic_chart", "vimshottari_dasha"}),
         ("达莎", {"vedic_chart", "vimshottari_dasha"}),
         ("西占", {"astrology_chart", "western_timing", "relationship_chart"}),
+        ("八字", {"bazi_overview", "bazi_birth_chart", "bazi_timing"}),
+        ("紫微", {"ziwei_birth_chart", "ziwei_timing"}),
         (
             "命盘",
             {"bazi_overview", "ziwei_birth_chart", "astrology_chart", "vedic_chart"},
         ),
         (
-            "事业运势",
-            {"bazi_overview", "ziwei_timing", "western_timing", "vimshottari_dasha"},
+            "合盘",
+            {"bazi_compatibility", "relationship_chart", "sukuyo_compatibility"},
         ),
-        ("八字看事业", {"bazi_overview", "bazi_birth_chart", "bazi_timing"}),
+        (
+            "推运",
+            {"bazi_timing", "ziwei_timing", "western_timing", "vimshottari_dasha"},
+        ),
+        ("八字 排盘", {"bazi_overview", "bazi_birth_chart"}),
     ],
 )
 def test_semantic_topic_discovery_recall_across_traditions(
     query: str, expected_tools: set[str]
 ) -> None:
-    """Natural Chinese/English topic queries and compound phrases surface relevant multi-tradition tools."""
+    """Technical/tradition/intent aliases recall all matching capabilities without business-topic bias."""
     res = fatebridge.discover(q=query)
     matched = {row["tool"] for row in res["tools"]}
     assert expected_tools <= matched, (query, expected_tools - matched)
-    if query == "八字看事业":
-        top_names = [row["tool"] for row in res["tools"][:5]]
-        assert "bazi_overview" in top_names and "bazi_birth_chart" in top_names
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["我该换工作吗", "今年适合换工作吗", "明天适合结婚吗"],
+)
+def test_discovery_does_not_rank_tools_for_natural_life_questions(query: str) -> None:
+    """Free-form user life questions must not trigger hardcoded business-topic tool ranking."""
+    res = fatebridge.discover(q=query)
+    assert res["matched_count"] == 0
+    assert res["tools"] == []

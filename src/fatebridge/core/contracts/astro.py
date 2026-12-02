@@ -1443,15 +1443,6 @@ class InnerOuter(PartialOutput):
     chart_profile: ChartProfile | None = None
 
 
-class RelationshipFocus(PartialOutput):
-    emphasis_bodies: list[str] | None = None
-    emphasis_houses: list[int] | None = None
-    focus: str | None = None
-    focus_label_zh: str | None = None
-    focused_aspect_count: int | None = None
-    focused_synastry_aspects: list[SynastryAspect] | None = None
-
-
 class RelationshipProfile(PartialOutput):
     relative_midpoint_policy: str | None = None
     derivation_policy: RelationshipDerivation | None = None
@@ -1459,7 +1450,6 @@ class RelationshipProfile(PartialOutput):
     chart_type: str | None = None
     engine_backend: str | None = None
     engine_precision: str | None = None
-    focus: RelationshipFocus | None = None
     house_system: str | None = None
     house_system_label_zh: str | None = None
     mode_status: str | None = None

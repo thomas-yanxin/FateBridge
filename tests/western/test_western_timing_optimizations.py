@@ -200,14 +200,13 @@ def test_western_timing_default_delivery_budget_and_isomorphism() -> None:
     assert "solar_return" in delivered["returns"]
     assert "firdaria" in delivered["time_lords"]
     assert "zodiacal_releasing" in full["time_lords"]
-    for view_name in ("lunar_return", "solar_arc", "career"):
+    for view_name in ("lunar_return", "solar_arc", "given_year"):
         view_out = deliver_response(raw, spec=spec, include=[view_name])
         assert "zodiacal_releasing" not in view_out["time_lords"]
         if view_name == "lunar_return":
             assert "lunar_return" in view_out["returns"]
-        if view_name == "career":
-            assert "solar_arc" in view_out["directions"]
-            assert "primary_directions" in view_out["directions"]
+        if view_name == "given_year":
+            assert "given_year" in view_out["directions"]
 
     stage_proj = deliver_response(raw, spec=spec, fields=["time_lords.firdaria"])
     assert "firdaria" in stage_proj["time_lords"] and "transits" not in stage_proj

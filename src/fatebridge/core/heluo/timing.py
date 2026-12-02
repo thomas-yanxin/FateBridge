@@ -501,7 +501,7 @@ def build_heluo_timing(
             "period_index",
         )
     }
-    annual_payload["nayin_fortune"] = assess_nayin_relation(
+    annual_payload["nayin_relation"] = assess_nayin_relation(
         birth_ganzhi, annual["ganzhi"]
     )
     if 1700 <= analysis_year <= 2500:

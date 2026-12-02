@@ -172,14 +172,6 @@ SPECS: list[ToolSpec] = [
                 purpose="法达全周期完整时间线",
                 unomit_when=has_time_window,
             ),
-            "career": OmitView(
-                paths=(
-                    "directions.solar_arc",
-                    "directions.primary_directions",
-                    "directions.given_year",
-                ),
-                purpose="展开事业/重大节点核对常用的太阳弧、主限与指定年盘。",
-            ),
             "transit_reference": OmitView(
                 paths=(
                     "transits.current_transit.transit_reference",

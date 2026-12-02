@@ -124,8 +124,7 @@
       "analysis_day": 12,
       "analysis_hour": 12,
       "analysis_minute": 0,
-      "analysis_timezone": "Asia/Shanghai",
-      "question": "演示：安排学习计划"
+      "analysis_timezone": "Asia/Shanghai"
     },
     "qimen": {
       "analysis_year": 2026,
@@ -475,8 +474,7 @@
         "first_count": 1,
         "second_count": 5,
         "hour_branch": "you"
-      },
-      "question": "虚构听声起卦示例"
+      }
     },
     "bazi_source_comparison": {
       "year_pillar": "甲子",

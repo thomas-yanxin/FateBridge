@@ -256,3 +256,160 @@ def test_gender_output_values_and_summary_absent() -> None:
         not prose_summary_leaks
     ), f"Tools still emitting top-level prose summary: {prose_summary_leaks}"
     assert not gender_leaks, f"Non-canonical gender values emitted: {gender_leaks}"
+
+
+_FORBIDDEN_DEFAULT_OUTPUT_KEYS = frozenset(
+    {
+        "auspiciousness",
+        "traditional_assessment",
+        "effective_assessment",
+        "symbolic_theme_zh",
+        "target_classification",
+        "agreed_matching_directions",
+        "matches_convention",
+        "expected_polarity",
+        "traditional_activity_examples",
+        "strategy",
+        "perfected",
+        "topic_reading",
+        "interpretations",
+    }
+)
+
+
+def _walk_forbidden_keys(node: object, prefix: str = "") -> list[str]:
+    hits: list[str] = []
+    if isinstance(node, dict):
+        for k, v in node.items():
+            path = f"{prefix}.{k}" if prefix else str(k)
+            if k in _FORBIDDEN_DEFAULT_OUTPUT_KEYS:
+                hits.append(path)
+            hits.extend(_walk_forbidden_keys(v, path))
+    elif isinstance(node, list):
+        for idx, item in enumerate(node):
+            hits.extend(_walk_forbidden_keys(item, f"{prefix}[{idx}]"))
+    return hits
+
+
+def test_default_outputs_contain_no_editorialized_verdict_keys() -> None:
+    """Default responses across all tools must not emit editorialized verdicts or removed prose keys."""
+    leaks: list[tuple[str, list[str]]] = []
+    for spec in all_catalog():
+        args = dict(example_input(spec) or {})
+        out = run_tool_api(spec.name, args)
+        found = _walk_forbidden_keys(out)
+        if found:
+            leaks.append((spec.name, found))
+    assert not leaks, f"Forbidden keys found in default outputs: {leaks}"
+
+
+def test_first_principles_structural_delivery_regressions() -> None:
+    """Verify view gating, schema completeness, and neutral defaults on key divination/event tools."""
+    # 1. suzhan without analysis_hour omits activity/clothing fields from candidate_days by default
+    suzhan_default = run_tool_api(
+        "suzhan",
+        {
+            "analysis_year": 2024,
+            "analysis_month": 9,
+            "analysis_day": 9,
+            "analysis_timezone": "America/New_York",
+            "activity": "clothing",
+        },
+    )
+    days = suzhan_default["sukuyo"]["candidate_days"]
+    assert days and all(
+        "activity_assessment" not in d and "clothing_reference" not in d for d in days
+    )
+    suzhan_with_view = run_tool_api(
+        "suzhan",
+        {
+            "analysis_year": 2024,
+            "analysis_month": 9,
+            "analysis_day": 9,
+            "analysis_timezone": "America/New_York",
+            "activity": "clothing",
+        },
+        include=["activity_and_doctrines"],
+    )
+    assert all(
+        "clothing_reference" in d for d in suzhan_with_view["sukuyo"]["candidate_days"]
+    )
+
+    # 2. election_chart defaults topic_id="general" and omits heuristic score in scan windows
+    election_out = run_tool_api(
+        "election_chart",
+        {
+            "analysis_year": 2026,
+            "analysis_month": 5,
+            "analysis_day": 15,
+            "analysis_hour": 10,
+            "analysis_minute": 0,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_latitude": 39.9,
+            "analysis_longitude": 116.4,
+            "search_window_hours": 2,
+        },
+    )
+    assert election_out["topic_id"] == "general"
+    assert all("score" not in w for w in election_out["candidate_windows"])
+
+    # 3. heluo declares nayin_relation/gregorian_bounds in schema and gates selected_texts behind classical_texts
+    from fatebridge.core.contracts.heluo import HeluoTimingRow
+
+    row_props = HeluoTimingRow.model_json_schema()["properties"]
+    assert {"nayin_relation", "gregorian_bounds"} <= set(row_props)
+    assert "auspiciousness" not in row_props
+    heluo_args = {
+        "birth_year": 2000,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 9,
+        "birth_minute": 33,
+        "birth_timezone": "Asia/Shanghai",
+        "gender": "male",
+        "use_true_solar_time": False,
+        "analysis_year": 2026,
+    }
+    heluo_default = run_tool_api("heluo", heluo_args)
+    assert (
+        "auspiciousness"
+        not in heluo_default["heluo_timing"]["selected_annual"]["nayin_relation"]
+    )
+    assert "selected_texts" not in heluo_default["heluo_timing"]
+    heluo_texts = run_tool_api("heluo", heluo_args, include=["classical_texts"])
+    assert "selected_texts" in heluo_texts["heluo_timing"]
+
+    # 4. canping and liuyao gate classical texts by default and restore on include
+    canping_args = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
+        "gender": "male",
+        "use_true_solar_time": False,
+        "method": "ming",
+    }
+    canping_default = run_tool_api("canping", canping_args)
+    assert "verses" not in canping_default["benming"]
+    canping_texts = run_tool_api("canping", canping_args, include=["classical_texts"])
+    assert canping_texts["benming"]["verses"]
+
+    liuyao_args = {
+        "analysis_year": 2026,
+        "analysis_month": 10,
+        "analysis_day": 12,
+        "analysis_hour": 12,
+        "analysis_minute": 0,
+        "analysis_timezone": "+08:00",
+        "analysis_latitude": 39.9042,
+        "analysis_longitude": 116.4074,
+        "seed": 42,
+    }
+    liuyao_default = run_tool_api("liuyao", liuyao_args)
+    assert "moving_text" not in liuyao_default["liuyao_evidence"]
+    liuyao_texts = run_tool_api(
+        "liuyao", liuyao_args, include=["classical_and_calendar"]
+    )
+    assert "moving_text" in liuyao_texts["liuyao_evidence"]

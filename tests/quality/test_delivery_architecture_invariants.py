@@ -596,7 +596,8 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
         include=["layout_details"],
     )
     assert fs_a["layout_analysis"]["status"] == "partial"
-    assert "adjustment_options" in fs_a["layout_analysis"]
+    assert "element_relationships" in fs_a["layout_analysis"]
+    assert "adjustment_options" not in fs_a["layout_analysis"]
 
 
 # ---------------------------------------------------------------------------

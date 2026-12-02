@@ -321,16 +321,16 @@ def _sixth_line_phase(context: dict[str, Any], profile: str) -> dict[str, Any]:
     sat_rel = sat_row.get("reference_relation") if sat_row else None
     chi_rel = chi_row.get("reference_relation") if chi_row else None
     if sat_rel == "before_first_observed_contact":
-        status, phase = "resolved", "trial_and_error"
+        status, phase = "resolved", "pre_saturn_return"
     elif sat_rel == "between_observed_contacts":
         status, phase = "transition_between_contacts", "saturn_return_transition"
     elif sat_rel == "after_last_observed_contact":
         if chi_rel == "before_first_observed_contact":
-            status, phase = "resolved", "on_the_roof"
+            status, phase = "resolved", "saturn_to_chiron"
         elif chi_rel == "between_observed_contacts":
             status, phase = "transition_between_contacts", "chiron_return_transition"
         elif chi_rel == "after_last_observed_contact":
-            status, phase = "resolved", "role_model"
+            status, phase = "resolved", "post_chiron_return"
         else:
             status, phase = "chiron_contacts_unavailable", None
     else:

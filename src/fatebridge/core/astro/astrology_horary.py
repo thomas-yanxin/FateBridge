@@ -561,7 +561,6 @@ def _summarize_perfection(
     if obstructions:
         return {
             **base,
-            "perfected": False,
             "status": f"obstructed_{obstructions[0]}",
             "perfection_routes": [],
             "obstructions": obstructions,
@@ -572,7 +571,6 @@ def _summarize_perfection(
             if before_ingress is False:
                 return {
                     **base,
-                    "perfected": False,
                     "status": "post_ingress_contact_unverified",
                     "perfection_routes": active_routes,
                     "obstructions": obstructions,
@@ -580,7 +578,6 @@ def _summarize_perfection(
             if before_ingress is None:
                 return {
                     **base,
-                    "perfected": None,
                     "status": "direct_ingress_unverified",
                     "perfection_routes": active_routes,
                     "obstructions": obstructions,
@@ -588,21 +585,18 @@ def _summarize_perfection(
             if intervening_count > 0:
                 return {
                     **base,
-                    "perfected": False,
                     "status": "direct_contact_with_intervening_unverified",
                     "perfection_routes": active_routes,
                     "obstructions": obstructions,
                 }
             return {
                 **base,
-                "perfected": True,
                 "status": "perfected_direct_before_ingress",
                 "perfection_routes": active_routes,
                 "obstructions": obstructions,
             }
         return {
             **base,
-            "perfected": True,
             "status": f"perfected_{primary}",
             "perfection_routes": active_routes,
             "obstructions": obstructions,
@@ -611,14 +605,12 @@ def _summarize_perfection(
         voc = moon_map.get("void_of_course")
         return {
             **base,
-            "perfected": None if voc is None else (voc is False),
             "status": "same_ruler_unverified" if voc is None else "same_ruler",
             "perfection_routes": ["co_significator_moon"] if voc is False else [],
             "obstructions": [],
         }
     return {
         **base,
-        "perfected": False,
         "status": "no_perfection",
         "perfection_routes": [],
         "obstructions": [],
@@ -629,6 +621,7 @@ def build_horary_payload(
     subject: Any,
     *,
     category: str,
+    quesited_house: int | None = None,
     orb_profile: str = DEFAULT_ORB_PROFILE,
     radicality_context: dict[str, Any] | None = None,
     clock_basis: str = "civil",
@@ -638,9 +631,15 @@ def build_horary_payload(
     """Build horary chart facts, lunar motion, radicality, fortitudes, and perfection."""
     if category not in HOUSE_BY_CATEGORY:
         raise ValueError("不支持的卜卦类别；生死与临床判断不开放")
+    if quesited_house is not None and (
+        isinstance(quesited_house, bool) or not 1 <= quesited_house <= 12
+    ):
+        raise ValueError("quesited_house 须为 1 至 12 的整数")
     selected_orbs = orb_receipt(orb_profile)
     phase = partial(_applying_aspect, orb_profile=orb_profile)
-    base_house = HOUSE_BY_CATEGORY[category]
+    base_house = (
+        quesited_house if quesited_house is not None else HOUSE_BY_CATEGORY[category]
+    )
     if turned_from_house is not None and turned_house is not None:
         quesited_house = ((turned_from_house - 1 + turned_house - 1) % 12) + 1
     elif turned_house is not None:
@@ -814,7 +813,7 @@ def build_horary_payload(
             "sign_relationship_policy": LILLY_SIGN_RAYS_METHOD,
             "source_edition": "William Lilly, Christian Astrology, London 1647",
             "orb_table": selected_orbs,
-            "judgement_status": perfection_status,
+            "contact_status": perfection_status,
         },
         "calculation_basis": calculation_basis,
         "ephemeris_source_identity": source_identity,
@@ -928,7 +927,7 @@ def _qualify_unresolved_reference(
     payload["backend_convention"] = backend
     payload["rule_profile"] = {
         **payload["rule_profile"],
-        "judgement_status": "reference_geometry_unresolved",
+        "contact_status": "reference_geometry_unresolved",
     }
 
 

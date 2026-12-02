@@ -780,10 +780,8 @@ def test_fengshui_snake_case_english_elements_and_structured_empty_objects() -> 
     for finding in assess_full["layout_analysis"]["placement_findings"]:
         if finding.get("subject_kind") == "house":
             assert "gender" not in finding
-    for opt in assess_full["layout_analysis"]["adjustment_options"]:
-        for scope in opt["scopes"]:
-            if scope.get("subject_kind") == "house":
-                assert "gender" not in scope
+    assert "adjustment_options" not in assess_full["layout_analysis"]
+    assert "environment_adjustments" not in assess_full["layout_analysis"]
 
 
 def test_fengshui_evidence_views_and_summary_truthfulness() -> None:

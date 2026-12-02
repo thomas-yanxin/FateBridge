@@ -528,99 +528,41 @@ class MeihuaObservationContext(FateBridgeBaseRequest):
         return self
 
 
-class MeihuaReputationContext(FateBridgeBaseRequest):
-    label: str = Field(
-        min_length=1,
-        max_length=240,
-        description="Caller reference for the declared source context; never parsed to infer office status, desired result or an appointment",
-    )
-    currently_in_office: StrictBool | None = Field(
-        default=None,
-        description="Caller-confirmed 在任 status for the official-office clause (not generic employment or promotion). Omit or pass null if unknown.",
-    )
-    seeking_official_appointment: StrictBool | None = Field(
-        default=None,
-        description="Caller confirms the question concerns 職任之處 (not inferred from reputation, exams, employment, or question keywords). Omit or pass null if unknown.",
-    )
-
-    @model_validator(mode="after")
-    def nonblank_label(self) -> "MeihuaReputationContext":
-        if not self.label.strip():
-            raise PydanticCustomError(
-                "blank_reputation_label",
-                "求名情境须有已报说明，不能用空白代替未知事实",
-                {"path": "label"},
-            )
-        return self
-
-
 class MeihuaInterpretationOptions(FateBridgeBaseRequest):
-    interpretation_topic: Literal[
-        "general",
-        "weather",
-        "planning",
-        "reputation",
-        "wealth",
-        "transaction",
-        "travel",
-        "meeting",
-        "lost_property",
-        "traveler",
-        "household",
-        "dwelling",
-        "marriage",
-        "dining",
-    ] = Field(
-        default="general",
-        description="Explicit branch: general; weather (no body/use); planning/reputation/wealth/transaction (文明书局本原四章初始体用条款，wealth另列求财成分)；travel/meeting为同本出行/谒见章，travel另核旺气及辅助生体偏好，多字及舟陆角色范围未裁定；lost_property为失物章五种初始关系及明示变用经卦读法的方位类象。traveler为行人章，返归句保留原体参照，在外补充明示以初用为受生受克对象，四个其他内卦角色逐一列出；初用月令衰与受克须同时成立，未知不猜，多字门槛及完整角色范围未裁定。reputation另列求名补充句及原文時序/方道，reputation_context声明原文在任与求职任条件，未知不猜，巽方道東/同本地理及转录東南等差异未裁定。household/dwelling分别为家宅/屋舍章，沿用实际原体与初用。家宅比利/转录比和未裁定，五行相同不自动套家宅安稳句；屋舍保留冷退/衰退异文。家宅生体转引人事章只核所列四内卦实际角色，未作完整跨章合参。marriage为婚姻章五种初始关系，并分别核原体所占之家、初用所婚之家的已报节月旺气条件；原文未定与缺月令保持未知。补充生体/体生只列实际关系成分，或字不合并成必然同现；后段比利/转录比和未裁定，不自动套彼此相就句；八卦相貌品行按原文条文保留。dining为飲食章五种初始关系，并另列内卦坎酒、兑食及體用類的坤艮制坎、离制兑；这些句不要求多字门槛，不因制约者受制或季令衰自动抵消，完整内外合参未裁定；影印生身/转录生体及兑坎组合未裁定，版本异文另列。Question keywords never switch branches.",
+    analysis_mode: Literal["body_use", "weather"] = Field(
+        default="body_use",
+        description="Explicit structural analysis mode: body_use (default, 体用生克与卦象结构) or weather (天时占，不分体用).",
     )
     weather_context: MeihuaWeatherContext | None = Field(
         default=None,
-        description="Optional caller-confirmed season and weather declarations, only with interpretation_topic=weather. Omit unknown facts; these conditions qualify the selected classical weather clauses.",
-    )
-    reputation_context: MeihuaReputationContext | None = Field(
-        default=None,
-        description="Optional caller-confirmed 在任 and 職任之處 declarations, only with interpretation_topic=reputation. Unknown omit/null; no keyword inference.",
+        description="Optional caller-confirmed season and weather declarations, only with analysis_mode=weather. Omit unknown facts; these conditions qualify the selected classical weather clauses.",
     )
     observation_context: MeihuaObservationContext | None = Field(
         default=None,
-        description="Optional same-cast quiet-room and hearing/vision declarations for human-matter branches (selected NLC1925 静占 conditions). Omit if uncollected.",
+        description="Optional same-cast quiet-room and hearing/vision declarations for body_use mode (selected NLC1925 静占 conditions). Omit if uncollected.",
     )
     response_context: MeihuaResponseContext | None = Field(
         default=None,
-        description="Optional caller-reported same-cast 方應/天時應/地理應/人事應 for human matters. No scene, direction or weather inferred; retain multiple trigram candidates and source variants. Not a casting method or combined ten-response verdict.",
+        description="Optional caller-reported same-cast 方應/天時應/地理應/人事應 for body_use mode. No scene, direction or weather inferred; retain multiple trigram candidates and source variants. Not a casting method or combined ten-response verdict.",
     )
     observer_activity: Literal["seated", "walking", "standing"] | None = Field(
         default=None,
-        description="Optional caller-confirmed observer activity corresponding to selected NLC1925 我坐/我行/我立. Omit if unknown; no inference from question or external movement. Selected relative wording only. Human-matter branches only",
-    )
-    matter_scenario: Literal["favorable_matter", "unfavorable_matter"] | None = Field(
-        default=None,
-        description="Caller-confirmed subject category for the selected 占卦訣: 原文问吉事 or 原文问不吉之事. Not a desired answer, question sentiment, or topic classification. Omit when unknown. Human-matter branches only",
+        description="Optional caller-confirmed observer activity corresponding to selected NLC1925 我坐/我行/我立. Omit if unknown; no inference from question or external movement. Selected relative wording only. body_use mode only.",
     )
     external_observations: list[MeihuaExternalObservation] | None = Field(
         default=None,
         min_length=1,
         max_length=12,
-        description="Optional caller-reported manifestations for general/planning/reputation/wealth/transaction/travel/meeting/lost_property/traveler/household/dwelling/marriage/dining; NLC1925 selected material-versus-appearance qualifications plus explicit gold_silver_treasure/weapon original-body symbolic cases. Traveler observations keep the original-body reference and are not automatically rebased to initial use. Omit if unknown; max 12 items.",
+        description="Optional caller-reported manifestations for body_use mode; NLC1925 selected material-versus-appearance qualifications plus explicit gold_silver_treasure/weapon original-body symbolic cases. Omit if unknown; max 12 items.",
     )
 
     @model_validator(mode="after")
-    def context_matches_topic(self) -> "MeihuaInterpretationOptions":
-        if (
-            self.reputation_context is not None
-            and self.interpretation_topic != "reputation"
-        ):
-            raise PydanticCustomError(
-                "invalid_topic_context",
-                "reputation_context须与interpretation_topic=reputation一起提供",
-                {"path": "reputation_context"},
-            )
+    def context_matches_mode(self) -> "MeihuaInterpretationOptions":
         if self.response_context is not None:
-            if self.interpretation_topic == "weather":
+            if self.analysis_mode == "weather":
                 raise PydanticCustomError(
-                    "invalid_topic_context",
-                    "所选十应体用现场条件仅用于人事分支，不能套用天时占",
+                    "invalid_mode_context",
+                    "所选十应体用现场条件仅用于体用模式，不能套用天时占",
                     {"path": "response_context"},
                 )
             self.response_context.validate_quiet_context(
@@ -629,10 +571,10 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
                 else None
             )
         if self.observation_context is not None:
-            if self.interpretation_topic == "weather":
+            if self.analysis_mode == "weather":
                 raise PydanticCustomError(
-                    "invalid_topic_context",
-                    "所选静占体用语境仅用于人事分支，不能套用天时占",
+                    "invalid_mode_context",
+                    "所选静占体用语境仅用于体用模式，不能套用天时占",
                     {"path": "observation_context"},
                 )
             if self.external_observations is not None and all(
@@ -644,34 +586,22 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
                     "同次静室且无所闻见的声明不能同时附带已报外应资料",
                     {"path": "external_observations"},
                 )
-        if (
-            self.observer_activity is not None
-            and self.interpretation_topic == "weather"
-        ):
+        if self.observer_activity is not None and self.analysis_mode == "weather":
             raise PydanticCustomError(
-                "invalid_topic_context",
+                "invalid_mode_context",
                 "observer_activity仅用于所选人事动静条款，不能套用天时占",
                 {"path": "observer_activity"},
             )
-        if self.matter_scenario is not None and self.interpretation_topic == "weather":
+        if self.weather_context is not None and self.analysis_mode != "weather":
             raise PydanticCustomError(
-                "invalid_topic_context",
-                "matter_scenario仅为人事原文情境声明，不能用于不分体用的天时占",
-                {"path": "matter_scenario"},
-            )
-        if self.weather_context is not None and self.interpretation_topic != "weather":
-            raise PydanticCustomError(
-                "invalid_topic_context",
-                "weather_context须与interpretation_topic=weather一起提供",
+                "invalid_mode_context",
+                "weather_context须与analysis_mode=weather一起提供",
                 {"path": "weather_context"},
             )
-        if (
-            self.external_observations is not None
-            and self.interpretation_topic == "weather"
-        ):
+        if self.external_observations is not None and self.analysis_mode == "weather":
             raise PydanticCustomError(
-                "invalid_topic_context",
-                "所选外应体用资格仅用于人事分支，不能套用天时占",
+                "invalid_mode_context",
+                "所选外应体用资格仅用于体用模式，不能套用天时占",
                 {"path": "external_observations"},
             )
         return self
@@ -680,7 +610,7 @@ class MeihuaInterpretationOptions(FateBridgeBaseRequest):
 class MeihuaCastRequest(MeihuaInterpretationOptions):
     day_qi_context: MeihuaDayQiContext | None = Field(
         default=None,
-        description="Optional caller-confirmed day branch for selected NLC1925 日應 clauses (human-matter branches only). Omit if unknown; no datetime is inferred from hour, year, lunar day, or question.",
+        description="Optional caller-confirmed day branch for selected NLC1925 日應 clauses (body_use mode only). Omit if unknown; no datetime is inferred from hour, year, or lunar day.",
     )
     casting: MeihuaCasting = Field(
         description="Confirmed casting input. Select method explicitly and supply its observed counts, trigrams or existing hexagram; the method determines the required fields.",
@@ -689,16 +619,13 @@ class MeihuaCastRequest(MeihuaInterpretationOptions):
         default=None,
         description="Optional independently resolved solar-term month branch. If unknown, seasonal strength stays unavailable; no date/time is invented",
     )
-    question: str | None = Field(
-        default=None, description="One question; does not alter the supplied cast"
-    )
 
     @model_validator(mode="after")
     def observation_matches_casting(self) -> "MeihuaCastRequest":
-        if self.day_qi_context is not None and self.interpretation_topic == "weather":
+        if self.day_qi_context is not None and self.analysis_mode == "weather":
             raise PydanticCustomError(
-                "invalid_topic_context",
-                "所选日气体用条款仅用于人事分支，不能套用天时占",
+                "invalid_mode_context",
+                "所选日气体用条款仅用于体用模式，不能套用天时占",
                 {"path": "day_qi_context"},
             )
         if self.observation_context is not None:

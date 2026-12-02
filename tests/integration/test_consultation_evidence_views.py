@@ -115,7 +115,7 @@ async def test_divination_views_keep_palaces_and_line_cast_facts(name: str) -> N
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("view", [None, "career", "lunar_return", "solar_arc"])
+@pytest.mark.parametrize("view", [None, "given_year", "lunar_return", "solar_arc"])
 async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
     view: str | None,
 ) -> None:
@@ -137,9 +137,7 @@ async def test_western_timing_views_preserve_time_bounds_and_relevant_positions(
     assert payload["returns"]["solar_return"]["ascendant"]["sign"]
     transit = payload["transits"]["current_transit"]
     assert isinstance(transit["aspects"], list) and transit["aspects"]
-    if view == "career":
-        assert "solar_arc" in payload["directions"]
-        assert "primary_directions" in payload["directions"]
+    if view == "given_year":
         assert (
             payload["directions"]["given_year"]["year_start"]
             < payload["directions"]["given_year"]["year_end"]
@@ -270,7 +268,7 @@ async def test_views_are_discoverable_on_demand_and_aliases_are_not_guessed() ->
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "name,view", [("qimen", "hidden_stems"), ("western_timing", "career")]
+    "name,view", [("qimen", "hidden_stems"), ("western_timing", "solar_arc")]
 )
 async def test_task_evidence_agrees_across_rest_mcp_and_cli(
     name: str, view: str, capsys: pytest.CaptureFixture[str]

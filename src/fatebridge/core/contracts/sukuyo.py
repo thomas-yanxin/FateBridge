@@ -682,8 +682,9 @@ class SukuyoRyohan(PartialOutput):
     leap_month_policy: str | None = None
     month_start_luminary: str | None = None
     matched_window: dict[str, int] | None = None
+    sanjiu_polarity_group: str | None = None
     relation_inverted: bool | None = None
-    effective_assessment: str | None = None
+    urgent_reversal_applicable: bool | None = None
     special_days_inverted: bool | None = None
     inverted_special_labels: list[str] | None = None
     rasetsu_present: bool | None = None
@@ -698,16 +699,14 @@ class SukuyoKuyouAnnual(PartialOutput):
     ordinal: int | None = None
     star: str | None = None
     luminary: str | None = None
-    fortune: str | None = None
 
 
-class SukuyoDay(PartialOutput):
+class SukuyoDayBase(PartialOutput):
     clothing_reference: SukuyoClothingReference | None = None
     calendar: SukuyoCalendar | None = None
     calendar_day: SukuyoCalendarDay | None = None
     day_mansion: str | None = None
     nature: str | None = None
-    traditional_activity_examples: list[str] | None = None
     lunar_half: str | None = None
     half_day: int | None = None
     weekday: dict[str, OpenJsonValue] | None = None
@@ -724,7 +723,10 @@ class SukuyoDay(PartialOutput):
     directional_travel: SukuyoDirectionalTravel | None = None
     conjunction_doctrine: SukuyoConjunctionDoctrine | None = None
     palace_reference: SukuyoPalaceReference | None = None
-    candidate_days: list[dict[str, OpenJsonValue]] | None = None
+
+
+class SukuyoDay(SukuyoDayBase):
+    candidate_days: list[SukuyoDayBase] | None = None
 
 
 class SuzhanAstronomyBody(PartialOutput):
@@ -762,12 +764,10 @@ class SukuyoRelation(PartialOutput):
     pair: str | None = None
     distance: str | None = None
     distance_rule: str | None = None
-    meaning: str | None = None
     self_su27: str | None = None
     other_su27: str | None = None
     offset: int | None = None
     sequence_group: int | None = None
-    traditional_assessment: str | None = None
 
 
 class SukuyoJointPersonSupport(PartialOutput):

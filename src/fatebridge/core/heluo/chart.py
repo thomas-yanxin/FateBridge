@@ -208,18 +208,18 @@ def assess_nayin_relation(natal_ganzhi: str, other_ganzhi: str) -> dict[str, Any
     a = get_nayin(natal_ganzhi[0], natal_ganzhi[1])
     b = get_nayin(other_ganzhi[0], other_ganzhi[1])
     if "未知" in (a, b):
-        raise ValueError("纳音吉凶评估须提供有效六十甲子干支。")
+        raise ValueError("纳音五行关系评估须提供有效六十甲子干支。")
     ea, eb = a[-1], b[-1]
     if ea == eb:
-        rel, level = "比和", "吉"
+        rel = "比和"
     elif NAYIN_GENERATES[eb] == ea:
-        rel, level = "岁生本命", "吉"
+        rel = "岁生本命"
     elif NAYIN_GENERATES[ea] == eb:
-        rel, level = "本命生岁", "平吉"
+        rel = "本命生岁"
     elif NAYIN_CONTROLS[eb] == ea:
-        rel, level = "岁克本命", "凶"
+        rel = "岁克本命"
     else:
-        rel, level = "本命克岁", "平凶"
+        rel = "本命克岁"
     return {
         "natal_ganzhi": natal_ganzhi,
         "natal_nayin": a,
@@ -228,7 +228,6 @@ def assess_nayin_relation(natal_ganzhi: str, other_ganzhi: str) -> dict[str, Any
         "target_nayin": b,
         "target_element": eb,
         "relation": rel,
-        "auspiciousness": level,
     }
 
 
