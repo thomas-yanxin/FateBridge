@@ -556,7 +556,7 @@ def test_fengshui_audit_fixes() -> None:
         {
             "methods": ["monthly_stars"],
             "monthly": {"window_start": "2026-04-01", "window_end": "2026-05-01"},
-            "placements": [{"purpose": "bed", "location_direction": "n"}],
+            "placements": [{"purpose": "bed", "location_direction": "north"}],
         },
     )
     assert len(assess["layout_analysis"]["placement_findings"]) == 2
@@ -651,17 +651,17 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert "bazi_overview" in unk_tools
     assert "bazi_hourly_timing" not in unk_tools
 
-    future_career = fatebridge.discover(q="未来半年事业")["tools"]
-    assert len(future_career) <= 25
-    assert "bazi_monthly_timing" in {t["tool"] for t in future_career[:5]}
+    future_timing = fatebridge.discover(q="未来半年八字")["tools"]
+    assert len(future_timing) <= 25
+    assert "bazi_monthly_timing" in {t["tool"] for t in future_timing[:5]}
 
     # Warnings preserved under fields projection
     st = fatebridge.run(
         "solar_terms_for_year",
         {"analysis_year": 2026, "jieqis": ["无效"]},
-        fields=["jieqi_year"],
+        fields=["solar_terms"],
     )
-    assert st["jieqi_year"] == []
+    assert st["solar_terms"] == []
     assert any("未识别" in w for w in st["run_metadata"]["warnings"])
 
     lt = fatebridge.run(

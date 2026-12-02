@@ -117,7 +117,7 @@ _TECHNICAL_SYNONYMS: tuple[_TechnicalSynonym, ...] = (
         intents=frozenset({"compatibility"}),
     ),
     _TechnicalSynonym(
-        terms=frozenset({"推运", "流年", "大运", "运限"} | _HORIZON_TIME_TERMS),
+        terms=frozenset({"推运", "流年", "大运", "运限"}),
         intents=frozenset({"timing"}),
     ),
     _TechnicalSynonym(
@@ -387,6 +387,26 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
         ]
         if intersection:
             candidates = intersection
+    if has_horizon_term and candidates:
+        horizon_timing = [
+            item for item in candidates if "timing" in item[0].intent
+        ]
+        if horizon_timing:
+            candidates = [
+                (
+                    spec,
+                    matched_tokens,
+                    exp_hits,
+                    tool_exp_hits,
+                    score
+                    + (
+                        4
+                        if "monthly" in spec.name or "month" in spec.name
+                        else 2
+                    ),
+                )
+                for spec, matched_tokens, exp_hits, tool_exp_hits, score in horizon_timing
+            ]
     candidates.sort(
         key=lambda item: (
             -item[1],
