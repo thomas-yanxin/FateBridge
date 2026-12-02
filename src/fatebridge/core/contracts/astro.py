@@ -1161,9 +1161,24 @@ class Syzygy(PartialOutput):
     ephemeris_source: SyzygyEphemerisSource | None = None
 
 
+class TemperamentCandidateHumor(PartialOutput):
+    humor: str | None = None
+    cn: str | None = None
+
+
 class Temperament(PartialOutput):
-    status: Literal["partial"] | None = None
-    unknown_components: list[Literal["ascendant_sign", "ascendant_ruler"]] | None = None
+    status: Literal["determined", "tied", "partial"] | None = None
+    unknown_components: (
+        list[
+            Literal[
+                "ascendant_sign",
+                "ascendant_ruler",
+                "sun_sign",
+                "moon_sign",
+            ]
+        ]
+        | None
+    ) = None
     known_tally: dict[str, int] | None = None
     cn: str | None = None
     humor: str | None = None
@@ -1172,7 +1187,7 @@ class Temperament(PartialOutput):
     thermal: str | None = None
     thermal_tie: bool | None = None
     hygral_tie: bool | None = None
-    tie_break_policy: str | None = None
+    candidate_humors: list[TemperamentCandidateHumor] | None = None
 
 
 class TopicAlmuten(PartialOutput):

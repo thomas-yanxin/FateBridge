@@ -552,10 +552,11 @@ def score_jungian_type(
     raw_dichotomies = cast(dict[str, dict[str, JsonValue]], raw_result["dichotomies"])
 
     dichotomies_payload: dict[str, JsonValue] = {}
+    clarity_bands: dict[str, JsonValue] = {}
     axis_poles: dict[JungianAxis, str | None] = {}
     axis_options: list[tuple[str, ...]] = []
     all_axes_scored = True
-    has_tie = False
+    any_axis_tied = False
 
     for axis in AXIS_ORDER:
         low_pole, high_pole, _name_en, _label_zh = AXIS_METADATA[axis]
@@ -575,7 +576,7 @@ def score_jungian_type(
             margin = float(round(abs(mean - MIDPOINT), 4))
             if margin == 0.0:
                 dominant_pole = "tie"
-                has_tie = True
+                any_axis_tied = True
                 axis_options.append((low_pole, high_pole))
             elif mean < MIDPOINT:
                 dominant_pole = low_pole
@@ -585,6 +586,7 @@ def score_jungian_type(
                 axis_options.append((high_pole,))
 
         axis_poles[axis] = dominant_pole
+        clarity_bands[axis] = _clarity_band(margin)
         dichotomies_payload[axis] = {
             **entry,
             "low_pole": low_pole,
@@ -595,8 +597,11 @@ def score_jungian_type(
             "high_pole_pct": high_pole_pct,
             "dominant_pole": dominant_pole,
             "margin_from_midpoint": margin,
-            "clarity_band": _clarity_band(margin),
         }
+
+    has_tie: bool | None = (
+        True if any_axis_tied else (False if all_axes_scored else None)
+    )
 
     if all_axes_scored:
         type_letters = [
@@ -616,7 +621,7 @@ def score_jungian_type(
     )
     cognitive_function_stack = (
         _grant_function_stack(type_code)
-        if type_code is not None and not has_tie
+        if type_code is not None and has_tie is False
         else None
     )
 
@@ -634,6 +639,19 @@ def score_jungian_type(
         "temperament_code": temperament_code,
         "dichotomies": dichotomies_payload,
         "cognitive_function_stack": cognitive_function_stack,
+        "engineering_indices": {
+            "clarity_bands": clarity_bands,
+            "formulas": {
+                "margin_from_midpoint": "abs(mean - 3.0)",
+            },
+            "cutpoints": {
+                "tie": "margin == 0.0",
+                "slight": "0.0 < margin < 0.25",
+                "moderate": "0.25 <= margin < 0.75",
+                "clear": "0.75 <= margin < 1.25",
+                "very_clear": "margin >= 1.25",
+            },
+        },
         "response_diagnostics": compute_response_diagnostics(
             answers, item_ids=[item.item_id for item in JUNGIAN_ITEMS]
         ),

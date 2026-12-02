@@ -406,7 +406,7 @@ ALMUTEN_WEIGHTS = {
 
 
 def dignity_lords_at(
-    sign: str, degree_in_sign: Angle, is_day: bool
+    sign: str, degree_in_sign: Angle, is_day: bool | None
 ) -> dict[str, str | None]:
     """The five essential-dignity lords of a point (domicile/exalt/trip/term/face)."""
     return {
@@ -436,7 +436,7 @@ def _almuten_winner(totals: dict[str, int]) -> str | None:
     )
 
 
-def almuten_of(sign: str, degree_in_sign: Angle, is_day: bool) -> dict[str, Any]:
+def almuten_of(sign: str, degree_in_sign: Angle, is_day: bool | None) -> dict[str, Any]:
     """Almuten of a degree: the planet with the most weighted essential dignity.
 
     Sums the 5 dignity weights (5/4/3/2/1) each planet earns over the point;
@@ -477,7 +477,7 @@ ALMUTEN_FIGURIS_POINTS = ("sun", "moon", "ascendant", "fortune", "syzygy")
 
 def build_almuten_figuris(
     points: dict[str, dict[str, Any]],
-    is_day: bool,
+    is_day: bool | None,
     *,
     unknown_points: tuple[str, ...] = (),
 ) -> dict[str, Any]:
@@ -504,14 +504,15 @@ def build_almuten_figuris(
         per_point[point_id] = {
             "sign": sign,
             "degree_in_sign": float(degree),
-            "winner": result["winner"],
+            "winner": None if is_day is None else result["winner"],
             "totals": result["totals"],
         }
         for planet, weight in result["totals"].items():
             totals[planet] = totals.get(planet, 0) + weight
+    incomplete = bool(unknown_points) or is_day is None
     return {
-        "winner": None if unknown_points else _almuten_winner(totals),
-        "totals": None if unknown_points else totals,
+        "winner": None if incomplete else _almuten_winner(totals),
+        "totals": None if incomplete else totals,
         "points": per_point,
         **(
             {
@@ -519,7 +520,7 @@ def build_almuten_figuris(
                 "unknown_points": list(unknown_points),
                 "known_totals": totals,
             }
-            if unknown_points
+            if incomplete
             else {}
         ),
         "method": {
@@ -1349,6 +1350,7 @@ def build_temperament(
     Tallies the primary qualities of the Ascendant / Sun / Moon signs (by
     element) plus the planetary qualities of the Ascendant ruler, Sun and Moon.
     The dominant thermal (hot/cold) and hygral (dry/moist) pair names the humor.
+    Ties on either axis are preserved without tie-breaking into candidate_humors.
     """
     tally = {"hot": 0, "cold": 0, "dry": 0, "moist": 0}
 
@@ -1360,39 +1362,79 @@ def build_temperament(
         for quality in PLANET_QUALITIES.get(planet or "", []):
             tally[quality] += 1
 
-    add_sign(asc_sign)
+    unknown_components: list[str] = []
+    if not ascendant_resolved or not asc_sign or asc_sign not in ELEMENT_BY_SIGN:
+        unknown_components.append("ascendant_sign")
+    if not ascendant_resolved or not asc_ruler or asc_ruler not in PLANET_QUALITIES:
+        unknown_components.append("ascendant_ruler")
+    if not sun_sign or sun_sign not in ELEMENT_BY_SIGN:
+        unknown_components.append("sun_sign")
+    if not moon_sign or moon_sign not in ELEMENT_BY_SIGN:
+        unknown_components.append("moon_sign")
+
+    if ascendant_resolved:
+        add_sign(asc_sign)
+        add_planet(asc_ruler)
     add_sign(sun_sign)
     add_sign(moon_sign)
-    add_planet(asc_ruler)
     add_planet("sun")
     add_planet("moon")
 
-    if not ascendant_resolved:
+    if unknown_components:
         return {
             "status": "partial",
-            "unknown_components": ["ascendant_sign", "ascendant_ruler"],
+            "unknown_components": unknown_components,
             "known_tally": tally,
             "tally": None,
             "thermal": None,
             "hygral": None,
+            "thermal_tie": None,
+            "hygral_tie": None,
             "humor": None,
             "cn": None,
+            "candidate_humors": [],
         }
     thermal_tie = tally["hot"] == tally["cold"]
     hygral_tie = tally["moist"] == tally["dry"]
-    thermal = "hot" if tally["hot"] >= tally["cold"] else "cold"
-    hygral = "moist" if tally["moist"] >= tally["dry"] else "dry"
-    humor = HUMORS[(thermal, hygral)]
-    payload: dict[str, Any] = {
+    thermal_choices = (
+        ["hot", "cold"]
+        if thermal_tie
+        else ["hot" if tally["hot"] > tally["cold"] else "cold"]
+    )
+    hygral_choices = (
+        ["moist", "dry"]
+        if hygral_tie
+        else ["moist" if tally["moist"] > tally["dry"] else "dry"]
+    )
+    thermal = None if thermal_tie else thermal_choices[0]
+    hygral = None if hygral_tie else hygral_choices[0]
+    candidate_humors = [
+        dict(HUMORS[(t, h)]) for t in thermal_choices for h in hygral_choices
+    ]
+    if thermal_tie or hygral_tie:
+        return {
+            "status": "tied",
+            "tally": tally,
+            "thermal": thermal,
+            "hygral": hygral,
+            "thermal_tie": thermal_tie,
+            "hygral_tie": hygral_tie,
+            "humor": None,
+            "cn": None,
+            "candidate_humors": candidate_humors,
+        }
+    sole_humor = candidate_humors[0]
+    return {
+        "status": "determined",
         "tally": tally,
         "thermal": thermal,
         "hygral": hygral,
-        "thermal_tie": thermal_tie,
-        "hygral_tie": hygral_tie,
-        "tie_break_policy": "ties_favor_hot_and_moist",
-        **humor,
+        "thermal_tie": False,
+        "hygral_tie": False,
+        "humor": sole_humor["humor"],
+        "cn": sole_humor["cn"],
+        "candidate_humors": candidate_humors,
     }
-    return payload
 
 
 def build_planet_classical(

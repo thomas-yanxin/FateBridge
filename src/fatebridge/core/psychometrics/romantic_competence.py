@@ -470,20 +470,26 @@ def score_romantic_competence(
         if distance_from_secure_origin is not None
         else None
     )
+    is_borderline: bool | None
+    if anxiety_score == MIDPOINT or avoidance_score == MIDPOINT:
+        is_borderline = True
+    elif anxiety_score is None or avoidance_score is None:
+        is_borderline = None
+    else:
+        is_borderline = False
+
     attachment_model: dict[str, JsonValue] = {
         "anxiety_score": anxiety_score,
         "avoidance_score": avoidance_score,
         "midpoint": MIDPOINT,
         "quadrant": quadrant,
-        "is_borderline": quadrant == "borderline",
+        "is_borderline": is_borderline,
         "candidate_quadrants": candidate_quadrants,
         "model_of_self": model_of_self,
         "model_of_other": model_of_other,
         "circumplex_angle_deg": circumplex_angle_deg,
-        "security_index_100": security_index_100,
         "anxiety_margin": anxiety_margin,
         "avoidance_margin": avoidance_margin,
-        "distance_from_secure_origin": distance_from_secure_origin,
     }
 
     scored_means = {dim: mean for dim, mean in means_by_dim.items() if mean is not None}
@@ -520,8 +526,6 @@ def score_romantic_competence(
         "scored_dimension_count": scored_count,
         "scored_dimensions": scored_dims_json,
         "unscored_dimensions": unscored_dims_json,
-        "overall_mean": overall_mean,
-        "overall_index_100": overall_index_100,
         "dimension_spread": dimension_spread,
         "highest_dimensions": highest_dimensions,
         "lowest_dimensions": lowest_dimensions,
@@ -537,6 +541,26 @@ def score_romantic_competence(
         "dimensions": dimensions_payload,
         "attachment_model": attachment_model,
         "composite": composite,
+        "engineering_indices": {
+            "security_index_100": security_index_100,
+            "distance_from_secure_origin": distance_from_secure_origin,
+            "overall_mean": overall_mean,
+            "overall_index_100": overall_index_100,
+            "formulas": {
+                "distance_from_secure_origin": "hypot(anxiety_score - 1.0, avoidance_score - 1.0)",
+                "security_index_100": "(1.0 - distance_from_secure_origin / hypot(4.0, 4.0)) * 100.0",
+                "overall_mean": "mean(5_dimension_means) when is_complete else null",
+                "overall_index_100": "((overall_mean - 1.0) / 4.0) * 100.0",
+            },
+            "cutpoints": {
+                "attachment_midpoint": MIDPOINT,
+                "security_origin": {"anxiety_score": 1.0, "avoidance_score": 1.0},
+                "max_distance_from_secure_origin": float(
+                    round(math.hypot(4.0, 4.0), 4)
+                ),
+                "basis": "engineering_convention_not_normed_cutoffs",
+            },
+        },
         "response_diagnostics": compute_response_diagnostics(
             answers, item_ids=[item.item_id for item in ROMANTIC_COMPETENCE_ITEMS]
         ),

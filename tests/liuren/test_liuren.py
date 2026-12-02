@@ -270,3 +270,43 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
     out_view = deliver_response(raw_win, spec=spec, include=["board"], request=req_win)
     assert len(out_view["runyear"]["annual_timeline"]) == 4
     assert "twelve_board" in out_view["liuren"]
+
+
+def test_liuren_removes_overview_and_promotes_guiren_branches_across_tools() -> None:
+    from fatebridge.application.examples import example_input
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.core.contracts.sanshi import require_complete_ren_anchors
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.services.tool_catalog import get_spec
+
+    opts = ExecutionOptions(as_of="2026-10-22T12:00:00+08:00")
+
+    for tool_name, liuren_key in (
+        ("liuren_chart", None),
+        ("liuren_yearly_timing", "liuren"),
+        ("sanshi_combined_chart", "liuren"),
+    ):
+        spec = get_spec(tool_name)
+        assert spec is not None
+        req = spec.request_model.model_validate(dict(example_input(spec) or {}))
+        raw = execute_with_receipt(spec, req, options=opts)
+        default_out = deliver_response(raw, spec=spec, request=req)
+        full_out = deliver_response(raw, spec=spec, request=req, include=["*"])
+
+        default_board = default_out if liuren_key is None else default_out[liuren_key]
+        full_board = full_out if liuren_key is None else full_out[liuren_key]
+
+        assert "overview" not in default_board
+        assert "overview" not in full_board
+        assert (
+            default_board["guiren_start_branch"]
+            == full_board["meta"]["guiren_start_branch"]
+        )
+        assert (
+            default_board["guiren_earth_branch"]
+            == full_board["meta"]["guiren_earth_branch"]
+        )
+        assert default_board["guiren_start_branch"]
+        assert default_board["guiren_earth_branch"]
+        require_complete_ren_anchors(tool_name, full_out)

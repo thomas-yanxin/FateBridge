@@ -238,3 +238,68 @@ def test_canping_latency_and_audit_payload_budget() -> None:
     payload_bytes = len(json.dumps(res, ensure_ascii=False))
     assert elapsed_ms < 15.0, f"Canping took {elapsed_ms:.2f}ms >= 15ms"
     assert payload_bytes < 25 * 1024, f"Canping audit payload {payload_bytes}B >= 25KB"
+
+
+def test_canping_classical_texts_gating_on_dayun_verses() -> None:
+    from fatebridge.application.execution import execute_with_receipt
+    from fatebridge.application.response_delivery import deliver_response
+    from fatebridge.services.tool_catalog import get_spec
+
+    spec = get_spec("canping")
+    assert spec is not None
+    base = dict(
+        birth_year=1990,
+        birth_month=6,
+        birth_day=15,
+        birth_hour=9,
+        birth_minute=33,
+        birth_timezone="+08:00",
+        gender="male",
+        use_true_solar_time=False,
+    )
+
+    # 1. Single-year windowed: periods un-omitted, but dayun.*.verses remains gated.
+    req_single = spec.request_model.model_validate(
+        {**base, "window_start": "2026-01-01", "window_end": "2026-12-31"}
+    )
+    raw_single = execute_with_receipt(spec, req_single)
+    out_single = deliver_response(raw_single, spec=spec, request=req_single)
+    assert len(out_single["dayun"]) == 1
+    assert all("verses" not in row for row in out_single["dayun"])
+    assert "classical_texts" in out_single["run_metadata"]["omitted_views"]
+
+    # 2. Cross-dayun windowed: multiple dayun entries present, all verses still omitted.
+    req_cross = spec.request_model.model_validate(
+        {**base, "window_start": "2020-01-01", "window_end": "2035-12-31"}
+    )
+    raw_cross = execute_with_receipt(spec, req_cross)
+    out_cross = deliver_response(raw_cross, spec=spec, request=req_cross)
+    assert len(out_cross["dayun"]) >= 2
+    assert all("verses" not in row for row in out_cross["dayun"])
+    assert "classical_texts" in out_cross["run_metadata"]["omitted_views"]
+
+    # 3. Non-windowed include=["periods"]: full dayun list, verses still omitted.
+    req_plain = spec.request_model.model_validate(base)
+    raw_plain = execute_with_receipt(spec, req_plain)
+    out_periods = deliver_response(
+        raw_plain, spec=spec, request=req_plain, include=["periods"]
+    )
+    assert len(out_periods["dayun"]) > 2
+    assert all("verses" not in row for row in out_periods["dayun"])
+    assert "verses" not in out_periods["benming"]
+    assert "classical_texts" in out_periods["run_metadata"]["omitted_views"]
+
+    # 4. Non-windowed include=["periods", "classical_texts"]: verses restored everywhere.
+    out_both = deliver_response(
+        raw_plain,
+        spec=spec,
+        request=req_plain,
+        include=["periods", "classical_texts"],
+    )
+    assert len(out_both["dayun"]) > 2
+    assert all("verses" in row and row["verses"] for row in out_both["dayun"])
+    assert "verses" in out_both["benming"]
+    assert "verses" in out_both["canping_timing"]["selected"]
+    assert "classical_texts" not in (
+        out_both["run_metadata"].get("omitted_views") or []
+    )

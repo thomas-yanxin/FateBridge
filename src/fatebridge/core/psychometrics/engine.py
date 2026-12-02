@@ -322,6 +322,7 @@ def compute_response_diagnostics(
             "distinct_values_used": 0,
             "midpoint_ratio": None,
             "extreme_response_ratio": None,
+            "all_answered_identical": False,
             "is_straightlined": False,
             "max_consecutive_identical_run": 0,
         }
@@ -332,15 +333,27 @@ def compute_response_diagnostics(
     midpoint_count = sum(1 for v in ordered_values if float(v) == midpoint)
     extreme_count = sum(1 for v in ordered_values if v in (min_score, max_score))
 
-    max_run = 1
-    current_run = 1
-    for idx in range(1, count):
-        if ordered_values[idx] == ordered_values[idx - 1]:
+    max_run = 0
+    current_run = 0
+    prev_val: int | None = None
+    prev_id: int | None = None
+    for iid in ordered_ids:
+        if iid not in answers:
+            current_run = 0
+            prev_val = None
+            continue
+        if item_ids is None and prev_id is not None and iid != prev_id + 1:
+            current_run = 0
+            prev_val = None
+        val = answers[iid]
+        if prev_val is not None and val == prev_val:
             current_run += 1
-            if current_run > max_run:
-                max_run = current_run
         else:
             current_run = 1
+        prev_val = val
+        prev_id = iid
+        if current_run > max_run:
+            max_run = current_run
 
     distinct_count = len(set(ordered_values))
     return {
@@ -352,6 +365,7 @@ def compute_response_diagnostics(
         "distinct_values_used": distinct_count,
         "midpoint_ratio": float(round(midpoint_count / count, 4)),
         "extreme_response_ratio": float(round(extreme_count / count, 4)),
-        "is_straightlined": count >= 5 and distinct_count <= 1,
+        "all_answered_identical": distinct_count == 1,
+        "is_straightlined": max_run >= 5,
         "max_consecutive_identical_run": max_run,
     }

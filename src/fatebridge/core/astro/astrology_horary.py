@@ -464,16 +464,52 @@ def _direct_ingress_and_intervening_info(
     if not isinstance(bracket, list | tuple) or not bracket or bracket[0] is None:
         return None, len(intervening), seq_unverified
     future_start = bracket[0]
-    ingress_before = any(
-        t.get("kind") == "ingress"
-        and isinstance(t.get("root_bracket_tt"), list | tuple)
-        and len(t["root_bracket_tt"]) >= 2
-        and t["root_bracket_tt"][1] is not None
-        and t["root_bracket_tt"][1] < future_start
-        for t in transitions
-        if isinstance(t, dict)
-    )
-    return (not ingress_before), len(intervening), seq_unverified
+    future_end = bracket[1] if len(bracket) >= 2 else None
+    ingress_before = False
+    ingress_overlaps_or_unknown = False
+    for transition in transitions:
+        if not isinstance(transition, dict) or transition.get("kind") != "ingress":
+            continue
+        t_bracket = transition.get("root_bracket_tt")
+        if (
+            not isinstance(t_bracket, list | tuple)
+            or len(t_bracket) < 2
+            or t_bracket[0] is None
+            or t_bracket[1] is None
+        ):
+            ingress_overlaps_or_unknown = True
+            continue
+        if t_bracket[1] < future_start:
+            ingress_before = True
+        elif future_end is None or t_bracket[0] <= future_end:
+            ingress_overlaps_or_unknown = True
+    if ingress_before:
+        before_ingress: bool | None = False
+    elif ingress_overlaps_or_unknown:
+        before_ingress = None
+    else:
+        before_ingress = True
+    return before_ingress, len(intervening), seq_unverified
+
+
+def _path_sequence_truth(
+    row: dict[str, Any],
+) -> tuple[bool | None, list[str], list[str]]:
+    """Evaluate strict Kleene 3-valued truth and collect unverified/refuted codes for one path."""
+    conds = [c for c in (row.get("conditions") or []) if isinstance(c, dict)]
+    cond_values = [c.get("passed") for c in conds]
+    unverified_codes = [
+        str(c["code"]) for c in conds if c.get("passed") is None and c.get("code")
+    ]
+    refuted_codes = [
+        str(c["code"]) for c in conds if c.get("passed") is False and c.get("code")
+    ]
+    explicit_seq = row.get("sequence_conditions_satisfied")
+    if explicit_seq is False or False in cond_values:
+        return False, unverified_codes, refuted_codes
+    if explicit_seq is None or None in cond_values:
+        return None, unverified_codes, refuted_codes
+    return True, unverified_codes, refuted_codes
 
 
 def _summarize_perfection(
@@ -485,7 +521,8 @@ def _summarize_perfection(
     conditions_map = lilly_conditions or {}
     moon_map = moon_voc or {}
     event_paths = conditions_map.get("event_paths") or {}
-    paths = event_paths.get("paths") or []
+    ep_status = event_paths.get("status")
+    paths = [ep for ep in (event_paths.get("paths") or []) if isinstance(ep, dict)]
     refranations = event_paths.get("refranation_patterns") or []
     prohibitions = event_paths.get("prohibition_patterns") or []
     frustrations = event_paths.get("frustration_patterns") or []
@@ -504,8 +541,6 @@ def _summarize_perfection(
 
     event_path_summary: list[dict[str, Any]] = []
     for ep in paths:
-        if not isinstance(ep, dict):
-            continue
         fc = ep.get("future_contact")
         compact_fc = (
             {
@@ -531,32 +566,125 @@ def _summarize_perfection(
             }
         )
 
-    active_routes: list[str] = []
+    unverified_conditions: list[str] = []
+    verified_routes: list[dict[str, Any]] = []
+    candidate_routes: list[dict[str, Any]] = []
+    refuted_routes: list[dict[str, Any]] = []
+
     for row in paths:
-        if not isinstance(row, dict):
-            continue
         mode = row.get("mode")
+        actors = list(row.get("actors") or [])
+        seq_sat, path_unverified, path_refuted = _path_sequence_truth(row)
+        for code in path_unverified:
+            if code not in unverified_conditions:
+                unverified_conditions.append(code)
+
         if mode == "direct":
-            if row.get("future_contact") is not None and not obstructions:
-                active_routes.append("direct")
-        elif mode == "translation":
-            conds = [c for c in (row.get("conditions") or []) if isinstance(c, dict)]
-            ok = all(c.get("passed") is not False for c in conds)
-            if ok and row.get("future_contact") is not None:
-                active_routes.append("translation")
-        elif mode == "collection":
-            conds = [c for c in (row.get("conditions") or []) if isinstance(c, dict)]
-            ok = all(c.get("passed") is not False for c in conds)
-            if ok and row.get("collection_contacts"):
-                active_routes.append("collection")
+            has_contact = row.get("future_contact") is not None
+            direct_obstructed = bool(obstructions)
+            route_entry: dict[str, Any] = {
+                "mode": mode,
+                "actors": actors,
+                "has_future_contact": has_contact,
+                "unverified_conditions": path_unverified,
+                "refuted_conditions": path_refuted,
+            }
+            if seq_sat is False or direct_obstructed:
+                refuted_routes.append(route_entry)
+            elif (
+                seq_sat is True
+                and has_contact
+                and before_ingress is True
+                and intervening_count == 0
+            ):
+                verified_routes.append(route_entry)
+            else:
+                candidate_routes.append(route_entry)
+        elif mode in {"translation", "collection"}:
+            has_contact = (
+                row.get("future_contact") is not None
+                if mode == "translation"
+                else bool(row.get("collection_contacts"))
+            )
+            route_entry = {
+                "mode": mode,
+                "actors": actors,
+                "has_future_contact": has_contact,
+                "unverified_conditions": path_unverified,
+                "refuted_conditions": path_refuted,
+            }
+            if seq_sat is False:
+                refuted_routes.append(route_entry)
+            elif seq_sat is True and has_contact:
+                verified_routes.append(route_entry)
+            else:
+                candidate_routes.append(route_entry)
 
     base = {
         "before_ingress": before_ingress,
         "intervening_contacts_count": intervening_count,
         "sequence_conditions_unverified": seq_unverified,
+        "verified_routes": verified_routes,
+        "candidate_routes": candidate_routes,
+        "refuted_routes": refuted_routes,
+        "unverified_conditions": unverified_conditions,
         "principal_reception": conditions_map.get("principal_reception"),
         "event_path_summary": event_path_summary,
     }
+
+    if querent_planet == quesited_planet:
+        voc = moon_map.get("void_of_course")
+        return {
+            **base,
+            "status": "same_ruler_unverified" if voc is None else "same_ruler",
+            "perfection_routes": ["co_significator_moon"] if voc is False else [],
+            "obstructions": obstructions,
+        }
+
+    if ep_status == "unavailable" or (not paths and ep_status != "computed_conditions"):
+        return {
+            **base,
+            "status": "unavailable",
+            "perfection_routes": [],
+            "obstructions": obstructions,
+        }
+
+    if verified_routes:
+        primary = verified_routes[0]["mode"]
+        status = (
+            "perfected_direct_before_ingress"
+            if primary == "direct"
+            else f"perfected_{primary}"
+        )
+        return {
+            **base,
+            "status": status,
+            "perfection_routes": list(
+                dict.fromkeys(r["mode"] for r in verified_routes)
+            ),
+            "obstructions": obstructions,
+        }
+
+    contact_candidates = [r for r in candidate_routes if r.get("has_future_contact")]
+    if contact_candidates:
+        primary = contact_candidates[0]["mode"]
+        if primary == "direct":
+            if before_ingress is False:
+                status = "post_ingress_contact_unverified"
+            elif before_ingress is None:
+                status = "direct_ingress_unverified"
+            elif intervening_count > 0:
+                status = "direct_contact_with_intervening_unverified"
+            else:
+                status = "candidate_direct_unverified"
+        else:
+            status = f"candidate_{primary}_unverified"
+        return {
+            **base,
+            "status": status,
+            "perfection_routes": [],
+            "obstructions": obstructions,
+        }
 
     if obstructions:
         return {
@@ -565,55 +693,33 @@ def _summarize_perfection(
             "perfection_routes": [],
             "obstructions": obstructions,
         }
-    if active_routes:
-        primary = active_routes[0]
-        if primary == "direct":
-            if before_ingress is False:
-                return {
-                    **base,
-                    "status": "post_ingress_contact_unverified",
-                    "perfection_routes": active_routes,
-                    "obstructions": obstructions,
-                }
-            if before_ingress is None:
-                return {
-                    **base,
-                    "status": "direct_ingress_unverified",
-                    "perfection_routes": active_routes,
-                    "obstructions": obstructions,
-                }
-            if intervening_count > 0:
-                return {
-                    **base,
-                    "status": "direct_contact_with_intervening_unverified",
-                    "perfection_routes": active_routes,
-                    "obstructions": obstructions,
-                }
-            return {
-                **base,
-                "status": "perfected_direct_before_ingress",
-                "perfection_routes": active_routes,
-                "obstructions": obstructions,
-            }
+
+    if (
+        ep_status == "computed_conditions"
+        and not candidate_routes
+        and not unverified_conditions
+        and paths
+    ):
         return {
             **base,
-            "status": f"perfected_{primary}",
-            "perfection_routes": active_routes,
+            "status": "no_perfection",
+            "perfection_routes": [],
             "obstructions": obstructions,
         }
-    if querent_planet == quesited_planet:
-        voc = moon_map.get("void_of_course")
+
+    if ep_status == "computed_conditions":
         return {
             **base,
-            "status": "same_ruler_unverified" if voc is None else "same_ruler",
-            "perfection_routes": ["co_significator_moon"] if voc is False else [],
-            "obstructions": [],
+            "status": "unverified_no_contact_in_window",
+            "perfection_routes": [],
+            "obstructions": obstructions,
         }
+
     return {
         **base,
-        "status": "no_perfection",
+        "status": "unavailable",
         "perfection_routes": [],
-        "obstructions": [],
+        "obstructions": obstructions,
     }
 
 
@@ -741,7 +847,8 @@ def build_horary_payload(
         zodiac_type=getattr(subject, "zodiac_type", None),
     )
 
-    is_day = _chart_sect(subject) == "day"
+    sect = _chart_sect(subject)
+    is_day: bool | None = True if sect == "day" else False if sect == "night" else None
     almuten_points: dict[str, Any] = {
         "sun": {
             "sign": states["sun"]["sign"],
