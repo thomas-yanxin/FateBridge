@@ -315,3 +315,180 @@ def test_cross_domain_astronomy_and_calendar_invariants() -> None:
         hd_out["calculation_policy"]["gate_41_start_degrees"] == GATE_41_START_DEGREES
     )
     assert hd_out["transit_overlay"]["transit_utc"] == "2026-10-12T04:00:00+00:00"
+
+
+def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_symlinks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from fatebridge.core import de440_solar
+    from fatebridge.core import ephemeris_download as dl
+    from fatebridge.core import spk_solar
+    from fatebridge.core.astro import de441_source
+    from fatebridge.utils.errors import EphemerisSourceError
+
+    # 1. DE440 solar: single read + SHA-256 verification before unpack_records
+    de440_dir = tmp_path / "de440"
+    de440_dir.mkdir()
+    atlas_name = "de440-solar-record-atlas-v1.bin.gz"
+    atlas_path = de440_dir / atlas_name
+    good_bytes = b"good-de440-bytes"
+    bad_bytes = b"bad!-de440-bytes"
+    atlas_path.write_bytes(bad_bytes)
+
+    manifest: dl.ReleaseManifest = {
+        "schema_version": 1,
+        "id": "test",
+        "repository": "thomas-yanxin/FateBridge",
+        "release_tag": "ephemeris-data-v1",
+        "base_url": "https://example.invalid",
+        "datasets": {
+            "de440_solar": {
+                "subdir": "de440-solar",
+                "description": "test",
+                "files": {
+                    atlas_name: {
+                        "bytes": len(good_bytes),
+                        "sha256": hashlib.sha256(good_bytes).hexdigest(),
+                    }
+                },
+            },
+            "de441": {
+                "subdir": "de441",
+                "description": "test",
+                "files": {
+                    chunk["file"]: {
+                        "bytes": len(good_bytes),
+                        "sha256": hashlib.sha256(good_bytes).hexdigest(),
+                    }
+                    for chunk in de441_source._parameters()["chunks"]
+                },
+            },
+            "solar_spk": {
+                "subdir": "spk",
+                "description": "test",
+                "files": {
+                    "solar-de440.bsp": {
+                        "bytes": len(good_bytes),
+                        "sha256": hashlib.sha256(good_bytes).hexdigest(),
+                    }
+                },
+            },
+        },
+    }
+    monkeypatch.setattr(dl, "load_release_manifest", lambda path=None: manifest)
+    monkeypatch.setenv("FATEBRIDGE_DE440_SOLAR_DIR", str(de440_dir))
+    monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "0")
+    de440_solar.cache_clear()
+
+    unpack_called = False
+
+    def fail_unpack(*_args: object, **_kwargs: object) -> bytes:
+        nonlocal unpack_called
+        unpack_called = True
+        return b""
+
+    monkeypatch.setattr(de440_solar, "unpack_records", fail_unpack)
+    with pytest.raises(EphemerisSourceError) as de440_err:
+        de440_solar._profile()
+    assert de440_err.value.reason == "solar_de440_invalid"
+    assert unpack_called is False
+
+    # Symlink rejected directly by _coefficient_data
+    sym_atlas = tmp_path / "sym-atlas.bin.gz"
+    sym_atlas.symlink_to(atlas_path)
+    with pytest.raises(EphemerisSourceError) as sym_err:
+        de440_solar._coefficient_data(
+            str(sym_atlas),
+            (1, 2, len(good_bytes), 0, 0),
+            len(good_bytes),
+            manifest["datasets"]["de440_solar"]["files"][atlas_name]["sha256"],
+        )
+    assert sym_err.value.reason == "solar_de440_invalid"
+
+    # Valid bytes unpack once via stat-signature cache, and manifest monkeypatch invalidates immediately
+    atlas_path.write_bytes(good_bytes)
+    de440_solar.cache_clear()
+    read_calls = 0
+    real_read_bytes = Path.read_bytes
+
+    def counting_read_bytes(self: Path) -> bytes:
+        nonlocal read_calls
+        if self == atlas_path:
+            read_calls += 1
+        return real_read_bytes(self)
+
+    monkeypatch.setattr(Path, "read_bytes", counting_read_bytes)
+    monkeypatch.setattr(
+        de440_solar, "unpack_records", lambda packed, blocks: b"\x00" * 16
+    )
+    de440_solar._profile()
+    de440_solar._profile()
+    assert read_calls == 1
+
+    alt_manifest = json.loads(json.dumps(manifest))
+    alt_manifest["datasets"]["de440_solar"]["files"][atlas_name]["sha256"] = "0" * 64
+    monkeypatch.setattr(dl, "load_release_manifest", lambda path=None: alt_manifest)
+    with pytest.raises(EphemerisSourceError) as manifest_err:
+        de440_solar._profile()
+    assert manifest_err.value.reason == "solar_de440_invalid"
+    monkeypatch.setattr(dl, "load_release_manifest", lambda path=None: manifest)
+
+    # 2. DE441: SHA-256 verification before unpack_records & symlink rejection
+    de441_dir = tmp_path / "de441"
+    de441_dir.mkdir()
+    for chunk in de441_source._parameters()["chunks"]:
+        (de441_dir / chunk["file"]).write_bytes(bad_bytes)
+    monkeypatch.setenv("FATEBRIDGE_DE441_DIR", str(de441_dir))
+    de441_source._coefficients.cache_clear()
+    monkeypatch.setattr(de441_source, "unpack_records", fail_unpack)
+    with pytest.raises(EphemerisSourceError) as de441_err:
+        de441_source.barycentric_state("Sun", 0.0)
+    assert de441_err.value.reason == "jpl_kinematics_invalid"
+    assert unpack_called is False
+
+    first_chunk = de441_source._parameters()["chunks"][0]["file"]
+    real_chunk = tmp_path / "real-chunk.bin.gz"
+    real_chunk.write_bytes(good_bytes)
+    (de441_dir / first_chunk).unlink()
+    (de441_dir / first_chunk).symlink_to(real_chunk)
+    with pytest.raises(EphemerisSourceError) as de441_sym_err:
+        de441_source.barycentric_state("Sun", 0.0)
+    assert de441_sym_err.value.reason == "jpl_kinematics_invalid"
+
+    # 3. Managed SPK release file checks stat-cached SHA-256 & symlinks; custom SPK filename unconstrained
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("FATEBRIDGE_SOLAR_SPK_FILE", raising=False)
+    spk_dir = tmp_path / "home" / "spk"
+    spk_dir.mkdir(parents=True)
+    managed_spk = spk_dir / "solar-de440.bsp"
+    managed_spk.write_bytes(bad_bytes)
+    spk_solar._load.cache_clear()
+    dl._verify_file_signature_cached.cache_clear()
+    with pytest.raises(EphemerisSourceError) as spk_err:
+        spk_solar._selected()
+    assert spk_err.value.reason == "solar_spk_invalid"
+
+    real_spk = tmp_path / "real-spk.bsp"
+    real_spk.write_bytes(good_bytes)
+    managed_spk.unlink()
+    managed_spk.symlink_to(real_spk)
+    with pytest.raises(EphemerisSourceError) as spk_sym_err:
+        spk_solar._selected()
+    assert spk_sym_err.value.reason == "solar_spk_invalid"
+
+    # Custom SPK filename is not rejected by release manifest hash check
+    custom_spk = tmp_path / "custom-ephem.bsp"
+    custom_spk.write_bytes(b"custom-not-in-release-manifest")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_SPK_FILE", str(custom_spk))
+    verify_hits: list[Path] = []
+    real_verify_cached = spk_solar.verify_cached_file
+    monkeypatch.setattr(
+        spk_solar,
+        "verify_cached_file",
+        lambda path, rec: (verify_hits.append(path) or real_verify_cached(path, rec)),
+    )
+    try:
+        spk_solar._selected()
+    except (EphemerisSourceError, ModuleNotFoundError):
+        pass
+    assert verify_hits == []

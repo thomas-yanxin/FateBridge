@@ -16,7 +16,8 @@ from fatebridge.utils.timezones import is_unspecified_local_time
 
 def _execution_instant(value: str) -> datetime:
     try:
-        clock = parse_civil_iso_clock(value.replace("Z", "+00:00"))
+        normalized = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+        clock = parse_civil_iso_clock(normalized)
     except ValueError as exc:
         raise ValueError("as_of must be an ISO 8601 datetime with timezone") from exc
     if not isinstance(clock, UTCCalendar):

@@ -7,6 +7,7 @@ Runtime data are original position coefficients, never event-time references.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import sys
@@ -31,6 +32,8 @@ from fatebridge.core.astro.tdb import fairhead_seconds
 from fatebridge.core.ephemeris_download import (
     ensure_dataset,
     is_auto_download_enabled,
+    regular_file_signature,
+    release_file_record,
 )
 from fatebridge.core.ephemeris_installation import default_de440_solar_dir
 from fatebridge.core.native_solar_loader import (
@@ -159,10 +162,24 @@ def atlas_available(
 
 
 @lru_cache(maxsize=2)
-def _coefficient_data(atlas_path: str) -> array[float]:
+def _coefficient_data(
+    atlas_path: str,
+    file_sig: tuple[int, ...],
+    expected_bytes: int,
+    expected_sha256: str,
+) -> array[float]:
+    _ = file_sig
+    path = Path(atlas_path)
+    if path.is_symlink():
+        raise EphemerisSourceError("solar_de440_invalid")
     try:
         manifest = _atlas_manifest()
-        packed = Path(atlas_path).read_bytes()
+        packed = path.read_bytes()
+        if (
+            len(packed) != expected_bytes
+            or hashlib.sha256(packed).hexdigest() != expected_sha256
+        ):
+            raise EphemerisSourceError("solar_de440_invalid")
         data = unpack_records(
             packed,
             [
@@ -170,6 +187,8 @@ def _coefficient_data(atlas_path: str) -> array[float]:
                 for s in manifest["segments"]
             ],
         )
+    except EphemerisSourceError:
+        raise
     except (OSError, ValueError, EOFError, zlib.error) as error:
         raise EphemerisSourceError("solar_de440_invalid") from error
     result = array("d")
@@ -189,7 +208,13 @@ class _Profile:
 
 
 @lru_cache(maxsize=10)
-def _load_profile(profile_id: str, atlas_path: str) -> _Profile:
+def _load_profile(
+    profile_id: str,
+    atlas_path: str,
+    file_sig: tuple[int, ...],
+    expected_bytes: int,
+    expected_sha256: str,
+) -> _Profile:
     folder = files("fatebridge").joinpath("data/astronomy")
     try:
         basename = PROFILE_FILES[profile_id]
@@ -200,14 +225,34 @@ def _load_profile(profile_id: str, atlas_path: str) -> _Profile:
     except (OSError, ValueError, KeyError) as error:
         raise EphemerisSourceError("solar_de440_invalid") from error
     segments = {(s["center"], s["target"]): s for s in manifest["segments"]}
-    return _Profile(manifest, _coefficient_data(atlas_path), segments, tdb, atlas_path)
+    return _Profile(
+        manifest,
+        _coefficient_data(atlas_path, file_sig, expected_bytes, expected_sha256),
+        segments,
+        tdb,
+        atlas_path,
+    )
 
 
 def _profile(profile_id: str = MODEL_ID) -> _Profile:
     atlas_path = resolved_atlas_path(allow_auto_download=True, explicit_mode=True)
     if atlas_path is None:
         raise EphemerisSourceError("solar_de440_missing")
-    return _load_profile(profile_id, str(atlas_path))
+    if atlas_path.is_symlink():
+        raise EphemerisSourceError("solar_de440_invalid")
+    file_sig = regular_file_signature(atlas_path)
+    if file_sig is None:
+        raise EphemerisSourceError("solar_de440_invalid")
+    record = release_file_record(
+        "de440_solar", atlas_path.name, invalid_reason="solar_de440_invalid"
+    )
+    return _load_profile(
+        profile_id,
+        str(atlas_path),
+        file_sig,
+        record["bytes"],
+        record["sha256"],
+    )
 
 
 def cache_clear() -> None:

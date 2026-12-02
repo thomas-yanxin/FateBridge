@@ -6,6 +6,7 @@ import hashlib
 import logging
 import os
 import ssl
+import stat
 import tempfile
 import urllib.request
 from collections.abc import Callable, Iterator, Sequence
@@ -15,6 +16,7 @@ from functools import lru_cache
 from importlib.resources import files
 from pathlib import Path
 from threading import RLock
+from typing import Literal
 
 import certifi
 from pydantic import TypeAdapter
@@ -195,38 +197,108 @@ def default_dataset_dir(dataset: str) -> Path:
     raise ValueError(f"Unknown ephemeris dataset: {dataset!r}")
 
 
+def regular_file_signature(path: Path) -> tuple[int, ...] | None:
+    """Return stat signature for a regular non-symlink file, or None."""
+    try:
+        info = path.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode):
+        return None
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_size,
+        info.st_mtime_ns,
+        info.st_ctime_ns,
+    )
+
+
+def release_file_record(
+    dataset: str,
+    filename: str,
+    *,
+    invalid_reason: str,
+) -> FileAssetRecord:
+    """Look up one file record from the active release manifest dynamically."""
+    try:
+        catalog = load_release_manifest()
+        record = catalog["datasets"][dataset]["files"].get(filename)
+    except (OSError, ValueError, KeyError) as error:
+        raise EphemerisSourceError(invalid_reason) from error
+    if record is None:
+        raise EphemerisSourceError(invalid_reason)
+    return record
+
+
 def verify_file(path: Path, record: FileAssetRecord) -> bool:
     """Verify exact byte count and SHA-256 digest of a local regular file."""
-    if path.is_symlink() or not path.is_file():
+    if path.is_symlink():
         return False
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
-        if path.stat().st_size != record["bytes"]:
-            return False
-        digest = hashlib.sha256()
-        with path.open("rb") as handle:
-            for block in iter(lambda: handle.read(STREAM_CHUNK_BYTES), b""):
-                digest.update(block)
-        return digest.hexdigest() == record["sha256"]
+        fd = os.open(path, flags)
     except OSError:
         return False
-
-
-def _files_present_with_sizes(
-    directory: Path, files_map: dict[str, FileAssetRecord]
-) -> bool:
-    """O(1)-stat fast path before doing any network or hash work at runtime."""
-    if not directory.is_dir():
-        return False
-    for filename, record in files_map.items():
-        candidate = directory / filename
-        try:
-            if candidate.is_symlink() or not candidate.is_file():
-                return False
-            if candidate.stat().st_size != record["bytes"]:
-                return False
-        except OSError:
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_size != record["bytes"]:
             return False
+        digest = hashlib.sha256()
+        total = 0
+        with os.fdopen(fd, "rb", closefd=False) as handle:
+            for block in iter(lambda: handle.read(STREAM_CHUNK_BYTES), b""):
+                total += len(block)
+                if total > record["bytes"]:
+                    return False
+                digest.update(block)
+        return total == record["bytes"] and digest.hexdigest() == record["sha256"]
+    except OSError:
+        return False
+    finally:
+        os.close(fd)
+
+
+class _SignatureVerificationFailed(Exception):
+    pass
+
+
+@lru_cache(maxsize=64)
+def _verify_file_signature_cached(
+    path_str: str,
+    signature: tuple[int, ...],
+    expected_bytes: int,
+    expected_sha256: str,
+) -> Literal[True]:
+    path = Path(path_str)
+    if regular_file_signature(path) != signature or not verify_file(
+        path, {"bytes": expected_bytes, "sha256": expected_sha256}
+    ):
+        raise _SignatureVerificationFailed
     return True
+
+
+def verify_cached_file(path: Path, record: FileAssetRecord) -> bool:
+    """Verify a regular non-symlink file using a stat-signature-keyed SHA-256 cache."""
+    sig = regular_file_signature(path)
+    if sig is None or sig[2] != record["bytes"]:
+        return False
+    try:
+        return _verify_file_signature_cached(
+            str(path), sig, record["bytes"], record["sha256"]
+        )
+    except _SignatureVerificationFailed:
+        return False
+
+
+def _files_verified(directory: Path, files_map: dict[str, FileAssetRecord]) -> bool:
+    """Verify every file in a dataset directory against manifest byte count and SHA-256."""
+    if directory.is_symlink() or not directory.is_dir():
+        return False
+    return all(
+        verify_cached_file(directory / filename, record)
+        for filename, record in files_map.items()
+    )
 
 
 def build_tls_context(ca_file: Path | None = None) -> ssl.SSLContext:
@@ -420,7 +492,7 @@ def ensure_dataset(
     )
     catalog = load_release_manifest()
     files_map = catalog["datasets"][dataset]["files"]
-    if _files_present_with_sizes(destination, files_map):
+    if _files_verified(destination, files_map):
         return destination
     should_download = (
         auto_download
@@ -560,6 +632,9 @@ __all__ = [
     "is_auto_download_enabled",
     "load_release_manifest",
     "parse_auto_download_policy",
+    "regular_file_signature",
+    "release_file_record",
     "resolve_datasets",
+    "verify_cached_file",
     "verify_file",
 ]

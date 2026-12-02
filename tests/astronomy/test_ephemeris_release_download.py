@@ -434,3 +434,70 @@ def test_disabled_auto_download_keeps_ephemeris_and_solar_cache_key_o1(
         ephemeris_runtime.configure_ephemeris_path(
             original_configured if original_configured is not None else ""
         )
+
+
+def test_ensure_dataset_stat_cached_sha256_detects_tamper_symlink_and_manifest_change(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    dl._verify_file_signature_cached.cache_clear()
+    payload = b"valid-atlas-payload"
+    dest = tmp_path / "de440-solar"
+    dest.mkdir()
+    target = dest / "de440-solar-record-atlas-v1.bin.gz"
+    target.write_bytes(payload)
+
+    _stub_release_manifest(
+        monkeypatch,
+        {"de440_solar": {"de440-solar-record-atlas-v1.bin.gz": payload}},
+    )
+    verify_calls = 0
+    real_verify_file = dl.verify_file
+
+    def counting_verify_file(path: Path, record: dl.FileAssetRecord) -> bool:
+        nonlocal verify_calls
+        verify_calls += 1
+        return real_verify_file(path, record)
+
+    monkeypatch.setattr(dl, "verify_file", counting_verify_file)
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) == dest
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) == dest
+    assert verify_calls == 1
+
+    # Same byte count but tampered bytes must fail SHA-256 verification.
+    tampered = b"X" * len(payload)
+    target.write_bytes(tampered)
+    os.utime(
+        target, ns=(target.stat().st_atime_ns + 1000, target.stat().st_mtime_ns + 1000)
+    )
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) is None
+    assert verify_calls == 2
+
+    # Restoring valid bytes passes; monkeypatching manifest invalidates cache dynamically.
+    target.write_bytes(payload)
+    os.utime(
+        target, ns=(target.stat().st_atime_ns + 2000, target.stat().st_mtime_ns + 2000)
+    )
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) == dest
+    _stub_release_manifest(
+        monkeypatch,
+        {"de440_solar": {"de440-solar-record-atlas-v1.bin.gz": b"Z" * len(payload)}},
+    )
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) is None
+
+    # Symlink at target path must be rejected even if it points to valid bytes.
+    real_file = tmp_path / "real-atlas.bin.gz"
+    real_file.write_bytes(payload)
+    target.unlink()
+    target.symlink_to(real_file)
+    _stub_release_manifest(
+        monkeypatch,
+        {"de440_solar": {"de440-solar-record-atlas-v1.bin.gz": payload}},
+    )
+    assert (
+        dl.verify_file(
+            target,
+            {"bytes": len(payload), "sha256": hashlib.sha256(payload).hexdigest()},
+        )
+        is False
+    )
+    assert dl.ensure_dataset("de440_solar", dest=dest, auto_download=False) is None

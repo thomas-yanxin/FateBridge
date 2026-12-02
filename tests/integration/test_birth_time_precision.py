@@ -858,3 +858,84 @@ def test_normalize_birth_time_unknown_place_errors_actionably() -> None:
     message = str(excinfo.value)
     assert "火星基地" in message  # names the unrecognized place
     assert "birth_longitude" in message  # tells the caller how to fix it
+
+
+@pytest.mark.parametrize(
+    "bad_iso",
+    [
+        "2024-05-15T10:30:00+00:99",
+        "2024-05-15T10:30:00-00:99",
+        "2024-05-15T10:30:00+08:05:60",
+        "2024-05-15T10:30:00+24:00",
+        "2024-05-15T10:30:00+0099",
+        "2024-05-15T10:30:00+080560",
+        "2024-05-15T10:30:00+2400",
+    ],
+)
+def test_strict_iso_offset_validation_rejects_out_of_range_components(
+    bad_iso: str,
+) -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.core.life_numerology.calculator import _resolve_analysis_date
+    from fatebridge.services.mayan import calculate_mayan_calendar
+    from fatebridge.utils.civil_time import (
+        parse_iso_datetime,
+        parse_strict_datetime_text,
+    )
+    from fatebridge.utils.errors import ParameterError
+
+    with pytest.raises(ValueError):
+        parse_iso_datetime(bad_iso)
+    if ":" in bad_iso[19:] or "+00:99" in bad_iso or "-00:99" in bad_iso:
+        with pytest.raises(ValueError):
+            parse_strict_datetime_text(bad_iso)
+    with pytest.raises(ValidationError):
+        ExecutionOptions(as_of=bad_iso)
+    with pytest.raises(ParameterError):
+        calculate_mayan_calendar(
+            birth_year=1990,
+            birth_month=5,
+            birth_day=15,
+            analysis_datetime=bad_iso,
+        )
+    with pytest.raises(ParameterError):
+        _resolve_analysis_date(
+            analysis_year=None,
+            analysis_month=None,
+            analysis_day=None,
+            analysis_datetime=bad_iso,
+        )
+
+
+def test_strict_iso_offset_validation_accepts_valid_seconds_and_suffix_z_only() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.core.execution_context import ExecutionOptions
+    from fatebridge.services.mayan import calculate_mayan_calendar
+    from fatebridge.utils.civil_time import (
+        parse_iso_datetime,
+        parse_strict_datetime_text,
+    )
+
+    dt = parse_iso_datetime("2024-05-15T10:30:00+08:05:43")
+    assert dt.utcoffset() == timedelta(hours=8, minutes=5, seconds=43)
+    dt_basic = parse_iso_datetime("2024-05-15T10:30:00+080543")
+    assert dt_basic == dt
+    parsed_date, clock, offset_s = parse_strict_datetime_text(
+        "2024-05-15T10:30:00+08:05:43"
+    )
+    assert (parsed_date.year, clock, offset_s) == (2024, (10, 30, 0), "+08:05:43")
+    assert (
+        ExecutionOptions(as_of="2024-05-15T10:30:00z").as_of == "2024-05-15T10:30:00Z"
+    )
+    with pytest.raises(ValidationError):
+        ExecutionOptions(as_of="2024-05-15Z10:30:00")
+    mayan_out = calculate_mayan_calendar(
+        birth_year=1990,
+        birth_month=5,
+        birth_day=15,
+        analysis_datetime="2024-05-15T10:30:00+08:05:43",
+    )
+    assert mayan_out["timing"]["analysis_date"] == "2024-05-15"

@@ -532,6 +532,13 @@ class ZiweiStackedSihua(PartialOutput):
     by_palace: list[ZiweiStackedSihuaPalace] | None = None
 
 
+class ZiweiHoroscopeCoverage(PartialOutput):
+    status: str | None = None
+    supported_calendar_end: str | None = None
+    truncated_sections: list[str] | None = None
+    unverified_bounds: list[dict[str, OpenJsonValue]] | None = None
+
+
 class ZiweiHoroscope(PartialOutput):
     annual_cycles: Annotated[ZiweiYearBranchCycles | None, FULL_FACT] = None
     natal_prerequisites: ZiweiHoroscopeNatalPrerequisites | None = None
@@ -551,6 +558,7 @@ class ZiweiHoroscope(PartialOutput):
     decadal_list: list[ZiweiDecadalItem] | None = None
     yearly_list: list[ZiweiYearlyItem] | None = None
     monthly_list: list[ZiweiMonthlyItem] | None = None
+    coverage: ZiweiHoroscopeCoverage | None = None
 
 
 class ZiweiFocusedRules(PartialOutput):

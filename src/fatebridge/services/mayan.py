@@ -7,6 +7,7 @@ from datetime import date, datetime
 from pydantic import JsonValue
 
 from fatebridge.core.mayan.calendar import build_mayan_calendar_result
+from fatebridge.utils.civil_time import parse_iso_datetime
 from fatebridge.utils.errors import ParameterError
 
 
@@ -16,7 +17,8 @@ def _parse_iso_analysis_datetime(value: datetime | date | str) -> date:
     if isinstance(value, date):
         return value
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00")).date()
+        normalized = value[:-1] + "+00:00" if value.endswith(("Z", "z")) else value
+        return parse_iso_datetime(normalized).date()
     except ValueError:
         try:
             return date.fromisoformat(value)
