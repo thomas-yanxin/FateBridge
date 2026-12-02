@@ -10,6 +10,7 @@ from typing import Any
 from dateutil import tz
 
 from fatebridge.core.almanac import (
+    BAZI_MONTH_START_TERMS,
     LUNAR_DAY_NAMES,
     LUNAR_MONTH_NAMES,
     LUNAR_SUPPLEMENT_END,
@@ -19,6 +20,7 @@ from fatebridge.core.almanac import (
     fast_lunar_dict,
     get_bazi_month_context,
     get_bazi_year,
+    get_solar_terms_for_year,
     localize_datetime,
 )
 from fatebridge.core.bazi.calendar import LATE_ZI_HOUR, BaZiCalendar
@@ -488,15 +490,96 @@ def resolve_ziwei_clock_state(
     )
 
 
+def solar_year_bounds(
+    bazi_year: int, timezone_name: str = DEFAULT_BIRTH_TIMEZONE
+) -> tuple[datetime, datetime]:
+    """Return inclusive [start, end] datetimes for a 立春-to-立春 solar year."""
+    start_terms = {
+        term.name: term for term in get_solar_terms_for_year(bazi_year, timezone_name)
+    }
+    next_terms = {
+        term.name: term
+        for term in get_solar_terms_for_year(bazi_year + 1, timezone_name)
+    }
+    return (
+        start_terms["立春"].moment,
+        next_terms["立春"].moment - timedelta(microseconds=1),
+    )
+
+
+def solar_month_windows_for_bazi_year(
+    bazi_year: int, timezone_name: str = DEFAULT_BIRTH_TIMEZONE
+) -> list[dict[str, Any]]:
+    """Build the 12 sectional solar-term month windows (立春/寅..小寒/丑) for a BaZi year."""
+    cur_terms = {
+        term.name: term
+        for term in get_solar_terms_for_year(bazi_year, timezone_name)
+        if term.name in BAZI_MONTH_START_TERMS
+    }
+    next_terms = {
+        term.name: term
+        for term in get_solar_terms_for_year(bazi_year + 1, timezone_name)
+        if term.name in BAZI_MONTH_START_TERMS
+    }
+    ordered_terms = list(BAZI_MONTH_START_TERMS.items())
+    boundary_terms = [
+        next_terms[name] if name == "小寒" else cur_terms[name]
+        for name, _ in ordered_terms
+    ]
+    boundary_terms.append(next_terms["立春"])
+
+    windows: list[dict[str, Any]] = []
+    for ordinal, ((_, branch), start_obj, end_obj) in enumerate(
+        zip(ordered_terms, boundary_terms, boundary_terms[1:]), start=1
+    ):
+        month_stem, month_branch = BaZiCalendar.calculate_month_pillar_by_branch(
+            bazi_year, branch
+        )
+        windows.append(
+            {
+                "solar_year": bazi_year,
+                "solar_month_ordinal": ordinal,
+                "month_stem": month_stem,
+                "month_branch": month_branch,
+                "start_term": start_obj.name,
+                "end_term": end_obj.name,
+                "start": start_obj.moment,
+                "end": end_obj.moment,
+            }
+        )
+    return windows
+
+
+def resolve_exact_month_context(
+    civil_datetime: datetime, timezone_name: str, *, year_divide: ZiweiYearDivide
+) -> tuple[int, str, str, str, str]:
+    """Compute solar-term year, month pillar, and term bounds when horoscope_divide == 'exact'."""
+    validate_year_divide(year_divide)
+    bazi_year = get_bazi_year(civil_datetime, timezone_name)
+    month_ctx = get_bazi_month_context(civil_datetime, timezone_name)
+    month_stem, month_branch = BaZiCalendar.calculate_month_pillar_by_branch(
+        bazi_year, str(month_ctx["branch"])
+    )
+    start_term_info = month_ctx["start_term"]
+    next_term_info = month_ctx["next_term"]
+    assert isinstance(start_term_info, dict) and isinstance(next_term_info, dict)
+    return (
+        bazi_year,
+        month_stem,
+        month_branch,
+        str(start_term_info["name"]),
+        str(next_term_info["name"]),
+    )
+
+
 def resolve_exact_month_pillar(
     civil_datetime: datetime, timezone_name: str, *, year_divide: ZiweiYearDivide
 ) -> tuple[str, str]:
     """Compute solar-term month pillar when horoscope_divide == 'exact'."""
-    bazi_year = get_bazi_year(civil_datetime, timezone_name)
-    month_ctx = get_bazi_month_context(civil_datetime, timezone_name)
-    return BaZiCalendar.calculate_month_pillar_by_branch(
-        bazi_year, str(month_ctx["branch"])
+    _, month_stem, month_branch, _, _ = resolve_exact_month_context(
+        civil_datetime, timezone_name, year_divide=year_divide
     )
+    return month_stem, month_branch
 
 
 def _date_fields(lunar: dict[str, Any] | None) -> dict[str, Any] | None:

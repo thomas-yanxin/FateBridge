@@ -3,18 +3,27 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import datetime, timedelta
 from typing import Any
 
+from fatebridge.core.almanac import get_bazi_year
 from fatebridge.core.metaphysics.common import MetaphysicsSeed
-from fatebridge.core.time_window import overlaps_window, parse_window_bound
+from fatebridge.core.time_window import (
+    WindowValue,
+    overlaps_window,
+    parse_local_window_bound,
+    parse_window_bound,
+)
 from fatebridge.core.ziwei.calendar import (
     calendar_basis,
     lunar_month_bounds_for_year,
     lunar_year_bounds,
     lunar_year_ganzhi,
     nominal_age_calendar,
-    resolve_exact_month_pillar,
+    resolve_exact_month_context,
     resolve_ziwei_clock_state,
+    solar_month_windows_for_bazi_year,
+    solar_year_bounds,
 )
 from fatebridge.core.ziwei.stars import (
     annual_sansha,
@@ -34,8 +43,10 @@ from fatebridge.core.ziwei.tables import (
     PALACE_ZH_TO_EN,
     ZIWEI_PALACE_SEQUENCE,
     ZIWEI_SIHUA_RULES,
+    ZiweiHoroscopeDivide,
     ZiweiNatalLeapMonthPolicy,
     ZiweiScopeName,
+    ZiweiYearDivide,
     effective_lunar_month,
     resolve_school_and_profile,
     sihua_rules_for,
@@ -43,6 +54,7 @@ from fatebridge.core.ziwei.tables import (
     validate_day_divide,
     validate_horoscope_divide,
     validate_sihua_source,
+    validate_year_divide,
     ziwei_ruleset_metadata,
 )
 from fatebridge.utils.birth_input import canonical_gender
@@ -51,6 +63,7 @@ from fatebridge.utils.data import (
     HEAVENLY_STEMS,
     ZIWEI_BRANCH_SEQUENCE,
 )
+from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 
 XIAOXIAN_START_BY_YEAR_BRANCH = {
     "寅": "辰",
@@ -276,6 +289,74 @@ def _natal_prerequisites(chart: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _resolve_window_bounds_for_divide(
+    window_start: str | None,
+    window_end: str | None,
+    *,
+    use_exact: bool,
+    timezone_name: str,
+) -> tuple[WindowValue | None, WindowValue | None]:
+    if not use_exact:
+        return window_start, window_end
+    ws = (
+        parse_local_window_bound(window_start, timezone_name, is_end=False)
+        if window_start is not None
+        else None
+    )
+    we = (
+        parse_local_window_bound(window_end, timezone_name, is_end=True)
+        if window_end is not None
+        else None
+    )
+    return ws, we
+
+
+def _year_bounds_for_divide(
+    year: int,
+    *,
+    year_divide: ZiweiYearDivide,
+    timezone_name: str,
+) -> tuple[WindowValue, WindowValue]:
+    if year_divide == "exact":
+        return solar_year_bounds(year, timezone_name)
+    return lunar_year_bounds(year)
+
+
+def _window_year_span(
+    window_start: str | None,
+    window_end: str | None,
+    *,
+    use_exact: bool,
+    timezone_name: str,
+    fallback_start_year: int,
+    default_span_years: int,
+) -> tuple[int, int, WindowValue | None, WindowValue | None]:
+    ws_bound, we_bound = _resolve_window_bounds_for_divide(
+        window_start, window_end, use_exact=use_exact, timezone_name=timezone_name
+    )
+    if use_exact:
+        ws_yr = (
+            ws_bound.year - 1 if isinstance(ws_bound, datetime) else fallback_start_year
+        )
+        we_yr = (
+            we_bound.year + 1
+            if isinstance(we_bound, datetime)
+            else ws_yr + default_span_years
+        )
+    else:
+        ws_yr = (
+            parse_window_bound(window_start, is_end=False).year - 1
+            if window_start is not None
+            else fallback_start_year
+        )
+        we_yr = (
+            parse_window_bound(window_end, is_end=True).year + 1
+            if window_end is not None
+            else ws_yr + default_span_years
+        )
+    return ws_yr, we_yr, ws_bound, we_bound
+
+
 def build_decadal_list(
     palaces: list[dict[str, Any]],
     sihua_rules: dict[str, dict[str, str]],
@@ -283,12 +364,21 @@ def build_decadal_list(
     birth_lunar_year: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
+    year_divide: ZiweiYearDivide = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
 ) -> list[dict[str, Any]]:
+    resolved_year_divide = validate_year_divide(year_divide)
     ordered = sorted(
         (p for p in palaces if p.get("daxian_period") is not None),
         key=lambda p: int(p["daxian_period"]),
     )
     has_window = window_start is not None or window_end is not None
+    ws_bound, we_bound = _resolve_window_bounds_for_divide(
+        window_start,
+        window_end,
+        use_exact=has_window and resolved_year_divide == "exact",
+        timezone_name=timezone_name,
+    )
     rows: list[dict[str, Any]] = []
     for p in ordered:
         lo_age, hi_age = (int(x) for x in str(p["daxian"]).split("~"))
@@ -305,13 +395,21 @@ def build_decadal_list(
             start_year = birth_lunar_year + lo_age - 1
             end_year = birth_lunar_year + hi_age - 1
             if has_window:
-                decade_start = lunar_year_bounds(start_year)[0]
-                decade_end = lunar_year_bounds(end_year)[1]
+                decade_start = _year_bounds_for_divide(
+                    start_year,
+                    year_divide=resolved_year_divide,
+                    timezone_name=timezone_name,
+                )[0]
+                decade_end = _year_bounds_for_divide(
+                    end_year,
+                    year_divide=resolved_year_divide,
+                    timezone_name=timezone_name,
+                )[1]
                 if not overlaps_window(
                     decade_start,
                     decade_end,
-                    window_start,
-                    window_end,
+                    ws_bound,
+                    we_bound,
                 ):
                     continue
             entry["start_year"] = start_year
@@ -331,16 +429,29 @@ def build_yearly_list(
     count: int = 10,
     window_start: str | None = None,
     window_end: str | None = None,
+    year_divide: ZiweiYearDivide = DEFAULT_ZIWEI_YEAR_DIVIDE,
+    timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
 ) -> list[dict[str, Any]]:
+    resolved_year_divide = validate_year_divide(year_divide)
     resolved_gender = canonical_gender(gender)
     known = resolved_gender in {"male", "female"}
     has_window = window_start is not None or window_end is not None
+    ws_bound, we_bound = _resolve_window_bounds_for_divide(
+        window_start,
+        window_end,
+        use_exact=has_window and resolved_year_divide == "exact",
+        timezone_name=timezone_name,
+    )
     rows: list[dict[str, Any]] = []
     for offset in range(count):
         yr = start_lunar_year + offset
         if has_window:
-            yr_start, yr_end = lunar_year_bounds(yr)
-            if not overlaps_window(yr_start, yr_end, window_start, window_end):
+            yr_start, yr_end = _year_bounds_for_divide(
+                yr,
+                year_divide=resolved_year_divide,
+                timezone_name=timezone_name,
+            )
+            if not overlaps_window(yr_start, yr_end, ws_bound, we_bound):
                 continue
         age = yr - birth_lunar_year + 1
         stem, branch = lunar_year_ganzhi(yr)
@@ -369,14 +480,61 @@ def build_monthly_list(
     doujun_branch: str,
     sihua_rules: dict[str, dict[str, str]],
     target_lunar_year: int | None = None,
+    target_solar_year: int | None = None,
     window_start: str | None = None,
     window_end: str | None = None,
     rule_profile: str = DEFAULT_ZIWEI_PROFILE,
     natal_leap_month_policy: ZiweiNatalLeapMonthPolicy | None = None,
+    horoscope_divide: ZiweiHoroscopeDivide = DEFAULT_ZIWEI_HOROSCOPE_DIVIDE,
+    timezone_name: str = DEFAULT_BIRTH_TIMEZONE,
 ) -> list[dict[str, Any]]:
+    resolved_horoscope_divide = validate_horoscope_divide(horoscope_divide)
     doujun_idx = ZIWEI_BRANCH_SEQUENCE.index(doujun_branch)
-    yin_stem_base = (HEAVENLY_STEMS.index(target_year_stem) * 2 + 2) % 10
     has_window = window_start is not None or window_end is not None
+
+    if resolved_horoscope_divide == "exact":
+        solar_year = (
+            target_solar_year if target_solar_year is not None else target_lunar_year
+        )
+        if solar_year is None:
+            raise ValueError("节气月建流月列表需要 target_solar_year")
+        ws_bound, we_bound = _resolve_window_bounds_for_divide(
+            window_start,
+            window_end,
+            use_exact=has_window,
+            timezone_name=timezone_name,
+        )
+        rows: list[dict[str, Any]] = []
+        for win in solar_month_windows_for_bazi_year(solar_year, timezone_name):
+            if has_window and not overlaps_window(
+                win["start"],
+                win["end"] - timedelta(microseconds=1),
+                ws_bound,
+                we_bound,
+            ):
+                continue
+            ordinal = int(win["solar_month_ordinal"])
+            m_branch = ZIWEI_BRANCH_SEQUENCE[(doujun_idx + ordinal - 1) % 12]
+            m_stem = str(win["month_stem"])
+            palace = _palace_by_branch(palaces, m_branch)
+            rows.append(
+                {
+                    "solar_year": int(win["solar_year"]),
+                    "solar_month_ordinal": ordinal,
+                    "start_term": str(win["start_term"]),
+                    "end_term": str(win["end_term"]),
+                    "start": win["start"].isoformat(timespec="seconds"),
+                    "end": win["end"].isoformat(timespec="seconds"),
+                    "month_ganzhi": f"{m_stem}{win['month_branch']}",
+                    "palace_name": palace["palace_name"],
+                    "palace_branch": m_branch,
+                    "palace_ganzhi": palace["palace_ganzhi"],
+                    "mutagen": dict(sihua_rules[m_stem]),
+                }
+            )
+        return rows
+
+    yin_stem_base = (HEAVENLY_STEMS.index(target_year_stem) * 2 + 2) % 10
     month_bounds = (
         lunar_month_bounds_for_year(
             target_lunar_year,
@@ -386,7 +544,7 @@ def build_monthly_list(
         if target_lunar_year is not None and has_window
         else None
     )
-    rows: list[dict[str, Any]] = []
+    rows = []
     for month_num in range(1, 13):
         if month_bounds is not None:
             bounds = month_bounds.get(month_num)
@@ -517,7 +675,9 @@ def build_ziwei_horoscope(
     )
     if resolved_day_divide != chart_day_divide:
         raise ValueError("本命与运限晚子分日口径不一致，须按同一口径重建命盘")
-    resolved_year_divide = ruleset_in.get("year_divide", DEFAULT_ZIWEI_YEAR_DIVIDE)
+    resolved_year_divide = validate_year_divide(
+        str(ruleset_in.get("year_divide", DEFAULT_ZIWEI_YEAR_DIVIDE))
+    )
     resolved_horoscope_divide = validate_horoscope_divide(
         horoscope_divide
         if horoscope_divide is not None
@@ -616,14 +776,30 @@ def build_ziwei_horoscope(
     )
     doujun_index = ZIWEI_BRANCH_SEQUENCE.index(doujun_branch)
 
+    exact_bazi_year: int | None = None
+    exact_month_ordinal: int | None = None
+    exact_start_term: str | None = None
+    exact_end_term: str | None = None
+    monthly_doujun_branch = doujun_branch
     if resolved_horoscope_divide == "exact":
-        month_stem, month_pillar_branch = resolve_exact_month_pillar(
+        (
+            exact_bazi_year,
+            month_stem,
+            month_pillar_branch,
+            exact_start_term,
+            exact_end_term,
+        ) = resolve_exact_month_context(
             target_seed.input_datetime,
             target_seed.timezone,
             year_divide=resolved_year_divide,
         )
         exact_month_ordinal = ZIWEI_BRANCH_SEQUENCE.index(month_pillar_branch) + 1
-        month_index = (doujun_index + exact_month_ordinal - 1) % 12
+        monthly_doujun_branch = compute_doujun_branch(
+            lunar_year_ganzhi(exact_bazi_year)[1], natal_month, chart["hour_branch"]
+        )
+        month_index = (
+            ZIWEI_BRANCH_SEQUENCE.index(monthly_doujun_branch) + exact_month_ordinal - 1
+        ) % 12
     else:
         month_index = (doujun_index + target_month - 1) % 12
         lunar_year_stem = lunar_year_ganzhi(target_state.lunar_year)[0]
@@ -716,6 +892,14 @@ def build_ziwei_horoscope(
                 "branch_origin": branch_origin,
             }
             if scope_key == "monthly":
+                if resolved_horoscope_divide == "exact":
+                    scope_record["flowing_star_basis"].update(
+                        horoscope_divide="exact",
+                        solar_year=exact_bazi_year,
+                        solar_month_ordinal=exact_month_ordinal,
+                        start_term=exact_start_term,
+                        end_term=exact_end_term,
+                    )
                 scope_record["flowing_star_basis"].update(
                     effective_lunar_month=target_month,
                     lunar_date={
@@ -808,17 +992,17 @@ def build_ziwei_horoscope(
         birth_lunar_year=effective_birth_year,
         window_start=window_start,
         window_end=window_end,
+        year_divide=resolved_year_divide,
+        timezone_name=target_seed.timezone,
     )
     if has_window:
-        ws_yr = (
-            parse_window_bound(window_start, is_end=False).year - 1
-            if window_start is not None
-            else effective_birth_year
-        )
-        we_yr = (
-            parse_window_bound(window_end, is_end=True).year + 1
-            if window_end is not None
-            else ws_yr + 11
+        ws_yr, we_yr, _, _ = _window_year_span(
+            window_start,
+            window_end,
+            use_exact=resolved_year_divide == "exact",
+            timezone_name=target_seed.timezone,
+            fallback_start_year=effective_birth_year,
+            default_span_years=11,
         )
         start_yr = max(effective_birth_year, ws_yr)
         year_count = max(0, we_yr - start_yr + 1)
@@ -832,6 +1016,8 @@ def build_ziwei_horoscope(
             count=year_count,
             window_start=window_start,
             window_end=window_end,
+            year_divide=resolved_year_divide,
+            timezone_name=target_seed.timezone,
         )
     else:
         if daxian.get("status") == "computed":
@@ -851,24 +1037,43 @@ def build_ziwei_horoscope(
             count=10,
             window_start=window_start,
             window_end=window_end,
+            year_divide=resolved_year_divide,
+            timezone_name=target_seed.timezone,
         )
+    is_exact_month = resolved_horoscope_divide == "exact"
     if has_window:
-        ws_yr = (
-            parse_window_bound(window_start, is_end=False).year - 1
-            if window_start is not None
-            else int(target_state.lunar_year)
-        )
-        we_yr = (
-            parse_window_bound(window_end, is_end=True).year + 1
-            if window_end is not None
-            else ws_yr + 2
+        if is_exact_month:
+            assert exact_bazi_year is not None
+            fallback_yr = exact_bazi_year
+            min_yr = (
+                effective_birth_year
+                if resolved_year_divide == "exact"
+                else (
+                    get_bazi_year(birth_seed.input_datetime, target_seed.timezone)
+                    if birth_seed is not None
+                    else effective_birth_year - 1
+                )
+            )
+        else:
+            fallback_yr = int(target_state.lunar_year)
+            min_yr = effective_birth_year
+        ws_yr, we_yr, ws_bound, we_bound = _window_year_span(
+            window_start,
+            window_end,
+            use_exact=is_exact_month,
+            timezone_name=target_seed.timezone,
+            fallback_start_year=fallback_yr,
+            default_span_years=2,
         )
         monthly_rows: list[dict[str, Any]] = []
-        for lunar_yr in range(max(effective_birth_year, ws_yr), we_yr + 1):
-            yr_start, yr_end = lunar_year_bounds(lunar_yr)
-            if not overlaps_window(yr_start, yr_end, window_start, window_end):
+        month_yr_divide: ZiweiYearDivide = "exact" if is_exact_month else "normal"
+        for yr in range(max(min_yr, ws_yr), we_yr + 1):
+            yr_start, yr_end = _year_bounds_for_divide(
+                yr, year_divide=month_yr_divide, timezone_name=target_seed.timezone
+            )
+            if not overlaps_window(yr_start, yr_end, ws_bound, we_bound):
                 continue
-            yr_stem, yr_branch = lunar_year_ganzhi(lunar_yr)
+            yr_stem, yr_branch = lunar_year_ganzhi(yr)
             yr_doujun = compute_doujun_branch(
                 yr_branch, natal_month, chart["hour_branch"]
             )
@@ -878,25 +1083,33 @@ def build_ziwei_horoscope(
                     target_year_stem=yr_stem,
                     doujun_branch=yr_doujun,
                     sihua_rules=sihua_rules,
-                    target_lunar_year=lunar_yr,
+                    target_lunar_year=yr,
+                    target_solar_year=yr if is_exact_month else None,
                     window_start=window_start,
                     window_end=window_end,
                     rule_profile=rule_profile,
                     natal_leap_month_policy=leap_policy,
+                    horoscope_divide=resolved_horoscope_divide,
+                    timezone_name=target_seed.timezone,
                 )
             )
         result["monthly_list"] = monthly_rows
     else:
+        target_yr = exact_bazi_year if is_exact_month else int(target_state.lunar_year)
+        assert target_yr is not None
         result["monthly_list"] = build_monthly_list(
             palaces,
-            target_year_stem=lunar_year_ganzhi(int(target_state.lunar_year))[0],
-            doujun_branch=doujun_branch,
+            target_year_stem=lunar_year_ganzhi(target_yr)[0],
+            doujun_branch=monthly_doujun_branch,
             sihua_rules=sihua_rules,
-            target_lunar_year=int(target_state.lunar_year),
+            target_lunar_year=target_yr,
+            target_solar_year=target_yr if is_exact_month else None,
             window_start=window_start,
             window_end=window_end,
             rule_profile=rule_profile,
             natal_leap_month_policy=leap_policy,
+            horoscope_divide=resolved_horoscope_divide,
+            timezone_name=target_seed.timezone,
         )
     if "calendar_basis" in chart:
         result["calendar_basis"] = {
