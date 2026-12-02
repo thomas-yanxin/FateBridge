@@ -11,6 +11,7 @@ import json
 import logging
 import math
 from bisect import bisect_right
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from fractions import Fraction
@@ -1009,7 +1010,50 @@ def _solar_terms_for_context_year(
     raise RuntimeError("星历数据在节气求解期间持续变化，请待安装完成后重试")
 
 
-@lru_cache(maxsize=128)
+def _solar_terms_for_context_years(
+    year_pairs: Sequence[tuple[int, int]],
+    timezone_name: str,
+    *,
+    term_index: int | None = None,
+) -> list[tuple[SolarTerm, ...]]:
+    """Batch-resolve solar terms for multiple (year, context_year) pairs, caching context per bucket."""
+    for year, context_year in year_pairs:
+        if year != context_year:
+            low, high = solar_model_policy.solar_context_input_years(context_year)
+            if not low <= context_year <= high or abs(year - context_year) != 1:
+                raise ValueError(
+                    "Adjacent solar boundaries require an in-range context"
+                )
+    for _ in range(2):
+        bucket_contexts: dict[int, tuple[int, tuple[Any, ...]]] = {}
+        results: list[tuple[SolarTerm, ...]] = []
+        try:
+            for year, context_year in year_pairs:
+                bucket = solar_model_policy.solar_year_cache_bucket(context_year)
+                entry = bucket_contexts.get(bucket)
+                if entry is None:
+                    ctx = solar_term_cache_context(swe, year=context_year)
+                    bucket_contexts[bucket] = (context_year, ctx)
+                else:
+                    ctx = entry[1]
+                results.append(
+                    _get_solar_terms_for_year_cached(
+                        year, timezone_name, ctx, context_year, term_index=term_index
+                    )
+                )
+        except _SolarTermEnvironmentChanged:
+            _get_solar_terms_for_year_cached.cache_clear()
+            continue
+        if all(
+            solar_term_cache_context(swe, year=rep_year) == ctx
+            for rep_year, ctx in bucket_contexts.values()
+        ):
+            return results
+        _get_solar_terms_for_year_cached.cache_clear()
+    raise RuntimeError("星历数据在节气求解期间持续变化，请待安装完成后重试")
+
+
+@lru_cache(maxsize=512)
 def _get_solar_terms_for_year_cached(
     year: int,
     timezone_name: str,

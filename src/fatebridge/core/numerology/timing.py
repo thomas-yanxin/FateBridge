@@ -14,7 +14,6 @@ from typing import Any
 from dateutil.relativedelta import relativedelta
 
 from fatebridge.core.almanac import (
-    _solar_terms_for_context_year,
     get_bazi_year,
     localize_datetime,
 )
@@ -23,6 +22,7 @@ from fatebridge.core.numerology.canping import _verses, _year_ganzhi, compute_nu
 from fatebridge.core.numerology.solar import (
     ResolvedProjectionBoundary,
     boundary_context,
+    resolve_projection_boundaries,
     resolve_projection_boundary,
 )
 from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
@@ -361,10 +361,17 @@ def _half_open_overlaps(
     return overlaps_window(start_at, end_inclusive, window_start, window_end)
 
 
-def resolve_annual_series(
-    birth: datetime, zone: str, periods: list[dict], element: str, horizon: int = 120
-) -> ResolvedAnnualSeries:
-    """Resolve explicit Lichun intervals across the requested horizon."""
+def _build_annual_series_data(
+    birth: datetime,
+    zone: str,
+    periods: list[dict],
+    element: str,
+    horizon: int = 120,
+    *,
+    include_intervals: bool = True,
+    need_row_timestamps: bool = True,
+) -> tuple[list[dict[str, Any]], dict[str, Any], tuple[ResolvedCanpingInterval, ...]]:
+    """Shared annual series resolver supporting full intervals or compact zero-overhead rows."""
     if type(horizon) is not int or not 1 <= horizon <= 120:
         raise ValueError("年序范围须为1至120。")
     birth_year = get_bazi_year(birth, zone)
@@ -373,102 +380,256 @@ def resolve_annual_series(
     origin_year = ZonedCalendar(birth_label.utc, parse_timezone_name(zone)).local_parts[
         0
     ]
-    boundaries = [
-        resolve_projection_boundary(
-            year,
-            zone,
-            origin_civil_year=origin_year,
-            origin_bazi_year=birth_year,
-            horizon=horizon,
+    boundaries = resolve_projection_boundaries(
+        range(birth_year, birth_year + horizon + 1),
+        zone,
+        origin_civil_year=origin_year,
+        origin_bazi_year=birth_year,
+        horizon=horizon,
+    )
+    resolved: list[
+        tuple[CivilPoint, ZonedCalendar, CivilPoint, ZonedCalendar, dict[str, Any]]
+    ] = []
+    for p in periods:
+        s_cal = ZonedCalendar.from_isoformat(p["start_at"])
+        e_cal = ZonedCalendar.from_isoformat(p["end_at"])
+        resolved.append(
+            (
+                CivilPoint(s_cal.utc.julian_day_exact()),
+                s_cal,
+                CivilPoint(e_cal.utc.julian_day_exact()),
+                e_cal,
+                p,
+            )
         )
-        for year in range(birth_year, birth_year + horizon + 1)
-    ]
-    resolved = [
-        (
-            CivilPoint(
-                ZonedCalendar.from_isoformat(p["start_at"]).utc.julian_day_exact()
-            ),
-            ZonedCalendar.from_isoformat(p["start_at"]),
-            CivilPoint(
-                ZonedCalendar.from_isoformat(p["end_at"]).utc.julian_day_exact()
-            ),
-            ZonedCalendar.from_isoformat(p["end_at"]),
-            p,
-        )
-        for p in periods
-    ]
-    rows = []
-    intervals = []
+
+    boundary_iso_cache: list[str | None] = [None] * len(boundaries)
+    birth_iso_cache: str | None = None
+
+    def _boundary_iso(idx: int) -> str:
+        cached = boundary_iso_cache[idx]
+        if cached is None:
+            cached = boundaries[idx].term.calendar.isoformat()
+            boundary_iso_cache[idx] = cached
+        return cached
+
+    def _birth_iso() -> str:
+        nonlocal birth_iso_cache
+        if birth_iso_cache is None:
+            birth_iso_cache = birth_label.isoformat()
+        return birth_iso_cache
+
+    n_periods = len(resolved)
+    is_sorted = all(
+        resolved[k][0].day <= resolved[k + 1][0].day
+        and resolved[k][2].day <= resolved[k + 1][2].day
+        for k in range(n_periods - 1)
+    )
+    p_idx = 0
+
+    rows: list[dict[str, Any]] = []
+    intervals: list[ResolvedCanpingInterval] = []
     for index, year in enumerate(range(birth_year, birth_year + horizon)):
-        previous, following = boundaries[index : index + 2]
+        previous, following = boundaries[index], boundaries[index + 1]
         if birth_point.day >= previous.term.point.day:
-            start, start_label = birth_point, birth_label
+            start, start_label, start_is_birth = birth_point, birth_label, True
         else:
-            start, start_label = previous.term.point, previous.term.calendar
+            start, start_label, start_is_birth = (
+                previous.term.point,
+                previous.term.calendar,
+                False,
+            )
         end, end_label = following.term.point, following.term.calendar
-        cuts = {start.day: (start, start_label), end.day: (end, end_label)}
-        for a, a_label, b, b_label, _ in resolved:
-            if start.day < a.day < end.day:
-                cuts[a.day] = (a, a_label)
-            if start.day < b.day < end.day:
-                cuts[b.day] = (b, b_label)
+
+        if is_sorted:
+            while p_idx < n_periods and resolved[p_idx][2].day <= start.day:
+                p_idx += 1
+            scan_start = p_idx
+        else:
+            scan_start = 0
+
+        cuts: dict[Any, tuple[CivilPoint, ZonedCalendar, int | None]] = {
+            start.day: (start, start_label, -1 if start_is_birth else index),
+            end.day: (end, end_label, index + 1),
+        }
+        for j in range(scan_start, n_periods):
+            lo, lo_cal, hi, hi_cal, _ = resolved[j]
+            if is_sorted and lo.day >= end.day:
+                break
+            if start.day < lo.day < end.day:
+                cuts[lo.day] = (lo, lo_cal, None)
+            if start.day < hi.day < end.day:
+                cuts[hi.day] = (hi, hi_cal, None)
+
         ordered = [cuts[key] for key in sorted(cuts)]
         ganzhi = _year_ganzhi(year)
-        segments = []
-        for (a, a_label), (b, b_label) in zip(ordered, ordered[1:]):
-            period = next(
-                (p for lo, _, hi, _, p in resolved if lo.day <= a.day < hi.day),
-                None,
-            )
-            if period is None and a.day >= resolved[0][0].day:
+
+        if len(ordered) == 2 and not include_intervals:
+            a = ordered[0][0]
+            period: dict[str, Any] | None = None
+            if is_sorted:
+                if (
+                    p_idx < n_periods
+                    and resolved[p_idx][0].day <= a.day < resolved[p_idx][2].day
+                ):
+                    period = resolved[p_idx][4]
+            else:
+                period = next(
+                    (p for lo, _, hi, _, p in resolved if lo.day <= a.day < hi.day),
+                    None,
+                )
+            if period is None and resolved and a.day >= resolved[0][0].day:
                 raise ValueError("配运时间轴未覆盖请求年序；不能沿用最后一运。")
-            interval = ResolvedCanpingInterval(
-                a,
-                b,
-                a_label,
-                b_label,
-                year,
-                _active_segment(period, element, ganzhi[1], include_verses=False),
-                previous,
-                following,
-            )
-            intervals.append(interval)
-            segments.append(interval.to_record())
-        row: dict[str, object] = {
-            "age": year - birth_year + 1,
-            "year": year,
-            "ganzhi": ganzhi,
-            "taisui_branch": ganzhi[1],
-            "start_at": start_label.isoformat(),
-            "end_at": end_label.isoformat(),
-            "status": "split" if len(segments) > 1 else segments[0]["status"],
-        }
-        if len(segments) == 1:
-            row.update(
-                {
-                    k: v
-                    for k, v in segments[0].items()
-                    if k not in {"start_at", "end_at", "status"}
+            facts = _active_segment(period, element, ganzhi[1], include_verses=False)
+            if need_row_timestamps:
+                row: dict[str, object] = {
+                    "age": year - birth_year + 1,
+                    "year": year,
+                    "ganzhi": ganzhi,
+                    "taisui_branch": ganzhi[1],
+                    "start_at": (
+                        _birth_iso() if start_is_birth else _boundary_iso(index)
+                    ),
+                    "end_at": _boundary_iso(index + 1),
+                    **facts,
                 }
-            )
+            else:
+                row = {
+                    "age": year - birth_year + 1,
+                    "year": year,
+                    "ganzhi": ganzhi,
+                }
+                if facts["status"] == "not_started":
+                    row["status"] = "not_started"
+                else:
+                    row["dayun_branch"] = facts["dayun_branch"]
+                    row["num_shun"] = facts["num_shun"]
+                    row["num_ni"] = facts["num_ni"]
+            rows.append(row)
+            continue
+
+        segments: list[dict[str, object]] = []
+        seg_p = scan_start
+        for (a, a_label, a_bidx), (b, b_label, b_bidx) in zip(ordered, ordered[1:]):
+            period = None
+            if is_sorted:
+                while seg_p < n_periods and resolved[seg_p][2].day <= a.day:
+                    seg_p += 1
+                if (
+                    seg_p < n_periods
+                    and resolved[seg_p][0].day <= a.day < resolved[seg_p][2].day
+                ):
+                    period = resolved[seg_p][4]
+            else:
+                period = next(
+                    (p for lo, _, hi, _, p in resolved if lo.day <= a.day < hi.day),
+                    None,
+                )
+            if period is None and resolved and a.day >= resolved[0][0].day:
+                raise ValueError("配运时间轴未覆盖请求年序；不能沿用最后一运。")
+            facts = _active_segment(period, element, ganzhi[1], include_verses=False)
+            if include_intervals:
+                interval = ResolvedCanpingInterval(
+                    a,
+                    b,
+                    a_label,
+                    b_label,
+                    year,
+                    facts,
+                    previous,
+                    following,
+                )
+                intervals.append(interval)
+                segments.append(interval.to_record())
+            else:
+                a_iso = (
+                    _birth_iso()
+                    if a_bidx == -1
+                    else (
+                        _boundary_iso(a_bidx)
+                        if a_bidx is not None
+                        else a_label.isoformat()
+                    )
+                )
+                b_iso = (
+                    _birth_iso()
+                    if b_bidx == -1
+                    else (
+                        _boundary_iso(b_bidx)
+                        if b_bidx is not None
+                        else b_label.isoformat()
+                    )
+                )
+                segments.append(
+                    {
+                        "start_at": a_iso,
+                        "end_at": b_iso,
+                        **facts,
+                    }
+                )
+        if include_intervals or need_row_timestamps:
+            row = {
+                "age": year - birth_year + 1,
+                "year": year,
+                "ganzhi": ganzhi,
+                "taisui_branch": ganzhi[1],
+                "start_at": _birth_iso() if start_is_birth else _boundary_iso(index),
+                "end_at": _boundary_iso(index + 1),
+                "status": "split" if len(segments) > 1 else segments[0]["status"],
+            }
+            if len(segments) == 1:
+                row.update(
+                    {
+                        k: v
+                        for k, v in segments[0].items()
+                        if k not in {"start_at", "end_at", "status"}
+                    }
+                )
+            else:
+                row["segments"] = segments
         else:
-            row["segments"] = segments
+            row = {
+                "age": year - birth_year + 1,
+                "year": year,
+                "ganzhi": ganzhi,
+                "status": "split",
+                "segments": [_compact_emitted_seg(s) for s in segments],
+            }
         rows.append(row)
+
+    solar_ctx = boundary_context(
+        birth,
+        zone,
+        birth_year,
+        horizon,
+        boundaries,
+    )
+    return rows, solar_ctx, tuple(intervals)
+
+
+def resolve_annual_series(
+    birth: datetime, zone: str, periods: list[dict], element: str, horizon: int = 120
+) -> ResolvedAnnualSeries:
+    """Resolve explicit Lichun intervals across the requested horizon."""
+    birth_year = get_bazi_year(birth, zone)
+    rows, solar_ctx, intervals = _build_annual_series_data(
+        birth,
+        zone,
+        periods,
+        element,
+        horizon,
+        include_intervals=True,
+        need_row_timestamps=True,
+    )
     record: dict[str, object] = {
         "element": element,
         "rows": rows,
         "year_boundary": "lichun",
         "birth_pillar_year": birth_year,
         "age_policy": "sexagenary_year_ordinal; not_elapsed_age_or_lunar_new_year_age",
-        "solar_context": boundary_context(
-            birth,
-            zone,
-            birth_year,
-            horizon,
-            [b.to_record() for b in boundaries],
-        ),
+        "solar_context": solar_ctx,
     }
-    return ResolvedAnnualSeries(record, tuple(intervals))
+    return ResolvedAnnualSeries(record, intervals)
 
 
 def _resolve_queried_interval(
@@ -633,9 +794,16 @@ def build_canping_timing(
         )
     birth_year = get_bazi_year(birth, zone)
     horizon = 120
-    annual_series = resolve_annual_series(birth, zone, periods, element, horizon)
-    series_record = annual_series.record
-    solar_ctx = series_record["solar_context"]
+    has_window = window_start is not None or window_end is not None
+    rows, solar_ctx, _ = _build_annual_series_data(
+        birth,
+        zone,
+        periods,
+        element,
+        horizon,
+        include_intervals=False,
+        need_row_timestamps=has_window,
+    )
 
     if analysis_datetime is not None:
         selected, _ = _resolve_queried_interval(
@@ -649,8 +817,7 @@ def build_canping_timing(
     else:
         selected = {}
 
-    rows = [dict(row) for row in series_record["rows"]]  # type: ignore[attr-defined]
-    if window_start is not None or window_end is not None:
+    if has_window:
         filtered_rows: list[dict[str, Any]] = []
         for row in rows:
             start_at = row.get("start_at")
@@ -688,7 +855,7 @@ def build_canping_timing(
                     filtered_rows.append({**row, "segments": surviving})
             else:
                 filtered_rows.append(row)
-        rows = filtered_rows
+        rows = [_compact_emitted_row(row) for row in filtered_rows]
         periods = [
             p
             for p in periods
@@ -698,7 +865,6 @@ def build_canping_timing(
                 p["start_at"], p["end_at"], window_start, window_end
             )
         ]
-    rows = [_compact_emitted_row(row) for row in rows]
     series: dict[str, Any] = {
         "element": element,
         "rows": rows,

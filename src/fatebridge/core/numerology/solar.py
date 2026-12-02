@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import lru_cache
@@ -170,6 +171,82 @@ def resolve_projection_boundary(
     return ResolvedProjectionBoundary(year, term, "bounded_derived_lichun_event")
 
 
+def resolve_projection_boundaries(
+    years: Sequence[int],
+    zone: str,
+    *,
+    origin_civil_year: int,
+    origin_bazi_year: int,
+    horizon: int,
+) -> list[ResolvedProjectionBoundary]:
+    """Batch-resolve Lichun boundaries across a contiguous or explicit year list."""
+    if (
+        any(type(v) is not int for v in (origin_civil_year, origin_bazi_year, horizon))
+        or not 1 <= horizon <= 120
+        or origin_bazi_year not in {origin_civil_year, origin_civil_year - 1}
+        or any(
+            type(y) is not int
+            or not origin_bazi_year <= y <= origin_bazi_year + horizon
+            for y in years
+        )
+    ):
+        raise ValueError("投影边界必须属于已给出生年与原有1至120年范围。")
+    if not years:
+        return []
+    mode, jpl = solar_model_policy(), configured_jpl_file()
+    low_year, high_year = (
+        VSOP2013_SOFTWARE_YEARS if mode == "vsop2013" else VALIDATED_SOFTWARE_YEARS
+    )
+    if (
+        mode in {"auto", "swiss", "native"}
+        and jpl is None
+        and all(1800 <= y <= 2420 for y in years)
+    ):
+        try:
+            term_tuples = almanac._solar_terms_for_context_years(
+                [(y, y) for y in years], zone, term_index=2
+            )
+            boundaries: list[ResolvedProjectionBoundary] = []
+            for y, (term,) in zip(years, term_tuples):
+                almanac.require_calculated_solar_term(term)
+                boundaries.append(
+                    ResolvedProjectionBoundary(
+                        y,
+                        term,
+                        (
+                            "ordinary_public_year_grid"
+                            if low_year <= y <= high_year
+                            else "bounded_derived_lichun_event"
+                        ),
+                    )
+                )
+            return boundaries
+        except (ValueError, EphemerisSourceError):
+            if mode == "swiss":
+                raise
+    if all(low_year <= y <= high_year for y in years):
+        term_tuples = almanac._solar_terms_for_context_years(
+            [(y, y) for y in years], zone, term_index=2
+        )
+        boundaries = []
+        for y, (term,) in zip(years, term_tuples):
+            almanac.require_calculated_solar_term(term)
+            boundaries.append(
+                ResolvedProjectionBoundary(y, term, "ordinary_public_year_grid")
+            )
+        return boundaries
+    return [
+        resolve_projection_boundary(
+            y,
+            zone,
+            origin_civil_year=origin_civil_year,
+            origin_bazi_year=origin_bazi_year,
+            horizon=horizon,
+        )
+        for y in years
+    ]
+
+
 def projection_boundary(
     year: int, zone: str, *, origin_civil_year: int, origin_bazi_year: int, horizon: int
 ) -> dict[str, Any]:
@@ -184,12 +261,20 @@ def projection_boundary(
 
 
 def boundary_context(
-    birth: datetime, zone: str, origin: int, horizon: int, boundaries: list[dict]
+    birth: datetime,
+    zone: str,
+    origin: int,
+    horizon: int,
+    boundaries: Sequence[ResolvedProjectionBoundary | dict[str, Any]],
 ) -> dict[str, Any]:
     birth_clock = ZonedCalendar(utc_calendar(birth), parse_timezone_name(zone))
-    models = sorted(
-        {b["record"]["ephemeris_model"] for b in boundaries if b.get("record")}
-    )
+    model_set: set[str] = set()
+    for b in boundaries:
+        if isinstance(b, ResolvedProjectionBoundary):
+            model_set.add(b.term.ephemeris_model)
+        elif isinstance(b, dict) and b.get("record"):
+            model_set.add(str(b["record"]["ephemeris_model"]))
+    models = sorted(model_set)
     vsop = vsop2013_solar.MODEL_ID in models
     ctx: dict[str, Any] = {
         "policy_id": VSOP2013_POLICY_ID if vsop else POLICY_ID,

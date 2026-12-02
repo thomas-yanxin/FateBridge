@@ -163,6 +163,15 @@ def _de441_fallback_cache_token() -> tuple[Any, ...]:
     )
 
 
+def solar_year_cache_bucket(year: int) -> int:
+    """Coarse year-range bucket within which solar_model_cache_key is invariant."""
+    if VALIDATED_SOFTWARE_YEARS[0] <= year <= VALIDATED_SOFTWARE_YEARS[1]:
+        return 0
+    if DE440_SOFTWARE_YEARS[0] <= year <= DE440_SOFTWARE_YEARS[1]:
+        return 1
+    return 2
+
+
 def solar_model_cache_key(*, year: int | None = None) -> tuple[Any, ...]:
     # Keys bind immutable packaged source identities or configured native data.
     # The selected calculation verifies the bytes it uses.

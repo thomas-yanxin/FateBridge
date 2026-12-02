@@ -109,15 +109,17 @@ def _solve_limb_end_tt(
     rem_deg: float,
     approx_rate: float,
     measure_fn: Callable[[float], float],
+    *,
+    start_val: float | None = None,
 ) -> float | None:
     if rem_deg <= 0.0:
         return start_tt
-    start_val = measure_fn(start_tt)
+    origin_val = measure_fn(start_tt) if start_val is None else start_val
     rate = max(approx_rate, 1.0)
     guess_dt = max(1e-5, min(3.0, rem_deg / rate))
 
     def _progress(jd: float) -> float:
-        delta = (measure_fn(jd) - start_val) % 360.0
+        delta = (measure_fn(jd) - origin_val) % 360.0
         # Guard tiny negative jitter near t=start_tt wrapping to ~360.
         if delta > 330.0 and (jd - start_tt) < 0.25:
             delta -= 360.0
@@ -125,27 +127,45 @@ def _solve_limb_end_tt(
 
     t_lo = start_tt
     f_lo = -rem_deg
-    t_hi = start_tt + guess_dt * 1.25
+    t_hi = start_tt + guess_dt * 1.05
     f_hi = _progress(t_hi)
     for _ in range(16):
         if f_hi >= 0.0:
             break
         t_lo, f_lo = t_hi, f_hi
-        t_hi += max(0.05, guess_dt)
+        t_hi += max(0.02, abs(f_hi) / rate * 1.5)
         f_hi = _progress(t_hi)
         if t_hi - start_tt > 10.0:
             return None
     if f_hi < 0.0:
         return None
-    for _ in range(44):
+    if f_hi == 0.0:
+        return t_hi
+    x_prev, f_prev = t_lo, f_lo
+    x_curr, f_curr = t_hi, f_hi
+    for iteration in range(44):
+        span = t_hi - t_lo
+        if span < 1e-10:
+            return 0.5 * (t_lo + t_hi)
+        eps = 1e-12 * max(1.0, span)
         mid = 0.5 * (t_lo + t_hi)
+        if iteration % 4 != 3 and f_curr != f_prev:
+            cand = x_curr - f_curr * (x_curr - x_prev) / (f_curr - f_prev)
+            if t_lo + eps < cand < t_hi - eps:
+                mid = cand
+        if mid <= t_lo or mid >= t_hi:
+            return 0.5 * (t_lo + t_hi)
         f_mid = _progress(mid)
-        if f_mid == 0.0 or (t_hi - t_lo) < 1e-10:
+        if abs(f_mid) < 1e-9 or (t_hi - t_lo) < 1e-10:
             return mid
+        x_prev, f_prev = x_curr, f_curr
+        x_curr, f_curr = mid, f_mid
         if f_mid < 0.0:
             t_lo = mid
+            f_lo = f_mid
         else:
             t_hi = mid
+            f_hi = f_mid
     return 0.5 * (t_lo + t_hi)
 
 
@@ -432,7 +452,14 @@ def compute_panchanga(
                     raise RuntimeError("Panchanga ephemeris evaluation failed")
                 return float(s_res[0]) % 360.0, float(m_res[0]) % 360.0
 
+            def _sidereal_moon(t_eval: float) -> float:
+                m_res, m_flag = runtime.ephemeris_call("calc", t_eval, swe.MOON, flags)
+                if m_flag < 0:
+                    raise RuntimeError("Panchanga ephemeris evaluation failed")
+                return float(m_res[0]) % 360.0
+
             try:
+                sun0, moon0 = _sidereal_sun_moon(start_tt)
                 t_root = _solve_limb_end_tt(
                     start_tt,
                     tithi_rem,
@@ -440,6 +467,7 @@ def compute_panchanga(
                     lambda t: (lambda sm: (sm[1] - sm[0]) % 360.0)(
                         _sidereal_sun_moon(t)
                     ),
+                    start_val=(moon0 - sun0) % 360.0,
                 )
                 if t_root is not None:
                     tithi_end_utc = _jd_tt_to_utc_iso(t_root)
@@ -448,7 +476,8 @@ def compute_panchanga(
                     start_tt,
                     nakshatra_rem,
                     moon_speed,
-                    lambda t: _sidereal_sun_moon(t)[1],
+                    _sidereal_moon,
+                    start_val=moon0,
                 )
                 if n_root is not None:
                     nakshatra_end_utc = _jd_tt_to_utc_iso(n_root)
@@ -460,20 +489,25 @@ def compute_panchanga(
                     lambda t: (lambda sm: (sm[0] + sm[1]) % 360.0)(
                         _sidereal_sun_moon(t)
                     ),
+                    start_val=(sun0 + moon0) % 360.0,
                 )
                 if y_root is not None:
                     yoga_end_utc = _jd_tt_to_utc_iso(y_root)
 
-                k_root = _solve_limb_end_tt(
-                    start_tt,
-                    karana_rem,
-                    diff_rate,
-                    lambda t: (lambda sm: (sm[1] - sm[0]) % 360.0)(
-                        _sidereal_sun_moon(t)
-                    ),
-                )
-                if k_root is not None:
-                    karana_end_utc = _jd_tt_to_utc_iso(k_root)
+                if half_idx % 2 == 1:
+                    karana_end_utc = tithi_end_utc
+                else:
+                    k_root = _solve_limb_end_tt(
+                        start_tt,
+                        karana_rem,
+                        diff_rate,
+                        lambda t: (lambda sm: (sm[1] - sm[0]) % 360.0)(
+                            _sidereal_sun_moon(t)
+                        ),
+                        start_val=(moon0 - sun0) % 360.0,
+                    )
+                    if k_root is not None:
+                        karana_end_utc = _jd_tt_to_utc_iso(k_root)
             except RuntimeError:
                 pass
 

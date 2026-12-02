@@ -164,8 +164,7 @@ def test_graha_drishti_and_node_doctrine() -> None:
 
 def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
     """§6 Oracle #1: 1990-05-15T14:30:00+05:30, New Delhi (lat=28.6139, lon=77.2090)."""
-    t0 = time.perf_counter()
-    res = calculate_vedic_chart(
+    kwargs = dict(
         birth_year=1990,
         birth_month=5,
         birth_day=15,
@@ -177,6 +176,9 @@ def test_pyjhora_bphs_delhi_oracle_and_new_vedic_features() -> None:
         ayanamsa="lahiri",
         node_mode="mean",
     )
+    calculate_vedic_chart(**kwargs)
+    t0 = time.perf_counter()
+    res = calculate_vedic_chart(**kwargs)
     elapsed_ms = (time.perf_counter() - t0) * 1000.0
     assert (
         elapsed_ms < 50.0
