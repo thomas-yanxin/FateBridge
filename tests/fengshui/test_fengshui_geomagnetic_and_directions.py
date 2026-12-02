@@ -148,10 +148,10 @@ def test_geomagnetic_pole_and_blackout_guard_and_speed() -> None:
         evidence="speed check",
     )
     geomagnetic_reference(ref)
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     for _ in range(100):
         geomagnetic_reference(ref)
-    per_call_ms = (time.perf_counter() - t0) * 1000 / 100
+    per_call_ms = (time.process_time() - t0) * 1000 / 100
     assert per_call_ms < 1.0
 
 

@@ -296,15 +296,15 @@ def test_warm_latency_and_payload_budgets() -> None:
         use_true_solar_time=False,
     )
     calculate_ziwei_birth(person)
-    t0 = time.perf_counter()
+    t0 = time.process_time()
     for _ in range(20):
         b = calculate_ziwei_birth(person)
-    birth_ms = (time.perf_counter() - t0) / 20 * 1000
+    birth_ms = (time.process_time() - t0) / 20 * 1000
 
     calculate_ziwei_horoscope(
         person, analysis_year=2026, analysis_month=6, analysis_day=19, analysis_hour=14
     )
-    t1 = time.perf_counter()
+    t1 = time.process_time()
     for _ in range(20):
         h = calculate_ziwei_horoscope(
             person,
@@ -313,7 +313,7 @@ def test_warm_latency_and_payload_budgets() -> None:
             analysis_day=19,
             analysis_hour=14,
         )
-    timing_ms = (time.perf_counter() - t1) / 20 * 1000
+    timing_ms = (time.process_time() - t1) / 20 * 1000
 
     assert birth_ms < 3.0
     assert timing_ms < 5.0

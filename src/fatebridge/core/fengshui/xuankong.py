@@ -907,6 +907,27 @@ def _fly(center: int, yang: bool = True) -> dict[str, int]:
     }
 
 
+_SELECTOR_SUBBAND_OFFSETS: tuple[tuple[Fraction, Fraction, int], ...] = (
+    (Fraction(-15, 2), Fraction(-9, 2), -6),
+    (Fraction(-9, 2), Fraction(9, 2), 0),
+    (Fraction(9, 2), Fraction(15, 2), 6),
+)
+_SELECTOR_BANDS_BY_INDEX: tuple[tuple[tuple[Fraction, Fraction, int], ...], ...] = (
+    tuple(
+        tuple(
+            (
+                Fraction(i * 15) + left,
+                Fraction(i * 15) + right,
+                (i * 15 + midpoint) % 360,
+            )
+            for left, right, midpoint in _SELECTOR_SUBBAND_OFFSETS
+        )
+        for i in range(-1, 26)
+    )
+)
+
+
+@lru_cache(maxsize=128)
 def _selector(angle: float) -> tuple[int, str, str]:
     band = classify_facing_band(angle)
     index = band["mountain_index"]
@@ -923,15 +944,19 @@ def _selector_regions(
 ) -> list[tuple[tuple[int, str, str], SelectorRegion]]:
     center_angle, radius = Fraction(angle), Fraction(uncertainty)
     lower, upper = center_angle - radius, center_angle + radius
+    i_lo = max(-1, int(lower // 15) - 1)
+    i_hi = min(25, int(upper // 15) + 1)
     regions: list[tuple[tuple[int, str, str], SelectorRegion]] = []
-    for i in range(-1, 26):
-        center = i * 15
-        for left, right, midpoint in ((-7.5, -4.5, -6), (-4.5, 4.5, 0), (4.5, 7.5, 6)):
-            start, end = max(lower, center + Fraction(left)), min(
-                upper, center + Fraction(right)
-            )
+    for i in range(i_lo, i_hi + 1):
+        for left_bound, right_bound, midpoint in _SELECTOR_BANDS_BY_INDEX[i + 1]:
+            if right_bound < lower:
+                continue
+            if left_bound > upper:
+                break
+            start = lower if lower > left_bound else left_bound
+            end = upper if upper < right_bound else right_bound
             if start <= end:
-                selector = _selector((center + midpoint) % 360)
+                selector = _selector(midpoint)
                 regions.append(
                     (
                         selector,
