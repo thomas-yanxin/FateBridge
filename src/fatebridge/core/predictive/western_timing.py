@@ -313,6 +313,7 @@ def build_western_timing_tool_payload(
             max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         payload = returns_payload[tool_name]
     elif tool_name == "transit_chart":
@@ -342,6 +343,7 @@ def build_western_timing_tool_payload(
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
             max_hits=max_hits,
+            high_latitude_fallback=high_latitude_fallback,
         )
         payload = build_solar_arc_payload(
             natal_subject,
@@ -416,6 +418,7 @@ def build_western_timing_tool_payload(
             max_hits=max_hits,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
     elif tool_name == "zodiacal_releasing":
         payload = build_zodiacal_releasing_payload(
@@ -542,6 +545,7 @@ def build_western_timing_payload(
             max_returns=max_returns,
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         if returns_include
         else None
@@ -599,6 +603,7 @@ def build_western_timing_payload(
             zodiac_type=zodiac_type,
             orb_limit=orb_limit,
             max_hits=max_hits,
+            high_latitude_fallback=high_latitude_fallback,
         )
         progressed_subject = progression_payload.pop("subject")
         if "secondary_progression" in selected:
@@ -677,6 +682,7 @@ def build_western_timing_payload(
             ),
             window_start=window_start,
             window_end=window_end,
+            high_latitude_fallback=high_latitude_fallback,
         )
         directions_section["given_year"] = given_year_payload
 

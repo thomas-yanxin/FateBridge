@@ -55,6 +55,7 @@ class WesternCalculationBasis(AuditOutput):
     engine_backend: str | None = None
     engine_precision: str | None = None
     ephemeris_model: str | None = None
+    ephemeris_models: list[str] | None = None
     calendar: str | None = None
     time_scale: str | None = None
     julian_day_tt: float | None = None

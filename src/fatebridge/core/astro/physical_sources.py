@@ -72,7 +72,7 @@ class PhysicalEphemerisTrace:
         # Analytical fallback can leave old Swiss slots populated. Do not
         # attribute those stale contexts to a Moshier calculation.
         if model in {"swieph", "jpl"} and getter is not None:
-            for slot in (0,) if model == "jpl" else (0, 1):
+            for slot in (0,) if model == "jpl" else (0, 1, 2):
                 filename, start, end, de_number = getter(slot)
                 if not filename:
                     continue

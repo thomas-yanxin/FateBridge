@@ -18,8 +18,10 @@ from importlib.resources import files
 from pathlib import Path
 from typing import TypedDict
 
-from fatebridge.core.astro.native_identity import PYSWISSEPH_VERSION
-from fatebridge.core.ephemeris_installation import default_vsop2013_dir
+from fatebridge.core.ephemeris_installation import (
+    default_vsop2013_dir,
+    resolve_macos_sdk_path,
+)
 from fatebridge.core.vsop2013_solar import (
     MODEL_ID,
     Vsop2013SourceProfile,
@@ -164,7 +166,14 @@ def _prepare_sources(
 ) -> SeriesPackingReceipt:
     target.mkdir()
     expected = set(profile["native_source_files"])
-    with tarfile.open(upstream / f"pyswisseph-{PYSWISSEPH_VERSION}.tar.gz") as archive:
+    source_archives = [
+        name
+        for name in profile["sources"]
+        if name.startswith("pyswisseph-") and name.endswith(".tar.gz")
+    ]
+    if len(source_archives) != 1:
+        raise ValueError("VSOP2013 profile must declare one pyswisseph source tarball")
+    with tarfile.open(upstream / source_archives[0]) as archive:
         for member in archive:
             parts = Path(member.name).parts
             if (
@@ -274,7 +283,7 @@ FB_API int fatebridge_vsop2013_abi_version(void) {{ return 1; }}
         [
             "-dynamiclib",
             "-isysroot",
-            "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+            resolve_macos_sdk_path(),
         ]
         if system == "Darwin"
         else ["-shared", "-fPIC", "-Wl,-Bsymbolic"]

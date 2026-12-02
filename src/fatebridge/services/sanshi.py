@@ -189,6 +189,7 @@ def calculate_liuren_runyear(
         person.birth_timezone, person.birth_place, person.birth_longitude
     )
     unknown_hour = bool(getattr(person, "birth_time_unknown", False))
+    birth_date_obj = date(person.birth_year, person.birth_month, person.birth_day)
     birth_moment, birth_clock = resolve_runyear_birth_clock(
         datetime(
             person.birth_year,
@@ -211,8 +212,8 @@ def calculate_liuren_runyear(
     # Birth/analysis chronology must instead compare physical UTC instants.
     analysis_civil = localize_datetime(seed.input_datetime, seed.timezone)
     if unknown_hour:
-        birth_d = date(person.birth_year, person.birth_month, person.birth_day)
-        if localize_datetime(analysis_civil, birth_zone).date() < birth_d:
+        analysis_in_birth = localize_datetime(analysis_civil, birth_zone)
+        if analysis_in_birth.date() < birth_date_obj:
             raise ParameterError(
                 "行年分析日期不能早于出生日期",
                 [{"path": "analysis_year", "code": "chronology_error"}],
@@ -233,7 +234,7 @@ def calculate_liuren_runyear(
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
             )
         lunar_year = lunar.get("year")
-        if not isinstance(lunar_year, int):
+        if not isinstance(lunar_year, int) or isinstance(lunar_year, bool):
             raise ParameterError(
                 "行年需要出生日期的农历年",
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
@@ -243,22 +244,36 @@ def calculate_liuren_runyear(
     birth_effective_year = _resolve_effective_year(birth_moment)
     candidate_years = [birth_effective_year]
     if unknown_hour:
-        day_start = localize_datetime(
-            datetime(person.birth_year, person.birth_month, person.birth_day, 0, 0, 0),
-            birth_zone,
+        from dateutil.tz import resolve_imaginary
+
+        day_start = resolve_imaginary(
+            localize_datetime(
+                datetime(
+                    birth_date_obj.year,
+                    birth_date_obj.month,
+                    birth_date_obj.day,
+                    0,
+                    0,
+                    0,
+                ),
+                birth_zone,
+            )
         )
-        day_end = localize_datetime(
-            datetime(
-                person.birth_year,
-                person.birth_month,
-                person.birth_day,
-                23,
-                59,
-                59,
-                999999,
-            ),
-            birth_zone,
+        day_end = resolve_imaginary(
+            localize_datetime(
+                datetime(
+                    birth_date_obj.year,
+                    birth_date_obj.month,
+                    birth_date_obj.day,
+                    23,
+                    59,
+                    59,
+                    999999,
+                ),
+                birth_zone,
+            )
         )
+        assert isinstance(day_start, datetime) and isinstance(day_end, datetime)
         candidate_years = list(
             dict.fromkeys(
                 [
@@ -545,6 +560,7 @@ def calculate_jinkou_analysis(
     )
     derivation: dict[str, Any] | None = None
     if birth_date is not None:
+        analysis_moment = localize_datetime(seed.input_datetime, seed.timezone)
         derivation = derive_birth_year_fate_from_date(
             birth_date,
             seed.input_datetime.date(),

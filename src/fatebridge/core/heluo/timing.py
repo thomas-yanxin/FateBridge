@@ -10,18 +10,19 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from fatebridge.core.almanac import _solar_terms_for_context_year
+from dateutil.tz import resolve_imaginary
+
+from fatebridge.core.almanac import _solar_terms_for_context_year, localize_datetime
 from fatebridge.core.heluo.chart import _flip_line, _ying, assess_nayin_relation, da_yun
 from fatebridge.core.heluo.texts import GAN, ZHI, lines_to_gua, yao_text
-from fatebridge.core.time_window import overlaps_window
+from fatebridge.core.time_window import overlaps_window, parse_local_window_bound
 from fatebridge.core.zhouyi import classical_hexagram
-from fatebridge.utils.data import EARTHLY_BRANCHES
 from fatebridge.utils.errors import NumerologySourceError
 
 RULESET_ID = "heluo_xiaoxiang_nlc_sequence_v1"
 CLOCK_RULESET_ID = "heluo_wenming_baike_clock_v1"
 CLOCK_SOURCE_PATH = Path(__file__).resolve().parents[2] / "data/heluo/clock-v1.json"
-BRANCHES = tuple(EARTHLY_BRANCHES)
+BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
 LONG_BRANCHES = ("寅", "申", "巳", "亥")
 CYCLE = tuple(GAN[i % 10] + ZHI[i % 12] for i in range(60))
 
@@ -427,40 +428,62 @@ def _selected_text(row: dict[str, Any], scope: str) -> dict[str, Any]:
 def _gregorian_lichun_bounds(year: int, zone: str) -> dict[str, Any]:
     """Lazily compute exact Lichun start/end bounds for a modern Gregorian analysis_year."""
     start = _solar_terms_for_context_year(year, zone, year, term_index=2)[0]
-    end = _solar_terms_for_context_year(year + 1, zone, year + 1, term_index=2)[0]
+    end_iso: str | None = None
+    try:
+        end = _solar_terms_for_context_year(year + 1, zone, year + 1, term_index=2)[0]
+        end_iso = end.calendar.isoformat()
+    except ValueError:
+        end_iso = None
     return {
         "gregorian_year": year,
         "timezone": zone,
         "lichun_start_at": start.calendar.isoformat(),
-        "lichun_end_at": end.calendar.isoformat(),
+        "lichun_end_at": end_iso,
     }
 
 
-def lichun_range_overlaps_window(
+def lichun_span_overlaps_window(
     start_year: int,
     end_year: int,
-    timezone: str,
     window_start: str | None,
     window_end: str | None,
+    *,
+    timezone_name: str,
 ) -> bool:
-    """Return True iff the Lichun interval [lichun(start_year), lichun(end_year+1)) overlaps window."""
-    if not (1 <= start_year <= end_year <= 9998):
-        return False
-    start_term = _solar_terms_for_context_year(
-        start_year, timezone, start_year, term_index=2
-    )[0]
-    end_term = _solar_terms_for_context_year(
-        end_year + 1, timezone, end_year + 1, term_index=2
-    )[0]
-    end_inclusive = datetime.fromisoformat(end_term.calendar.isoformat()) - timedelta(
-        microseconds=1
+    """Overlap check using exact Lichun-to-Lichun half-open bounds in timezone_name."""
+    ws_bound = (
+        parse_local_window_bound(window_start, timezone_name, is_end=False)
+        if window_start is not None
+        else None
     )
-    return overlaps_window(
-        start_term.calendar.isoformat(),
-        end_inclusive,
-        window_start,
-        window_end,
+    we_bound = (
+        parse_local_window_bound(window_end, timezone_name, is_end=True)
+        if window_end is not None
+        else None
     )
+    try:
+        span_start = _solar_terms_for_context_year(
+            start_year, timezone_name, start_year, term_index=2
+        )[0].moment
+    except ValueError:
+        fb = resolve_imaginary(
+            localize_datetime(datetime(start_year, 1, 1, 0, 0, 0), timezone_name)
+        )
+        assert isinstance(fb, datetime)
+        span_start = fb
+    try:
+        span_end = _solar_terms_for_context_year(
+            end_year + 1, timezone_name, end_year + 1, term_index=2
+        )[0].moment - timedelta(microseconds=1)
+    except ValueError:
+        fb_end = resolve_imaginary(
+            localize_datetime(
+                datetime(end_year, 12, 31, 23, 59, 59, 999999), timezone_name
+            )
+        )
+        assert isinstance(fb_end, datetime)
+        span_end = fb_end
+    return overlaps_window(span_start, span_end, ws_bound, we_bound)
 
 
 def build_heluo_timing(
@@ -493,12 +516,13 @@ def build_heluo_timing(
             row
             for row in compact_rows
             if isinstance(row.get("year_label"), int)
-            and lichun_range_overlaps_window(
+            and 1 <= row["year_label"] <= 9999
+            and lichun_span_overlaps_window(
                 row["year_label"],
                 row["year_label"],
-                timezone,
                 window_start,
                 window_end,
+                timezone_name=timezone,
             )
         ]
     result: dict[str, Any] = {
@@ -529,7 +553,7 @@ def build_heluo_timing(
             "period_index",
         )
     }
-    annual_payload["nayin_relation"] = assess_nayin_relation(
+    annual_payload["nayin_fortune"] = assess_nayin_relation(
         birth_ganzhi, annual["ganzhi"]
     )
     if 1700 <= analysis_year <= 2500:

@@ -407,7 +407,23 @@ def _oracle_kins(kin: int) -> dict[OracleRoleType, int]:
     }
 
 
-def _dreamspell_kin_proleptic(year: int, month: int, day: int) -> int:
+_MONTH_DAYS_COMMON = (31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+
+
+def _validate_proleptic_gregorian_ymd(year: int, month: int, day: int) -> None:
+    if not (1 <= month <= 12):
+        raise ValueError("month must be in 1..12")
+    max_day = (
+        29 if month == 2 and _is_leap_year(year) else _MONTH_DAYS_COMMON[month - 1]
+    )
+    if not (1 <= day <= max_day):
+        raise ValueError("day is out of range for month")
+
+
+def _dreamspell_kin_proleptic(year: int, month: int, day: int) -> int | None:
+    _validate_proleptic_gregorian_ymd(year, month, day)
+    if month == 2 and day == 29:
+        return None
     delta = _abs_365(year, month, day) - _ANCHOR_ABS_365
     return ((DREAMSPELL_ANCHOR_KIN - 1 + delta) % 260) + 1
 
@@ -415,8 +431,6 @@ def _dreamspell_kin_proleptic(year: int, month: int, day: int) -> int:
 def dreamspell_kin_for_date(year: int, month: int, day: int) -> int | None:
     """Return Dreamspell Kin 1..260, or None on Feb 29 (Hunab Ku 0.0)."""
     _validate_civil_date(year, month, day)
-    if month == 2 and day == 29:
-        return None
     return _dreamspell_kin_proleptic(year, month, day)
 
 
@@ -503,6 +517,7 @@ def dreamspell_signature_from_kin(kin: int) -> dict[str, JsonValue]:
 def _year_bearer_for_date(year: int, month: int, day: int) -> dict[str, JsonValue]:
     bearer_year = year if (month, day) >= (7, 26) else year - 1
     bearer_kin = _dreamspell_kin_proleptic(bearer_year, 7, 26)
+    assert bearer_kin is not None
     tone = _TONES[(bearer_kin - 1) % 13]
     seal = _SEALS[(bearer_kin - 1) % 20]
     return {
@@ -763,6 +778,34 @@ def _build_solar_return(
     analysis_month: int,
     analysis_day: int,
 ) -> dict[str, JsonValue]:
+    if (analysis_year, analysis_month, analysis_day) < (
+        birth_year,
+        birth_month,
+        birth_day,
+    ):
+        return {
+            "status": "pre_birth",
+            "birthday_year": None,
+            "is_leap_birthday_year": None,
+            "solar_return_date": None,
+            "age_years": None,
+            "destiny_cycle_year": None,
+            "destiny_castle_quarter": None,
+            "destiny_castle_quarter_color": None,
+            "destiny_castle_quarter_position": None,
+            "is_hunab_ku_leap_day": None,
+            "adjacent_before_kin": None,
+            "adjacent_after_kin": None,
+            "kin": None,
+            "tone": None,
+            "seal": None,
+            "color": None,
+            "direction": None,
+            "earth_family": None,
+            "wavespell": None,
+            "castle": None,
+            "relation_to_natal_kin": None,
+        }
     is_feb29_birth = birth_month == 2 and birth_day == 29
     birthday_year = (
         analysis_year
@@ -860,8 +903,8 @@ def _build_destiny_cycle_52_years(
         quarter_pos = (cycle_year % 13) + 1
         if is_feb29_birth:
             is_leap = _is_leap_year(greg_year)
-            before_kin = dreamspell_kin_for_date(greg_year, 2, 28)
-            after_kin = dreamspell_kin_for_date(greg_year, 3, 1)
+            before_kin = _dreamspell_kin_proleptic(greg_year, 2, 28)
+            after_kin = _dreamspell_kin_proleptic(greg_year, 3, 1)
             entries.append(
                 {
                     "cycle_year": cycle_year,
@@ -887,7 +930,7 @@ def _build_destiny_cycle_52_years(
             )
             continue
 
-        kin = dreamspell_kin_for_date(greg_year, birth_month, birth_day)
+        kin = _dreamspell_kin_proleptic(greg_year, birth_month, birth_day)
         assert kin is not None
         tone = _TONES[(kin - 1) % 13]
         seal = _SEALS[(kin - 1) % 20]

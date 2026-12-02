@@ -34,19 +34,26 @@ from fatebridge.services.timing_state import (
 from fatebridge.utils.birth_input import PersonInfo
 
 
-def _resolve_analysis_date(
+def _resolve_analysis_date_with_precision(
     analysis_year: int | None,
     analysis_month: int | None,
     analysis_day: int | None,
     *,
     timezone_name: str | None = None,
-) -> datetime:
+) -> tuple[datetime, bool]:
+    if analysis_year is None and analysis_month is None and analysis_day is None:
+        now = (
+            current_local_datetime(timezone_name)
+            if timezone_name is not None
+            else current_local_datetime()
+        )
+        return now, True
     if (
         analysis_year is not None
         and analysis_month is not None
         and analysis_day is not None
     ):
-        return datetime(analysis_year, analysis_month, analysis_day)
+        return datetime(analysis_year, analysis_month, analysis_day), False
     now = (
         current_local_datetime(timezone_name)
         if timezone_name is not None
@@ -54,9 +61,26 @@ def _resolve_analysis_date(
     )
     year = analysis_year if analysis_year is not None else now.year
     month = analysis_month if analysis_month is not None else now.month
-    day = analysis_day if analysis_day is not None else now.day
+    if analysis_day is not None:
+        return datetime(year, month, analysis_day), False
     last_day = calendar.monthrange(year, month)[1]
-    return datetime(year, month, min(day, last_day))
+    return datetime(year, month, min(now.day, last_day)), False
+
+
+def _resolve_analysis_date(
+    analysis_year: int | None,
+    analysis_month: int | None,
+    analysis_day: int | None,
+    *,
+    timezone_name: str | None = None,
+) -> datetime:
+    resolved, _ = _resolve_analysis_date_with_precision(
+        analysis_year,
+        analysis_month,
+        analysis_day,
+        timezone_name=timezone_name,
+    )
+    return resolved
 
 
 def _build_timing_overview(
@@ -64,6 +88,7 @@ def _build_timing_overview(
     birth_context: BirthComputationContext,
     analysis_date: datetime,
     analysis_calendar: dict[str, Any] | None = None,
+    include_liushi: bool = True,
 ) -> dict[str, Any]:
     timing_state = build_current_timing_state(
         birth_context,
@@ -87,7 +112,7 @@ def _build_timing_overview(
         (analysis_calendar or {}).get("next_solar_term", {}).get("name", "unknown")
     )
 
-    return {
+    overview: dict[str, Any] = {
         "analysis_date": analysis_date.strftime("%Y-%m-%d"),
         "dayun": dayun_payload,
         "liunian": {
@@ -103,14 +128,16 @@ def _build_timing_overview(
             "pillar": liuri_info["pillar"],
             "weekday": liuri_info["weekday"],
         },
-        "liushi": {
-            "pillar": liushi_info["pillar"],
-            "hour": liushi_info["hour"],
-            "shichen": liushi_info["shichen"],
-        },
         "current_solar_term_name": current_solar_term_name,
         "next_solar_term_name": next_solar_term_name,
     }
+    if include_liushi:
+        overview["liushi"] = {
+            "pillar": liushi_info["pillar"],
+            "hour": liushi_info["hour"],
+            "shichen": liushi_info["shichen"],
+        }
+    return overview
 
 
 def calculate_bazi_overview(
@@ -146,7 +173,7 @@ def calculate_bazi_birth(
         duty_profile=duty_profile,
     )
     normalized = birth_context.normalized_birth_time
-    analysis_date = _resolve_analysis_date(
+    analysis_date, has_clock_time = _resolve_analysis_date_with_precision(
         analysis_year,
         analysis_month,
         analysis_day,
@@ -168,6 +195,10 @@ def calculate_bazi_birth(
         timezone_name=normalized.timezone,
         zi_hour_policy=zi_hour_policy,
     )
+    if not has_clock_time:
+        analysis_pillars = {
+            key: value for key, value in analysis_pillars.items() if key != "hour"
+        }
     analysis_calendar = build_calendar_context(
         analysis_date,
         timezone_name=normalized.timezone,
@@ -183,6 +214,7 @@ def calculate_bazi_birth(
         birth_context=birth_context,
         analysis_date=analysis_date,
         analysis_calendar=analysis_calendar,
+        include_liushi=has_clock_time,
     )
     return {
         **base_analysis,

@@ -263,6 +263,7 @@ def build_chart(
         degree_status = "resolved_ascendant"
     else:
         life_lon = (life_idx * 30.0 + sun_deg_in_palace) % 360.0
+        life_deg_in_palace = life_lon % 30.0
         life_mansion = _life_mansion(
             life_lon, shift, raw["obliquity"], raw["boundaries"], mansion_frame
         )
@@ -381,6 +382,8 @@ def build_chart(
         life_branch_str=life_branch,
         sun_degree_in_palace=sun_deg_in_palace,
         birth_year=fractional_birth_year(birth),
+        birth_utc=birth.utc_datetime
+        or utc_calendar(birth.local_datetime).as_datetime(),
     )
 
     moira_god_signidx = {

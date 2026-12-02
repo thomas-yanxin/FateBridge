@@ -38,6 +38,7 @@ def calculate_western_timing_analysis(
     analysis_day: int | None = None,
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
+    analysis_datetime: str | None = None,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
     analysis_longitude: float | None = None,
@@ -82,21 +83,22 @@ def calculate_western_timing_analysis(
         name=name,
         birth_place=birth_place,
     )
-    analysis_datetime = build_analysis_datetime(
+    resolved_analysis_datetime = build_analysis_datetime(
         birth_info,
         analysis_year=analysis_year,
         analysis_month=analysis_month,
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
+        analysis_datetime=analysis_datetime,
     )
     if (
         techniques is None or "firdaria" in techniques
     ) and firdaria_year_basis == "calendar_anniversary":
-        validate_calendar_firdaria_inputs(birth_info, analysis_datetime)
+        validate_calendar_firdaria_inputs(birth_info, resolved_analysis_datetime)
     return build_western_timing_payload(
         birth_info,
-        analysis_datetime=analysis_datetime,
+        analysis_datetime=resolved_analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
         analysis_longitude=analysis_longitude,
@@ -144,6 +146,7 @@ def _run_timing_tool(
     analysis_day: int | None = None,
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
+    analysis_datetime: str | None = None,
     firdaria_night_order: str = "nodes_at_end",
     firdaria_year_basis: str = "fixed_365_2425",
     analysis_longitude: float | None = None,
@@ -186,20 +189,21 @@ def _run_timing_tool(
         name=name,
         birth_place=birth_place,
     )
-    analysis_datetime = build_analysis_datetime(
+    resolved_analysis_datetime = build_analysis_datetime(
         birth_info,
         analysis_year=analysis_year,
         analysis_month=analysis_month,
         analysis_day=analysis_day,
         analysis_hour=analysis_hour,
         analysis_minute=analysis_minute,
+        analysis_datetime=analysis_datetime,
     )
     if tool_name == "firdaria" and firdaria_year_basis == "calendar_anniversary":
-        validate_calendar_firdaria_inputs(birth_info, analysis_datetime)
+        validate_calendar_firdaria_inputs(birth_info, resolved_analysis_datetime)
     return build_western_timing_tool_payload(
         birth_info,
         tool_name=tool_name,
-        analysis_datetime=analysis_datetime,
+        analysis_datetime=resolved_analysis_datetime,
         firdaria_night_order=firdaria_night_order,
         firdaria_year_basis=firdaria_year_basis,
         analysis_longitude=analysis_longitude,

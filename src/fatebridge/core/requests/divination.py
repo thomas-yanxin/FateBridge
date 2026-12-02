@@ -156,8 +156,6 @@ class LiuyaoLineRequest(FateBridgeBaseRequest):
 
     value: StrictInt = Field(ge=0, le=1, description="0 for yin, 1 for yang")
     change: StrictBool = Field(default=False, description="Whether the line is moving")
-    god: str | None = Field(default=None, description="Optional six-god label")
-    name: str | None = Field(default=None, description="Optional line label")
 
 
 class LiuyaoRequest(RequiredAnalysisClockFields, FateBridgeBaseRequest):
@@ -397,6 +395,13 @@ class SuZhanRequest(_LocalChartSystemFields):
         default=None,
         description="Optional explicit UTC offset ±HH:MM[:SS]",
     )
+
+    @model_validator(mode="after")
+    def _normalize_suzhan_default_timezone(self) -> "SuZhanRequest":
+        if self.analysis_timezone is None or not self.analysis_timezone.strip():
+            self.analysis_timezone = "+08:00"
+        return self
+
     analysis_latitude: float | None = Field(
         default=None,
         ge=-90,
@@ -531,11 +536,11 @@ class NumerologyBirthRequest(FateBridgeBaseRequest):
         le=23,
         description="Known birth local hour (0-23); required, never defaulted.",
     )
-    birth_minute: int = Field(
-        default=0,
+    birth_minute: int | None = Field(
+        default=None,
         ge=0,
         le=59,
-        description="Birth local minute (0-59, default 0)",
+        description="Optional birth local minute (0-59); omitted when unknown (0 used for calculation without claiming minute precision).",
     )
     birth_second: int | None = Field(
         default=None,

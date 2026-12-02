@@ -8,8 +8,13 @@ from typing import Any
 
 from fatebridge.core.astro.angle_definitions import is_ascendant_resolved
 from fatebridge.core.astro.birth import AstroBirthInfo
-from fatebridge.core.astro.geometry import project_equatorial_to_ecliptic
+from fatebridge.core.astro.geometry import (
+    _house_for_longitude,
+    is_prograde_house_partition,
+    project_equatorial_to_ecliptic,
+)
 from fatebridge.core.astro.native_chart import NativeSubject
+from fatebridge.core.astro.parts import _build_houses
 from fatebridge.core.astro.time_scales import (
     SECONDARY_PROGRESSION_YEAR_KEY,
     ProgressionClockOptions,
@@ -70,6 +75,7 @@ def build_secondary_progression_payload(
     zodiac_type: str = "tropical",
     orb_limit: float = 1.5,
     max_hits: int | None = None,
+    high_latitude_fallback: str = "error",
 ) -> dict[str, Any]:
     progressed_utc, clock_options = calculate_secondary_progression_clock(
         birth_info, analysis_datetime=analysis_datetime
@@ -85,8 +91,10 @@ def build_secondary_progression_payload(
         timezone_name=birth_info.timezone,
         house_system=house_system,
         zodiac_type=zodiac_type,
+        high_latitude_fallback=high_latitude_fallback,
     )
     positions = extract_named_points(progressed_subject, TRANSIT_POINT_NAMES)
+    progressed_houses: list[dict[str, Any]] | None = None
 
     if swe is not None and birth_info.time_scales.tt is not None:
         pd_ctx = build_primary_direction_equatorial_context(birth_info)
@@ -108,7 +116,7 @@ def build_secondary_progression_payload(
             or 0.0
         )
         if is_ascendant_resolved(natal_subject):
-            asc_lon, mc_lon, _ = primary_direction_houses_armc(
+            asc_lon, mc_lon, cusps = primary_direction_houses_armc(
                 armc=prog_armc,
                 latitude=birth_info.latitude,
                 obliquity=pd_ctx.obliquity,
@@ -121,6 +129,33 @@ def build_secondary_progression_payload(
                 "house": 1,
                 "house_label": "第1宫",
             }
+            if is_prograde_house_partition(cusps):
+                progressed_houses = _build_houses(
+                    asc_lon,
+                    house_system,
+                    house_cusps=cusps,
+                    midheaven=mc_lon,
+                )
+                for pt_name, pt in positions.items():
+                    if pt_name in {"ascendant", "midheaven"}:
+                        continue
+                    lon_val = pt.get("longitude")
+                    if lon_val is not None:
+                        h_num = _house_for_longitude(
+                            float(lon_val),
+                            asc_lon,
+                            house_system,
+                            house_cusps=cusps,
+                        )
+                        pt["house"] = h_num
+                        pt["house_label"] = f"第{h_num}宫"
+            else:
+                progressed_houses = []
+            mc_house = (
+                _house_for_longitude(mc_lon, asc_lon, house_system, house_cusps=cusps)
+                if progressed_houses
+                else 10
+            )
         else:
             mc_lon, _ = project_equatorial_to_ecliptic(
                 prog_armc,
@@ -130,10 +165,12 @@ def build_secondary_progression_payload(
                 zodiac_offset=offset,
             )
             asc_dict = positions["ascendant"]
+            progressed_houses = []
+            mc_house = None
         mc_dict = {
             **longitude_to_point_dict("midheaven", mc_lon),
-            "house": 10,
-            "house_label": "第10宫",
+            "house": mc_house,
+            "house_label": f"第{mc_house}宫" if mc_house is not None else None,
         }
         positions["ascendant"] = asc_dict
         positions["midheaven"] = mc_dict
@@ -169,6 +206,7 @@ def build_secondary_progression_payload(
         "ascendant": asc_dict,
         "midheaven": mc_dict,
         "positions": positions,
+        **({"houses": progressed_houses} if progressed_houses is not None else {}),
         "aspects": selected_hits,
         "aspects_total_count": hits_total_count,
         "subject": progressed_subject,

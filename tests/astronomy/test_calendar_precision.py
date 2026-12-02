@@ -182,14 +182,16 @@ def test_complete_invalid_analysis_date_is_rejected() -> None:
     assert _resolve_analysis_date(2024, 2, 29) == datetime(2024, 2, 29)
 
 
-def test_partial_analysis_date_keeps_default_clamping(
+def test_partial_analysis_date_rejects_explicit_invalid_day(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setattr(
         "fatebridge.services.bazi.current_local_datetime",
-        lambda: datetime(2025, 2, 15),
+        lambda: datetime(2025, 1, 31),
     )
-    assert _resolve_analysis_date(None, 2, 31) == datetime(2025, 2, 28)
+    with pytest.raises(ValueError, match="day is out of range"):
+        _resolve_analysis_date(None, 2, 31)
+    assert _resolve_analysis_date(None, 2, None) == datetime(2025, 2, 28)
 
 
 def _civil_pillars(

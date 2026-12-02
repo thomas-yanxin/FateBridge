@@ -6,9 +6,6 @@ from typing import Any
 
 from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.metaphysics.common import (
-    GUI_REN_SEQUENCE,
-    LIUREN_GUIREN_DAY,
-    LIUREN_GUIREN_NIGHT,
     YUE_JIANG_NAMES,
     MetaphysicsSeed,
     status_against_anchor,
@@ -19,6 +16,7 @@ from fatebridge.core.metaphysics.jinkou.patterns import (
     branch_breaks,
     branch_stars,
     definition_evidence,
+    guishen_mapping,
     position_interactions,
     structural_patterns,
     structural_relations,
@@ -44,7 +42,6 @@ from fatebridge.utils.data import (
     branch_element_text,
     ganzhi_text,
     kongwang_for_ganzhi,
-    rotate_sequence,
     stem_element_text,
     xun_head_for_ganzhi,
 )
@@ -73,9 +70,7 @@ def _build_guishen_mapping(
 ) -> tuple[str, dict[str, str]]:
     if is_diurnal is None:
         is_diurnal = resolve_diurnal(hour_branch, is_diurnal_override)["is_diurnal"]
-    start = (LIUREN_GUIREN_DAY if is_diurnal else LIUREN_GUIREN_NIGHT)[day_stem]
-    branches = rotate_sequence(EARTHLY_BRANCHES, start, reverse=start in "巳午未申酉戌")
-    return start, dict(zip(branches, GUI_REN_SEQUENCE))
+    return guishen_mapping(day_stem, is_diurnal)
 
 
 def seasonal_power(month_branch: str, element: str) -> str:

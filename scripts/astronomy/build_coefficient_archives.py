@@ -34,9 +34,6 @@ PAPER_URL = "https://doi.org/10.3847/1538-3881/abd414"
 FRAME_URL = "https://github.com/liberfa/erfa/blob/v2.0.1/src/bp06.c"
 
 DE441_SOURCE_SHA256 = "88289997e437cf115a95fc60d787129f7213952ecae323035ce341325674eee1"
-DE441_DOWNLOAD_MANIFEST_SHA256 = (
-    "942787c91479fcb6d4a49cba31e7805e637c423304f1e122003fcdf22a31d3b4"
-)
 SOLAR_SOURCE_SHA256 = {
     "fatebridge_de440_solar_v1": "19e443ed65e73871ef342effa7bc931bbfb51753270377b9511c75b29b7e4850",
     "fatebridge_de440_solar_historical_v1": "c98f944353434ac9f8c65989837d3196f09a8cb41ecbaecae0f853e0861e5d31",
@@ -197,15 +194,30 @@ def solar_atlas(staging: Path) -> dict[str, bytes]:
     return outputs
 
 
+def _validate_download_commitment(download_manifest: Path) -> None:
+    payload: object = json.loads(download_manifest.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError("DE441 download manifest must be a JSON object")
+    orig_headers = payload.get("original_headers")
+    if (
+        payload.get("format") != "fatebridge_complete_de441_span_v1"
+        or payload.get("status") != "ready"
+        or payload.get("source_url") != SOURCE_URL
+        or payload.get("time_scale") != "TDB"
+        or payload.get("all_bodies_and_coefficients_retained") is not True
+        or not isinstance(orig_headers, dict)
+        or not orig_headers.get("ETag")
+        or not isinstance(payload.get("original_object_bytes"), int)
+        or not isinstance(payload.get("output_bytes"), int)
+    ):
+        raise ValueError("DE441 source download commitment changed or is incomplete")
+
+
 def planetary_archive(
     source: Path, download_manifest: Path
 ) -> Iterator[tuple[str, bytes]]:
     """Chunk continuous DE441 polynomial records and yield archive files and metadata."""
-    if (
-        hashlib.sha256(download_manifest.read_bytes()).hexdigest()
-        != DE441_DOWNLOAD_MANIFEST_SHA256
-    ):
-        raise ValueError("DE441 source download commitment changed")
+    _validate_download_commitment(download_manifest)
     groups: dict[str, SourceGroup] = {}
     words = bytearray()
     source_sha = hashlib.sha256()

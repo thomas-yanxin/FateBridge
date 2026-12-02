@@ -12,11 +12,25 @@ from copy import deepcopy
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
-from fatebridge.cli_arguments import BUILTIN_CLI_COMMANDS, build_parser, emit_error
-from fatebridge.cli_inputs import load_json_input, load_json_object, preload_request
-from fatebridge.core.ephemeris_download import auto_download_ephemeris
-from fatebridge.fetch_data import run_fetch_data
-from fatebridge.services.tool_catalog import (
+from fatebridge.utils.runtime import load_runtime_env
+
+# Load .env before importing modules whose import-time setup configures ephemeris paths.
+load_runtime_env()
+
+from fatebridge.cli_arguments import (  # noqa: E402
+    BUILTIN_CLI_COMMANDS,
+    build_parser,
+    emit_error,
+)
+from fatebridge.cli_inputs import (  # noqa: E402
+    load_json_input,
+    load_json_object,
+    preload_request,
+)
+from fatebridge.core.ephemeris_download import auto_download_ephemeris  # noqa: E402
+from fatebridge.core.ephemeris_runtime import configure_ephemeris_path  # noqa: E402
+from fatebridge.fetch_data import run_fetch_data  # noqa: E402
+from fatebridge.services.tool_catalog import (  # noqa: E402
     all_catalog,
     get_spec,
     known_tool_names,
@@ -224,17 +238,40 @@ def _project_saved_payload(
 ) -> dict[str, "JsonValue"]:
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.projection import project_fields
+    from fatebridge.application.response_delivery import _build_slim_run_metadata
+    from fatebridge.core.public_output import AUDIT_VIEW_NAME
 
     views = evidence_views(spec) if spec is not None else None
     default_omit = spec.default_omit if spec is not None else ()
     output_model = spec.output_model if spec is not None else None
-    return project_fields(
+    include_audit = AUDIT_VIEW_NAME in fields and AUDIT_VIEW_NAME not in payload
+    active_fields = (
+        [f for f in fields if f != AUDIT_VIEW_NAME] if include_audit else fields
+    )
+    raw_meta = payload.get("run_metadata")
+    if include_audit and not active_fields:
+        return {"run_metadata": raw_meta} if isinstance(raw_meta, dict) else {}
+    projected = project_fields(
         payload,
-        fields,
+        active_fields,
         views=views,
         default_omit=default_omit,
         output_model=output_model,
     )
+    if isinstance(raw_meta, dict):
+        baseline_meta, _ = _build_slim_run_metadata(
+            raw_meta, include_receipt=include_audit
+        )
+        explicit_meta = projected.get("run_metadata")
+        merged_meta: dict[str, JsonValue] = {
+            **baseline_meta,
+            **(explicit_meta if isinstance(explicit_meta, dict) else {}),
+        }
+        if merged_meta:
+            projected = {**projected, "run_metadata": merged_meta}
+        elif "run_metadata" in projected:
+            projected = {k: v for k, v in projected.items() if k != "run_metadata"}
+    return projected
 
 
 def _project_multi_call_fields(
@@ -246,11 +283,24 @@ def _project_multi_call_fields(
 ) -> dict[str, object]:
     from fatebridge.application.examples import evidence_views
     from fatebridge.application.projection import project_fields, projection_issues
+    from fatebridge.core.public_output import AUDIT_VIEW_NAME
     from fatebridge.utils.errors import ParameterError
 
     if not fields:
         return target
     if any((head := f.split(".", 1)[0]) == "*" or head in target for f in fields):
+        if (
+            len(fields) == 1
+            and fields[0].startswith("*.")
+            and all(isinstance(v, dict) for v in target.values())
+        ):
+            inner_field = fields[0].removeprefix("*.")
+            return {
+                cid: _project_offline_entry(
+                    cast(dict[str, "JsonValue"], raw_entry), [inner_field]
+                )
+                for cid, raw_entry in target.items()
+            }
         return project_fields(cast(dict[str, "JsonValue"], target), fields)
 
     dict_entries = {
@@ -274,6 +324,10 @@ def _project_multi_call_fields(
             spec = specs_by_key.get(cid) if specs_by_key is not None else None
             if spec is None:
                 spec = _spec_for_saved_payload(entry)
+            if path == AUDIT_VIEW_NAME and AUDIT_VIEW_NAME not in entry:
+                valid_by_call[cid].append(path)
+                matched_any = True
+                continue
             issues = projection_issues(
                 cast(dict[str, "JsonValue"], entry),
                 [path],
@@ -557,7 +611,8 @@ def _build_batch_out_receipt(
 
 def run(argv: list[str] | None = None) -> int:
     """Load runtime configuration and dispatch the requested CLI command."""
-    load_runtime_env()
+    if load_runtime_env():
+        configure_ephemeris_path()
     command = _cli_command_token(argv)
     if command not in BUILTIN_CLI_COMMANDS and get_spec(command) is None:
         from fatebridge.utils.errors import unknown_tool_error

@@ -286,10 +286,6 @@ SPECS: list[ToolSpec] = [
                 ),
                 purpose="查看本变卦《周易》卦辞、象曰、动爻爻辞及起卦历法上下文。",
             ),
-            "month_model_comparison": OmitView(
-                paths=("liuyao_evidence.month_model_comparison",),
-                purpose="查看节气交界日前后月建口径比较证据（仅跨节气窗口适用）。",
-            ),
         },
         random_seed_policy=RandomSeedPolicy(
             field="seed", needs_seed=_liuyao_needs_seed

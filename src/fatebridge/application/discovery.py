@@ -24,7 +24,6 @@ from fatebridge.application.description import (
     describe_brief_spec,
     describe_shared_profiles,
     describe_spec,
-    register_request_profiles,
     resolve_spec,
     summarize_spec,
 )
@@ -734,9 +733,7 @@ def _resolve_requested_tools(
     for raw_name in requested_names:
         name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
         if name == "batch" and batch_allowed:
-            batch_rec = describe_batch_interface(
-                detail=effective_detail, available_specs=pool
-            )
+            batch_rec = describe_batch_interface(detail=effective_detail, specs=pool)
             batch_rec.pop("detail", None)
             records.append(batch_rec)
         elif name in filtered_by_name:
@@ -940,10 +937,10 @@ def discover_specs(
 def describe_batch_interface(
     detail: DiscoveryDetail | None = None,
     *,
-    available_specs: Sequence[ToolSpec] | None = None,
+    specs: Sequence[ToolSpec] | None = None,
 ) -> ServiceResult:
     """Return the shared self-description contract for batch execution across CLI, REST, MCP, and Python SDK."""
-    example_input = batch_example_input(available_specs=available_specs)
+    example_input = batch_example_input(specs=specs)
     BatchRequest.model_validate(example_input)
     base: ServiceResult = {
         "tool": "batch",

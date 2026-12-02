@@ -59,7 +59,7 @@ class NormalizedBirthTime:
     timezone_source: str | None = None
     timezone_resolved_place: str | None = None
 
-    def as_dict(self, *, include_timezone_resolution: bool = False) -> dict[str, Any]:
+    def as_dict(self, *, include_timezone_resolution: bool = True) -> dict[str, Any]:
         """Return a JSON-safe summary for API responses."""
         summary: dict[str, Any] = {
             "applied": self.applied,
@@ -311,14 +311,14 @@ def normalize_birth_time(
         longitude = inferred_place.longitude
         longitude_source = inferred_place.source
 
-    # When no timezone is explicitly supplied but a longitude is known, assume the
-    # given wall-clock time is local standard time at the zone nearest that
-    # longitude — rather than defaulting to Asia/Shanghai's 120°E meridian, which
-    # makes true-solar-time correction badly wrong for non-China longitudes.
-    if explicit_timezone is None and longitude is not None:
-        zone_hours = max(-12, min(14, int(round(longitude / 15.0))))
-        timezone_name = f"{'+' if zone_hours >= 0 else '-'}{abs(zone_hours):02d}:00"
-        timezone_source = "longitude_standard_meridian_assumption"
+    if explicit_timezone is None and person.birth_longitude is not None:
+        tz_field = field_prefix + "birth_timezone"
+        raise ParameterError(
+            f"提供了出生经度但未提供明确出生时区（{tz_field}）或可解析时区的出生地（{field_prefix}birth_place），"
+            "不能按经度反推民用时区。",
+            [{"path": tz_field, "code": "timezone_required_with_longitude"}],
+            status_code=400,
+        )
 
     resolved_clock = resolve_civil_clock(
         input_datetime,

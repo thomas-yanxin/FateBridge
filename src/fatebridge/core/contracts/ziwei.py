@@ -176,7 +176,14 @@ class ZiweiYearCycle(PartialOutput):
 
 class ZiweiYearBranchCycles(PartialOutput):
     anchor_basis: Annotated[
-        Literal["natal_lunar_year_branch", "target_lunar_year_branch"] | None, FULL_FACT
+        Literal[
+            "natal_lunar_year_branch",
+            "target_lunar_year_branch",
+            "natal_lichun_year_branch",
+            "target_lichun_year_branch",
+        ]
+        | None,
+        FULL_FACT,
     ] = None
     year_branch: Annotated[str | None, FULL_FACT] = None
     direction: Annotated[Literal["forward"] | None, FULL_FACT] = None
@@ -371,6 +378,7 @@ class ZiweiFlowingStarBasis(PartialOutput):
         Literal[
             "decadal_palace",
             "target_lunar_year_pillar",
+            "target_lichun_year_pillar",
             "target_effective_lunar_month_pillar",
             "target_solar_month_pillar",
             "target_day_pillar",

@@ -15,6 +15,7 @@ from fatebridge.utils.errors import EphemerisSourceError
 
 RULESET_ID = "human_design_public_mechanics_v2"
 RULESET_VERSION = "2.0.0"
+GATE_41_START_DEGREES: float = 302.0
 
 GATE_ORDER: tuple[int, ...] = (
     41,
@@ -251,7 +252,9 @@ def position_flag_model(return_flags: int) -> str:
 
 
 def _rational_activation(normalized: Fraction) -> dict[str, Any]:
-    units = ((normalized - 302) % 360) * 192  # 1 base = 18.75 arcseconds
+    units = (
+        (normalized - int(GATE_41_START_DEGREES)) % 360
+    ) * 192  # 1 base = 18.75 arcseconds
     index = int(units // 1080)
     within = units - index * 1080
     line_index = int(within // 180)
@@ -268,7 +271,7 @@ def _rational_activation(normalized: Fraction) -> dict[str, Any]:
         "tone": tone_index + 1,
         "base": base_index + 1,
         "tone_orientation": "left" if tone_index < 3 else "right",
-        "gate_start_longitude": (302.0 + index * 5.625) % 360.0,
+        "gate_start_longitude": (GATE_41_START_DEGREES + index * 5.625) % 360.0,
         "line_boundary_distance_degrees": float(
             min(within % 180, 180 - within % 180) / 192
         ),

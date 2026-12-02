@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any
 
@@ -448,47 +449,77 @@ def dongwei_daxian(
     life_branch_str: str,
     sun_degree_in_palace: float,
     birth_year: float | int,
+    birth_utc: datetime | None = None,
     target_age: float | None = None,
 ) -> dict[str, Any]:
     """Compute 洞微大限 (Dongwei 106-year Great Limits) with 3° = 1 year childhood entry."""
-    # Childhood limit (童限) ends at 10 + sun_deg / 3.0 years (or 15 nominal if standard span)
-    life_years = round(10.0 + sun_degree_in_palace / 3.0, 4)
+    # Childhood limit (童限) ends at 10 + sun_deg / 3.0 years
+    life_years_exact = 10.0 + sun_degree_in_palace / 3.0
+    life_years = round(life_years_exact, 4)
     life_palace_idx = _branch_index(life_branch_str)
     spans: list[dict[str, Any]] = []
+    exact_bounds: list[tuple[float, float]] = []
     age_cursor = 0.0
     for offset, (palace_name, default_years) in enumerate(DONGWEI_ORDER):
-        duration = life_years if offset == 0 else default_years
+        duration = life_years_exact if offset == 0 else default_years
+        start_exact = age_cursor
+        end_exact = age_cursor + duration
         branch = BRANCHES[(life_palace_idx + offset) % 12]
         palace_idx = PALACE_BRANCHES.index(branch)
         lord = PALACE_LORDS[palace_idx]
-        start_age = round(age_cursor, 4)
-        end_age = round(age_cursor + duration, 4)
-        spans.append(
-            {
-                "palace": palace_name,
-                "branch": branch,
-                "palace_lord": lord,
-                "duration_years": duration,
-                "start_age": start_age,
-                "end_age": end_age,
-                "start_year": round(birth_year + start_age, 4),
-                "end_year": round(birth_year + end_age, 4),
-            }
-        )
-        age_cursor += duration
+        start_age = round(start_exact, 4)
+        end_age = round(end_exact, 4)
+        span_row: dict[str, Any] = {
+            "palace": palace_name,
+            "branch": branch,
+            "palace_lord": lord,
+            "duration_years": round(duration, 4) if offset == 0 else duration,
+            "start_age": start_age,
+            "end_age": end_age,
+            "start_year": round(birth_year + start_age, 4),
+            "end_year": round(birth_year + end_age, 4),
+        }
+        if birth_utc is not None:
+            span_row["start_utc"] = (
+                birth_utc + timedelta(days=start_exact * 365.25)
+            ).isoformat()
+            span_row["end_utc"] = (
+                birth_utc + timedelta(days=end_exact * 365.25)
+            ).isoformat()
+        spans.append(span_row)
+        exact_bounds.append((start_exact, end_exact))
+        age_cursor = end_exact
     current = None
+    period_status: str | None = None
     if target_age is not None:
-        current = next(
-            (s for s in spans if s["start_age"] <= target_age < s["end_age"]),
-            spans[-1],
+        matched_idx = next(
+            (
+                idx
+                for idx, (s_ex, e_ex) in enumerate(exact_bounds)
+                if s_ex <= target_age < e_ex
+            ),
+            None,
         )
+        if matched_idx is not None:
+            current = spans[matched_idx]
+            period_status = "active"
+        elif target_age >= age_cursor:
+            current = None
+            period_status = "beyond_total_span"
+        else:
+            current = None
+            period_status = "pre_birth"
     return {
         "method": "dongwei_daxian_sun_degree_3deg_per_year",
         "childhood_exit_age": life_years,
         "total_years": round(age_cursor, 4),
         "periods": spans,
         **(
-            {"current_period": current, "target_age": round(target_age, 4)}
+            {
+                "current_period": current,
+                "current_period_status": period_status,
+                "target_age": round(target_age, 4),
+            }
             if target_age is not None
             else {}
         ),

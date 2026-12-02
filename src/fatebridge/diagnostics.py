@@ -254,6 +254,24 @@ def _build_ephemeris_diagnostics(
     }
 
 
+_FORWARDED_RUNTIME_ENV_KEYS: tuple[str, ...] = (
+    "SE_EPHE_PATH",
+    "FATEBRIDGE_HOME",
+    "FATEBRIDGE_JPL_FILE",
+    "FATEBRIDGE_DE440_SOLAR_DIR",
+    "FATEBRIDGE_DE441_DIR",
+    "FATEBRIDGE_SOLAR_SPK_FILE",
+    "FATEBRIDGE_AA1996_MANIFEST",
+    "FATEBRIDGE_VSOP2013_MANIFEST",
+    "FATEBRIDGE_SOLAR_TERM_MODEL",
+    "FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS",
+    "FATEBRIDGE_EPHEMERIS_BASE_URL",
+    "FATEBRIDGE_DISABLE_DOTENV",
+    "FATEBRIDGE_STRICT_OUTPUT_VALIDATION",
+    "FATEBRIDGE_HEAVY_CALC_MAX_CONCURRENCY",
+)
+
+
 def diagnose(
     *,
     mcp: bool = False,
@@ -269,7 +287,10 @@ def diagnose(
         )
     except ParameterError as exc:
         return {"ok": False, **exc.as_result()}
-    env = {"FATEBRIDGE_MCP_FAMILIES": family}
+    env: dict[str, str] = {"FATEBRIDGE_MCP_FAMILIES": family}
+    for key in _FORWARDED_RUNTIME_ENV_KEYS:
+        if value := os.getenv(key, "").strip():
+            env[key] = value
     if home_dir := get_configured_fatebridge_home():
         env["FATEBRIDGE_HOME"] = home_dir
     if de440_dir := get_de440_solar_dir():
@@ -290,8 +311,11 @@ def diagnose(
         env["FATEBRIDGE_VSOP2013_MANIFEST"] = vsop_manifest
     if aa_manifest := get_aa1996_manifest():
         env["FATEBRIDGE_AA1996_MANIFEST"] = aa_manifest
+    pkg_name = (
+        importlib.metadata.packages_distributions().get("fatebridge") or ["fatebridge"]
+    )[0]
     dependencies: dict[str, DependencyStatus] = {}
-    for dependency in importlib.metadata.requires("fatebridge") or []:
+    for dependency in importlib.metadata.requires(pkg_name) or []:
         requirement = Requirement(dependency)
         # note (markers): Include active platform dependencies and exclude unselected extras.
         if requirement.marker and not requirement.marker.evaluate({"extra": ""}):
@@ -328,7 +352,13 @@ def diagnose(
             output["mcp"] = asyncio.run(
                 asyncio.wait_for(_probe_stdio(env), timeout=STDIO_PROBE_TIMEOUT_SECONDS)
             )
-        except (_StdioProbeError, TimeoutError, OSError, RuntimeError) as exc:
+        except (
+            _StdioProbeError,
+            TimeoutError,
+            asyncio.TimeoutError,
+            OSError,
+            RuntimeError,
+        ) as exc:
             output["ok"] = False
             output["mcp"] = {
                 "ok": False,

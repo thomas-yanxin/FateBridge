@@ -171,7 +171,7 @@ def analyze_element_complementarity(
     p2_avoid: list[str],
     p2_dist: dict[str, float],
 ) -> dict[str, Any]:
-    """Measure mutual 喜用神 complementarity based on dominant elements (>20%)."""
+    """Measure mutual 喜用神 complementarity based on dominant elements (>=20%)."""
     p1_strong = [e for e, pct in p1_dist.items() if pct >= 20.0]
     p2_strong = [e for e, pct in p2_dist.items() if pct >= 20.0]
     p2_supplies_p1 = [e for e in p1_useful if e in p2_strong]

@@ -19,6 +19,7 @@ from fatebridge.core.requests.bazi_timing import (
 from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
 from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
 from fatebridge.services.tool_catalog import get_specs
+from tests._budget import DEFAULT_PAYLOAD_BUDGET_BYTES, compact_json_bytes
 
 
 def test_unknown_birth_hour_requires_explicit_opt_in_and_rejects_conflicts() -> None:
@@ -76,6 +77,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
         "birth_day": 6,
         "birth_time_unknown": True,
         "birth_place": "杭州西湖区",
+        "use_true_solar_time": False,
     }
 
     overview = deliver_response(
@@ -100,7 +102,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     assert candidates[0]["pillar"] != candidates[1]["pillar"]
     assert any("23:00" in w for w in overview["coverage"]["boundary_warnings"])
     assert "hour_pillar" in overview["coverage"]["omitted_components"]
-    assert len(json.dumps(overview, ensure_ascii=False)) <= 10240
+    assert compact_json_bytes(overview) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
     birth_chart = deliver_response(
         execute_with_receipt(
@@ -111,7 +113,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     assert birth_chart["four_pillars"]["hour"] is None
     assert set(birth_chart["three_origins"]) == {"taiyuan"}
     assert birth_chart["coverage"]["mode"] == "three_pillars_hour_unknown"
-    assert len(json.dumps(birth_chart, ensure_ascii=False)) <= 10240
+    assert compact_json_bytes(birth_chart) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
     timing = deliver_response(
         execute_with_receipt(
@@ -125,7 +127,7 @@ def test_unknown_birth_hour_three_pillars_bazi_and_liuren_runyear() -> None:
     )
     assert timing["four_pillars"]["hour"] is None
     assert timing["coverage"]["mode"] == "three_pillars_hour_unknown"
-    assert len(json.dumps(timing, ensure_ascii=False)) <= 10240
+    assert compact_json_bytes(timing) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
     runyear = deliver_response(
         execute_with_receipt(
@@ -184,6 +186,7 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
         birth_day=6,
         birth_time_unknown=True,
         birth_place="杭州西湖区",
+        use_true_solar_time=False,
         zi_hour_policy=policy,  # type: ignore[arg-type]
     )
     res = execute_with_receipt(specs["bazi_overview"], req, options=ExecutionOptions())
@@ -194,6 +197,23 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
     assert "day_pillar_candidates" not in cov
     assert cov["boundary_warnings"] == []
 
+    # True solar time shifts civil midnight west of standard meridian into previous day
+    solar_req = BaziOverviewRequest(
+        gender="male",
+        birth_year=2003,
+        birth_month=2,
+        birth_day=6,
+        birth_time_unknown=True,
+        birth_place="乌鲁木齐",
+        use_true_solar_time=True,
+        zi_hour_policy=policy,  # type: ignore[arg-type]
+    )
+    solar_cov = execute_with_receipt(
+        specs["bazi_overview"], solar_req, options=ExecutionOptions()
+    )["coverage"]
+    assert "day" in solar_cov["boundary_sensitive_pillars"]
+    assert len(solar_cov["day_pillar_candidates"]) >= 2
+
     # Jie (惊蛰 2003-03-06) under night-zi policy marks only month sensitive
     jie_req = BaziOverviewRequest(
         gender="male",
@@ -202,6 +222,7 @@ def test_unknown_birth_hour_night_zi_policies_avoid_day_boundary_sensitivity(
         birth_day=6,
         birth_time_unknown=True,
         birth_place="杭州西湖区",
+        use_true_solar_time=False,
         zi_hour_policy=policy,  # type: ignore[arg-type]
     )
     jie_res = execute_with_receipt(
@@ -256,7 +277,7 @@ def test_unknown_birth_hour_bazi_monthly_timing_window_scan() -> None:
     assert default_out["coverage"]["known_pillars"] == ["year", "month"]
     assert default_out["timeline_sampling"]["month_boundary"] == "solar_term_jie"
     assert len(default_out["monthly_timeline"]) == 3
-    assert len(json.dumps(default_out, ensure_ascii=False).encode("utf-8")) <= 10240
+    assert compact_json_bytes(default_out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
 
 def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
@@ -344,7 +365,7 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
         star["pillar"] == "hour"
         for star in mixed_full["directional_ten_gods"]["person2_to_person1"]["stars"]
     )
-    assert len(json.dumps(mixed_out, ensure_ascii=False).encode("utf-8")) <= 10240
+    assert compact_json_bytes(mixed_out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
     # Both unknown hour with night_zi policy (no day boundary warning)
     both_req = TwoPersonCompatibilityRequest(
@@ -353,12 +374,14 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
         person1_birth_day=15,
         person1_birth_time_unknown=True,
         person1_birth_place="北京",
+        person1_use_true_solar_time=False,
         person1_zi_hour_policy="night_zi_same_day_next_hour_stem",
         person2_birth_year=1992,
         person2_birth_month=3,
         person2_birth_day=2,
         person2_birth_time_unknown=True,
         person2_birth_place="上海",
+        person2_use_true_solar_time=False,
         person2_zi_hour_policy="night_zi_same_day_next_hour_stem",
     )
     both_canon = execute_with_receipt(spec, both_req)
@@ -369,7 +392,7 @@ def test_unknown_birth_hour_bazi_compatibility_validation_and_modes() -> None:
     assert both_out["coverage"]["unknown_hour_persons"] == ["person1", "person2"]
     assert set(both_out["coverage"]["persons"]) == {"person1", "person2"}
     assert both_out["coverage"]["boundary_warnings"] == []
-    assert len(json.dumps(both_out, ensure_ascii=False).encode("utf-8")) <= 10240
+    assert compact_json_bytes(both_out) <= DEFAULT_PAYLOAD_BUDGET_BYTES
 
 
 def test_batch_unknown_birth_hour_end_to_end() -> None:

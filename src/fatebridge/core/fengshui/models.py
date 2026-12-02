@@ -795,7 +795,7 @@ class AnnualRequest(TimeWindowMixin, TimeInput):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=50,
         require_both_bounds=True,
-        min_year=1800,
+        min_year=1801,
         max_year=2199,
     )
 
@@ -833,7 +833,7 @@ class MonthlyRequest(TimeWindowMixin, TimeInput):
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_months=36,
         require_both_bounds=True,
-        min_year=1800,
+        min_year=1801,
         max_year=2199,
     )
 
@@ -1307,14 +1307,26 @@ class AssessRequest(BazhaiRequest):
         return selected
 
     def _inferred_current_period(self) -> int | None:
-        eval_year = self.effective_year
-        if eval_year is None and self.query_at is not None:
-            eval_year = year_context(
+        if self.effective_year is not None:
+            return ((self.effective_year - 1864) // 20) % 9 + 1
+        if self.query_at is not None:
+            ctx = year_context(
                 None, self.query_at, self.analysis_timezone, resolve_interval=False
-            ).get("effective_year")
-        if eval_year is None:
-            return None
-        return ((eval_year - 1864) // 20) % 9 + 1
+            )
+            raw_years = (
+                ctx["candidate_effective_years"]
+                if ctx.get("effective_year_status") == "requires_confirmation"
+                else (
+                    [ctx["effective_year"]]
+                    if isinstance(ctx.get("effective_year"), int)
+                    else []
+                )
+            )
+            years = [yr for yr in raw_years if isinstance(yr, int)]
+            periods = {((yr - 1864) // 20) % 9 + 1 for yr in years}
+            if len(periods) == 1:
+                return next(iter(periods))
+        return None
 
     @model_validator(mode="after")
     def validate_layers(self) -> "AssessRequest":

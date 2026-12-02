@@ -241,6 +241,7 @@ class KinRelationOutput(PartialOutput):
 
 
 class SolarReturnOutput(PartialOutput):
+    status: str | None = None
     birthday_year: int | None = None
     is_leap_birthday_year: bool | None = None
     solar_return_date: str | None = None

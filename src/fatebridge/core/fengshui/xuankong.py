@@ -963,13 +963,16 @@ _SELECTOR_BANDS_BY_INDEX: tuple[tuple[tuple[Fraction, Fraction, int], ...], ...]
 
 
 @lru_cache(maxsize=128)
-def _selector(angle: float) -> tuple[int, str, str]:
-    band = classify_facing_band(angle)
+def _selector(angle: float | Fraction) -> tuple[int, str, str]:
+    angle_frac = angle if isinstance(angle, Fraction) else Fraction(angle)
+    band = classify_facing_band(angle_frac)
     index = band["mountain_index"]
     if band["facing_subband"] == "jianxiang_replacement":
         return index, "replacement", "cross_palace_or_different_polarity"
-    offset = (angle - band["mountain"]["center_degrees"] + 180.0) % 360.0 - 180.0
-    if abs(offset) < _bundle()["central_half_width_degrees"]:
+    offset_frac = (
+        angle_frac - Fraction(band["mountain"]["center_degrees"]) + 180
+    ) % 360 - 180
+    if abs(offset_frac) < Fraction(_bundle()["central_half_width_degrees"]):
         return index, "lower", "central_nine_degrees"
     return index, "lower", "same_palace_same_polarity_no_replacement"
 

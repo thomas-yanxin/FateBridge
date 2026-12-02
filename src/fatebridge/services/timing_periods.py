@@ -20,9 +20,16 @@ from fatebridge.core.bazi.policies import (
     ZiHourPolicy,
 )
 from fatebridge.core.bazi.timing import TimingAnalysis
+from fatebridge.core.requests.timing import (
+    LiunianAnalysisRequest,
+    LiuriAnalysisRequest,
+    LiushiAnalysisRequest,
+    LiuyueAnalysisRequest,
+)
 from fatebridge.core.time_window import overlaps_window
 from fatebridge.services.birth_context import (
     BirthComputationContext,
+    apply_civil_utc8_lunar_calendar,
     build_birth_computation_context,
     build_unknown_hour_coverage,
 )
@@ -294,6 +301,7 @@ def calculate_liunian_analysis(
             window_end,
             timezone_name,
             default_span=timedelta(days=3652),
+            policy=LiunianAnalysisRequest.window_policy,
         )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
@@ -359,6 +367,11 @@ def calculate_liuyue_analysis(
     )
     analysis_calendar_context = build_calendar_context(
         analysis_date,
+        timezone_name=timezone_name,
+    )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar_context,
+        civil_datetime=analysis_date,
         timezone_name=timezone_name,
     )
     liuyue_info = TimingAnalysis.calculate_liuyue(
@@ -436,6 +449,11 @@ def calculate_liuyue_analysis(
                 "dayun_exact_onset_hour",
             ],
             zi_hour_policy=zi_hour_policy,
+            longitude=normalized_birth_time.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(
+                normalized_birth_time.solar_time_strategy or "apparent"
+            ),
         )
 
     def _compute_month_entry(
@@ -537,6 +555,7 @@ def calculate_liuyue_analysis(
             window_end,
             timezone_name,
             default_span=timedelta(days=365),
+            policy=LiuyueAnalysisRequest.window_policy,
         )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
@@ -622,6 +641,11 @@ def calculate_liuri_analysis(
         analysis_date,
         timezone_name=timezone_name,
     )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar_context,
+        civil_datetime=analysis_date,
+        timezone_name=timezone_name,
+    )
     liuri_result = BaziTimingEffectsAnalysis.analyze_liuri_effects(
         birth_context.birth_pillars,
         analysis_date,
@@ -681,9 +705,14 @@ def calculate_liuri_analysis(
             window_end,
             timezone_name,
             default_span=timedelta(days=6),
+            policy=LiuriAnalysisRequest.window_policy,
         )
-        extra_rollover_day = 1 if zi_hour_policy == "day_rollover_at_23" else 0
-        day_count = (we_local.date() - ws_local.date()).days + 1 + extra_rollover_day
+        end_day = (
+            we_local.date() + timedelta(days=1)
+            if zi_hour_policy == "day_rollover_at_23"
+            else we_local.date()
+        )
+        day_count = (end_day - ws_local.date()).days + 1
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         daily_timeline: list[dict[str, Any]] = []
@@ -753,6 +782,11 @@ def calculate_liushi_analysis(
         analysis_date,
         timezone_name=timezone_name,
     )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar_context,
+        civil_datetime=analysis_date,
+        timezone_name=timezone_name,
+    )
     liushi_result = BaziTimingEffectsAnalysis.analyze_liushi_effects(
         birth_context.birth_pillars,
         analysis_date,
@@ -791,43 +825,53 @@ def calculate_liushi_analysis(
             window_end,
             timezone_name,
             default_span=timedelta(hours=24),
+            policy=LiushiAnalysisRequest.window_policy,
         )
         ws_utc = ws_local.astimezone(timezone.utc)
         we_utc = we_local.astimezone(timezone.utc)
         zone = parse_timezone_name(timezone_name)
-        cursor_local = ws_local.replace(minute=0, second=0, microsecond=0)
-        cursor_utc = cursor_local.astimezone(timezone.utc)
+        seen_slot_starts: set[datetime] = set()
+        slots: list[tuple[datetime, datetime, datetime]] = []
+        cursor_wall = ws_local.replace(
+            tzinfo=None, minute=0, second=0, microsecond=0
+        ) - timedelta(hours=2)
+        end_wall = we_local.replace(
+            tzinfo=None, minute=0, second=0, microsecond=0
+        ) + timedelta(hours=2)
+        while cursor_wall <= end_wall:
+            for fold in (0, 1):
+                cand_local = cursor_wall.replace(tzinfo=zone, fold=fold)
+                cand_utc = cand_local.astimezone(timezone.utc)
+                round_trip = cand_utc.astimezone(zone)
+                if round_trip.replace(tzinfo=None) != cursor_wall:
+                    continue
+                if cand_utc in seen_slot_starts:
+                    continue
+                seen_slot_starts.add(cand_utc)
+                slot_end_utc = cand_utc + timedelta(
+                    minutes=59, seconds=59, microseconds=999999
+                )
+                if overlaps_window(cand_utc, slot_end_utc, ws_utc, we_utc):
+                    slots.append((cand_utc, round_trip, slot_end_utc.astimezone(zone)))
+            cursor_wall += timedelta(hours=1)
+        slots.sort(key=lambda item: item[0])
         hourly_timeline: list[dict[str, Any]] = []
-        while cursor_utc <= we_utc:
-            local_dt = cursor_utc.astimezone(zone)
-            next_utc = cursor_utc + timedelta(hours=1)
-            next_local = next_utc.astimezone(zone)
-            if next_local.minute != 0:
-                probe = cursor_utc + timedelta(minutes=15)
-                while probe <= cursor_utc + timedelta(hours=2):
-                    if probe.astimezone(zone).hour != local_dt.hour:
-                        next_utc = probe
-                        break
-                    probe += timedelta(minutes=15)
-            slot_end_utc = next_utc - timedelta(microseconds=1)
-            if overlaps_window(cursor_utc, slot_end_utc, ws_utc, we_utc):
-                local_dt = cursor_utc.astimezone(zone)
-                step_res = BaziTimingEffectsAnalysis.analyze_liushi_effects(
-                    birth_context.birth_pillars,
-                    local_dt,
-                    timezone_name=timezone_name,
-                    original_element_counts=birth_context.original_element_counts,
-                    zi_hour_policy=zi_hour_policy,
+        for _, slot_start_local, slot_end_local in slots:
+            step_res = BaziTimingEffectsAnalysis.analyze_liushi_effects(
+                birth_context.birth_pillars,
+                slot_start_local,
+                timezone_name=timezone_name,
+                original_element_counts=birth_context.original_element_counts,
+                zi_hour_policy=zi_hour_policy,
+            )
+            hourly_timeline.append(
+                _hourly_timeline_entry(
+                    len(hourly_timeline) + 1,
+                    slot_start_local,
+                    slot_end_local,
+                    slot_start_local,
+                    step_res,
                 )
-                hourly_timeline.append(
-                    _hourly_timeline_entry(
-                        len(hourly_timeline) + 1,
-                        local_dt,
-                        slot_end_utc.astimezone(zone),
-                        local_dt,
-                        step_res,
-                    )
-                )
-            cursor_utc = next_utc
+            )
         result["hourly_timeline"] = hourly_timeline
     return result

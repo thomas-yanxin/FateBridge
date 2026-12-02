@@ -8,7 +8,7 @@ from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.bazi.policies import ZiHourPolicy
-from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.core.requests.base import FateBridgeBaseRequest
 from fatebridge.core.sukuyo.sanjiu import DistanceRule
 from fatebridge.core.sukuyo.sukuyo_calendar_basis import SukuyoCalendarBasis
 from fatebridge.utils.birth_input import (
@@ -16,6 +16,7 @@ from fatebridge.utils.birth_input import (
     MIN_PERSON_BIRTH_YEAR,
     Gender,
 )
+from fatebridge.utils.places import resolve_place_location
 
 
 class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
@@ -158,13 +159,19 @@ class TwoPersonCompatibilityRequest(FateBridgeBaseRequest):
     @model_validator(mode="after")
     def validate_places_and_seconds(self) -> "TwoPersonCompatibilityRequest":
         for prefix in ("person1_", "person2_"):
-            apply_place_location(
-                self,
-                place_field=f"{prefix}birth_place",
-                lon_field=f"{prefix}birth_longitude",
-                lat_field=None,
-                tz_field=f"{prefix}birth_timezone",
+            place_text = (getattr(self, f"{prefix}birth_place") or "").strip()
+            has_explicit_tz = (
+                f"{prefix}birth_timezone" in self.model_fields_set
+                and isinstance(getattr(self, f"{prefix}birth_timezone"), str)
+                and bool(str(getattr(self, f"{prefix}birth_timezone")).strip())
             )
+            if (
+                place_text
+                and place_text != "未提供"
+                and getattr(self, f"{prefix}birth_longitude") is None
+                and not has_explicit_tz
+            ):
+                resolve_place_location(place_text, place_field=f"{prefix}birth_place")
             unknown = bool(getattr(self, f"{prefix}birth_time_unknown"))
             hour = getattr(self, f"{prefix}birth_hour")
             minute_set = f"{prefix}birth_minute" in self.model_fields_set

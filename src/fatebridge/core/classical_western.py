@@ -1378,10 +1378,21 @@ def build_temperament(
             "humor": None,
             "cn": None,
         }
+    thermal_tie = tally["hot"] == tally["cold"]
+    hygral_tie = tally["moist"] == tally["dry"]
     thermal = "hot" if tally["hot"] >= tally["cold"] else "cold"
     hygral = "moist" if tally["moist"] >= tally["dry"] else "dry"
     humor = HUMORS[(thermal, hygral)]
-    return {"tally": tally, "thermal": thermal, "hygral": hygral, **humor}
+    payload: dict[str, Any] = {
+        "tally": tally,
+        "thermal": thermal,
+        "hygral": hygral,
+        "thermal_tie": thermal_tie,
+        "hygral_tie": hygral_tie,
+        "tie_break_policy": "ties_favor_hot_and_moist",
+        **humor,
+    }
+    return payload
 
 
 def build_planet_classical(

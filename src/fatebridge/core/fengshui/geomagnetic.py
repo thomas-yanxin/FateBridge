@@ -176,6 +176,7 @@ def geomagnetic_reference(
         },
         "uncertainty": {
             "interpretation": "one_sigma_at_earth_surface_not_hard_bound",
+            "model_basis": "wmm2025_global_surface_error_formula",
             "declination_degrees": (
                 math.hypot(0.26, 5417 / value.h) if value.h > 0 else None
             ),

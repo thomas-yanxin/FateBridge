@@ -3,12 +3,33 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import json
 import os
 import re
+from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
+
+
+def _package_name() -> str:
+    pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
+    in_project = False
+    for raw in pyproject_path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            in_project = line == "[project]"
+            continue
+        if in_project and line.startswith("name"):
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "name":
+                name = ast.literal_eval(value.strip())
+                if isinstance(name, str) and name.strip():
+                    return name
+    return "fatebridge"
 
 
 def github_api(
@@ -66,6 +87,7 @@ def sync_release(repository: str, version: str, source_sha: str) -> str:
             raise ValueError("GitHub release payload missing html_url")
         return existing_url
 
+    pkg_name = _package_name()
     created = github_api(
         repository,
         "releases",
@@ -74,8 +96,8 @@ def sync_release(repository: str, version: str, source_sha: str) -> str:
             "target_commitish": source_sha,
             "name": f"FateBridge {tag}",
             "body": (
-                f"PyPI: https://pypi.org/project/fatebridge/{version}/\n\n"
-                f"```bash\nuv pip install fatebridge=={version}\n```\n\n"
+                f"PyPI: https://pypi.org/project/{pkg_name}/{version}/\n\n"
+                f"```bash\nuv pip install {pkg_name}=={version}\n```\n\n"
                 f"Source commit: `{source_sha}`.\n"
             ),
             "generate_release_notes": True,

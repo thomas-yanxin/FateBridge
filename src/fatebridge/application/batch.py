@@ -7,7 +7,7 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Literal, cast, get_args, get_origin
 
 from pydantic import (
@@ -23,12 +23,11 @@ from pydantic.fields import FieldInfo
 from pydantic_core import PydanticCustomError
 
 from fatebridge.application.execution import run_tool
-from fatebridge.application.run_metadata import receipt_read_clock
 from fatebridge.application.tool_spec import BatchInputPolicy, ServiceResult, ToolSpec
 from fatebridge.core.batch_cache import batch_cache_scope
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.public_output import AUDIT_VIEW_NAME
-from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.civil_clock import format_utc_offset, resolve_civil_clock
 from fatebridge.utils.civil_time import (
     parse_strict_date_text,
     parse_strict_datetime_text,
@@ -47,7 +46,19 @@ from fatebridge.utils.typing_utils import non_none_branches, unwrap_optional
 
 MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
-_DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
+_OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
+_DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2}(?::\d{2})?)$")
+
+
+def _is_valid_gregorian_or_julian_leap_date(year: int, month: int, day: int) -> bool:
+    """Allow proleptic Gregorian dates plus Julian century leap days (Feb 29 where year % 4 == 0)."""
+    if month == 2 and day == 29 and year % 4 == 0:
+        return True
+    try:
+        date(year, month, day)
+        return True
+    except ValueError:
+        return False
 
 
 def _resolve_optional_place_location(
@@ -203,22 +214,20 @@ class AnalysisContext(BaseModel):
                         "analysis_datetime 偏移与 analysis_utc_offset 不一致",
                         {"path": "analysis_utc_offset"},
                     )
-                if self.analysis_timezone is None:
-                    self.analysis_timezone = norm_offset
         elif (
             self.analysis_year is not None
             and self.analysis_month is not None
             and self.analysis_day is not None
             and 1 <= self.analysis_year <= 9999
         ):
-            try:
-                date(self.analysis_year, self.analysis_month, self.analysis_day)
-            except ValueError as exc:
+            if not _is_valid_gregorian_or_julian_leap_date(
+                self.analysis_year, self.analysis_month, self.analysis_day
+            ):
                 raise PydanticCustomError(
                     "invalid_calendar_date",
-                    "context 年月日不是有效的公历日期",
+                    "context 年月日不是有效的公历或儒略历日期",
                     {"path": "analysis_day"},
-                ) from exc
+                )
 
         self._resolved_place = _resolve_optional_place_location(
             self.analysis_place,
@@ -237,13 +246,13 @@ class SubjectProfile(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = None
-    gender: Literal["male", "female", "unknown"] = "unknown"
+    gender: Literal["male", "female", "unknown"] | None = None
     birth_year: int | None = None
     birth_month: int | None = Field(default=None, ge=1, le=12)
     birth_day: int | None = Field(default=None, ge=1, le=31)
     birth_hour: int | None = Field(default=None, ge=0, le=23)
     birth_minute: int | None = Field(default=None, ge=0, le=59)
-    birth_second: int | None = Field(default=None, ge=0, le=59)
+    birth_second: int | None = Field(default=None, ge=0, le=60)
     birth_date: str | None = Field(default=None, description="YYYY-MM-DD")
     birth_time: str | None = Field(default=None, description="HH:MM[:SS]")
     birth_place: str | None = None
@@ -333,7 +342,9 @@ class SubjectProfile(BaseModel):
 
         if self.birth_time is not None:
             try:
-                hour, minute, second = parse_strict_time_text(self.birth_time)
+                hour, minute, second = parse_strict_time_text(
+                    self.birth_time, allow_leap_second=True
+                )
             except ValueError as exc:
                 if "格式" in str(exc):
                     raise PydanticCustomError(
@@ -666,16 +677,9 @@ def _map_subject_with_prefix(
         )
     )
     gender_key = f"{prefix}gender"
-    gender_value: object | None = profile.gender
-    if (
-        gender_key in target_fields
-        and "gender" not in profile.model_fields_set
-        and target_fields[gender_key].default is None
-    ):
-        gender_value = None
     candidate_values: dict[str, object | None] = {
         f"{prefix}name": name_value,
-        gender_key: gender_value,
+        gender_key: profile.gender,
         f"{prefix}birth_year": profile.birth_year,
         f"{prefix}birth_month": profile.birth_month,
         f"{prefix}birth_day": profile.birth_day,
@@ -715,16 +719,9 @@ def _map_subject_to_analysis_clock(
     """Map SubjectProfile birth clock & location to canonical analysis_* fields (e.g. suzhan)."""
     args = explicit_args or {}
     mapped: dict[str, object] = {}
-    gender_value: object | None = profile.gender
-    if (
-        "gender" in target_fields
-        and "gender" not in profile.model_fields_set
-        and target_fields["gender"].default is None
-    ):
-        gender_value = None
     candidate_values: dict[str, object | None] = {
         "name": profile.name,
-        "gender": gender_value,
+        "gender": profile.gender,
         "analysis_year": profile.birth_year,
         "analysis_month": profile.birth_month,
         "analysis_day": profile.birth_day,
@@ -886,7 +883,8 @@ def _map_multi_subjects(
                         "path": "subjects",
                         "code": "invalid_subject_count",
                         "constraints": {
-                            "expected_count": 2,
+                            "min_count": 1,
+                            "max_count": 2,
                             "actual_count": len(subject_keys),
                         },
                     }
@@ -1005,10 +1003,18 @@ def _context_aware_datetime_string(
     )
 
 
+def _parse_context_aware_datetime(text: str) -> datetime | None:
+    if not _DATETIME_OFFSET_SUFFIX_RE.search(text):
+        return None
+    norm = f"{text[:-1]}+00:00" if text.endswith("Z") else text
+    return datetime.fromisoformat(norm)
+
+
 def _map_analysis_context(
     context: AnalysisContext,
     target_fields: Mapping[str, FieldInfo],
     *,
+    request_model: type[BaseModel],
     policy: BatchInputPolicy,
     explicit_args: Mapping[str, object],
     defaults: Mapping[str, object],
@@ -1026,6 +1032,9 @@ def _map_analysis_context(
     )
     is_solar_clock = (
         isinstance(clock_basis, str) and clock_basis in policy.solar_clock_bases
+    )
+    is_relocation_tool = any(
+        cls.__name__ == "AnalysisLocationMixin" for cls in request_model.__mro__
     )
 
     prefix = "analysis_"
@@ -1161,6 +1170,7 @@ def resolve_call_arguments(
             _map_analysis_context(
                 context,
                 model_fields,
+                request_model=spec.request_model,
                 policy=policy,
                 explicit_args=call.arguments,
                 defaults=defaults,
@@ -1257,6 +1267,27 @@ def resolve_call_arguments(
                 _clear_unknown_birth_time_defaults(
                     resolved, prefix="", date_clock=is_date_clock
                 )
+
+    prefixes: tuple[str, ...] = ("", *policy.pair_prefixes)
+    if policy.optional_pair_prefix:
+        prefixes = (*prefixes, policy.optional_pair_prefix)
+    for prefix in dict.fromkeys(prefixes):
+        has_arg_place = isinstance(
+            call.arguments.get(f"{prefix}birth_place"), str
+        ) and bool(str(call.arguments.get(f"{prefix}birth_place")).strip())
+        has_arg_coords = (
+            call.arguments.get(f"{prefix}birth_longitude") is not None
+            or call.arguments.get(f"{prefix}birth_latitude") is not None
+        )
+        if has_arg_place or has_arg_coords:
+            for loc_suffix in (
+                "birth_place",
+                "birth_longitude",
+                "birth_latitude",
+                "birth_timezone",
+                "birth_utc_offset",
+            ):
+                resolved.pop(f"{prefix}{loc_suffix}", None)
 
     for key, value in call.arguments.items():
         resolved[key] = deepcopy(value)
@@ -1406,7 +1437,7 @@ def execute_batch(
     succeeded = 0
     failed = 0
     emit_batch_as_of = request.as_of is not None
-    business_cache: dict[tuple[str, str, str], ServiceResult] = {}
+    business_cache: dict[tuple[object, ...], ServiceResult] = {}
     resolved_call_ids = _resolve_batch_call_ids(request.calls)
 
     with batch_cache_scope():
@@ -1492,34 +1523,22 @@ def execute_batch(
             if not emit_batch_as_of:
                 raw_meta = outcome.payload.get("run_metadata")
                 if outcome.read_clock or (
-                    isinstance(raw_meta, dict) and receipt_read_clock(raw_meta)
+                    isinstance(raw_meta, Mapping)
+                    and (receipt_read_clock(raw_meta) or "as_of" in raw_meta)
                 ):
                     emit_batch_as_of = True
-                if not emit_batch_as_of and call.include:
-                    if any(
-                        item
-                        in {
-                            "*",
-                            AUDIT_VIEW_NAME,
-                            "run_metadata",
-                            "run_metadata.*",
-                            "run_metadata.as_of",
-                        }
-                        for item in call.include
-                    ):
-                        emit_batch_as_of = True
-                if not emit_batch_as_of and call.fields:
-                    if any(
-                        field
-                        in {
-                            AUDIT_VIEW_NAME,
-                            "run_metadata",
-                            "run_metadata.*",
-                            "run_metadata.as_of",
-                        }
-                        for field in call.fields
-                    ):
-                        emit_batch_as_of = True
+                elif call.include and any(
+                    item
+                    in {
+                        "*",
+                        AUDIT_VIEW_NAME,
+                        "run_metadata",
+                        "run_metadata.*",
+                        "run_metadata.as_of",
+                    }
+                    for item in call.include
+                ):
+                    emit_batch_as_of = True
 
             succeeded += 1
             results.append(

@@ -116,7 +116,7 @@ def execute_with_receipt(
     request: BaseModel,
     *,
     options: ExecutionOptions | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: dict[tuple[object, ...], ServiceResult] | None = None,
 ) -> ServiceResult:
     """Run a validated request with a frozen clock and attach its execution receipt."""
     ensure_runtime_env_loaded()
@@ -280,7 +280,7 @@ def run_tool(
     as_of: str | None = None,
     options: ExecutionOptions | None = None,
     executor: Callable[..., ServiceResult] | None = None,
-    business_cache: dict[tuple[str, str, str], ServiceResult] | None = None,
+    business_cache: dict[tuple[object, ...], ServiceResult] | None = None,
     suppress_default_metadata_keys: Collection[str] = (),
 ) -> ToolRunOutcome:
     """Canonical pipeline: controls/request validation -> execution -> delivery."""
@@ -349,7 +349,7 @@ def run_tool(
 
     failed = result_is_error(result)
     raw_meta = result.get("run_metadata")
-    read_clock = isinstance(raw_meta, dict) and receipt_read_clock(raw_meta)
+    read_clock = isinstance(raw_meta, Mapping) and receipt_read_clock(raw_meta)
     try:
         delivered = deliver_response(
             result,
@@ -372,6 +372,7 @@ def run_tool(
             failed=True,
             status_code=int(failure.get("status_code", 500)),
             operation=spec.operation_label_zh,
+            clock_read=clock_read,
         )
 
     return ToolRunOutcome(

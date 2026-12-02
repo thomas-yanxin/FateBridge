@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any, Literal
 
 from fatebridge.core.almanac import fast_lunar_dict
@@ -129,6 +129,7 @@ def enrich_guolao_timing(
         life_branch_str=life["branch"],
         sun_degree_in_palace=sun_deg_in_palace,
         birth_year=guolao.fractional_birth_year(birth),
+        birth_utc=birth.utc_datetime or utc_calendar(recorded).as_datetime(),
         target_age=max(0.0, target_age),
     )
     payload["dongwei_daxian"] = dongwei
@@ -197,8 +198,16 @@ def enrich_guolao_timing(
             "palace_lord": m_palace["lord"],
         }
     elif month_basis == "chinese_lunar_utc8":
-        b_lunar = fast_lunar_dict(recorded.date())
-        t_lunar = fast_lunar_dict(calendar_clock.date())
+        utc8 = timezone(timedelta(hours=8))
+        birth_utc_dt = utc_calendar(recorded).as_datetime()
+        birth_utc8 = (
+            birth_utc_dt.astimezone(utc8)
+            if birth_utc_dt is not None
+            else recorded.astimezone(utc8)
+        )
+        target_utc8 = instant.astimezone(utc8)
+        b_lunar = fast_lunar_dict(birth_utc8.date())
+        t_lunar = fast_lunar_dict(target_utc8.date())
         bm_num = max(1, min(12, int(b_lunar.get("month", 1))))
         tm_num = max(1, min(12, int(t_lunar.get("month", 1))))
         m_branch = classical.month_limit_branch(branch, bm_num, tm_num)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from functools import lru_cache
@@ -14,6 +15,8 @@ from typing_extensions import NotRequired, TypedDict
 
 class EphemerisFileRecord(TypedDict):
     bytes: int
+    git_blob_sha1: NotRequired[str]
+    sha256: NotRequired[str]
 
 
 class EphemerisManifest(TypedDict):
@@ -69,7 +72,20 @@ def _validate_manifest(manifest: object) -> EphemerisManifest:
         size = record.get("bytes")
         if type(size) is not int or size < 2:
             raise ValueError(f"{name}: invalid expected byte count")
-        validated_files[name] = {"bytes": size}
+        entry: EphemerisFileRecord = {"bytes": size}
+        git_blob_sha1 = record.get("git_blob_sha1")
+        if git_blob_sha1 is not None:
+            if not isinstance(git_blob_sha1, str) or not re.fullmatch(
+                r"[0-9a-f]{40}", git_blob_sha1
+            ):
+                raise ValueError(f"{name}: invalid git_blob_sha1 digest")
+            entry["git_blob_sha1"] = git_blob_sha1
+        sha256 = record.get("sha256")
+        if sha256 is not None:
+            if not isinstance(sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", sha256):
+                raise ValueError(f"{name}: invalid sha256 digest")
+            entry["sha256"] = sha256
+        validated_files[name] = entry
     validated: EphemerisManifest = {
         "schema_version": 1,
         "base_url": manifest["base_url"],
@@ -121,3 +137,16 @@ def verify_ephemeris_bytes(name: str, data: bytes, manifest: EphemerisManifest) 
         raise ValueError(
             f"{name}: content does not match the selected edition's byte count"
         )
+    expected_sha256 = record.get("sha256")
+    if (
+        expected_sha256 is not None
+        and hashlib.sha256(data).hexdigest() != expected_sha256
+    ):
+        raise ValueError(f"{name}: SHA-256 content verification failed")
+    expected_blob_sha1 = record.get("git_blob_sha1")
+    if expected_blob_sha1 is not None:
+        actual_blob_sha1 = hashlib.sha1(
+            f"blob {len(data)}\0".encode("ascii") + data
+        ).hexdigest()
+        if actual_blob_sha1 != expected_blob_sha1:
+            raise ValueError(f"{name}: Git blob SHA-1 content verification failed")

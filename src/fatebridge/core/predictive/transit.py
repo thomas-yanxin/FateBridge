@@ -34,6 +34,7 @@ from fatebridge.core.predictive._common import (
     extract_named_longitudes,
     extract_named_points,
 )
+from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 from fatebridge.core.time_window import parse_window_bound
 from fatebridge.utils.astro_vocab import canonical_body_id
 from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
@@ -67,14 +68,20 @@ _SCAN_STEP_DAYS = {
 
 
 def _body_lon_speed_tt(
-    body: str, jd_tt: float, *, sidereal: bool
+    body: str,
+    jd_tt: float,
+    *,
+    sidereal: bool,
+    observed_models: set[str] | None = None,
 ) -> tuple[float, float]:
     result = _swisseph_planet_state(
         swe_body_key(body), julian_day_tt=jd_tt, include_declination=False
     )
     if result is None:
         raise ValueError(f"Native ephemeris failed for transit scan body {body}")
-    state, _ = result
+    state, model = result
+    if observed_models is not None and isinstance(model, str) and model:
+        observed_models.add(model)
     lon = float(state["longitude"]) % 360.0
     if sidereal:
         lon = (lon - native_lahiri_ayanamsha(julian_day_tt=jd_tt)) % 360.0
@@ -277,79 +284,101 @@ def _build_transit_range_scan(
     ingresses: list[dict[str, Any]] = []
     aspect_events: list[dict[str, Any]] = []
     grazing_events: list[dict[str, Any]] = []
+    observed_models: set[str] = set()
 
-    if jd_end > jd_start:
-        span_days = jd_end - jd_start
-        for body in scan_bodies:
+    span_days = max(jd_end - jd_start, 0.0)
+    for body in scan_bodies:
+        if span_days == 0.0:
+            steps = 0
+            ts = [jd_start]
+        else:
             step = _SCAN_STEP_DAYS[body]
             steps = max(1, int(math.ceil(span_days / step)))
             ts = [jd_start + span_days * i / steps for i in range(steps + 1)]
-            states = [_body_lon_speed_tt(body, t, sidereal=sidereal) for t in ts]
+            ts[0] = jd_start
+            ts[-1] = jd_end
+        states = [
+            _body_lon_speed_tt(
+                body, t, sidereal=sidereal, observed_models=observed_models
+            )
+            for t in ts
+        ]
+        stations: dict[int, tuple[float, float, float]] = {}
+        for i in range(steps):
+            spd0, spd1 = states[i][1], states[i + 1][1]
+            if (spd0 > 0.0 and spd1 < 0.0) or (spd0 < 0.0 and spd1 > 0.0):
+                t_stat = _bisect_station(body, ts[i], ts[i + 1], sidereal=sidereal)
+                if jd_start <= t_stat <= jd_end:
+                    lon_stat, spd_stat = _body_lon_speed_tt(
+                        body, t_stat, sidereal=sidereal, observed_models=observed_models
+                    )
+                    stations[i] = (t_stat, lon_stat, spd_stat)
 
-            refined_ts: list[float] = [ts[0]]
-            refined_states: list[tuple[float, float]] = [states[0]]
-            station_points: list[tuple[float, float, float]] = []
+        for i in range(steps):
+            if i in stations:
+                t_stat, lon_stat, _ = stations[i]
+                sub_segs = [
+                    (ts[i], states[i][0], t_stat, lon_stat),
+                    (t_stat, lon_stat, ts[i + 1], states[i + 1][0]),
+                ]
+            else:
+                sub_segs = [(ts[i], states[i][0], ts[i + 1], states[i + 1][0])]
 
-            for i in range(steps):
-                lon0, spd0 = states[i]
-                lon1, spd1 = states[i + 1]
+            for t_a, lon0, t_b, lon1 in sub_segs:
                 s0 = int(lon0 // 30.0) % 12
                 s1 = int(lon1 // 30.0) % 12
-                if s0 != s1:
+                if s0 != s1 and t_b > t_a:
                     if (s1 - s0) % 12 == 1:
                         boundary = float(s1 * 30.0)
                     elif (s0 - s1) % 12 == 1:
                         boundary = float(s0 * 30.0)
                     else:
                         boundary = float(s1 * 30.0)
-                    t_cross = max(
-                        jd_start,
-                        min(
-                            jd_end,
-                            _bisect_target_crossing(
-                                body, boundary, ts[i], ts[i + 1], sidereal=sidereal
-                            ),
-                        ),
+                    t_cross = _bisect_target_crossing(
+                        body, boundary, t_a, t_b, sidereal=sidereal
                     )
-                    _, spd_cross = _body_lon_speed_tt(body, t_cross, sidereal=sidereal)
-                    ingresses.append(
-                        {
-                            "kind": "sign",
-                            "id": body,
-                            "from_sign": SIGNS[s0],
-                            "to_sign": SIGNS[s1],
-                            "at": _format_tt_utc(t_cross),
-                            "retrograde": spd_cross < 0.0,
-                        }
-                    )
+                    if jd_start <= t_cross <= jd_end:
+                        _, spd_cross = _body_lon_speed_tt(
+                            body,
+                            t_cross,
+                            sidereal=sidereal,
+                            observed_models=observed_models,
+                        )
+                        ingresses.append(
+                            {
+                                "kind": "sign",
+                                "id": body,
+                                "from_sign": SIGNS[s0],
+                                "to_sign": SIGNS[s1],
+                                "at": _format_tt_utc(t_cross),
+                                "retrograde": spd_cross < 0.0,
+                            }
+                        )
 
-                if houses_resolved:
+                if houses_resolved and t_b > t_a:
                     h0 = _house_at(lon0)
                     h1 = _house_at(lon1)
                     if h0 != h1:
                         if is_prograde and ((h1 - h0) % 12 == 1 or (h0 - h1) % 12 == 1):
                             cusp_idx = (h1 - 1) if (h1 - h0) % 12 == 1 else (h0 - 1)
-                            t_cross = max(
-                                jd_start,
-                                min(
-                                    jd_end,
-                                    _bisect_target_crossing(
-                                        body,
-                                        natal_cusps[cusp_idx],
-                                        ts[i],
-                                        ts[i + 1],
-                                        sidereal=sidereal,
-                                    ),
-                                ),
+                            t_cross = _bisect_target_crossing(
+                                body,
+                                natal_cusps[cusp_idx],
+                                t_a,
+                                t_b,
+                                sidereal=sidereal,
                             )
                         else:
-                            lo, hi = ts[i], ts[i + 1]
+                            lo, hi = t_a, t_b
                             for _ in range(32):
                                 mid = 0.5 * (lo + hi)
                                 if (
                                     _house_at(
                                         _body_lon_speed_tt(
-                                            body, mid, sidereal=sidereal
+                                            body,
+                                            mid,
+                                            sidereal=sidereal,
+                                            observed_models=observed_models,
                                         )[0]
                                     )
                                     == h0
@@ -357,92 +386,152 @@ def _build_transit_range_scan(
                                     lo = mid
                                 else:
                                     hi = mid
-                            t_cross = max(jd_start, min(jd_end, 0.5 * (lo + hi)))
-                        _, spd_cross = _body_lon_speed_tt(
-                            body, t_cross, sidereal=sidereal
-                        )
-                        ingresses.append(
-                            {
-                                "kind": "house",
-                                "id": body,
-                                "from_house": h0,
-                                "to_house": h1,
-                                "at": _format_tt_utc(t_cross),
-                                "retrograde": spd_cross < 0.0,
+                            t_cross = 0.5 * (lo + hi)
+                        if jd_start <= t_cross <= jd_end:
+                            _, spd_cross = _body_lon_speed_tt(
+                                body,
+                                t_cross,
+                                sidereal=sidereal,
+                                observed_models=observed_models,
+                            )
+                            ingresses.append(
+                                {
+                                    "kind": "house",
+                                    "id": body,
+                                    "from_house": h0,
+                                    "to_house": h1,
+                                    "at": _format_tt_utc(t_cross),
+                                    "retrograde": spd_cross < 0.0,
+                                }
+                            )
+
+        for target_name, target_lon in target_longitudes.items():
+            for aspect_key, _, aspect_deg in ASPECT_DEGREES:
+                angles = (
+                    [(target_lon + aspect_deg) % 360.0]
+                    if aspect_deg in (0.0, 180.0)
+                    else [
+                        (target_lon + aspect_deg) % 360.0,
+                        (target_lon - aspect_deg) % 360.0,
+                    ]
+                )
+                for tgt in angles:
+                    res = [math.remainder(lon - tgt, 360.0) for lon, _ in states]
+                    exact_peaks: list[float] = []
+                    if steps == 0:
+                        orb0 = abs(res[0])
+                        if orb0 <= 1e-6:
+                            ev0: dict[str, Any] = {
+                                "source": body,
+                                "target": target_name,
+                                "aspect": aspect_key,
+                                "orb": 0.0,
+                                "is_exact": True,
+                                "retrograde": states[0][1] < 0.0,
+                                "peak_at": _format_tt_utc(jd_start),
                             }
-                        )
+                            if analysis_tt is not None:
+                                ev0["applying"] = bool(jd_start >= analysis_tt)
+                            aspect_events.append(ev0)
+                        continue
+                    for i in range(steps):
+                        crossed_in_step = False
+                        if i in stations:
+                            t_stat, lon_stat, _ = stations[i]
+                            r_stat = math.remainder(lon_stat - tgt, 360.0)
+                            seg_list = [
+                                (ts[i], res[i], t_stat, r_stat),
+                                (t_stat, r_stat, ts[i + 1], res[i + 1]),
+                            ]
+                        else:
+                            seg_list = [(ts[i], res[i], ts[i + 1], res[i + 1])]
 
-                if spd0 * spd1 <= 0.0:
-                    t_stat = max(
-                        ts[i],
-                        min(
-                            ts[i + 1],
-                            _bisect_station(body, ts[i], ts[i + 1], sidereal=sidereal),
-                        ),
-                    )
-                    lon_stat, spd_stat = _body_lon_speed_tt(
-                        body, t_stat, sidereal=sidereal
-                    )
-                    station_points.append((t_stat, lon_stat, spd1))
-                    if ts[i] < t_stat < ts[i + 1]:
-                        refined_ts.append(t_stat)
-                        refined_states.append((lon_stat, spd_stat))
-                refined_ts.append(ts[i + 1])
-                refined_states.append(states[i + 1])
-
-            refined_steps = len(refined_ts) - 1
-            for target_name, target_lon in target_longitudes.items():
-                for aspect_key, _, aspect_deg in ASPECT_DEGREES:
-                    angles = (
-                        [(target_lon + aspect_deg) % 360.0]
-                        if aspect_deg in (0.0, 180.0)
-                        else [
-                            (target_lon + aspect_deg) % 360.0,
-                            (target_lon - aspect_deg) % 360.0,
-                        ]
-                    )
-                    for tgt in angles:
-                        res = [
-                            math.remainder(lon - tgt, 360.0)
-                            for lon, _ in refined_states
-                        ]
-                        exact_peaks: list[float] = []
-                        for i in range(refined_steps):
-                            r0, r1 = res[i], res[i + 1]
-                            if abs(r1 - r0) >= 90.0:
+                        for t_a, r_a, t_b, r_b in seg_list:
+                            if t_b <= t_a or abs(r_b - r_a) >= 90.0:
                                 continue
-                            if (r0 == 0.0 and i == 0) or (r0 * r1 < 0.0) or (r1 == 0.0):
-                                t_peak = max(
-                                    jd_start,
-                                    min(
-                                        jd_end,
-                                        _bisect_target_crossing(
-                                            body,
-                                            tgt,
-                                            refined_ts[i],
-                                            refined_ts[i + 1],
-                                            sidereal=sidereal,
-                                        ),
-                                    ),
+                            if (
+                                (r_a == 0.0 and i == 0 and t_a == ts[0])
+                                or (r_a * r_b < 0.0)
+                                or (r_b == 0.0)
+                            ):
+                                t_peak = _bisect_target_crossing(
+                                    body, tgt, t_a, t_b, sidereal=sidereal
                                 )
+                                if not (jd_start <= t_peak <= jd_end):
+                                    continue
                                 if any(
                                     abs(t_peak - prev) < 1e-5 for prev in exact_peaks
                                 ):
+                                    crossed_in_step = True
                                     continue
                                 exact_peaks.append(t_peak)
+                                crossed_in_step = True
                                 _, spd_p = _body_lon_speed_tt(
-                                    body, t_peak, sidereal=sidereal
-                                )
-                                entry_at, exit_at = _find_orb_entry_exit(
                                     body,
-                                    tgt,
-                                    orb_limit,
-                                    refined_ts,
-                                    res,
-                                    i,
                                     t_peak,
                                     sidereal=sidereal,
+                                    observed_models=observed_models,
                                 )
+                                if i in stations and (t_a != ts[i] or t_b != ts[i + 1]):
+                                    # When split by a station inside [ts[i], ts[i+1]],
+                                    # keep entry/exit brackets on this monotonic half.
+                                    entry_at = (
+                                        _format_tt_utc(
+                                            _bisect_orb_boundary(
+                                                body,
+                                                tgt,
+                                                orb_limit,
+                                                t_peak,
+                                                t_a,
+                                                sidereal=sidereal,
+                                            )
+                                        )
+                                        if abs(r_a) > orb_limit
+                                        else _find_orb_entry_exit(
+                                            body,
+                                            tgt,
+                                            orb_limit,
+                                            ts,
+                                            res,
+                                            i,
+                                            t_peak,
+                                            sidereal=sidereal,
+                                        )[0]
+                                    )
+                                    exit_at = (
+                                        _format_tt_utc(
+                                            _bisect_orb_boundary(
+                                                body,
+                                                tgt,
+                                                orb_limit,
+                                                t_peak,
+                                                t_b,
+                                                sidereal=sidereal,
+                                            )
+                                        )
+                                        if abs(r_b) > orb_limit
+                                        else _find_orb_entry_exit(
+                                            body,
+                                            tgt,
+                                            orb_limit,
+                                            ts,
+                                            res,
+                                            i,
+                                            t_peak,
+                                            sidereal=sidereal,
+                                        )[1]
+                                    )
+                                else:
+                                    entry_at, exit_at = _find_orb_entry_exit(
+                                        body,
+                                        tgt,
+                                        orb_limit,
+                                        ts,
+                                        res,
+                                        i,
+                                        t_peak,
+                                        sidereal=sidereal,
+                                    )
                                 ev: dict[str, Any] = {
                                     "source": body,
                                     "target": target_name,
@@ -460,63 +549,41 @@ def _build_transit_range_scan(
                                     ev["exit_at"] = exit_at
                                 aspect_events.append(ev)
 
-                        for t_stat, lon_stat, spd_after in station_points:
+                        if i in stations and not crossed_in_step:
+                            t_stat, lon_stat, _ = stations[i]
                             orb_stat = abs(math.remainder(lon_stat - tgt, 360.0))
-                            if orb_stat > orb_limit:
-                                continue
-                            if any(
-                                abs(t_stat - prev) < 1.0
-                                or all(
-                                    abs(res[k]) <= orb_limit
-                                    for k in range(len(refined_ts))
-                                    if min(t_stat, prev)
-                                    <= refined_ts[k]
-                                    <= max(t_stat, prev)
-                                )
-                                for prev in exact_peaks
+                            if orb_stat <= orb_limit and not any(
+                                abs(t_stat - prev) < 1e-5 for prev in exact_peaks
                             ):
-                                continue
-                            center_idx = max(
-                                0,
-                                min(
-                                    refined_steps,
-                                    min(
-                                        range(len(refined_ts)),
-                                        key=lambda k: abs(refined_ts[k] - t_stat),
-                                    ),
-                                ),
-                            )
-                            entry_at, exit_at = _find_orb_entry_exit(
-                                body,
-                                tgt,
-                                orb_limit,
-                                refined_ts,
-                                res,
-                                center_idx,
-                                t_stat,
-                                sidereal=sidereal,
-                            )
-                            is_exact = orb_stat <= 1e-4
-                            ev = {
-                                "source": body,
-                                "target": target_name,
-                                "aspect": aspect_key,
-                                "orb": round(orb_stat, 4),
-                                "is_exact": is_exact,
-                                "retrograde": spd_after < 0.0,
-                                "peak_at": _format_tt_utc(t_stat),
-                            }
-                            if analysis_tt is not None:
-                                ev["applying"] = bool(t_stat >= analysis_tt)
-                            if entry_at is not None:
-                                ev["entry_at"] = entry_at
-                            if exit_at is not None:
-                                ev["exit_at"] = exit_at
-                            if is_exact:
-                                exact_peaks.append(t_stat)
-                                aspect_events.append(ev)
-                            else:
-                                grazing_events.append(ev)
+                                entry_at, exit_at = _find_orb_entry_exit(
+                                    body,
+                                    tgt,
+                                    orb_limit,
+                                    ts,
+                                    res,
+                                    i,
+                                    t_stat,
+                                    sidereal=sidereal,
+                                )
+                                ev = {
+                                    "source": body,
+                                    "target": target_name,
+                                    "aspect": aspect_key,
+                                    "orb": round(orb_stat, 4),
+                                    "is_exact": orb_stat <= 1e-6,
+                                    "retrograde": states[i + 1][1] < 0.0,
+                                    "peak_at": _format_tt_utc(t_stat),
+                                }
+                                if analysis_tt is not None:
+                                    ev["applying"] = bool(t_stat >= analysis_tt)
+                                if entry_at is not None:
+                                    ev["entry_at"] = entry_at
+                                if exit_at is not None:
+                                    ev["exit_at"] = exit_at
+                                if orb_stat <= 1e-6:
+                                    aspect_events.append(ev)
+                                else:
+                                    grazing_events.append(ev)
 
     ingresses.sort(key=lambda item: item["at"])
     aspect_events.sort(key=lambda item: item["peak_at"])
@@ -525,13 +592,29 @@ def _build_transit_range_scan(
         aspect_events[:max_hits] if max_hits is not None else aspect_events
     )
     basis_src = natal_subject.calculation_basis
+    downgraded_models = sorted(
+        m for m in observed_models if is_downgraded_ephemeris_model(m)
+    )
+    scan_models = sorted(observed_models)
+    effective_model = (
+        downgraded_models[0]
+        if downgraded_models
+        else (
+            scan_models[0]
+            if scan_models
+            else basis_src.get("ephemeris_model", "swisseph")
+        )
+    )
+    calculation_basis: dict[str, Any] = {
+        "engine_backend": basis_src.get("engine_backend", "fatebridge-offline"),
+        "ephemeris_model": effective_model,
+        "time_scale": "TT",
+        "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
+    }
+    if len(scan_models) > 1:
+        calculation_basis["ephemeris_models"] = scan_models
     payload: dict[str, Any] = {
-        "calculation_basis": {
-            "engine_backend": basis_src.get("engine_backend", "fatebridge-offline"),
-            "ephemeris_model": basis_src.get("ephemeris_model", "swisseph"),
-            "time_scale": "TT",
-            "zodiac_type": str(normalize_zodiac_type(zodiac_type)),
-        },
+        "calculation_basis": calculation_basis,
         "window_start": ws_label,
         "window_end": we_label,
         "location": {

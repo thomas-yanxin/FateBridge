@@ -263,6 +263,15 @@ def reference_geometry(
     )
     hcode_str = hcode.decode() if isinstance(hcode, bytes) else str(hcode)
 
+    ayanamsha = 0.0
+    if sidereal:
+        swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
+        flag, ayanamsha = runtime.ephemeris_call(
+            "get_ayanamsa_ex", tt.as_float(), swe.FLG_SWIEPH
+        )
+        if flag < 0 or not math.isfinite(ayanamsha):
+            raise EphemerisSourceError("ayanamsha_unavailable")
+
     pole_def = geographic_pole_angle_definition(latitude)
     if abs(latitude) >= 90.0 or (
         pole_def is not None and not is_ascendant_resolved(pole_def)
@@ -273,7 +282,7 @@ def reference_geometry(
             "ascendant": None,
             "midheaven": None,
             "house_cusps": [],
-            "ayanamsha": 0.0,
+            "ayanamsha": ayanamsha,
             "method": "geographic_pole",
             "availability": {
                 "status": "unavailable",
@@ -285,15 +294,6 @@ def reference_geometry(
                 "substituted_house_system": False,
             },
         }
-
-    ayanamsha = 0.0
-    if sidereal:
-        swe.set_sid_mode(swe.SIDM_LAHIRI, 0, 0)
-        flag, ayanamsha = runtime.ephemeris_call(
-            "get_ayanamsa_ex", tt.as_float(), swe.FLG_SWIEPH
-        )
-        if flag < 0 or not math.isfinite(ayanamsha):
-            raise EphemerisSourceError("ayanamsha_unavailable")
 
     ut1_val = jd_ut1.as_float() if isinstance(jd_ut1, UT1Instant) else float(jd_ut1)
     cusps_out: list[float] = []

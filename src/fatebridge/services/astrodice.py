@@ -128,6 +128,7 @@ def calculate_otherbu_analysis(
             date=date_text,
             time=time_text,
             timezone=analysis_timezone,
+            utc_offset=analysis_utc_offset,
             latitude=analysis_latitude,
             longitude=analysis_longitude,
             planet_set=planet_set,

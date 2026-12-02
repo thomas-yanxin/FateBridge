@@ -32,9 +32,9 @@ def load_json_input(path_arg: str, *, label: str = "输入文件") -> object:
         ) from exc
     try:
         return json.loads(raw_text)
-    except json.JSONDecodeError as exc:
+    except (OSError, RuntimeError, json.JSONDecodeError) as exc:
         raise CliInputError(
-            f"{label} 不是合法 JSON（第 {exc.lineno} 行第 {exc.colno} 列: {exc.msg}）",
+            f"{label} 必须为可读的合法 JSON 文件或标准输入（{exc}）",
             code="json_invalid",
             path=label,
         ) from exc

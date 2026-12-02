@@ -17,6 +17,7 @@ from lunardate import LunarDate
 from pydantic_core import PydanticCustomError
 from typing_extensions import TypedDict
 
+from fatebridge.core.almanac import localize_datetime
 from fatebridge.core.sukuyo.sanjiu import (
     DistanceRule,
     assess_ryohan,
@@ -788,14 +789,19 @@ def calendar_mansion(
         )
         if naive.tzinfo is not None:
             raise ValueError("time不得内嵌时区；请使用zone")
-        try:
-            moment = resolve_civil_clock(
+        moment = (
+            resolve_civil_clock(
                 naive,
                 selected_zone,
                 utc_offset,
                 offset_field="analysis_utc_offset",
             )
-            input_moment = moment.isoformat()
+            if utc_offset is not None
+            else localize_datetime(naive, selected_zone)
+        )
+        input_moment = moment.isoformat()
+        try:
+            validate_local_clock(moment)
             input_offset = moment.utcoffset()
             assert input_offset is not None
             calendar_date = (naive + timedelta(hours=offset) - input_offset).date()
@@ -920,6 +926,17 @@ def civil_weekday(calendar_date: str, calendar_timezone: str) -> dict[str, Any]:
     }
 
 
+_ACTIVITIES_BY_NATURE = {
+    "安重": ["长期营建", "园林仓储", "结交与婚礼"],
+    "和善": ["问学技艺", "音乐礼仪", "求婚与冠带出行"],
+    "急速": ["买卖交关", "进路出行", "入学受业"],
+    "轻燥": ["使节往来", "舟行", "礼乐与种植"],
+    "刚柔": ["金属与器具工艺", "买卖", "入宅与盟会"],
+    "毒害": [],
+    "猛恶": [],
+}
+
+
 def day_evidence(
     context: dict[str, Any],
     *,
@@ -1000,6 +1017,9 @@ def day_evidence(
         "lunar_half": "白" if day <= 15 else "黑",
         "half_day": (day - 1) % 15 + 1,
         "nature": nature,
+        "traditional_activity_examples": (
+            _ACTIVITIES_BY_NATURE.get(nature, []) if nature else []
+        ),
         "special_day_labels": special_labels,
         "special_day_evidence": special_ev,
         "calendar_day": calendar_day_evidence(day),

@@ -541,5 +541,13 @@ def score_romantic_competence(
             answers, item_ids=[item.item_id for item in ROMANTIC_COMPETENCE_ITEMS]
         ),
         "item_breakdown": raw_result["item_breakdown"],
-        "provenance": raw_result["provenance"],
+        "norms_available": False,
+        "provenance": {
+            **cast(dict[str, JsonValue], raw_result["provenance"]),
+            "cutpoint_policy": {
+                "attachment_quadrant_midpoint": MIDPOINT,
+                "borderline_rule": "anxiety_score == 3.0 or avoidance_score == 3.0",
+                "basis": "scale_midpoint_convention_not_normed_cutoffs",
+            },
+        },
     }

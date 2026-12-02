@@ -114,13 +114,6 @@ API_KEY_AUTHENTICATOR = ApiKeyAuthenticator(
     header_name=get_api_key_header_name(),
     api_keys=parse_api_keys(),
 )
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=parse_allowed_origins(),
-    allow_credentials=False,
-    allow_methods=["POST", "GET", "OPTIONS"],
-    allow_headers=["Content-Type", "Accept", API_KEY_AUTHENTICATOR.header_name],
-)
 
 REQUEST_METRICS = RuntimeMetrics()
 HTTP_METHODS = frozenset(
@@ -158,10 +151,20 @@ async def instrument_request_lifecycle(
     metrics_path = _metrics_route_path(request)
     metrics_method = method if method in HTTP_METHODS else "OTHER"
 
+    root_path = str(request.scope.get("root_path") or "").rstrip("/")
+    rel_path = (
+        request.url.path[len(root_path) :] or "/"
+        if root_path
+        and (
+            request.url.path == root_path
+            or request.url.path.startswith(root_path + "/")
+        )
+        else request.url.path
+    )
     if (
         API_KEY_AUTHENTICATOR.is_enabled
         and method != "OPTIONS"
-        and request.url.path not in API_KEY_EXEMPT_PATHS
+        and rel_path not in API_KEY_EXEMPT_PATHS
     ):
         authenticated_key_id = API_KEY_AUTHENTICATOR.authenticate(request)
         if authenticated_key_id is None:
@@ -203,6 +206,17 @@ async def instrument_request_lifecycle(
         duration_seconds=time.perf_counter() - started_at,
     )
     return response
+
+
+# note (middleware-order): Register CORSMiddleware after instrument_request_lifecycle so
+# Starlette wraps the outer ASGI layer and attaches CORS headers to 401/error responses.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=parse_allowed_origins(),
+    allow_credentials=False,
+    allow_methods=["POST", "GET", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept", API_KEY_AUTHENTICATOR.header_name],
+)
 
 
 def _build_error_detail(result: ServiceResult) -> ServiceResult:
@@ -394,11 +408,13 @@ async def list_tools(
 def main() -> None:
     import uvicorn
 
+    raw_level = get_log_level().lower()
+    uvicorn_level = {"warn": "warning", "fatal": "critical"}.get(raw_level, raw_level)
     uvicorn.run(
         app,
         host=get_api_host(),
         port=get_api_port(),
-        log_level=get_log_level().lower(),
+        log_level=uvicorn_level,
         access_log=False,
     )
 

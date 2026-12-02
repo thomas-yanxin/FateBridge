@@ -69,6 +69,7 @@ LINK_GROUPS = ("甲己", "乙庚", "丙辛", "丁壬", "戊癸") * 2
 class ParsedBirthClock:
     supplied_text: str
     normalized_clock: str
+    has_explicit_minutes: bool
     has_explicit_seconds: bool
     fractional_digits: int
 
@@ -79,18 +80,24 @@ def parse_birth_clock(value: object) -> ParsedBirthClock:
         raise ValueError("河洛与参评需要明确的出生时间，不能补默认零点。")
     supplied_text = value.strip()
     match = re.fullmatch(
-        r"([0-9]{1,2}):([0-9]{1,2})(?::([0-9]{1,2})(\.[0-9]{1,6})?)?", supplied_text
+        r"([0-9]{1,2})(?::([0-9]{1,2})?(?::([0-9]{1,2})(\.[0-9]{1,6})?)?)?",
+        supplied_text,
     )
-    if match is None:
+    if match is None or (
+        ":" in supplied_text and match.group(2) is None and match.group(3) is None
+    ):
         raise ValueError(
-            "出生时间须为已知的HH:MM或HH:MM:SS；未知时刻不能补零点，时区请单独提供。"
+            "出生时间须为已知的HH、HH:MM或HH:MM:SS；未知时刻不能补零点，时区请单独提供。"
         )
     hour_text, minute_text, second_text, fraction_text = match.groups()
-    hour, minute, second = int(hour_text), int(minute_text), int(second_text or 0)
+    hour = int(hour_text)
+    minute = int(minute_text) if minute_text is not None else 0
+    second = int(second_text) if second_text is not None else 0
     time(hour, minute, second)
     return ParsedBirthClock(
         supplied_text=supplied_text,
         normalized_clock=f"{hour:02d}:{minute:02d}:{second:02d}{fraction_text or ''}",
+        has_explicit_minutes=minute_text is not None,
         has_explicit_seconds=second_text is not None,
         fractional_digits=len(fraction_text) - 1 if fraction_text is not None else 0,
     )
@@ -164,20 +171,24 @@ def resolve_numerology_longitude(
 
 def birth_clock_input_record(birth_clock: ParsedBirthClock) -> dict[str, Any]:
     """Record text components separately from numerical clock defaults."""
-    supplied_components = ["hour", "minute"]
-    omitted_components: list[str]
-    calculation_defaults: dict[str, int]
+    supplied_components = ["hour"]
+    omitted_components: list[str] = []
+    calculation_defaults: dict[str, int] = {}
+    if birth_clock.has_explicit_minutes:
+        supplied_components.append("minute")
+    else:
+        omitted_components.append("minute")
+        calculation_defaults["minute"] = 0
     if birth_clock.fractional_digits:
         supplied_components.extend(("second", "fractional_second"))
-        omitted_components = []
-        calculation_defaults = {}
     elif birth_clock.has_explicit_seconds:
         supplied_components.append("second")
-        omitted_components = ["fractional_second"]
-        calculation_defaults = {"microsecond": 0}
+        omitted_components.append("fractional_second")
+        calculation_defaults["microsecond"] = 0
     else:
-        omitted_components = ["second", "fractional_second"]
-        calculation_defaults = {"second": 0, "microsecond": 0}
+        omitted_components.extend(("second", "fractional_second"))
+        calculation_defaults["second"] = 0
+        calculation_defaults["microsecond"] = 0
     return {
         "policy_id": CLOCK_INPUT_POLICY_ID,
         "supplied_text": birth_clock.supplied_text,

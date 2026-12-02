@@ -965,6 +965,7 @@ class Election(PartialOutput):
     topic_label: str | None = None
     topic_house: int | None = None
     factors: list[ElectionFactor] | None = None
+    scoring_policy: dict[str, OpenJsonValue] | None = None
     candidate_windows: list[ElectionCandidateWindow] | None = None
     candidate_windows_total_count: int | None = None
     candidate_windows_truncated: bool | None = None

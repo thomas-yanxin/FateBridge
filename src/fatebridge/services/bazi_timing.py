@@ -19,6 +19,7 @@ from fatebridge.core.bazi.policies import (
 from fatebridge.core.requests.bazi_timing import DayunAnalysisRequest
 from fatebridge.core.time_window import TimeWindow, filter_intervals, overlaps_window
 from fatebridge.services.birth_context import (
+    apply_civil_utc8_lunar_calendar,
     build_birth_computation_context,
     build_unknown_hour_coverage,
 )
@@ -125,11 +126,25 @@ def calculate_comprehensive_timing(
         analysis_date,
         timezone_name=normalized_birth_time.timezone,
     )
+    apply_civil_utc8_lunar_calendar(
+        analysis_calendar_context,
+        civil_datetime=analysis_date,
+        timezone_name=normalized_birth_time.timezone,
+    )
+    liunian_year_only = (
+        analysis_year is not None
+        and analysis_month is None
+        and analysis_day is None
+        and analysis_hour is None
+        and analysis_minute is None
+        and analysis_age is None
+    )
     timing_result = build_current_timing_state(
         birth_context,
         analysis_date=analysis_date,
         analysis_age=analysis_age,
         year_boundary_policy=year_boundary_policy,
+        liunian_year_only=liunian_year_only,
     )
 
     analysis_calendar: dict[str, Any] = {
@@ -156,6 +171,11 @@ def calculate_comprehensive_timing(
                 "dayun_exact_onset_hour",
             ],
             zi_hour_policy=birth_context.zi_hour_policy,
+            longitude=normalized_birth_time.longitude,
+            use_true_solar_time=bool(person.use_true_solar_time),
+            solar_time_strategy=(
+                normalized_birth_time.solar_time_strategy or "apparent"
+            ),
         )
 
     dayun_analysis = timing_result["dayun_analysis"]
@@ -355,7 +375,9 @@ def calculate_dayun_analysis(
                 policy=DayunAnalysisRequest.window_policy,
                 tz_name=normalized_birth_time.timezone,
             )
-            periods = filter_intervals(periods, win, start_key="start", end_key="end")
+            periods = filter_intervals(
+                periods, win, start_key="start", end_key="end", end_exclusive=True
+            )
         result["dayun_timeline"] = periods
     if birth_time_uncertainty_minutes is not None:
         result["birth_time_sensitivity"] = analyze_birth_time_range(

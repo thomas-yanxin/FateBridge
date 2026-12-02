@@ -7,6 +7,9 @@ from pydantic import BaseModel, JsonValue
 from fatebridge.application.examples import evidence_views
 from fatebridge.application.projection import (
     _apply_projection,
+    _merge_selection_nodes,
+    apply_selection,
+    build_selection_tree,
     expand_field_views,
     include_issues,
     projection_issues,
@@ -212,7 +215,8 @@ def deliver_response(
         if issues:
             raise ParameterError("输出字段投影无效", issues)
         expanded_fields = expand_field_views(field_items, payload=payload, views=views)
-        projected = _apply_projection(payload, expanded_fields)
+        domain_payload = {k: v for k, v in payload.items() if k != "run_metadata"}
+        projected = _apply_projection(domain_payload, expanded_fields)
 
         if not include_audit:
             audit_schema = schema_audit_paths(
@@ -224,32 +228,49 @@ def deliver_response(
                 include_paths=[*unomit_patterns, *expanded_fields],
             )
 
-        full_meta_requested = (
+        tree = build_selection_tree(expanded_fields)
+        explicit_meta_node = tree.get("run_metadata")
+        wildcard_node = tree.get("*")
+        wildcard_sub_node = wildcard_node if isinstance(wildcard_node, dict) else None
+        meta_selection = (
+            _merge_selection_nodes(explicit_meta_node, wildcard_sub_node)
+            if explicit_meta_node is not None or wildcard_sub_node is not None
+            else None
+        )
+
+        include_receipt = (
             include_audit
             or ("run_metadata" in unomit_patterns)
             or ("run_metadata.*" in unomit_patterns)
-            or ("run_metadata" in expanded_fields)
-            or ("run_metadata.*" in expanded_fields)
         )
         extra_receipt_keys = tuple(
-            dict.fromkeys(
-                path.removeprefix("run_metadata.").split(".", 1)[0]
-                for path in (*unomit_patterns, *expanded_fields)
-                if path.startswith("run_metadata.")
-            )
+            path.removeprefix("run_metadata.")
+            for path in unomit_patterns
+            if path.startswith("run_metadata.")
         )
         raw_meta = payload.get("run_metadata")
         if isinstance(raw_meta, dict):
-            meta_out, _ = _build_slim_run_metadata(
+            baseline_meta, _ = _build_slim_run_metadata(
                 raw_meta,
-                include_receipt=full_meta_requested,
+                include_receipt=include_receipt,
                 extra_receipt_keys=extra_receipt_keys,
                 suppress_default_metadata_keys=suppress_default_metadata_keys,
             )
+            selected_meta: dict[str, JsonValue] = {}
+            if meta_selection is True or (
+                isinstance(meta_selection, dict) and meta_selection.get("*") is True
+            ):
+                selected_meta, _ = _build_slim_run_metadata(
+                    raw_meta,
+                    include_receipt=True,
+                )
+            elif meta_selection is not None:
+                picked = apply_selection(raw_meta, meta_selection)
+                if isinstance(picked, dict):
+                    selected_meta = picked
+            meta_out: dict[str, JsonValue] = {**baseline_meta, **selected_meta}
             if meta_out:
                 projected = {**projected, "run_metadata": meta_out}
-            else:
-                projected.pop("run_metadata", None)
         return projected
 
     if include_items and "*" in include_items:

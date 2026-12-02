@@ -6,6 +6,8 @@ import math
 from fractions import Fraction
 from typing import Any, Iterable
 
+from fatebridge.core.astro import runtime
+from fatebridge.core.astro.ephemeris import fast_swe_call
 from fatebridge.core.astro.geometry import (
     Angle,
     angle_fraction,
@@ -600,8 +602,12 @@ _LUNAR_PHASES: tuple[tuple[float, str, str], ...] = (
 )
 
 
-def compute_lunar_phase(planets: Iterable[dict[str, Any]]) -> dict[str, Any] | None:
-    """Compute the 8-fold natal Sun-Moon phase from ecliptic longitudes."""
+def compute_lunar_phase(
+    planets: Iterable[dict[str, Any]],
+    *,
+    julian_day_ut: float | None = None,
+) -> dict[str, Any] | None:
+    """Compute the 8-fold natal Sun-Moon phase from ecliptic longitudes and illumination."""
     by_id = {item.get("id"): item for item in planets}
     sun = by_id.get("sun")
     moon = by_id.get("moon")
@@ -611,12 +617,34 @@ def compute_lunar_phase(planets: Iterable[dict[str, Any]]) -> dict[str, Any] | N
     phase_key, phase_zh = next(
         (key, label) for upper, key, label in _LUNAR_PHASES if elongation < upper
     )
+    illumination: float | None = None
+    illumination_source = "elongation_cosine_approximation"
+    if julian_day_ut is not None and runtime.swe is not None:
+        try:
+            with runtime.preserve_ephemeris_path():
+                pheno = fast_swe_call(
+                    "pheno_ut",
+                    float(julian_day_ut),
+                    runtime.swe.MOON,
+                    runtime.swe.FLG_SWIEPH,
+                )
+            frac = (
+                pheno[1]
+                if isinstance(pheno, (tuple, list)) and len(pheno) > 1
+                else None
+            )
+            if isinstance(frac, (int, float)) and math.isfinite(float(frac)):
+                illumination = round(float(frac), 6)
+                illumination_source = "swisseph_pheno_ut"
+        except runtime.native_ephemeris_errors():
+            illumination = None
+    if illumination is None:
+        illumination = round((1.0 - math.cos(math.radians(elongation))) / 2.0, 4)
     return {
         "phase": phase_key,
         "phase_label_zh": phase_zh,
         "elongation_degrees": round(elongation, 4),
         "waxing": elongation < 180.0,
-        "illumination_fraction": round(
-            (1.0 - math.cos(math.radians(elongation))) / 2.0, 4
-        ),
+        "illumination_fraction": illumination,
+        "illumination_source": illumination_source,
     }

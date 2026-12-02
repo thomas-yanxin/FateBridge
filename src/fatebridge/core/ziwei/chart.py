@@ -380,7 +380,11 @@ def build_ziwei_chart(
             **cycle_rules,
             "year_branch_cycles": year_branch_cycles(
                 year_branch,
-                anchor_basis="natal_lunar_year_branch",
+                anchor_basis=(
+                    "natal_lichun_year_branch"
+                    if resolved_year_divide == "exact"
+                    else "natal_lunar_year_branch"
+                ),
                 school=resolved_school,
             ),
         },

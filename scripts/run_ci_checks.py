@@ -28,6 +28,8 @@ ISOLATED_ENV_KEYS: tuple[str, ...] = (
     "FATEBRIDGE_DE440_SOLAR_DIR",
     "FATEBRIDGE_DE441_DIR",
     "FATEBRIDGE_SOLAR_SPK_FILE",
+    "FATEBRIDGE_AA1996_DIR",
+    "FATEBRIDGE_VSOP2013_DIR",
     "FATEBRIDGE_AA1996_MANIFEST",
     "FATEBRIDGE_VSOP2013_MANIFEST",
     "FATEBRIDGE_SOLAR_TERM_MODEL",
@@ -47,6 +49,7 @@ def isolated_ci_env(
     for key in ISOLATED_ENV_KEYS:
         env.pop(key, None)
     env["FATEBRIDGE_HOME"] = empty_home
+    env["FATEBRIDGE_DISABLE_DOTENV"] = "1"
     env.setdefault("PYTHONUTF8", "1")
     return env
 

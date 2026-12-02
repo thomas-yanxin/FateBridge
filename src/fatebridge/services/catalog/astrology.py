@@ -201,7 +201,6 @@ SPECS: list[ToolSpec] = [
                     "aspect_evidence",
                     "chart_profile.aspect_policy",
                     "balance_basis",
-                    "context_geometry",
                 ),
                 purpose="展开相位容许度、入出相运动依据与元素模式统计明细。",
             ),

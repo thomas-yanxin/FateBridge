@@ -72,6 +72,7 @@ def birth_clock_input_receipt(
         "nominal_civil_datetime": civil.isoformat(),
         "corrected_clock_datetime": normalized.corrected_datetime.isoformat(),
         "timezone": normalized.timezone,
+        "timezone_source": normalized.timezone_source,
         "uncertainty_interval": None,
         "observed_precision_certified": False,
         "scope": scope_text,
@@ -86,7 +87,6 @@ def birth_clock_input_receipt(
         receipt["civil_time_ambiguous"] = (
             civil.replace(fold=0).utcoffset() != civil.replace(fold=1).utcoffset()
         )
-        receipt["timezone_source"] = normalized.timezone_source
         receipt["timezone_rules"] = timezone_rules_metadata(normalized.timezone)
         receipt["offset_selection_scope"] = (
             "偏移只按已解析时区的规则校验并选择实际时刻；不认证出生记录、推断时区或未来规则。"

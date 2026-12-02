@@ -25,17 +25,6 @@ class RuntimeInspection:
     has_truncated_hits: bool = False
 
 
-_TRUNCATED_HIT_LIST_KEYS = (
-    "aspect_events",
-    "aspects",
-    "parallels",
-    "activations",
-    "candidate_windows",
-    "exact_aspects",
-    "ingresses",
-)
-
-
 def _is_int(value: JsonValue) -> TypeGuard[int]:
     return isinstance(value, int) and not isinstance(value, bool)
 
@@ -52,12 +41,34 @@ def _is_truncated_record(current: dict[str, JsonValue]) -> bool:
         total = current.get(f"{prefix}_total_count")
         if _is_int(total) and value < total:
             return True
-    for list_key in _TRUNCATED_HIT_LIST_KEYS:
+    for key, total in current.items():
+        if not _is_int(total):
+            continue
+        if key.endswith("_total_count"):
+            list_key = key.removesuffix("_total_count")
+        elif key.startswith("total_") and key.endswith("_count"):
+            list_key = key.removeprefix("total_").removesuffix("_count")
+        else:
+            continue
         items = current.get(list_key)
-        total = current.get(f"{list_key}_total_count")
-        if isinstance(items, list) and _is_int(total) and len(items) < total:
+        if isinstance(items, list) and len(items) < total:
             return True
     return False
+
+
+def _merge_ephemeris_model(
+    current_model: str | None,
+    current_downgraded: bool,
+    candidate: str,
+) -> tuple[str | None, bool]:
+    if not candidate:
+        return current_model, current_downgraded
+    downgraded = is_downgraded_ephemeris_model(candidate)
+    if current_model is None or (
+        downgraded and not is_downgraded_ephemeris_model(current_model)
+    ):
+        current_model = candidate
+    return current_model, current_downgraded or downgraded
 
 
 def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
@@ -82,7 +93,11 @@ def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
                 if isinstance(direct_engine, str) and direct_engine:
                     engine = direct_engine
                 else:
-                    for profile_field in ("relationship_profile", "chart_profile"):
+                    for profile_field in (
+                        "relationship_profile",
+                        "chart_profile",
+                        "calculation_basis",
+                    ):
                         profile = current.get(profile_field)
                         if isinstance(profile, dict):
                             engine_backend = profile.get("engine_backend")
@@ -96,14 +111,16 @@ def _inspect_runtime(payload: dict[str, JsonValue]) -> RuntimeInspection:
 
             model = current.get("ephemeris_model")
             if isinstance(model, str) and model:
-                model_is_downgraded = is_downgraded_ephemeris_model(model)
-                if ephemeris_model is None or (
-                    model_is_downgraded
-                    and not is_downgraded_ephemeris_model(ephemeris_model)
-                ):
-                    ephemeris_model = model
-                if not has_downgraded_model:
-                    has_downgraded_model = model_is_downgraded
+                ephemeris_model, has_downgraded_model = _merge_ephemeris_model(
+                    ephemeris_model, has_downgraded_model, model
+                )
+            models = current.get("ephemeris_models")
+            if isinstance(models, list):
+                for entry in models:
+                    if isinstance(entry, str) and entry:
+                        ephemeris_model, has_downgraded_model = _merge_ephemeris_model(
+                            ephemeris_model, has_downgraded_model, entry
+                        )
 
             if not has_truncated_hits_flag and _is_truncated_record(current):
                 has_truncated_hits_flag = True

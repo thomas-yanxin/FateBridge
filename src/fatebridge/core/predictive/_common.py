@@ -5,7 +5,7 @@ from __future__ import annotations
 from calendar import monthrange
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from datetime import tzinfo as DateTimeZone
 from fractions import Fraction
 from typing import Any, Literal
@@ -45,7 +45,11 @@ from fatebridge.core.astro.western_points import (
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.execution_context import current_datetime
 from fatebridge.utils.astro_vocab import canonical_body_id
-from fatebridge.utils.civil_time import ZonedCalendar, utc_calendar
+from fatebridge.utils.civil_time import (
+    ZonedCalendar,
+    parse_strict_datetime_text,
+    utc_calendar,
+)
 from fatebridge.utils.house_systems import normalize_house_system, normalize_zodiac_type
 from fatebridge.utils.timezones import (
     parse_timezone_name,
@@ -99,7 +103,7 @@ def build_predictive_birth_info(
         birth_day=birth_day,
         birth_hour=birth_hour,
         birth_minute=birth_minute,
-        birth_second=birth_second,
+        birth_second=0 if birth_second is None else birth_second,
         birth_timezone=birth_timezone,
         birth_utc_offset=birth_utc_offset,
         birth_longitude=birth_longitude,
@@ -110,6 +114,44 @@ def build_predictive_birth_info(
     )
 
 
+def _parse_aware_or_local_analysis_datetime(
+    text: str,
+    *,
+    fallback_tzinfo: DateTimeZone,
+) -> datetime:
+    parsed_date, (hour_i, min_i, sec_i), offset_s = parse_strict_datetime_text(text)
+    second = 0 if sec_i is None else sec_i
+    if offset_s is None:
+        target = datetime(
+            parsed_date.year,
+            parsed_date.month,
+            parsed_date.day,
+            hour_i,
+            min_i,
+            second,
+            tzinfo=fallback_tzinfo,
+        )
+        validate_local_clock(target, clock_label="分析钟时")
+        return target
+    if offset_s == "Z":
+        offset_delta = timedelta(0)
+    else:
+        sign = 1 if offset_s[0] == "+" else -1
+        parts = [int(p) for p in offset_s[1:].split(":")]
+        oh, om = parts[0], parts[1]
+        os_sec = parts[2] if len(parts) == 3 else 0
+        offset_delta = timedelta(hours=oh, minutes=om, seconds=os_sec) * sign
+    return datetime(
+        parsed_date.year,
+        parsed_date.month,
+        parsed_date.day,
+        hour_i,
+        min_i,
+        second,
+        tzinfo=timezone(offset_delta),
+    )
+
+
 def build_analysis_datetime(
     birth_info: AstroBirthInfo,
     analysis_year: int | None = None,
@@ -117,20 +159,26 @@ def build_analysis_datetime(
     analysis_day: int | None = None,
     analysis_hour: int | None = None,
     analysis_minute: int | None = None,
+    analysis_datetime: str | None = None,
 ) -> datetime:
     """Resolve the target clock independently of the natal clock.
 
-    When all date components are omitted, missing date and clock components are
-    taken from the call clock (`current_datetime`). When any explicit date
-    component is provided, omitted `analysis_hour` / `analysis_minute` default
-    to civil midnight (`00:00`) rather than inheriting the natal clock, while
-    missing date components come from the call clock (clamped to the target
-    month). The wall clock is interpreted in `birth_timezone`.
+    When `analysis_datetime` is provided, its explicit UTC offset (if any) is
+    preserved as an unambiguous physical instant rather than re-interpreting the
+    wall clock in `birth_timezone`. When all components are omitted, the frozen
+    call clock (`current_datetime`) is returned directly without truncating
+    seconds or stripping DST `fold` disambiguation.
     """
     timezone_name = birth_info.timezone
     tzinfo = parse_timezone_name(timezone_name)
+    if analysis_datetime is not None:
+        return _parse_aware_or_local_analysis_datetime(
+            analysis_datetime, fallback_tzinfo=tzinfo
+        )
     year, month, day = analysis_year, analysis_month, analysis_day
     all_date_omitted = year is None and month is None and day is None
+    if all_date_omitted and analysis_hour is None and analysis_minute is None:
+        return current_datetime(tzinfo, timezone_name, now_provider=datetime.now)
     now: datetime | None = None
     if year is None or month is None or day is None:
         now = current_datetime(tzinfo, timezone_name, now_provider=datetime.now)

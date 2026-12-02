@@ -278,7 +278,7 @@ def projection_issues(
         for view_entry in views.values():
             allowed_empty_wildcards.update(_view_paths(view_entry))
     for path in dict.fromkeys(fields):
-        if path == AUDIT_VIEW_NAME:
+        if path == AUDIT_VIEW_NAME and (views is not None or path in result):
             continue
         if views is not None and path in views:
             continue

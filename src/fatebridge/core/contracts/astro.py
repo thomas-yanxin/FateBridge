@@ -850,6 +850,7 @@ class ChartProfile(PartialOutput):
     house_axis_convention: HouseAxisConvention | None = None
     earth_rotation: EarthRotationPolicy | None = None
     planetary_models: dict[str, str] | None = None
+    unavailable_bodies: list[str] | None = None
     orbital_fallback: OrbitalFallback | None = None
     sidereal_planetary_methods: dict[str, str] | None = None
     angle_definition: GeographicPoleAngleDefinition | None = None
@@ -1121,6 +1122,9 @@ class Temperament(PartialOutput):
     hygral: str | None = None
     tally: dict[str, int] | None = None
     thermal: str | None = None
+    thermal_tie: bool | None = None
+    hygral_tie: bool | None = None
+    tie_break_policy: str | None = None
 
 
 class TopicAlmuten(PartialOutput):
@@ -1301,6 +1305,7 @@ class LunarPhase(PartialOutput):
     elongation_degrees: float | None = None
     waxing: bool | None = None
     illumination_fraction: float | None = None
+    illumination_source: str | None = None
 
 
 class Hellenistic(PartialOutput):

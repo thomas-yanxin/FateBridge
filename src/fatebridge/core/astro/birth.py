@@ -174,6 +174,7 @@ def build_astro_birth_info(
     solar_clock_ephemeris_policy: str = "auto",
     require_resolved_timezone: bool = False,
     allow_native_solar_epoch: bool = False,
+    resolved_local_datetime: datetime | None = None,
 ) -> AstroBirthInfo:
     resolved_second = 0 if birth_second is None else int(birth_second)
     if not 0 <= resolved_second <= 60:
@@ -197,6 +198,7 @@ def build_astro_birth_info(
         raise ValueError(
             "核心星盘需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以自动补全坐标。"
         )
+    effective_second = 0 if birth_second is None else birth_second
     if birth_clock_basis != "civil":
         if birth_utc_offset is not None:
             raise ParameterError(
@@ -253,22 +255,25 @@ def build_astro_birth_info(
             native_epoch=epoch,
         )
     carrier_second = 59 if resolved_second == 60 else resolved_second
-    wall_local = datetime(
-        birth_year,
-        birth_month,
-        birth_day,
-        birth_hour,
-        birth_minute,
-        carrier_second,
-        birth_microsecond,
-    )
-    local_datetime = resolve_civil_clock(
-        wall_local,
-        timezone_name,
-        birth_utc_offset,
-        offset_field="birth_utc_offset",
-        timezone_field="birth_timezone",
-    )
+    if resolved_local_datetime is not None:
+        local_datetime = resolved_local_datetime
+    else:
+        wall_local = datetime(
+            birth_year,
+            birth_month,
+            birth_day,
+            birth_hour,
+            birth_minute,
+            carrier_second,
+            birth_microsecond,
+        )
+        local_datetime = resolve_civil_clock(
+            wall_local,
+            timezone_name,
+            birth_utc_offset,
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
     recorded_datetime = local_datetime
     native_epoch: PhysicalEpoch | None = None
     utc_datetime: datetime | None
@@ -285,7 +290,7 @@ def build_astro_birth_info(
     solar_datetime = None
     if use_true_solar_time:
         adjustment = calculate_solar_time_adjustment(
-            wall_local,
+            local_datetime.replace(tzinfo=None),
             timezone_name,
             effective_longitude,
             strategy=SOLAR_TIME_STRATEGY_APPARENT,

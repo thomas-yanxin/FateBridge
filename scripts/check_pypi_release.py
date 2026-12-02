@@ -11,6 +11,27 @@ from urllib.parse import quote
 from urllib.request import urlopen
 
 
+def package_name(
+    pyproject_path: Path = Path(__file__).resolve().parents[1] / "pyproject.toml",
+) -> str:
+    """Read [project].name from pyproject.toml without extra dependencies."""
+    in_project = False
+    for raw in pyproject_path.read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        if line.startswith("["):
+            in_project = line == "[project]"
+            continue
+        if in_project and line.startswith("name"):
+            key, sep, value = line.partition("=")
+            if sep and key.strip() == "name":
+                name = ast.literal_eval(value.strip())
+                if isinstance(name, str) and name.strip():
+                    return name
+    return "fatebridge"
+
+
 def package_version(path: Path) -> str:
     """Read the static version without importing the package or its dependencies."""
     module = ast.parse(path.read_text(encoding="utf-8"))
@@ -28,7 +49,8 @@ def package_version(path: Path) -> str:
 
 def already_published(version: str) -> bool:
     """Only a missing version (404) permits publishing; other failures stop CI."""
-    url = f"https://pypi.org/pypi/fatebridge/{quote(version, safe='')}/json"
+    name = package_name()
+    url = f"https://pypi.org/pypi/{quote(name, safe='')}/{quote(version, safe='')}/json"
     try:
         with urlopen(url, timeout=30) as response:
             payload: object = json.load(response)

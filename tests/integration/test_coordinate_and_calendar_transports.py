@@ -74,7 +74,15 @@ def test_zero_coordinates_are_preserved(
     )
 
 
-def invoke(tool, inputs, monkeypatch, capsys, *, include=("*",)):
+def invoke(
+    tool,
+    inputs,
+    monkeypatch,
+    capsys,
+    *,
+    include=("*",),
+    as_of: str | None = None,
+):
     spec = resolve_spec(all_catalog(), tool)
     assert spec is not None
     monkeypatch.setattr(
@@ -83,9 +91,17 @@ def invoke(tool, inputs, monkeypatch, capsys, *, include=("*",)):
         api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
     )
     include_list = list(include) if include is not None else None
-    params = {"include": include_list} if include_list is not None else None
-    response = TestClient(api.app).post(spec.rest_path, json=inputs, params=params)
+    params: dict[str, object] = {}
+    if include_list is not None:
+        params["include"] = include_list
+    if as_of is not None:
+        params["as_of"] = as_of
+    response = TestClient(api.app).post(
+        spec.rest_path, json=inputs, params=params or None
+    )
     args = [tool, *(["--include", *include_list] if include_list is not None else ())]
+    if as_of is not None:
+        args.extend(["--as-of", as_of])
     for key, value in inputs.items():
         if value is None:
             # CLI optional flags represent JSON null by omission.
@@ -108,11 +124,13 @@ def invoke(tool, inputs, monkeypatch, capsys, *, include=("*",)):
 
     async def call():
         async with Client(mcp_app) as client:
-            mcp_args = (
+            mcp_args: dict[str, object] = (
                 {**inputs, "include": include_list}
                 if include_list is not None
-                else inputs
+                else dict(inputs)
             )
+            if as_of is not None:
+                mcp_args["as_of"] = as_of
             return await call_calculation(
                 client,
                 tool,
@@ -560,6 +578,7 @@ def test_birth_strength_uses_one_assessment_on_every_transport(
         monkeypatch,
         capsys,
         include=["*"],
+        as_of=AS_OF,
     )
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     births = [business(output) for output in outputs]

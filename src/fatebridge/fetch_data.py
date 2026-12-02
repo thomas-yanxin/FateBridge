@@ -14,6 +14,7 @@ from fatebridge.core.ephemeris_download import (
 )
 from fatebridge.core.ephemeris_runtime import bump_ephemeris_generation
 from fatebridge.utils.errors import EPHEMERIS_DOWNLOAD_ERROR_CODE, ParameterError
+from fatebridge.utils.runtime import load_runtime_env
 
 
 def _emit_error(payload: dict[str, object], code: int) -> int:
@@ -86,6 +87,7 @@ def build_fetch_data_parser(
     target.add_argument(
         "--pretty",
         action="store_true",
+        default=False if parser is None else argparse.SUPPRESS,
         help="Indent JSON output.",
     )
     return target
@@ -108,6 +110,7 @@ def run_fetch_data(args: argparse.Namespace) -> dict[str, object]:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    load_runtime_env()
     parser = build_fetch_data_parser()
     args = parser.parse_args(argv)
     try:
@@ -134,7 +137,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             },
             1,
         )
-    if args.pretty:
+    if getattr(args, "pretty", False):
         print(json.dumps(report, ensure_ascii=False, indent=2))
     else:
         print(json.dumps(report, ensure_ascii=False, separators=(",", ":")))

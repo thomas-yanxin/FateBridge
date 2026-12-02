@@ -114,7 +114,7 @@ def build_india(
         alts: dict[str, dict[str, list[dict[str, Any]]]] = {
             f"d{d}": {p: [] for p in GRAHAS} for d in SHODASHAVARGA_DIVISIONS
         }
-        seen_signs: dict[str, dict[str, set[str]]] = {
+        seen_signs: dict[str, dict[str, set[tuple[str, int]]]] = {
             f"d{d}": {p: set() for p in GRAHAS} for d in SHODASHAVARGA_DIVISIONS
         }
         nak_counts: dict[str, dict[tuple[int, int], dict[str, Any]]] = {
@@ -144,8 +144,9 @@ def build_india(
                 s_chart = divisional_chart(s_raw, d, partition_longitudes_map=s_lons)
                 for pt in s_chart["planets"]:
                     pid = pt["id"]
-                    if pt["sign"] not in seen_signs[f"d{d}"][pid]:
-                        seen_signs[f"d{d}"][pid].add(pt["sign"])
+                    state_key = (pt["sign"], pt["house"])
+                    if state_key not in seen_signs[f"d{d}"][pid]:
+                        seen_signs[f"d{d}"][pid].add(state_key)
                         alts[f"d{d}"][pid].append(
                             {"sign": pt["sign"], "house": pt["house"]}
                         )
