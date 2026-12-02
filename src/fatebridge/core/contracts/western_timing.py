@@ -151,7 +151,6 @@ class PrimaryDirections(PartialOutput):
     current_arc_degrees: float | None = None
     current_arc_absolute_degrees: float | None = None
     aspect_angles: list[int] | None = None
-    significators: list[str] | None = None
     promissors: list[str] | None = None
     timeline: list[PrimaryDirectionHit] | None = None
     total_timeline_count: int | None = None

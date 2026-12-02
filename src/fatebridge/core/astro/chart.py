@@ -537,9 +537,9 @@ def _build_core_chart_payload(
         result["aspects_truncated"] = True
         result["chart_profile"]["aspects_truncated"] = True
     if batch.unavailable_bodies:
-        result["chart_profile"]["unavailable_extra_bodies"] = dict(
-            batch.unavailable_bodies
-        )
+        result["chart_profile"]["unavailable_extra_bodies"] = {
+            body: "ephemeris_file_unavailable" for body in batch.unavailable_bodies
+        }
     if house_projection is not None:
         result["chart_profile"][
             "house_position_projection"

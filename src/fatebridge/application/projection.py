@@ -67,7 +67,7 @@ def _merge_projected_dicts(
     return merged
 
 
-def _extract_audit_node(
+def _extract_audit_tree(
     node: JsonValue,
     active_schema: list[tuple[str, ...]],
     *,
@@ -92,7 +92,7 @@ def _extract_audit_node(
                 continue
             deeper_schema = [segs for segs in next_schema if segs]
             if isinstance(child, (dict, list)) and (deeper_schema or depth == 0):
-                extracted, child_matched = _extract_audit_node(
+                extracted, child_matched = _extract_audit_tree(
                     child, deeper_schema, depth=depth + 1
                 )
                 if child_matched:
@@ -107,7 +107,7 @@ def _extract_audit_node(
         any_matched = False
         for elem in node:
             if isinstance(elem, (dict, list)):
-                extracted, elem_matched = _extract_audit_node(
+                extracted, elem_matched = _extract_audit_tree(
                     elem, next_schema, depth=depth + 1
                 )
                 if elem_matched:
@@ -149,7 +149,7 @@ def project_fields(
         audit_rules = [
             tuple(path.split(".")) for path in schema_audit_paths(output_model) if path
         ]
-        audit_slice, matched = _extract_audit_node(result, audit_rules, depth=0)
+        audit_slice, matched = _extract_audit_tree(result, audit_rules, depth=0)
         if matched and isinstance(audit_slice, dict):
             projected = _merge_projected_dicts(projected, audit_slice)
     return projected

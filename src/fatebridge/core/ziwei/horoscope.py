@@ -553,16 +553,8 @@ def build_decadal_list(
         if has_window
         else (None, None)
     )
-    ws_bound_year = (
-        parse_window_bound(ws_bound, is_end=False).year
-        if isinstance(ws_bound, str)
-        else ws_bound.year if ws_bound is not None else None
-    )
-    we_bound_year = (
-        parse_window_bound(we_bound, is_end=True).year
-        if isinstance(we_bound, str)
-        else we_bound.year if we_bound is not None else None
-    )
+    ws_bound_year = ws_bound.year if ws_bound is not None else None
+    we_bound_year = we_bound.year if we_bound is not None else None
     rows: list[dict[str, Any]] = []
     for p in ordered:
         lo_age, hi_age = (int(x) for x in str(p["daxian"]).split("~"))
@@ -648,6 +640,7 @@ def build_yearly_list(
         else (None, None)
     )
     rows: list[dict[str, Any]] = []
+
     def _emit_row(
         yr: int,
         age: int,

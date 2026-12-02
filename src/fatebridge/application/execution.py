@@ -375,7 +375,7 @@ def run_tool(
             failed=True,
             status_code=int(failure.get("status_code", 500)),
             operation=spec.operation_label_zh,
-            clock_read=clock_read,
+            read_clock=read_clock,
         )
 
     return ToolRunOutcome(

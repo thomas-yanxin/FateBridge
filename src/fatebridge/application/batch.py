@@ -1018,9 +1018,9 @@ def _map_multi_subjects(
                         else (0 if partner_profile.birth_hour is not None else None)
                     )
                 ),
-                "birth_second": None
-                if partner_unknown
-                else partner_profile.birth_second,
+                "birth_second": (
+                    None if partner_unknown else partner_profile.birth_second
+                ),
                 "birth_place": partner_profile.birth_place,
                 "birth_timezone": partner_eff_tz,
             }

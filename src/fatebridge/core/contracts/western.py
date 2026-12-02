@@ -167,7 +167,7 @@ class AspectHit(PartialOutput):
 
 class SystemOutput(PartialOutput):
     calculation_basis: WesternCalculationBasis | None = None
-    system: Annotated[str | None, FULL_FACT] = None
+    system: str | None = None
     system_label: str | None = None
 
 

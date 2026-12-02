@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
@@ -242,7 +243,7 @@ class BaziTimingEffectsAnalysis:
                     clock_label: str,
                     before_onset: bool,
                     first_start: datetime,
-                    tl: dict[str, Any],
+                    tl: Mapping[str, Any],
                 ) -> tuple[tuple[str, str | None], dict[str, Any]]:
                     if before_onset:
                         state: tuple[str, str | None] = ("before_dayun", None)

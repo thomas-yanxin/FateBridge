@@ -364,11 +364,11 @@ class LiuyaoOutput(ProjectedOutput):
     analysis_context: LiuyaoAnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    cast: LiuyaoCast | None = None
+    cast: Annotated[LiuyaoCast | None, FULL_FACT] = None
     changed_code: str | None = None
     changed_hexagram: Hexagram | None = None
-    current_code: str | None = None
-    current_hexagram: Hexagram | None = None
+    current_code: Annotated[str | None, FULL_FACT] = None
+    current_hexagram: Annotated[Hexagram | None, FULL_FACT] = None
     descriptions: LiuyaoDescriptions | None = None
     hexagram_info: LiuyaoHexagramInfo | None = None
     lines: list[LiuyaoLine] | None = None

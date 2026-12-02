@@ -50,7 +50,7 @@ def test_720_boards_exhaustive_invariants_and_classic_cases() -> None:
                     analysis_timezone="Asia/Shanghai",
                     use_true_solar_time=False,
                 )
-                board = build_liureng_board(seed, gender="male")
+                board = build_liuren_board(seed, gender="male")
                 Liuren.model_validate(board)
                 validated_samples += 1
 

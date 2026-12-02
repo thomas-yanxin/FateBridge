@@ -388,9 +388,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
         if intersection:
             candidates = intersection
     if has_horizon_term and candidates:
-        horizon_timing = [
-            item for item in candidates if "timing" in item[0].intent
-        ]
+        horizon_timing = [item for item in candidates if "timing" in item[0].intent]
         if horizon_timing:
             candidates = [
                 (
@@ -399,11 +397,7 @@ def _filter_and_rank_by_query(specs: list[ToolSpec], q: str) -> list[ToolSpec]:
                     exp_hits,
                     tool_exp_hits,
                     score
-                    + (
-                        4
-                        if "monthly" in spec.name or "month" in spec.name
-                        else 2
-                    ),
+                    + (4 if "monthly" in spec.name or "month" in spec.name else 2),
                 )
                 for spec, matched_tokens, exp_hits, tool_exp_hits, score in horizon_timing
             ]
@@ -740,6 +734,7 @@ def _resolve_requested_tools(
         register_request_profiles(pool)
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
+    q_expansions: list[int] = _matched_topic_expansions(q_tokens) if q_tokens else []
     for raw_name in requested_names:
         name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
         if name == "batch" and batch_allowed:
@@ -748,7 +743,10 @@ def _resolve_requested_tools(
             records.append(batch_rec)
         elif name in structural_by_name:
             spec = structural_by_name[name]
-            if q_tokens and _score_spec_for_tokens(spec, q_tokens)[1] <= 0:
+            if (
+                q_tokens
+                and _score_spec_for_tokens(spec, q_tokens, q_expansions)[3] <= 0
+            ):
                 unmatched.append({"tool": name, "code": "filtered_out"})
             else:
                 records.append(describe(spec))

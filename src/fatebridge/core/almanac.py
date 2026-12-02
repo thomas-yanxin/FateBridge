@@ -1417,10 +1417,9 @@ def get_lunar_context(
     term_timezone = seasonal_timezone or timezone_name
     seasonal_moment = localize_datetime(civil_input, term_timezone)
     previous_term, next_term = get_adjacent_solar_terms(seasonal_moment, term_timezone)
-    is_hour_unknown = hour_unknown or (pillars is not None and "hour" not in pillars)
     context: dict[str, object] = {
         "solar_datetime": (
-            solar_date.isoformat() if is_hour_unknown else label.isoformat(sep=" ")
+            solar_date.isoformat() if hour_unknown else label.isoformat(sep=" ")
         ),
         "timezone": label_timezone or timezone_name,
         "year": lunar.year,
@@ -1451,7 +1450,7 @@ def get_lunar_context(
         context["year_jieqi_ganzhi"] = f"{pillars['year'][0]}{pillars['year'][1]}"
         context["month_ganzhi"] = f"{pillars['month'][0]}{pillars['month'][1]}"
         context["day_ganzhi"] = f"{pillars['day'][0]}{pillars['day'][1]}"
-        if not is_hour_unknown and "hour" in pillars:
+        if not hour_unknown and "hour" in pillars:
             context["time_ganzhi"] = f"{pillars['hour'][0]}{pillars['hour'][1]}"
             context["meihua"] = derive_meihua_hexagram(
                 # 梅花年月日時取数采用同一农历年、月、日；八字年柱仍以立春分界。
@@ -1493,13 +1492,12 @@ def build_calendar_context(
     require_calculated_solar_term(previous_term)
     require_calculated_solar_term(next_term)
     month_context = get_bazi_month_context(seasonal_moment, timezone_name)
-    is_hour_unknown = hour_unknown or (pillars is not None and "hour" not in pillars)
     lunar_context = get_lunar_context(
         label,
         timezone_name=timezone_name,
         pillars=pillars,
         civil_datetime=seasonal_moment,
-        hour_unknown=is_hour_unknown,
+        hour_unknown=hour_unknown,
     )
     lunar_support = {
         "supported": lunar_context is not None,
@@ -1514,7 +1512,7 @@ def build_calendar_context(
         # Truncation here makes opposite sides of a boundary print identically.
         "solar_datetime": (
             date.fromordinal(label.ordinal).isoformat()
-            if is_hour_unknown
+            if hour_unknown
             else label.isoformat(sep=" ")
         ),
         "current_solar_term": previous_term.as_dict(),

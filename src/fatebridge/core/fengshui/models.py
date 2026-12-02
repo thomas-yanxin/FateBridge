@@ -1558,39 +1558,39 @@ class AssessLayers(PartialOutput):
 class BaseFengshuiOutput(ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
-    status: Literal["complete", "partial"] | None = None
-    coverage: Coverage | None = None
+    status: Annotated[Literal["complete", "partial"] | None, FULL_FACT] = None
+    coverage: Annotated[Coverage | None, FULL_FACT] = None
     conflicts: list[Object] | None = None
     summary: str | None = None
     run_metadata: RunMetadata | None = None
 
 
 class DirectionsOutput(BaseFengshuiOutput):
-    layers: DirectionsLayers | None = None
+    layers: Annotated[DirectionsLayers | None, FULL_FACT] = None
 
 
 class MingguaOutput(BaseFengshuiOutput):
-    layers: MingguaLayers | None = None
+    layers: Annotated[MingguaLayers | None, FULL_FACT] = None
 
 
 class BazhaiOutput(BaseFengshuiOutput):
-    layers: BazhaiLayers | None = None
+    layers: Annotated[BazhaiLayers | None, FULL_FACT] = None
 
 
 class JinsuoOutput(BaseFengshuiOutput):
-    layers: JinsuoLayers | None = None
+    layers: Annotated[JinsuoLayers | None, FULL_FACT] = None
 
 
 class AnnualStarsOutput(BaseFengshuiOutput):
-    layers: AnnualStarsLayers | None = None
+    layers: Annotated[AnnualStarsLayers | None, FULL_FACT] = None
 
 
 class MonthlyStarsOutput(BaseFengshuiOutput):
-    layers: MonthlyStarsLayers | None = None
+    layers: Annotated[MonthlyStarsLayers | None, FULL_FACT] = None
 
 
 class XuankongOutput(BaseFengshuiOutput):
-    layers: XuankongLayers | None = None
+    layers: Annotated[XuankongLayers | None, FULL_FACT] = None
 
 
 class AssessOutput(BaseFengshuiOutput):

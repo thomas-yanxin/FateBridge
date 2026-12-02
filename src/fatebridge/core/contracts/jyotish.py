@@ -532,7 +532,6 @@ class Vimshottari(PartialOutput):
     birth_time_sensitivity: Object | None = None
     natal_ruler_context: list[Object] | None = None
     rule_ids: list[str] | None = AUDIT_FACT
-    ephemeris_model: str | None = AUDIT_FACT
     ephemeris_models: list[str] | None = AUDIT_FACT
     interpretation_scope: str | None = None
 

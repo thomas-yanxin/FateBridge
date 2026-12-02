@@ -209,7 +209,7 @@ def batch_example_input(
         for idx, spec in enumerate(chosen_specs):
             ex = example_input(spec) or {}
             policy = spec.batch_policy
-            call_obj: dict[str, JsonValue] = {
+            call_obj = {
                 "id": f"call_{idx + 1}",
                 "tool": spec.name,
             }

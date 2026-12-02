@@ -257,7 +257,6 @@ def calculate_extrareturns(
         RuntimeError,
     ) + runtime.native_ephemeris_errors()
 
-    observed_models: set[str] = set()
     use_fast_motion = (
         planet_motion_at_utc.__module__ == "fatebridge.core.astro.astrology_events"
         and planet_motion_at_utc.__name__ == "planet_motion_at_utc"

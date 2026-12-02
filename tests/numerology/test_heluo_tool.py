@@ -86,7 +86,8 @@ def test_heluo_oracle_1984_sovereign_and_nayin_fortune() -> None:
     assert len(sixty_jiazi_nayin_table()) == 60
     rel = assess_nayin_relation("甲子", "乙巳")
     assert rel["natal_nayin"] == "海中金" and rel["target_nayin"] == "覆灯火"
-    assert rel["relation"] == "岁克本命" and rel["auspiciousness"] == "凶"
+    assert rel["relation"] == "岁克本命" and "auspiciousness" not in rel
+    assert rel["natal_element"] == "金" and rel["target_element"] == "火"
 
 
 def test_heluo_modern_gregorian_year_and_budget() -> None:
@@ -116,7 +117,7 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
     payload_bytes = len(json.dumps(res, ensure_ascii=False))
     assert elapsed_ms < 15.0, f"Heluo took {elapsed_ms:.2f}ms >= 15ms"
     assert payload_bytes < 25 * 1024, f"Heluo audit payload {payload_bytes}B >= 25KB"
-    assert "nayin_fortune" in res["judge"]
+    assert "nayin_relation" in res["judge"]
 
     res_yr = build_heluo_result(
         birth_year=1984,
@@ -132,7 +133,7 @@ def test_heluo_modern_gregorian_year_and_budget() -> None:
     annual = res_yr["heluo_timing"]["selected_annual"]
     assert annual["year_label"] == 2025
     assert annual["gregorian_bounds"]["gregorian_year"] == 2025
-    assert annual["nayin_fortune"]["target_ganzhi"] == annual["ganzhi"]
+    assert annual["nayin_relation"]["target_ganzhi"] == annual["ganzhi"]
 
 
 def test_heluo_window_filter_views_empty_selected_and_source_collections() -> None:

@@ -39,7 +39,7 @@ uv run --extra dev fatebridge doctor
 
 ## 修改约束
 
-持久工程约束统一维护在 [AGENTS.md 工程契约](AGENTS.md#2-开发与维护-fatebridge仓库工程契约)；工具定义、请求模型、共享计算和 REST／MCP／CLI 的同步要求见[开发指南](docs/developer/development-guide.md)。文档分工见[文档写作与单一信源](docs/developer/development-guide.md#文档写作与单一信源)。
+持久工程约束统一维护在 [AGENTS.md 工程契约](AGENTS.md#2-开发与维护-fatebridge)；工具定义、请求模型、共享计算和 REST／MCP／CLI 的同步要求见[开发指南](docs/developer/development-guide.md)。文档分工见[文档写作与单一信源](docs/developer/development-guide.md#文档写作与单一信源)。
 
 算法修复提供有依据的边界／回归用例，保留独立参考的来源、期望值和门槛；不能从生产输出重新冻结答案来替代正确性验证。修改前检查工作区，保留无关改动。
 

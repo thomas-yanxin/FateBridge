@@ -1117,11 +1117,13 @@ def build_mayan_calendar_result(
         and analysis_month is not None
         and analysis_day is not None
     ):
-        analysis_civil = _validate_civil_date(
-            analysis_year, analysis_month, analysis_day
-        )
-        birth_civil = _validate_civil_date(birth_year, birth_month, birth_day)
-        if analysis_civil < birth_civil:
+        _validate_civil_date(analysis_year, analysis_month, analysis_day)
+        _validate_civil_date(birth_year, birth_month, birth_day)
+        if (analysis_year, analysis_month, analysis_day) < (
+            birth_year,
+            birth_month,
+            birth_day,
+        ):
             raise ParameterError(
                 "analysis_date 不能早于 birth_date",
                 [{"path": "analysis_year", "code": "chronology_error"}],

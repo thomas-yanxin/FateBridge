@@ -178,6 +178,8 @@ def describe_shared_profiles(profile_names: Iterable[str]) -> dict[str, str]:
         for name in (*ordered, *extra)
         if name in registry
     }
+
+
 def _format_default_value(value: object) -> str | None:
     """Format a non-None, non-empty scalar/literal/list default for compact signatures."""
     if value is None:

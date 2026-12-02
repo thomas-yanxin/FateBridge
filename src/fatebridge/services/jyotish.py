@@ -275,7 +275,6 @@ def calculate_vimshottari(
         window_start=window_start,
         window_end=window_end,
     )
-    sampled_models: set[str] = set()
     if birth_time_uncertainty_minutes is None:
         result["birth_time_sensitivity"] = {
             "status": "not_assessed",

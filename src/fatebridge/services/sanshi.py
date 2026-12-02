@@ -236,13 +236,14 @@ def calculate_liuren_runyear(
                 "行年需要出生日期的农历年",
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
             )
-        lunar_year = lunar.get("year")
-        if not isinstance(lunar_year, int) or isinstance(lunar_year, bool):
+        birth_lunar_year = birth_lunar.get("year")
+        if not isinstance(birth_lunar_year, int) or isinstance(birth_lunar_year, bool):
             raise ParameterError(
                 "行年需要有效的农历年",
                 [{"path": "birth_year", "code": "out_of_supported_range"}],
             )
         return birth_lunar_year
+
     seed.calendar_context["ren_calendar_policy"] = require_ren_calendar(
         seed,
         month_general_mode=month_general_mode,
@@ -312,7 +313,9 @@ def calculate_liuren_runyear(
         )
         eff_start = _effective_birth_year(day_start)
         eff_end = _effective_birth_year(day_end)
-        valid_cands = [y for y in dict.fromkeys((eff_start, eff_end)) if y <= target_year]
+        valid_cands = [
+            y for y in dict.fromkeys((eff_start, eff_end)) if y <= target_year
+        ]
         if not valid_cands:
             raise ParameterError(
                 "行年分析日期不能早于出生日期",

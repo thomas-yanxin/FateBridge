@@ -138,9 +138,7 @@ def format_dayun_section(
                 else dayun_info["start"]
             ),
             "end": (
-                None
-                if dayun_analysis.get("birth_time_unknown")
-                else dayun_info["end"]
+                None if dayun_analysis.get("birth_time_unknown") else dayun_info["end"]
             ),
             **(
                 {"onset_interval": dayun_analysis["onset_interval"]}
