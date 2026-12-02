@@ -153,14 +153,31 @@ def execute_with_receipt(
             if not replay_overrides or "run_metadata" in failure:
                 return failure
             failure_elapsed_ms = (perf_counter() - started) * 1000
-            failure_metadata = run_metadata.build_execution_metadata(
-                {},
-                tool_name=spec.name,
-                clock=clock,
-                elapsed_ms=failure_elapsed_ms,
-                generated_seed=seed_was_generated,
-                replay_overrides=replay_overrides,
-            )
+            try:
+                failure_metadata = run_metadata.build_execution_metadata(
+                    {},
+                    tool_name=spec.name,
+                    clock=clock,
+                    elapsed_ms=failure_elapsed_ms,
+                    generated_seed=seed_was_generated,
+                    replay_overrides=replay_overrides,
+                )
+            except (
+                Exception
+            ):  # noqa: BLE001 - preserve replay seed even when receipt builder fails
+                fallback_warnings: list[JsonValue] = []
+                if clock.reads:
+                    fallback_warnings.append("current_time_frozen")
+                if seed_was_generated:
+                    fallback_warnings.append("random_seed_generated")
+                failure_metadata = {
+                    "tool_name": spec.name,
+                    "as_of": clock_iso,
+                    "warnings": fallback_warnings,
+                    "replay_overrides": dict(replay_overrides),
+                }
+                if clock.reads:
+                    failure_metadata["clock_timezones"] = list(sorted(clock.reads))
             return {**failure, "run_metadata": failure_metadata}
 
         if (
@@ -204,21 +221,25 @@ def execute_with_receipt(
             RunMetadata.model_validate(metadata, context={"full_result": True})
             return {**result, "run_metadata": metadata}
         except DomainSourceError as exc:
-            return handle_calculation_error(
-                exc,
-                spec.operation_label_zh,
-                allowed_fields=spec.request_model.model_fields.keys(),
-                root_model=spec.request_model,
+            return _attach_failure_replay_metadata(
+                handle_calculation_error(
+                    exc,
+                    spec.operation_label_zh,
+                    allowed_fields=spec.request_model.model_fields.keys(),
+                    root_model=spec.request_model,
+                )
             )
         except Exception as exc:
             # note (execution): Receipt failures use the server-output error envelope.
             failure = OutputContractError("执行元数据生成失败")
             failure.__cause__ = exc
-            return handle_calculation_error(
-                failure,
-                spec.operation_label_zh,
-                allowed_fields=spec.request_model.model_fields.keys(),
-                root_model=spec.request_model,
+            return _attach_failure_replay_metadata(
+                handle_calculation_error(
+                    failure,
+                    spec.operation_label_zh,
+                    allowed_fields=spec.request_model.model_fields.keys(),
+                    root_model=spec.request_model,
+                )
             )
 
 
@@ -370,10 +391,27 @@ def run_tool(
             allowed_fields=spec.request_model.model_fields.keys(),
             root_model=spec.request_model,
         )
+        status_code = int(failure.get("status_code", 500))
+        if isinstance(raw_meta, Mapping):
+            actionable_meta: dict[str, JsonValue] = {}
+            for key in ("replay_overrides", "warnings", "clock_timezones"):
+                val = raw_meta.get(key)
+                if val:
+                    actionable_meta[key] = val
+            if read_clock and "as_of" in raw_meta:
+                actionable_meta["as_of"] = raw_meta["as_of"]
+            if actionable_meta:
+                failure = deliver_response(
+                    {**failure, "run_metadata": actionable_meta},
+                    spec=spec,
+                    request=request,
+                    failed=True,
+                    suppress_default_metadata_keys=suppress_default_metadata_keys,
+                )
         return ToolRunOutcome(
             payload=failure,
             failed=True,
-            status_code=int(failure.get("status_code", 500)),
+            status_code=status_code,
             operation=spec.operation_label_zh,
             read_clock=read_clock,
         )

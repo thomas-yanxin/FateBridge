@@ -53,70 +53,6 @@ def expand_field_views(
     return list(dict.fromkeys(expanded))
 
 
-def _merge_projected_dicts(
-    left: dict[str, JsonValue],
-    right: dict[str, JsonValue],
-) -> dict[str, JsonValue]:
-    merged: dict[str, JsonValue] = dict(left)
-    for key, val in right.items():
-        existing = merged.get(key)
-        if isinstance(existing, dict) and isinstance(val, dict):
-            merged[key] = _merge_projected_dicts(existing, val)
-        else:
-            merged[key] = val
-    return merged
-
-
-def _extract_audit_tree(
-    node: JsonValue,
-    active_schema: list[tuple[str, ...]],
-    *,
-    depth: int = 0,
-) -> tuple[JsonValue, bool]:
-    if () in active_schema:
-        return node, True
-    if isinstance(node, dict):
-        out: dict[str, JsonValue] = {}
-        any_matched = False
-        for key, child in node.items():
-            if depth == 0 and key == "run_metadata":
-                out[key] = child
-                any_matched = True
-                continue
-            next_schema = [
-                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
-            ]
-            if () in next_schema or is_audit_entry(key, child, depth=depth):
-                out[key] = child
-                any_matched = True
-                continue
-            deeper_schema = [segs for segs in next_schema if segs]
-            if isinstance(child, (dict, list)) and (deeper_schema or depth == 0):
-                extracted, child_matched = _extract_audit_tree(
-                    child, deeper_schema, depth=depth + 1
-                )
-                if child_matched:
-                    out[key] = extracted
-                    any_matched = True
-        return out, any_matched
-    if isinstance(node, list):
-        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
-        if () in next_schema:
-            return node, True
-        out_list: list[JsonValue] = []
-        any_matched = False
-        for elem in node:
-            if isinstance(elem, (dict, list)):
-                extracted, elem_matched = _extract_audit_tree(
-                    elem, next_schema, depth=depth + 1
-                )
-                if elem_matched:
-                    out_list.append(extracted)
-                    any_matched = True
-        return out_list, any_matched
-    return node, False
-
-
 def project_fields(
     result: dict[str, JsonValue],
     fields: Iterable[str] | None,
@@ -144,20 +80,36 @@ def project_fields(
         raise ParameterError("输出字段投影无效", issues)
     audit_requested = AUDIT_VIEW_NAME in field_list and AUDIT_VIEW_NAME not in target
     expanded = expand_field_views(field_list, payload=target, views=views)
-    projected = _apply_projection(result, expanded) if expanded else {}
-    if audit_requested:
-        audit_rules = [
-            tuple(path.split(".")) for path in schema_audit_paths(output_model) if path
-        ]
-        audit_slice, matched = _extract_audit_tree(result, audit_rules, depth=0)
-        if matched and isinstance(audit_slice, dict):
-            projected = _merge_projected_dicts(projected, audit_slice)
-    return projected
+    return _apply_projection(
+        result,
+        expanded,
+        audit_schema=schema_audit_paths(output_model) if audit_requested else None,
+        include_root_metadata=audit_requested,
+    )
 
 
-def _apply_projection(result: dict[str, JsonValue], fields: list[str]) -> ServiceResult:
-    tree = build_selection_tree(fields)
-    projected, matched = _apply_selection_matched(result, tree)
+def _apply_projection(
+    result: dict[str, JsonValue],
+    fields: list[str],
+    *,
+    audit_schema: Iterable[str] | None = None,
+    include_root_metadata: bool = False,
+) -> ServiceResult:
+    tree = build_selection_tree(fields) if fields else None
+    audit_rules = (
+        [tuple(path.split(".")) for path in dict.fromkeys(audit_schema) if path]
+        if audit_schema is not None
+        else None
+    )
+    if tree is None and audit_rules is None:
+        return {}
+    projected, matched = _select_tree_matched(
+        result,
+        tree,
+        audit_rules,
+        depth=0,
+        include_root_metadata=include_root_metadata,
+    )
     return projected if matched and isinstance(projected, dict) else {}
 
 
@@ -549,10 +501,34 @@ def _omit_node(
                 concrete_key_path if pat in partial_wildcards else pat
                 for pat in terminating
             ]
+            deeper = [(pat, segs) for pat, segs in next_omit if segs]
             if terminating:
                 if () in next_inc:
-                    out[key] = child
-                elif next_inc:
+                    if deeper:
+                        remaining_inc = [segs for segs in next_inc if segs]
+                        new_child, child_omitted = _omit_node(
+                            child,
+                            deeper,
+                            remaining_inc,
+                            current_path=(*current_path, key),
+                            partial_wildcards=partial_wildcards,
+                        )
+                        if (
+                            isinstance(child, dict)
+                            and child
+                            and isinstance(new_child, dict)
+                            and not new_child
+                        ):
+                            changed = True
+                            _extend_unique(omitted, child_omitted)
+                            continue
+                        if new_child is not child:
+                            changed = True
+                        out[key] = new_child
+                        _extend_unique(omitted, child_omitted)
+                    else:
+                        out[key] = child
+                elif next_inc and isinstance(child, dict):
                     projected, matched, sub_omitted = _project_descendants(
                         child,
                         next_inc,
@@ -576,7 +552,6 @@ def _omit_node(
                     if _has_nonempty_omitted_value(child):
                         _extend_unique(omitted, reported_terminating)
             else:
-                deeper = [(pat, segs) for pat, segs in next_omit if segs]
                 if deeper:
                     new_child, child_omitted = _omit_node(
                         child,
@@ -610,27 +585,31 @@ def _omit_node(
             return node, []
         next_inc = [segs[1:] for segs in active_include if segs and segs[0] == "*"]
         terminating = [pat for pat, segs in next_omit if not segs]
+        deeper = [(pat, segs) for pat, segs in next_omit if segs]
         if terminating:
             if () in next_inc:
-                return node, []
-            if next_inc:
-                list_prefix = (
-                    terminating[0][:-2]
-                    if terminating[0].endswith(".*")
-                    else ("" if terminating[0] == "*" else terminating[0])
-                )
-                projected, matched, sub_omitted = _project_descendants(
-                    node, [("*", *rule) for rule in next_inc], list_prefix
-                )
-                if matched:
-                    return (
-                        (projected if sub_omitted else node),
-                        sub_omitted,
+                if not deeper:
+                    return node, []
+                remaining_inc = [segs for segs in next_inc if segs]
+                changed = False
+                out_list_inc: list[JsonValue] = []
+                omitted_inc: list[str] = []
+                for elem in node:
+                    new_elem, elem_omitted = _omit_node(
+                        elem,
+                        deeper,
+                        remaining_inc,
+                        current_path=(*current_path, "*"),
+                        partial_wildcards=partial_wildcards,
                     )
+                    if new_elem is not elem:
+                        changed = True
+                    out_list_inc.append(new_elem)
+                    _extend_unique(omitted_inc, elem_omitted)
+                return (out_list_inc if changed else node), omitted_inc
             if node:
                 return [], list(dict.fromkeys(terminating))
             return node, []
-        deeper = [(pat, segs) for pat, segs in next_omit if segs]
         changed = False
         out_list: list[JsonValue] = []
         omitted = []
@@ -811,49 +790,6 @@ def prune_audit_fields(
     return pruned, any_pruned
 
 
-def _extract_audit_node(
-    node: JsonValue,
-    active_schema: list[tuple[str, ...]],
-    *,
-    depth: int,
-) -> JsonValue | None:
-    if isinstance(node, dict):
-        out: dict[str, JsonValue] = {}
-        for key, child in node.items():
-            if depth == 0 and key == "run_metadata":
-                continue
-            next_schema = [
-                segs[1:] for segs in active_schema if segs and segs[0] in (key, "*")
-            ]
-            if any(not segs for segs in next_schema) or is_audit_entry(
-                key, child, depth=depth
-            ):
-                out[key] = child
-                continue
-            deeper_schema = [segs for segs in next_schema if segs]
-            if isinstance(child, (dict, list)):
-                extracted = _extract_audit_node(child, deeper_schema, depth=depth + 1)
-                if extracted is not None and (
-                    not isinstance(extracted, (dict, list)) or len(extracted) > 0
-                ):
-                    out[key] = extracted
-        return out or None
-
-    if isinstance(node, list):
-        next_schema = [segs[1:] for segs in active_schema if segs and segs[0] == "*"]
-        out_list: list[JsonValue] = []
-        for elem in node:
-            if isinstance(elem, (dict, list)):
-                extracted = _extract_audit_node(elem, next_schema, depth=depth + 1)
-                if extracted is not None and (
-                    not isinstance(extracted, (dict, list)) or len(extracted) > 0
-                ):
-                    out_list.append(extracted)
-        return out_list or None
-
-    return None
-
-
 def extract_audit_fields(
     result: dict[str, JsonValue],
     *,
@@ -863,8 +799,10 @@ def extract_audit_fields(
     schema_rules = [
         tuple(path.split(".")) for path in dict.fromkeys(schema_paths) if path
     ]
-    extracted = _extract_audit_node(result, schema_rules, depth=0)
-    return extracted if isinstance(extracted, dict) else {}
+    extracted, matched = _select_tree_matched(
+        result, None, schema_rules, depth=0, include_root_metadata=False
+    )
+    return extracted if matched and isinstance(extracted, dict) else {}
 
 
 def build_selection_tree(fields: Iterable[str]) -> SelectionTree:
@@ -906,54 +844,112 @@ def _merge_selection_nodes(
     return merged
 
 
-def _apply_selection_matched(
-    value: JsonValue, node: Literal[True] | SelectionTree
+def _select_tree_matched(
+    value: JsonValue,
+    selection: Literal[True] | SelectionTree | None,
+    audit_schema: list[tuple[str, ...]] | None,
+    *,
+    depth: int = 0,
+    include_root_metadata: bool = False,
 ) -> tuple[JsonValue, bool]:
-    if node is True:
+    """Evaluate business SelectionTree and Tier-2 audit predicate together in one pass."""
+    if selection is True or (audit_schema is not None and () in audit_schema):
         return value, True
+
     if isinstance(value, list):
-        star_child = node.get("*")
-        if star_child is None:
-            return value, False
-        if star_child is True:
+        star_sel = selection.get("*") if isinstance(selection, dict) else None
+        if star_sel is True:
             return value, True
+        next_audit = (
+            [segs[1:] for segs in audit_schema if segs and segs[0] == "*"]
+            if audit_schema is not None
+            else None
+        )
+        if next_audit is not None and () in next_audit:
+            return value, True
+        if star_sel is None and next_audit is None:
+            return value, False
         if not value:
-            return [], True
+            return ([], True) if star_sel is not None else ([], False)
         out_list: list[JsonValue] = []
         any_matched = False
         for item in value:
-            projected_item, matched = _apply_selection_matched(item, star_child)
-            if matched:
+            projected_item, item_matched = _select_tree_matched(
+                item,
+                star_sel,
+                next_audit,
+                depth=depth + 1,
+                include_root_metadata=include_root_metadata,
+            )
+            if item_matched:
                 out_list.append(projected_item)
                 any_matched = True
             elif isinstance(item, dict):
                 out_list.append({})
+            else:
+                out_list.append(None)
         return (out_list, True) if any_matched else ([], False)
+
     if isinstance(value, dict):
-        star_child = node.get("*")
-        if not value and star_child is not None:
+        star_sel = selection.get("*") if isinstance(selection, dict) else None
+        if not value and star_sel is not None:
             return {}, True
         out: dict[str, JsonValue] = {}
         any_matched = False
         for key, child_val in value.items():
-            explicit_child = node.get(key)
-            if explicit_child is None and star_child is None:
-                continue
-            target_node = _merge_selection_nodes(explicit_child, star_child)
-            if target_node is True:
+            if depth == 0 and key == "run_metadata":
+                if audit_schema is not None and include_root_metadata:
+                    out[key] = child_val
+                    any_matched = True
+                    continue
+                if selection is None:
+                    continue
+
+            explicit_sel = selection.get(key) if isinstance(selection, dict) else None
+            target_sel = (
+                _merge_selection_nodes(explicit_sel, star_sel)
+                if explicit_sel is not None or star_sel is not None
+                else None
+            )
+
+            deeper_audit: list[tuple[str, ...]] | None = None
+            child_is_audit = False
+            if audit_schema is not None:
+                next_audit = [
+                    segs[1:] for segs in audit_schema if segs and segs[0] in (key, "*")
+                ]
+                child_is_audit = () in next_audit or is_audit_entry(
+                    key, child_val, depth=depth
+                )
+                if not child_is_audit:
+                    deeper_audit = [segs for segs in next_audit if segs]
+
+            if target_sel is True or child_is_audit:
                 out[key] = child_val
                 any_matched = True
                 continue
-            projected_child, matched = _apply_selection_matched(child_val, target_node)
-            if matched:
+            if target_sel is None and deeper_audit is None:
+                continue
+            if not isinstance(child_val, (dict, list)):
+                continue
+
+            projected_child, child_matched = _select_tree_matched(
+                child_val,
+                target_sel,
+                deeper_audit,
+                depth=depth + 1,
+                include_root_metadata=include_root_metadata,
+            )
+            if child_matched:
                 out[key] = projected_child
                 any_matched = True
         return (out, True) if any_matched else ({}, False)
+
     return value, False
 
 
 def apply_selection(value: JsonValue, node: Literal[True] | SelectionTree) -> JsonValue:
-    projected, matched = _apply_selection_matched(value, node)
+    projected, matched = _select_tree_matched(value, node, None, depth=0)
     if matched:
         return projected
     if isinstance(value, dict):

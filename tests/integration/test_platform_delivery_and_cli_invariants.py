@@ -790,3 +790,117 @@ def test_uniform_errors_readiness_doctor_and_fetch_data(
     c_fd, r_fd = _run_cli_json(["fetch-data", "all", "--dest", str(tmp_path)])
     assert c_fd == 2
     assert r_fd["retryable"] is False
+
+
+def test_failure_seed_and_delivery_error_metadata_hygiene(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Failed responses hide telemetry unless audit/* is requested, while preserving replay seeds/warnings."""
+    from fatebridge.application import run_metadata
+    from fatebridge.application.execution import execute_with_receipt, run_tool
+    from fatebridge.core.receipt_models import RECEIPT_TELEMETRY_KEYS, RunMetadata
+    from fatebridge.services.tool_catalog import get_spec
+
+    liuyao_fail_args: dict[str, Any] = {
+        "method": "coin",
+        "analysis_year": 2026,
+        "analysis_month": 10,
+        "analysis_day": 12,
+        "analysis_hour": 12,
+        "analysis_minute": 0,
+        "analysis_timezone": "+08:00",
+        "analysis_longitude": 116.4074,
+        "analysis_latitude": 39.9042,
+        "focus_line": 1,
+        "focus_kinship": "parent",
+    }
+    first = fatebridge.run("liuyao", liuyao_fail_args)
+    if first.get("error_code") == "validation_error":
+        meta = first["run_metadata"]
+        assert isinstance(meta["replay_overrides"]["seed"], int)
+        assert "random_seed_generated" in meta["warnings"]
+        assert RECEIPT_TELEMETRY_KEYS.isdisjoint(meta)
+        assert "omitted_views" not in meta
+
+    audited_err = fatebridge.run("liuyao", liuyao_fail_args, include=["audit"])
+    if audited_err.get("error_code") == "validation_error":
+        audit_meta = audited_err["run_metadata"]
+        assert isinstance(audit_meta["replay_overrides"]["seed"], int)
+        assert {"run_id", "tool_name", "generated_at", "engine", "duration_ms"} <= set(
+            audit_meta
+        )
+
+    # 2. run_tool delivery failure after execute_with_receipt preserves replay_overrides.seed & warnings
+    liuyao_spec = get_spec("liuyao")
+    assert liuyao_spec is not None
+    delivery_err = run_tool(
+        liuyao_spec,
+        {
+            "method": "coin",
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "+08:00",
+            "analysis_longitude": 116.4074,
+            "analysis_latitude": 39.9042,
+        },
+        fields=["nonexistent_field_xyz"],
+    )
+    assert delivery_err.failed is True
+    d_meta = delivery_err.payload["run_metadata"]
+    assert isinstance(d_meta["replay_overrides"]["seed"], int)
+    assert "random_seed_generated" in d_meta["warnings"]
+    assert RECEIPT_TELEMETRY_KEYS.isdisjoint(d_meta)
+
+    # 3. execute_with_receipt receipt failure still preserves replay_overrides.seed
+    req = liuyao_spec.request_model.model_validate(
+        {
+            "method": "coin",
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+            "analysis_hour": 12,
+            "analysis_minute": 0,
+            "analysis_timezone": "+08:00",
+            "analysis_longitude": 116.4074,
+            "analysis_latitude": 39.9042,
+        }
+    )
+
+    def _boom(*_args: object, **_kwargs: object) -> object:
+        raise ValueError("simulated receipt failure")
+
+    with monkeypatch.context() as mp:
+        mp.setattr(RunMetadata, "model_validate", _boom)
+        receipt_err = execute_with_receipt(liuyao_spec, req)
+        assert receipt_err["error_code"] == "internal_error"
+        assert isinstance(receipt_err["run_metadata"]["replay_overrides"]["seed"], int)
+        assert "random_seed_generated" in receipt_err["run_metadata"]["warnings"]
+
+    with monkeypatch.context() as mp:
+        mp.setattr(run_metadata, "build_execution_metadata", _boom)
+        builder_err = execute_with_receipt(liuyao_spec, req)
+        assert builder_err["error_code"] == "internal_error"
+        assert isinstance(builder_err["run_metadata"]["replay_overrides"]["seed"], int)
+        assert "random_seed_generated" in builder_err["run_metadata"]["warnings"]
+
+    # 4. Batch delivery error on clock-reading tool suppresses per-call and batch-root as_of
+    batch_err = fatebridge.batch(
+        subjects={"p1": dict(_MALE_BEIJING)},
+        calls=[
+            {
+                "id": "bt",
+                "tool": "bazi_timing",
+                "subject": "p1",
+                "fields": ["nonexistent_field_xyz"],
+            }
+        ],
+    )
+    assert batch_err["status"] == "error"
+    assert "as_of" not in batch_err
+    bt_err_meta = batch_err["results"][0]["error"]["run_metadata"]
+    assert "current_time_frozen" in bt_err_meta["warnings"]
+    assert bt_err_meta["clock_timezones"] == ["Asia/Shanghai"]
+    assert "as_of" not in bt_err_meta

@@ -792,3 +792,57 @@ async def test_place_lookup_statuses_and_cross_surface_parity(
         expected_biz = strip_run_metadata(py_out.payload)
         for out in (mcp_out, rest_out, cli_out):
             assert strip_run_metadata(out.payload) == expected_biz
+
+
+def test_batch_subcall_clock_dedup_and_no_wall_clock_leak() -> None:
+    """Normalized call_as_of deduplicates against shared_as_of and never leaks wall-clock as_of."""
+    from datetime import datetime, timezone
+
+    import fatebridge
+    from fatebridge.application.batch import _parse_context_aware_datetime
+
+    assert _parse_context_aware_datetime("2026-06-15T04:00:15Z") == datetime(
+        2026, 6, 15, 4, 0, 15, tzinfo=timezone.utc
+    )
+
+    subjects = {
+        "p1": {
+            "gender": "male",
+            "birth_year": 1990,
+            "birth_month": 5,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_timezone": "Asia/Shanghai",
+            "birth_place": "北京",
+        }
+    }
+    context = {
+        "analysis_year": 2026,
+        "analysis_month": 6,
+        "analysis_day": 15,
+        "analysis_hour": 12,
+        "analysis_minute": 0,
+        "analysis_second": 15,
+        "analysis_timezone": "Asia/Shanghai",
+    }
+
+    no_root_as_of = fatebridge.batch(
+        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        subjects=subjects,
+        context=context,
+    )
+    assert no_root_as_of["status"] == "ok"
+    assert "as_of" not in no_root_as_of
+    lc_meta = no_root_as_of["results"][0]["result"]["run_metadata"]
+    assert lc_meta["as_of"] == "2026-06-15T04:00:15Z"
+
+    matching_root = fatebridge.batch(
+        calls=[{"id": "lc", "tool": "bazi_luck_cycles", "subject": "p1"}],
+        subjects=subjects,
+        context=context,
+        as_of="2026-06-15T12:00:15+08:00",
+    )
+    assert matching_root["status"] == "ok"
+    assert matching_root["as_of"] == "2026-06-15T04:00:15Z"
+    assert "as_of" not in matching_root["results"][0]["result"]["run_metadata"]

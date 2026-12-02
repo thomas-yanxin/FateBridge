@@ -1395,3 +1395,140 @@ def test_cli_read_consistent_ids_for_omitted_and_duplicate_entries(
         assert run(["read", batch_file, cid]) == 0
         filtered = json.loads(capsys.readouterr().out)
         assert filtered == {"n": expected_n}
+
+
+def test_cli_read_audit_and_as_of_parity_with_online(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """cli read --fields audit / run_metadata.as_of / view names match online delivery."""
+    from fatebridge.application.columnar import decode_columnar
+
+    req_file = _write(
+        tmp_path / "req.json",
+        json.dumps(
+            {
+                "subjects": {
+                    "p1": {
+                        "gender": "male",
+                        "birth_year": 1990,
+                        "birth_month": 5,
+                        "birth_day": 15,
+                        "birth_hour": 10,
+                        "birth_minute": 30,
+                        "birth_timezone": "Asia/Shanghai",
+                        "birth_place": "北京",
+                    }
+                },
+                "as_of": "2026-10-12T12:00:00+08:00",
+                "calls": [
+                    {"id": "b1", "tool": "bazi_overview", "subject": "p1"},
+                    {
+                        "id": "b1_aud",
+                        "tool": "bazi_overview",
+                        "subject": "p1",
+                        "include": ["audit"],
+                    },
+                    {"id": "bt", "tool": "bazi_timing", "subject": "p1"},
+                    {
+                        "id": "ac",
+                        "tool": "astrology_chart",
+                        "subject": "p1",
+                        "include": ["*"],
+                    },
+                ],
+            },
+            ensure_ascii=False,
+        ),
+    )
+    out_file = tmp_path / "batch_out.json"
+    assert run(["batch", "--request-file", req_file, "--out", str(out_file)]) == 0
+    capsys.readouterr()
+
+    # 1. Hydrated run_metadata.as_of before validation
+    assert run(["read", str(out_file), "b1", "--fields", "run_metadata.as_of"]) == 0
+    b1_as_of = json.loads(capsys.readouterr().out)
+    assert b1_as_of == {"run_metadata": {"as_of": "2026-10-12T04:00:00Z"}}
+
+    # 2. Single-call --fields audit includes hydrated as_of (and full receipt/domain audit when saved with audit/*)
+    assert run(["read", str(out_file), "b1", "--fields", "audit"]) == 0
+    b1_audit = json.loads(capsys.readouterr().out)
+    assert b1_audit["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+
+    assert run(["read", str(out_file), "b1_aud", "--fields", "audit"]) == 0
+    b1_aud_full = json.loads(capsys.readouterr().out)
+    assert b1_aud_full["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+    assert b1_aud_full["run_metadata"]["run_id"]
+    assert "analysis_type" in b1_aud_full
+
+    # 3. Saved include=["*"] astrology_chart --fields audit planets.*.id preserves all 11 rows
+    assert run(["read", str(out_file), "ac", "--fields", "audit", "planets.*.id"]) == 0
+    ac_union = decode_columnar(json.loads(capsys.readouterr().out))
+    assert isinstance(ac_union, dict)
+    assert len(ac_union["planets"]) == 11
+    assert ac_union["planets"][0]["id"] == "sun"
+    assert ac_union["planets"][0]["dignity"]["scope"]
+    assert ac_union["planets"][7] == {"id": "uranus"}
+    assert ac_union["run_metadata"]["run_id"]
+
+    # 4. Multi-call unprefixed & prefixed --fields audit / run_metadata.as_of / view name
+    assert (
+        run(["read", str(out_file), "b1", "bt", "--fields", "run_metadata.as_of"]) == 0
+    )
+    multi_as_of = json.loads(capsys.readouterr().out)
+    assert multi_as_of["b1"] == {"run_metadata": {"as_of": "2026-10-12T04:00:00Z"}}
+    assert multi_as_of["bt"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+
+    assert (
+        run(
+            [
+                "read",
+                str(out_file),
+                "b1_aud",
+                "ac",
+                "--fields",
+                "b1_aud.audit",
+                "*.run_metadata.as_of",
+                "ac.houses_and_dignity",
+            ]
+        )
+        == 0
+    )
+    prefixed = decode_columnar(json.loads(capsys.readouterr().out))
+    assert isinstance(prefixed, dict)
+    assert prefixed["b1_aud"]["run_metadata"]["run_id"]
+    assert prefixed["b1_aud"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+    assert "analysis_type" in prefixed["b1_aud"]
+    assert "houses" in prefixed["ac"]
+    assert prefixed["ac"]["run_metadata"]["as_of"] == "2026-10-12T04:00:00Z"
+
+
+def test_cli_request_file_missing_business_fields_is_validation_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Missing required business fields in --request-file (file or '-') map to validation_error (exit 1)."""
+    import io
+
+    partial_file = _write(tmp_path / "partial.json", json.dumps({"birth_year": 1990}))
+    code_file = run(["bazi_overview", "--request-file", partial_file])
+    payload_file = json.loads(capsys.readouterr().out)
+    assert code_file == 1
+    assert payload_file["error_code"] == "validation_error"
+    assert any(issue["code"] == "missing" for issue in payload_file["issues"])
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("{}"))
+    code_stdin = run(["bazi_overview", "--request-file", "-"])
+    payload_stdin = json.loads(capsys.readouterr().out)
+    assert code_stdin == 1
+    assert payload_stdin["error_code"] == "validation_error"
+    assert any(issue["code"] == "missing" for issue in payload_stdin["issues"])
+
+    # Invalid flag with --request-file stays usage_error (exit 2)
+    code_flag = run(
+        ["bazi_overview", "--request-file", partial_file, "--unknown-flag", "1"]
+    )
+    payload_flag = json.loads(capsys.readouterr().out)
+    assert code_flag == 2
+    assert payload_flag["error_code"] == "usage_error"
