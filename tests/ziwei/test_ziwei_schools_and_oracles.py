@@ -152,8 +152,8 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         gender="male",
         use_true_solar_time=False,
     )
-    normal = calculate_ziwei_birth(person, year_divide="normal")
-    exact = calculate_ziwei_birth(person, year_divide="exact")
+    normal = calculate_ziwei_birth(person, year_divide="lunar_new_year")
+    exact = calculate_ziwei_birth(person, year_divide="lichun")
     assert normal["year_stem"] == "辛"
     assert exact["year_stem"] == "壬"
 
@@ -208,7 +208,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="exact",
+        year_divide="lichun",
         horoscope_divide="normal",
     )
     assert h_2024_exact_normal_month["nominal_age"] == 35
@@ -229,7 +229,7 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="exact",
+        year_divide="lichun",
         horoscope_divide="exact",
     )
     assert (
@@ -248,20 +248,20 @@ def test_year_divide_exact_horoscope_divide_exact_and_age_divide_birthday() -> N
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="exact",
+        year_divide="lichun",
     )
     assert h_xiaoxian_exact["nominal_age"] == 23
     # 午年男性小限1岁在辰，23岁 -> (辰 + 22) % 12 = 寅
     assert h_xiaoxian_exact["scopes"]["minor_limit"]["branch"] == "寅"
 
-    # Windowed yearly_list with year_divide="exact" for 2024-02-05..2024-02-08 (post-Lichun, pre-CNY)
+    # Windowed yearly_list with year_divide="lichun" for 2024-02-05..2024-02-08 (post-Lichun, pre-CNY)
     h_win_yearly_exact = calculate_ziwei_horoscope(
         p2,
         analysis_year=2024,
         analysis_month=2,
         analysis_day=5,
         analysis_hour=12,
-        year_divide="exact",
+        year_divide="lichun",
         horoscope_divide="exact",
         window_start="2024-02-05",
         window_end="2024-02-08",

@@ -1072,3 +1072,35 @@ def test_derived_calculations_reach_all_three_transports(
                     - datetime.fromisoformat(period["start"])
                 ) / timedelta(days=1)
                 assert 0 < elapsed <= period["duration_value"]
+
+
+def test_firdaria_and_triplicity_project_natal_reference_sect_identically() -> None:
+    import fatebridge
+
+    birth_inputs = {
+        "birth_year": 1990,
+        "birth_month": 5,
+        "birth_day": 15,
+        "birth_hour": 10,
+        "birth_minute": 30,
+        "birth_timezone": "Asia/Shanghai",
+        "birth_longitude": 116.4074,
+        "birth_latitude": 39.9042,
+    }
+    firdaria_res = fatebridge.run(
+        "firdaria",
+        {
+            **birth_inputs,
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+        },
+        fields=["natal_reference.sect", "sect"],
+    )
+    triplicity_res = fatebridge.run(
+        "triplicity_ruler_periods",
+        birth_inputs,
+        fields=["natal_reference.sect", "sect"],
+    )
+    assert firdaria_res["sect"] == firdaria_res["natal_reference"]["sect"] == "day"
+    assert triplicity_res["natal_reference"]["sect"] == "day"

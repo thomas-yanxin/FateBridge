@@ -447,7 +447,7 @@ def build_chart(
             "chart_type": "guolao_chart",
             "zodiac": zi["zodiac"],
             "zodiac_label_zh": zi["label_zh"],
-            "ayanamsha": shift,
+            "ayanamsa_degrees": shift,
             "house_system": hi["key"],
             "house_system_code": hi["value"],
             "house_system_label_zh": hi["label_zh"],

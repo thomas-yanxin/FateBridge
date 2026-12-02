@@ -26,7 +26,7 @@ YUE_JIANG_NAMES = {
 }
 
 
-LIURENG_GUIREN_DAY = {
+LIUREN_GUIREN_DAY = {
     "甲": "丑",
     "乙": "子",
     "丙": "亥",
@@ -40,7 +40,7 @@ LIURENG_GUIREN_DAY = {
 }
 
 
-LIURENG_GUIREN_NIGHT = {
+LIUREN_GUIREN_NIGHT = {
     "甲": "未",
     "乙": "申",
     "丙": "酉",

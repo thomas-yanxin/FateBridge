@@ -6,7 +6,7 @@ from copy import deepcopy
 from typing import Any, Literal
 
 from fatebridge.core.divination import lookup_gua
-from fatebridge.core.liuyao.sixyao import build_sixyao_result
+from fatebridge.core.liuyao.engine import build_liuyao_result
 from fatebridge.core.meihua.tongshefa import build_tongshefa_result
 from fatebridge.core.requests.base import LIUQIN_TO_ZH, TRIGRAM_TO_ZH
 from fatebridge.utils.errors import ParameterError
@@ -85,7 +85,7 @@ def calculate_tongshefa_analysis(
     return result
 
 
-def calculate_sixyao_analysis(
+def calculate_liuyao_analysis(
     *,
     analysis_year: int,
     analysis_month: int,
@@ -125,7 +125,7 @@ def calculate_sixyao_analysis(
             )
         focus_kinship_zh = _LIUQIN_ZH_BY_SLUG[focus_kinship]
     try:
-        result = build_sixyao_result(
+        result = build_liuyao_result(
             analysis_year=analysis_year,
             analysis_month=analysis_month,
             analysis_day=analysis_day,

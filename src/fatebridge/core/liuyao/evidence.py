@@ -29,10 +29,10 @@ from fatebridge.core.liuyao.strength import (
     detect_three_harmony,
     element_relation,
     month_strength,
-    xunkong,
 )
 from fatebridge.utils.civil_clock import local_interval_preimages
 from fatebridge.utils.civil_time import NominalClockLabel, UTCCalendar, ZonedCalendar
+from fatebridge.utils.data import kongwang_for_ganzhi
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.timezones import is_unspecified_local_time
 
@@ -344,7 +344,7 @@ def timing_candidates(
     _, next_month, _, _ = get_bazi_month_boundaries(moment, timezone_name)
     next_month_day = next_month.point.day
     branch = selected["branch"]
-    original_void = branch in xunkong(original_ganzhi)
+    original_void = branch in kongwang_for_ganzhi(original_ganzhi)
     effective_ordinal = moment.toordinal() + (moment.hour >= 23)
     windows: list[tuple[UTCCalendar, dict[str, Any]]] = []
     left_original_xun = False
@@ -441,7 +441,7 @@ def build_liuyao_evidence(
     timing_days: int = 0,
 ) -> dict[str, Any]:
     """Build compact, deterministic Liuyao structural evidence (<25 KB audit)."""
-    void = xunkong(day_ganzhi)
+    void = list(kongwang_for_ganzhi(day_ganzhi))
     day = day_ganzhi[1]
     moving_elements = {ELEMENTS[line["branch"]] for line in lines if line.get("change")}
     rows: list[dict[str, Any]] = []

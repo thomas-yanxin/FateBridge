@@ -5,10 +5,10 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, TypedDict
 
-from fatebridge.analysis.timing_effects import (
+from fatebridge.analysis.bazi_timing_effects import (
+    BaziTimingEffectsAnalysis,
     ElementShareChange,
     ElementShareCountingBasis,
-    TimingEffectsAnalysis,
     TimingElementEffects,
 )
 from fatebridge.core.bazi.policies import YearBoundaryPolicy
@@ -132,8 +132,8 @@ def format_dayun_section(
             "years_in_period": age_info["years_in_period"],
             "direction": age_info.get("direction"),
             "selection_basis": age_info["selection_basis"],
-            "start_at": dayun_info["start_at"],
-            "end_at": dayun_info["end_at"],
+            "start": dayun_info["start"],
+            "end": dayun_info["end"],
             "child_limit": dayun_analysis.get("child_limit") or {},
         }
         if not compact:
@@ -204,7 +204,7 @@ def build_current_timing_state(
         timezone_name=timezone_name,
         zi_hour_policy=zi_hour_policy,
     )
-    dayun_analysis = TimingEffectsAnalysis.analyze_dayun_effects(
+    dayun_analysis = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
         birth_context.normalized_birth_time.input_datetime,
         birth_context.person.gender,
@@ -214,7 +214,7 @@ def build_current_timing_state(
         analysis_moment=analysis_date if analysis_age is None else None,
         allow_missing_gender=True,
     )
-    liunian_analysis = TimingEffectsAnalysis.analyze_liunian_effects(
+    liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
         analysis_date.year,
         original_element_counts=birth_context.original_element_counts,
@@ -222,7 +222,7 @@ def build_current_timing_state(
         timezone_name=timezone_name,
         year_boundary_policy=year_boundary_policy,
     )
-    liuyue_analysis = TimingEffectsAnalysis.analyze_liuyue_effects(
+    liuyue_analysis = BaziTimingEffectsAnalysis.analyze_liuyue_effects(
         birth_context.birth_pillars,
         analysis_date.year,
         analysis_date.month,
@@ -232,7 +232,7 @@ def build_current_timing_state(
         liuyue_info=liuyue_info,
         original_element_counts=birth_context.original_element_counts,
     )
-    liuri_analysis = TimingEffectsAnalysis.analyze_liuri_effects(
+    liuri_analysis = BaziTimingEffectsAnalysis.analyze_liuri_effects(
         birth_context.birth_pillars,
         analysis_date,
         timezone_name=timezone_name,
@@ -240,7 +240,7 @@ def build_current_timing_state(
         original_element_counts=birth_context.original_element_counts,
         zi_hour_policy=zi_hour_policy,
     )
-    liushi_analysis = TimingEffectsAnalysis.analyze_liushi_effects(
+    liushi_analysis = BaziTimingEffectsAnalysis.analyze_liushi_effects(
         birth_context.birth_pillars,
         analysis_date,
         timezone_name=timezone_name,
@@ -277,7 +277,7 @@ def build_current_timing_state(
         "branch": liushi_analysis["liushi_info"]["branch"],
     }
 
-    combined_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+    combined_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
         birth_context.birth_pillars,
         combined_timing_pillars,
         original_element_counts=birth_context.original_element_counts,
@@ -315,7 +315,7 @@ def enrich_jieqi_timeline(
             continue
         liuyue_pillar = item["liuyue"]
         liuri_pillar = item["liuri"]
-        node_effect = TimingEffectsAnalysis.analyze_element_strength_changes(
+        node_effect = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_context.birth_pillars,
             {
                 "liuyue": {

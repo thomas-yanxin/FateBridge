@@ -539,7 +539,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
     )
     assert "ayanamsa(lahiri|" in by_name["vedic_chart"]["input"]["optional"]
     assert (
-        "pd_method(placidus|regiomontanus|campanus|alcabitius|equatorial|astroapp_alchabitius|fatebridge_mundane_semiarc)=placidus"
+        "pd_method(placidus|regiomontanus|campanus|alcabitius|equatorial)=placidus"
         in by_name["western_timing"]["input"]["optional"]
     )
     assert (
@@ -551,7 +551,7 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["meihua_cast"]["input"]["optional"]
     )
     assert (
-        "house_system(whole_sign|alcabitus|"
+        "house_system(whole_sign|alcabitius|"
         in by_name["sidereal_progressions"]["input"]["optional"]
     )
     assert "|pullen_sr)" in by_name["sidereal_progressions"]["input"]["optional"]
@@ -804,10 +804,10 @@ def test_batch_discovery_parity_across_all_four_surfaces(
     batch_rec = py_batch["tools"][0]
     assert batch_rec["tool"] == "batch"
     assert batch_rec["surfaces"] == {
-        "cli": True,
+        "cli": "fatebridge batch",
         "rest": "/api/batch",
-        "mcp": True,
-        "python": True,
+        "mcp": "run_batch",
+        "python": "fatebridge.batch",
     }
     assert batch_rec["input"]["calls"].startswith("list[{id?, tool*")
     assert py_batch == rest_batch == mcp_batch == cli_batch

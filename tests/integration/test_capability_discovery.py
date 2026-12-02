@@ -37,7 +37,8 @@ def test_tools_endpoint_counts_match_catalog() -> None:
     payload = _tools_payload()
     total = len(all_catalog())
     assert payload["counts"]["rest"] == total
-    assert payload["counts"]["mcp"] == total
+    assert payload["counts"]["mcp_capabilities"] == total
+    assert payload["counts"]["mcp_protocol_tools"] == 3
     assert payload["counts"]["total"] == total
     assert "tools" not in payload
     assert "catalog" not in payload

@@ -151,9 +151,7 @@ def test_fallback_sidereal_coordinates_have_the_declared_offset_method(
     a = next(p for p in tropical["chart"]["chart"]["objects"] if p["id"] == "pluto")
     b = next(p for p in current["chart"]["chart"]["objects"] if p["id"] == "pluto")
     offset = (
-        current["chart"]["params"]["chart_profile"].get(
-            "ayanamsa", current["chart"]["params"]["chart_profile"].get("ayanamsha", 0)
-        )
+        current["chart"]["params"]["chart_profile"].get("ayanamsa_degrees", 0)
         if zodiac_type == "sidereal"
         else 0
     )

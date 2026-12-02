@@ -402,7 +402,7 @@ def build_ziwei_chart(
         "laiyin_gong": flying_sihua["laiyin_gong"],
         "calendar_rules": {
             "year_boundary": (
-                "立春" if resolved_year_divide == "exact" else "农历正月初一"
+                "立春" if resolved_year_divide == "lichun" else "农历正月初一"
             ),
             "late_zi": (
                 "晚子时算次日（次日农历与次日早子日/时干）"

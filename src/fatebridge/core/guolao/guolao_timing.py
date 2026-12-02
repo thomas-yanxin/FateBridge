@@ -166,7 +166,7 @@ def enrich_guolao_timing(
                 "future_leap_seconds_assumed_unchanged"
             ],
             "ephemeris_models": raw["models"],
-            "ayanamsha": raw["ayanamsha"],
+            "ayanamsa_degrees": raw["ayanamsha"],
             "zodiac": raw["zodiac_info"]["zodiac"],
             "position_basis": "geocentric_apparent_target_sky",
             "mansion_basis": payload["lunar_mansion_system"],

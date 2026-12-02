@@ -167,7 +167,16 @@ def build_context_geometry(
                 "degree_in_sign": lon % 30.0,
                 "sign": _sign_name(lon),
                 "house": (
-                    f"house_{int(projected_positions[name].position) if house_projection is not None else _house_for_longitude(partition_longitudes.get(name, lon), ascendant, house_system, house_cusps=house_cusps)}"
+                    (
+                        int(projected_positions[name].position)
+                        if house_projection is not None
+                        else _house_for_longitude(
+                            partition_longitudes.get(name, lon),
+                            ascendant,
+                            house_system,
+                            house_cusps=house_cusps,
+                        )
+                    )
                     if houses_resolved
                     else None
                 ),

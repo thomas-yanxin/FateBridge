@@ -5,7 +5,7 @@ import pytest
 from fatebridge.core.bazi.timing import TimingAnalysis
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_overview
-from fatebridge.services.timing import (
+from fatebridge.services.bazi_timing import (
     calculate_comprehensive_timing,
     calculate_dayun_analysis,
     calculate_jieqi_timeline_analysis,

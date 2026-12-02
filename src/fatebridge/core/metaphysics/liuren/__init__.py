@@ -1,25 +1,25 @@
 """Consolidated Da Liu Ren package."""
 
-from fatebridge.core.metaphysics.liureng.board import (
+from fatebridge.core.metaphysics.liuren.board import (
     DAY_STEM_HOUSE,
-    LIURENG_GUIREN_REVERSED_EARTH,
-    LIURENG_MONTH_GENERAL_BY_TERM,
+    LIUREN_GUIREN_REVERSED_EARTH,
+    LIUREN_MONTH_GENERAL_BY_TERM,
     TwelveGodLayout,
-    _liureng_month_general_on_hour,
-    _liureng_upper_lower_relation,
-    build_liureng_board,
+    _liuren_month_general_on_hour,
+    _liuren_upper_lower_relation,
+    build_liuren_board,
     compute_month_general,
     derive_selection,
     twelve_god_layout,
 )
-from fatebridge.core.metaphysics.liureng.runyear import (
-    build_liureng_runyear,
-    build_liureng_runyear_timeline,
+from fatebridge.core.metaphysics.liuren.runyear import (
+    build_liuren_runyear,
+    build_liuren_runyear_timeline,
     build_year_fate,
     lunar_new_year_date,
     natal_year_ganzhi,
 )
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.stars import (
     GOD_ELEMENTS,
     MONTH_PARTITION,
     POWERS,
@@ -40,7 +40,7 @@ from fatebridge.core.metaphysics.liureng.stars import (
     nominal_seasonal_evidence,
     seasonal_evidence,
 )
-from fatebridge.core.metaphysics.liureng.transmissions import (
+from fatebridge.core.metaphysics.liuren.transmissions import (
     PUNISHMENT,
     STEM_HOUSES,
     ShehaiMethod,
@@ -57,8 +57,8 @@ from fatebridge.core.metaphysics.liureng.transmissions import (
 __all__ = [
     "DAY_STEM_HOUSE",
     "GOD_ELEMENTS",
-    "LIURENG_GUIREN_REVERSED_EARTH",
-    "LIURENG_MONTH_GENERAL_BY_TERM",
+    "LIUREN_GUIREN_REVERSED_EARTH",
+    "LIUREN_MONTH_GENERAL_BY_TERM",
     "LifeStageSchool",
     "MONTH_PARTITION",
     "POWERS",
@@ -66,8 +66,8 @@ __all__ = [
     "STEM_HOUSES",
     "ShehaiMethod",
     "TwelveGodLayout",
-    "_liureng_month_general_on_hour",
-    "_liureng_upper_lower_relation",
+    "_liuren_month_general_on_hour",
+    "_liuren_upper_lower_relation",
     "add_year_fate_membership",
     "apply_year_fate_emptiness",
     "apply_year_fate_god_yin",
@@ -75,9 +75,9 @@ __all__ = [
     "branch_relations",
     "build_auxiliary_stars",
     "build_life_stages",
-    "build_liureng_board",
-    "build_liureng_runyear",
-    "build_liureng_runyear_timeline",
+    "build_liuren_board",
+    "build_liuren_runyear",
+    "build_liuren_runyear_timeline",
     "build_year_fate",
     "classify_transmission_pattern",
     "compute_month_general",

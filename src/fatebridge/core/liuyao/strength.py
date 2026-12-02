@@ -5,10 +5,14 @@ from __future__ import annotations
 from typing import Any
 
 from fatebridge.core.hexagram_relations import ELEMENT_CONTROLS, ELEMENT_GENERATES
-from fatebridge.utils.data import BRANCH_CONFLICTS
+from fatebridge.utils.data import (
+    BRANCH_CONFLICTS,
+    EARTHLY_BRANCHES,
+    HEAVENLY_STEMS,
+)
 
-STEMS = "甲乙丙丁戊己庚辛壬癸"
-BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+STEMS = tuple(HEAVENLY_STEMS)
+BRANCHES = tuple(EARTHLY_BRANCHES)
 ELEMENTS = dict(zip(BRANCHES, "水土木木土火火土金金土水"))
 GENERATES = ELEMENT_GENERATES
 CONTROLS = ELEMENT_CONTROLS
@@ -99,22 +103,6 @@ PURE_OPPOSITE_HEXAGRAMS: frozenset[tuple[str, str]] = frozenset(
 def clash(branch: str) -> str:
     """Return the opposing branch (六冲)."""
     return BRANCHES[(BRANCHES.index(branch) + 6) % 12]
-
-
-def xunkong(day_ganzhi: str) -> list[str]:
-    """Compute the two 旬空 branches of a 60-Jiazi day pillar."""
-    if (
-        len(day_ganzhi) != 2
-        or day_ganzhi[0] not in STEMS
-        or day_ganzhi[1] not in BRANCHES
-    ):
-        raise ValueError("旬空需要有效的日干支")
-    stem_index = STEMS.index(day_ganzhi[0])
-    branch_index = BRANCHES.index(day_ganzhi[1])
-    if (stem_index - branch_index) % 2:
-        raise ValueError("日干支不在六十甲子中")
-    start = (branch_index - stem_index + 10) % 12
-    return [BRANCHES[start], BRANCHES[(start + 1) % 12]]
 
 
 def element_relation(actor: str, target: str) -> str:
@@ -470,7 +458,7 @@ def build_fanfu_evidence(
     }
 
 
-def detect_sixyao_patterns(
+def detect_liuyao_patterns(
     current_code: str,
     changed_code: str,
     current_branches: list[str],

@@ -143,8 +143,8 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
     assert max_result["norms_available"] is False
     assert max_result["neuroticism_mirror"]["mean"] == 1.0
     assert max_result["neuroticism_mirror"]["pomp_score"] == 0.0
-    assert max_result["response_validity"]["straight_lining"] is False
-    assert max_result["response_validity"]["extreme_response_rate"] == 1.0
+    assert max_result["response_diagnostics"]["is_straightlined"] is False
+    assert max_result["response_diagnostics"]["extreme_response_ratio"] == 1.0
     assert len(max_result["item_breakdown"]) == 50
     assert all(row["scored_value"] == 5 for row in max_result["item_breakdown"])
 
@@ -178,11 +178,17 @@ def test_forward_and_reverse_scoring_exact_arithmetic() -> None:
     assert all_five["domains"]["intellect"]["mean"] == 3.8
     assert all_five["neuroticism_mirror"]["mean"] == 4.2
     assert all_five["neuroticism_mirror"]["pomp_score"] == 80.0
-    assert all_five["response_validity"] == {
-        "straight_lining": True,
-        "extreme_response_rate": 1.0,
-        "acquiescence_mean": 5.0,
+    assert all_five["response_diagnostics"] == {
         "answered_count": 50,
+        "raw_mean": 5.0,
+        "raw_std": 0.0,
+        "min_value": 5,
+        "max_value": 5,
+        "distinct_values_used": 1,
+        "midpoint_ratio": 0.0,
+        "extreme_response_ratio": 1.0,
+        "is_straightlined": True,
+        "max_consecutive_identical_run": 50,
     }
     # Spot check reverse scoring (6 - raw) on item 4 (-1) and forward on item 5 (+1).
     item4 = next(r for r in all_five["item_breakdown"] if r["item_id"] == 4)
@@ -321,11 +327,17 @@ def test_output_stays_within_psychometric_engine_boundary() -> None:
     assert "1992/1999" in res["provenance"]["author"]
     assert len(res["provenance"]["references"]) == 3
     assert res["norms_available"] is False
-    assert res["response_validity"] == {
-        "straight_lining": True,
-        "extreme_response_rate": 0.0,
-        "acquiescence_mean": 3.0,
+    assert res["response_diagnostics"] == {
         "answered_count": 50,
+        "raw_mean": 3.0,
+        "raw_std": 0.0,
+        "min_value": 3,
+        "max_value": 3,
+        "distinct_values_used": 1,
+        "midpoint_ratio": 1.0,
+        "extreme_response_ratio": 0.0,
+        "is_straightlined": True,
+        "max_consecutive_identical_run": 50,
     }
     assert (
         res["provenance"]["scale_url"]
@@ -507,3 +519,33 @@ def test_rest_mcp_cli_discovery_parity_and_runtime_isolation(
         == strip_meta(mcp_score_body)
         == strip_meta(cli_score_body)
     )
+
+
+def test_all_four_psychometric_scales_share_identical_response_diagnostics() -> None:
+    import fatebridge
+
+    scales = (
+        "ipip_big_five",
+        "jungian_type",
+        "romantic_competence",
+        "enneagram",
+    )
+    two_fives = [
+        fatebridge.run(scale, {"action": "score", "responses": {"1": 5, "2": 5}})[
+            "response_diagnostics"
+        ]
+        for scale in scales
+    ]
+    assert all(diag == two_fives[0] for diag in two_fives)
+    assert two_fives[0]["extreme_response_ratio"] == 1.0
+    assert two_fives[0]["raw_mean"] == 5.0
+    assert two_fives[0]["is_straightlined"] is False
+
+    five_fives = [
+        fatebridge.run(
+            scale, {"action": "score", "responses": {str(i): 5 for i in range(1, 6)}}
+        )["response_diagnostics"]
+        for scale in scales
+    ]
+    assert all(diag == five_fives[0] for diag in five_fives)
+    assert five_fives[0]["is_straightlined"] is True

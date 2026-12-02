@@ -9,7 +9,7 @@ from datetime import datetime
 
 import pytest
 
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.almanac import (
@@ -33,7 +33,7 @@ from fatebridge.core.bazi.shensha import build_shensha_profile, timing_shensha
 from fatebridge.core.bazi.strength import analyze_elements_and_structure
 from fatebridge.core.solar_time import normalize_birth_time
 from fatebridge.services.bazi import calculate_bazi_birth
-from fatebridge.services.timing import calculate_comprehensive_timing
+from fatebridge.services.bazi_timing import calculate_comprehensive_timing
 from fatebridge.services.timing_periods import (
     calculate_liunian_analysis,
     calculate_liuri_analysis,
@@ -226,7 +226,7 @@ def test_child_limit_countdown_and_pre_dayun_xiaoyun() -> None:
         "hour": "辛未",
     }
 
-    dy = TimingEffectsAnalysis.analyze_dayun_effects(
+    dy = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         pillars,
         datetime(2025, 5, 15, 14, 30),
         "male",

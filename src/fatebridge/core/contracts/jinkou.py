@@ -65,7 +65,7 @@ from fatebridge.core.metaphysics.jinkou.year_fate import (
     natal_course_metadata,
     ordinal_year_fate,
 )
-from fatebridge.core.metaphysics.liureng.stars import HEAVEN_DE, MONTH_DE
+from fatebridge.core.metaphysics.liuren.stars import HEAVEN_DE, MONTH_DE
 from fatebridge.utils.data import (
     BRANCH_COMBINATIONS,
     BRANCH_CONFLICTS,

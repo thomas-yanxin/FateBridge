@@ -40,7 +40,16 @@ from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.timezones import parse_timezone_name
 
-Direction = Literal["n", "ne", "e", "se", "s", "sw", "w", "nw"]
+Direction = Literal[
+    "north",
+    "northeast",
+    "east",
+    "southeast",
+    "south",
+    "southwest",
+    "west",
+    "northwest",
+]
 Trigram = Literal["kan", "gen", "zhen", "xun", "li", "kun", "dui", "qian"]
 NorthReference = Literal["magnetic", "true"]
 Basis = Literal["measured", "user_confirmed"]
@@ -247,7 +256,7 @@ class _AwareClockInput(FengshuiInput):
 
 
 class TimeInput(_AwareClockInput):
-    input_profile: ClassVar[str | None] = "location"
+    input_profile: ClassVar[str | None] = None
 
     analysis_timezone: str = Field(
         default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
@@ -369,15 +378,15 @@ class DirectionsRequest(FengshuiInput):
 
 class MingguaRequest(_AwareClockInput):
     input_constraints: ClassVar[tuple[str, ...]] = (
-        "birth_year, birth_at, and birth_date are mutually exclusive (at most one)",
+        "effective_birth_year, birth_at, and birth_date are mutually exclusive (at most one)",
     )
     birth_timezone: str = Field(
         default="Asia/Shanghai", description="IANA 时区或 UTC 偏移；用于对应历法边界"
     )
     birth_date: date | None = Field(
-        default=None, description="公历出生日期；与有效生年/出生时刻三选一"
+        default=None, description="公历出生日期；与已确认有效生年/出生时刻三选一"
     )
-    birth_year: Year | None = Field(
+    effective_birth_year: Year | None = Field(
         default=None, ge=1800, le=2199, description="已确认换年后的有效生年"
     )
     birth_at: datetime | None = Field(default=None, description="含时区的 ISO 出生时刻")
@@ -399,14 +408,21 @@ class MingguaRequest(_AwareClockInput):
     def validate_birth(self) -> "MingguaRequest":
         if (
             sum(
-                v is not None for v in (self.birth_year, self.birth_at, self.birth_date)
+                v is not None
+                for v in (self.effective_birth_year, self.birth_at, self.birth_date)
             )
             > 1
         ):
             raise PydanticCustomError(
                 "conflicting_birth_fields",
-                "birth_year、birth_at、birth_date 只能提供一项",
-                {"path": "birth_year" if self.birth_year is not None else "birth_date"},
+                "effective_birth_year、birth_at、birth_date 只能提供一项",
+                {
+                    "path": (
+                        "effective_birth_year"
+                        if self.effective_birth_year is not None
+                        else "birth_date"
+                    )
+                },
             )
         if self.birth_date is not None and not 1801 <= self.birth_date.year <= 2199:
             raise PydanticCustomError(

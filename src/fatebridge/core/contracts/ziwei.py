@@ -144,7 +144,7 @@ class ZiweiRuleset(AuditOutput):
     school: str | None = None
     astro_type: str | None = None
     day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["normal", "exact"] | None = None
+    year_divide: Literal["lunar_new_year", "lichun"] | None = None
     horoscope_divide: Literal["normal", "exact"] | None = None
     age_divide: Literal["normal", "birthday"] | None = None
     leap_month_rule: (
@@ -267,7 +267,7 @@ class ZiweiReadingView(PartialOutput):
 class ZiweiCalendarRules(AuditOutput):
     late_zi: str | None = None
     day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["normal", "exact"] | None = None
+    year_divide: Literal["lunar_new_year", "lichun"] | None = None
     leap_month: str | None = None
     year_boundary: str | None = None
     effective_birth_month: int | None = None
@@ -433,7 +433,7 @@ class ZiweiNominalAgeCalendar(PartialOutput):
     basis: Literal["birth_civil_timezone"] | None = None
     age_divide: Literal["normal", "birthday"] | None = None
     day_divide: Literal["current", "forward"] | None = None
-    year_divide: Literal["normal", "exact"] | None = None
+    year_divide: Literal["lunar_new_year", "lichun"] | None = None
     rule: str | None = None
     timezone: str | None = None
     birth_datetime: str | None = None

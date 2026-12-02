@@ -8,7 +8,7 @@ from fatebridge.core.metaphysics.common import (
     GUI_REN_SEQUENCE,
     liuqin_against_day,
 )
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.stars import (
     GOD_ELEMENTS,
     STEM_HOUSES,
     life_stage_cycle,

@@ -24,7 +24,7 @@
 ### 时钟、分日与岁序
 
 - `day_divide` 支持 `current`（晚子 23:00–23:59 算当日）与 `forward`（晚子算次日早子，农历日序、流日/流时天干及虚岁换岁同步翻日）。
-- `year_divide` 支持 `normal`（正月初一换年，默认）与 `exact`（立春换年）。
+- `year_divide` 支持 `lunar_new_year`（正月初一换年，默认）与 `lichun`（立春换年）。
 - `horoscope_divide` 支持 `normal`（农历月建，默认）与 `exact`（节气月建）；`natal_leap_month_policy` 统一覆盖本命与目标流月闰月规则（`split_at_day_15` / `all_current_month` / `all_next_month`）。
 - `age_divide` 支持 `normal`（农历新年换岁）与 `birthday`（农历生日换岁）；`birth_utc_offset` / `analysis_utc_offset` 可在夏令时重复钟时下消歧。
 

@@ -13,6 +13,7 @@ from fatebridge.core.hexagram_relations import (
 from fatebridge.core.liuyao.casting import SIX_YAO_NAMES
 from fatebridge.utils.data import (
     BRANCH_ELEMENTS,
+    EARTHLY_BRANCHES,
     TRIGRAM_LOWER_BRANCHES,
     TRIGRAM_UPPER_BRANCHES,
     branch_element_text,
@@ -54,7 +55,7 @@ _CODE_TO_TRIGRAM = {
     "110": "兑",
 }
 
-_BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+_BRANCHES = tuple(EARTHLY_BRANCHES)
 
 TIANYI_GUIREN = {
     "甲": ("丑", "未"),
@@ -259,7 +260,7 @@ def liuqin_against_palace(palace_element: str, line_element: str) -> str:
     return "平"
 
 
-def build_sixyao_enrichment(
+def build_liuyao_enrichment(
     current_code: str,
     changed_code: str,
     day_gan: str | None,
@@ -389,7 +390,7 @@ def compute_hidden_spirits(
     palace_base = next(
         code for palace, code, _ in BAGONG_BASES if palace == current_palace
     )
-    _, palace_lines = build_sixyao_enrichment(palace_base, palace_base, day_gan)
+    _, palace_lines = build_liuyao_enrichment(palace_base, palace_base, day_gan)
     present_kin = {line["liuqin"] for line in normalized_lines}
     changed_kin_positions: dict[str, list[int]] = {}
     for line in normalized_lines:

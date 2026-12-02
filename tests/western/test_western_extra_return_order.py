@@ -131,7 +131,7 @@ def test_scan_keeps_an_exact_root_on_a_shared_cell_boundary(
     )
     monkeypatch.setattr(
         astrology_events,
-        "_julian_day",
+        "_julian_day_tt",
         lambda at: (at - origin).total_seconds() / 86400,
     )
     roots = [
@@ -162,7 +162,7 @@ def test_scan_distinguishes_a_true_zero_degree_crossing_from_the_antipodal_jump(
     )
     monkeypatch.setattr(
         astrology_events,
-        "_julian_day",
+        "_julian_day_tt",
         lambda at: (at - origin).total_seconds() / 86400,
     )
     roots = [
@@ -190,7 +190,7 @@ def test_scan_keeps_the_final_fractional_cell(monkeypatch: pytest.MonkeyPatch) -
     )
     monkeypatch.setattr(
         astrology_events,
-        "_julian_day",
+        "_julian_day_tt",
         lambda at: (at - origin).total_seconds() / 86400,
     )
     roots = [

@@ -426,7 +426,7 @@ def resolve_ziwei_clock_state(
     day_divide: ZiweiDayDivide,
     *,
     technique: str,
-    year_divide: ZiweiYearDivide = "normal",
+    year_divide: ZiweiYearDivide = "lunar_new_year",
 ) -> ZiweiClockState:
     """Resolve placement clock, lunar date, day/hour pillars, and year pillar."""
     resolved_year_divide = validate_year_divide(year_divide)
@@ -467,7 +467,7 @@ def resolve_ziwei_clock_state(
         day_stem, day_branch = seed.pillars["day"]
         hour_stem, hour_branch = seed.pillars["hour"]
 
-    if resolved_year_divide == "exact":
+    if resolved_year_divide == "lichun":
         bazi_year = get_bazi_year(seed.input_datetime, seed.timezone)
         year_stem, year_branch = lunar_year_ganzhi(bazi_year)
     else:
@@ -733,7 +733,7 @@ def nominal_age_calendar(
     birth_lunar = fast_lunar_dict(birth_eff_date)
     target_lunar = fast_lunar_dict(target_eff_date)
 
-    if resolved_year_divide == "exact":
+    if resolved_year_divide == "lichun":
         birth_effective_year = get_bazi_year(birth, birth_seed.timezone)
         target_effective_year = get_bazi_year(target, birth_seed.timezone)
         if resolved_age_divide == "birthday":
@@ -775,11 +775,11 @@ def nominal_age_calendar(
         else fast_lunar_dict(target_civil_date)
     )
 
-    if resolved_age_divide == "birthday" and resolved_year_divide == "exact":
+    if resolved_age_divide == "birthday" and resolved_year_divide == "lichun":
         rule_label = "solar_birthday_increment_in_birth_timezone"
     elif resolved_age_divide == "birthday":
         rule_label = "lunar_birthday_increment_in_birth_timezone"
-    elif resolved_year_divide == "exact":
+    elif resolved_year_divide == "lichun":
         rule_label = "target_lichun_year_minus_birth_lichun_year_plus_one"
     else:
         rule_label = "target_lunar_year_minus_birth_lunar_year_plus_one_with_day_divide"

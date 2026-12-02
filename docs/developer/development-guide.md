@@ -28,7 +28,7 @@ uv run --extra dev pre-commit install
 
 ```bash
 # 启动 REST API（仅本机监听）
-API_HOST=127.0.0.1 uv run --extra dev fatebridge-api
+FATEBRIDGE_API_HOST=127.0.0.1 uv run --extra dev fatebridge-api
 
 # 启动 FastMCP stdio 进程或执行 stdio 探活
 uv run --extra dev fatebridge-mcp

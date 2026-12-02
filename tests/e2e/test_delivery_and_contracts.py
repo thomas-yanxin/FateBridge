@@ -98,7 +98,7 @@ def _assert_default_vs_full_invariants(
 
 
 @pytest.mark.parametrize("tool_name", ALL_TOOL_NAMES)
-def test_all_82_tools_default_vs_full_budget_and_hygiene(
+def test_all_tools_default_vs_full_budget_and_hygiene(
     tool_name: str,
     all_tool_specs: dict[str, dict[str, Any]],
     e2e_as_of: str,

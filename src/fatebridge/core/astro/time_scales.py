@@ -28,7 +28,7 @@ from fatebridge.core.astro.historical_utc import (
     historical_utc_point_from_tt,
 )
 from fatebridge.core.astro.iers_ut1 import active_ut1
-from fatebridge.core.astro.julian_day import _julian_day
+from fatebridge.core.astro.julian_day import _civil_utc_julian_day
 from fatebridge.core.astro.tt_epoch import TTInstant
 from fatebridge.core.astro.ut1_epoch import UT1Instant
 from fatebridge.core.astro.utc_policy import default_delta_t_flag, leap_table
@@ -401,7 +401,7 @@ def _compiled_utc_entries(
         if curr_tai <= prev_tai:
             continue
         effective = datetime.fromisoformat(curr_date).replace(tzinfo=timezone.utc)
-        nom = _julian_day(effective) + (prev_tai + 32.184) / 86400
+        nom = _civil_utc_julian_day(effective) + (prev_tai + 32.184) / 86400
         nominal_starts.append(nom)
         max_boundary = max(max_boundary, nom)
     parsed: list[
@@ -410,7 +410,7 @@ def _compiled_utc_entries(
     n = len(raw_entries)
     for index, (eff_date, tai) in enumerate(raw_entries):
         effective = datetime.fromisoformat(eff_date).replace(tzinfo=timezone.utc)
-        eff_jd = _julian_day(effective)
+        eff_jd = _civil_utc_julian_day(effective)
         eff_jd_frac = Fraction(eff_jd)
         offset = Fraction(tai) + Fraction(32184, 1000)
         nominal_boundary = eff_jd + (tai + 32.184) / 86400
@@ -424,7 +424,7 @@ def _compiled_utc_entries(
             )
             next_offset = Fraction(next_tai) + Fraction(32184, 1000)
             ordinary_stop = (
-                Fraction(_julian_day(next_midnight))
+                Fraction(_civil_utc_julian_day(next_midnight))
                 + min(Fraction(0), next_offset - offset) / 86400
             )
         parsed.append(

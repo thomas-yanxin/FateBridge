@@ -18,11 +18,12 @@ from fatebridge.utils.civil_clock import (
     resolve_civil_clock,
     utc_instant,
 )
+from fatebridge.utils.data import EARTHLY_BRANCHES
 from fatebridge.utils.errors import ParameterError
 from fatebridge.utils.places import DEFAULT_BIRTH_TIMEZONE
 from fatebridge.utils.timezones import LocalClockError, timezone_rules_metadata
 
-BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+BRANCHES = tuple(EARTHLY_BRANCHES)
 NUMBERS = {"乾": 1, "兑": 2, "离": 3, "震": 4, "巽": 5, "坎": 6, "艮": 7, "坤": 8}
 CODENUMBERS = {
     "111": 1,

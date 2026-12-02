@@ -9,7 +9,7 @@ from fatebridge.core.astro.geometry import (
     _angles,
     _sign_name,
 )
-from fatebridge.core.astro.julian_day import _julian_day
+from fatebridge.core.astro.julian_day import _civil_utc_julian_day
 from fatebridge.core.ephemeris_runtime import swe
 from fatebridge.core.requests.astrology import AstroChartRequest
 from fatebridge.services.astrology import (
@@ -124,7 +124,7 @@ def test_core_chart_can_infer_coordinates_from_birth_place() -> None:
             birth_place="北京",
         )
         angle_state = _swisseph_angles(
-            _julian_day(birth_info.utc_datetime),
+            _civil_utc_julian_day(birth_info.utc_datetime),
             birth_info.longitude,
             birth_info.latitude,
         )
@@ -258,7 +258,7 @@ def test_core_chart_offline_options_preserve_defaults_and_allow_overrides() -> N
         equal_mc_sidereal_chart["chart_profile"]["zodiac_label_zh"]
         == "恒星黄道，岁差:Lahiri"
     )
-    assert equal_mc_sidereal_chart["chart_profile"]["ayanamsha"] > 0
+    assert equal_mc_sidereal_chart["chart_profile"]["ayanamsa_degrees"] > 0
     default_sun = next(item for item in default_chart["planets"] if item["id"] == "sun")
     sidereal_sun = next(
         item for item in equal_mc_sidereal_chart["planets"] if item["id"] == "sun"
@@ -709,7 +709,7 @@ def test_relative_hsys_zero_and_eight_drive_supported_offline_house_systems() ->
 
 def test_relative_hsys_one_to_seven_are_available_offline() -> None:
     expected_house_systems = (
-        "alcabitus",
+        "alcabitius",
         "regiomontanus",
         "placidus",
         "koch",
@@ -805,8 +805,8 @@ def test_relative_zodiacal_one_switches_relative_layers_to_sidereal() -> None:
         sidereal_result["relationship_profile"]["zodiac_label_zh"]
         == "恒星黄道，岁差:Lahiri"
     )
-    assert sidereal_result["inner_chart"]["chart_profile"]["ayanamsha"] > 0
-    assert sidereal_result["chart"]["chart_profile"]["ayanamsha"] > 0
+    assert sidereal_result["inner_chart"]["chart_profile"]["ayanamsa_degrees"] > 0
+    assert sidereal_result["chart"]["chart_profile"]["ayanamsa_degrees"] > 0
     assert (
         tropical_result["inner_chart"]["angles"]["ascendant"]["longitude"]
         != sidereal_result["inner_chart"]["angles"]["ascendant"]["longitude"]
@@ -870,7 +870,9 @@ def test_offline_angles_match_swisseph_across_charts() -> None:
         (1960, 12, 31, 12, 0.0, 51.5),
     ]
     for year, month, day, hour, lon, lat in cases:
-        jd = _julian_day(datetime(year, month, day, hour, tzinfo=timezone.utc))
+        jd = _civil_utc_julian_day(
+            datetime(year, month, day, hour, tzinfo=timezone.utc)
+        )
         offline = _angles(jd, lon, lat)
         truth = _swisseph_angles(jd, lon, lat)
         assert truth is not None
@@ -884,11 +886,11 @@ def test_julian_day_uses_same_proleptic_gregorian_calendar_as_timing() -> None:
 
     swe = pytest.importorskip("swisseph")
     # Modern dates: proleptic Gregorian, unchanged.
-    jd_modern = _julian_day(datetime(1990, 6, 15, 12, tzinfo=timezone.utc))
+    jd_modern = _civil_utc_julian_day(datetime(1990, 6, 15, 12, tzinfo=timezone.utc))
     assert jd_modern == pytest.approx(swe.julday(1990, 6, 15, 12.0, swe.GREG_CAL))
     # ISO/Python datetime is Gregorian even before 1582. Julian civil input
     # needs explicit conversion, never an implicit calendar switch.
-    jd_old = _julian_day(datetime(1500, 1, 1, 12, tzinfo=timezone.utc))
+    jd_old = _civil_utc_julian_day(datetime(1500, 1, 1, 12, tzinfo=timezone.utc))
     assert jd_old == pytest.approx(swe.julday(1500, 1, 1, 12.0, swe.GREG_CAL))
 
 

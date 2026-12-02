@@ -9,7 +9,7 @@
 | 工具名（MCP / CLI） | REST 路由（`POST`） | 核心输入 |
 | --- | --- | --- |
 | `suzhan` | `/api/divination/suzhan` | `analysis_year`/`analysis_month`/`analysis_day`、`calendar_basis`、`calendar_profile`；已知钟时需 `analysis_hour`（可选 `analysis_minute`）、`analysis_timezone`、`analysis_latitude`、`analysis_longitude`（或 `analysis_place`） |
-| `sukuyo_compatibility` | `/api/compatibility/sukuyo` | `person1_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`person2_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`distance_rule` |
+| `sukuyo_compatibility` | `/api/sukuyo/compatibility` | `person1_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`person2_birth_year`/`month`/`day`（可选 `hour`/`minute`/`timezone`）、`distance_rule` |
 
 ## 核心规则与口径
 

@@ -13,8 +13,8 @@ from fatebridge.core.astro.astrology_events import (
     CARDINAL_INGRESSES,
     RETURN_BODIES,
     LongitudeCrossing,
+    _julian_day_tt,
 )
-from fatebridge.core.astro.astrology_events import _julian_day as _events_jd_tt
 from fatebridge.core.astro.astrology_events import (
     _planet_motion as _events_planet_motion,
 )
@@ -258,8 +258,8 @@ def calculate_extrareturns(
         resolve_planet_returns.__module__ == "fatebridge.core.astro.astrology_events"
         and resolve_planet_returns.__name__ == "resolve_planet_returns"
     )
-    birth_tt = _events_jd_tt(birth_info.utc_calendar) if use_fast_motion else None
-    reference_tt = _events_jd_tt(reference_utc) if use_fast_resolve else None
+    birth_tt = _julian_day_tt(birth_info.utc_calendar) if use_fast_motion else None
+    reference_tt = _julian_day_tt(reference_utc) if use_fast_resolve else None
     with runtime.preserve_ephemeris_path():
         for body_name, spec in RETURN_BODIES.items():
             planet_id = int(spec["planet_id"])

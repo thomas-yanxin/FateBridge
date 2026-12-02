@@ -122,7 +122,7 @@ def test_sidereal_ecliptic_mansion_alignment_and_zi_shen_flag() -> None:
     # In Lahiri sidereal frame, Spica (角宿) sits near 180° (0° Libra), ~23.7° below tropical
     assert 179.9 < jiao_sid["longitude"] < 180.1
     assert (jiao_trop["longitude"] - jiao_sid["longitude"]) % 360.0 == pytest.approx(
-        sid_ec["chart_profile"]["ayanamsha"], abs=1e-4
+        sid_ec["chart_profile"]["ayanamsa_degrees"], abs=1e-4
     )
     assert sid_ec["zi_shen_precession_inverted"] is True
     assert trop_ec["zi_shen_precession_inverted"] is True

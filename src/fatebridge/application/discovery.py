@@ -1029,15 +1029,12 @@ def _resolve_requested_tools(
     )
 
     if effective_detail == "brief":
-        register_request_profiles(
-            filtered_by_name[name]
-            for name in requested_names
-            if name in filtered_by_name
-        )
+        register_request_profiles(pool)
 
     records: list[ServiceResult] = []
     unmatched: list[dict[str, object]] = []
-    for name in requested_names:
+    for raw_name in requested_names:
+        name = "batch" if (raw_name == "run_batch" and batch_allowed) else raw_name
         if name == "batch" and batch_allowed:
             batch_rec = describe_batch_interface(detail=effective_detail)
             batch_rec.pop("detail", None)
@@ -1045,7 +1042,7 @@ def _resolve_requested_tools(
         elif name in filtered_by_name:
             records.append(describe(filtered_by_name[name]))
         elif name == "batch" or name in full_by_name:
-            unmatched.append({"tool": name, "code": "filtered_out"})
+            unmatched.append({"tool": raw_name, "code": "filtered_out"})
         else:
             miss_entry: dict[str, object] = {
                 "tool": name,
@@ -1209,9 +1206,10 @@ def discover_specs(
         sorted(Counter(spec.tradition for spec in pool if spec.tradition).items())
     )
     counts = {
-        "rest": sum(bool(spec.rest_path) for spec in pool),
-        "mcp": len(pool),
         "total": len(pool),
+        "rest": sum(bool(spec.rest_path) for spec in pool),
+        "mcp_capabilities": len(pool),
+        "mcp_protocol_tools": 3,
     }
     if effective_detail == "summary" and not has_filter:
         return {
@@ -1226,7 +1224,7 @@ def discover_specs(
         }
 
     if effective_detail == "brief":
-        register_request_profiles(selected)
+        register_request_profiles(pool)
     records = [describe(spec) for spec in selected]
     return _build_tool_list_envelope(
         records,
@@ -1247,13 +1245,11 @@ def describe_batch_interface(detail: DiscoveryDetail | None = None) -> ServiceRe
         "tool": "batch",
         "summary": "在单次无状态调用中对一个或多个对象（subjects）批量执行多个计算工具（calls），共享冻结时刻 as_of 并按调用隔离错误。",
         "surfaces": {
-            "cli": True,
+            "cli": "fatebridge batch",
             "rest": "/api/batch",
-            "mcp": True,
-            "python": True,
+            "mcp": "run_batch",
+            "python": "fatebridge.batch",
         },
-        "rest_path": "/api/batch",
-        "mcp_tool": "run_batch",
         "limits": {"max_calls": MAX_BATCH_CALLS},
     }
     if detail == "brief":

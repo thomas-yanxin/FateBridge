@@ -80,7 +80,7 @@ def western_base_payload() -> dict:
 def western_pd_payload() -> dict:
     return {
         **western_base_payload(),
-        "pd_method": "astroapp_alchabitius",
+        "pd_method": "alcabitius",
         "pd_time_key": "naibod",
         "pd_aspects": [0, 90, 180],
     }
@@ -330,7 +330,7 @@ REST_POST_CASES = {
         "house_orientation": "reverse",
         "house_start_mode": "whole_sign",
     },
-    "/api/compatibility/sukuyo": lambda: {
+    "/api/sukuyo/compatibility": lambda: {
         "person1_birth_year": 1990,
         "person1_birth_month": 6,
         "person1_birth_day": 15,

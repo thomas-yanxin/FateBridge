@@ -26,7 +26,7 @@ OpenAPI 发布 86 个业务 REST 路由，另有 `/api/tools`（机读能力发�
 
 ### 2.1 鉴权与错误格式
 
-`FATEBRIDGE_API_KEYS` 为空时 REST 不鉴权；非空时需发送 `X-API-Key: <secret>`（请求头名可通过 `API_KEY_HEADER_NAME` 修改）。`/health`、`/ready`、`/metrics`、`/docs`、`/redoc`、`/openapi.json` 及 `OPTIONS` 免检，其余接口均受保护；MCP 与 CLI 不使用 REST API Key。
+`FATEBRIDGE_API_KEYS` 为空时 REST 不鉴权；非空时需发送 `X-API-Key: <secret>`（请求头名可通过 `FATEBRIDGE_API_KEY_HEADER_NAME` 修改）。`/health`、`/ready`、`/metrics`、`/docs`、`/redoc`、`/openapi.json` 及 `OPTIONS` 免检，其余接口均受保护；MCP 与 CLI 不使用 REST API Key。
 
 模型校验与业务错误共享统一错误包络（`error`、`error_code`、`retryable`、`issues`）。全部 10 项顶层 `error_code`（`validation_error`、`unknown_tool`、`authentication_required`、`dependency_missing`、`ephemeris_calculation_failed`、`ephemeris_source_inconsistent`、`numerology_source_inconsistent`、`timeout`、`internal_error`、`usage_error`）、`issues[].code` 子码及恢复策略详见[接入协议 § 统一错误包络与恢复矩阵](../agent/protocol.md#统一错误包络与恢复矩阵)。
 
@@ -104,7 +104,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.2 核心占星与印度/果老请求家族
 
-`AstroChartRequest` 用于 `/api/astrology/chart`、`/api/astrology/thirteen-sector-chart`、`/api/astrology/hellenistic-chart` 与 `/api/astrology/hamburg-midpoint-chart`；`/api/astrology/guolao-chart` 使用独立的 `GuolaoChartRequest`（默认开启 `use_true_solar_time=true`），`/api/astrology/vedic-chart` 与 `/api/astrology/vimshottari-dasha` 使用 `VedicChartRequest` / `VimshottariDashaRequest`（Lahiri 恒星黄道）。以上入口均要求 `birth_year/month/day/hour` 必填，`birth_minute` 默认 `0`，`birth_longitude` / `birth_latitude` 条件必需，`AstroChartRequest` 默认 `use_true_solar_time=false`。
+`/api/astrology/chart` 使用 `AstroNatalChartRequest`，`/api/astrology/thirteen-sector-chart` 使用 `AstroSpecialtyRequest`，`/api/astrology/hellenistic-chart` 使用 `AstroChartRequest`，`/api/astrology/hamburg-midpoint-chart` 使用 `AstroGermanyRequest`；`/api/astrology/guolao-chart` 使用独立的 `GuolaoChartRequest`（默认开启 `use_true_solar_time=true`），`/api/astrology/vedic-chart` 与 `/api/astrology/vimshottari-dasha` 使用 `VedicChartRequest` / `VimshottariDashaRequest`（Lahiri 恒星黄道）。以上入口均要求 `birth_year/month/day/hour` 必填，`birth_minute` 默认 `0`，`birth_longitude` / `birth_latitude` 条件必需，西方本命盘家族默认 `use_true_solar_time=false`。
 
 ### 3.3 `WesternTimingRequest` 家族（`/api/astrology/timing*`）
 
@@ -112,11 +112,11 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 ### 3.4 占卜、历法与三式复合请求约定
 
-`solar_terms_for_year`、`lunar_calendar_time`、`liuyao`、`suzhan`、`astrology_dice` 与 `sanshi_combined_chart` 等事件/历法工具统一使用 `analysis_year`/`analysis_month`/`analysis_day`/`analysis_hour`/`analysis_minute`/`analysis_second` 与 `analysis_place`/`analysis_timezone`/`analysis_latitude`/`analysis_longitude`（`canping` 与 `heluo` 统一使用出生盘字段 `birth_year`..`birth_minute`、`birth_place`/`birth_timezone`/`birth_latitude`/`birth_longitude` 与 `gender`）。`suzhan` 在省略 `analysis_hour` 时仅做日期历法候选计算；已知钟时则需完整经纬度（或可解析 `analysis_place`）。`suzhan` 与 `astrology_dice` 同样支持严格 `snake_case` 的 `house_system` 与 `zodiac_type`（`tropical` / `sidereal`）。
+`lunar_calendar_time`、`liuyao`、`suzhan`、`astrology_dice` 与 `sanshi_combined_chart` 等事件/历法工具统一使用 `analysis_year`/`analysis_month`/`analysis_day`/`analysis_hour`/`analysis_minute`/`analysis_second` 与 `analysis_place`/`analysis_timezone`/`analysis_longitude`/`analysis_latitude`；`solar_terms_for_year` 仅支持 `analysis_year`、`analysis_place`/`analysis_timezone`/`analysis_latitude`/`analysis_longitude` 与 `jieqis`（不接受月/日/时/分/秒参数）；`canping` 与 `heluo` 统一使用出生盘字段 `birth_year`..`birth_minute`、`birth_place`/`birth_timezone`/`birth_latitude`/`birth_longitude` 与 `gender`。`suzhan` 在省略 `analysis_hour` 时仅做日期历法候选计算；已知钟时则需完整经纬度（或可解析 `analysis_place`）。`suzhan` 与 `astrology_dice` 同样支持严格 `snake_case` 的 `house_system` 与 `zodiac_type`（`tropical` / `sidereal`）。
 
 ### 3.5 双人关系请求
 
-`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy` 及单方或双方 `person1_birth_time_unknown` / `person2_birth_time_unknown` 未知时辰三柱合盘）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/compatibility/sukuyo` 使用 `person1_birth_year/month/day/hour/minute/timezone`、`person2_birth_year/month/day/hour/minute/timezone` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
+`/api/bazi/compatibility` 使用 `person1_*` / `person2_*`（支持 `person1_zi_hour_policy` / `person2_zi_hour_policy` 及单方或双方 `person1_birth_time_unknown` / `person2_birth_time_unknown` 未知时辰三柱合盘）与 `relationship_type`（`general`/`marriage`/`friendship`/`business`/`family`）；`/api/sukuyo/compatibility` 使用 `person1_birth_year/month/day/hour/minute/timezone`、`person2_birth_year/month/day/hour/minute/timezone` 与 `distance_rule`；`/api/astrology/relationship-chart` 三端统一使用 `inner_birth_*` / `outer_birth_*`。
 
 ## 4. REST 端点家族
 
@@ -128,7 +128,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/bazi/overview` | 综合命理分析 |
 | `POST` | `/api/bazi/source-comparison` | 明确四柱与已登记原典编释对照 |
 | `POST` | `/api/bazi/compatibility` | 双人八字配合分析 |
-| `POST` | `/api/compatibility/sukuyo` | 宿曜双人相性分析（三九之秘法） |
+| `POST` | `/api/sukuyo/compatibility` | 宿曜双人相性分析（三九之秘法） |
 
 ### 4.2 时运分析
 
@@ -146,7 +146,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `POST` | `/api/calendar/solar-terms` | 全年节气时刻表（响应位于 `jieqi_year`） |
+| `POST` | `/api/calendar/solar-terms` | 全年节气时刻表（响应位于 `solar_terms`） |
 | `POST` | `/api/calendar/lunar-time` | 农历与干支换算（`use_true_solar_time=true` 真太阳时 / `false` 直接地方时） |
 | `POST` | `/api/divination/gua` | 批量查询八卦/六十四卦结构与《周易》经文（`queries` / `lookup_mode`） |
 | `POST` | `/api/places/lookup` | [离线地名表](place-catalog.md)解析与经纬度/时区候选 |
@@ -219,7 +219,7 @@ REST 使用 `GET /api/tools`，CLI 使用 `list` / `discover [tool ...]`（支�
 | `POST` | `/api/astrology/events/horary-chart` | 卜卦盘（支持 `orb_profile` 与 `radicality_context`） |
 | `POST` | `/api/astrology/events/election-chart` | 择日盘 |
 
-事件工具统一支持 `analysis_calendar`（`proleptic_gregorian` / `julian`）、`analysis_clock_basis`（`civil` / `local_mean_solar` / `local_apparent_solar`）、`analysis_hour_origin`（`midnight` / `noon`）、整秒 `analysis_second` 及 `ut1_source`（`swiss_delta_t` / `iers_c04`）。
+其中 `horary_chart` 与 `election_chart` 支持事件钟时扩展字段 `analysis_calendar`（`proleptic_gregorian` / `julian`）、`analysis_clock_basis`（`civil` / `local_mean_solar` / `local_apparent_solar`）、`analysis_hour_origin`（`midnight` / `noon`）、整秒 `analysis_second` 及 `ut1_source`（`swiss_delta_t` / `iers_c04`）；`mundane_ingress_chart` 仅使用公历年份与 `ingress_term`/`house_system`/`zodiac_type`/`ut1_source`，`planetary_returns` 使用回归分析日期与时间窗而不接受 `analysis_calendar`。
 
 ### 4.9 全生命周期技法
 

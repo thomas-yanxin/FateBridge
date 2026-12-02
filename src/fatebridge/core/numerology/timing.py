@@ -248,28 +248,31 @@ def luck_timeline(
         "within_day_fraction_used": False,
     }
     start_wall = birth.replace(tzinfo=None) + relativedelta(years=offset["whole_years"])
-    periods = TimingAnalysis.calculate_dayun_sequence(
-        *month_pillar,
-        gender,
-        details["year_stem"],
-        periods=12,
-        start_age=offset["whole_years"],
-    )
+    periods: list[dict[str, Any]] = [
+        dict(row)
+        for row in TimingAnalysis.calculate_dayun_sequence(
+            *month_pillar,
+            gender,
+            details["year_stem"],
+            periods=12,
+            start_age=offset["whole_years"],
+        )
+    ]
     boundary, preserve_birth = TimingAnalysis._resolve_dayun_calendar_boundary(
         birth, start_wall, 0, zone
     )
     for index, row in enumerate(periods, start=1):
-        row["start_at"] = boundary.isoformat()
+        row["start"] = boundary.isoformat()
         boundary, _ = TimingAnalysis._resolve_dayun_calendar_boundary(
             birth, start_wall, 10 * index, zone
         )
-        row["end_at"] = boundary.isoformat()
+        row["end"] = boundary.isoformat()
     return {
         "profile_id": method,
         "method_id": "ziping_month_pillar_three_day_rounding_v1",
         "birth_at": birth.isoformat(),
         "timezone": zone,
-        "start_at": periods[0]["start_at"],
+        "start_at": periods[0]["start"],
         "calendar_offset": offset,
         "calendar_policy": offset["policy"]
         + "; integer_years_added_to_birth_civil_clock",
@@ -609,8 +612,8 @@ def build_canping_timing(
                 "index": i,
                 "branch": p["branch"],
                 "pillar": p["pillar"],
-                "start_at": p["start_at"],
-                "end_at": p["end_at"],
+                "start_at": p["start"],
+                "end_at": p["end"],
                 "start_age": p["age_range"]["start"],
                 "end_age": p["age_range"]["end"],
                 "num_shun": numbers["num_shun"],

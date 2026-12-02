@@ -56,6 +56,10 @@ class PlanetaryLongitudeAtTt(Protocol):
     def __call__(self, julian_day_tt: float, /) -> Angle: ...
 
 
+class PlanetaryLongitudeFloatAtTt(Protocol):
+    def __call__(self, julian_day_tt: float, /) -> float: ...
+
+
 class PlanetarySpeedAtTt(Protocol):
     def __call__(self, julian_day_tt: float, /) -> float: ...
 
@@ -253,7 +257,7 @@ def solve_planetary_events(
         rays: tuple[int, ...],
         kind: str,
         actors: tuple[str, ...],
-        longitude_float: PlanetarySpeedAtTt | None = None,
+        longitude_float: PlanetaryLongitudeFloatAtTt | None = None,
         precomputed_turns: list[TtRootBracket] | None = None,
     ) -> None:
         turns = extrema(a, b, rate) if precomputed_turns is None else precomputed_turns

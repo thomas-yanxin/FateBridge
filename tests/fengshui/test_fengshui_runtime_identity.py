@@ -88,7 +88,7 @@ def test_no_false_degradation_from_unused_solver_or_statistical_uncertainty(
     monkeypatch.setattr(
         calendar, "lichun_resolution", lambda *a: pytest.fail("unused solver called")
     )
-    result = calculate_minggua(birth_year=2000, gender="male")
+    result = calculate_minggua(effective_birth_year=2000, gender="male")
     with call_clock() as clock:
         assert (
             build_execution_metadata(

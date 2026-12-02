@@ -495,7 +495,12 @@ def test_removed_rollover_switch_is_rejected_on_every_transport(
 @pytest.mark.parametrize(
     "tool,inputs,canonical,removed",
     [
-        ("solar_terms_for_year", {"analysis_year": 2028}, "jieqi_year", {"jieqi24"}),
+        (
+            "solar_terms_for_year",
+            {"analysis_year": 2028},
+            "solar_terms",
+            {"jieqi24", "jieqi_year"},
+        ),
         (
             "lunar_calendar_time",
             {
@@ -533,8 +538,8 @@ def test_default_solar_term_year_preserves_requested_filter(surface_calls) -> No
     assert response.status_code == 200 and code == 0 and not protocol.is_error
     http = response.json()
     assert business(http) == business(cli) == business(protocol.structured_content)
-    assert [term["name"] for term in http["jieqi_year"]] == ["春分", "冬至"]
-    assert all(term["datetime_with_offset"] for term in http["jieqi_year"])
+    assert [term["name"] for term in http["solar_terms"]] == ["春分", "冬至"]
+    assert all(term["datetime_with_offset"] for term in http["solar_terms"])
     assert http["warnings"] == ["未识别的节气名称：未知节气"]
     assert "selected_jieqi" not in http and "result_delivery" not in http
 

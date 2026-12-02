@@ -9,23 +9,10 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fatebridge.utils.birth_input import canonical_gender
-from fatebridge.utils.data import get_nayin
+from fatebridge.utils.data import EARTHLY_BRANCHES, get_nayin
 from fatebridge.utils.errors import NumerologySourceError
 
-BRANCHES: tuple[str, ...] = (
-    "子",
-    "丑",
-    "寅",
-    "卯",
-    "辰",
-    "巳",
-    "午",
-    "未",
-    "申",
-    "酉",
-    "戌",
-    "亥",
-)
+BRANCHES: tuple[str, ...] = tuple(EARTHLY_BRANCHES)
 BRANCH_NUM: dict[str, int] = {
     branch: index + 1 for index, branch in enumerate(BRANCHES)
 }

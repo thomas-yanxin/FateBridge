@@ -213,7 +213,7 @@ class LiuyaoEvidence(PartialOutput):
     timing_candidates: dict[str, OpenJsonValue] | None = None
 
 
-class SixyaoLine(PartialOutput):
+class LiuyaoLine(PartialOutput):
     changed_branch: str | None = None
     changed_liuqin: str | None = None
     is_fuyin_line: bool | None = None
@@ -229,14 +229,14 @@ class SixyaoLine(PartialOutput):
     value: int | None = None
 
 
-class SixyaoTimeRuleset(PartialOutput):
+class LiuyaoTimeRuleset(PartialOutput):
     ruleset_id: str | None = None
     year_boundary: str | None = None
     source_url: str | None = None
     seed: MeihuaSeed | None = None
 
 
-class SixyaoCoinToss(PartialOutput):
+class LiuyaoCoinToss(PartialOutput):
     position: int | None = None
     name: str | None = None
     sum: int | None = None
@@ -245,13 +245,13 @@ class SixyaoCoinToss(PartialOutput):
     moving: bool | None = None
 
 
-class SixyaoCast(PartialOutput):
+class LiuyaoCast(PartialOutput):
     method: str | None = None
     source: str | None = None
     seed: int | None = None
     coin_source: str | None = None
-    tosses: list[SixyaoCoinToss] | None = None
-    time_ruleset: SixyaoTimeRuleset | None = None
+    tosses: list[LiuyaoCoinToss] | None = None
+    time_ruleset: LiuyaoTimeRuleset | None = None
 
 
 class GuaShenInfo(PartialOutput):
@@ -273,7 +273,7 @@ class ShiShenInfo(PartialOutput):
     shi_branch: str | None = None
 
 
-class SixyaoHexagramInfo(PartialOutput):
+class LiuyaoHexagramInfo(PartialOutput):
     changed_palace: str | None = None
     changed_palace_element: str | None = None
     changed_position: str | None = None
@@ -286,7 +286,7 @@ class SixyaoHexagramInfo(PartialOutput):
     shi_shen: ShiShenInfo | None = None
 
 
-class SixyaoDescription(PartialOutput):
+class LiuyaoDescription(PartialOutput):
     code: str | None = None
     name: str | None = None
     guaci: str | None = None
@@ -294,12 +294,12 @@ class SixyaoDescription(PartialOutput):
     raw: Hexagram | None = None
 
 
-class SixyaoDescriptions(PartialOutput):
-    current: SixyaoDescription | None = None
-    changed: SixyaoDescription | None = None
+class LiuyaoDescriptions(PartialOutput):
+    current: LiuyaoDescription | None = None
+    changed: LiuyaoDescription | None = None
 
 
-class SixyaoFlags(PartialOutput):
+class LiuyaoFlags(PartialOutput):
     liuchong_base: bool | None = None
     liuchong_changed: bool | None = None
     liuhe_base: bool | None = None
@@ -353,17 +353,17 @@ class LiuyaoOutput(ProjectedOutput):
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
     calendar_context: CalendarContext | None = None
-    cast: SixyaoCast | None = None
+    cast: LiuyaoCast | None = None
     changed_code: str | None = None
     changed_hexagram: Hexagram | None = None
     current_code: str | None = None
     current_hexagram: Hexagram | None = None
-    descriptions: SixyaoDescriptions | None = None
-    hexagram_info: SixyaoHexagramInfo | None = None
-    lines: list[SixyaoLine] | None = None
+    descriptions: LiuyaoDescriptions | None = None
+    hexagram_info: LiuyaoHexagramInfo | None = None
+    lines: list[LiuyaoLine] | None = None
     liuyao_evidence: LiuyaoEvidence | None = None
     moving_lines: list[int] | None = None
     nongli: Object | str | None = None
-    pattern_flags: SixyaoFlags | None = None
+    pattern_flags: LiuyaoFlags | None = None
     patterns: Object | list[JsonValue] | None = None
     question: JsonValue | str | None = None

@@ -260,7 +260,7 @@ class OptionalAnalysisClockFields(AnalysisDateFields):
 class RequiredAnalysisClockFields(BaseModel):
     """Shared required analysis clock fields for metaphysics engines."""
 
-    input_profile: ClassVar[str | None] = "analysis_clock"
+    input_profile: ClassVar[str | None] = "required_analysis_clock"
     profile_fields: ClassVar[tuple[str, ...] | None] = (
         "analysis_year",
         "analysis_month",

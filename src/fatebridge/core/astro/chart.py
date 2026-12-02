@@ -175,7 +175,7 @@ def _build_core_chart_payload(
         }
     effective_ascendant = layout["ascendant"]
     effective_midheaven = layout["midheaven"]
-    ayanamsha = layout["ayanamsha"] or 0.0
+    ayanamsha = layout["ayanamsa_degrees"] or 0.0
     house_cusps = (
         None if house_system_info["key"] == "whole_sign" else layout["house_cusps"]
     )
@@ -430,7 +430,7 @@ def _build_core_chart_payload(
             "chart_type": chart_variant,
             "zodiac": zodiacal_info["zodiac"],
             "zodiac_label_zh": zodiacal_info["label_zh"],
-            "ayanamsha": ayanamsha,
+            "ayanamsa_degrees": ayanamsha,
             "coordinate_precision": "unrounded_computation_and_numeric_output",
             "house_system": house_system_info["key"],
             "house_system_code": house_system_info["value"],
@@ -564,9 +564,9 @@ def _build_core_chart_payload(
                 "sidereal_house_method": layout.get(
                     "sidereal_house_method", "ayanamsha_offset_approximation"
                 ),
-                "ayanamsha_mean": layout.get("ayanamsha_mean"),
-                "ayanamsha_includes_nutation": layout.get(
-                    "ayanamsha_includes_nutation", False
+                "ayanamsa_mean_degrees": layout.get("ayanamsa_mean_degrees"),
+                "ayanamsa_includes_nutation": layout.get(
+                    "ayanamsa_includes_nutation", False
                 ),
                 **(
                     {
@@ -676,7 +676,7 @@ def _build_core_chart_payload(
         }
     if chart_variant == "india_chart":
         result["india"] = {
-            "ayanamsha": round(ayanamsha, 4),
+            "ayanamsa_degrees": round(ayanamsha, 4),
             "rising_nakshatra": (
                 _nakshatra(reference_ascendant)
                 if reference_ascendant is not None
@@ -774,7 +774,7 @@ def build_midpoint_payload(
             ),
             "zodiac": base_chart["chart_profile"]["zodiac"],
             "zodiac_label_zh": base_chart["chart_profile"].get("zodiac_label_zh"),
-            "ayanamsha": base_chart["chart_profile"].get("ayanamsha"),
+            "ayanamsa_degrees": base_chart["chart_profile"].get("ayanamsa_degrees"),
             **engine_profile,
         },
         "base_chart": slim_base_chart,

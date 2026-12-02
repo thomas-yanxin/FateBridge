@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from dateutil.tz import resolve_imaginary
 
-from fatebridge.analysis.timing_effects import TimingEffectsAnalysis
+from fatebridge.analysis.bazi_timing_effects import BaziTimingEffectsAnalysis
 from fatebridge.core.almanac import (
     build_calendar_context,
     get_bazi_month_boundaries,
@@ -43,7 +43,7 @@ def _resolve_active_dayun_context(
     moment: datetime,
 ) -> tuple[tuple[str, str] | None, Literal["dayun", "xiaoyun"], str | None]:
     normalized = birth_context.normalized_birth_time
-    dayun_res = TimingEffectsAnalysis.analyze_dayun_effects(
+    dayun_res = BaziTimingEffectsAnalysis.analyze_dayun_effects(
         birth_context.birth_pillars,
         normalized.input_datetime,
         birth_context.person.gender,
@@ -251,7 +251,7 @@ def calculate_liunian_analysis(
     provided_fields = resolution.reference["provided_fields"]
     year_only = provided_fields == ["analysis_year"]
 
-    liunian_result = TimingEffectsAnalysis.analyze_liunian_effects(
+    liunian_result = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
         target_year,
         original_element_counts=birth_context.original_element_counts,
@@ -299,7 +299,7 @@ def calculate_liunian_analysis(
         we_utc = we_local.astimezone(timezone.utc)
         yearly_timeline: list[dict[str, Any]] = []
         for yr in range(ws_local.year - 1, we_local.year + 2):
-            yr_result = TimingEffectsAnalysis.analyze_liunian_effects(
+            yr_result = BaziTimingEffectsAnalysis.analyze_liunian_effects(
                 birth_context.birth_pillars,
                 yr,
                 original_element_counts=birth_context.original_element_counts,
@@ -368,7 +368,7 @@ def calculate_liuyue_analysis(
         timezone_name=timezone_name,
         target_date=analysis_date,
     )
-    liunian_analysis = TimingEffectsAnalysis.analyze_liunian_effects(
+    liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
         birth_context.birth_pillars,
         analysis_year,
         original_element_counts=birth_context.original_element_counts,
@@ -379,7 +379,7 @@ def calculate_liuyue_analysis(
     dayun_pillar, dayun_layer, dayun_status = _resolve_active_dayun_context(
         birth_context, analysis_date
     )
-    liuyue_result = TimingEffectsAnalysis.analyze_liuyue_comprehensive(
+    liuyue_result = BaziTimingEffectsAnalysis.analyze_liuyue_comprehensive(
         birth_context.birth_pillars,
         analysis_year,
         analysis_month,
@@ -448,7 +448,7 @@ def calculate_liuyue_analysis(
             timezone_name=timezone_name,
             target_date=step_dt,
         )
-        step_liunian = TimingEffectsAnalysis.analyze_liunian_effects(
+        step_liunian = BaziTimingEffectsAnalysis.analyze_liunian_effects(
             birth_context.birth_pillars,
             step_dt.year,
             original_element_counts=birth_context.original_element_counts,
@@ -459,7 +459,7 @@ def calculate_liuyue_analysis(
         step_dy, step_dy_layer, step_dy_status = _resolve_active_dayun_context(
             birth_context, step_dt
         )
-        step_result = TimingEffectsAnalysis.analyze_liuyue_comprehensive(
+        step_result = BaziTimingEffectsAnalysis.analyze_liuyue_comprehensive(
             birth_context.birth_pillars,
             step_dt.year,
             step_dt.month,
@@ -622,7 +622,7 @@ def calculate_liuri_analysis(
         analysis_date,
         timezone_name=timezone_name,
     )
-    liuri_result = TimingEffectsAnalysis.analyze_liuri_effects(
+    liuri_result = BaziTimingEffectsAnalysis.analyze_liuri_effects(
         birth_context.birth_pillars,
         analysis_date,
         timezone_name=timezone_name,
@@ -703,7 +703,7 @@ def calculate_liuri_analysis(
                     timezone_name,
                 )
             )
-            step_res = TimingEffectsAnalysis.analyze_liuri_effects(
+            step_res = BaziTimingEffectsAnalysis.analyze_liuri_effects(
                 birth_context.birth_pillars,
                 step_dt,
                 timezone_name=timezone_name,
@@ -757,7 +757,7 @@ def calculate_liushi_analysis(
         analysis_date,
         timezone_name=timezone_name,
     )
-    liushi_result = TimingEffectsAnalysis.analyze_liushi_effects(
+    liushi_result = BaziTimingEffectsAnalysis.analyze_liushi_effects(
         birth_context.birth_pillars,
         analysis_date,
         timezone_name=timezone_name,
@@ -807,7 +807,7 @@ def calculate_liushi_analysis(
             )
             if overlaps_window(cursor_utc, slot_end_utc, ws_utc, we_utc):
                 local_dt = cursor_utc.astimezone(zone)
-                step_res = TimingEffectsAnalysis.analyze_liushi_effects(
+                step_res = BaziTimingEffectsAnalysis.analyze_liushi_effects(
                     birth_context.birth_pillars,
                     local_dt,
                     timezone_name=timezone_name,

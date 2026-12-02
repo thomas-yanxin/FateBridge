@@ -9,7 +9,7 @@ from fatebridge.application.examples import example_input
 from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.services.bazi import _resolve_analysis_date, calculate_bazi_birth
-from fatebridge.services.timing import (
+from fatebridge.services.bazi_timing import (
     calculate_comprehensive_timing,
     calculate_dayun_analysis,
 )
@@ -110,8 +110,8 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
 
     unfiltered = execute_with_receipt(spec, spec.request_model(analysis_year=2026))
     unfiltered_default = deliver_response(unfiltered, spec=spec)
-    assert "jieqi_year" in unfiltered_default
-    assert len(unfiltered_default["jieqi_year"]) == 24
+    assert "solar_terms" in unfiltered_default
+    assert len(unfiltered_default["solar_terms"]) == 24
     assert "selected_jieqi" not in unfiltered_default
     assert unfiltered_default["run_metadata"]["omitted_views"] == [
         "audit",
@@ -123,8 +123,11 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
     )
     filtered_default = deliver_response(filtered, spec=spec)
     filtered_full = deliver_response(filtered, spec=spec, include=["*"])
-    assert "jieqi_year" in filtered_default
-    assert [term["name"] for term in filtered_default["jieqi_year"]] == ["立春", "冬至"]
+    assert "solar_terms" in filtered_default
+    assert [term["name"] for term in filtered_default["solar_terms"]] == [
+        "立春",
+        "冬至",
+    ]
     assert "selected_jieqi" not in filtered_default
     assert filtered_default["run_metadata"]["omitted_views"] == [
         "audit",
@@ -136,7 +139,7 @@ def test_solar_terms_for_year_conditional_emission_and_validation() -> None:
         spec, spec.request_model(analysis_year=2026, jieqis=["不存在节气"])
     )
     unknown_default = deliver_response(unknown_only, spec=spec)
-    assert unknown_default["jieqi_year"] == []
+    assert unknown_default["solar_terms"] == []
     assert "selected_jieqi" not in unknown_default
     assert unknown_default["warnings"]
     assert "omitted_fields" not in unknown_default["run_metadata"]

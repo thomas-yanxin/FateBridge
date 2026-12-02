@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import Field
 
 from fatebridge.core.contracts.astro import (
@@ -37,11 +39,6 @@ class WesternPoint(PartialOutput):
     lot_label: str | None = None
     angularity: str | None = None
     angularity_label: str | None = None
-
-
-class Sect(PartialOutput):
-    key: str | None = None
-    label: str | None = None
 
 
 class WesternCalculationBasis(AuditOutput):
@@ -82,7 +79,8 @@ class NatalReference(PartialOutput):
     uranus: WesternPoint | None = None
     neptune: WesternPoint | None = None
     pluto: WesternPoint | None = None
-    sect: Sect | None = None
+    sect: Literal["day", "night"] | None = None
+    sect_label: str | None = None
     lots: dict[str, WesternPoint] | None = None
 
 

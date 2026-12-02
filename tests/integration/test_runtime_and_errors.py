@@ -41,17 +41,19 @@ def test_load_runtime_env_reads_local_env_without_overriding_existing_values(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     env_path = tmp_path / ".env"
-    env_path.write_text("API_PORT=9000\nLOG_LEVEL=debug\n", encoding="utf-8")
+    env_path.write_text(
+        "FATEBRIDGE_API_PORT=9000\nFATEBRIDGE_LOG_LEVEL=debug\n", encoding="utf-8"
+    )
 
-    monkeypatch.setenv("API_PORT", "0")
-    monkeypatch.delenv("API_PORT")
-    monkeypatch.setenv("LOG_LEVEL", "WARNING")
+    monkeypatch.setenv("FATEBRIDGE_API_PORT", "0")
+    monkeypatch.delenv("FATEBRIDGE_API_PORT")
+    monkeypatch.setenv("FATEBRIDGE_LOG_LEVEL", "WARNING")
 
     dotenv_settings = load_runtime_env(env_path)
 
-    assert dotenv_settings["API_PORT"] == "9000"
-    assert os.environ["API_PORT"] == "9000"
-    assert os.environ["LOG_LEVEL"] == "WARNING"
+    assert dotenv_settings["FATEBRIDGE_API_PORT"] == "9000"
+    assert os.environ["FATEBRIDGE_API_PORT"] == "9000"
+    assert os.environ["FATEBRIDGE_LOG_LEVEL"] == "WARNING"
 
 
 @pytest.mark.parametrize(

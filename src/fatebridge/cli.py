@@ -232,6 +232,23 @@ def _project_multi_call_fields(
     return projected
 
 
+def _index_batch_results(resolved_results: list[object]) -> dict[str, object]:
+    indexed: dict[str, object] = {}
+    for idx, entry in enumerate(resolved_results):
+        if not isinstance(entry, dict):
+            continue
+        raw_id = entry.get("id")
+        key = (
+            raw_id
+            if isinstance(raw_id, str) and raw_id and raw_id not in indexed
+            else f"{entry.get('tool', 'call')}#{idx}"
+        )
+        while key in indexed:
+            key = f"{key}#{idx}"
+        indexed[key] = entry.get("result") if entry.get("ok") else entry.get("error")
+    return indexed
+
+
 def _run_read_command(args: object) -> int:
     from fatebridge.application.columnar import encode_columnar
     from fatebridge.application.projection import project_fields
@@ -258,20 +275,10 @@ def _run_read_command(args: object) -> int:
             shared_map,
         )
         assert isinstance(resolved_results, list)
+        by_id = _index_batch_results(resolved_results)
 
         if call_ids:
-            by_id: dict[str, object] = {}
-            available: list[str] = []
-            for entry in resolved_results:
-                if not isinstance(entry, dict):
-                    continue
-                entry_id = entry.get("id")
-                if isinstance(entry_id, str):
-                    if entry_id not in by_id:
-                        available.append(entry_id)
-                    by_id[entry_id] = (
-                        entry.get("result") if entry.get("ok") else entry.get("error")
-                    )
+            available = list(by_id)
             issues: list[dict[str, object]] = []
             for cid in dict.fromkeys(call_ids):
                 if cid not in by_id:
@@ -299,22 +306,7 @@ def _run_read_command(args: object) -> int:
             else:
                 target = {cid: by_id[cid] for cid in dict.fromkeys(call_ids)}
         else:
-            all_map: dict[str, object] = {}
-            for idx, entry in enumerate(resolved_results):
-                if not isinstance(entry, dict):
-                    continue
-                raw_id = entry.get("id")
-                key = (
-                    raw_id
-                    if isinstance(raw_id, str) and raw_id and raw_id not in all_map
-                    else f"{entry.get('tool', 'call')}#{idx}"
-                )
-                while key in all_map:
-                    key = f"{key}#{idx}"
-                all_map[key] = (
-                    entry.get("result") if entry.get("ok") else entry.get("error")
-                )
-            target = all_map
+            target = by_id
     else:
         if call_ids:
             return emit_error(

@@ -12,12 +12,12 @@ from fatebridge.application.execution import execute_with_receipt
 from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.requests.bazi import BaziBirthRequest, BaziOverviewRequest
-from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
-from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
-from fatebridge.core.requests.timing import (
+from fatebridge.core.requests.bazi_timing import (
     LiuyueAnalysisRequest,
     TimingAnalysisRequest,
 )
+from fatebridge.core.requests.compatibility import TwoPersonCompatibilityRequest
+from fatebridge.core.requests.sanshi import LiurenYearlyTimingRequest
 from fatebridge.services.tool_catalog import get_specs
 
 

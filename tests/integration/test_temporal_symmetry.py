@@ -14,8 +14,8 @@ from fatebridge.application.response_delivery import deliver_response
 from fatebridge.core.execution_context import ExecutionOptions
 from fatebridge.core.fengshui.bazhai import minggua
 from fatebridge.core.fengshui.models import MingguaRequest
+from fatebridge.core.requests.bazi_timing import LiunianAnalysisRequest
 from fatebridge.core.requests.birth import AstroBirthRequest
-from fatebridge.core.requests.timing import LiunianAnalysisRequest
 from fatebridge.services.tool_catalog import all_catalog, get_spec
 
 SPECS = {spec.name: spec for spec in all_catalog()}
@@ -325,7 +325,7 @@ def test_astro_birth_request_place_and_gender_symmetry_without_eager_catalog() -
 
 
 def test_minggua_and_subject_profile_accept_canonical_gender() -> None:
-    req_en = MingguaRequest(birth_year=1990, gender="male")
+    req_en = MingguaRequest(effective_birth_year=1990, gender="male")
     assert req_en.gender == "male"
     assert minggua(req_en)["status"] in {"complete", "partial"}
 

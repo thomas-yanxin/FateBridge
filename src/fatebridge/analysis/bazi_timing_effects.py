@@ -128,7 +128,7 @@ def _hidden_stems_with_ten_gods(day_stem: str, branch: str) -> list[dict[str, st
     ]
 
 
-class TimingEffectsAnalysis:
+class BaziTimingEffectsAnalysis:
     """时运影响分析类"""
 
     analyze_element_strength_changes = staticmethod(analyze_element_strength_changes)
@@ -188,9 +188,9 @@ class TimingEffectsAnalysis:
                 (
                     index
                     for index, item in enumerate(sequence)
-                    if utc_ordering_key(parse_iso_datetime(item["start_at"]))
+                    if utc_ordering_key(parse_iso_datetime(item["start"]))
                     <= instant
-                    < utc_ordering_key(parse_iso_datetime(item["end_at"]))
+                    < utc_ordering_key(parse_iso_datetime(item["end"]))
                 ),
                 len(sequence),
             )
@@ -238,10 +238,12 @@ class TimingEffectsAnalysis:
             timing_pillars = {
                 "xiaoyun": {"stem": xiaoyun["stem"], "branch": xiaoyun["branch"]}
             }
-            element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
-                birth_pillars,
-                timing_pillars,
-                original_element_counts=original_element_counts,
+            element_effects = (
+                BaziTimingEffectsAnalysis.analyze_element_strength_changes(
+                    birth_pillars,
+                    timing_pillars,
+                    original_element_counts=original_element_counts,
+                )
             )
             return {
                 "status": "before_dayun",
@@ -263,7 +265,7 @@ class TimingEffectsAnalysis:
         current_dayun = sequence[period_index]
         years_in_period = (
             elapsed_days_between(
-                parse_iso_datetime(current_dayun["start_at"]),
+                parse_iso_datetime(current_dayun["start"]),
                 localize_datetime(analysis_moment, timezone_name),
             )
             / 365.2425
@@ -273,7 +275,7 @@ class TimingEffectsAnalysis:
         timing_pillars = {
             "dayun": {"stem": current_dayun["stem"], "branch": current_dayun["branch"]}
         }
-        element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+        element_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_pillars,
             timing_pillars,
             original_element_counts=original_element_counts,
@@ -351,7 +353,7 @@ class TimingEffectsAnalysis:
         timing_pillars = {
             "liunian": {"stem": liunian_info["stem"], "branch": liunian_info["branch"]}
         }
-        element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+        element_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_pillars,
             timing_pillars,
             original_element_counts=original_element_counts,
@@ -392,7 +394,7 @@ class TimingEffectsAnalysis:
         timing_pillars = {
             "liuyue": {"stem": liuyue_info["stem"], "branch": liuyue_info["branch"]}
         }
-        element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+        element_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_pillars,
             timing_pillars,
             original_element_counts=original_element_counts,
@@ -426,7 +428,7 @@ class TimingEffectsAnalysis:
         timing_pillars = {
             "liuri": {"stem": liuri_info["stem"], "branch": liuri_info["branch"]}
         }
-        element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+        element_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_pillars,
             timing_pillars,
             original_element_counts=original_element_counts,
@@ -462,7 +464,7 @@ class TimingEffectsAnalysis:
         timing_pillars = {
             "liushi": {"stem": liushi_info["stem"], "branch": liushi_info["branch"]}
         }
-        element_effects = TimingEffectsAnalysis.analyze_element_strength_changes(
+        element_effects = BaziTimingEffectsAnalysis.analyze_element_strength_changes(
             birth_pillars,
             timing_pillars,
             original_element_counts=original_element_counts,
@@ -490,7 +492,7 @@ class TimingEffectsAnalysis:
         dayun_layer: Literal["dayun", "xiaoyun"] = "dayun",
         dayun_status: str | None = None,
     ) -> dict[str, Any]:
-        liuyue_analysis = TimingEffectsAnalysis.analyze_liuyue_effects(
+        liuyue_analysis = BaziTimingEffectsAnalysis.analyze_liuyue_effects(
             birth_pillars,
             target_year,
             target_month,
@@ -508,7 +510,7 @@ class TimingEffectsAnalysis:
         liuyue_b = liuyue_analysis["liuyue_info"]["branch"]
         if include_liunian:
             if liunian_analysis is None:
-                liunian_analysis = TimingEffectsAnalysis.analyze_liunian_effects(
+                liunian_analysis = BaziTimingEffectsAnalysis.analyze_liunian_effects(
                     birth_pillars,
                     target_year,
                     original_element_counts=original_element_counts,

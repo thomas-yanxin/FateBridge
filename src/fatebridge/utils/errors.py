@@ -140,7 +140,7 @@ class EphemerisSourceError(DomainSourceError, ValueError):
         "de441_archive_missing": "Required DE441 coefficient chunk is missing. Set FATEBRIDGE_DE441_DIR to the matching release's coefficient archive directory",
         "jpl_kinematics_outside_source": "Requested analytic kinematics are outside the selected DE441 source interval",
         "jpl_mixed_request": "Strict JPL mode cannot mix an explicit analytical ephemeris request",
-        "jpl_swiss_file_requirement_conflict": "Explicit JPL selection cannot satisfy require_swiss_files=true; that option requires Swiss compressed data files",
+        "jpl_swiss_file_requirement_conflict": 'Explicit JPL selection cannot satisfy ephemeris_policy="require_data_files"; that policy requires Swiss compressed data files',
         "jpl_native_fallback": "Native calculation downgraded from the selected strict JPL kernel",
         "jpl_native_failed": "Native calculation failed with the selected strict JPL kernel",
         "invalid_range": "Invalid physical ephemeris file range",

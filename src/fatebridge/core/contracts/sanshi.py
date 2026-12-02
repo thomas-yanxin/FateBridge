@@ -60,8 +60,8 @@ from fatebridge.core.metaphysics.jinkou.patterns import (
     GUISHEN_IDENTITIES,
     wuzidun_stem,
 )
-from fatebridge.core.metaphysics.liureng.board import _liureng_month_general_on_hour
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.board import _liuren_month_general_on_hour
+from fatebridge.core.metaphysics.liuren.stars import (
     life_stage_cycle,
     nominal_seasonal_evidence,
 )
@@ -520,7 +520,7 @@ def _liuren(
     if general is not None:
         _same(board, "emptiness_evidence.month_general_branch", general)
     sky = (
-        _liureng_month_general_on_hour(hour_branch=hour, month_general_branch=general)
+        _liuren_month_general_on_hour(hour_branch=hour, month_general_branch=general)
         if hour is not None and general is not None
         else None
     )

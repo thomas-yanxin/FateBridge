@@ -132,7 +132,7 @@ def test_composite_defaults_to_mc_latitude_and_unwraps_six_month_cusps() -> None
         trop["chart"]["chart_profile"]["derivation_policy"]["mercury_venus_policy"]
         == "relocate_180_when_sun_elongation_gt_90_deg"
     )
-    ayan = sid["inner_chart"]["chart_profile"]["ayanamsha"]
+    ayan = sid["inner_chart"]["chart_profile"]["ayanamsa_degrees"]
     asc_diff = (
         trop["chart"]["angles"]["ascendant"]["longitude"]
         - sid["chart"]["angles"]["ascendant"]["longitude"]

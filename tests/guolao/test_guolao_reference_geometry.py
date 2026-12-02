@@ -48,7 +48,7 @@ def test_real_polar_placidus_error_retains_core_and_independent_angles(
 ) -> None:
     result = chart(birth_latitude=latitude, zodiac_type=zodiac_type)
     reference = chart(
-        birth_latitude=latitude, zodiac_type=zodiac_type, house_system="alcabitus"
+        birth_latitude=latitude, zodiac_type=zodiac_type, house_system="alcabitius"
     )
     assert "error" not in result
     assert "guolao" not in result
@@ -258,7 +258,7 @@ def test_sidereal_only_house_error_preserves_selected_angles_and_core(
     original = runtime.ephemeris_call
     injected = []
     expected = chart(
-        birth_latitude=31.22, zodiac_type="sidereal", house_system="alcabitus"
+        birth_latitude=31.22, zodiac_type="sidereal", house_system="alcabitius"
     )
 
     def fail_sidereal(operation, *args, **kwargs):

@@ -12,8 +12,8 @@ from fatebridge.core.metaphysics.common import (
     MetaphysicsSeed,
     liuqin_against_day,
 )
-from fatebridge.core.metaphysics.liureng.stars import STEM_HOUSES as DAY_STEM_HOUSE
-from fatebridge.core.metaphysics.liureng.stars import (
+from fatebridge.core.metaphysics.liuren.stars import STEM_HOUSES as DAY_STEM_HOUSE
+from fatebridge.core.metaphysics.liuren.stars import (
     branch_relations,
     build_auxiliary_stars,
     build_life_stages,
@@ -23,7 +23,7 @@ from fatebridge.core.metaphysics.liureng.stars import (
     god_yin_spirits,
     seasonal_evidence,
 )
-from fatebridge.core.metaphysics.liureng.transmissions import (
+from fatebridge.core.metaphysics.liuren.transmissions import (
     ShehaiMethod,
     classify_transmission_pattern,
     select_transmissions,
@@ -31,7 +31,7 @@ from fatebridge.core.metaphysics.liureng.transmissions import (
     transmission_relations,
 )
 from fatebridge.core.metaphysics.ren_calendar import (
-    LIURENG_MONTH_GENERAL_BY_TERM,
+    LIUREN_MONTH_GENERAL_BY_TERM,
     MonthGeneralMode,
     compact_calendar_policy,
     compute_month_general,
@@ -62,10 +62,10 @@ from fatebridge.utils.data import (
     xun_head_for_ganzhi,
 )
 
-LIURENG_GUIREN_REVERSED_EARTH = frozenset("巳午未申酉戌")
+LIUREN_GUIREN_REVERSED_EARTH = frozenset("巳午未申酉戌")
 
 
-def _liureng_month_general_on_hour(
+def _liuren_month_general_on_hour(
     *, hour_branch: str, month_general_branch: str
 ) -> dict[str, str]:
     earth_order = rotate_sequence(EARTHLY_BRANCHES, hour_branch)
@@ -99,11 +99,11 @@ def twelve_god_layout(
     ):
         raise ValueError("十二神将布置需要明确的时支、月将、日干与昼夜条件")
     start = noble_start(day_stem, is_diurnal, guiren_profile)
-    sky = _liureng_month_general_on_hour(
+    sky = _liuren_month_general_on_hour(
         hour_branch=hour_branch, month_general_branch=month_general_branch
     )
     earth = next(branch for branch, upper in sky.items() if upper == start)
-    reverse = earth in LIURENG_GUIREN_REVERSED_EARTH
+    reverse = earth in LIUREN_GUIREN_REVERSED_EARTH
     branches = rotate_sequence(EARTHLY_BRANCHES, start, reverse=reverse)
     return {
         "sky_by_earth": sky,
@@ -128,7 +128,7 @@ def _branch_relation(
     return "平"
 
 
-def _liureng_judge_lesson(
+def _liuren_judge_lesson(
     *, upper_branch: str, lower_branch: str, relation: str
 ) -> tuple[str, str]:
     with_lower = _branch_relation(upper_branch, lower_branch, same_label="伏吟")
@@ -145,7 +145,7 @@ def _liureng_judge_lesson(
     return "课内关系", "本课关系供取传参照。"
 
 
-def _liureng_upper_lower_relation(upper_branch: str, lower_branch: str) -> str:
+def _liuren_upper_lower_relation(upper_branch: str, lower_branch: str) -> str:
     upper_element = branch_element_text(upper_branch)
     lower_element = (
         stem_element_text(lower_branch)
@@ -197,7 +197,7 @@ def derive_selection(
         lesson_specs, start=1
     ):
         relation = liuqin_against_day(day_element, branch_element_text(upper_branch))
-        style_hint, style_basis = _liureng_judge_lesson(
+        style_hint, style_basis = _liuren_judge_lesson(
             upper_branch=upper_branch,
             lower_branch=lower_branch,
             relation=relation,
@@ -211,7 +211,7 @@ def derive_selection(
                 "anchor_branch": anchor_branch,
                 "text": f"{upper_branch}加{day_stem if lesson_index == 1 else lower_branch}",
                 "relation": relation,
-                "upper_lower_relation": _liureng_upper_lower_relation(
+                "upper_lower_relation": _liuren_upper_lower_relation(
                     upper_branch,
                     day_stem if lesson_index == 1 else lower_branch,
                 ),
@@ -266,7 +266,7 @@ def derive_selection(
     }
 
 
-def _liureng_board_cache_key(
+def _liuren_board_cache_key(
     seed: MetaphysicsSeed,
     gender: str = "unknown",
     month_general_override: str | None = None,
@@ -296,11 +296,11 @@ def _liureng_board_cache_key(
 
 
 @batch_cached(
-    "liuren.build_liureng_board",
-    _liureng_board_cache_key,
+    "liuren.build_liuren_board",
+    _liuren_board_cache_key,
     copy_result=True,
 )
-def build_liureng_board(
+def build_liuren_board(
     seed: MetaphysicsSeed,
     gender: str = "unknown",
     month_general_override: str | None = None,
@@ -502,7 +502,7 @@ def build_liureng_board(
         "classification": classification,
         "board_order": "天盘顺布",
         "guiren_order": "逆" if guiren_reverse else "顺",
-        "ruleset": ruleset_metadata("liureng"),
+        "ruleset": ruleset_metadata("liuren"),
         "kongwang": kongwang,
         "xun_head": xun_head,
         "month_building_element": branch_element_text(month_branch),
@@ -568,12 +568,12 @@ def build_liureng_board(
 
 __all__ = [
     "DAY_STEM_HOUSE",
-    "LIURENG_GUIREN_REVERSED_EARTH",
-    "LIURENG_MONTH_GENERAL_BY_TERM",
+    "LIUREN_GUIREN_REVERSED_EARTH",
+    "LIUREN_MONTH_GENERAL_BY_TERM",
     "TwelveGodLayout",
-    "_liureng_month_general_on_hour",
-    "_liureng_upper_lower_relation",
-    "build_liureng_board",
+    "_liuren_month_general_on_hour",
+    "_liuren_upper_lower_relation",
+    "build_liuren_board",
     "compact_calendar_policy",
     "compute_month_general",
     "derive_selection",

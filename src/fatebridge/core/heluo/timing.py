@@ -14,12 +14,13 @@ from fatebridge.core.heluo.chart import _flip_line, _ying, assess_nayin_relation
 from fatebridge.core.heluo.texts import GAN, ZHI, lines_to_gua, yao_text
 from fatebridge.core.time_window import overlaps_window
 from fatebridge.core.zhouyi import classical_hexagram
+from fatebridge.utils.data import EARTHLY_BRANCHES
 from fatebridge.utils.errors import NumerologySourceError
 
 RULESET_ID = "heluo_xiaoxiang_nlc_sequence_v1"
 CLOCK_RULESET_ID = "heluo_wenming_baike_clock_v1"
 CLOCK_SOURCE_PATH = Path(__file__).resolve().parents[2] / "data/heluo/clock-v1.json"
-BRANCHES = "子丑寅卯辰巳午未申酉戌亥"
+BRANCHES = tuple(EARTHLY_BRANCHES)
 LONG_BRANCHES = ("寅", "申", "巳", "亥")
 CYCLE = tuple(GAN[i % 10] + ZHI[i % 12] for i in range(60))
 

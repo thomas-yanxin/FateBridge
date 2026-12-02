@@ -28,15 +28,15 @@
     "9": "火"
   },
   "fixed_earth_numbers": {
-    "N": 1,
-    "NE": 8,
-    "E": 3,
-    "SE": 4,
-    "S": 9,
-    "SW": 2,
-    "W": 7,
-    "NW": 6,
-    "C": 5
+    "north": 1,
+    "northeast": 8,
+    "east": 3,
+    "southeast": 4,
+    "south": 9,
+    "southwest": 2,
+    "west": 7,
+    "northwest": 6,
+    "c": 5
   },
   "host_guest_matrix": {
     "木": {
@@ -100,14 +100,14 @@
     "center": "not_covered"
   },
   "sector_mountains": {
-    "N": "壬子癸",
-    "NE": "丑艮寅",
-    "E": "甲卯乙",
-    "SE": "辰巽巳",
-    "S": "丙午丁",
-    "SW": "未坤申",
-    "W": "庚酉辛",
-    "NW": "戌乾亥"
+    "north": "壬子癸",
+    "northeast": "丑艮寅",
+    "east": "甲卯乙",
+    "southeast": "辰巽巳",
+    "south": "丙午丁",
+    "southwest": "未坤申",
+    "west": "庚酉辛",
+    "northwest": "戌乾亥"
   },
   "lower_clauses": [
     {

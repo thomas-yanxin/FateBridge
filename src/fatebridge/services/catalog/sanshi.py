@@ -44,11 +44,11 @@ def validate_ren_anchors(
 calculate_jinkou_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_jinkou_analysis"
 )
-calculate_liureng_gods = service_ref(
-    "fatebridge.services.sanshi", "calculate_liureng_gods"
+calculate_liuren_gods = service_ref(
+    "fatebridge.services.sanshi", "calculate_liuren_gods"
 )
-calculate_liureng_runyear = service_ref(
-    "fatebridge.services.sanshi", "calculate_liureng_runyear"
+calculate_liuren_runyear = service_ref(
+    "fatebridge.services.sanshi", "calculate_liuren_runyear"
 )
 calculate_qimen_analysis = service_ref(
     "fatebridge.services.sanshi", "calculate_qimen_analysis"
@@ -123,7 +123,7 @@ _LIUREN_YEARLY_OMIT_VIEWS: dict[str, OmitView] = {
 SPECS: list[ToolSpec] = [
     ToolSpec(
         name="liuren_chart",
-        bind=bind_kwargs(calculate_liureng_gods),
+        bind=bind_kwargs(calculate_liuren_gods),
         request_model_loader=request_model_ref(_SANSHI_REQ, "LiurenChartRequest"),
         output_model_loader=request_model_ref(_SANSHI_OUT, "LiurenChartOutput"),
         required_output_fields=("four_lessons", "three_transmissions"),
@@ -148,12 +148,15 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/liuren/chart",
         omit_views=_LIUREN_CHART_OMIT_VIEWS,
         output_validators=(validate_ren_anchors,),
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            true_solar_time_scope="analysis",
+        ),
     ),
     ToolSpec(
         name="liuren_yearly_timing",
         bind=bind_person(
-            calculate_liureng_runyear,
+            calculate_liuren_runyear,
             also_pass=("use_true_solar_time", "birth_utc_offset"),
         ),
         request_model_loader=request_model_ref(
@@ -181,7 +184,10 @@ SPECS: list[ToolSpec] = [
         rest_path="/api/liuren/timing/yearly",
         omit_views=_LIUREN_YEARLY_OMIT_VIEWS,
         output_validators=(validate_ren_anchors,),
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            true_solar_time_scope="analysis",
+        ),
     ),
     ToolSpec(
         name="qimen",
@@ -209,6 +215,7 @@ SPECS: list[ToolSpec] = [
         ),
         cpu_bound=True,
         rest_path="/api/qimen",
+        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
         omit_views={
             "hidden_stems": OmitView(
                 paths=(
@@ -265,6 +272,7 @@ SPECS: list[ToolSpec] = [
         ),
         cpu_bound=True,
         rest_path="/api/taiyi",
+        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
         omit_views={
             "gates_and_patterns": OmitView(
                 paths=(
@@ -351,7 +359,10 @@ SPECS: list[ToolSpec] = [
             ),
         },
         output_validators=(validate_ren_anchors,),
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="birth_fields",
+            true_solar_time_scope="analysis",
+        ),
     ),
     ToolSpec(
         name="sanshi_combined_chart",
@@ -445,6 +456,9 @@ SPECS: list[ToolSpec] = [
             ),
         },
         output_validators=(validate_ren_anchors,),
-        batch_policy=BatchInputPolicy(subject_mode="none"),
+        batch_policy=BatchInputPolicy(
+            subject_mode="none",
+            true_solar_time_scope="analysis",
+        ),
     ),
 ]

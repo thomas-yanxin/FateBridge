@@ -8,7 +8,7 @@ import pytest
 
 from fatebridge.core.metaphysics.ren_calendar import derive_birth_year_fate_from_date
 from fatebridge.core.requests.sanshi import JinkouAnalysisRequest, LiurenChartRequest
-from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liureng_gods
+from fatebridge.services.sanshi import calculate_jinkou_analysis, calculate_liuren_gods
 
 
 def test_derive_birth_year_fate_agreement_and_cny_vs_lichun_disagreement() -> None:
@@ -82,6 +82,6 @@ def test_jinkou_and_liuren_chart_birth_date_integration() -> None:
         analysis_place="杭州西湖区",
         birth_date="2003-02-02",
     )
-    lr_res = calculate_liureng_gods(**lr_req.service_inputs())
+    lr_res = calculate_liuren_gods(**lr_req.service_inputs())
     assert "error" not in lr_res
     assert lr_res["birth_year_derivation"]["boundary_disagreement"] is True

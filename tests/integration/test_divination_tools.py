@@ -4,7 +4,7 @@ from fatebridge.core.astro.local_chart import (
     build_local_chart_response as _build_local_chart_response,
 )
 from fatebridge.core.ephemeris_runtime import swe
-from fatebridge.core.liuyao.sixyao import build_sixyao_result
+from fatebridge.core.liuyao.engine import build_liuyao_result
 from fatebridge.core.public_output import public_payload
 from fatebridge.services.astrodice import calculate_otherbu_analysis
 from fatebridge.services.meihua import calculate_meihua_analysis
@@ -12,7 +12,7 @@ from fatebridge.services.sanshi import calculate_sanshiunited_analysis
 from fatebridge.services.sukuyo import calculate_suzhan_analysis
 from fatebridge.services.yijing import (
     calculate_gua_lookup,
-    calculate_sixyao_analysis,
+    calculate_liuyao_analysis,
     calculate_tongshefa_analysis,
 )
 from fatebridge.utils.civil_time import normalize_date_text as _normalize_date_text
@@ -49,10 +49,10 @@ def _house_id_for_longitude(houses, longitude):
         span = (next_cusp - current_cusp) % 360.0 or 360.0
         distance = (float(longitude) - current_cusp) % 360.0
         if distance < span:
-            return f"house_{house['house']}"
+            return int(house["house"])
         else:
             pass
-    return f"house_{houses[0]['house']}"
+    return int(houses[0]["house"])
 
 
 def _local_golden_projection():
@@ -62,7 +62,7 @@ def _local_golden_projection():
         shaoyang="zhen",
         shaoyin="zhen",
     )
-    sixyao_result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
+    liuyao_result = calculate_liuyao_analysis(**_ANALYSIS_CLOCK)
     suzhan_result = calculate_suzhan_analysis(
         **_ANALYSIS_GEO,
         chart_variant="guolao",
@@ -95,12 +95,12 @@ def _local_golden_projection():
             "base_right": tongshefa_result["base_right"]["name"],
             "main_relation": tongshefa_result["main_relation"],
         },
-        "sixyao": {
-            "current_code": sixyao_result["current_code"],
-            "changed_code": sixyao_result["changed_code"],
-            "moving_lines": sixyao_result["moving_lines"],
-            "current_name": sixyao_result["current_hexagram"]["name"],
-            "changed_name": sixyao_result["changed_hexagram"]["name"],
+        "liuyao": {
+            "current_code": liuyao_result["current_code"],
+            "changed_code": liuyao_result["changed_code"],
+            "moving_lines": liuyao_result["moving_lines"],
+            "current_name": liuyao_result["current_hexagram"]["name"],
+            "changed_name": liuyao_result["changed_hexagram"]["name"],
         },
         "suzhan": {
             "chart_variant": suzhan_result["params"]["chart_variant"],
@@ -239,8 +239,8 @@ def test_calculate_tongshefa_analysis_returns_expected_local_structure() -> None
     assert result["main_relation"] == "思克实"
 
 
-def test_calculate_sixyao_analysis_supports_explicit_lines() -> None:
-    result = calculate_sixyao_analysis(
+def test_calculate_liuyao_analysis_supports_explicit_lines() -> None:
+    result = calculate_liuyao_analysis(
         **_ANALYSIS_CLOCK,
         question="合作",
         lines=[
@@ -260,10 +260,10 @@ def test_calculate_sixyao_analysis_supports_explicit_lines() -> None:
     assert result["changed_hexagram"]["name"] == "天火同人"
 
 
-def test_calculate_sixyao_analysis_time_casts_when_no_hexagram_supplied() -> None:
+def test_calculate_liuyao_analysis_time_casts_when_no_hexagram_supplied() -> None:
     """当调用方未提供卦码 / 爻线时，六爻按起卦时刻做时间起卦（梅花口径）真实
     装卦，而不是返回一个与时刻无关的固定演示卦。"""
-    result = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
+    result = calculate_liuyao_analysis(**_ANALYSIS_CLOCK)
 
     # 2028-04-06 09:33 +08:00 的时间起卦：本卦地水师(010000)、动6爻、之卦山水蒙(010001)。
     assert result["current_code"] == "010000"
@@ -277,10 +277,10 @@ def test_calculate_sixyao_analysis_time_casts_when_no_hexagram_supplied() -> Non
     assert result["lines"][5]["change"] is True
 
 
-def test_calculate_sixyao_time_cast_varies_with_moment() -> None:
+def test_calculate_liuyao_time_cast_varies_with_moment() -> None:
     """时间起卦必须随起卦时刻变化，而非恒返回同一卦。"""
-    morning = calculate_sixyao_analysis(**_ANALYSIS_CLOCK)
-    other = calculate_sixyao_analysis(
+    morning = calculate_liuyao_analysis(**_ANALYSIS_CLOCK)
+    other = calculate_liuyao_analysis(
         analysis_year=2025,
         analysis_month=1,
         analysis_day=1,
@@ -297,9 +297,9 @@ def test_calculate_sixyao_time_cast_varies_with_moment() -> None:
     assert other["cast"]["method"] == "time_meihua"
 
 
-def test_calculate_sixyao_explicit_code_is_marked_manual() -> None:
+def test_calculate_liuyao_explicit_code_is_marked_manual() -> None:
     """显式提供卦码时不做时间起卦，且标记为手动起卦。"""
-    result = calculate_sixyao_analysis(
+    result = calculate_liuyao_analysis(
         **_ANALYSIS_CLOCK,
         gua_code="111000",
         changed_code="110000",
@@ -311,10 +311,10 @@ def test_calculate_sixyao_explicit_code_is_marked_manual() -> None:
     assert result["moving_lines"] == [3]
 
 
-def test_calculate_sixyao_coin_casting_from_explicit_tosses() -> None:
+def test_calculate_liuyao_coin_casting_from_explicit_tosses() -> None:
     """真·摇钱起卦：调用方提供六掷之和（初爻→上爻），按字面=2/背面=3 装卦。
     coins=[7,8,7,9,8,6] → 少阳/少阴/少阳/老阳/少阴/老阴。"""
-    result = calculate_sixyao_analysis(
+    result = calculate_liuyao_analysis(
         **_ANALYSIS_CLOCK,
         coins=[7, 8, 7, 9, 8, 6],
     )
@@ -335,10 +335,10 @@ def test_calculate_sixyao_coin_casting_from_explicit_tosses() -> None:
     assert tosses[1]["moving"] is False
 
 
-def test_calculate_sixyao_coin_casting_random_is_seedable() -> None:
+def test_calculate_liuyao_coin_casting_random_is_seedable() -> None:
     """系统随机摇卦：同一 seed 必出同一卦（可复现），标记 coin/random。"""
-    first = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
-    second = calculate_sixyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
+    first = calculate_liuyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
+    second = calculate_liuyao_analysis(**_ANALYSIS_CLOCK, method="coin", seed=42)
 
     assert first["cast"]["method"] == "coin"
     assert first["cast"]["coin_source"] == "random"
@@ -355,32 +355,32 @@ def test_calculate_sixyao_coin_casting_random_is_seedable() -> None:
         assert (toss["sum"] in (6, 9)) == toss["moving"]
 
 
-def test_calculate_sixyao_coin_rejects_invalid_toss() -> None:
+def test_calculate_liuyao_coin_rejects_invalid_toss() -> None:
     """每掷之和必须 ∈ {6,7,8,9}（三枚铜钱），非法值直接抛出校验错误。"""
     with pytest.raises(ValueError, match="6/7/8/9"):
-        calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
+        calculate_liuyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
 
 
-def test_calculate_sixyao_coin_requires_six_tosses() -> None:
+def test_calculate_liuyao_coin_requires_six_tosses() -> None:
     with pytest.raises(ValueError, match="6 掷"):
-        calculate_sixyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7])
+        calculate_liuyao_analysis(**_ANALYSIS_CLOCK, coins=[7, 8, 7])
 
 
-def test_build_sixyao_result_raises_on_invalid_coins() -> None:
+def test_build_liuyao_result_raises_on_invalid_coins() -> None:
     """核心层对非法摇钱输入直接 fail-loud。"""
-    from fatebridge.core.liuyao.sixyao import build_sixyao_result
+    from fatebridge.core.liuyao.engine import build_liuyao_result
 
     with pytest.raises(ValueError):
-        build_sixyao_result(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
+        build_liuyao_result(**_ANALYSIS_CLOCK, coins=[7, 8, 7, 9, 8, 5])
 
 
-def test_sixyao_does_not_treat_the_string_zero_as_a_yang_line() -> None:
+def test_liuyao_does_not_treat_the_string_zero_as_a_yang_line() -> None:
     with pytest.raises(ValueError):
-        calculate_sixyao_analysis(
+        calculate_liuyao_analysis(
             **_ANALYSIS_CLOCK,
             lines=[{"value": "0", "change": False}] * 6,
         )
-    result = calculate_sixyao_analysis(
+    result = calculate_liuyao_analysis(
         **_ANALYSIS_CLOCK,
         lines=[{"value": 0, "change": False}] * 6,
     )
@@ -558,7 +558,7 @@ def test_calculate_suzhan_analysis_supports_offline_house_system_and_zodiacal_mo
     assert sidereal_whole_result["params"]["house_system_resolved"] == "whole_sign"
     assert sidereal_whole_result["params"]["zodiac_mode"] == "sidereal"
     assert sidereal_whole_result["params"]["zodiac_label_zh"] == "恒星黄道，岁差:Lahiri"
-    assert sidereal_whole_result["params"]["ayanamsha"] > 0
+    assert sidereal_whole_result["params"]["ayanamsa_degrees"] > 0
     assert (
         tropical_equal_result["chart"]["houses"][0]["cusp_longitude"]
         != sidereal_whole_result["chart"]["houses"][0]["cusp_longitude"]
@@ -658,7 +658,7 @@ def test_calculate_otherbu_analysis_supports_classical_planet_set() -> None:
     assert result["analysis_type"] == "西洋游戏 / 占星骰子"
     assert result["sign"] == "aries"
     assert result["planet"] == "sun"
-    assert dice_sun["house"] == "house_1"
+    assert dice_sun["house"] == 1
     assert dice_sun["sign"] == "aries"
     assert not any(item["id"] == "uranus" for item in natal_objects)
     assert result["symbolic_details"]["sign_condition"]["conditions"] == ["exaltation"]
@@ -709,7 +709,7 @@ def test_calculate_otherbu_analysis_supports_offline_house_system_and_zodiacal_m
         sidereal_whole_result["chart"]["params"]["zodiac_label_zh"]
         == "恒星黄道，岁差:Lahiri"
     )
-    assert sidereal_whole_result["chart"]["params"]["ayanamsha"] > 0
+    assert sidereal_whole_result["chart"]["params"]["ayanamsa_degrees"] > 0
     assert (
         tropical_equal_result["chart"]["chart"]["houses"][0]["cusp_longitude"]
         != sidereal_whole_result["chart"]["chart"]["houses"][0]["cusp_longitude"]
@@ -835,7 +835,7 @@ def test_calculate_otherbu_analysis_keeps_dice_chart_house_geometry_consistent()
     )
     symbolic_house = result["dice_chart"]["chart"]["houses"][6]
 
-    assert dice_sun["house"] == "house_7"
+    assert dice_sun["house"] == 7
     assert symbolic_house["sign"] == dice_sun["sign"] == "aries"
     assert "longitude" not in dice_sun
     assert "degree_in_sign" not in dice_sun
@@ -942,7 +942,7 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "base_right": "地雷复",
             "main_relation": "思克实",
         },
-        "sixyao": {
+        "liuyao": {
             "current_code": "010000",
             "changed_code": "010001",
             "moving_lines": [6],
@@ -968,7 +968,7 @@ def test_local_offline_golden_samples_match_current_contract() -> None:
             "dice_house1_longitude": 180.0,
             "sun": {
                 "id": "sun",
-                "house": "house_7",
+                "house": 7,
                 "sign": "aries",
             },
         },
@@ -1063,11 +1063,11 @@ def test_normalize_time_text_zero_pads_hours_and_seconds() -> None:
     assert _normalize_time_text("12:00:00") == "12:00:00"
 
 
-def test_sixyao_moving_lines_honor_supplied_codes() -> None:
+def test_liuyao_moving_lines_honor_supplied_codes() -> None:
     """If caller passes gua_code and changed_code but no lines, the change
     flags must be derived from the codes (not from the placeholder seed,
     which would report lines 3 and 6 as moving for any request)."""
-    result = build_sixyao_result(
+    result = build_liuyao_result(
         analysis_year=2026,
         analysis_month=4,
         analysis_day=23,

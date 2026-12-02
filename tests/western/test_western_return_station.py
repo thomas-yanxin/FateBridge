@@ -49,7 +49,7 @@ def synthetic_clock(monkeypatch):
     )
     monkeypatch.setattr(
         astrology_events,
-        "_julian_day",
+        "_julian_day_tt",
         lambda at: (at - origin).total_seconds() / 86400,
     )
     return origin
@@ -305,7 +305,7 @@ def test_return_retains_contact_at_a_single_representable_tt(
 ) -> None:
     reference_tt = 2451545.0
     turn = math.nextafter(reference_tt + 0.46, math.inf)
-    monkeypatch.setattr(astrology_events, "_julian_day", lambda at: reference_tt)
+    monkeypatch.setattr(astrology_events, "_julian_day_tt", lambda at: reference_tt)
     monkeypatch.setattr(
         astrology_events, "utc_from_tt", lambda at, **options: (None, None, False)
     )

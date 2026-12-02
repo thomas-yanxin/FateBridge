@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from fatebridge.core.contracts.liuren import Liuren
-from fatebridge.core.metaphysics.liureng import (
-    build_liureng_board,
+from fatebridge.core.metaphysics.liuren import (
+    build_liuren_board,
     derive_selection,
 )
 from fatebridge.core.metaphysics.seed import build_analysis_seed
@@ -100,7 +100,7 @@ def test_diurnal_mode_sunrise_sunset_and_solar_longitude_general() -> None:
         use_true_solar_time=False,
         analysis_longitude=116.4074,
     )
-    board_noon = build_liureng_board(
+    board_noon = build_liuren_board(
         seed_noon,
         diurnal_mode="sunrise_sunset",
         month_general_mode="true_solar_longitude",
@@ -125,7 +125,7 @@ def test_diurnal_mode_sunrise_sunset_and_solar_longitude_general() -> None:
         use_true_solar_time=False,
         analysis_longitude=116.4074,
     )
-    board_night = build_liureng_board(
+    board_night = build_liuren_board(
         seed_night, diurnal_mode="sunrise_sunset", latitude=39.9042
     )
     assert board_night["meta"]["is_diurnal"] is False
@@ -142,7 +142,7 @@ def test_diurnal_mode_sunrise_sunset_and_solar_longitude_general() -> None:
         use_true_solar_time=False,
     )
     with pytest.raises(ValueError):
-        build_liureng_board(seed_no_coords, diurnal_mode="sunrise_sunset")
+        build_liuren_board(seed_no_coords, diurnal_mode="sunrise_sunset")
 
 
 def test_liuren_board_size_and_performance() -> None:
@@ -156,7 +156,7 @@ def test_liuren_board_size_and_performance() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    board = build_liureng_board(seed, "male")
+    board = build_liuren_board(seed, "male")
     Liuren.model_validate(board)
     assert len(json.dumps(board, ensure_ascii=False)) < 50000
 
@@ -184,7 +184,7 @@ def test_liuren_english_keys_empty_dicts_and_yearly_window_filtering() -> None:
         analysis_timezone="Asia/Shanghai",
         use_true_solar_time=False,
     )
-    board = build_liureng_board(seed, "male")
+    board = build_liuren_board(seed, "male")
     Liuren.model_validate(board)
     assert set(board["life_stages"]["stage_by_branch"]) == slugs
     assert set(board["god_yin"]["sky_by_earth"]) == slugs

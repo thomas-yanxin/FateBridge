@@ -709,14 +709,14 @@ class SolarTermTimelineOutput(ProjectedOutput):
     calendar_context: CalendarContext | None = None
     jieqi_timeline: list[JsonValue] | None = None
     person_info: PersonInfo | None = None
-    target_year_jieqi: list[SolarTerm] | None = None
+    solar_terms: list[SolarTerm] | None = None
 
 
 class SolarTermsForYearOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
     analysis_context: AnalysisContext | None = None
     analysis_type: str | None = None
-    jieqi_year: list[SolarTerm] | None = None
+    solar_terms: list[SolarTerm] | None = None
     year: int | str | None = None
 
 
@@ -737,6 +737,5 @@ class LunarCalendarTimeOutput(ProjectedOutput):
     month_ganzhi: str | None = None
     month_int: int | None = None
     nongli: Object | str | None = None
-    person_info: PersonInfo | None = None
     time_ganzhi: str | None = None
     year_ganzhi: str | None = None

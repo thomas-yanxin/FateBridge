@@ -13,7 +13,7 @@ from fatebridge.core.astro import classical
 from fatebridge.core.astro.birth import build_astro_birth_info
 from fatebridge.core.astro.chart import build_core_chart_payload
 from fatebridge.core.astro.classical import _planetary_hours
-from fatebridge.core.astro.julian_day import _julian_day
+from fatebridge.core.astro.julian_day import _civil_utc_julian_day
 
 _requires_swe = pytest.mark.skipif(
     astrology_core.swe is None, reason="swisseph 不可用：运行时守卫测试需要 swe"
@@ -62,7 +62,7 @@ def test_planetary_hours_degrades_to_none_when_civil_conversion_fails(
     """A failed UT1-to-civil conversion yields the documented unavailable value."""
     monkeypatch.setattr(astrology_core, "SWE_RUNTIME_FAILURE_LOGGED", False)
     info = build_astro_birth_info(**_NATAL)
-    julian_day = _julian_day(info.utc_datetime)
+    julian_day = _civil_utc_julian_day(info.utc_datetime)
 
     def _boom(*args, **kwargs):
         raise RuntimeError("civil conversion exploded")

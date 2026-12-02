@@ -108,7 +108,7 @@ def time_sensitivity(
                     "meridian_angle_julian_day_tt": profile[
                         "native_angle_julian_day_tt"
                     ],
-                    "meridian_ayanamsha": profile["ayanamsha_apparent"],
+                    "meridian_ayanamsa_degrees": profile["ayanamsa_apparent_degrees"],
                     "meridian_factor_positions": meridian["factor_placement"][
                         "factors"
                     ],

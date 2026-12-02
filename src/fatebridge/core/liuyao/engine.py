@@ -24,7 +24,7 @@ from fatebridge.core.liuyao.evidence import (
     month_model_comparison,
 )
 from fatebridge.core.liuyao.najia import (
-    build_sixyao_enrichment,
+    build_liuyao_enrichment,
     compute_gua_shen,
     compute_hidden_spirits,
     compute_shensha,
@@ -32,7 +32,7 @@ from fatebridge.core.liuyao.najia import (
 )
 from fatebridge.core.liuyao.strength import (
     build_fanfu_evidence,
-    detect_sixyao_patterns,
+    detect_liuyao_patterns,
 )
 from fatebridge.core.zhouyi import moving_text_evidence
 from fatebridge.utils.civil_clock import parse_local_datetime, resolve_civil_clock
@@ -114,7 +114,7 @@ def _hexagram_desc_payload(code: str) -> dict[str, Any]:
     }
 
 
-def build_sixyao_result(
+def build_liuyao_result(
     *,
     analysis_year: int,
     analysis_month: int,
@@ -275,7 +275,7 @@ def build_sixyao_result(
     day_ganzhi = context.get("nongli", {}).get("day_ganzhi") or ""
     day_gan = day_ganzhi[0] if len(day_ganzhi) >= 1 else ""
     day_branch = day_ganzhi[1] if len(day_ganzhi) >= 2 else ""
-    hexagram_info, enrichment = build_sixyao_enrichment(
+    hexagram_info, enrichment = build_liuyao_enrichment(
         current_code=current_code,
         changed_code=changed_hexagram_binary_code,
         day_gan=day_gan or None,
@@ -351,7 +351,7 @@ def build_sixyao_result(
     if comparison is not None:
         evidence["month_model_comparison"] = comparison
 
-    _, changed_chart = build_sixyao_enrichment(
+    _, changed_chart = build_liuyao_enrichment(
         changed_hexagram_binary_code, changed_hexagram_binary_code, day_gan or None
     )
     evidence["fanfu"] = build_fanfu_evidence(
@@ -375,7 +375,7 @@ def build_sixyao_result(
         line.get("changed_branch") or line.get("branch", "")
         for line in normalized_lines
     ]
-    pattern_info = detect_sixyao_patterns(
+    pattern_info = detect_liuyao_patterns(
         current_code=current_code,
         changed_code=changed_hexagram_binary_code,
         current_branches=current_branches,

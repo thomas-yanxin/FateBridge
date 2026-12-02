@@ -25,13 +25,13 @@ from fatebridge.core.astro.geometry import (
 from fatebridge.core.astro.horary_events import native_planetary_events
 from fatebridge.core.astro.horary_motion import native_lunar_contacts
 from fatebridge.core.astro.western_points import (
+    house_number,
     planet_label,
     point_absolute_position,
     sign_label,
 )
 from fatebridge.core.classical_western import combustion_state
 from fatebridge.core.planetary_event_order import ordered_contact
-from fatebridge.utils.astro_vocab import canonical_house_label
 from fatebridge.utils.house_systems import (
     house_system_name_for_letter,
     normalize_zodiac_type,
@@ -131,7 +131,7 @@ def _planet_view(subject: Any, planet: str) -> dict[str, Any]:
         raise RuntimeError("Nonfinite native longitude speed")
     raw_house = getattr(point, "house", None)
     house = (
-        canonical_house_label(raw_house)
+        house_number(raw_house)
         if isinstance(raw_house, str) and raw_house
         else raw_house
     )

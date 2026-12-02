@@ -159,9 +159,9 @@ def native_lahiri_houses(
         "ascendant": normalize_angle(float(angles[0])),
         "midheaven": normalize_angle(float(angles[1])),
         "house_cusps": [normalize_angle(float(c)) for c in cusps[:12]],
-        "ayanamsha": float(apparent_offset),
-        "ayanamsha_mean": float(mean_offset),
-        "ayanamsha_includes_nutation": True,
+        "ayanamsa_degrees": float(apparent_offset),
+        "ayanamsa_mean_degrees": float(mean_offset),
+        "ayanamsa_includes_nutation": True,
         "sidereal_house_method": "swisseph_houses_ex_sidereal_lahiri",
         "angle_method": "swisseph",
         **(

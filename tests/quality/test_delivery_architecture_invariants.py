@@ -591,7 +591,7 @@ def test_removed_dual_switches_deliver_losslessly_via_include_and_fields() -> No
         "fengshui_assess",
         {
             "methods": ["bazhai"],
-            "placements": [{"purpose": "desk", "location_direction": "n"}],
+            "placements": [{"purpose": "desk", "location_direction": "north"}],
         },
         include=["layout_details"],
     )

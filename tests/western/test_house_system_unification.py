@@ -13,7 +13,7 @@ from fatebridge.utils.house_systems import (
 
 _CANONICAL_TO_LETTER = {
     "whole_sign": "W",
-    "alcabitus": "B",
+    "alcabitius": "B",
     "regiomontanus": "R",
     "placidus": "P",
     "koch": "K",

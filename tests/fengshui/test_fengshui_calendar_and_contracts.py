@@ -55,7 +55,7 @@ from fatebridge.services.fengshui import (
         ("HousePeriod", "period_number"),
         ("HousePeriod", "event_year"),
         ("MingguaRequest", "birth_date"),
-        ("MingguaRequest", "birth_year"),
+        ("MingguaRequest", "effective_birth_year"),
         ("MingguaRequest", "birth_at"),
         ("MonthlyRequest", "query_at"),
         ("MonthlyRequest", "effective_year"),
@@ -138,12 +138,16 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
             "occupants": [
                 {
                     "subject_id": "a",
-                    "birth_year": 1990,
+                    "effective_birth_year": 1990,
                     "gender": "male",
                 }
             ],
             "placements": [
-                {"object_id": "door", "purpose": "door", "location_direction": "se"}
+                {
+                    "object_id": "door",
+                    "purpose": "door",
+                    "location_direction": "southeast",
+                }
             ],
         }
     )
@@ -153,7 +157,17 @@ def test_assess_allows_effective_year_and_query_at_together_and_4_layer_overlay(
     assert "daily_stars" in out["layers"]["monthly_stars"]
     assert "hourly_stars" in out["layers"]["monthly_stars"]
     overlay = out["palace_overlay"]
-    assert set(overlay) == {"c", "nw", "w", "ne", "s", "n", "sw", "e", "se"}
+    assert set(overlay) == {
+        "c",
+        "northwest",
+        "west",
+        "northeast",
+        "south",
+        "north",
+        "southwest",
+        "east",
+        "southeast",
+    }
     assert set(overlay["c"]) >= {
         "natal_period_star",
         "natal_mountain_star",
@@ -184,12 +198,12 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
         House(facing_mountain="wu", sitting_trigram="li")
 
     # Placement auto-assigns object_id in BazhaiRequest and auto-populates facing_role
-    p = Placement(purpose="bed", facing_direction="e")
+    p = Placement(purpose="bed", facing_direction="east")
     assert p.facing_role == "headboard"
     with pytest.raises(ValidationError):
-        Placement(purpose="bed", facing_direction="e", facing_role="fire_mouth")
+        Placement(purpose="bed", facing_direction="east", facing_role="fire_mouth")
     with pytest.raises(ValidationError):
-        Placement(purpose="bed", location_direction="n", facing_role="headboard")
+        Placement(purpose="bed", location_direction="north", facing_role="headboard")
     with pytest.raises(ValidationError):
         Placement.model_validate({"purpose": "bed", "location_direction": "N"})
 
@@ -198,13 +212,17 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             "house": {"facing_mountain": "wu"},
             "occupants": [
                 {
-                    "birth_year": 1990,
+                    "effective_birth_year": 1990,
                     "gender": "male",
                     "birth_timezone": "Asia/Shanghai",
                 }
             ],
             "placements": [
-                {"purpose": "bed", "location_direction": "n", "facing_direction": "e"}
+                {
+                    "purpose": "bed",
+                    "location_direction": "north",
+                    "facing_direction": "east",
+                }
             ],
         }
     )
@@ -213,7 +231,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
 
     # EnvironmentFeature defaults and JinsuoRequest auto-IDs
     js = JinsuoRequest.model_validate(
-        {"features": [{"direction": "n", "classification": "sand"}]}
+        {"features": [{"direction": "north", "classification": "sand"}]}
     )
     assert js.features[0].object_id == "feature_1"
     assert js.features[0].classification_basis == "user_confirmed"
@@ -247,7 +265,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             "current_period_number": 9,
             "city_gate": {},
             "interpretation": {
-                "external_forms": [{"direction": "s", "water_present": True}]
+                "external_forms": [{"direction": "south", "water_present": True}]
             },
         }
     )
@@ -268,7 +286,7 @@ def test_ergonomic_defaults_auto_ids_and_propagation() -> None:
             "built_year": 2004,
             "query_at": "2026-04-06T12:00:00+08:00",
             "analysis_timezone": "Asia/Shanghai",
-            "placements": [{"purpose": "desk", "location_direction": "n"}],
+            "placements": [{"purpose": "desk", "location_direction": "north"}],
             "xuankong": {
                 "city_gate": {},
                 "interpretation": {},

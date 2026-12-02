@@ -18,7 +18,7 @@ def _datetime_from_julian_day(
     return moment
 
 
-def _julian_day(target: datetime) -> float:
+def _civil_utc_julian_day(target: datetime) -> float:
     """UTC-like JD of an ISO/Python proleptic Gregorian datetime.
 
     Historical Julian civil dates must first be converted to Gregorian. Mixing

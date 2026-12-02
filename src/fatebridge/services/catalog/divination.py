@@ -64,8 +64,8 @@ calculate_otherbu_analysis = service_ref(
 )
 
 
-calculate_sixyao_analysis = service_ref(
-    "fatebridge.services.yijing", "calculate_sixyao_analysis"
+calculate_liuyao_analysis = service_ref(
+    "fatebridge.services.yijing", "calculate_liuyao_analysis"
 )
 
 
@@ -79,7 +79,7 @@ calculate_tongshefa_analysis = service_ref(
 )
 
 
-def _sixyao_needs_seed(request: BaseModel) -> bool:
+def _liuyao_needs_seed(request: BaseModel) -> bool:
     from fatebridge.core.liuyao.casting import needs_random_coin_cast
 
     return needs_random_coin_cast(request.model_dump())
@@ -157,6 +157,7 @@ SPECS: list[ToolSpec] = [
             "divination",
         ),
         rest_path="/api/divination/meihua/time-cast",
+        batch_policy=BatchInputPolicy(true_solar_time_scope="analysis"),
         omit_views={
             **_MEIHUA_SHARED_OMIT_VIEWS,
             "calendar_basis": OmitView(
@@ -231,8 +232,8 @@ SPECS: list[ToolSpec] = [
     ),
     ToolSpec(
         name="liuyao",
-        bind=bind_kwargs(calculate_sixyao_analysis),
-        request_model_loader=request_model_ref(_DIV_REQ, "SixYaoRequest"),
+        bind=bind_kwargs(calculate_liuyao_analysis),
+        request_model_loader=request_model_ref(_DIV_REQ, "LiuyaoRequest"),
         output_model_loader=request_model_ref(_DIV_OUT, "LiuyaoOutput"),
         required_output_fields=("cast", "current_code", "current_hexagram"),
         summary="六爻纳甲：支持摇钱(coin/coins/seed)、已有卦码(gua_code/lines)或时间起卦；可指定用神与日级候选。",
@@ -285,7 +286,7 @@ SPECS: list[ToolSpec] = [
             ),
         },
         random_seed_policy=RandomSeedPolicy(
-            field="seed", needs_seed=_sixyao_needs_seed
+            field="seed", needs_seed=_liuyao_needs_seed
         ),
     ),
     ToolSpec(

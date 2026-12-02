@@ -5,11 +5,10 @@ from __future__ import annotations
 import difflib
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from datetime import date, datetime, timezone
 from typing import Literal, cast, get_args, get_origin
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import (
     BaseModel,
@@ -41,11 +40,11 @@ from fatebridge.utils.errors import (
 )
 from fatebridge.utils.places import resolve_place_location
 from fatebridge.utils.runtime import ensure_runtime_env_loaded
+from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 from fatebridge.utils.typing_utils import non_none_branches, unwrap_optional
 
 MAX_BATCH_CALLS = 64
 MIN_HOIST_BYTES = 128
-_OFFSET_RE = re.compile(r"^(?:Z|[+-]\d{2}:\d{2})$")
 _DATETIME_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
 
 
@@ -252,38 +251,28 @@ class SubjectProfile(BaseModel):
                 ) from exc
             if self.birth_year is None:
                 self.birth_year = parsed_date.year
-                if self.birth_month is None:
-                    self.birth_month = parsed_date.month
-                elif self.birth_month != parsed_date.month:
-                    raise PydanticCustomError(
-                        "conflicting_birth_date",
-                        "birth_date 与 birth_month 不一致",
-                        {"path": "birth_date"},
-                    )
-                if self.birth_day is None:
-                    self.birth_day = parsed_date.day
-                elif self.birth_day != parsed_date.day:
-                    raise PydanticCustomError(
-                        "conflicting_birth_date",
-                        "birth_date 与 birth_day 不一致",
-                        {"path": "birth_date"},
-                    )
-            else:
-                if (
-                    self.birth_year != parsed_date.year
-                    or (
-                        self.birth_month is not None
-                        and self.birth_month != parsed_date.month
-                    )
-                    or (
-                        self.birth_day is not None and self.birth_day != parsed_date.day
-                    )
-                ):
-                    raise PydanticCustomError(
-                        "conflicting_birth_date",
-                        "birth_date 与 birth_year/birth_month/birth_day 不一致",
-                        {"path": "birth_date"},
-                    )
+            elif self.birth_year != parsed_date.year:
+                raise PydanticCustomError(
+                    "conflicting_birth_date",
+                    "birth_date 与 birth_year 不一致",
+                    {"path": "birth_date"},
+                )
+            if self.birth_month is None:
+                self.birth_month = parsed_date.month
+            elif self.birth_month != parsed_date.month:
+                raise PydanticCustomError(
+                    "conflicting_birth_date",
+                    "birth_date 与 birth_month 不一致",
+                    {"path": "birth_date"},
+                )
+            if self.birth_day is None:
+                self.birth_day = parsed_date.day
+            elif self.birth_day != parsed_date.day:
+                raise PydanticCustomError(
+                    "conflicting_birth_date",
+                    "birth_date 与 birth_day 不一致",
+                    {"path": "birth_date"},
+                )
         elif (
             self.birth_year is not None
             and self.birth_month is not None
@@ -316,36 +305,27 @@ class SubjectProfile(BaseModel):
                 ) from exc
             if self.birth_hour is None:
                 self.birth_hour = hour
-                if self.birth_minute is None:
-                    self.birth_minute = minute
-                elif self.birth_minute != minute:
+            elif self.birth_hour != hour:
+                raise PydanticCustomError(
+                    "conflicting_birth_time",
+                    "birth_time 与 birth_hour 不一致",
+                    {"path": "birth_time"},
+                )
+            if self.birth_minute is None:
+                self.birth_minute = minute
+            elif self.birth_minute != minute:
+                raise PydanticCustomError(
+                    "conflicting_birth_time",
+                    "birth_time 与 birth_minute 不一致",
+                    {"path": "birth_time"},
+                )
+            if second is not None:
+                if self.birth_second is None:
+                    self.birth_second = second
+                elif self.birth_second != second:
                     raise PydanticCustomError(
                         "conflicting_birth_time",
-                        "birth_time 与 birth_minute 不一致",
-                        {"path": "birth_time"},
-                    )
-                if second is not None:
-                    if self.birth_second is None:
-                        self.birth_second = second
-                    elif self.birth_second != second:
-                        raise PydanticCustomError(
-                            "conflicting_birth_time",
-                            "birth_time 与 birth_second 不一致",
-                            {"path": "birth_time"},
-                        )
-            else:
-                if (
-                    self.birth_hour != hour
-                    or (self.birth_minute is not None and self.birth_minute != minute)
-                    or (
-                        second is not None
-                        and self.birth_second is not None
-                        and self.birth_second != second
-                    )
-                ):
-                    raise PydanticCustomError(
-                        "conflicting_birth_time",
-                        "birth_time 与 birth_hour/birth_minute/birth_second 不一致",
+                        "birth_time 与 birth_second 不一致",
                         {"path": "birth_time"},
                     )
 
@@ -376,6 +356,17 @@ class BatchCall(BaseModel):
     arguments: dict[str, object] = Field(default_factory=dict, description="工具参数")
     include: list[str] | None = Field(default=None, strict=True)
     fields: list[str] | None = Field(default=None, strict=True)
+
+    @field_validator("id")
+    @classmethod
+    def _validate_non_blank_id(cls, value: str | None) -> str | None:
+        if value is not None and not value.strip():
+            raise PydanticCustomError(
+                "invalid_call_id",
+                "calls[].id 不能为空白字符串",
+                {"path": "id"},
+            )
+        return value
 
     @field_validator("arguments", mode="before")
     @classmethod
@@ -432,6 +423,21 @@ class BatchRequest(BaseModel):
     def _validate_as_of(cls, value: str | None) -> str | None:
         return ExecutionOptions.aware_timestamp(value)
 
+    @model_validator(mode="after")
+    def _reject_duplicate_call_ids(self) -> BatchRequest:
+        seen: set[str] = set()
+        for idx, call in enumerate(self.calls):
+            if call.id is None:
+                continue
+            if call.id in seen:
+                raise PydanticCustomError(
+                    "duplicate_call_id",
+                    f"calls[{idx}].id 与前序调用重复: {call.id}",
+                    {"path": f"calls.{idx}.id"},
+                )
+            seen.add(call.id)
+        return self
+
 
 def _subject_date_string(profile: SubjectProfile) -> str | None:
     if profile.birth_date is not None:
@@ -458,26 +464,18 @@ def _aware_datetime_string(
     mm = minute if minute is not None else 0
     ss = second if second is not None else 0
     full_time = f"{hour:02d}:{mm:02d}:{ss:02d}"
-    offset: str | None = "+00:00" if utc_offset == "Z" else utc_offset
-    if offset is None and timezone_name is not None:
-        if _OFFSET_RE.match(timezone_name):
-            offset = "+00:00" if timezone_name == "Z" else timezone_name
-        else:
-            try:
-                naive = datetime.fromisoformat(f"{date_str}T{full_time}")
-                tz_offset = naive.replace(tzinfo=ZoneInfo(timezone_name)).utcoffset()
-                if tz_offset is not None:
-                    total_sec = int(tz_offset.total_seconds())
-                    sign = "+" if total_sec >= 0 else "-"
-                    abs_sec = abs(total_sec)
-                    hours, rem = divmod(abs_sec, 3600)
-                    minutes = rem // 60
-                    offset = f"{sign}{hours:02d}:{minutes:02d}"
-            except (ValueError, ZoneInfoNotFoundError):
-                offset = None
-    if offset is None:
+    tz_spec = utc_offset if utc_offset is not None else timezone_name
+    if tz_spec is None:
         return None
-    return f"{date_str}T{full_time}{offset}"
+    try:
+        tz = parse_timezone_name(tz_spec)
+        naive = datetime.fromisoformat(f"{date_str}T{full_time}")
+    except ValueError:
+        return None
+    aware = naive.replace(tzinfo=tz)
+    if is_unspecified_local_time(aware) or aware.utcoffset() is None:
+        return None
+    return aware.isoformat()
 
 
 def _unwrap_list_item_model(annotation: object) -> type[BaseModel] | None:
@@ -506,7 +504,8 @@ def _map_subject_to_minggua(
     if profile.gender is not None and "gender" in target_fields:
         mapped["gender"] = profile.gender
 
-    # note (minggua): MingguaRequest/Occupant reject providing more than one of birth_year, birth_at, and birth_date.
+    # note (minggua): MingguaRequest/Occupant only accept confirmed effective_birth_year,
+    # never an unconfirmed civil birth_year without month/day.
     birth_date_text = _subject_date_string(profile)
     if (
         profile.birth_hour is not None
@@ -526,8 +525,6 @@ def _map_subject_to_minggua(
             return mapped
     if birth_date_text is not None and "birth_date" in target_fields:
         mapped["birth_date"] = birth_date_text
-    elif profile.birth_year is not None and "birth_year" in target_fields:
-        mapped["birth_year"] = profile.birth_year
     return mapped
 
 
@@ -537,6 +534,7 @@ def _map_subject_with_prefix(
     target_fields: Mapping[str, FieldInfo],
     *,
     prefix: str,
+    include_true_solar_time: bool = True,
 ) -> dict[str, object]:
     mapped: dict[str, object] = {}
     name_field = f"{prefix}name"
@@ -573,8 +571,9 @@ def _map_subject_with_prefix(
         f"{prefix}birth_latitude": profile.birth_latitude,
         f"{prefix}birth_utc_offset": profile.birth_utc_offset,
         f"{prefix}birth_timezone": profile.birth_timezone,
-        f"{prefix}use_true_solar_time": profile.use_true_solar_time,
     }
+    if include_true_solar_time:
+        candidate_values[f"{prefix}use_true_solar_time"] = profile.use_true_solar_time
     for key, value in candidate_values.items():
         if key in target_fields and value is not None:
             mapped[key] = value
@@ -584,6 +583,8 @@ def _map_subject_with_prefix(
 def _map_subject_to_analysis_clock(
     profile: SubjectProfile,
     target_fields: Mapping[str, FieldInfo],
+    *,
+    include_true_solar_time: bool = True,
 ) -> dict[str, object]:
     """Map SubjectProfile birth clock & location to canonical analysis_* fields (e.g. suzhan)."""
     mapped: dict[str, object] = {}
@@ -608,8 +609,9 @@ def _map_subject_to_analysis_clock(
         "analysis_longitude": profile.birth_longitude,
         "analysis_latitude": profile.birth_latitude,
         "analysis_utc_offset": profile.birth_utc_offset,
-        "use_true_solar_time": profile.use_true_solar_time,
     }
+    if include_true_solar_time:
+        candidate_values["use_true_solar_time"] = profile.use_true_solar_time
     for key, value in candidate_values.items():
         if key in target_fields and value is not None:
             mapped[key] = value
@@ -628,14 +630,23 @@ def _map_single_subject(
             subject_key, profile, target_fields, include_subject_id=False
         )
 
+    include_tst = policy.true_solar_time_scope == "birth"
     if policy.subject_mode == "date_clock" or (
         "analysis_year" in target_fields
         and "birth_year" not in target_fields
         and "birth_date" not in target_fields
     ):
-        return _map_subject_to_analysis_clock(profile, target_fields)
+        return _map_subject_to_analysis_clock(
+            profile, target_fields, include_true_solar_time=include_tst
+        )
 
-    return _map_subject_with_prefix(subject_key, profile, target_fields, prefix="")
+    return _map_subject_with_prefix(
+        subject_key,
+        profile,
+        target_fields,
+        prefix="",
+        include_true_solar_time=include_tst,
+    )
 
 
 def _map_multi_subjects(
@@ -809,7 +820,6 @@ def _map_analysis_context(
     target_fields: Mapping[str, FieldInfo],
     *,
     policy: BatchInputPolicy,
-    has_subject: bool,
     explicit_args: Mapping[str, object],
     defaults: Mapping[str, object],
 ) -> dict[str, object]:
@@ -868,7 +878,7 @@ def _map_analysis_context(
         if explicit_args.get("transit_datetime") is None:
             candidate_values["transit_datetime"] = aware_dt
 
-    if not has_subject:
+    if policy.true_solar_time_scope == "analysis":
         candidate_values["use_true_solar_time"] = context.use_true_solar_time
 
     for key, value in candidate_values.items():
@@ -893,13 +903,11 @@ def resolve_call_arguments(
     }
 
     if context is not None:
-        has_subject = call.subject is not None or call.subjects is not None
         resolved.update(
             _map_analysis_context(
                 context,
                 model_fields,
                 policy=policy,
-                has_subject=has_subject,
                 explicit_args=call.arguments,
                 defaults=defaults,
             )
@@ -1065,6 +1073,25 @@ def _validate_subject_references(request: BatchRequest) -> None:
         raise ParameterError("批量请求包含未知的 subject 引用", issues)
 
 
+def _resolve_batch_call_ids(calls: Sequence[BatchCall]) -> list[str]:
+    explicit = {call.id for call in calls if call.id is not None}
+    used: set[str] = set(explicit)
+    resolved: list[str] = []
+    for idx, call in enumerate(calls):
+        if call.id is not None:
+            resolved.append(call.id)
+            continue
+        candidate = f"{call.tool}#{idx}"
+        if candidate in used:
+            suffix = 1
+            while f"{candidate}_{suffix}" in used:
+                suffix += 1
+            candidate = f"{candidate}_{suffix}"
+        used.add(candidate)
+        resolved.append(candidate)
+    return resolved
+
+
 def execute_batch(
     specs_by_name: Mapping[str, ToolSpec],
     request: BatchRequest,
@@ -1085,9 +1112,10 @@ def execute_batch(
     failed = 0
     emit_batch_as_of = request.as_of is not None
     business_cache: dict[tuple[str, str, str], ServiceResult] = {}
+    resolved_call_ids = _resolve_batch_call_ids(request.calls)
 
     with batch_cache_scope():
-        for call in request.calls:
+        for call, call_id in zip(request.calls, resolved_call_ids, strict=True):
             spec = specs_by_name.get(call.tool)
             if spec is None:
                 failed += 1
@@ -1096,7 +1124,7 @@ def execute_batch(
                 ).as_result()
                 results.append(
                     {
-                        "id": call.id,
+                        "id": call_id,
                         "tool": call.tool,
                         "ok": False,
                         "error": cast(
@@ -1127,7 +1155,7 @@ def execute_batch(
                 )
                 results.append(
                     {
-                        "id": call.id,
+                        "id": call_id,
                         "tool": call.tool,
                         "ok": False,
                         "error": cast(
@@ -1153,7 +1181,7 @@ def execute_batch(
                 failed += 1
                 results.append(
                     {
-                        "id": call.id,
+                        "id": call_id,
                         "tool": call.tool,
                         "ok": False,
                         "error": cast(
@@ -1199,7 +1227,7 @@ def execute_batch(
             succeeded += 1
             results.append(
                 {
-                    "id": call.id,
+                    "id": call_id,
                     "tool": call.tool,
                     "ok": True,
                     "result": outcome.payload,
