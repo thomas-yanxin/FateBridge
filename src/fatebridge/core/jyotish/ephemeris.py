@@ -8,10 +8,18 @@ from fractions import Fraction
 from typing import Any, Literal
 
 from fatebridge.core.astro import runtime
+from fatebridge.core.astro.angle_definitions import (
+    geographic_pole_angle_definition,
+    is_ascendant_resolved,
+    native_ecliptic_horizon_angle_definition,
+)
 from fatebridge.core.astro.birth import AstroBirthInfo, require_resolved_birth_timezone
+from fatebridge.core.astro.earth_attitude import physical_equator
 from fatebridge.core.astro.geometry import combine_longitudes
+from fatebridge.core.astro.iers_ut1 import active_ut1
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.profiles import native_factor_model
+from fatebridge.core.astro.terrestrial_observer import terrestrial_frame
 from fatebridge.core.astro.time_scales import ephemeris_time
 from fatebridge.utils.civil_time import utc_calendar
 from fatebridge.utils.errors import EphemerisSourceError
@@ -296,6 +304,35 @@ def positions(
         ascendant = float(ascmc[0]) % 360.0
         midheaven = float(ascmc[1]) % 360.0
         armc = float(ascmc[2]) % 360.0
+        pole_frame = (
+            terrestrial_frame(
+                physical_equator(swe, jd_ut1, julian_day_tt=tt),
+                longitude=birth.longitude,
+                latitude=birth.latitude,
+            )
+            if abs(birth.latitude) == 90.0 and active_ut1.get() is not None
+            else None
+        )
+        angle_definition = geographic_pole_angle_definition(
+            birth.latitude, frame=pole_frame
+        ) or native_ecliptic_horizon_angle_definition(
+            julian_day_ut1=jd_ut1,
+            latitude=birth.latitude,
+            longitude=birth.longitude,
+            armc=armc,
+            julian_day_tt=tt,
+        )
+        ascendant_resolved = is_ascendant_resolved(angle_definition)
+        if (
+            angle_definition is not None
+            and angle_definition.get("status") == "geographic_pole_meridian_convention"
+        ):
+            ascendant_resolved = False
+        ascendant_status = (
+            str(angle_definition["status"])
+            if angle_definition is not None
+            else "resolved"
+        )
 
     physical_source = next(iter(models)) if len(models) == 1 else "mixed"
     return {
@@ -306,6 +343,13 @@ def positions(
         "midheaven": midheaven,
         "armc": armc,
         "local_apparent_sidereal_meridian": armc,
+        "ascendant_status": ascendant_status,
+        "ascendant_resolved": ascendant_resolved,
+        **(
+            {"angle_definition": angle_definition}
+            if angle_definition is not None
+            else {}
+        ),
         "house_cusps": [float(c) % 360.0 for c in cusps[:12]],
         "longitudes": values,
         "speeds": speeds,

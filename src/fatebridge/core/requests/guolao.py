@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     OfflineHouseValidatorMixin,
@@ -15,6 +16,8 @@ from fatebridge.core.requests.base import (
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.astro_vocab import ZodiacType
+from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.house_systems import OfflineHouseSystem
 from fatebridge.utils.input_guards import IsoDatetime
 
@@ -34,7 +37,12 @@ class GuolaoChartRequest(
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
+    birth_second: int = Field(
+        default=0,
+        ge=0,
+        le=60,
+        description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
+    )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(
         default=None, description="出生地名称（支持离线地名库自动补全经纬度与时区）"
@@ -95,4 +103,35 @@ class GuolaoChartRequest(
                     "需要 birth_longitude / birth_latitude，或提供 FateBridge 支持的 birth_place 以补全坐标",
                     {"path": missing_path},
                 )
+        if self.birth_second == 60:
+            if not self.birth_timezone or not str(self.birth_timezone).strip():
+                raise PydanticCustomError(
+                    "invalid_leap_second",
+                    "闰秒 60 必须提供明确的 birth_timezone（IANA 时区或 UTC 偏移），或提供可解析时区的 birth_place",
+                    {"path": "birth_second"},
+                )
+            try:
+                wall = datetime(
+                    self.birth_year,
+                    self.birth_month,
+                    self.birth_day,
+                    self.birth_hour,
+                    self.birth_minute,
+                    59,
+                )
+                local_dt = resolve_civil_clock(
+                    wall,
+                    str(self.birth_timezone),
+                    offset_field="birth_utc_offset",
+                    timezone_field="birth_timezone",
+                )
+                ConfirmedLeapSecond.from_utc_anchor(local_dt.astimezone(timezone.utc))
+            except ParameterError:
+                raise
+            except (LocalClockError, ValueError) as exc:
+                raise PydanticCustomError(
+                    "invalid_leap_second",
+                    str(exc),
+                    {"path": "birth_second"},
+                ) from exc
         return self

@@ -342,3 +342,40 @@ def test_vedic_invalid_divisions_and_window_validation_422_across_surfaces(
     assert {k: v for k, v in rest_ved_json.items() if k != "run_metadata"} == {
         k: v for k, v in cli_ved_json.items() if k != "run_metadata"
     }
+
+
+def test_leap_second_60_and_location_source_across_surfaces(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    leap_payload = {
+        "birth_year": 2016,
+        "birth_month": 12,
+        "birth_day": 31,
+        "birth_hour": 23,
+        "birth_minute": 59,
+        "birth_second": 60,
+        "birth_timezone": "UTC",
+    }
+    res = call_surfaces(
+        monkeypatch,
+        capsys,
+        "vedic_chart",
+        leap_payload,
+        ["person_info", "panchanga"],
+    )
+    assert ":60" in res["person_info"]["birth_datetime"]
+    assert res["person_info"]["location_source"] == "default_new_delhi"
+
+    bad_leap = {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
+    rest_bad = TestClient(api.app).post(SPECS["vedic_chart"].rest_path, json=bad_leap)
+    assert rest_bad.status_code == 422
+
+    async def mcp_bad():
+        async with Client(cached_mcp_app()) as client:
+            return await call_calculation(
+                client, "vedic_chart", bad_leap, raise_on_error=False
+            )
+
+    mcp_res = asyncio.run(mcp_bad())
+    assert mcp_res.is_error
+    assert mcp_res.structured_content["status_code"] == 422

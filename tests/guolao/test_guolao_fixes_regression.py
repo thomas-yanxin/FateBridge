@@ -180,3 +180,61 @@ def test_dongwei_fractional_birth_year_and_ascendant_life_degree() -> None:
     for br in kw_branches:
         palace = next(p for p in asc_sid["palaces"] if p["branch"] == br)
         assert "kong_wang" in palace["gods_in_palace"]
+
+
+def test_guolao_leap_second_60_solar_clock_dongwei_and_timing() -> None:
+    from pydantic import ValidationError
+
+    from fatebridge.core.astro.birth import build_astro_birth_info
+    from fatebridge.core.guolao import guolao, guolao_timing
+    from fatebridge.core.requests.guolao import GuolaoChartRequest
+
+    leap_payload = dict(
+        birth_year=2016,
+        birth_month=12,
+        birth_day=31,
+        birth_hour=23,
+        birth_minute=59,
+        birth_second=60,
+        birth_timezone="UTC",
+        birth_longitude=0.0,
+        birth_latitude=51.5,
+    )
+    GuolaoChartRequest.model_validate(leap_payload)
+    with pytest.raises(ValidationError):
+        GuolaoChartRequest.model_validate(
+            {**leap_payload, "birth_year": 2020, "birth_month": 5, "birth_day": 15}
+        )
+
+    # solar_datetime accounts for +1s when birth_second == 60
+    birth_59 = build_astro_birth_info(
+        **{**leap_payload, "birth_second": 59}, use_true_solar_time=True
+    )
+    birth_60 = build_astro_birth_info(**leap_payload, use_true_solar_time=True)
+    assert birth_60.solar_datetime is not None and birth_59.solar_datetime is not None
+    assert (
+        birth_60.solar_datetime - birth_59.solar_datetime
+    ).total_seconds() == pytest.approx(1.0, abs=1e-3)
+
+    # Fractional birth year and Dongwei start_utc do not fall back to :59 carrier
+    assert guolao.fractional_birth_year(birth_60) == pytest.approx(2017.0, abs=1e-9)
+    chart = calculate_guolao_chart(
+        **leap_payload,
+        use_true_solar_time=False,
+        analysis_datetime=datetime(2026, 6, 1, tzinfo=timezone.utc),
+        month_basis="chinese_lunar_utc8",
+    )
+    assert ":60" in chart["person_info"]["birth_datetime"]
+    assert ":60" in chart["life_palace"]["birth_clock"]
+    assert (
+        chart["dongwei_daxian"]["periods"][0]["start_utc"]
+        == "2017-01-01T00:00:00+00:00"
+    )
+
+    # Timing rejects 1s before :60 (23:59:59Z)
+    with pytest.raises(ValueError, match="不能早于"):
+        guolao_timing.enrich_guolao_timing(
+            chart,
+            birth_60,
+            datetime(2016, 12, 31, 23, 59, 59, tzinfo=timezone.utc),
+        )

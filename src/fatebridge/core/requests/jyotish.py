@@ -1,18 +1,56 @@
 """Request schemas for standalone Jyotish (Vedic Chart & Dasha) calculations."""
 
+from datetime import datetime, timezone
 from typing import ClassVar, Literal
 
 from pydantic import Field, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.astro.leap_seconds import ConfirmedLeapSecond
 from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
+from fatebridge.utils.civil_clock import resolve_civil_clock
+from fatebridge.utils.errors import LocalClockError, ParameterError
 
-_DEFAULT_DELHI_LONGITUDE = 77.2090
-_DEFAULT_DELHI_LATITUDE = 28.6139
+
+def _validate_jyotish_leap_second(model: FateBridgeBaseRequest) -> None:
+    if getattr(model, "birth_second", 0) != 60:
+        return
+    birth_timezone = getattr(model, "birth_timezone", None)
+    if not birth_timezone or not str(birth_timezone).strip():
+        raise PydanticCustomError(
+            "invalid_leap_second",
+            "闰秒 60 必须提供明确的 birth_timezone（IANA 时区或 UTC 偏移），或提供可解析时区的 birth_place",
+            {"path": "birth_second"},
+        )
+    try:
+        wall = datetime(
+            getattr(model, "birth_year"),
+            getattr(model, "birth_month"),
+            getattr(model, "birth_day"),
+            getattr(model, "birth_hour"),
+            getattr(model, "birth_minute"),
+            59,
+        )
+        local_dt = resolve_civil_clock(
+            wall,
+            str(birth_timezone),
+            getattr(model, "birth_utc_offset", None),
+            offset_field="birth_utc_offset",
+            timezone_field="birth_timezone",
+        )
+        ConfirmedLeapSecond.from_utc_anchor(local_dt.astimezone(timezone.utc))
+    except ParameterError:
+        raise
+    except (LocalClockError, ValueError) as exc:
+        raise PydanticCustomError(
+            "invalid_leap_second",
+            str(exc),
+            {"path": "birth_second"},
+        ) from exc
 
 
 def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
@@ -32,10 +70,7 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
             f"提供了单轴坐标时必须成对提供经纬度，缺少 {missing}。",
             {"path": missing},
         )
-    place_text = (getattr(model, "birth_place", None) or "").strip()
-    if (not place_text or place_text == "未提供") and lon is None and lat is None:
-        setattr(model, "birth_longitude", _DEFAULT_DELHI_LONGITUDE)
-        setattr(model, "birth_latitude", _DEFAULT_DELHI_LATITUDE)
+    _validate_jyotish_leap_second(model)
 
 
 class VedicChartRequest(FateBridgeBaseRequest):
@@ -45,7 +80,12 @@ class VedicChartRequest(FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
+    birth_second: int = Field(
+        default=0,
+        ge=0,
+        le=60,
+        description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
+    )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
@@ -107,7 +147,12 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
     birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
-    birth_second: int = Field(default=0, ge=0, le=59, description="出生秒（0-59）")
+    birth_second: int = Field(
+        default=0,
+        ge=0,
+        le=60,
+        description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
+    )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
