@@ -457,7 +457,9 @@ def test_p1_fengshui_assess_preserves_top_level_timezone() -> None:
             "facing_degrees": 180,
             "north_reference": "magnetic",
         },
-        "occupants": [{"subject_id": "a", "birth_year": 1990, "gender": "male"}],
+        "occupants": [
+            {"subject_id": "a", "effective_birth_year": 1990, "gender": "male"}
+        ],
         "effective_year": 2024,
         "analysis_timezone": "America/New_York",
         "query_at": "2024-02-09T11:30:00-05:00",
