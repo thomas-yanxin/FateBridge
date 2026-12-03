@@ -488,7 +488,10 @@ def test_ensure_dataset_stat_cached_sha256_detects_tamper_symlink_and_manifest_c
     real_file = tmp_path / "real-atlas.bin.gz"
     real_file.write_bytes(payload)
     target.unlink()
-    target.symlink_to(real_file)
+    try:
+        target.symlink_to(real_file)
+    except (OSError, NotImplementedError):
+        return
     _stub_release_manifest(
         monkeypatch,
         {"de440_solar": {"de440-solar-record-atlas-v1.bin.gz": payload}},

@@ -41,6 +41,9 @@ _STRICT_DATETIME_RE = re.compile(
 _ISO_OFFSET_SUFFIX_RE = re.compile(
     r"([+-])(?:(\d{2}):(\d{2})(?::(\d{2}))?(?:[.,]\d+)?|(\d{2})(\d{2})(?:(\d{2}))?(?:[.,]\d+)?)$"
 )
+_BASIC_ISO_OFFSET_SUFFIX_RE = re.compile(
+    r"([+-])(\d{2})(\d{2})(?:(\d{2})(?:[.,](\d+))?)?$"
+)
 
 
 def _validate_iso_offset_components(value: str) -> None:
@@ -69,9 +72,10 @@ def _validate_iso_offset_components(value: str) -> None:
 def parse_iso_datetime(value: str, *, portable: bool = True) -> datetime:
     """Restore fractional zero-second offsets lost by CPython gh-152079.
 
-    Portable parsing normalizes those offsets to six fractional digits for
-    Python 3.10. Native parsing retains the stdlib grammar and rejects excess
-    offset digits when restoring an offset that the parser collapsed to UTC.
+    Portable parsing normalizes fractional zero-second offsets and basic
+    colon-less UTC offsets (e.g. ``+080543``) to extended form for Python 3.10.
+    Native parsing retains the stdlib grammar and rejects excess offset digits
+    when restoring an offset that the parser collapsed to UTC.
     """
     _validate_iso_offset_components(value)
     match = SUBSECOND_ZERO_OFFSET.search(value)
@@ -80,6 +84,16 @@ def parse_iso_datetime(value: str, *, portable: bool = True) -> datetime:
         parser_value = (
             value[: match.start()] + match[1] + "00:00:00." + match[2][:6].ljust(6, "0")
         )
+    elif portable:
+        basic_match = _BASIC_ISO_OFFSET_SUFFIX_RE.search(value)
+        if basic_match is not None and basic_match.start() > 10:
+            sign, hh, mm, ss, frac = basic_match.groups()
+            normalized_offset = f"{sign}{hh}:{mm}"
+            if ss is not None:
+                normalized_offset += f":{ss}"
+                if frac is not None:
+                    normalized_offset += f".{frac[:6].ljust(6, '0')}"
+            parser_value = value[: basic_match.start()] + normalized_offset
     parsed = datetime.fromisoformat(parser_value)
     if match is not None and parsed.utcoffset() == timedelta(0):
         sign, fraction = match.groups()

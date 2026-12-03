@@ -395,15 +395,20 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
 
     # Symlink rejected directly by _coefficient_data
     sym_atlas = tmp_path / "sym-atlas.bin.gz"
-    sym_atlas.symlink_to(atlas_path)
-    with pytest.raises(EphemerisSourceError) as sym_err:
-        de440_solar._coefficient_data(
-            str(sym_atlas),
-            (1, 2, len(good_bytes), 0, 0),
-            len(good_bytes),
-            manifest["datasets"]["de440_solar"]["files"][atlas_name]["sha256"],
-        )
-    assert sym_err.value.reason == "solar_de440_invalid"
+    can_symlink = True
+    try:
+        sym_atlas.symlink_to(atlas_path)
+    except (OSError, NotImplementedError):
+        can_symlink = False
+    if can_symlink:
+        with pytest.raises(EphemerisSourceError) as sym_err:
+            de440_solar._coefficient_data(
+                str(sym_atlas),
+                (1, 2, len(good_bytes), 0, 0),
+                len(good_bytes),
+                manifest["datasets"]["de440_solar"]["files"][atlas_name]["sha256"],
+            )
+        assert sym_err.value.reason == "solar_de440_invalid"
 
     # Valid bytes unpack once via stat-signature cache, and manifest monkeypatch invalidates immediately
     atlas_path.write_bytes(good_bytes)
@@ -446,14 +451,15 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
     assert de441_err.value.reason == "jpl_kinematics_invalid"
     assert unpack_called is False
 
-    first_chunk = de441_source._parameters()["chunks"][0]["file"]
-    real_chunk = tmp_path / "real-chunk.bin.gz"
-    real_chunk.write_bytes(good_bytes)
-    (de441_dir / first_chunk).unlink()
-    (de441_dir / first_chunk).symlink_to(real_chunk)
-    with pytest.raises(EphemerisSourceError) as de441_sym_err:
-        de441_source.barycentric_state("Sun", 0.0)
-    assert de441_sym_err.value.reason == "jpl_kinematics_invalid"
+    if can_symlink:
+        first_chunk = de441_source._parameters()["chunks"][0]["file"]
+        real_chunk = tmp_path / "real-chunk.bin.gz"
+        real_chunk.write_bytes(good_bytes)
+        (de441_dir / first_chunk).unlink()
+        (de441_dir / first_chunk).symlink_to(real_chunk)
+        with pytest.raises(EphemerisSourceError) as de441_sym_err:
+            de441_source.barycentric_state("Sun", 0.0)
+        assert de441_sym_err.value.reason == "jpl_kinematics_invalid"
 
     # 3. Managed SPK release file checks stat-cached SHA-256 & symlinks; custom SPK filename unconstrained
     monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path / "home"))
@@ -468,13 +474,14 @@ def test_zero_toctou_ephemeris_readers_verify_sha256_before_unpack_and_reject_sy
         spk_solar._selected()
     assert spk_err.value.reason == "solar_spk_invalid"
 
-    real_spk = tmp_path / "real-spk.bsp"
-    real_spk.write_bytes(good_bytes)
-    managed_spk.unlink()
-    managed_spk.symlink_to(real_spk)
-    with pytest.raises(EphemerisSourceError) as spk_sym_err:
-        spk_solar._selected()
-    assert spk_sym_err.value.reason == "solar_spk_invalid"
+    if can_symlink:
+        real_spk = tmp_path / "real-spk.bsp"
+        real_spk.write_bytes(good_bytes)
+        managed_spk.unlink()
+        managed_spk.symlink_to(real_spk)
+        with pytest.raises(EphemerisSourceError) as spk_sym_err:
+            spk_solar._selected()
+        assert spk_sym_err.value.reason == "solar_spk_invalid"
 
     # Custom SPK filename is not rejected by release manifest hash check
     custom_spk = tmp_path / "custom-ephem.bsp"

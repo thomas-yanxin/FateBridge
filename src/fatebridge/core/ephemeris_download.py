@@ -235,7 +235,7 @@ def verify_file(path: Path, record: FileAssetRecord) -> bool:
     """Verify exact byte count and SHA-256 digest of a local regular file."""
     if path.is_symlink():
         return False
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_BINARY", 0)
     try:
         fd = os.open(path, flags)
     except OSError:

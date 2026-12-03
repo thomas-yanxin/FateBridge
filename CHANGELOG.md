@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-12-03
+
+- **统一执行语义、交付投影与批处理强化**：统一四端单次调用与批处理错误边界、`include`/`fields` 无损联合投影、失败调用保留 `replay_overrides.seed`、CLI `--request-file` 一致性及批处理时钟与地点覆盖隔离。
+- **发现与契约纯化**：强化多传统平等中立发现与无损 `brief` 展开、单一信源批处理契约及幽灵字段清理，进一步收敛输出为纯确定性结构化计算事实。
+- **多领域精度与边界修复**：修复八字未知生时 23:00 换日边界与强弱工程权重分离、紫微 DST 与 2100 年历法边界、印占 Panchanga / 极地宫位 / 部分 Shadbala 与闰秒 `:60`、果老地点单一信源、卜卦三值判定、称骨/六壬/心理量表边界以及严格 ISO UTC 偏移解析（含 Python 3.10 基本格式偏移兼容）。
+- **星历完整性与跨平台兼容**：强化 DE440/DE441/SPK 零 TOCTOU SHA-256 校验与符号链接拒绝，修复 Windows 二进制打开标志（`O_BINARY`）与测试跨平台兼容性。
+
 ## [0.1.2] - 2026-12-01
 
 - **MCP 三工具面与渐进发现**：MCP 统一为 `discover_tools`、`run_calculation` 与 `run_batch` 三个工具（无 MCP 资源），与 REST `/api/tools`、CLI `fatebridge discover` 及 Python SDK `fatebridge.discover` 共用渐进发现策略——支持 `detail=brief|summary|full` 与 `tools`/`surface` 筛选，默认展开无损 `brief` 契约并可在指定 `tool`/`tools`/`family`/`q` 过滤时获取 `detail=full` 完整 JSON Schema（含结构化硬约束 `constraints` 与完整 `output_shape`/`evidence_views`）。
