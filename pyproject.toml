@@ -59,6 +59,7 @@ dev = [
     "pytest-xdist>=3.6.1",
     "pre-commit>=4.0.0",
     "pre-commit-hooks>=6.0.0",
+    "tomli>=2.0.1 ; python_version < '3.11'",  # TOML parser for quality tests on Python 3.10
     "tzdata>=2026.6 ; sys_platform == 'win32'",  # direct ZoneInfo test oracles
 ]
 jpl = [
