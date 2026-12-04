@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import FateBridgeBaseRequest, apply_place_location
+from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.input_guards import StrictNumericBaseModel
 
 
@@ -26,15 +27,22 @@ def _validate_hd_birth_clock(model: BaseModel) -> None:
             "必须提供 birth_timezone（IANA 时区或 UTC 偏移），或提供支持的 birth_place 自动解析时区",
             {"path": "birth_timezone"},
         )
-    resolve_birth_clock(
-        birth_year=getattr(model, "birth_year"),
-        birth_month=getattr(model, "birth_month"),
-        birth_day=getattr(model, "birth_day"),
-        birth_hour=getattr(model, "birth_hour"),
-        birth_minute=getattr(model, "birth_minute"),
-        birth_second=getattr(model, "birth_second"),
-        birth_timezone=birth_timezone,
-    )
+    try:
+        resolve_birth_clock(
+            birth_year=getattr(model, "birth_year"),
+            birth_month=getattr(model, "birth_month"),
+            birth_day=getattr(model, "birth_day"),
+            birth_hour=getattr(model, "birth_hour"),
+            birth_minute=getattr(model, "birth_minute"),
+            birth_second=getattr(model, "birth_second"),
+            birth_timezone=birth_timezone,
+            birth_utc_offset=getattr(model, "birth_utc_offset", None),
+        )
+    except LocalClockError as exc:
+        raise ParameterError(
+            str(exc),
+            exc.issues or [{"path": "birth_utc_offset", "code": exc.code}],
+        ) from None
 
 
 class HumanDesignPartner(StrictNumericBaseModel):
@@ -65,6 +73,10 @@ class HumanDesignPartner(StrictNumericBaseModel):
     birth_timezone: str | None = Field(
         default=None,
         description="IANA 时区、UTC 偏移或十进制小时数；省略时可由 birth_place 自动补全",
+    )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用 UTC 偏移（±HH:MM 或 ±HH:MM:SS），用于消歧重复钟时",
     )
 
     @model_validator(mode="after")
@@ -97,6 +109,10 @@ class HumanDesignRequest(FateBridgeBaseRequest):
     birth_timezone: str | None = Field(
         default=None,
         description="IANA 时区、UTC 偏移或十进制小时数；省略时可由 birth_place 自动补全",
+    )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用 UTC 偏移（±HH:MM 或 ±HH:MM:SS），用于消歧重复钟时",
     )
     node_mode: Literal["true", "mean"] = Field(
         default="true",
@@ -140,6 +156,7 @@ class HumanDesignRequest(FateBridgeBaseRequest):
                 birth_minute=self.birth_minute,
                 birth_second=self.birth_second,
                 birth_timezone=self.birth_timezone,
+                birth_utc_offset=self.birth_utc_offset,
                 cycle_reference_datetime=self.cycle_reference_datetime,
             )
         return self

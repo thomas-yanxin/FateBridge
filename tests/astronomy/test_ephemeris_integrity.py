@@ -10,6 +10,7 @@ import pytest
 from fatebridge import fetch_ephe
 from fatebridge.core.astro.ephemeris_integrity import (
     load_ephemeris_manifest,
+    verify_ephemeris_file,
 )
 from tests.support.ephemeris_context import manifest_for_payloads
 
@@ -262,3 +263,21 @@ def test_default_catalog_is_not_mutable_by_its_caller() -> None:
     catalog = load_ephemeris_manifest()
     catalog["files"].clear()
     assert load_ephemeris_manifest()["files"]
+
+
+def test_verify_ephemeris_file_checks_content_digests_beyond_byte_length(
+    tmp_path: Path,
+) -> None:
+    import hashlib
+
+    manifest = manifest_for_payloads({NAME: VALID})
+    manifest["files"][NAME]["sha256"] = hashlib.sha256(VALID).hexdigest()
+    good = tmp_path / NAME
+    good.write_bytes(VALID)
+    verify_ephemeris_file(good, manifest=manifest)
+
+    same_length_tampered = b"SW" + b"X" * (len(VALID) - 2)
+    assert len(same_length_tampered) == len(VALID)
+    good.write_bytes(same_length_tampered)
+    with pytest.raises(ValueError, match="SHA"):
+        verify_ephemeris_file(good, manifest=manifest)

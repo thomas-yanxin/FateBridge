@@ -163,6 +163,7 @@ class VimshottariBirthArguments(TypedDict, total=False):
 def calculate_vimshottari(
     *,
     analysis_timezone: str | None = None,
+    analysis_utc_offset: str | None = None,
     analysis_year: int | None = None,
     analysis_month: int | None = None,
     analysis_day: int | None = None,
@@ -254,6 +255,7 @@ def calculate_vimshottari(
     analysis = resolve_civil_clock(
         datetime(year, month, day, analysis_hour or 0, analysis_minute or 0),
         target_timezone,
+        explicit_offset=analysis_utc_offset,
         offset_field="analysis_utc_offset",
         timezone_field="analysis_timezone",
     )

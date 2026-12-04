@@ -327,6 +327,14 @@ class AstroRelativeFlatRequest(OfflineHouseValidatorMixin, FateBridgeBaseRequest
             "treated an eastern wall-clock time as UTC and rotated the chart."
         ),
     )
+    inner_birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的内盘出生民用UTC偏移（±HH:MM或±HH:MM:SS，用于消歧重复钟时）。",
+    )
+    outer_birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的外盘出生民用UTC偏移（±HH:MM或±HH:MM:SS，用于消歧重复钟时）。",
+    )
     house_system: OfflineHouseSystem = Field(
         default="placidus",
         description=(

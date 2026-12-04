@@ -17,7 +17,7 @@ from fatebridge.core.solar_time import (
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import UTCCalendar, utc_calendar
 from fatebridge.utils.errors import ParameterError
-from fatebridge.utils.places import resolve_birth_place_context
+from fatebridge.utils.places import BirthPlaceResolution, resolve_birth_place_context
 
 
 def require_resolved_birth_timezone(source: str) -> None:
@@ -46,6 +46,8 @@ class AstroBirthInfo:
     timezone_source: Literal[
         "birth_timezone", "birth_place", "default_utc", "solar_clock_conversion"
     ] = "birth_timezone"
+    coordinate_source: Literal["explicit", "birth_place", "none"] = "explicit"
+    place_resolution: BirthPlaceResolution | None = None
     native_epoch: PhysicalEpoch | None = None
 
     @property
@@ -203,6 +205,18 @@ def build_astro_birth_info(
             msg,
             [{"path": missing_path, "code": "missing_coordinates", "message": msg}],
         )
+    if birth_longitude is not None and birth_latitude is not None:
+        coordinate_source: Literal["explicit", "birth_place", "none"] = "explicit"
+    elif effective_longitude is not None and effective_latitude is not None:
+        coordinate_source = "birth_place"
+    else:
+        coordinate_source = "none"
+    resolved_place_context = (
+        place_context
+        if place_context.canonical_name is not None
+        and (coordinate_source == "birth_place" or timezone_source == "birth_place")
+        else None
+    )
     effective_second = 0 if birth_second is None else birth_second
     if birth_clock_basis != "civil":
         if birth_utc_offset is not None:
@@ -248,6 +262,8 @@ def build_astro_birth_info(
                 recorded_datetime=None,
                 clock_conversion=conversion,
                 timezone_source="solar_clock_conversion",
+                coordinate_source=coordinate_source,
+                place_resolution=resolved_place_context,
                 native_epoch=epoch,
             )
         moment = epoch.require_datetime()
@@ -262,6 +278,8 @@ def build_astro_birth_info(
             recorded_datetime=moment,
             clock_conversion=conversion,
             timezone_source="solar_clock_conversion",
+            coordinate_source=coordinate_source,
+            place_resolution=resolved_place_context,
             native_epoch=epoch,
         )
     carrier_second = 59 if resolved_second == 60 else resolved_second
@@ -300,7 +318,7 @@ def build_astro_birth_info(
     solar_datetime = None
     if use_true_solar_time:
         adjustment = calculate_solar_time_adjustment(
-            local_datetime.replace(tzinfo=None),
+            local_datetime,
             timezone_name,
             effective_longitude,
             strategy=SOLAR_TIME_STRATEGY_APPARENT,
@@ -326,6 +344,8 @@ def build_astro_birth_info(
         solar_datetime=solar_datetime,
         recorded_datetime=recorded_datetime,
         timezone_source=timezone_source,
+        coordinate_source=coordinate_source,
+        place_resolution=resolved_place_context,
         native_epoch=native_epoch,
     )
 

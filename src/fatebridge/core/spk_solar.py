@@ -53,17 +53,22 @@ def _signature(path: Path) -> tuple[int, ...]:
     return sig
 
 
+def _import_spk_dependencies() -> tuple[Any, Any, Any, Any]:
+    try:
+        erfa = import_module("erfa")
+        jplephem = import_module("jplephem")
+        np = import_module("numpy")
+        spk_cls = import_module("jplephem.spk").SPK
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(
+            "JPL SPK太阳模型需要安装FateBridge的jpl可选依赖"
+        ) from error
+    return erfa, jplephem, np, spk_cls
+
+
 class _KernelSun:
     def __init__(self, path: Path, signature: tuple[int, ...]) -> None:
-        try:
-            erfa = import_module("erfa")
-            jplephem = import_module("jplephem")
-            np = import_module("numpy")
-            SPK = import_module("jplephem.spk").SPK
-        except ModuleNotFoundError as error:
-            raise ModuleNotFoundError(
-                "JPL SPK太阳模型需要安装FateBridge的jpl可选依赖"
-            ) from error
+        erfa, jplephem, np, SPK = _import_spk_dependencies()
         self.path, self.signature, self.erfa = path, signature, erfa
         # Report modules actually loaded for this kernel, even if a separate
         # installer changes distribution metadata while this process runs.
@@ -179,7 +184,9 @@ def _load(
     return _KernelSun(path, signature)
 
 
-def _load_managed_spk(candidate: Path) -> _KernelSun:
+def _load_managed_spk(
+    candidate: Path, *, allow_auto_download: bool = True
+) -> _KernelSun:
     if candidate.is_symlink():
         raise EphemerisSourceError("solar_spk_invalid")
     record = release_file_record(
@@ -187,12 +194,16 @@ def _load_managed_spk(candidate: Path) -> _KernelSun:
     )
     if not verify_cached_file(candidate, record):
         if not candidate.exists():
+            if not allow_auto_download:
+                raise EphemerisSourceError("solar_spk_unavailable")
             downloaded = ensure_dataset(
                 "solar_spk", dest=candidate.parent, explicit_mode=True
             )
             if downloaded is None:
                 raise EphemerisSourceError("solar_spk_unavailable")
-        elif is_auto_download_enabled("solar_spk", explicit_mode=True):
+        elif allow_auto_download and is_auto_download_enabled(
+            "solar_spk", explicit_mode=True
+        ):
             ensure_dataset("solar_spk", dest=candidate.parent, explicit_mode=True)
         if candidate.is_symlink() or not verify_cached_file(candidate, record):
             raise EphemerisSourceError("solar_spk_invalid")
@@ -200,7 +211,14 @@ def _load_managed_spk(candidate: Path) -> _KernelSun:
     return _load(resolved, _signature(resolved), record["bytes"], record["sha256"])
 
 
-def _selected() -> _KernelSun:
+def _configured_spk_target() -> Path:
+    explicit = get_solar_spk_file()
+    if explicit:
+        return Path(explicit).expanduser()
+    return default_spk_dir() / "solar-de440.bsp"
+
+
+def _selected(*, allow_auto_download: bool = True) -> _KernelSun:
     explicit = get_solar_spk_file()
     managed = default_spk_dir() / "solar-de440.bsp"
     if explicit:
@@ -209,15 +227,38 @@ def _selected() -> _KernelSun:
             raise EphemerisSourceError("solar_spk_invalid")
         path = raw_path.resolve()
         if path == managed.resolve():
-            return _load_managed_spk(managed)
+            return _load_managed_spk(managed, allow_auto_download=allow_auto_download)
         if (
-            path.name == "solar-de440.bsp"
+            allow_auto_download
+            and path.name == "solar-de440.bsp"
             and not path.is_file()
             and is_auto_download_enabled("solar_spk", explicit_mode=True)
         ):
             ensure_dataset("solar_spk", dest=path.parent, explicit_mode=True)
         return _load(path, _signature(path))
-    return _load_managed_spk(managed)
+    return _load_managed_spk(managed, allow_auto_download=allow_auto_download)
+
+
+def probe_local_readiness() -> tuple[bool, str]:
+    """Validate local SPK dependencies, path, digest, and kernel segments without downloading."""
+    target_path = _configured_spk_target()
+    with LOCK:
+        try:
+            _import_spk_dependencies()
+            source = _selected(allow_auto_download=False)
+            source.check_unchanged()
+        except ModuleNotFoundError:
+            return (False, "dependency_missing: jpl extra required for SPK solar mode")
+        except EphemerisSourceError as error:
+            if error.reason == "solar_spk_unavailable" and is_auto_download_enabled(
+                "solar_spk", explicit_mode=True
+            ):
+                return (
+                    False,
+                    f"solar_spk_unavailable: auto-download enabled; pre-provision local SPK kernel before serving ({target_path})",
+                )
+            return (False, f"{error.reason}: {error} ({target_path})")
+        return (True, f"SPK kernel ready ({source.path})")
 
 
 def cache_key() -> tuple[Any, ...]:

@@ -70,3 +70,22 @@ def test_run_ci_checks_isolates_local_ephemeris_and_runtime_overrides() -> None:
     assert "FATEBRIDGE_VSOP2013_MANIFEST" in ISOLATED_ENV_KEYS
     for key in ISOLATED_ENV_KEYS:
         assert key not in cleaned
+
+
+def test_ci_and_publish_share_isolated_wheel_verification_gate() -> None:
+    ci = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    publish = yaml.safe_load(
+        (ROOT / ".github/workflows/publish.yml").read_text(encoding="utf-8")
+    )
+
+    assert "wheel" in ci["jobs"]
+    assert "wheel" in ci["jobs"]["ci"]["needs"]
+    for workflow in (ci, publish):
+        job_name = "wheel" if workflow is ci else "build"
+        steps_text = "\n".join(
+            step["run"]
+            for step in workflow["jobs"][job_name]["steps"]
+            if isinstance(step.get("run"), str)
+        )
+        assert "verify_wheel.py --check-contents" in steps_text
+        assert "verify_wheel.py --installed-smoke --forbid-path" in steps_text

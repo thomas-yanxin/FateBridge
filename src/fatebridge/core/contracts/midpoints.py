@@ -145,7 +145,10 @@ class PhysicalEphemerisFile(PartialOutput):
         default=None, description="JPL raw TDB header end; no TDB-to-TT conversion."
     )
     de_number: int | None = None
-    matches_packaged_manifest: bool | None = None
+    matches_packaged_filename_and_bytes: bool | None = None
+    content_digest_status: (
+        Literal["not_verified", "not_in_packaged_manifest"] | None
+    ) = None
 
 
 class PhysicalFactorSource(PartialOutput):

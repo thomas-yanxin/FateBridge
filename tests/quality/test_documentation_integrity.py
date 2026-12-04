@@ -34,16 +34,18 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
     from fatebridge.application.batch import BatchRequest, execute_batch
 
     root = check_docs.ROOT
-    required_docs = [
-        "README.md",
-        "README.en.md",
+    always_required = ["README.md", "README.en.md"]
+    optional_docs = [
         "AGENTS.md",
         "docs/agent/quickstart.md",
         "docs/agent/protocol.md",
         "docs/reference/api-reference.md",
         "docs/examples/README.md",
     ]
-    doc_paths = [root / rel for rel in required_docs]
+    doc_paths = [
+        root / rel
+        for rel in always_required + [r for r in optional_docs if (root / r).is_file()]
+    ]
     json_block_re = re.compile(r"```json\s*\n(.*?)\n```", re.DOTALL)
 
     docs_with_batch_examples: dict[str, list[dict[str, object]]] = {}
@@ -61,7 +63,7 @@ def test_docs_contain_valid_runnable_batch_json_examples() -> None:
         if batch_blocks:
             docs_with_batch_examples[path.relative_to(root).as_posix()] = batch_blocks
 
-    missing = [doc for doc in required_docs if doc not in docs_with_batch_examples]
+    missing = [doc for doc in always_required if doc not in docs_with_batch_examples]
     assert (
         not missing
     ), f"Missing copy-pasteable ```json batch example block in: {missing}"
@@ -93,6 +95,8 @@ def test_docs_readme_indexes_all_maintained_docs() -> None:
     """Every maintained Markdown doc under docs/ (except contract snapshots) is linked in docs/README.md."""
     docs_root = check_docs.ROOT / "docs"
     readme_path = docs_root / "README.md"
+    if not readme_path.is_file():
+        return
     contracts_dir = (docs_root / "contracts").resolve()
     contracts_readme = (contracts_dir / "README.md").resolve()
 

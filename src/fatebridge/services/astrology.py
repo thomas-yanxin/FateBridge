@@ -274,6 +274,7 @@ def calculate_core_chart_analysis(
             birth_longitude=birth_longitude,
             birth_latitude=birth_latitude,
             birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
             name=name,
             birth_place=birth_place,
             house_system=house_system,

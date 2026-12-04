@@ -14,22 +14,27 @@ from datetime import datetime
 
 import pytest
 
+import fatebridge
 from fatebridge.core.almanac import get_solar_terms_for_year
-from fatebridge.core.ephemeris_runtime import preserve_ephemeris_path
+from tests.support.ephemeris_context import empty_ephemeris_path
 
 
 @pytest.fixture(scope="module")
 def moshier_terms(tmp_path_factory):
-    with pytest.MonkeyPatch.context() as patch, preserve_ephemeris_path():
-        patch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "native")
-        patch.setenv("SE_EPHE_PATH", str(tmp_path_factory.mktemp("native-ephe")))
-        patch.delenv("FATEBRIDGE_JPL_FILE", raising=False)
-        patch.delenv("FATEBRIDGE_DE441_DIR", raising=False)
-        terms = get_solar_terms_for_year(2026, "Asia/Hong_Kong")
+    with pytest.MonkeyPatch.context() as patch, empty_ephemeris_path():
+        patch.setenv("FATEBRIDGE_HOME", str(tmp_path_factory.mktemp("empty-home")))
+        payload = fatebridge.run(
+            "solar_terms_for_year",
+            {"analysis_year": 2026, "analysis_timezone": "Asia/Hong_Kong"},
+            include=["audit"],
+        )
+        terms = payload["solar_terms"]
         assert len(terms) == 24
-        assert {term.ephemeris_model for term in terms} == {"moshier"}
-        assert {term.resolution_provider for term in terms} == {"swisseph"}
-        yield {term.name: term for term in terms}
+        assert payload["run_metadata"]["engine_is_approximate"] is True
+        assert payload["run_metadata"]["ephemeris_model"] == "moshier"
+        assert {term["ephemeris_model"] for term in terms} == {"moshier"}
+        assert {term["resolution_provider"] for term in terms} == {"swisseph"}
+        yield {term["name"]: term for term in terms}
 
 
 @pytest.mark.parametrize(
@@ -53,6 +58,10 @@ def test_native_terms_match_published_hko_minutes(
     moshier_terms, name: str, published: str
 ) -> None:
     term = moshier_terms[name]
+    actual = datetime.fromisoformat(term["datetime_with_offset"])
     expected = datetime.fromisoformat(published)
-    assert term.moment.utcoffset() == expected.utcoffset()
-    assert abs((term.moment - expected).total_seconds()) <= 60
+    assert actual.utcoffset() == expected.utcoffset()
+    assert abs((actual - expected).total_seconds()) <= 60
+
+    # Verify direct core helper agrees identically with the public interface.
+    assert any(t.name == name for t in get_solar_terms_for_year(2026, "Asia/Hong_Kong"))

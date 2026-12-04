@@ -12,8 +12,9 @@ Prevents regressions across all registered FateBridge tools in:
 from __future__ import annotations
 
 import re
+import types
 from collections.abc import Iterator
-from typing import Any
+from typing import Annotated, Any, Literal, get_args, get_origin
 
 import fatebridge
 from fatebridge.application.batch import BatchRequest, execute_batch
@@ -538,3 +539,34 @@ def test_naming_unification_guards() -> None:
     dice_first = fatebridge.discover(tools=["astrology_dice", "horary_chart"])
     horary_first = fatebridge.discover(tools=["horary_chart", "astrology_dice"])
     assert dice_first["shared_profiles"] == horary_first["shared_profiles"]
+
+
+def _has_single_value_literal(annotation: Any) -> tuple[bool, Any]:
+    origin = get_origin(annotation)
+    if origin is Annotated:
+        return _has_single_value_literal(get_args(annotation)[0])
+    if origin is Literal:
+        args = get_args(annotation)
+        if len(args) == 1:
+            return True, args
+        return False, None
+    union_origin = get_origin(int | str)
+    if origin in (types.UnionType, union_origin):
+        for branch in get_args(annotation):
+            if branch is type(None):
+                continue
+            bad, val = _has_single_value_literal(branch)
+            if bad:
+                return True, val
+    return False, None
+
+
+def test_no_single_value_literal_zero_choice_request_fields() -> None:
+    """Request contracts must not declare single-value Literal zero-choice fields."""
+    offenders: list[tuple[str, str, Any]] = []
+    for spec in all_catalog():
+        for fname, fi in spec.request_model.model_fields.items():
+            bad, val = _has_single_value_literal(fi.annotation)
+            if bad:
+                offenders.append((spec.name, fname, val))
+    assert not offenders, f"Single-value Literal request fields found: {offenders}"

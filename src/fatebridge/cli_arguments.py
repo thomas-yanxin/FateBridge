@@ -448,6 +448,12 @@ def build_parser(
         help="可选：从 batch 结果中按 call id 筛选一条或多条调用结果",
     )
     reader.add_argument(
+        "--tool",
+        default=None,
+        metavar="TOOL",
+        help="可选：显式指定单工具规范名，以便对不含 run_metadata.tool_name 的单工具结果按声明视图名投影",
+    )
+    reader.add_argument(
         "--fields",
         nargs="*",
         default=None,

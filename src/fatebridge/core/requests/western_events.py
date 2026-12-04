@@ -207,6 +207,10 @@ class WesternEventClockFields(
         default=None,
         description="Civil timezone (IANA or UTC offset). Required under civil analysis_clock_basis unless resolved from analysis_place. Solar clock bases must omit/null this field to prevent double correction.",
     )
+    analysis_utc_offset: str | None = Field(
+        default=None,
+        description="Confirmed civil UTC offset (±HH:MM or ±HH:MM:SS) for disambiguating DST folds under civil analysis_clock_basis; solar clock bases must omit/null this field.",
+    )
     analysis_longitude: float | None = Field(
         default=None,
         ge=-180,
@@ -254,6 +258,15 @@ class WesternEventClockFields(
                 "conflicting_solar_clock_timezone",
                 "Solar clock must omit analysis_timezone",
                 {"path": "analysis_timezone"},
+            )
+        if (
+            self.analysis_clock_basis != "civil"
+            and self.analysis_utc_offset is not None
+        ):
+            raise PydanticCustomError(
+                "conflicting_solar_clock_offset",
+                "Solar clock must omit analysis_utc_offset",
+                {"path": "analysis_utc_offset"},
             )
         apply_place_location(
             self,

@@ -13,7 +13,7 @@ from bisect import bisect_left
 from collections import defaultdict
 from dataclasses import dataclass
 from functools import lru_cache
-from typing import Any
+from typing import Any, Literal
 
 from fatebridge.utils.coordinates import parse_geo_coordinate
 from fatebridge.utils.errors import ParameterError
@@ -66,6 +66,11 @@ GB_POSTCODE_AREAS = frozenset(
 CROWN_DEPENDENCY_POSTCODE_AREAS = {"gy": "GG", "im": "IM", "je": "JE"}
 
 
+PlaceMatchSource = Literal[
+    "exact_alias", "preferred_alias", "qualified_match", "province_fallback"
+]
+
+
 @dataclass(frozen=True)
 class BirthPlaceResolution:
     """A resolved representative point, or empty coordinates for unknown names."""
@@ -76,6 +81,7 @@ class BirthPlaceResolution:
     timezone: str | None
     source: str | None
     level: str | None
+    match_source: PlaceMatchSource | None = None
 
 
 @dataclass(frozen=True)
@@ -89,7 +95,7 @@ class _Match:
         return self.start < other.end and other.start < self.end
 
 
-EMPTY = BirthPlaceResolution(None, None, None, None, None, None)
+EMPTY = BirthPlaceResolution(None, None, None, None, None, None, None)
 
 
 def _is_place_word_char(character: str) -> bool:
@@ -314,7 +320,27 @@ def _ancestors(key: str) -> tuple[str, ...]:
     return (parent, *_ancestors(parent))
 
 
-def _resolve(match: _Match) -> BirthPlaceResolution:
+def _match_source_for_entry(
+    entry: PlaceEntry,
+    normalized: str,
+    *,
+    via_preferred: bool = False,
+    via_exact: bool = False,
+) -> PlaceMatchSource:
+    if entry["level"] == "province" and normalized != normalize_birth_place_text(
+        entry["canonical_name"]
+    ):
+        return "province_fallback"
+    if via_preferred:
+        return "preferred_alias"
+    if via_exact:
+        return "exact_alias"
+    return "qualified_match"
+
+
+def _resolve(
+    match: _Match, *, match_source: PlaceMatchSource | None = None
+) -> BirthPlaceResolution:
     entry = get_place_index().get_place(match.key)
     assert entry is not None
     return BirthPlaceResolution(
@@ -324,6 +350,7 @@ def _resolve(match: _Match) -> BirthPlaceResolution:
         entry["timezone"],
         "birth_place",
         entry["level"],
+        match_source,
     )
 
 
@@ -467,7 +494,16 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
             m for s, m in scored if m.key == preferred and s[0] == context_best
         ]
         if preferred_matches:
-            return _resolve(preferred_matches[0])
+            winner = preferred_matches[0]
+            return _resolve(
+                winner,
+                match_source=_match_source_for_entry(
+                    place_by_id[winner.key],
+                    normalized,
+                    via_preferred=len({m.key for _, m in scored}) > 1,
+                    via_exact=bool(exact),
+                ),
+            )
         if exact:
             canonical = [
                 (score, m)
@@ -482,9 +518,26 @@ def _resolve_birth_place_context_cached(birth_place: str) -> BirthPlaceResolutio
         # Explicit context always wins over the few stable, established aliases
         # (London means the UK by default, but Canada/London resolves to Ontario).
         if preferred in winners:
-            return _resolve(winners[preferred])
+            winner = winners[preferred]
+            return _resolve(
+                winner,
+                match_source=_match_source_for_entry(
+                    place_by_id[winner.key],
+                    normalized,
+                    via_preferred=len(winners) > 1,
+                    via_exact=bool(exact),
+                ),
+            )
         if len(winners) == 1:
-            return _resolve(next(iter(winners.values())))
+            winner = next(iter(winners.values()))
+            return _resolve(
+                winner,
+                match_source=_match_source_for_entry(
+                    place_by_id[winner.key],
+                    normalized,
+                    via_exact=bool(exact),
+                ),
+            )
     return EMPTY
 
 
@@ -701,7 +754,7 @@ def lookup_place(query: str, *, limit: int = 5) -> dict[str, Any]:
         ]
         if matched_entries:
             entry = matched_entries[0]
-            match_source = (
+            match_source: PlaceMatchSource = resolution.match_source or (
                 "province_fallback"
                 if entry["level"] == "province"
                 and normalized != normalize_birth_place_text(entry["canonical_name"])

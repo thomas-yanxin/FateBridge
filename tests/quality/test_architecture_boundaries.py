@@ -1,6 +1,7 @@
 """Keep domain computation independent of adapters and import cycles."""
 
 import ast
+import tomllib
 from importlib.util import resolve_name
 from pathlib import Path
 
@@ -335,40 +336,33 @@ def test_core_cross_domain_imports_are_explicitly_allowlisted(
     assert not violations, "\n".join(sorted(violations))
 
 
-def test_core_broad_except_ratchet() -> None:
-    allowed_non_reraising = frozenset(
-        {
-            ("core/human_design/cycles.py", "_derive_body_contacts"),
-            ("core/metaphysics/ren_calendar.py", "solar_longitude_at"),
-        }
-    )
+def _is_broad_except(handler: ast.ExceptHandler) -> bool:
+    if handler.type is None:
+        return True
+    if isinstance(handler.type, ast.Name):
+        return handler.type.id in {"Exception", "BaseException"}
+    if isinstance(handler.type, ast.Tuple):
+        return any(
+            isinstance(elt, ast.Name) and elt.id in {"Exception", "BaseException"}
+            for elt in handler.type.elts
+        )
+    return False
 
-    def is_broad(handler: ast.ExceptHandler) -> bool:
-        if handler.type is None:
-            return True
-        if isinstance(handler.type, ast.Name):
-            return handler.type.id in {"Exception", "BaseException"}
-        if isinstance(handler.type, ast.Tuple):
-            return any(
-                isinstance(elt, ast.Name) and elt.id in {"Exception", "BaseException"}
-                for elt in handler.type.elts
-            )
+
+def _terminates_with_raise(stmts: list[ast.stmt]) -> bool:
+    if not stmts:
         return False
+    last = stmts[-1]
+    if isinstance(last, ast.Raise):
+        return True
+    if isinstance(last, ast.If):
+        return _terminates_with_raise(last.body) and _terminates_with_raise(last.orelse)
+    return False
 
-    def terminates_with_raise(stmts: list[ast.stmt]) -> bool:
-        if not stmts:
-            return False
-        last = stmts[-1]
-        if isinstance(last, ast.Raise):
-            return True
-        if isinstance(last, ast.If):
-            return terminates_with_raise(last.body) and terminates_with_raise(
-                last.orelse
-            )
-        return False
 
+def _non_reraising_broad_excepts(root: Path) -> set[tuple[str, str]]:
     violations: set[tuple[str, str]] = set()
-    for path in sorted((SOURCE / "core").rglob("*.py")):
+    for path in sorted(root.rglob("*.py")):
         rel = path.relative_to(SOURCE).as_posix()
         tree = ast.parse(path.read_text(encoding="utf-8"))
 
@@ -377,13 +371,145 @@ def test_core_broad_except_ratchet() -> None:
                 qual = (*qual, node.name)
             elif (
                 isinstance(node, ast.ExceptHandler)
-                and is_broad(node)
-                and not terminates_with_raise(node.body)
+                and _is_broad_except(node)
+                and not _terminates_with_raise(node.body)
             ):
                 violations.add((rel, ".".join(qual)))
             for child in ast.iter_child_nodes(node):
                 walk(child, qual)
 
         walk(tree)
+    return violations
+
+
+def test_core_broad_except_ratchet() -> None:
+    allowed_non_reraising = frozenset(
+        {
+            ("core/human_design/cycles.py", "_derive_body_contacts"),
+            ("core/metaphysics/ren_calendar.py", "solar_longitude_at"),
+        }
+    )
+    violations = _non_reraising_broad_excepts(SOURCE / "core")
     unexpected = sorted(violations - allowed_non_reraising)
     assert not unexpected, f"New non-reraising broad except in core/: {unexpected}"
+
+
+def test_services_and_analysis_forbid_non_reraising_broad_except() -> None:
+    for subdir in ("services", "analysis"):
+        violations = sorted(_non_reraising_broad_excepts(SOURCE / subdir))
+        assert not violations, f"Non-reraising broad except in {subdir}/: {violations}"
+
+
+def test_application_broad_except_ratchet() -> None:
+    """Lock application/ non-reraising broad excepts to existing top-level error boundaries."""
+    allowed = frozenset(
+        {
+            ("application/batch.py", "execute_batch"),
+            (
+                "application/execution.py",
+                "execute_with_receipt._attach_failure_replay_metadata",
+            ),
+            ("application/execution.py", "execute_with_receipt"),
+            ("application/execution.py", "run_tool"),
+            ("application/execution.py", "run_guarded_operation"),
+        }
+    )
+    violations = _non_reraising_broad_excepts(SOURCE / "application")
+    unexpected = sorted(violations - allowed)
+    assert (
+        not unexpected
+    ), f"New non-reraising broad except in application/: {unexpected}"
+
+
+def test_zero_llm_sdk_dependencies_and_imports() -> None:
+    forbidden_pkgs = frozenset(
+        {
+            "openai",
+            "anthropic",
+            "google.genai",
+            "litellm",
+            "langchain",
+            "llama_index",
+            "transformers",
+            "torch",
+        }
+    )
+    pyproject = tomllib.loads(
+        (SOURCE.parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    )
+    project = pyproject.get("project", {})
+    dep_specs: list[str] = list(project.get("dependencies", []))
+    for group in project.get("optional-dependencies", {}).values():
+        dep_specs.extend(group)
+    bad_deps = [
+        spec
+        for spec in dep_specs
+        if spec.split("[", 1)[0]
+        .split("<", 1)[0]
+        .split(">", 1)[0]
+        .split("=", 1)[0]
+        .split(";", 1)[0]
+        .strip()
+        .lower()
+        .replace("-", "_")
+        in {pkg.replace(".", "_").replace("-", "_") for pkg in forbidden_pkgs}
+        or any(spec.lower().startswith(pkg.replace(".", "-")) for pkg in forbidden_pkgs)
+    ]
+    assert not bad_deps, f"Forbidden LLM SDK dependencies in pyproject.toml: {bad_deps}"
+
+    bad_imports: list[str] = []
+    for path in sorted(SOURCE.rglob("*.py")):
+        rel = path.relative_to(SOURCE).as_posix()
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if (
+                        alias.name in forbidden_pkgs
+                        or alias.name.split(".")[0] in forbidden_pkgs
+                    ):
+                        bad_imports.append(f"{rel}: import {alias.name}")
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                if (
+                    node.module in forbidden_pkgs
+                    or node.module.split(".")[0] in forbidden_pkgs
+                ):
+                    bad_imports.append(f"{rel}: from {node.module}")
+    assert not bad_imports, f"Forbidden LLM SDK imports in src/: {bad_imports}"
+
+
+def test_explicit_any_ratchet() -> None:
+    limits = {
+        "core/requests": 0,
+        "services/catalog": 0,
+        "application": 10,
+        "core/contracts": 4,
+        "services": 226,
+    }
+    breaches: list[str] = []
+    evasions: list[str] = []
+    for subdir, max_count in limits.items():
+        count = 0
+        for path in sorted((SOURCE / subdir).rglob("*.py")):
+            rel = path.relative_to(SOURCE).as_posix()
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.Name) and node.id == "Any":
+                    count += 1
+                elif isinstance(node, ast.Attribute) and node.attr == "Any":
+                    count += 1
+                elif (
+                    isinstance(node, ast.Call)
+                    and isinstance(node.func, ast.Name)
+                    and node.func.id == "getattr"
+                    and node.args
+                    and isinstance(node.args[0], ast.Name)
+                    and node.args[0].id == "typing"
+                ):
+                    evasions.append(
+                        f"{rel}:{node.lineno}: dynamic getattr(typing, ...)"
+                    )
+        if count > max_count:
+            breaches.append(f"{subdir}: {count} > ratchet {max_count}")
+    assert not evasions, f"Dynamic typing.Any evasion detected: {evasions}"
+    assert not breaches, f"Explicit Any ratchet exceeded: {breaches}"

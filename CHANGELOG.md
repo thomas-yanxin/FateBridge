@@ -1,6 +1,6 @@
 # Changelog
 
-版本唯一来源为 `src/fatebridge/__init__.py::__version__`。本页记录维护中的变更；具体计算范围与接口依赖见[算法覆盖矩阵](docs/reference/algorithm-coverage.md)。已发布代码的历史由 Git 标签保存。
+版本唯一来源为 `src/fatebridge/__init__.py::__version__`。本页记录维护中的变更；已发布代码的历史由 Git 标签保存。
 
 ## [Unreleased]
 

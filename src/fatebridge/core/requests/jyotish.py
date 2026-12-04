@@ -87,6 +87,10 @@ class VedicChartRequest(FateBridgeBaseRequest):
         description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
     )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+    )
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
         default=None,
@@ -154,6 +158,10 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
         description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
     )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+    )
     birth_place: str | None = Field(default=None, description="出生地名称")
     birth_longitude: float | None = Field(
         default=None,
@@ -181,6 +189,10 @@ class VimshottariDashaRequest(TimeWindowMixin, FateBridgeBaseRequest):
     ] = Field(default="julian_365_25", description="达沙年长口径")
     dasha_depth: int = Field(default=2, ge=2, le=6, description="达沙递归层数（2-6）")
     analysis_timezone: str | None = Field(default=None, description="分析时刻时区")
+    analysis_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的分析民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+    )
     analysis_year: int | None = Field(default=None, description="分析公历年")
     analysis_month: int | None = Field(
         default=None, ge=1, le=12, description="分析公历月"

@@ -63,6 +63,7 @@ def _single_chart(
     birth_hour: int,
     birth_minute: int = 0,
     birth_timezone: str,
+    birth_utc_offset: str | None = None,
     birth_second: int = 0,
     node_mode: str = "true",
     require_swiss_files: bool = False,
@@ -75,6 +76,7 @@ def _single_chart(
         birth_minute=birth_minute,
         birth_second=birth_second,
         birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
     )
     if clock.leap_second:
         assert clock.jd_tt is not None
@@ -103,6 +105,7 @@ def calculate_human_design(
     birth_hour: int,
     birth_minute: int = 0,
     birth_timezone: str | None = None,
+    birth_utc_offset: str | None = None,
     birth_place: str | None = None,
     birth_second: int = 0,
     name: str | None = None,
@@ -135,6 +138,7 @@ def calculate_human_design(
         birth_minute=birth_minute,
         birth_second=birth_second,
         birth_timezone=resolved_timezone,
+        birth_utc_offset=birth_utc_offset,
         node_mode=node_mode,
         require_swiss_files=require_swiss_files,
     )
@@ -222,6 +226,7 @@ def calculate_human_design(
             birth_minute=partner_data.get("birth_minute", 0),
             birth_second=partner_data.get("birth_second", 0),
             birth_timezone=partner_timezone,
+            birth_utc_offset=partner_data.get("birth_utc_offset"),
             node_mode=node_mode,
             require_swiss_files=require_swiss_files,
         )

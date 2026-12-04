@@ -221,12 +221,7 @@ def _spec_for_saved_payload(
     if isinstance(raw_meta, Mapping):
         meta_tool = raw_meta.get("tool_name")
         if isinstance(meta_tool, str) and meta_tool:
-            spec = get_spec(meta_tool)
-            if spec is not None:
-                return spec
-    analysis_type = payload.get("analysis_type")
-    if isinstance(analysis_type, str) and analysis_type:
-        return get_spec(analysis_type)
+            return get_spec(meta_tool)
     return None
 
 
@@ -236,8 +231,22 @@ def _run_read_command(args: object) -> int:
 
     file_arg: str = getattr(args, "file")
     call_ids: list[str] = list(getattr(args, "call_ids", None) or [])
+    explicit_tool: str | None = getattr(args, "tool", None)
     fields: list[str] | None = getattr(args, "fields", None)
     pretty: bool = bool(getattr(args, "pretty", False))
+
+    explicit_spec: ToolSpec | None = None
+    if explicit_tool is not None:
+        explicit_spec = get_spec(explicit_tool)
+        if explicit_spec is None:
+            from fatebridge.utils.errors import unknown_tool_error
+
+            return emit_error(
+                unknown_tool_error(
+                    explicit_tool, known_tool_names(), path="tool"
+                ).as_result(),
+                2,
+            )
 
     try:
         data = decode_columnar(load_json_input(file_arg))
@@ -311,6 +320,37 @@ def _run_read_command(args: object) -> int:
                 target = {cid: all_map[cid] for cid in unique_ids}
         else:
             target = all_map
+
+        if explicit_spec is not None:
+            selected_keys = list(dict.fromkeys(call_ids)) if call_ids else available
+            for cid in selected_keys:
+                entry_tool, _, _ = by_key[cid]
+                resolved_entry_spec = specs_by_key.get(cid)
+                recorded_name = (
+                    resolved_entry_spec.name
+                    if resolved_entry_spec is not None
+                    else entry_tool
+                )
+                if recorded_name and recorded_name != explicit_spec.name:
+                    return emit_error(
+                        ParameterError(
+                            f"--tool {explicit_spec.name} 与批量条目 {cid} 的工具名 {recorded_name} 冲突",
+                            [
+                                {
+                                    "path": "tool",
+                                    "code": "conflicting_tool_name",
+                                    "constraints": {
+                                        "expected": recorded_name,
+                                        "actual": explicit_spec.name,
+                                        "call_id": cid,
+                                    },
+                                }
+                            ],
+                        ).as_result(),
+                        1,
+                    )
+                if specs_by_key.get(cid) is None:
+                    specs_by_key[cid] = explicit_spec
     else:
         if call_ids:
             return emit_error(
@@ -320,6 +360,31 @@ def _run_read_command(args: object) -> int:
                 ).as_result(),
                 1,
             )
+        if explicit_spec is not None and isinstance(data, Mapping):
+            raw_meta = data.get("run_metadata")
+            if isinstance(raw_meta, Mapping):
+                meta_tool = raw_meta.get("tool_name")
+                if (
+                    isinstance(meta_tool, str)
+                    and meta_tool
+                    and meta_tool != explicit_spec.name
+                ):
+                    return emit_error(
+                        ParameterError(
+                            f"--tool {explicit_spec.name} 与保存结果中的工具名 {meta_tool} 冲突",
+                            [
+                                {
+                                    "path": "tool",
+                                    "code": "conflicting_tool_name",
+                                    "constraints": {
+                                        "expected": meta_tool,
+                                        "actual": explicit_spec.name,
+                                    },
+                                }
+                            ],
+                        ).as_result(),
+                        1,
+                    )
         target = data
 
     if fields is not None:
@@ -356,7 +421,9 @@ def _run_read_command(args: object) -> int:
                         batch_as_of=batch_as_of,
                     )
             else:
-                single_spec = _spec_for_saved_payload(target)
+                single_spec = _spec_for_saved_payload(
+                    target, tool_name=explicit_spec.name if explicit_spec else None
+                )
                 target = deliver_saved_payload(
                     target,
                     fields,

@@ -15,7 +15,7 @@ from fatebridge.application.response_delivery import deliver_response
 from fatebridge.application.tool_spec import Intent, OmitView, Tradition
 from fatebridge.core import de440_solar
 from fatebridge.core.ephemeris_runtime import has_swiss_data_files
-from fatebridge.core.public_output import AUDIT_VIEW_NAME
+from fatebridge.core.public_output import AUDIT_VIEW_NAME, schema_audit_paths
 from fatebridge.services.tool_catalog import all_catalog, all_plugins
 
 VALID_TRADITIONS = frozenset(get_args(Tradition))
@@ -746,6 +746,26 @@ def test_single_fact_ownership_invariants() -> None:
     for val in get_args(InputMode):
         assert val in help_by_flag["--input-mode"], f"CLI --input-mode missing {val!r}"
 
-    # 5. utils/runtime.py contains zero CODEX_ env references
-    runtime_text = Path("src/fatebridge/utils/runtime.py").read_text(encoding="utf-8")
-    assert "CODEX_" not in runtime_text
+    # 5. Zero vendor-specific env vars anywhere in src/fatebridge/
+    vendor_env_re = re.compile(
+        r"\b(CODEX|CLAUDE|CURSOR|ANTIGRAVITY|WINDSURF)_[A-Z0-9_]+\b"
+    )
+    vendor_hits: list[tuple[str, str]] = []
+    for py_path in sorted(Path("src/fatebridge").rglob("*.py")):
+        for match in vendor_env_re.finditer(py_path.read_text(encoding="utf-8")):
+            vendor_hits.append((py_path.as_posix(), match.group(0)))
+    assert not vendor_hits, f"Vendor-specific env references in src/: {vendor_hits}"
+
+
+def test_omit_views_do_not_duplicate_declarative_audit_paths() -> None:
+    """Catalog omit_views must never manually duplicate schema_audit_paths."""
+    duplicates: list[tuple[str, str, list[str]]] = []
+    for spec in all_catalog():
+        audit_paths = set(schema_audit_paths(spec.output_model))
+        for view_name, view in spec.omit_views.items():
+            overlap = sorted(set(view.paths) & audit_paths)
+            if overlap:
+                duplicates.append((spec.name, view_name, overlap))
+    assert (
+        not duplicates
+    ), f"omit_views duplicate AUDIT_FACT/AuditOutput paths: {duplicates}"

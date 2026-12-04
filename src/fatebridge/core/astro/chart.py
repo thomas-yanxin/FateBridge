@@ -124,6 +124,34 @@ def build_core_chart_payload(
         return result
 
 
+def _person_place_provenance(birth_info: AstroBirthInfo) -> dict[str, Any]:
+    payload: dict[str, Any] = {
+        "timezone_source": birth_info.timezone_source,
+        "coordinate_source": birth_info.coordinate_source,
+    }
+    resolution = birth_info.place_resolution
+    if resolution is not None:
+        summary: dict[str, Any] = {
+            "resolved_name": resolution.canonical_name,
+            "precision": resolution.level,
+            "match_source": resolution.match_source,
+        }
+        if (
+            birth_info.coordinate_source == "birth_place"
+            and resolution.level == "province"
+        ):
+            approx = (
+                "省级近似" if resolution.match_source == "province_fallback" else "省级"
+            )
+            summary["advisory"] = (
+                f"出生地『{birth_info.birth_place}』按{approx}代表点"
+                f"（{resolution.canonical_name}）补全经纬度，实际出生地点坐标未确认；"
+                "若需精确宫位/上升点，请显式传入 birth_longitude 与 birth_latitude。"
+            )
+        payload["place_resolution"] = summary
+    return payload
+
+
 def _build_core_chart_payload(
     birth_info: AstroBirthInfo,
     chart_variant: str,
@@ -412,7 +440,7 @@ def _build_core_chart_payload(
             "birth_place": birth_info.birth_place,
             "birth_timezone": birth_info.timezone,
             **(
-                {"timezone_source": birth_info.timezone_source}
+                _person_place_provenance(birth_info)
                 if chart_variant != "india_chart"
                 else {}
             ),

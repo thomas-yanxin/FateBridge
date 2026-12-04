@@ -140,10 +140,46 @@ jobs:
           retention-days: 14
           path: pytest-results.xml
 
+  wheel:
+    name: Wheel build & isolated smoke (3.12, ubuntu-24.04)
+    needs: changes
+    if: needs.changes.outputs.checks == 'true'
+    runs-on: ubuntu-24.04
+    env:
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install uv
+        uses: astral-sh/setup-uv@v8.2.0
+        with:
+          enable-cache: true
+          save-cache: true
+          cache-suffix: wheel-py3.12
+          cache-dependency-glob: pyproject.toml
+      - name: Build wheel
+        run: uv build --wheel --no-sources
+      - name: Compare wheel contents with the package source tree
+        run: python scripts/verify_wheel.py --check-contents dist/*.whl --repo-root "$GITHUB_WORKSPACE"
+      - name: Verify installed wheel outside the checkout
+        run: |
+          uv venv --python 3.12 /tmp/fatebridge-wheel-test
+          uv pip install --python /tmp/fatebridge-wheel-test/bin/python dist/*.whl
+          cp scripts/verify_wheel.py /tmp/verify_wheel.py
+          cd /tmp
+          PYTHONPATH= /tmp/fatebridge-wheel-test/bin/python /tmp/verify_wheel.py --installed-smoke --forbid-path "$GITHUB_WORKSPACE"
+
   ci:
     name: CI result
     if: always()
-    needs: [changes, documentation, quality, test]
+    needs: [changes, documentation, quality, test, wheel]
     runs-on: ubuntu-24.04
     steps:
       - name: Require every selected job to pass
@@ -153,15 +189,18 @@ jobs:
           CHECKS_REQUIRED: ${{ needs.changes.outputs.checks }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           TEST_RESULT: ${{ needs.test.result }}
+          WHEEL_RESULT: ${{ needs.wheel.result }}
         run: |
           test "$CHANGES_RESULT" = success
           test "$DOCUMENTATION_RESULT" = success
           if [ "$CHECKS_REQUIRED" = true ]; then
             test "$QUALITY_RESULT" = success
             test "$TEST_RESULT" = success
+            test "$WHEEL_RESULT" = success
           elif [ "$CHECKS_REQUIRED" = false ]; then
             test "$QUALITY_RESULT" = skipped
             test "$TEST_RESULT" = skipped
+            test "$WHEEL_RESULT" = skipped
             echo "Documentation checks passed; heavy runtime checks not required."
           else
             exit 1

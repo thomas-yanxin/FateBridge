@@ -464,3 +464,44 @@ def test_mcp_arguments_are_separate_from_delivery_controls() -> None:
     assert not result.is_error
     assert result.structured_content["selection"] == ["domain"]
     assert "other" not in result.structured_content
+
+
+@pytest.mark.parametrize(
+    ("kw", "bad_path"),
+    [
+        ("fields", "a..b"),
+        ("fields", ""),
+        ("fields", ".a"),
+        ("fields", "a."),
+        ("fields", " a"),
+        ("include", "a..b"),
+        ("include", ""),
+    ],
+)
+def test_projection_syntax_errors_reject_before_service_execution(
+    kw: str, bad_path: str
+) -> None:
+    """Malformed include/fields syntax fails via CallControls before computation runs."""
+    from fatebridge.application.execution import run_tool
+
+    spec = SPECS["gua_lookup"]
+    calls = 0
+
+    def counting_executor(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        return {}
+
+    outcome = run_tool(
+        spec,
+        {"queries": ["乾"]},
+        executor=counting_executor,
+        **{kw: [bad_path]},
+    )
+    assert calls == 0
+    assert outcome.failed is True
+    assert outcome.status_code == 422
+    assert outcome.payload["error_code"] == "validation_error"
+    assert len(outcome.payload["issues"]) == 1
+    assert outcome.payload["issues"][0]["path"] == bad_path
+    assert outcome.payload["issues"][0]["code"] == "invalid_projection_path"

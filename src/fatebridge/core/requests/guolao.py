@@ -44,6 +44,10 @@ class GuolaoChartRequest(
         description="出生秒（0-60；60 仅用于冻结 IERS 已公布 UTC 正闰秒）",
     )
     birth_timezone: str | None = Field(default=None, description="IANA 时区或 UTC 偏移")
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用 UTC 偏移，格式 ±HH:MM 或 ±HH:MM:SS，用于消歧重复钟时。",
+    )
     birth_place: str | None = Field(
         default=None, description="出生地名称（支持离线地名库自动补全经纬度与时区）"
     )
@@ -122,6 +126,7 @@ class GuolaoChartRequest(
                 local_dt = resolve_civil_clock(
                     wall,
                     str(self.birth_timezone),
+                    explicit_offset=self.birth_utc_offset,
                     offset_field="birth_utc_offset",
                     timezone_field="birth_timezone",
                 )

@@ -6,6 +6,7 @@ import ast
 import asyncio
 import importlib
 import json
+import re
 import shlex
 from pathlib import Path
 from typing import get_args
@@ -236,6 +237,70 @@ def test_three_surface_parity_on_default_delivery(
     )
 
 
+def test_batch_four_surface_parity_with_place_resolution(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """Batch calls with birth_place produce identical business payloads across REST, MCP, CLI, SDK."""
+    as_of = "2026-10-12T12:00:00+08:00"
+    payload = {
+        "subjects": {
+            "p1": {
+                "gender": "male",
+                "birth_year": 1990,
+                "birth_month": 5,
+                "birth_day": 15,
+                "birth_hour": 10,
+                "birth_minute": 30,
+                "birth_timezone": "Asia/Shanghai",
+                "birth_place": "北京",
+            }
+        },
+        "calls": [
+            {
+                "id": "bz",
+                "tool": "bazi_overview",
+                "subject": "p1",
+                "fields": ["four_pillars", "day_master"],
+            },
+            {"id": "mg", "tool": "fengshui_minggua", "subject": "p1"},
+        ],
+        "as_of": as_of,
+    }
+
+    sdk_res = fatebridge.batch(
+        calls=payload["calls"],
+        subjects=payload["subjects"],
+        as_of=as_of,
+    )
+
+    api._reset_runtime_state_for_tests()
+    monkeypatch.setattr(
+        api,
+        "API_KEY_AUTHENTICATOR",
+        api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
+    )
+    rest_res = TestClient(api.app).post("/api/batch", json=payload)
+    assert rest_res.status_code == 200, rest_res.text
+
+    async def mcp_batch():
+        async with Client(cached_mcp_app()) as client:
+            return await client.call_tool("run_batch", payload)
+
+    mcp_res = asyncio.run(mcp_batch())
+    assert not mcp_res.is_error
+
+    req_file = tmp_path / "batch_parity.json"
+    req_file.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
+    capsys.readouterr()
+    code = cli.run(["batch", "--request-file", str(req_file)])
+    assert code == 0
+    cli_body = json.loads(capsys.readouterr().out)
+
+    assert sdk_res == rest_res.json() == mcp_res.structured_content == cli_body
+
+
 def test_python_sdk_discover_error_constraints_and_batch_parity() -> None:
     """Python SDK exposes discover(tools), ParameterError diagnostics, and batch."""
     selected = fatebridge.discover(
@@ -436,10 +501,46 @@ def test_package_imports_are_absolute() -> None:
 
 
 def test_catalog_summaries_do_not_self_demote_across_traditions() -> None:
-    """canping and heluo summaries stay neutral without referencing bazi_overview."""
-    by_name = {spec.name: spec for spec in all_catalog()}
-    for name in ("canping", "heluo"):
-        assert "bazi_overview" not in by_name[name].summary
+    """Tool summaries stay neutral without cross-referencing tools from other traditions."""
+    catalog = all_catalog()
+    violations: list[tuple[str, str, str, str]] = []
+    for spec in catalog:
+        for other in catalog:
+            if other.tradition != spec.tradition and re.search(
+                rf"\b{re.escape(other.name)}\b", spec.summary
+            ):
+                violations.append(
+                    (spec.name, spec.tradition, other.name, other.tradition)
+                )
+    assert not violations, f"Cross-tradition tool references in summary: {violations}"
+
+
+def test_discovery_synonyms_contain_no_life_topic_routing() -> None:
+    """Discovery _TECHNICAL_SYNONYMS only map technical/tradition terms, never life-advice topics."""
+    from fatebridge.application.discovery import _TECHNICAL_SYNONYMS
+
+    forbidden_topics = (
+        "分手",
+        "复合",
+        "跳槽",
+        "裁员",
+        "买房",
+        "股票",
+        "升职",
+        "脱单",
+        "离婚",
+        "考公",
+        "相亲",
+        "发财",
+    )
+    hits = [
+        (term, topic)
+        for entry in _TECHNICAL_SYNONYMS
+        for term in entry.terms
+        for topic in forbidden_topics
+        if topic in term
+    ]
+    assert not hits, f"Life-topic routing leaked into _TECHNICAL_SYNONYMS: {hits}"
 
 
 @pytest.mark.parametrize(

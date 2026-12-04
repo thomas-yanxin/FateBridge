@@ -224,7 +224,7 @@ def _profile_field_spec_from_field(field_info: FieldInfo) -> _ProfileFieldSpec:
     default = _extract_field_default(field_info)
     if literal_args is not None:
         return _ProfileFieldSpec("enum", default=default, enum=literal_args)
-    return _ProfileFieldSpec(_brief_type_label(field_info.annotation), default=default)
+    return _ProfileFieldSpec(_brief_field_type_label(field_info), default=default)
 
 
 def _profile_rank(
@@ -302,45 +302,107 @@ def summarize_spec(spec: ToolSpec) -> ServiceResult:
     }
 
 
-def _extract_numeric_bounds(
-    annotation: object,
-) -> tuple[int | float | None, int | float | None]:
-    """Extract Ge/Le bounds from Annotated metadata (including FieldInfo wrappers)."""
+def _collect_bounds_from_metadata(
+    items: Iterable[object],
+) -> tuple[
+    int | float | None,
+    int | float | None,
+    int | float | None,
+    int | float | None,
+]:
     ge: int | float | None = None
     le: int | float | None = None
+    gt: int | float | None = None
+    lt: int | float | None = None
+    for meta in items:
+        candidates = getattr(meta, "metadata", None)
+        sub_items = (
+            candidates
+            if isinstance(candidates, Iterable)
+            and not isinstance(candidates, (str, bytes))
+            else (meta,)
+        )
+        for item in sub_items:
+            for attr, slot in (("ge", "ge"), ("le", "le"), ("gt", "gt"), ("lt", "lt")):
+                val = getattr(item, attr, None)
+                if isinstance(val, (int, float)) and not isinstance(val, bool):
+                    if slot == "ge":
+                        ge = val
+                    elif slot == "le":
+                        le = val
+                    elif slot == "gt":
+                        gt = val
+                    else:
+                        lt = val
+    return ge, le, gt, lt
+
+
+def _extract_numeric_bounds(
+    annotation: object,
+    field_metadata: Iterable[object] = (),
+) -> tuple[
+    int | float | None,
+    int | float | None,
+    int | float | None,
+    int | float | None,
+]:
+    """Extract numeric bounds from Annotated metadata and FieldInfo.metadata."""
+    ge: int | float | None = None
+    le: int | float | None = None
+    gt: int | float | None = None
+    lt: int | float | None = None
     current = annotation
     while get_origin(current) is Annotated:
         args = get_args(current)
-        for meta in args[1:]:
-            candidates = getattr(meta, "metadata", None)
-            items = candidates if isinstance(candidates, Iterable) else (meta,)
-            for item in items:
-                item_ge = getattr(item, "ge", None)
-                item_le = getattr(item, "le", None)
-                if isinstance(item_ge, (int, float)) and not isinstance(item_ge, bool):
-                    ge = item_ge
-                if isinstance(item_le, (int, float)) and not isinstance(item_le, bool):
-                    le = item_le
+        a_ge, a_le, a_gt, a_lt = _collect_bounds_from_metadata(args[1:])
+        if a_ge is not None:
+            ge = a_ge
+        if a_le is not None:
+            le = a_le
+        if a_gt is not None:
+            gt = a_gt
+        if a_lt is not None:
+            lt = a_lt
         current = args[0]
-    return ge, le
+    f_ge, f_le, f_gt, f_lt = _collect_bounds_from_metadata(field_metadata)
+    return (
+        f_ge if f_ge is not None else ge,
+        f_le if f_le is not None else le,
+        f_gt if f_gt is not None else gt,
+        f_lt if f_lt is not None else lt,
+    )
 
 
 def _apply_bounds_suffix(
-    label: str, ge: int | float | None, le: int | float | None
+    label: str,
+    ge: int | float | None,
+    le: int | float | None,
+    gt: int | float | None = None,
+    lt: int | float | None = None,
 ) -> str:
     if "(" in label:
         return label
     if ge is not None and le is not None:
         return f"{label}({ge}..{le})"
+    parts: list[str] = []
     if ge is not None:
-        return f"{label}(>={ge})"
+        parts.append(f">={ge}")
+    elif gt is not None:
+        parts.append(f">{gt}")
     if le is not None:
-        return f"{label}(<={le})"
-    return label
+        parts.append(f"<={le}")
+    elif lt is not None:
+        parts.append(f"<{lt}")
+    return f"{label}({','.join(parts)})" if parts else label
 
 
-def _brief_type_label(annotation: object, *, preserve_null: bool = False) -> str:
-    ge, le = _extract_numeric_bounds(annotation)
+def _brief_type_label(
+    annotation: object,
+    *,
+    preserve_null: bool = False,
+    field_metadata: Iterable[object] = (),
+) -> str:
+    ge, le, gt, lt = _extract_numeric_bounds(annotation, field_metadata)
     unwrapped = unwrap_annotated(annotation)
     if get_origin(unwrapped) in UNION_ORIGINS:
         args = get_args(unwrapped)
@@ -348,7 +410,11 @@ def _brief_type_label(annotation: object, *, preserve_null: bool = False) -> str
         non_none = [a for a in args if a is not type(None)]
         if len(non_none) == 1:
             base_label = _apply_bounds_suffix(
-                _brief_type_label(non_none[0], preserve_null=False), ge, le
+                _brief_type_label(non_none[0], preserve_null=False),
+                ge,
+                le,
+                gt,
+                lt,
             )
             return f"{base_label}|null" if (preserve_null and has_none) else base_label
         labels = list(
@@ -391,8 +457,15 @@ def _brief_type_label(annotation: object, *, preserve_null: bool = False) -> str
     if unwrapped is object:
         return "json"
     if isinstance(unwrapped, type):
-        return _apply_bounds_suffix(unwrapped.__name__, ge, le)
+        return _apply_bounds_suffix(unwrapped.__name__, ge, le, gt, lt)
     return "json"
+
+
+def _brief_field_type_label(field_info: FieldInfo) -> str:
+    return _brief_type_label(
+        field_info.annotation,
+        field_metadata=field_info.metadata,
+    )
 
 
 def _extract_literal_args(annotation: object) -> tuple[object, ...] | None:
@@ -446,11 +519,11 @@ def _field_signature(
                     else:
                         sig = f"{name}:list[enum({len(inner_args)})]"
                 else:
-                    sig = f"{name}:{_brief_type_label(annotation)}"
+                    sig = f"{name}:{_brief_field_type_label(field_info)}"
             else:
-                sig = f"{name}:{_brief_type_label(annotation)}"
+                sig = f"{name}:{_brief_field_type_label(field_info)}"
         else:
-            sig = f"{name}:{_brief_type_label(annotation)}"
+            sig = f"{name}:{_brief_field_type_label(field_info)}"
 
     req = field_info.is_required() if is_required is None else is_required
     if not req:
@@ -472,7 +545,7 @@ def _field_matches_profile_spec(
     else:
         if literal_args is not None:
             return False
-        if _brief_type_label(field_info.annotation) != profile_spec.type_label:
+        if _brief_field_type_label(field_info) != profile_spec.type_label:
             return False
     actual_default = _extract_field_default(field_info)
     return actual_default == profile_spec.default and type(actual_default) is type(
@@ -926,6 +999,26 @@ def _root_type_skeleton(
                     return "list[dict]"
                 star_omit = _child_omit_tree(sub_omit, "*")
                 return "[" + _model_body_skeleton(inner, star_omit, seen) + "]"
+            if get_origin(inner) in UNION_ORIGINS:
+                model_branches = [
+                    unwrap_annotated(a)
+                    for a in get_args(inner)
+                    if isinstance(unwrap_annotated(a), type)
+                    and issubclass(unwrap_annotated(a), BaseModel)  # type: ignore[arg-type]
+                    and not is_audit_model(unwrap_annotated(a))  # type: ignore[arg-type]
+                ]
+                if model_branches:
+                    if shallow:
+                        return "list[dict]"
+                    star_omit = _child_omit_tree(sub_omit, "*")
+                    rendered = list(
+                        dict.fromkeys(
+                            _model_body_skeleton(branch, star_omit, seen)  # type: ignore[arg-type]
+                            for branch in model_branches
+                        )
+                    )
+                    if len(rendered) <= 3:
+                        return "[" + "|".join(rendered) + "]"
             inner_lbl = _brief_type_label(args[0])
             if len(inner_lbl) <= 12:
                 return f"list[{inner_lbl}]"

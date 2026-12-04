@@ -300,3 +300,136 @@ def test_openapi_validation_error_schema_matches_real_http_response(
     assert ErrorEnvelope.model_validate(response.json()).model_dump(
         exclude_none=True
     ) == (response.json())
+
+
+def test_spk_readiness_rejects_non_kernel_file_without_downloading(
+    rest: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import fatebridge.core.spk_solar as spk_solar
+
+    fake_kernel = tmp_path / "not_a_kernel.txt"
+    fake_kernel.write_text("plain text, not a DAF/SPK kernel", encoding="utf-8")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "spk")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_SPK_FILE", str(fake_kernel))
+    monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "0")
+    monkeypatch.setattr(
+        spk_solar,
+        "ensure_dataset",
+        lambda *a, **kw: pytest.fail("readiness probe must not trigger download"),
+    )
+
+    health_resp = rest.get("/health")
+    assert health_resp.status_code == 200
+    ready_resp = rest.get("/ready")
+    assert ready_resp.status_code == 503
+    ready_body = ready_resp.json()
+    assert ready_body["status"] == "not_ready"
+    solar_check = ready_body["checks"]["solar_term_model"]
+    assert solar_check["ok"] is False
+    assert solar_check["mode"] == "spk"
+    assert "solar_spk_invalid" in solar_check["detail"]
+
+    metrics_resp = rest.get("/metrics")
+    assert metrics_resp.status_code == 200
+    assert 'fatebridge_readiness_state{status="not_ready"} 1' in metrics_resp.text
+
+    calc_resp = rest.post(
+        "/api/calendar/solar-terms",
+        json={"analysis_year": 2026, "analysis_timezone": "Asia/Shanghai"},
+    )
+    assert calc_resp.status_code == 503
+    calc_body = calc_resp.json()
+    assert calc_body["error_code"] == "ephemeris_source_inconsistent"
+    assert any(
+        issue.get("code") == "solar_spk_invalid"
+        for issue in calc_body.get("issues", [])
+    )
+
+
+def test_spk_readiness_missing_file_with_auto_download_prompts_preprovision(
+    rest: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import fatebridge.core.spk_solar as spk_solar
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path))
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "spk")
+    monkeypatch.delenv("FATEBRIDGE_SOLAR_SPK_FILE", raising=False)
+    monkeypatch.setenv("FATEBRIDGE_AUTO_DOWNLOAD_EPHEMERIS", "1")
+    monkeypatch.setattr(
+        spk_solar,
+        "ensure_dataset",
+        lambda *a, **kw: pytest.fail("readiness probe must not trigger download"),
+    )
+
+    ready_resp = rest.get("/ready")
+    assert ready_resp.status_code == 503
+    solar_check = ready_resp.json()["checks"]["solar_term_model"]
+    assert solar_check["ok"] is False
+    assert "solar_spk_unavailable" in solar_check["detail"]
+    assert "pre-provision" in solar_check["detail"]
+
+
+def test_spk_readiness_missing_jpl_dependency_returns_503(
+    rest: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import fatebridge.core.spk_solar as spk_solar
+
+    monkeypatch.setenv("FATEBRIDGE_HOME", str(tmp_path))
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "spk")
+    monkeypatch.setattr(
+        spk_solar,
+        "import_module",
+        lambda name: (_ for _ in ()).throw(ModuleNotFoundError(name)),
+    )
+
+    ready_resp = rest.get("/ready")
+    assert ready_resp.status_code == 503
+    solar_check = ready_resp.json()["checks"]["solar_term_model"]
+    assert solar_check["ok"] is False
+    assert "dependency_missing" in solar_check["detail"]
+
+
+def test_spk_readiness_valid_kernel_returns_200_and_uses_cache(
+    rest: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import fatebridge.core.spk_solar as spk_solar
+
+    kernel_path = tmp_path / "valid.bsp"
+    kernel_path.write_bytes(b"DAF/SPK-stub")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "spk")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_SPK_FILE", str(kernel_path))
+    spk_solar._load.cache_clear()
+
+    init_calls = 0
+
+    class _FakeKernel:
+        def __init__(self, path: Path, signature: tuple[int, ...]) -> None:
+            nonlocal init_calls
+            init_calls += 1
+            self.path = path
+            self.signature = signature
+
+        def check_unchanged(self) -> None:
+            if spk_solar._signature(self.path) != self.signature:
+                raise spk_solar.EphemerisSourceError("solar_spk_changed")
+
+    monkeypatch.setattr(spk_solar, "_KernelSun", _FakeKernel)
+    first = rest.get("/ready")
+    second = rest.get("/ready")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["checks"]["solar_term_model"]["ok"] is True
+    assert init_calls == 1
+    spk_solar._load.cache_clear()
+
+
+def test_jpl_conflict_with_explicit_solar_mode_marks_readiness_503(
+    rest: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("FATEBRIDGE_JPL_FILE", "de441.bsp")
+    monkeypatch.setenv("FATEBRIDGE_SOLAR_TERM_MODEL", "spk")
+    ready_resp = rest.get("/ready")
+    assert ready_resp.status_code == 503
+    solar_check = ready_resp.json()["checks"]["solar_term_model"]
+    assert solar_check["ok"] is False
+    assert "conflicts with strict JPL selection" in solar_check["detail"]

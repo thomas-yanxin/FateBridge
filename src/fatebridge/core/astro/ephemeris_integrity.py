@@ -150,3 +150,11 @@ def verify_ephemeris_bytes(name: str, data: bytes, manifest: EphemerisManifest) 
         ).hexdigest()
         if actual_blob_sha1 != expected_blob_sha1:
             raise ValueError(f"{name}: Git blob SHA-1 content verification failed")
+
+
+def verify_ephemeris_file(
+    path: Path, manifest: EphemerisManifest | None = None
+) -> None:
+    """Verify an ephemeris file on disk against a manifest's byte count and digests."""
+    resolved_manifest = manifest if manifest is not None else load_ephemeris_manifest()
+    verify_ephemeris_bytes(path.name, path.read_bytes(), resolved_manifest)

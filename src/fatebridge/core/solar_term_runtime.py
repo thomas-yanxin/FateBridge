@@ -25,12 +25,13 @@ def loaded_clock_profile_key() -> tuple[int, int, int, int]:
     )
 
 
-def solar_term_cache_context(
-    module: ModuleType | None, *, year: int | None = None, native_only: bool = False
-) -> tuple[Any, ...]:
-    """Lightweight O(1) cache key without filesystem glob/stat or json.dumps."""
-    jpl_file = configured_jpl_file()
-    mode = "native" if native_only else solar_model_policy.solar_model_policy()
+def validate_solar_mode_jpl_compatibility(
+    mode: str,
+    jpl_file: str | None,
+    *,
+    swisseph_available: bool,
+) -> None:
+    """Enforce shared strict-JPL vs explicit solar mode and Swiss runtime rules."""
     if jpl_file is not None and mode in {
         "swiss",
         "analytic",
@@ -45,6 +46,21 @@ def solar_term_cache_context(
         raise ValueError(
             f"Explicit {label} solar mode conflicts with strict JPL selection"
         )
+    if jpl_file is not None and not swisseph_available:
+        raise ModuleNotFoundError(
+            "Swiss Ephemeris is required for explicitly selected JPL mode"
+        )
+
+
+def solar_term_cache_context(
+    module: ModuleType | None, *, year: int | None = None, native_only: bool = False
+) -> tuple[Any, ...]:
+    """Lightweight O(1) cache key without filesystem glob/stat or json.dumps."""
+    jpl_file = configured_jpl_file()
+    mode = "native" if native_only else solar_model_policy.solar_model_policy()
+    validate_solar_mode_jpl_compatibility(
+        mode, jpl_file, swisseph_available=module is not None
+    )
     solar_model = (
         "native_observation_only"
         if native_only
@@ -54,10 +70,6 @@ def solar_term_cache_context(
             else solar_model_policy.solar_model_cache_key()
         )
     )
-    if jpl_file is not None and module is None:
-        raise ModuleNotFoundError(
-            "Swiss Ephemeris is required for explicitly selected JPL mode"
-        )
     return (
         id(module),
         str(getattr(module, "version", "unknown")),

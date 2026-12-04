@@ -28,6 +28,7 @@ from fatebridge.core.receipt_models import RunMetadata
 from fatebridge.utils.errors import (
     DomainSourceError,
     ErrorEnvelope,
+    ParameterError,
     handle_calculation_error,
 )
 from fatebridge.utils.runtime import (
@@ -314,7 +315,7 @@ def run_tool(
                 "as_of": options.as_of if options is not None else as_of,
             }
         )
-    except ValidationError as exc:
+    except (ValidationError, ParameterError) as exc:
         failure = handle_calculation_error(
             exc,
             spec.operation_label_zh,

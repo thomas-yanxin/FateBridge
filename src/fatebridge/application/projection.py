@@ -216,6 +216,22 @@ def _validate_schema_wildcard_tail(
     return ("", None)
 
 
+def is_valid_projection_path(path: str) -> bool:
+    """Return True iff path has non-empty segments without leading/trailing whitespace."""
+    return bool(path) and all(
+        bool(part) and part.strip() == part for part in path.split(".")
+    )
+
+
+def projection_syntax_issues(paths: Iterable[str]) -> list[dict[str, object]]:
+    """Return deterministic syntax issues for malformed include/fields projection paths."""
+    return [
+        {"path": item, "code": "invalid_projection_path"}
+        for item in dict.fromkeys(paths)
+        if not is_valid_projection_path(item)
+    ]
+
+
 def projection_issues(
     result: dict[str, JsonValue],
     fields: list[str],
@@ -234,15 +250,14 @@ def projection_issues(
             continue
         if views is not None and path in views:
             continue
-        parts = path.split(".")
         code = ""
         constraints: dict[str, object] | None = None
-        if any(not part or part.strip() != part for part in parts):
+        if not is_valid_projection_path(path):
             code = "invalid_projection_path"
         else:
             code, constraints, _ = _validate_include_segments(
                 result,
-                parts,
+                path.split("."),
                 is_root=True,
                 views=views,
                 full_pattern=path,
@@ -384,13 +399,12 @@ def include_issues(
             continue
         if views is not None and item in views:
             continue
-        parts = item.split(".")
-        if any(not part or part.strip() != part for part in parts):
+        if not is_valid_projection_path(item):
             issues.append({"path": item, "code": "invalid_projection_path"})
             continue
         code, constraints, _ = _validate_include_segments(
             result,
-            parts,
+            item.split("."),
             is_root=True,
             views=views,
             full_pattern=item,

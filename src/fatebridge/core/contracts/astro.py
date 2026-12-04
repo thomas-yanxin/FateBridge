@@ -1478,10 +1478,24 @@ class ChartTrueSolar(PartialOutput):
     correction_minutes: float | None = Field(default=None, allow_inf_nan=False)
 
 
+class PlaceResolutionSummary(PartialOutput):
+    resolved_name: str | None = None
+    precision: str | None = None
+    match_source: (
+        Literal[
+            "exact_alias", "preferred_alias", "qualified_match", "province_fallback"
+        ]
+        | None
+    ) = None
+    advisory: str | None = None
+
+
 class ChartPerson(PersonInfo):
     timezone_source: (
         Literal["birth_timezone", "birth_place", "solar_clock_conversion"] | None
     ) = None
+    coordinate_source: Literal["explicit", "birth_place", "none"] | None = None
+    place_resolution: PlaceResolutionSummary | None = None
     birth_latitude: float | None = None
     birth_longitude: float | None = None
     birth_place: str | None = None

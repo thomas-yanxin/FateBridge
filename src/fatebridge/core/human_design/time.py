@@ -26,8 +26,9 @@ from fatebridge.core.human_design.mechanics import (
     variables_from_activations,
 )
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
+from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import EphemerisSourceError
-from fatebridge.utils.timezones import parse_timezone_name, validate_local_clock
+from fatebridge.utils.timezones import parse_timezone_name
 
 UtcLabelStatus = Literal[
     "inserted_UTC_leap_second",
@@ -71,19 +72,25 @@ def resolve_birth_clock(
     birth_minute: int = 0,
     birth_second: int = 0,
     birth_timezone: str,
+    birth_utc_offset: str | None = None,
 ) -> BirthClock:
     if type(birth_second) is not int or not 0 <= birth_second <= 60:
         raise ValueError("出生秒须为0至60的整数；60仅用于已公布UTC闰秒")
-    local = datetime(
+    wall = datetime(
         birth_year,
         birth_month,
         birth_day,
         birth_hour,
         birth_minute,
         59 if birth_second == 60 else birth_second,
-        tzinfo=parse_timezone_name(birth_timezone, issue_path="birth_timezone"),
     )
-    validate_local_clock(local)
+    local = resolve_civil_clock(
+        wall,
+        birth_timezone,
+        explicit_offset=birth_utc_offset,
+        offset_field="birth_utc_offset",
+        timezone_field="birth_timezone",
+    )
     utc = local.astimezone(timezone.utc)
     if birth_second != 60:
         return BirthClock(

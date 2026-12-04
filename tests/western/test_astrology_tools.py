@@ -1343,3 +1343,92 @@ def test_build_temperament_preserves_ties_without_bias_and_handles_missing_compo
     assert partial_moon["status"] == "partial"
     assert partial_moon["unknown_components"] == ["moon_sign"]
     Temperament.model_validate(partial_moon)
+
+
+def test_core_chart_place_provenance_and_batch_preservation() -> None:
+    import fatebridge
+
+    city_chart = fatebridge.run(
+        "astrology_chart",
+        {
+            "birth_year": 1993,
+            "birth_month": 12,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "北京",
+        },
+    )
+    city_person = city_chart["person_info"]
+    assert city_person["coordinate_source"] == "birth_place"
+    assert city_person["timezone_source"] == "birth_place"
+    assert city_person["place_resolution"] == {
+        "resolved_name": "北京",
+        "precision": "municipality",
+        "match_source": "exact_alias",
+    }
+
+    prov_chart = fatebridge.run(
+        "astrology_chart",
+        {
+            "birth_year": 1993,
+            "birth_month": 12,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "江苏省未收录地点",
+        },
+    )
+    prov_person = prov_chart["person_info"]
+    assert prov_person["coordinate_source"] == "birth_place"
+    assert prov_person["place_resolution"]["resolved_name"] == "江苏"
+    assert prov_person["place_resolution"]["precision"] == "province"
+    assert prov_person["place_resolution"]["match_source"] == "province_fallback"
+    assert "advisory" in prov_person["place_resolution"]
+
+    explicit_chart = fatebridge.run(
+        "astrology_chart",
+        {
+            "birth_year": 1993,
+            "birth_month": 12,
+            "birth_day": 15,
+            "birth_hour": 10,
+            "birth_minute": 30,
+            "birth_place": "河北",
+            "birth_longitude": 114.5149,
+            "birth_latitude": 38.0428,
+            "birth_timezone": "Asia/Shanghai",
+        },
+    )
+    explicit_person = explicit_chart["person_info"]
+    assert explicit_person["coordinate_source"] == "explicit"
+    assert explicit_person["timezone_source"] == "birth_timezone"
+    assert "place_resolution" not in explicit_person
+
+    batch_out = fatebridge.batch(
+        [
+            {
+                "id": "natal",
+                "tool": "astrology_chart",
+                "subject": "p1",
+                "fields": ["person_info"],
+            }
+        ],
+        subjects={
+            "p1": {
+                "birth_year": 1993,
+                "birth_month": 12,
+                "birth_day": 15,
+                "birth_hour": 10,
+                "birth_minute": 30,
+                "birth_place": "河北",
+            }
+        },
+    )
+    assert batch_out["succeeded"] == 1, batch_out
+    batch_person = batch_out["results"][0]["result"]["person_info"]
+    assert batch_person["coordinate_source"] == "birth_place"
+    assert batch_person["timezone_source"] == "birth_place"
+    assert batch_person["place_resolution"]["resolved_name"] == "河北"
+    assert batch_person["place_resolution"]["precision"] == "province"
+    assert "advisory" in batch_person["place_resolution"]

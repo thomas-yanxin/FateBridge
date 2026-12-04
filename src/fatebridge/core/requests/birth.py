@@ -231,6 +231,10 @@ class AstroBirthBase(BirthClockBase):
             "historical clock accuracy."
         ),
     )
+    birth_utc_offset: str | None = Field(
+        default=None,
+        description="已确认的出生民用UTC偏移（±HH:MM或±HH:MM:SS，可选，用于消歧重复钟时）。",
+    )
     birth_latitude: float | None = Field(
         default=None, ge=-90, le=90, description="Birth latitude (optional)"
     )
@@ -273,10 +277,6 @@ class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
         ge=0,
         le=59,
         description="出生秒数（0-59，可选，用于跨工具参数对称）。",
-    )
-    birth_utc_offset: str | None = Field(
-        default=None,
-        description="已确认的出生民用UTC偏移（±HH:MM或±HH:MM:SS，可选，用于跨工具参数对称）。",
     )
     birth_place: str | None = Field(
         default=None,

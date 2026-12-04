@@ -545,3 +545,65 @@ def test_window_policy_conditional_notes_on_western_requests() -> None:
         assert note is not None
         assert model.window_policy.to_schema_dict()["conditional_note"] == note
         assert note in model.window_policy.describe()
+
+
+def test_physical_ephemeris_trace_reports_filename_and_bytes_without_digest_overclaim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    import fatebridge.core.astro.physical_sources as ps
+    from fatebridge.core.contracts.midpoints import PhysicalEphemerisFile
+
+    manifest = {
+        "files": {
+            "sepl_18.se1": {"bytes": 24},
+        }
+    }
+    monkeypatch.setattr(ps, "_packaged_manifest", lambda: manifest)
+
+    se1 = tmp_path / "sepl_18.se1"
+    se1.write_bytes(b"0" * 24)
+    custom = tmp_path / "custom_de440.eph"
+    custom.write_bytes(b"1" * 24)
+
+    slots = {
+        0: (str(se1), -1000.0, 2000.0, 431),
+        1: ("", 0.0, 0.0, 0),
+        2: ("", 0.0, 0.0, 0),
+    }
+    monkeypatch.setattr(
+        ps.runtime,
+        "swe",
+        types.SimpleNamespace(get_current_file_data=lambda slot: slots[slot]),
+    )
+    monkeypatch.setattr(
+        ps,
+        "jpl_header",
+        lambda path: {
+            "start_julian_day_tdb": -1000.0,
+            "end_julian_day_tdb": 2000.0,
+            "de_number": 440,
+        },
+    )
+    monkeypatch.setattr(ps, "configured_ephemeris_path", lambda: None)
+
+    trace = ps.PhysicalEphemerisTrace()
+    trace.observe("sun", "swieph")
+    slots[0] = (str(custom), -1000.0, 2000.0, 440)
+    trace.observe("moon", "jpl")
+    snap = trace.finish()
+    assert len(snap["files"]) == 2
+    by_name = {f["filename"]: f for f in snap["files"]}
+
+    assert "matches_packaged_manifest" not in by_name["sepl_18.se1"]
+    assert by_name["sepl_18.se1"]["matches_packaged_filename_and_bytes"] is True
+    assert by_name["sepl_18.se1"]["content_digest_status"] == "not_verified"
+    PhysicalEphemerisFile.model_validate(by_name["sepl_18.se1"])
+
+    assert by_name["custom_de440.eph"]["matches_packaged_filename_and_bytes"] is False
+    assert (
+        by_name["custom_de440.eph"]["content_digest_status"]
+        == "not_in_packaged_manifest"
+    )
+    PhysicalEphemerisFile.model_validate(by_name["custom_de440.eph"])

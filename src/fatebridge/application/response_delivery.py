@@ -15,6 +15,7 @@ from fatebridge.application.projection import (
     expand_field_views,
     extract_audit_fields,
     include_issues,
+    is_valid_projection_path,
     projection_issues,
     prune_audit_fields,
     prune_omitted_paths,
@@ -537,7 +538,7 @@ def _deliver_saved_multi_call_prefixed(
         if "." not in path:
             _raise_unknown_projection_path(path, target.keys())
         head, subpath = path.split(".", 1)
-        if not subpath or any(not seg or seg.strip() != seg for seg in path.split(".")):
+        if not subpath or not is_valid_projection_path(path):
             raise ParameterError(
                 "输出字段投影无效",
                 [{"path": path, "code": "invalid_projection_path"}],

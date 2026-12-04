@@ -559,7 +559,10 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         "activity_details:list(tailoring_garments|"
         in by_name["suzhan"]["input"]["optional"]
     )
-    assert "orb_limit:float=1.5" in by_name["western_timing"]["input"]["optional"]
+    assert (
+        "orb_limit:float(0.0..15.0)=1.5"
+        in by_name["western_timing"]["input"]["optional"]
+    )
     assert (
         "pd_aspects:list[int]=[0,60,90,120,180]"
         in by_name["western_timing"]["input"]["optional"]
@@ -631,6 +634,32 @@ def test_brief_expands_enums_inline_emits_shared_profiles_and_factors_output_sha
         in by_name["fengshui_xuankong_house_chart"]["input_models"]
     )
     assert "SoundGroups" in by_name["meihua_cast"]["input_models"]
+    assert (
+        "LiuyaoLineRequest" in by_name["liuyao"]["input_models"]
+        and "value*:int(0..1)" in by_name["liuyao"]["input_models"]["LiuyaoLineRequest"]
+    )
+    liuyao_full = fatebridge.discover(tool="liuyao", detail="full")["tools"][0]
+    line_schema = liuyao_full["input_schema"]["$defs"]["LiuyaoLineRequest"][
+        "properties"
+    ]["value"]
+    assert (line_schema["minimum"], line_schema["maximum"]) == (0, 1)
+    liuyao_bad = fatebridge.run(
+        "liuyao",
+        {
+            "lines": [
+                {"value": 2},
+                {"value": 1},
+                {"value": 0},
+                {"value": 1},
+                {"value": 0},
+                {"value": 1},
+            ]
+        },
+    )
+    assert liuyao_bad["error_code"] == "validation_error"
+    # Divergent numeric bounds on a shared profile field are never folded under shared_profiles.
+    bazi_birth_brief = by_name["bazi_birth_chart"]
+    assert "birth_year:int(1900..2100)" in bazi_birth_brief["input"]["required"]
 
     assert "shared_input_models" not in fatebridge.discover(tool="qimen")
     qimen_single = fatebridge.discover(tool="qimen")["tools"][0]

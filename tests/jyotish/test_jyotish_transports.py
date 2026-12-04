@@ -379,3 +379,145 @@ def test_leap_second_60_and_location_source_across_surfaces(
     mcp_res = asyncio.run(mcp_bad())
     assert mcp_res.is_error
     assert mcp_res.structured_content["status_code"] == 422
+
+
+def test_jyotish_civil_utc_offsets_resolve_dst_folds_and_reject_gaps(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """NYC fall-back fold requires explicit birth_utc_offset / analysis_utc_offset; gaps fail."""
+    from datetime import datetime
+
+    nyc_fold = {
+        "birth_year": 2024,
+        "birth_month": 11,
+        "birth_day": 3,
+        "birth_hour": 1,
+        "birth_minute": 30,
+        "birth_timezone": "America/New_York",
+        "birth_place": "New York",
+    }
+    # Omitted offset on fold -> ambiguous_local_time on both tools
+    for tool in ("vedic_chart", "vimshottari_dasha"):
+        ambig = fatebridge.run(tool, nyc_fold)
+        assert ambig["error_code"] == "validation_error"
+        assert ambig["status_code"] in {400, 422}
+        assert ambig["issues"][0]["code"] == "ambiguous_local_time"
+
+    # Explicit -04:00 vs -05:00 -> UTC instants exactly 1 hour apart; direct & batch match
+    edt = call_surfaces(
+        monkeypatch,
+        capsys,
+        "vedic_chart",
+        {**nyc_fold, "birth_utc_offset": "-04:00"},
+        ["person_info"],
+    )
+    est = call_surfaces(
+        monkeypatch,
+        capsys,
+        "vedic_chart",
+        {**nyc_fold, "birth_utc_offset": "-05:00"},
+        ["person_info"],
+    )
+    edt_utc = datetime.fromisoformat(edt["person_info"]["utc_datetime"])
+    est_utc = datetime.fromisoformat(est["person_info"]["utc_datetime"])
+    assert (est_utc - edt_utc).total_seconds() == 3600
+    assert edt["person_info"]["birth_timezone"] == "America/New_York"
+
+    # vimshottari_dasha birth_utc_offset + analysis_utc_offset on NYC fold (direct & batch)
+    dasha_fold = {
+        **nyc_fold,
+        "birth_utc_offset": "-04:00",
+        "analysis_year": 2024,
+        "analysis_month": 11,
+        "analysis_day": 3,
+        "analysis_hour": 1,
+        "analysis_minute": 30,
+        "analysis_timezone": "America/New_York",
+    }
+    dasha_ambig = fatebridge.run("vimshottari_dasha", dasha_fold)
+    assert dasha_ambig["error_code"] == "validation_error"
+    assert dasha_ambig["status_code"] in {400, 422}
+    assert dasha_ambig["issues"][0]["code"] == "ambiguous_local_time"
+
+    dasha_edt = fatebridge.run(
+        "vimshottari_dasha",
+        {**dasha_fold, "analysis_utc_offset": "-04:00"},
+        fields=["analysis_context", "person_info"],
+    )
+    dasha_est = fatebridge.run(
+        "vimshottari_dasha",
+        {**dasha_fold, "analysis_utc_offset": "-05:00"},
+        fields=["analysis_context", "person_info"],
+    )
+    assert dasha_edt["analysis_context"]["analysis_datetime"].endswith("-04:00")
+    assert dasha_est["analysis_context"]["analysis_datetime"].endswith("-05:00")
+
+    batch_out = fatebridge.batch(
+        subjects={"p1": {**nyc_fold, "birth_utc_offset": "-04:00"}},
+        context={
+            "analysis_year": 2024,
+            "analysis_month": 11,
+            "analysis_day": 3,
+            "analysis_hour": 1,
+            "analysis_minute": 30,
+            "analysis_timezone": "America/New_York",
+            "analysis_utc_offset": "-05:00",
+        },
+        calls=[
+            {
+                "id": "vc",
+                "tool": "vedic_chart",
+                "subject": "p1",
+                "fields": ["person_info"],
+            },
+            {
+                "id": "vd",
+                "tool": "vimshottari_dasha",
+                "subject": "p1",
+                "fields": ["analysis_context", "person_info"],
+            },
+        ],
+    )
+    assert batch_out["status"] == "ok"
+    vc_person = batch_out["results"][0]["result"]["person_info"]
+    if isinstance(vc_person, dict) and "$ref" in vc_person:
+        ref_key = vc_person["$ref"].removeprefix("#/shared/")
+        vc_person = batch_out["shared"][ref_key]
+    assert vc_person == edt["person_info"]
+    assert (
+        batch_out["results"][1]["result"]["analysis_context"]
+        == dasha_est["analysis_context"]
+    )
+
+    # Spring-forward gap 2024-03-10 02:30 America/New_York still rejected even with offset
+    gap = {
+        "birth_year": 2024,
+        "birth_month": 3,
+        "birth_day": 10,
+        "birth_hour": 2,
+        "birth_minute": 30,
+        "birth_timezone": "America/New_York",
+        "birth_place": "New York",
+        "birth_utc_offset": "-05:00",
+    }
+    gap_err = fatebridge.run("vedic_chart", gap)
+    assert gap_err["error_code"] == "validation_error"
+    assert gap_err["status_code"] in {400, 422}
+    assert gap_err["issues"][0]["code"] == "nonexistent_local_time"
+
+    # Birth leap second 60 still validates and preserves :60
+    leap_res = fatebridge.run(
+        "vimshottari_dasha",
+        {
+            "birth_year": 2016,
+            "birth_month": 12,
+            "birth_day": 31,
+            "birth_hour": 23,
+            "birth_minute": 59,
+            "birth_second": 60,
+            "birth_timezone": "UTC",
+            "birth_utc_offset": "+00:00",
+        },
+        fields=["person_info"],
+    )
+    assert ":60" in leap_res["person_info"]["birth_datetime"]

@@ -8,19 +8,22 @@ import re
 from collections.abc import Mapping, Sequence
 from copy import deepcopy
 from datetime import date, datetime, timedelta, timezone
-from typing import Literal, cast, get_args, get_origin
+from typing import Annotated, Any, Literal, cast, get_args, get_origin
 
 from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    GetCoreSchemaHandler,
+    GetJsonSchemaHandler,
     JsonValue,
     PrivateAttr,
     field_validator,
     model_validator,
 )
 from pydantic.fields import FieldInfo
-from pydantic_core import PydanticCustomError
+from pydantic.json_schema import JsonSchemaValue
+from pydantic_core import PydanticCustomError, core_schema
 
 from fatebridge.application.execution import BusinessCache, run_tool
 from fatebridge.application.run_metadata import receipt_read_clock
@@ -43,7 +46,11 @@ from fatebridge.utils.errors import (
     unknown_tool_error,
 )
 from fatebridge.utils.input_guards import StrictNumericBaseModel
-from fatebridge.utils.places import BirthPlaceResolution, resolve_place_location
+from fatebridge.utils.places import (
+    BirthPlaceResolution,
+    resolve_birth_place_context,
+    resolve_place_location,
+)
 from fatebridge.utils.runtime import ensure_runtime_env_loaded
 from fatebridge.utils.timezones import is_unspecified_local_time, parse_timezone_name
 from fatebridge.utils.typing_utils import non_none_branches, unwrap_optional
@@ -546,6 +553,32 @@ class SubjectProfile(StrictNumericBaseModel):
         return self
 
 
+class _NullToEmptyDict:
+    """Allow null or object in JSON Schema and normalize null to {} before dict validation."""
+
+    @classmethod
+    def __get_pydantic_core_schema__(
+        cls, source_type: Any, handler: GetCoreSchemaHandler
+    ) -> core_schema.CoreSchema:
+        inner = handler(source_type)
+        return core_schema.no_info_before_validator_function(
+            lambda v: {} if v is None else v,
+            inner,
+        )
+
+    @classmethod
+    def __get_pydantic_json_schema__(
+        cls, core_schema_: core_schema.CoreSchema, handler: GetJsonSchemaHandler
+    ) -> JsonSchemaValue:
+        json_schema = handler(core_schema_)
+        schema_type = json_schema.get("type")
+        if schema_type == "object":
+            updated = dict(json_schema)
+            updated["type"] = ["object", "null"]
+            return updated
+        return {"anyOf": [json_schema, {"type": "null"}]}
+
+
 class BatchCall(BaseModel):
     """Single tool invocation inside a batch request."""
 
@@ -557,7 +590,9 @@ class BatchCall(BaseModel):
     subjects: list[str] | None = Field(
         default=None, min_length=1, description="多对象键"
     )
-    arguments: dict[str, object] = Field(default_factory=dict, description="工具参数")
+    arguments: Annotated[dict[str, object], _NullToEmptyDict] = Field(
+        default_factory=dict, description="工具参数"
+    )
     include: list[str] | None = Field(default=None, strict=True)
     fields: list[str] | None = Field(default=None, strict=True)
 
@@ -571,11 +606,6 @@ class BatchCall(BaseModel):
                 {"path": "id"},
             )
         return value
-
-    @field_validator("arguments", mode="before")
-    @classmethod
-    def _none_arguments_to_empty_dict(cls, value: object) -> object:
-        return {} if value is None else value
 
     @model_validator(mode="after")
     def _reject_conflicting_subjects(self) -> BatchCall:
@@ -593,14 +623,14 @@ class BatchRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    subjects: dict[str, SubjectProfile] = Field(
+    subjects: Annotated[dict[str, SubjectProfile], _NullToEmptyDict] = Field(
         default_factory=dict, description="共享对象档案字典，供 calls 引用"
     )
     context: AnalysisContext | None = Field(
         default=None,
         description="跨工具共享的问事/分析时刻与地点上下文，按目标工具契约自动映射",
     )
-    defaults: dict[str, object] = Field(
+    defaults: Annotated[dict[str, object], _NullToEmptyDict] = Field(
         default_factory=dict,
         description="跨工具共享默认参数，按目标工具输入模型字段自动过滤",
     )
@@ -616,11 +646,6 @@ class BatchRequest(BaseModel):
     stop_on_error: bool = Field(
         default=False, description="为真时遇首个工具调用失败即停止执行后续调用"
     )
-
-    @field_validator("subjects", "defaults", mode="before")
-    @classmethod
-    def _none_mapping_to_empty_dict(cls, value: object) -> object:
-        return {} if value is None else value
 
     @field_validator("as_of")
     @classmethod
@@ -696,6 +721,8 @@ def _resolve_location_mapping(
     field_prefix: str,
     explicit_args: Mapping[str, object],
     include_utc_offset: bool = True,
+    place_filled: set[str] | frozenset[str] = frozenset(),
+    target_accepts_place: bool = False,
 ) -> dict[str, object | None]:
     explicit_place = explicit_args.get(f"{field_prefix}place")
     has_explicit_place = isinstance(explicit_place, str) and bool(
@@ -719,11 +746,18 @@ def _resolve_location_mapping(
     eff_lon, eff_lat, eff_tz = _effective_place_location(
         longitude, latitude, timezone_name, resolved_place
     )
+    defer_to_target_place = target_accepts_place and bool(place and place.strip())
     result = {
         f"{field_prefix}place": place,
-        f"{field_prefix}longitude": eff_lon,
-        f"{field_prefix}latitude": eff_lat,
-        f"{field_prefix}timezone": eff_tz,
+        f"{field_prefix}longitude": (
+            None if defer_to_target_place and "longitude" in place_filled else eff_lon
+        ),
+        f"{field_prefix}latitude": (
+            None if defer_to_target_place and "latitude" in place_filled else eff_lat
+        ),
+        f"{field_prefix}timezone": (
+            None if defer_to_target_place and "timezone" in place_filled else eff_tz
+        ),
     }
     if include_utc_offset:
         result[f"{field_prefix}utc_offset"] = utc_offset
@@ -854,6 +888,8 @@ def _map_subject_with_prefix(
             resolved_place=profile._resolved_place,
             field_prefix=f"{prefix}birth_",
             explicit_args=args,
+            place_filled=profile._place_filled,
+            target_accepts_place=f"{prefix}birth_place" in target_fields,
         )
     )
     for key, value in candidate_values.items():
@@ -894,6 +930,8 @@ def _map_subject_to_analysis_clock(
             resolved_place=profile._resolved_place,
             field_prefix="analysis_",
             explicit_args=args,
+            place_filled=profile._place_filled,
+            target_accepts_place="analysis_place" in target_fields,
         )
     )
     for key, value in candidate_values.items():
@@ -1024,6 +1062,7 @@ def _map_multi_subjects(
                 ),
                 "birth_place": partner_profile.birth_place,
                 "birth_timezone": partner_eff_tz,
+                "birth_utc_offset": partner_profile.birth_utc_offset,
             }
             merged[policy.partner_field] = {
                 key: value
@@ -1744,6 +1783,10 @@ def _resolve_call_with_clock(
         and "transit_datetime" not in model_fields
     ):
         target_tz_name = resolved.get("birth_timezone")
+        if not (isinstance(target_tz_name, str) and target_tz_name.strip()):
+            target_place = resolved.get("birth_place")
+            if isinstance(target_place, str) and target_place.strip():
+                target_tz_name = resolve_birth_place_context(target_place).timezone
         if isinstance(target_tz_name, str) and target_tz_name.strip():
             target_zone = parse_timezone_name(target_tz_name)
             local_dt = context._resolved_instant.astimezone(target_zone)

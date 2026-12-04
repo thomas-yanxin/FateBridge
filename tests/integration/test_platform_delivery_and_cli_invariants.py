@@ -713,6 +713,75 @@ def test_cli_read_and_columnar_bijectivity(tmp_path: Path) -> None:
     c_aud, d_aud = _run_cli_json(["read", str(zw_file), "--fields", "audit"])
     assert c_aud == 0 and "scopes" not in d_aud and d_aud
 
+    # Single-tool slimmed JSON without run_metadata.tool_name needs --tool for view names,
+    # never guesses from display field analysis_type, and still supports concrete paths without --tool.
+    qimen_file = tmp_path / "qimen_hidden_stems.json"
+    qimen_payload = fatebridge.run(
+        "qimen",
+        {
+            "analysis_year": 2026,
+            "analysis_month": 10,
+            "analysis_day": 12,
+            "analysis_hour": 10,
+            "analysis_timezone": "Asia/Shanghai",
+            "analysis_place": "北京",
+        },
+        include=["hidden_stems"],
+        as_of="2026-10-12T02:00:00Z",
+    )
+    qimen_file.write_text(json.dumps(qimen_payload), encoding="utf-8")
+    c_qm_path, d_qm_path = _run_cli_json(
+        [
+            "read",
+            str(qimen_file),
+            "--fields",
+            "hidden_stems_palace_map",
+            "ju_decision",
+            "fushi_hexagram",
+        ]
+    )
+    assert c_qm_path == 0 and "hidden_stems_palace_map" in d_qm_path
+    c_qm_view, d_qm_view = _run_cli_json(
+        ["read", str(qimen_file), "--tool", "qimen", "--fields", "hidden_stems"]
+    )
+    assert c_qm_view == 0 and d_qm_view == d_qm_path
+
+    # Without --tool or run_metadata.tool_name, view names are not guessed via analysis_type.
+    bazi_file = tmp_path / "bazi_no_meta.json"
+    bazi_slim = fatebridge.run(
+        "bazi_overview", _MALE_BEIJING, include=["calendar_basis"]
+    )
+    bazi_slim.pop("run_metadata", None)
+    bazi_slim["analysis_type"] = "bazi_overview"
+    bazi_file.write_text(json.dumps(bazi_slim), encoding="utf-8")
+    c_no_guess, d_no_guess = _run_cli_json(
+        ["read", str(bazi_file), "--fields", "calendar_basis"]
+    )
+    assert c_no_guess == 1
+    assert d_no_guess["issues"][0]["code"] == "unknown_projection_path"
+    c_with_tool, d_with_tool = _run_cli_json(
+        [
+            "read",
+            str(bazi_file),
+            "--tool",
+            "bazi_overview",
+            "--fields",
+            "calendar_basis",
+        ]
+    )
+    assert c_with_tool == 0 and "calendar_context" in d_with_tool
+
+    # Unknown or conflicting --tool fails cleanly with structured diagnostics.
+    c_unk_tool, d_unk_tool = _run_cli_json(
+        ["read", str(qimen_file), "--tool", "not_a_real_tool"]
+    )
+    assert c_unk_tool == 2 and d_unk_tool["error_code"] == "unknown_tool"
+    c_conf_tool, d_conf_tool = _run_cli_json(
+        ["read", str(zw_file), "--tool", "qimen", "--fields", "mutagen_links"]
+    )
+    assert c_conf_tool == 1
+    assert d_conf_tool["issues"][0]["code"] == "conflicting_tool_name"
+
     # Literal {_cols, _rows} object vs record array remain distinct through encode/decode
     literal_obj = {"_cols": ["a", "b", "c"], "_rows": [[1, 2, 3], [4, 5, 6], [7, 8, 9]]}
     records = [

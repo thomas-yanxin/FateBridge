@@ -303,6 +303,63 @@ def test_default_outputs_contain_no_editorialized_verdict_keys() -> None:
     assert not leaks, f"Forbidden keys found in default outputs: {leaks}"
 
 
+def _walk_schema_forbidden_keys(
+    schema: dict[str, Any],
+    defs: dict[str, Any],
+    *,
+    path: str = "",
+    depth: int = 0,
+    seen: frozenset[str] = frozenset(),
+) -> list[str]:
+    hits: list[str] = []
+    if "$ref" in schema:
+        ref = schema["$ref"].split("/")[-1]
+        if ref in seen:
+            return hits
+        return _walk_schema_forbidden_keys(
+            defs.get(ref, {}), defs, path=path, depth=depth, seen=seen | {ref}
+        )
+    for key, prop in schema.get("properties", {}).items():
+        next_path = f"{path}.{key}" if path else key
+        if (depth == 0 and key == "summary") or key in _FORBIDDEN_DEFAULT_OUTPUT_KEYS:
+            hits.append(next_path)
+        if isinstance(prop, dict):
+            hits.extend(
+                _walk_schema_forbidden_keys(
+                    prop, defs, path=next_path, depth=depth + 1, seen=seen
+                )
+            )
+    for sub_key in ("items", "additionalProperties"):
+        sub = schema.get(sub_key)
+        if isinstance(sub, dict):
+            hits.extend(
+                _walk_schema_forbidden_keys(
+                    sub, defs, path=path, depth=depth + 1, seen=seen
+                )
+            )
+    for comb in ("anyOf", "oneOf", "allOf"):
+        for opt in schema.get(comb, ()):
+            if isinstance(opt, dict):
+                hits.extend(
+                    _walk_schema_forbidden_keys(
+                        opt, defs, path=path, depth=depth, seen=seen
+                    )
+                )
+    return hits
+
+
+def test_output_models_statically_forbid_editorial_verdict_and_summary_fields() -> None:
+    """Output model schemas must never declare top-level prose summary or editorial verdict keys."""
+    bad: dict[str, list[str]] = {}
+    for spec in all_catalog():
+        assert spec.output_model is not None, spec.name
+        schema = spec.output_model.model_json_schema()
+        hits = sorted(set(_walk_schema_forbidden_keys(schema, schema.get("$defs", {}))))
+        if hits:
+            bad[spec.name] = hits
+    assert not bad, f"Forbidden editorial/summary keys in output_model schemas: {bad}"
+
+
 def test_structural_delivery_view_gating_and_neutral_defaults() -> None:
     """Verify view gating, schema completeness, and neutral defaults on key divination/event tools."""
     # 1. suzhan without analysis_hour omits activity/clothing fields from candidate_days by default

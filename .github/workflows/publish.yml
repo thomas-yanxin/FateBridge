@@ -79,67 +79,15 @@ jobs:
         run: uvx --from twine twine check dist/*
 
       - name: Compare wheel contents with the package source tree
-        run: |
-          python - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile
-
-          expected = {
-              path.relative_to("src").as_posix()
-              for path in Path("src/fatebridge").rglob("*")
-              if path.is_file() and "__pycache__" not in path.parts
-              and not path.is_relative_to("src/fatebridge/validation")
-              and path.name != "de440-solar-record-atlas-v1.bin.gz"
-              and not path.match("src/fatebridge/data/astronomy/de441-planetary-*-part-*.bin.gz")
-              and path.relative_to("src").as_posix() not in {
-                  "fatebridge/data/places/world.json",
-                  "fatebridge/data/places/china.json",
-                  "fatebridge/data/places/countries.json",
-              }
-          }
-          wheel, = Path("dist").glob("*.whl")
-          with ZipFile(wheel) as archive:
-              actual = {
-                  item.filename for item in archive.infolist()
-                  if item.filename.startswith("fatebridge/") and not item.is_dir()
-              }
-          assert actual == expected, {"missing": expected - actual, "extra": actual - expected}
-          assert "fatebridge/py.typed" in actual, "py.typed missing"
-          print(f"OK: {len(actual)} files match the package source tree")
-          PY
+        run: python scripts/verify_wheel.py --check-contents dist/*.whl --repo-root "$GITHUB_WORKSPACE"
 
       - name: Verify installed wheel outside the checkout
         run: |
           uv venv --python 3.12 /tmp/fatebridge-wheel-test
           uv pip install --python /tmp/fatebridge-wheel-test/bin/python dist/*.whl
+          cp scripts/verify_wheel.py /tmp/verify_wheel.py
           cd /tmp
-          /tmp/fatebridge-wheel-test/bin/fatebridge doctor --mcp --family bazi
-          /tmp/fatebridge-wheel-test/bin/python - <<'PY'
-          from fastapi.testclient import TestClient
-          from fatebridge import __version__
-          from fatebridge.api import app
-          from fatebridge.core.astro.iers_ut1 import c04_table
-          from fatebridge.core.astro.orbits import ApproximateEphemeris
-          from fatebridge.services.tool_catalog import all_catalog
-          c04_table()
-          pluto = ApproximateEphemeris(2451545.0, 2451545.0).state("pluto")
-          assert 0.0 <= pluto["longitude"] < 360.0
-          with TestClient(app) as client:
-              assert client.get("/health").json() == {"status": "healthy"}
-              assert client.get("/openapi.json").json()["info"]["version"] == __version__
-              response = client.post("/api/bazi/birth-chart", params={
-                  "fields": ["day_master", "run_metadata"],
-                  "include": ["audit"],
-              }, json={
-                  "birth_year": 1990, "birth_month": 5, "birth_day": 15,
-                  "birth_hour": 10, "birth_minute": 30, "gender": "male",
-                  "birth_place": "北京", "birth_timezone": "Asia/Shanghai",
-              })
-              assert response.status_code == 200, response.text
-              assert response.json()["run_metadata"]["tool_name"] == "bazi_birth_chart"
-              assert response.json()["day_master"]
-          print(f"Installed wheel OK: {__version__}, {len(all_catalog())} catalog records")
-          PY
+          PYTHONPATH= /tmp/fatebridge-wheel-test/bin/python /tmp/verify_wheel.py --installed-smoke --forbid-path "$GITHUB_WORKSPACE"
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4

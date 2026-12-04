@@ -2,25 +2,36 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, JsonValue
 
 
-class BatchCallResult(BaseModel):
-    """Per-call result entry inside a batch execution response."""
+class BatchCallSuccess(BaseModel):
+    """Per-call success entry inside a batch execution response."""
 
     model_config = ConfigDict(extra="forbid")
 
     id: str = Field(description="调用标识（未显式指定时按索引生成）")
     tool: str = Field(description="工具名")
-    ok: bool = Field(description="该次调用是否成功")
-    result: dict[str, JsonValue] | None = Field(
-        default=None, description="成功时的计算结果"
-    )
-    error: dict[str, JsonValue] | None = Field(
-        default=None, description="失败时的结构化错误包络"
-    )
+    ok: Literal[True] = Field(description="该次调用成功")
+    result: dict[str, JsonValue] = Field(description="成功时的计算结果")
+
+
+class BatchCallFailure(BaseModel):
+    """Per-call error entry inside a batch execution response."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(description="调用标识（未显式指定时按索引生成）")
+    tool: str = Field(description="工具名")
+    ok: Literal[False] = Field(description="该次调用失败")
+    error: dict[str, JsonValue] = Field(description="失败时的结构化错误包络")
+
+
+BatchCallResult = Annotated[
+    BatchCallSuccess | BatchCallFailure, Field(discriminator="ok")
+]
 
 
 class BatchResponse(BaseModel):

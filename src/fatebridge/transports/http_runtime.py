@@ -11,19 +11,19 @@ from fastapi import Request
 
 import fatebridge.core.de440_solar as de440_solar
 import fatebridge.core.ephemeris_runtime as ephemeris_runtime
+import fatebridge.core.spk_solar as spk_solar
 from fatebridge.core.astro.de441_source import coefficient_files_available
 from fatebridge.core.ephemeris_download import is_auto_download_enabled
 from fatebridge.core.ephemeris_installation import (
     default_aa1996_dir,
-    default_spk_dir,
     default_vsop2013_dir,
 )
 from fatebridge.core.jpl_ephemeris import configured_jpl_file
 from fatebridge.core.solar_model_policy import solar_model_policy
+from fatebridge.core.solar_term_runtime import validate_solar_mode_jpl_compatibility
 from fatebridge.utils.runtime import (
     get_aa1996_manifest,
     get_de440_solar_dir,
-    get_solar_spk_file,
     get_solar_term_model,
     get_vsop2013_manifest,
 )
@@ -120,12 +120,22 @@ def _build_solar_term_model_check(is_swisseph_available: bool) -> SolarTermModel
     """Inspect active FATEBRIDGE_SOLAR_TERM_MODEL readiness without network I/O."""
     try:
         mode = solar_model_policy()
-    except ValueError as exc:
+        validate_solar_mode_jpl_compatibility(
+            mode,
+            configured_jpl_file(),
+            swisseph_available=is_swisseph_available,
+        )
+    except (ValueError, ModuleNotFoundError) as exc:
+        detail = (
+            f"dependency_missing: {exc}"
+            if isinstance(exc, ModuleNotFoundError)
+            else str(exc)
+        )
         return {
             "ok": False,
             "required": True,
             "mode": get_solar_term_model(),
-            "detail": str(exc),
+            "detail": detail,
         }
 
     if mode == "de440":
@@ -165,28 +175,7 @@ def _build_solar_term_model_check(is_swisseph_available: bool) -> SolarTermModel
         return {"ok": True, "required": True, "mode": mode, "detail": "auto mode ready"}
 
     if mode == "spk":
-        explicit = get_solar_spk_file()
-        if explicit:
-            path = Path(explicit).expanduser()
-            ok = path.is_file() or (
-                path.name == "solar-de440.bsp"
-                and is_auto_download_enabled("solar_spk", explicit_mode=True)
-            )
-            detail = (
-                f"SPK kernel ready ({path})"
-                if ok
-                else f"solar_spk_unavailable ({path})"
-            )
-        else:
-            candidate = default_spk_dir() / "solar-de440.bsp"
-            ok = candidate.is_file() or is_auto_download_enabled(
-                "solar_spk", explicit_mode=True
-            )
-            detail = (
-                f"SPK kernel ready ({candidate})"
-                if ok
-                else f"solar_spk_unavailable ({candidate})"
-            )
+        ok, detail = spk_solar.probe_local_readiness()
         return {"ok": ok, "required": True, "mode": mode, "detail": detail}
 
     if mode == "swiss":

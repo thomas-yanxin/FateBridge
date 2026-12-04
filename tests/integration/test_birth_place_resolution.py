@@ -139,3 +139,23 @@ def test_haian_no_longer_emits_province_advisory() -> None:
     assert summary["resolved_place"] == "海安"
     assert summary["resolution_level"] == "county"
     assert "resolution_advisory" not in summary
+
+
+def test_resolve_birth_place_context_records_match_source() -> None:
+    exact = resolve_birth_place_context("北京")
+    assert exact.canonical_name == "北京"
+    assert exact.match_source == "exact_alias"
+
+    preferred = resolve_birth_place_context("London")
+    assert preferred.canonical_name == "伦敦"
+    assert preferred.timezone == "Europe/London"
+    assert preferred.match_source == "preferred_alias"
+
+    qualified = resolve_birth_place_context("北京朝阳")
+    assert qualified.canonical_name == "朝阳区"
+    assert qualified.match_source == "qualified_match"
+
+    province = resolve_birth_place_context("江苏省未收录地点")
+    assert province.canonical_name == "江苏"
+    assert province.level == "province"
+    assert province.match_source == "province_fallback"

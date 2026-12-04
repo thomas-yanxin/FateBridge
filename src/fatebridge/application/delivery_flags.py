@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from fatebridge.application.projection import projection_syntax_issues
 from fatebridge.core.execution_context import ExecutionOptions
+from fatebridge.utils.errors import ParameterError
 
 FIELDS_FLAG_DESC = "仅返回选定字段：支持顶层键、点号路径、'*'、视图名或 'audit'。"
 
@@ -31,3 +33,15 @@ class CallControls(BaseModel):
     @classmethod
     def aware_timestamp(cls, value: str | None) -> str | None:
         return ExecutionOptions.aware_timestamp(value)
+
+    @model_validator(mode="after")
+    def _validate_projection_syntax(self) -> CallControls:
+        if self.include:
+            inc_issues = projection_syntax_issues(self.include)
+            if inc_issues:
+                raise ParameterError("输出包含字段无效", inc_issues)
+        if self.fields:
+            field_issues = projection_syntax_issues(self.fields)
+            if field_issues:
+                raise ParameterError("输出字段投影无效", field_issues)
+        return self

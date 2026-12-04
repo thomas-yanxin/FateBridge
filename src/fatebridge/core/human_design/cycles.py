@@ -130,6 +130,7 @@ def validate_cycle_reference(
     birth_hour: int,
     birth_minute: int = 0,
     birth_timezone: str,
+    birth_utc_offset: str | None = None,
     cycle_reference_datetime: str,
     birth_second: int = 0,
 ) -> None:
@@ -142,6 +143,7 @@ def validate_cycle_reference(
         birth_minute=birth_minute,
         birth_second=birth_second,
         birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
     )
     _, reference_tt = reference_epoch(cycle_reference_datetime)
     birth_tt = (

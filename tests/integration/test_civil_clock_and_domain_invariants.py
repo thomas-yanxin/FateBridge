@@ -749,3 +749,88 @@ def test_discovery_warnings_places_psychometrics_and_delivery_budgets() -> None:
     assert AUDIT_VIEW_NAME in acg["run_metadata"]["omitted_views"]
     acg_audit = fatebridge.run("astrocartography", acg_example, include=["audit"])
     assert "gast_degrees" in acg_audit["chart_profile"]
+
+
+def test_all_astrology_and_event_tools_support_explicit_utc_offset_on_dst_fold() -> (
+    None
+):
+    """Every birth/event chart tool resolves NYC DST fold with explicit offset and rejects gaps."""
+    nyc_fold = {
+        "birth_year": 2024,
+        "birth_month": 11,
+        "birth_day": 3,
+        "birth_hour": 1,
+        "birth_minute": 30,
+        "birth_timezone": "America/New_York",
+        "birth_place": "New York",
+    }
+    for tool in (
+        "astrology_chart",
+        "hellenistic_chart",
+        "thirteen_sector_chart",
+        "hamburg_midpoint_chart",
+        "guolao_chart",
+        "human_design",
+        "astrocartography",
+    ):
+        ambig = fatebridge.run(tool, nyc_fold)
+        assert ambig["error_code"] == "validation_error", (tool, ambig)
+        assert ambig["status_code"] in {400, 422}, (tool, ambig)
+        assert ambig["issues"][0]["code"] == "ambiguous_local_time", (tool, ambig)
+
+        ok_edt = fatebridge.run(tool, {**nyc_fold, "birth_utc_offset": "-04:00"})
+        ok_est = fatebridge.run(tool, {**nyc_fold, "birth_utc_offset": "-05:00"})
+        assert "error_code" not in ok_edt, (tool, ok_edt)
+        assert "error_code" not in ok_est, (tool, ok_est)
+        assert ok_edt != ok_est, tool
+
+        gap = fatebridge.run(
+            tool,
+            {
+                **nyc_fold,
+                "birth_month": 3,
+                "birth_day": 10,
+                "birth_hour": 2,
+                "birth_utc_offset": "-05:00",
+            },
+        )
+        assert gap["error_code"] == "validation_error", (tool, gap)
+        assert gap["status_code"] in {400, 422}, (tool, gap)
+        assert gap["issues"][0]["code"] == "nonexistent_local_time", (tool, gap)
+
+    rel_payload = {
+        **{f"inner_{k}": v for k, v in nyc_fold.items()},
+        **{f"outer_{k}": v for k, v in nyc_fold.items()},
+        "inner_birth_utc_offset": "-04:00",
+        "outer_birth_utc_offset": "-05:00",
+    }
+    rel_ok = fatebridge.run("relationship_chart", rel_payload)
+    assert "error_code" not in rel_ok, rel_ok
+
+    event_fold = {
+        "analysis_year": 2024,
+        "analysis_month": 11,
+        "analysis_day": 3,
+        "analysis_hour": 1,
+        "analysis_minute": 30,
+        "analysis_timezone": "America/New_York",
+        "analysis_place": "New York",
+    }
+    for tool in ("horary_chart", "election_chart"):
+        ambig = fatebridge.run(tool, event_fold)
+        assert ambig["error_code"] == "validation_error", (tool, ambig)
+        assert ambig["status_code"] in {400, 422}, (tool, ambig)
+        assert ambig["issues"][0]["code"] == "ambiguous_local_time", (tool, ambig)
+
+        ok_edt = fatebridge.run(
+            tool, {**event_fold, "analysis_utc_offset": "-04:00"}, include=["*"]
+        )
+        ok_est = fatebridge.run(
+            tool, {**event_fold, "analysis_utc_offset": "-05:00"}, include=["*"]
+        )
+        assert "error_code" not in ok_edt, (tool, ok_edt)
+        assert "error_code" not in ok_est, (tool, ok_est)
+        assert (
+            ok_edt["clock_conversion"]["converted_utc"]
+            != ok_est["clock_conversion"]["converted_utc"]
+        )

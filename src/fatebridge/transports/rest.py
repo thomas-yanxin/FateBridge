@@ -10,6 +10,7 @@ from pydantic import BaseModel, JsonValue
 from starlette.concurrency import run_in_threadpool
 
 from fatebridge.application.batch import BatchRequest, execute_batch
+from fatebridge.application.batch_models import BatchResponse
 from fatebridge.application.delivery_flags import (
     FIELDS_FLAG_DESC,
     INCLUDE_FLAG_DESC,
@@ -196,9 +197,13 @@ def register_batch_route(app: FastAPI, specs: list[ToolSpec]) -> None:
             "Maps shared subjects and defaults to each tool's contract, "
             "executes calls under one frozen as_of clock, and isolates per-call errors."
         ),
+        response_model=None,
         responses={
-            status_code: {"model": ErrorEnvelope}
-            for status_code in (400, 401, 422, 500, 503, 504)
+            200: {"model": BatchResponse},
+            **{
+                status_code: {"model": ErrorEnvelope}
+                for status_code in (400, 401, 422, 500, 503, 504)
+            },
         },
     )
     async def batch_route(

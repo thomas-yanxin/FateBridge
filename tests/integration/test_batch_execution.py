@@ -1234,3 +1234,128 @@ def test_batch_naming_unification_regressions() -> None:
 
     # lunar_calendar_time must not emit person_info
     assert "person_info" not in by_id["lunar_no_person"]
+
+
+def test_batch_null_mappings_and_discriminated_response_schema_across_surfaces(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Batch JSON Schema accepts null subjects/defaults/arguments and enforces ok/result/error exclusivity."""
+    import asyncio
+
+    from fastapi.testclient import TestClient
+    from fastmcp import Client
+    from jsonschema import Draft202012Validator
+    from jsonschema import ValidationError as SchemaError
+    from pydantic import ValidationError
+
+    import fatebridge
+    import fatebridge.api as api
+    import fatebridge.cli as cli
+    import fatebridge.mcp_server as mcp
+    from fatebridge.application.batch_models import BatchResponse
+
+    batch_meta = fatebridge.discover(tool="batch", detail="full")["tools"][0]
+    in_validator = Draft202012Validator(batch_meta["input_schema"])
+    out_validator = Draft202012Validator(batch_meta["output_schema"])
+
+    null_payload = {
+        "subjects": None,
+        "defaults": None,
+        "calls": [
+            {"id": "rules", "tool": "ziwei_rules", "arguments": None},
+        ],
+    }
+    in_validator.validate(null_payload)
+
+    sdk_out = fatebridge.batch(**null_payload)
+    out_validator.validate(sdk_out)
+    BatchResponse.model_validate(sdk_out)
+
+    api._reset_runtime_state_for_tests()
+    monkeypatch.setattr(
+        api,
+        "API_KEY_AUTHENTICATOR",
+        api.ApiKeyAuthenticator(header_name="X-API-Key", api_keys={}),
+    )
+    with TestClient(api.app) as rest_client:
+        openapi = rest_client.get("/openapi.json").json()
+        rest_200_schema = openapi["paths"]["/api/batch"]["post"]["responses"]["200"][
+            "content"
+        ]["application/json"]["schema"]
+        assert rest_200_schema == {"$ref": "#/components/schemas/BatchResponse"}
+        rest_out = rest_client.post("/api/batch", json=null_payload).json()
+        Draft202012Validator({**openapi, **rest_200_schema}).validate(rest_out)
+    out_validator.validate(rest_out)
+    assert rest_out["status"] == "ok"
+
+    req_file = tmp_path / "null_batch.json"
+    req_file.write_text(json.dumps(null_payload), encoding="utf-8")
+    capsys.readouterr()
+    assert cli.run(["batch", "--request-file", str(req_file)]) == 0
+    cli_out = json.loads(capsys.readouterr().out)
+    out_validator.validate(cli_out)
+
+    async def _mcp_call() -> dict[str, object]:
+        async with Client(mcp.create_mcp_app()) as client:
+            res = await client.call_tool("run_batch", null_payload)
+            assert not res.is_error
+            assert res.structured_content is not None
+            return res.structured_content
+
+    mcp_out = asyncio.run(_mcp_call())
+    out_validator.validate(mcp_out)
+    assert (
+        sdk_out["results"][0]["result"]
+        == rest_out["results"][0]["result"]
+        == cli_out["results"][0]["result"]
+        == mcp_out["results"][0]["result"]
+    )
+
+    # Partial failure + $ref hoisting also validates against BatchResponse schema.
+    partial_out = fatebridge.batch(
+        calls=[
+            {"id": "ok1", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}},
+            {"id": "ok2", "tool": "gua_lookup", "arguments": {"queries": ["乾"]}},
+            {"id": "bad", "tool": "nonexistent_tool", "arguments": {}},
+        ]
+    )
+    assert partial_out["status"] == "partial_error"
+    out_validator.validate(partial_out)
+    BatchResponse.model_validate(partial_out)
+
+    # Counterexamples: ok=True without result, ok=False without error, or both present.
+    bad_responses = [
+        {
+            "status": "ok",
+            "succeeded": 1,
+            "failed": 0,
+            "results": [{"id": "c1", "tool": "ziwei_rules", "ok": True}],
+        },
+        {
+            "status": "error",
+            "succeeded": 0,
+            "failed": 1,
+            "results": [{"id": "c1", "tool": "ziwei_rules", "ok": False}],
+        },
+        {
+            "status": "ok",
+            "succeeded": 1,
+            "failed": 0,
+            "results": [
+                {
+                    "id": "c1",
+                    "tool": "ziwei_rules",
+                    "ok": True,
+                    "result": {},
+                    "error": {},
+                }
+            ],
+        },
+    ]
+    for invalid in bad_responses:
+        with pytest.raises(ValidationError):
+            BatchResponse.model_validate(invalid)
+        with pytest.raises(SchemaError):
+            out_validator.validate(invalid)

@@ -115,8 +115,13 @@ class PhysicalEphemerisTrace:
                             else "end_julian_day_tt"
                         ): float(end),
                         "de_number": int(de_number),
-                        "matches_packaged_manifest": bool(
+                        "matches_packaged_filename_and_bytes": bool(
                             expected and expected["bytes"] == size
+                        ),
+                        "content_digest_status": (
+                            "not_verified"
+                            if expected is not None
+                            else "not_in_packaged_manifest"
                         ),
                     }
                     self._paths[path] = identity
