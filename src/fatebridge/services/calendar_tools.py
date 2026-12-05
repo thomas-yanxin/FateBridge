@@ -1,11 +1,18 @@
 """Solar-term and lunar-calendar query service entry points."""
 
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any
 
 from fatebridge.core.almanac import build_calendar_context, get_jieqi_year_grid
 from fatebridge.core.bazi.calendar import BaZiCalendar
+from fatebridge.core.lunar_converter import LunarToSolarResult, lunar_to_solar
 from fatebridge.core.solar_time import calculate_solar_time_adjustment
+from fatebridge.core.zeji import (
+    DEFAULT_ALMANAC_MAX_DAYS,
+    AlmanacWindowResult,
+    scan_almanac_window,
+)
 from fatebridge.services.birth_context import apply_civil_utc8_lunar_calendar
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.civil_time import NominalClockLabel
@@ -191,3 +198,47 @@ def calculate_nongli_time(
     if warnings:
         result["warnings"] = warnings
     return result
+
+
+def calculate_lunar_to_solar(
+    *,
+    lunar_year: int,
+    lunar_month: int,
+    lunar_day: int,
+    is_leap_month: bool | None = None,
+    timezone: str = "Asia/Shanghai",
+) -> LunarToSolarResult:
+    """Deterministic Lunar-to-Solar date conversion with explicit leap-month ambiguity."""
+    return lunar_to_solar(
+        lunar_year=lunar_year,
+        lunar_month=lunar_month,
+        lunar_day=lunar_day,
+        is_leap_month=is_leap_month,
+        timezone=timezone,
+    )
+
+
+def calculate_almanac_window(
+    *,
+    start_date: str,
+    end_date: str | None = None,
+    timezone: str = "Asia/Shanghai",
+    subject_year_branch: str | None = None,
+    subject_day_branch: str | None = None,
+    jianchu_in: Sequence[str] | None = None,
+    exclude_clash_branches: Sequence[str] | None = None,
+    only_solar_term_days: bool = False,
+    max_days: int = DEFAULT_ALMANAC_MAX_DAYS,
+) -> AlmanacWindowResult:
+    """Deterministic Traditional Chinese Almanac & Zeji range scanner."""
+    return scan_almanac_window(
+        start_date=start_date,
+        end_date=end_date,
+        timezone=timezone,
+        subject_year_branch=subject_year_branch,
+        subject_day_branch=subject_day_branch,
+        jianchu_in=jianchu_in,
+        exclude_clash_branches=exclude_clash_branches,
+        only_solar_term_days=only_solar_term_days,
+        max_days=max_days,
+    )
