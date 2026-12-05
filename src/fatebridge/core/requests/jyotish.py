@@ -11,12 +11,15 @@ from fatebridge.core.requests.base import (
     FateBridgeBaseRequest,
     apply_place_location,
 )
+from fatebridge.core.requests.birth import OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD
 from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
 from fatebridge.utils.civil_clock import resolve_civil_clock
 from fatebridge.utils.errors import LocalClockError, ParameterError
 
 
 def _validate_jyotish_leap_second(model: FateBridgeBaseRequest) -> None:
+    if getattr(model, "birth_time_unknown", False):
+        return
     if getattr(model, "birth_second", 0) != 60:
         return
     birth_timezone = getattr(model, "birth_timezone", None)
@@ -74,11 +77,19 @@ def _resolve_jyotish_birth_location(model: FateBridgeBaseRequest) -> None:
 
 
 class VedicChartRequest(FateBridgeBaseRequest):
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, birth_second, and birth_time_uncertainty_minutes; otherwise birth_hour is required",
+    )
+
     name: str | None = Field(default=None, description="姓名或备注，不参与计算")
     birth_year: int = Field(ge=1800, le=2399, description="公历出生年")
     birth_month: int = Field(ge=1, le=12, description="公历出生月")
     birth_day: int = Field(ge=1, le=31, description="公历出生日")
-    birth_hour: int = Field(ge=0, le=23, description="出生小时（0-23）")
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明出生时刻未知；仅在为 true 时允许省略 birth_hour，按当日全天区间评估月宿与星座不变性并置空宫位与分盘",
+    )
     birth_minute: int = Field(default=0, ge=0, le=59, description="出生分钟（0-59）")
     birth_second: int = Field(
         default=0,
@@ -136,6 +147,29 @@ class VedicChartRequest(FateBridgeBaseRequest):
 
     @model_validator(mode="after")
     def _resolve_birth_location(self) -> "VedicChartRequest":
+        if self.birth_time_unknown:
+            if (
+                self.birth_hour is not None
+                or "birth_minute" in self.model_fields_set
+                or "birth_second" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "conflicting_unknown_birth_time",
+                    "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second",
+                    {"path": "birth_hour"},
+                )
+            if self.birth_time_uncertainty_minutes is not None:
+                raise PydanticCustomError(
+                    "conflicting_uncertainty_with_unknown_birth_time",
+                    "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
+                    {"path": "birth_time_uncertainty_minutes"},
+                )
+        elif self.birth_hour is None:
+            raise PydanticCustomError(
+                "missing_birth_hour",
+                "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
+                {"path": "birth_hour"},
+            )
         _resolve_jyotish_birth_location(self)
         return self
 

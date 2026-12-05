@@ -1,8 +1,8 @@
 """Projectable Human Design calculation contracts (pure structured facts)."""
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import JsonValue
+from pydantic import JsonValue, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
@@ -164,6 +164,16 @@ class HDVariables(PartialOutput):
 
 class HumanDesignOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    unavailable_fields: list[str] | None = None
+    sampling_policy: str | None = None
+    sample_count: int | None = None
+    invariant_gates: list[int] | None = None
+    invariant_channels: list[str] | None = None
+    invariant_centers: dict[str, str] | None = None
+    type_candidates: list[str] | None = None
+    authority_candidates: list[str] | None = None
+    profile_candidates: list[str] | None = None
     engine: str | None = None
     method_id: str | None = None
     name: str | None = None
@@ -173,15 +183,26 @@ class HumanDesignOutput(ProjectedOutput):
     design_solver: DesignSolver | None = None
     time_scales: HDTimeScales | None = None
     calculation_policy: dict[str, JsonValue] | None = AUDIT_FACT
-    activations: Annotated[Activations | None, FULL_FACT] = None
-    variables: Annotated[HDVariables | None, FULL_FACT] = None
+    activations: Activations | None = None
+    variables: HDVariables | None = None
     bodygraph: Annotated[BodyGraph | None, FULL_FACT] = None
     definition_bridging: dict[str, JsonValue] | None = None
-    profile: Annotated[str | None, FULL_FACT] = None
-    incarnation_cross: Annotated[IncarnationCross | None, FULL_FACT] = None
+    profile: str | None = None
+    incarnation_cross: IncarnationCross | None = None
     depth_evidence: HDDepthEvidence | None = None
     cycle_context: dict[str, JsonValue] | None = None
     cycle_summary: dict[str, JsonValue] | None = None
     birth_time_sensitivity: dict[str, JsonValue] | None = None
     transit_overlay: dict[str, JsonValue] | None = None
     composite: dict[str, JsonValue] | None = None
+
+    @model_validator(mode="after")
+    def _require_complete_hd_facts(self, info: ValidationInfo) -> "HumanDesignOutput":
+        if not info.context or not info.context.get("full_result"):
+            return self
+        if self.status == "partial":
+            return self
+        for name in ("activations", "variables", "profile", "incarnation_cross"):
+            if getattr(self, name) is None:
+                raise ValueError(f"完整结果缺少必要事实：{name}")
+        return self

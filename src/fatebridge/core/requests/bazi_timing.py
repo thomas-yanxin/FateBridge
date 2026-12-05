@@ -84,13 +84,20 @@ class TimingAnalysisRequest(
 
 
 class DayunAnalysisRequest(
-    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
     """Request model for dayun analysis."""
 
     input_constraints: ClassVar[tuple[str, ...]] = (
         "analysis_age is mutually exclusive with analysis_* date fields",
+        "birth_time_unknown=true cannot be combined with birth_time_uncertainty_minutes",
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
     )
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=120,
@@ -139,11 +146,26 @@ class DayunAnalysisRequest(
             )
         return self
 
+    @model_validator(mode="after")
+    def reject_uncertainty_when_hour_unknown(self) -> DayunAnalysisRequest:
+        if self.birth_time_unknown and self.birth_time_uncertainty_minutes is not None:
+            raise PydanticCustomError(
+                "conflicting_uncertainty_with_unknown_birth_time",
+                "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
+                {"path": "birth_time_uncertainty_minutes"},
+            )
+        return self
+
 
 class LiunianAnalysisRequest(
-    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
     """Request model for liunian analysis."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_years=20,
@@ -166,9 +188,14 @@ class LiunianAnalysisRequest(
 
 
 class LiuriAnalysisRequest(
-    TimeWindowMixin, OptionalAnalysisClockFields, BaziClockRequest
+    OptionalUnknownBirthHourMixin,
+    TimeWindowMixin,
+    OptionalAnalysisClockFields,
+    BaziClockRequest,
 ):
     """Request model for liuri analysis."""
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
 
     window_policy: ClassVar[WindowPolicy] = WindowPolicy(
         max_span_days=31,
