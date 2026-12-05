@@ -21,7 +21,11 @@ from fatebridge.core.requests.base import (
     OfflineHouseValidatorMixin,
     apply_place_location,
 )
-from fatebridge.core.requests.birth import AstroBirthBase, RequiredBirthLocationMixin
+from fatebridge.core.requests.birth import (
+    OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD,
+    AstroBirthBase,
+    RequiredBirthLocationMixin,
+)
 from fatebridge.utils.astro_vocab import ExtraBodyName, ZodiacType
 from fatebridge.utils.house_systems import OFFLINE_HOUSE_CODE_NOTE, OfflineHouseSystem
 
@@ -97,6 +101,16 @@ class _AstroChartFields(
 class AstroChartRequest(_AstroChartFields):
     """Request model for offline astrology chart generation."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        *_AstroChartFields.input_constraints,
+        "birth_time_unknown=true requires omitting birth_hour, birth_minute, and birth_second; otherwise birth_hour is required",
+    )
+
+    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
+    birth_time_unknown: bool = Field(
+        default=False,
+        description="明确声明出生时刻未知；仅在为 true 时允许省略 birth_hour，按当日民用零点至23:59:59采样行星范围并置空宫位与上升点",
+    )
     use_true_solar_time: bool = Field(
         default=False,
         description=(
@@ -105,6 +119,27 @@ class AstroChartRequest(_AstroChartFields):
             "report true_solar correction alongside the chart."
         ),
     )
+
+    @model_validator(mode="after")
+    def _validate_unknown_birth_hour(self) -> "AstroChartRequest":
+        if self.birth_time_unknown:
+            if (
+                self.birth_hour is not None
+                or "birth_minute" in self.model_fields_set
+                or "birth_second" in self.model_fields_set
+            ):
+                raise PydanticCustomError(
+                    "conflicting_unknown_birth_time",
+                    "birth_time_unknown=True 时不能同时提供 birth_hour / birth_minute / birth_second",
+                    {"path": "birth_hour"},
+                )
+        elif self.birth_hour is None:
+            raise PydanticCustomError(
+                "missing_birth_hour",
+                "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
+                {"path": "birth_hour"},
+            )
+        return self
 
 
 class SolarBirthClockFields(_AstroChartFields):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, ValidationInfo, model_validator
 
 from fatebridge.core.contracts.base import (
     AUDIT_FACT,
@@ -63,8 +63,25 @@ class ChartPoint(PartialOutput):
     sign_zh: str | None = None
 
 
+class PlanetLongitudeRange(PartialOutput):
+    start: float | None = Field(default=None, ge=0, lt=360)
+    end: float | None = Field(default=None, ge=0, lt=360)
+    min: float | None = Field(default=None, ge=0, lt=360)
+    max: float | None = Field(default=None, ge=0, lt=360)
+    span_degrees: float | None = Field(default=None, ge=0, le=360)
+
+
+class OrbRange(PartialOutput):
+    min: float | None = Field(default=None, ge=0, le=180)
+    max: float | None = Field(default=None, ge=0, le=180)
+
+
 class ChartPlanet(ChartPoint):
     id: Annotated[str | None, FULL_FACT] = None
+    longitude: float | None = Field(default=None, ge=0, lt=360)
+    longitude_range: PlanetLongitudeRange | None = None
+    sign_invariant: bool | None = None
+    sign_candidates: list[str] | None = None
     latitude: float | None = Field(default=None, ge=-90, le=90)
     longitude_speed: float | None = None
     retrograde: bool | None = None
@@ -82,6 +99,17 @@ class ChartPlanet(ChartPoint):
     sector13_evidence: SectorEvidence | None = None
     antipodal_midpoint: bool | None = None
     flipped_for_sun_elongation: bool | None = None
+
+    @model_validator(mode="after")
+    def _require_longitude_or_range(self, info: ValidationInfo) -> "ChartPlanet":
+        if (
+            info.context
+            and info.context.get("full_result")
+            and self.longitude is None
+            and self.longitude_range is None
+        ):
+            raise ValueError("完整结果缺少必要事实：longitude")
+        return self
 
 
 PlanetsField = Annotated[
@@ -142,6 +170,9 @@ class ChartAspect(PartialOutput):
     target: str | None = None
     aspect: str | None = None
     orb: float | None = Field(default=None, ge=0, le=180)
+    orb_range: OrbRange | None = None
+    invariant: bool | None = None
+    present_at_samples: list[str] | None = None
     exact_angle: float | None = Field(default=None, ge=0, le=180)
     orb_limit: float | None = Field(default=None, ge=0, le=180)
     separation: float | None = Field(default=None, ge=0, le=180)
@@ -1714,12 +1745,17 @@ class FortuneDefinition(PartialOutput):
 
 class AstrologyChartOutput(ProjectedOutput):
     run_metadata: RunMetadata | None = None
+    status: Literal["complete", "partial"] | None = None
+    unavailable_fields: list[str] | None = None
+    sampling_policy: str | None = None
+    evaluated_instants: list[str] | None = None
     angles: dict[str, ChartAngle] | None = None
     antiscia_contacts: list[RelativeAntiscia] | None = None
     apparent_model_positions: OpaqueSolarPositions | None = None
     aspect_evidence: list[ChartAspect] | None = None
     aspect_patterns: AspectPatterns | None = None
     aspects: list[ChartAspect] | None = None
+    time_sensitive_aspects: list[ChartAspect] | None = None
     aspects_truncated: bool | None = None
     minor_aspects: list[ChartAspect] | None = None
     balance_basis: str | None = None

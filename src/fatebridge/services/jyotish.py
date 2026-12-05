@@ -6,9 +6,12 @@ from datetime import datetime
 from fractions import Fraction
 from typing import Any, Literal, TypedDict
 
+from dateutil.tz import resolve_imaginary
 from typing_extensions import Required, Unpack
 
-from fatebridge.core.astro.birth import build_astro_birth_info
+from fatebridge.core.astro.astrology_tables import SIGN_LABELS_ZH, SIGNS
+from fatebridge.core.astro.birth import AstroBirthInfo, build_astro_birth_info
+from fatebridge.core.astro.geometry import normalize_angle
 from fatebridge.core.astro.physical_epoch import PhysicalEpoch
 from fatebridge.core.astro.profiles import summarize_observed_models
 from fatebridge.core.astro.tt_epoch import TTInstant
@@ -17,6 +20,7 @@ from fatebridge.core.jyotish.dasha import (
     DashaGrid,
     ashtottari_dasha,
     chara_dasha,
+    nakshatra,
     vimshottari,
     yogini_dasha,
 )
@@ -25,10 +29,11 @@ from fatebridge.core.jyotish.ephemeris import (
     positions,
     uncertainty_sample_offsets,
 )
-from fatebridge.core.jyotish.jyotish import build_india
+from fatebridge.core.jyotish.jyotish import RULESET, build_india
+from fatebridge.core.jyotish.vargas import GRAHAS
 from fatebridge.core.solar_model_policy import is_downgraded_ephemeris_model
 from fatebridge.utils.civil_clock import resolve_civil_clock
-from fatebridge.utils.errors import ParameterError
+from fatebridge.utils.errors import LocalClockError, ParameterError
 from fatebridge.utils.house_systems import (
     normalize_offline_zodiac_code,
     resolve_offline_house_code,
@@ -69,12 +74,262 @@ def _default_delhi_if_no_place(
     return birth_longitude, birth_latitude, "birth_place"
 
 
+def _jyotish_longitude_range(longitudes: list[float]) -> dict[str, float]:
+    base = longitudes[0]
+    rel = [((lon - base + 180.0) % 360.0) - 180.0 for lon in longitudes]
+    return {
+        "start": longitudes[0],
+        "end": longitudes[-1],
+        "min": normalize_angle(base + min(rel)),
+        "max": normalize_angle(base + max(rel)),
+        "span_degrees": round(max(rel) - min(rel), 6),
+    }
+
+
+def _calculate_unknown_birth_time_vedic_chart(
+    *,
+    birth_year: int,
+    birth_month: int,
+    birth_day: int,
+    name: str | None,
+    birth_place: str | None,
+    birth_timezone: str | None,
+    birth_utc_offset: str | None,
+    eff_lon: float | None,
+    eff_lat: float | None,
+    location_source: str,
+    ayanamsa: str,
+    node_mode: str,
+    ephemeris_policy: str,
+) -> dict[str, object]:
+    probe_times = ((0, 0, 0), (6, 0, 0), (12, 0, 0), (18, 0, 0), (23, 59, 59))
+    anchor_birth = build_astro_birth_info(
+        birth_year=birth_year,
+        birth_month=birth_month,
+        birth_day=birth_day,
+        birth_hour=0,
+        birth_minute=0,
+        birth_second=0,
+        name=name,
+        birth_place=birth_place,
+        birth_timezone=birth_timezone,
+        birth_utc_offset=birth_utc_offset,
+        birth_longitude=eff_lon,
+        birth_latitude=eff_lat,
+        use_true_solar_time=False,
+        require_resolved_timezone=True,
+    )
+    tz_name = anchor_birth.timezone
+    zone = parse_timezone_name(tz_name)
+    sample_births: list[AstroBirthInfo] = []
+    sample_positions: list[dict[str, object]] = []
+    for hour, minute, second in probe_times:
+        wall = datetime(birth_year, birth_month, birth_day, hour, minute, second)
+        try:
+            local_dt = resolve_civil_clock(
+                wall,
+                tz_name,
+                explicit_offset=birth_utc_offset,
+                offset_field="birth_utc_offset",
+                timezone_field="birth_timezone",
+            )
+        except LocalClockError:
+            resolved = resolve_imaginary(wall.replace(tzinfo=zone))
+            assert isinstance(resolved, datetime)
+            local_dt = resolved
+        b_info = build_astro_birth_info(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            birth_hour=local_dt.hour,
+            birth_minute=local_dt.minute,
+            birth_second=local_dt.second,
+            name=name,
+            birth_place=birth_place,
+            birth_timezone=tz_name,
+            birth_utc_offset=None,
+            birth_longitude=anchor_birth.longitude,
+            birth_latitude=anchor_birth.latitude,
+            use_true_solar_time=False,
+            require_resolved_timezone=True,
+            resolved_local_datetime=local_dt,
+        )
+        pos = positions(
+            b_info,
+            ayanamsa=ayanamsa,
+            node_mode=node_mode,
+            ephemeris_policy=ephemeris_policy,
+            cheshta_model="unadjudicated",
+        )
+        sample_births.append(b_info)
+        sample_positions.append(pos)
+
+    planet_records: list[dict[str, object]] = []
+    moon_nakshatra_candidates: list[dict[str, object]] = []
+    for graha in GRAHAS:
+        lons: list[float] = []
+        for pos in sample_positions:
+            longitudes_map = pos["longitudes"]
+            assert isinstance(longitudes_map, dict)
+            val = longitudes_map[graha]
+            assert isinstance(val, (int, float))
+            lons.append(float(val))
+        lon_range = _jyotish_longitude_range(lons)
+        rashi_candidates: list[str] = []
+        nak_candidates: list[dict[str, object]] = []
+        seen_nak_names: dict[str, dict[str, object]] = {}
+        for lon in lons:
+            sign = SIGNS[int(normalize_angle(lon) // 30)]
+            if sign not in rashi_candidates:
+                rashi_candidates.append(sign)
+            nk = nakshatra(lon)
+            nk_name = str(nk["name"])
+            if nk_name not in seen_nak_names:
+                entry: dict[str, object] = {
+                    "index": nk["index"],
+                    "name": nk_name,
+                    "lord": nk["lord"],
+                    "padas": [int(nk["pada"])],
+                }
+                seen_nak_names[nk_name] = entry
+                nak_candidates.append(entry)
+            else:
+                padas = seen_nak_names[nk_name]["padas"]
+                assert isinstance(padas, list)
+                pada = int(nk["pada"])
+                if pada not in padas:
+                    padas.append(pada)
+        rashi_invariant = len(rashi_candidates) == 1
+        nak_invariant = len(nak_candidates) == 1
+        invariant_sign = rashi_candidates[0] if rashi_invariant else None
+        if graha == "moon":
+            moon_nakshatra_candidates = nak_candidates
+        planet_records.append(
+            {
+                "id": graha,
+                "longitude": None,
+                "longitude_range": lon_range,
+                "sign": invariant_sign,
+                "sign_zh": SIGN_LABELS_ZH[invariant_sign] if invariant_sign else None,
+                "rashi_invariant": rashi_invariant,
+                "rashi_candidates": rashi_candidates,
+                "nakshatra_invariant": nak_invariant,
+                "nakshatra_candidates": nak_candidates,
+                "house": None,
+                "ascendant_resolved": False,
+                "status": (
+                    "rashi_invariant" if rashi_invariant else "time_sensitive_rashi"
+                ),
+            }
+        )
+
+    moon_nakshatra_invariant = len(moon_nakshatra_candidates) == 1
+    moon_nakshatra = (
+        str(moon_nakshatra_candidates[0]["name"]) if moon_nakshatra_invariant else None
+    )
+    unavailable_fields = [
+        "ascendant",
+        "rising_nakshatra",
+        "houses",
+        "bhava_chalit",
+        "divisional_charts",
+        "d2",
+        "d3",
+        "d4",
+        "d7",
+        "d9",
+        "d10",
+        "d12",
+        "d16",
+        "d20",
+        "d24",
+        "d27",
+        "d30",
+        "d40",
+        "d45",
+        "d60",
+        "strengths",
+        "ashtakavarga",
+        "yogas",
+        "chara_karakas",
+        "arudha_padas",
+        "upagrahas",
+        "panchanga",
+    ]
+    if moon_nakshatra is None:
+        unavailable_fields.append("moon_nakshatra")
+
+    first_pos = sample_positions[0]
+    return {
+        "status": "partial",
+        "ruleset_id": RULESET,
+        "ayanamsa": ayanamsa,
+        "ayanamsa_degrees": first_pos["ayanamsa_degrees"],
+        "moon_nakshatra": moon_nakshatra,
+        "moon_nakshatra_invariant": moon_nakshatra_invariant,
+        "moon_nakshatra_candidates": moon_nakshatra_candidates,
+        "rising_nakshatra": None,
+        "rising_nakshatra_status": "unavailable_birth_time_unknown",
+        "ascendant_status": "unavailable_birth_time_unknown",
+        "sampling_policy": "civil_day_00_06_12_18_2359",
+        "evaluated_instants": [b.local_isoformat for b in sample_births],
+        "unavailable_fields": unavailable_fields,
+        "profile": {
+            "engine": "swisseph_api",
+            "zodiac": "sidereal",
+            "ayanamsa": ayanamsa,
+            "ayanamsa_id": first_pos["ayanamsa_id"],
+            "house_system": "whole_sign",
+            "node_mode": node_mode,
+            "ascendant_status": "unavailable_birth_time_unknown",
+            "ascendant_resolved": False,
+            "swisseph_version": first_pos["swisseph_version"],
+            "ephemeris_model": first_pos["ephemeris_model"],
+            "ephemeris_models": first_pos["ephemeris_models"],
+        },
+        "planets": planet_records,
+        "houses": None,
+        "charts": {
+            "d1": {
+                "division": 1,
+                "method": "parashari_rashi_without_lagna",
+                "ascendant_status": "unavailable_birth_time_unknown",
+                "ascendant_resolved": False,
+                "ascendant": None,
+                "houses": None,
+                "planets": planet_records,
+            }
+        },
+        "bhava_chalit": None,
+        "strengths": None,
+        "ashtakavarga": None,
+        "yogas": None,
+        "chara_karakas": None,
+        "arudha_padas": None,
+        "upagrahas": None,
+        "panchanga": None,
+        "person_info": {
+            "name": anchor_birth.name,
+            "birth_datetime": (
+                f"{birth_year:04d}-{birth_month:02d}-{birth_day:02d} (birth_time_unknown)"
+            ),
+            "utc_datetime": None,
+            "birth_timezone": anchor_birth.timezone,
+            "birth_longitude": anchor_birth.longitude,
+            "birth_latitude": anchor_birth.latitude,
+            "birth_place": anchor_birth.birth_place,
+            "location_source": location_source,
+        },
+    }
+
+
 def calculate_vedic_chart(
     *,
     birth_year: int,
     birth_month: int,
     birth_day: int,
-    birth_hour: int,
+    birth_hour: int | None = None,
+    birth_time_unknown: bool = False,
     birth_minute: int = 0,
     birth_second: int = 0,
     name: str | None = None,
@@ -96,6 +351,37 @@ def calculate_vedic_chart(
     eff_lon, eff_lat, location_source = _default_delhi_if_no_place(
         birth_place, birth_longitude, birth_latitude
     )
+    if birth_time_unknown:
+        if birth_time_uncertainty_minutes is not None:
+            raise ParameterError(
+                "birth_time_unknown=True 时不能同时指定 birth_time_uncertainty_minutes",
+                [
+                    {
+                        "path": "birth_time_uncertainty_minutes",
+                        "code": "conflicting_uncertainty_with_unknown_birth_time",
+                    }
+                ],
+            )
+        return _calculate_unknown_birth_time_vedic_chart(
+            birth_year=birth_year,
+            birth_month=birth_month,
+            birth_day=birth_day,
+            name=name,
+            birth_place=birth_place,
+            birth_timezone=birth_timezone,
+            birth_utc_offset=birth_utc_offset,
+            eff_lon=eff_lon,
+            eff_lat=eff_lat,
+            location_source=location_source,
+            ayanamsa=ayanamsa,
+            node_mode=node_mode,
+            ephemeris_policy=ephemeris_policy,
+        )
+    if birth_hour is None:
+        raise ParameterError(
+            "缺少出生时辰 birth_hour；如确实未知请显式设置 birth_time_unknown=True",
+            [{"path": "birth_hour", "code": "missing_birth_hour"}],
+        )
     birth = build_astro_birth_info(
         birth_year=birth_year,
         birth_month=birth_month,
