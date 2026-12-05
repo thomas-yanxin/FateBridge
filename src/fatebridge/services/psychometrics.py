@@ -8,6 +8,10 @@ from typing import Literal
 
 from pydantic import JsonValue
 
+from fatebridge.core.psychometrics.compare import (
+    PsychometricScale,
+    compare_psychometrics,
+)
 from fatebridge.core.psychometrics.enneagram import (
     EnneagramTypeKey,
     list_enneagram_items,
@@ -111,4 +115,18 @@ def calculate_enneagram(
         answers=answers,
         list_fn=partial(list_enneagram_items, type_key),
         score_fn=score_enneagram,
+    )
+
+
+def calculate_psychometrics_compare(
+    *,
+    scale: PsychometricScale,
+    person1_answers: Mapping[int, int],
+    person2_answers: Mapping[int, int],
+) -> dict[str, JsonValue]:
+    """Compare two individuals on the same psychometric scale with dimension deltas and structural facts."""
+    return compare_psychometrics(
+        scale=scale,
+        person1_answers=person1_answers,
+        person2_answers=person2_answers,
     )
