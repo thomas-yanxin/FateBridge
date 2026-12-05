@@ -1,0 +1,42 @@
+---
+name: fatebridge
+description: Deterministic pan-metaphysics and psychometrics calculation engine (BaZi, Ziwei, Western/Vedic/Guolao astrology, Human Design, Mayan, Numerology, Qimen, Liuren, Liuyao, Meihua, Taiyi, FengShui, Zeji, Psychometrics) over MCP, REST, CLI, and Python SDK.
+---
+
+# FateBridge
+
+FateBridge is a deterministic calculation engine. It outputs compact structured facts only—never prose summaries, subjective auspiciousness scores, or life advice.
+
+## First-Principles Rules
+
+1. **Never fabricate unknown birth time.** Never guess `12:00` or default hours when the user does not know their birth time. Pass `birth_time_unknown=true` on supported tools, or call `birth_time_rectification` to compare discrete shichen candidates and life-event hits.
+2. **Never mentally convert lunar dates.** Always call `lunar_to_solar` first (`is_leap_month` omitted/`null` surfaces leap-month ambiguity as `status="partial"` + `candidates[]`), and pipe `solar_year` / `solar_month` / `solar_day` into downstream calls via `$from` in `run_batch`.
+3. **Never collapse `partial` or `conflicts`.** When a tool returns `status="partial"`, `unavailable_fields`, `coverage`, or tradition `conflicts`, report exact known invariants vs. unknown ranges/candidates separately. Never turn missing data into negative claims or merge cross-tradition facts into a single verdict score.
+4. **Never pass `use_true_solar_time=true` without location.** Supply `birth_place` or both `birth_longitude` + `birth_latitude` (+ `birth_timezone`), or omit `use_true_solar_time`.
+5. **Only retry `retryable=true` errors.** On `isError=true` / `error_code`, fix inputs from `issues[].path`, `issues[].code`, and `issues[].constraints`.
+
+## Tool Routing Decision Tree
+
+1. **Discover first (`discover_tools`):**
+   - Unknown tool name -> call `discover_tools()` (index by family/tradition/intent) or filter by `intent`, `tradition`, `input_mode`, or keyword `q`.
+   - Unknown parameters -> call `discover_tools(tool="<name>")` (default `detail="brief"` contract) or `detail="full"` for complete JSON Schema + `example_input`. Inspect batch contract via `discover_tools(tool="batch")`.
+2. **Lunar date input:**
+   - Call `lunar_to_solar` first -> in `run_batch`, reference `{"$from": "<lunar_call_id>", "path": "solar_year"}` (or `candidates.0.solar_year` if resolving a specific candidate).
+3. **Birth time unknown or uncertain:**
+   - Need natal/timing facts without hour -> set `birth_time_unknown=true` on `bazi_birth_chart`, `bazi_luck_cycles`, `bazi_yearly_timing`, `bazi_daily_timing`, `astrology_chart`, `vedic_chart`, `human_design`, or `cross_tradition_timeline`.
+   - Need to compare candidate birth hours -> `birth_time_rectification` (`traditions`: `bazi`/`ziwei`/`western`/`human_design`, optional `start_hour`/`end_hour`, optional `life_events`).
+4. **Date selection / Almanac window:**
+   - `almanac_window` (`start_date`, `end_date` up to 366 days, `jianchu_in`, `exclude_clash_branches`, `only_solar_term_days`, optional `subject_year_branch`/`subject_day_branch`).
+5. **Timing & multi-tradition alignment:**
+   - Cross-tradition chronological timeline (<= 10 years) -> `cross_tradition_timeline`.
+   - Single-tradition timing -> `bazi_timing`, `ziwei_timing`, `western_timing`, `western_lifespan_technique`, `vimshottari_dasha`, `transit_chart`, `solar_return`.
+6. **Compatibility / Pair analysis:**
+   - `bazi_compatibility` (BaZi), `relationship_chart` (Western synastry/composite), `sukuyo_compatibility` (27 Mansions), `vedic_compatibility` (8-Koota Ashtakoota + unknown-time Moon invariance), `ziwei_compatibility` (bidirectional flying Sihua + palace overlay), `psychometrics_compare` (paired scale deltas).
+7. **Divination / Spatial / Psychometrics:**
+   - `qimen`, `liuren_chart`, `jinkou`, `liuyao`, `meihua_cast`, `taiyi_chart`, `fengshui_assess`, `fengshui_annual_stars`, `fengshui_monthly_stars`, `gua_lookup`, `mayan_calendar`, `numerology`, `ipip_big_five`, `jungian_type`, `enneagram`, `romantic_competence`.
+
+## Token Discipline & Transport
+
+- **Prefer `run_batch` for >= 2 calls or multi-subject analysis:** share `subjects`, `context` (auto-mapped to `analysis_*`), `defaults`, and `as_of`, and pipe prior results via `{"$from": "<call_id>", "path": "<dot.path>"}`. Repeated blocks >= 128 B are hoisted into `shared` (`{"$ref": "#/shared/<key>"}`).
+- **Project aggressively:** pass `fields=["path.a", "path.b"]` when only specific facts are needed; pass `include=["<view_name>"]` only for views listed in `run_metadata.omitted_views`; pass `include=["audit"]` only when rule/ephemeris provenance is required.
+- **Transports & auth:** MCP supports `stdio` (default `fatebridge-mcp`) and Streamable HTTP (`fatebridge-mcp --transport streamable-http` or `/mcp` on the REST server `fatebridge-api`). When `FATEBRIDGE_API_KEYS` is configured, send the API key in `X-API-Key` (or `FATEBRIDGE_API_KEY_HEADER_NAME`).

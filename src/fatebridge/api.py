@@ -3,7 +3,8 @@
 import logging
 import time
 import warnings
-from collections.abc import Collection
+from collections.abc import AsyncIterator, Collection
+from contextlib import asynccontextmanager
 from copy import deepcopy
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -27,6 +28,7 @@ from fatebridge.utils.runtime import (
     get_api_key_header_name,
     get_api_port,
     get_log_level,
+    get_mcp_families,
     parse_allowed_origins,
     parse_api_keys,
 )
@@ -49,6 +51,7 @@ from fatebridge.application.execution import (  # noqa: E402
     run_tool,
 )
 from fatebridge.application.tool_spec import ServiceResult, ToolSpec  # noqa: E402
+from fatebridge.mcp_server import create_mcp_http_app  # noqa: E402
 from fatebridge.services.tool_catalog import all_catalog  # noqa: E402
 from fatebridge.transports.http_runtime import (  # noqa: E402
     API_KEY_EXEMPT_PATHS,
@@ -107,10 +110,24 @@ class FateBridgeApi(FastAPI):
         return schema
 
 
+_MCP_HTTP_APP = create_mcp_http_app(
+    families=get_mcp_families(),
+    path="/mcp",
+    apply_auth=False,
+)
+
+
+@asynccontextmanager
+async def _api_lifespan(api_app: FastAPI) -> AsyncIterator[None]:
+    async with _MCP_HTTP_APP.router.lifespan_context(api_app):
+        yield
+
+
 app = FateBridgeApi(
     title="FateBridge API",
     description="API for FateBridge calculations across BaZi, divination, timing, and offline astrology charts with local ephemeris preference",
     version=APP_VERSION,
+    lifespan=_api_lifespan,
     responses={422: {"model": ErrorEnvelope}},
 )
 API_KEY_AUTHENTICATOR = ApiKeyAuthenticator(
@@ -359,6 +376,9 @@ async def metrics_endpoint() -> PlainTextResponse:
 exposed_rest_specs = all_catalog()
 register_rest(app, exposed_rest_specs, execute_service=_execute_service)
 register_batch_route(app, exposed_rest_specs)
+app.router.routes.append(
+    Route("/mcp", endpoint=_MCP_HTTP_APP, methods=["GET", "POST", "DELETE"])
+)
 
 # note (Pydantic): Build deferred body adapters while FastAPI's field-alias warning is filtered.
 with warnings.catch_warnings():
