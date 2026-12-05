@@ -7,6 +7,10 @@ from typing import Annotated, ClassVar, Literal
 from pydantic import Field, StrictInt, field_validator, model_validator
 from pydantic_core import PydanticCustomError
 
+from fatebridge.core.psychometrics.compare import (
+    SCALE_TOTAL_ITEMS,
+    PsychometricScale,
+)
 from fatebridge.core.psychometrics.enneagram import TOTAL_ITEMS as ENNEAGRAM_TOTAL_ITEMS
 from fatebridge.core.psychometrics.enneagram import EnneagramTypeKey
 from fatebridge.core.psychometrics.ipip_big_five import TOTAL_ITEMS as IPIP_TOTAL_ITEMS
@@ -316,3 +320,78 @@ class EnneagramRequest(LikertScaleRequestBase):
         default=None,
         description="仅在 action=list_items 时可选筛选单个人格型号：type_1 .. type_9。",
     )
+
+
+class PsychometricsCompareRequest(FateBridgeBaseRequest):
+    """Request contract for comparing two individuals on a single psychometric scale."""
+
+    scale: PsychometricScale = Field(
+        description="待比较的心理测量量表：ipip_big_five / jungian_type / romantic_competence / enneagram。",
+    )
+    person1_answers: dict[int, LikertScore] = Field(
+        description="第一人按题号（1..N）映射的1-5分整数作答。",
+    )
+    person2_answers: dict[int, LikertScore] = Field(
+        description="第二人按题号（1..N）映射的1-5分整数作答。",
+    )
+
+    @field_validator("person1_answers", "person2_answers", mode="before")
+    @classmethod
+    def _normalize_compare_keys(cls, value: object) -> object:
+        if not isinstance(value, dict):
+            return value
+        normalized: dict[int, object] = {}
+        for raw_key, raw_score in value.items():
+            if isinstance(raw_key, bool):
+                raise PydanticCustomError(
+                    "invalid_item_id",
+                    "题号必须为正整数：{item_key}",
+                    {"item_key": str(raw_key)},
+                )
+            if isinstance(raw_key, int):
+                item_id = raw_key
+            elif (
+                isinstance(raw_key, str)
+                and raw_key.isascii()
+                and raw_key.isdigit()
+                and str(int(raw_key)) == raw_key
+            ):
+                item_id = int(raw_key)
+            else:
+                raise PydanticCustomError(
+                    "invalid_item_id",
+                    "题号必须为规范正整数：{item_key}",
+                    {"item_key": str(raw_key)},
+                )
+            if item_id in normalized:
+                raise PydanticCustomError(
+                    "duplicate_item_id",
+                    "存在重复题号：{item_id}",
+                    {"item_id": item_id},
+                )
+            normalized[item_id] = raw_score
+        return normalized
+
+    @model_validator(mode="after")
+    def _validate_scale_bounds(self) -> PsychometricsCompareRequest:
+        max_items = SCALE_TOTAL_ITEMS[self.scale]
+        for field_name in ("person1_answers", "person2_answers"):
+            answers = getattr(self, field_name)
+            if not answers:
+                raise PydanticCustomError(
+                    "empty_responses",
+                    f"{field_name} 至少需要提供 1 道有效（1-5 整数）作答",
+                    {"path": field_name},
+                )
+            invalid_ids = sorted(k for k in answers if not (1 <= k <= max_items))
+            if invalid_ids:
+                raise PydanticCustomError(
+                    "invalid_item_id",
+                    f"{field_name} 包含超出 {self.scale} 题号范围（1..{max_items}）的题号：{invalid_ids[0]}",
+                    {
+                        "path": field_name,
+                        "item_id": invalid_ids[0],
+                        "max_items": max_items,
+                    },
+                )
+        return self
