@@ -25,7 +25,7 @@ from fatebridge.core.contracts.common import (
 from fatebridge.core.receipt_models import Object, RunMetadata
 from fatebridge.utils.civil_time import ZonedCalendar, nominal_calendar_bracket
 
-BAZI_ANCHOR_TOOLS = frozenset(("bazi_overview", "bazi_birth_chart"))
+BAZI_ANCHOR_TOOLS = frozenset(("bazi_birth_chart",))
 POSITIONS = ("year", "month", "day", "hour")
 Grade = Literal["strong", "balanced", "weak"]
 Role = Literal["person1", "person2"]
@@ -643,10 +643,6 @@ class _BaziUnifiedNatalBase(ProjectedOutput):
     strength_model: StrengthModelOutput | None = None
     structure_profile: EvidenceStructureProfile | None = None
     ten_gods: Object | None = None
-
-
-class BaziOverviewOutput(_BaziUnifiedNatalBase):
-    pass
 
 
 class BaziBirthChartOutput(_BaziUnifiedNatalBase):

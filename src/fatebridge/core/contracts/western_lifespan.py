@@ -514,3 +514,124 @@ class DeclinationProgressionsOutput(JaynesDeclination, ProjectedOutput):
     analysis_type: str | None = None
     engine: str | None = None
     natal_reference: NatalReference | None = None
+
+
+WESTERN_LIFESPAN_TECHNIQUE_OUTPUT_MODELS: dict[str, type[ProjectedOutput]] = {
+    "planetary_ages": PlanetaryAgesOutput,
+    "triplicity_ruler_periods": TriplicityRulerPeriodsOutput,
+    "lunar_phase_progressions": LunarPhaseProgressionsOutput,
+    "bounds_directions": BoundsDirectionsOutput,
+    "balbillus_periods": BalbillusPeriodsOutput,
+    "numeric_aspect_periods": NumericAspectPeriodsOutput,
+    "planetary_periods_129_years": PlanetaryPeriods129YearsOutput,
+    "planetary_arc_directions": PlanetaryArcDirectionsOutput,
+    "persian_directions": PersianDirectionsOutput,
+    "age_point": AgePointOutput,
+    "sidereal_progressions": SiderealProgressionsOutput,
+    "declination_progressions": DeclinationProgressionsOutput,
+}
+
+
+class WesternLifespanTechniqueOutput(SystemOutput, ProjectedOutput):
+    """Unified output contract covering all 12 parameterized Western lifespan timing techniques."""
+
+    run_metadata: RunMetadata | None = None
+    analysis_context: Annotated[WesternLifespanAnalysisContext | None, FULL_FACT] = None
+    analysis_type: Annotated[str | None, FULL_FACT] = None
+    engine: str | None = None
+    natal_reference: NatalReference | None = None
+    status: str | None = None
+    ephemeris_model: str | None = AUDIT_FACT
+    ephemeris_models: list[str] | None = AUDIT_FACT
+    max_age_years: float | None = None
+    window_start: str | None = None
+    window_end: str | None = None
+    # planetary_ages
+    active_planet: str | None = None
+    active_planet_label: str | None = None
+    current_age_years: float | None = None
+    bands: list[AgeBand] | None = None
+    # triplicity_ruler_periods
+    division: str | None = None
+    element: str | None = None
+    element_label: str | None = None
+    sect: str | None = None
+    sect_label: str | None = None
+    sect_light: str | None = None
+    sect_light_label: str | None = None
+    sect_light_sign: str | None = None
+    sect_light_sign_label: str | None = None
+    stages: list[TriplicityStage] | None = None
+    # lunar_phase_progressions
+    method_id: str | None = None
+    progression_options: ProgressionClockOptions | ProgressionCalculationOptions | None = None
+    age_basis: str | None = None
+    physical_ephemeris_source: PhysicalEphemerisSource | None = None
+    solver: LunationPhaseSolver | None = None
+    natal_elongation_degree: float | None = None
+    natal_phase: str | None = None
+    natal_phase_label: str | None = None
+    phase_ingresses: list[PhaseIngress] | None = None
+    phase_ingress_count: int | None = None
+    # bounds_directions / balbillus_periods / planetary_periods_129_years
+    ascendant_absolute_degree: float | None = None
+    direction_model: str | None = None
+    direction_model_label: str | None = None
+    rate_deg_per_year: float | None = None
+    time_key: str | None = None
+    periods: list[DistributionPeriod | BalbillusPeriod | AgePeriod] | None = None
+    mode: str | None = None
+    mode_label: str | None = None
+    start_planet: str | None = None
+    start_planet_label: str | None = None
+    reduction_model: Object | None = None
+    zodiacal_order: list[str] | None = None
+    sequence_model: str | None = None
+    sequence_model_label: str | None = None
+    total_cycle_years: int | None = None
+    # numeric_aspect_periods
+    release_mode: str | None = None
+    release_mode_label: str | None = None
+    release_sign_index: int | None = None
+    positions: list[KeypointPosition] | dict[str, WesternPoint] | None = None
+    activations: list[KeypointActivation] | None = None
+    activation_count: int | None = None
+    activations_total_count: int | None = None
+    # planetary_arc_directions / sidereal_progressions / persian_directions / declination_progressions
+    progressed_datetime: str | None = None
+    calculation_options: (
+        ProgressionCalculationOptions
+        | ProgressionClockOptions
+        | PersianCalculationOptions
+        | None
+    ) = None
+    arc_degrees: float | None = None
+    arc_source: str | None = None
+    arc_source_label: str | None = None
+    orb_limit: float | None = None
+    zodiac: str | None = None
+    aspects: list[AspectHit | PersianHit | AgePointAspect] | None = None
+    aspect_count: int | None = None
+    aspects_total_count: int | None = None
+    aspects_truncated: bool | None = None
+    aspect_events: list[SolarArcEvent | DeclinationParallel] | None = None
+    aspect_events_total_count: int | None = None
+    aspect_events_truncated: bool | None = None
+    promissors: list[str] | None = None
+    target_bodies: list[str] | None = None
+    scanned_movers: list[str] | None = None
+    scanned_targets: list[str] | None = None
+    # age_point
+    cycle_years: float | None = None
+    years_per_house: float | None = None
+    points: list[AgePointPosition] | None = None
+    point_count: int | None = None
+    contacts: list[AgePointContact] | None = None
+    low_points: list[AgePointLowPoint] | None = None
+    # declination_progressions
+    out_of_bounds: DeclinationOutOfBounds | None = None
+    out_of_bounds_events: list[OutOfBoundsEvent] | None = None
+    body_declinations: dict[str, Object] | None = None
+    parallels: list[DeclinationParallel] | None = None
+    parallels_total_count: int | None = None
+    parallels_truncated: bool | None = None

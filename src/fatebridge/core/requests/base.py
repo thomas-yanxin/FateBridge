@@ -307,7 +307,10 @@ class RequiredAnalysisClockFields(BaseModel):
         return self
 
     def service_inputs(self) -> dict[str, object]:
-        return self.model_dump(exclude={"analysis_place"})
+        parent_fn = getattr(super(), "service_inputs", None)
+        data = dict(parent_fn()) if callable(parent_fn) else self.model_dump()
+        data.pop("analysis_place", None)
+        return data
 
 
 class WesternChartSystemFields(BaseModel):

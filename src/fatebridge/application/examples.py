@@ -121,7 +121,7 @@ def batch_example_input(
         }
 
     showcase_tools = (
-        "bazi_overview",
+        "bazi_birth_chart",
         "bazi_compatibility",
         "qimen",
         "fengshui_minggua",
@@ -141,7 +141,7 @@ def batch_example_input(
         calls = [
             {
                 "id": "bazi",
-                "tool": "bazi_overview",
+                "tool": "bazi_birth_chart",
                 "subject": "p1",
                 "fields": ["four_pillars", "day_master"],
             },

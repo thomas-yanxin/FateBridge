@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Collection, Mapping
 from typing import ClassVar, Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
+from pydantic_core import PydanticCustomError
 
 from fatebridge.core.requests.base import (
     AnalysisDateFields,
@@ -12,11 +14,140 @@ from fatebridge.core.requests.base import (
     WesternChartSystemFields,
 )
 from fatebridge.core.requests.birth import AstroBirthRequest
-from fatebridge.core.time_window import TimeWindowMixin, WindowPolicy
-from fatebridge.utils.astro_vocab import ClassicalPlanet, ZodiacType
-from fatebridge.utils.house_systems import (
-    TWELVE_HOUSE_SYSTEM_NOTE,
-    HouseSystem,
+from fatebridge.core.time_window import (
+    TimeWindowMixin,
+    WindowPolicy,
+    parse_window_bound,
+)
+from fatebridge.utils.astro_vocab import ClassicalPlanet
+
+WesternLifespanTechnique = Literal[
+    "planetary_ages",
+    "triplicity_ruler_periods",
+    "lunar_phase_progressions",
+    "bounds_directions",
+    "balbillus_periods",
+    "numeric_aspect_periods",
+    "planetary_periods_129_years",
+    "planetary_arc_directions",
+    "persian_directions",
+    "age_point",
+    "sidereal_progressions",
+    "declination_progressions",
+]
+
+_ANALYSIS_DATE_TECHNIQUES = frozenset(
+    {
+        "planetary_ages",
+        "planetary_arc_directions",
+        "sidereal_progressions",
+        "declination_progressions",
+    }
+)
+_WINDOWED_TECHNIQUES = frozenset(
+    {
+        "lunar_phase_progressions",
+        "bounds_directions",
+        "balbillus_periods",
+        "numeric_aspect_periods",
+        "planetary_periods_129_years",
+        "planetary_arc_directions",
+        "persian_directions",
+        "age_point",
+        "sidereal_progressions",
+        "declination_progressions",
+    }
+)
+_SHORT_WINDOW_TECHNIQUES = frozenset(
+    {
+        "planetary_arc_directions",
+        "sidereal_progressions",
+        "declination_progressions",
+    }
+)
+_MAX_AGE_TECHNIQUES = frozenset(
+    {
+        "triplicity_ruler_periods",
+        "lunar_phase_progressions",
+        "bounds_directions",
+        "balbillus_periods",
+        "numeric_aspect_periods",
+        "planetary_periods_129_years",
+        "persian_directions",
+        "age_point",
+    }
+)
+_ORB_TECHNIQUES = frozenset(
+    {
+        "planetary_arc_directions",
+        "sidereal_progressions",
+        "declination_progressions",
+    }
+)
+_MAX_HITS_TECHNIQUES = frozenset(
+    {
+        "planetary_arc_directions",
+        "persian_directions",
+        "sidereal_progressions",
+        "declination_progressions",
+    }
+)
+_TECHNIQUE_FIELD_GUARDS: tuple[tuple[frozenset[str], frozenset[str], str], ...] = (
+    (
+        frozenset({"analysis_year", "analysis_month", "analysis_day"}),
+        _ANALYSIS_DATE_TECHNIQUES,
+        "planetary_ages / planetary_arc_directions / sidereal_progressions / declination_progressions",
+    ),
+    (
+        frozenset({"window_start", "window_end"}),
+        _WINDOWED_TECHNIQUES,
+        "时间窗支持的推运技法（planetary_ages / triplicity_ruler_periods 不支持时间窗）",
+    ),
+    (
+        frozenset({"division"}),
+        frozenset({"triplicity_ruler_periods"}),
+        "triplicity_ruler_periods",
+    ),
+    (
+        frozenset({"time_key"}),
+        frozenset({"bounds_directions"}),
+        "bounds_directions",
+    ),
+    (
+        frozenset({"start_planet"}),
+        frozenset({"balbillus_periods", "planetary_periods_129_years"}),
+        "balbillus_periods 或 planetary_periods_129_years",
+    ),
+    (
+        frozenset({"mode"}),
+        frozenset({"balbillus_periods"}),
+        "balbillus_periods",
+    ),
+    (
+        frozenset({"release_mode"}),
+        frozenset({"numeric_aspect_periods"}),
+        "numeric_aspect_periods",
+    ),
+    (
+        frozenset({"arc_source"}),
+        frozenset({"planetary_arc_directions"}),
+        "planetary_arc_directions",
+    ),
+    (
+        frozenset({"max_age_years"}),
+        _MAX_AGE_TECHNIQUES,
+        "triplicity_ruler_periods / lunar_phase_progressions / bounds_directions / balbillus_periods / numeric_aspect_periods / planetary_periods_129_years / persian_directions / age_point",
+    ),
+    (
+        frozenset({"orb_limit"}),
+        _ORB_TECHNIQUES,
+        "planetary_arc_directions / sidereal_progressions / declination_progressions",
+    ),
+    (
+        frozenset({"max_hits"}),
+        _MAX_HITS_TECHNIQUES,
+        "planetary_arc_directions / persian_directions / sidereal_progressions / declination_progressions",
+    ),
 )
 
 
@@ -26,15 +157,6 @@ class AstroLifespanRequest(
     AstroBirthRequest,
 ):
     """Shared base for western *lifespan* techniques cast from a single natal chart."""
-
-
-class AstroTimedLifespanRequest(TimeWindowMixin, AstroLifespanRequest):
-    """Shared base for time-indexed western lifespan techniques supporting window filtering."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
-        default_span_days=1826,
-    )
 
 
 class AstroHarmonicRequest(AstroLifespanRequest):
@@ -54,235 +176,176 @@ class AstroHarmonicRequest(AstroLifespanRequest):
     )
 
 
-class AstroPlanetaryAgesRequest(AnalysisDateFields, AstroLifespanRequest):
-    """Request model for the 行星年龄 (Ptolemy seven ages) tool."""
+class WesternLifespanTechniqueRequest(
+    TimeWindowMixin,
+    AnalysisDateFields,
+    AstroLifespanRequest,
+):
+    """Unified parameterized request contract for all 12 Western lifespan timing techniques."""
 
+    input_constraints: ClassVar[tuple[str, ...]] = (
+        "age_point forbids house_system (fixed Koch) and caps window at <=72y",
+        "sidereal_progressions forbids zodiac_type (fixed sidereal)",
+        "planetary_arc_directions/sidereal_progressions/declination_progressions cap window at <=20y",
+        "technique-specific optional fields are rejected for incompatible techniques",
+    )
 
-class AstroTriplicityRulersRequest(AstroLifespanRequest):
-    """Request model for the 三分主星推运 (triplicity rulers) tool."""
+    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
+        max_span_years=120,
+        default_span_days=1826,
+        conditional_note="age_point<=72y; arc/sidereal/declination<=20y",
+    )
 
-    max_age_years: float = Field(
-        default=75.0,
-        gt=0,
-        le=200,
-        description="Nominal lifespan upper age bound (years) used to divide the triplicity stages",
+    technique: WesternLifespanTechnique = Field(
+        description=(
+            "Lifespan timing technique: planetary_ages | triplicity_ruler_periods | "
+            "lunar_phase_progressions | bounds_directions | balbillus_periods | "
+            "numeric_aspect_periods | planetary_periods_129_years | "
+            "planetary_arc_directions | persian_directions | age_point | "
+            "sidereal_progressions | declination_progressions"
+        ),
     )
     division: Literal["thirds", "halves"] = Field(
         default="thirds",
-        description="Stage split: 'thirds' (three equal stages) or 'halves' (main/secondary halves + participating throughout)",
+        description="[triplicity_ruler_periods] Stage split: 'thirds' or 'halves'",
     )
-
-
-class AstroLunationPhaseRequest(AstroTimedLifespanRequest):
-    """Actual postbirth ephemeris phases under the shared day/year clock."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
-        default_span_days=1826,
-    )
-
-    max_age_years: float = Field(
-        default=90.0,
-        gt=0,
-        le=200,
-        description=(
-            "Upper symbolic age bound: one nominal UTC day after birth per year; "
-            "actual Sun/Moon ephemeris crossings, strictly after birth through "
-            "the inclusive bound. Uses the shared fixed-year progression clock."
-        ),
-    )
-
-
-class AstroDistributionsRequest(AstroTimedLifespanRequest):
-    """Request model for the 界推运 / 分配法 (distributions) tool."""
-
     time_key: Literal["ptolemy", "naibod"] = Field(
         default="ptolemy",
-        description="Time key for directing the Ascendant: ptolemy (1°/yr) or naibod",
+        description="[bounds_directions] Time key for directing the Ascendant: ptolemy or naibod",
     )
-    max_age_years: float = Field(
-        default=90.0,
-        gt=0,
-        le=200,
-        description="Upper age bound (years) for the distribution timeline",
-    )
-
-
-class AstroBalbillusRequest(AstroTimedLifespanRequest):
-    """Request model for the Balbillus 129年系统 tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
-        default_span_days=1826,
-    )
-
     start_planet: ClassicalPlanet = Field(
         default="sun",
-        description="Starting planet for the period chain (sun/moon/mercury/venus/mars/jupiter/saturn)",
+        description="[balbillus_periods, planetary_periods_129_years] Starting planet for period chain",
     )
     mode: Literal["nearest", "forward"] = Field(
         default="nearest",
-        description="Continuous exaltation-distance reading: nearest angular distance or forward from exaltation to natal longitude; proportional small-year reduction without fitted offsets.",
+        description="[balbillus_periods] Exaltation-distance reading mode: nearest or forward",
     )
-    max_age_years: float = Field(
-        default=120.0,
-        gt=0,
-        le=200,
-        description="Upper age bound (years) for the period table",
-    )
-
-
-class AstroKeypointsRequest(AstroTimedLifespanRequest):
-    """Request model for the 数字相位推运 (120-year keypoints) tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
-        default_span_days=1826,
-    )
-
     release_mode: Literal["soul", "body"] = Field(
         default="soul",
-        description="Release point: 'soul' (from the Moon) or 'body' (from the Ascendant)",
+        description="[numeric_aspect_periods] Release point: 'soul' (Moon) or 'body' (Ascendant)",
     )
-    max_age_years: int = Field(
-        default=120,
-        ge=1,
-        le=120,
-        description="Upper age bound (years, capped at 120) for the activation timeline",
-    )
-
-
-class AstroYearSystem129Request(AstroTimedLifespanRequest):
-    """Request model for the 129年系统 tool."""
-
-    start_planet: ClassicalPlanet = Field(
-        default="sun",
-        description="Starting planet for the small-year rotation (sun/moon/mercury/venus/mars/jupiter/saturn)",
-    )
-    max_age_years: float = Field(
-        default=129.0,
-        gt=0,
-        le=200,
-        description="Upper age bound (years) for the rotation timeline",
-    )
-
-
-class AstroPlanetaryArcRequest(AnalysisDateFields, AstroTimedLifespanRequest):
-    """Request model for the 行星弧方向 (planetary arc directions) tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=20,
-        default_span_days=1826,
-    )
-
     arc_source: ClassicalPlanet | Literal["ascendant", "midheaven"] = Field(
         default="moon",
-        description="Body whose secondary-progressed arc directs the whole chart (default moon)",
+        description="[planetary_arc_directions] Body whose secondary-progressed arc directs the chart",
     )
-    orb_limit: float = Field(
-        default=1.0,
-        ge=0,
-        le=15,
-        description="Aspect orb limit in degrees for directed-to-natal aspects",
-    )
-    max_hits: int | None = Field(
+    max_age_years: float | None = Field(
         default=None,
-        ge=1,
-        le=500,
-        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
-    )
-
-
-class AstroPersianDirectedRequest(AstroTimedLifespanRequest):
-    """Request model for the 波斯向运 (Persian Directed) tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=120,
-        default_span_days=1826,
-    )
-
-    max_age_years: float = Field(
-        default=90.0,
         gt=0,
         le=200,
-        description="Upper age bound (years) for the symbolic 1°/year aspect list",
+        description=(
+            "Upper age bound in years (technique defaults: triplicity=75, lunar_phase/bounds/persian=90, "
+            "balbillus/numeric_aspect=120 [integer 1..120], 129_years=129, age_point=72)"
+        ),
+    )
+    orb_limit: float | None = Field(
+        default=None,
+        ge=0,
+        le=15,
+        description=(
+            "[planetary_arc_directions, sidereal_progressions, declination_progressions] "
+            "Aspect/declination orb limit in degrees (declination_progressions <= 5)"
+        ),
     )
     max_hits: int | None = Field(
         default=None,
         ge=1,
         le=2000,
-        description="Optional cap on returned aspect hits in chronological order (default None returns all hits up to max_age_years).",
+        description=(
+            "[planetary_arc_directions, persian_directions, sidereal_progressions, declination_progressions] "
+            "Optional cap on returned aspect hits (max 500 except persian_directions <= 2000)"
+        ),
     )
 
+    @classmethod
+    def batch_context_fields(
+        cls, arguments: Mapping[str, object]
+    ) -> Collection[str] | None:
+        """Restrict shared batch AnalysisContext clock fields to date-indexed techniques."""
+        technique = arguments.get("technique")
+        if isinstance(technique, str) and technique not in _ANALYSIS_DATE_TECHNIQUES:
+            return tuple(
+                name
+                for name in cls.model_fields
+                if name not in {"analysis_year", "analysis_month", "analysis_day"}
+            )
+        return None
 
-class AstroAgePointRequest(TimeWindowMixin, AstroBirthRequest):
-    """Request model for the 年龄推进点 (Age Point / Huber) tool (fixed Koch houses)."""
+    @model_validator(mode="after")
+    def _validate_technique_constraints(self) -> WesternLifespanTechniqueRequest:
+        tech = self.technique
+        fields_set = self.model_fields_set
 
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=72,
-        default_span_days=1826,
-    )
+        if tech == "age_point" and "house_system" in fields_set:
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "age_point 固定使用 Koch 宫位制，不接受 house_system 参数",
+                {"path": "house_system"},
+            )
+        if tech == "sidereal_progressions" and "zodiac_type" in fields_set:
+            raise PydanticCustomError(
+                "invalid_mode_parameters",
+                "sidereal_progressions 固定使用 Lahiri 恒星黄道，不接受 zodiac_type 参数",
+                {"path": "zodiac_type"},
+            )
 
-    zodiac_type: ZodiacType = Field(
-        default="tropical", description="Zodiac type: tropical or sidereal"
-    )
-    max_age_years: float = Field(
-        default=72.0,
-        gt=0,
-        le=200,
-        description="Upper age bound (years); one full Age Point cycle is 72 years",
-    )
+        for guarded_fields, allowed_techniques, tech_label in _TECHNIQUE_FIELD_GUARDS:
+            if tech not in allowed_techniques:
+                bad = sorted(fields_set & guarded_fields)
+                if bad:
+                    raise PydanticCustomError(
+                        "invalid_mode_parameters",
+                        f"{bad[0]} 仅适用于 {tech_label}，不能用于 {tech}",
+                        {"path": bad[0]},
+                    )
 
+        if tech == "numeric_aspect_periods" and self.max_age_years is not None:
+            if (
+                self.max_age_years < 1
+                or self.max_age_years > 120
+                or not float(self.max_age_years).is_integer()
+            ):
+                raise PydanticCustomError(
+                    "invalid_mode_parameters",
+                    "numeric_aspect_periods 的 max_age_years 须为 1..120 的整数",
+                    {"path": "max_age_years"},
+                )
 
-class AstroVedicProgRequest(
-    TimeWindowMixin,
-    AnalysisDateFields,
-    AstroHouseValidatorMixin,
-    AstroBirthRequest,
-):
-    """Request model for the 恒星推运 (Vedic sidereal secondary progression) tool (fixed sidereal)."""
+        if tech == "declination_progressions" and self.orb_limit is not None:
+            if self.orb_limit > 5:
+                raise PydanticCustomError(
+                    "less_than_equal",
+                    "declination_progressions 的 orb_limit 不能超过 5 度",
+                    {"path": "orb_limit", "le": 5},
+                )
 
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=20,
-        default_span_days=1826,
-    )
+        if (
+            tech != "persian_directions"
+            and self.max_hits is not None
+            and self.max_hits > 500
+        ):
+            raise PydanticCustomError(
+                "less_than_equal",
+                f"{tech} 的 max_hits 不能超过 500",
+                {"path": "max_hits", "le": 500},
+            )
 
-    house_system: HouseSystem = Field(
-        default="placidus",
-        description="Canonical snake_case house system name (e.g. 'placidus', 'regiomontanus', 'whole_sign', 'equal_mc')."
-        + TWELVE_HOUSE_SYSTEM_NOTE,
-    )
-    orb_limit: float = Field(
-        default=1.5,
-        ge=0,
-        le=15,
-        description="Aspect orb limit (degrees) for progressed→natal aspects",
-    )
-    max_hits: int | None = Field(
-        default=None,
-        ge=1,
-        le=500,
-        description="Optional cap on returned aspect hits (default None returns all hits within orb_limit).",
-    )
+        if self.window_start is not None and self.window_end is not None:
+            span_seconds = (
+                parse_window_bound(self.window_end, is_end=True)
+                - parse_window_bound(self.window_start, is_end=False)
+            ).total_seconds()
+            if tech == "age_point" and span_seconds > 72 * 366 * 86400:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    "age_point 时间窗口跨度不能超过 72 年",
+                    {"path": "window_end", "max_span_years": 72},
+                )
+            if tech in _SHORT_WINDOW_TECHNIQUES and span_seconds > 20 * 366 * 86400:
+                raise PydanticCustomError(
+                    "time_window_too_wide",
+                    f"{tech} 时间窗口跨度不能超过 20 年",
+                    {"path": "window_end", "max_span_years": 20},
+                )
 
-
-class AstroJaynesProgRequest(AnalysisDateFields, AstroTimedLifespanRequest):
-    """Request model for the 赤纬推运 (Jayne declination progression) tool."""
-
-    window_policy: ClassVar[WindowPolicy] = WindowPolicy(
-        max_span_years=20,
-        default_span_days=1826,
-    )
-
-    orb_limit: float = Field(
-        default=1.0,
-        ge=0,
-        le=5,
-        description="Declination orb limit (degrees) for parallels",
-    )
-    max_hits: int | None = Field(
-        default=None,
-        ge=1,
-        le=500,
-        description="Optional cap on returned parallel/contraparallel hits (default None returns all hits within orb_limit).",
-    )
+        return self

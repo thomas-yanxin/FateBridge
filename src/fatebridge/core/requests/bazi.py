@@ -53,12 +53,6 @@ class BaziSourceCompareRequest(FateBridgeBaseRequest):
         return value
 
 
-class BaziOverviewRequest(OptionalUnknownBirthHourMixin, BaziClockRequest):
-    """Request model for BaZi overview (supports explicit birth_time_unknown=True 3-pillar mode)."""
-
-    birth_hour: int | None = OPTIONAL_UNKNOWN_BIRTH_HOUR_FIELD  # type: ignore[assignment]
-
-
 class BaziBirthRequest(
     OptionalUnknownBirthHourMixin, AnalysisDateFields, BaziClockRequest
 ):

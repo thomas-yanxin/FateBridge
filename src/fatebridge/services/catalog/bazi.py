@@ -45,82 +45,22 @@ calculate_bazi_birth = service_ref("fatebridge.services.bazi", "calculate_bazi_b
 calculate_bazi_source_compare = service_ref(
     "fatebridge.services.source_comparison", "calculate_bazi_source_compare"
 )
-calculate_bazi_overview = service_ref(
-    "fatebridge.services.bazi", "calculate_bazi_overview"
-)
 
 
-_BAZI_COMMON_OMIT_VIEWS: dict[str, OmitView] = {
-    "calendar_basis": OmitView(
-        paths=("calendar_context",),
-        purpose="复核同次出生历法与节气上下文。",
-    ),
-    "patterns": OmitView(
-        paths=("patterns",),
-        purpose="查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
-    ),
-    "strength_model": OmitView(
-        paths=(
-            "strength_model",
-            "day_master.strength",
-            "day_master.support_share",
-            "day_master.engineering_index",
-            "favorable_elements",
-            "favorable_elements_status",
-            "avoid_elements",
-            "structure_profile.dominant_structure.useful_elements",
-            "structure_profile.dominant_structure.avoid_elements",
-            "structure_profile.useful_elements",
-            "structure_profile.avoid_elements",
-            "structure_profile.neutral_elements",
-            "structure_profile.fuyi_elements",
-            "structure_profile.tiaohou_elements",
-            "structure_profile.tongguan_elements",
-            "structure_profile.useful_ten_gods",
-        ),
-        purpose="展开工程加权身强模型参数、扶抑/通关/喜用忌神裁定及阈值特殊格局。",
-    ),
-}
+def _has_analysis_date(request: BaseModel) -> bool:
+    return any(
+        getattr(request, field, None) is not None
+        for field in ("analysis_year", "analysis_month", "analysis_day")
+    )
 
 
 SPECS: list[ToolSpec] = [
-    ToolSpec(
-        name="bazi_overview",
-        bind=bind_person(calculate_bazi_overview),
-        request_model_loader=request_model_ref(_BAZI_REQ, "BaziOverviewRequest"),
-        output_model_loader=request_model_ref(_BAZI_OUT, "BaziOverviewOutput"),
-        summary="八字综合命理：命盘、格局、调候、喜用神与司令分野。",
-        operation_label_zh="命理分析",
-        tradition="bazi",
-        intent=("natal",),
-        input_modes=("birth_timed", "birth_date_only"),
-        keywords=(
-            "八字",
-            "四柱",
-            "命盘",
-            "综合命理",
-            "格局",
-            "喜用神",
-            "调候",
-            "未知时辰",
-            "无需生时",
-            "三柱",
-            "bazi",
-            "natal",
-            "four pillars",
-        ),
-        rest_path="/api/bazi/overview",
-        cpu_bound=True,
-        output_validators=(_validate_bazi_anchors,),
-        omit_views=_BAZI_COMMON_OMIT_VIEWS,
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
-    ),
     ToolSpec(
         name="bazi_birth_chart",
         bind=bind_person(calculate_bazi_birth),
         request_model_loader=request_model_ref(_BAZI_REQ, "BaziBirthRequest"),
         output_model_loader=request_model_ref(_BAZI_OUT, "BaziBirthChartOutput"),
-        summary="八字标准命盘：四柱、三垣/胎息、十神、神煞、空亡、司令、大运/小运概略。",
+        summary="八字命盘与综合命理：四柱、十神、格局、调候、喜用神、三垣/胎息、神煞、空亡、司令与大运/小运概略。",
         operation_label_zh="八字命盘",
         tradition="bazi",
         intent=("natal",),
@@ -129,17 +69,23 @@ SPECS: list[ToolSpec] = [
             "八字",
             "八字命盘",
             "四柱",
+            "综合命理",
+            "格局",
+            "喜用神",
+            "调候",
+            "未知时辰",
+            "无需生时",
+            "三柱",
             "三垣",
             "胎息",
             "十神",
             "神煞",
             "空亡",
             "司令",
-            "未知时辰",
-            "三柱",
             "bazi",
             "birth chart",
             "four pillars",
+            "natal",
         ),
         rest_path="/api/bazi/birth-chart",
         cpu_bound=True,
@@ -153,11 +99,59 @@ SPECS: list[ToolSpec] = [
                 paths=("analysis_calendar",),
                 purpose="复核分析日历法与节气上下文。",
             ),
-            "patterns": _BAZI_COMMON_OMIT_VIEWS["patterns"],
-            "strength_model": _BAZI_COMMON_OMIT_VIEWS["strength_model"],
+            "patterns": OmitView(
+                paths=(
+                    "patterns",
+                    "structure_profile.harmony_patterns",
+                    "structure_profile.clash_patterns",
+                ),
+                purpose="查看三合、半合、拱合、六冲、六害、六破、暗合与天干关系。",
+            ),
+            "strength_model": OmitView(
+                paths=(
+                    "strength_model",
+                    "day_master.strength",
+                    "day_master.support_share",
+                    "day_master.engineering_index",
+                    "favorable_elements",
+                    "favorable_elements_status",
+                    "avoid_elements",
+                    "structure_profile.dominant_structure.useful_elements",
+                    "structure_profile.dominant_structure.avoid_elements",
+                    "structure_profile.useful_elements",
+                    "structure_profile.avoid_elements",
+                    "structure_profile.neutral_elements",
+                    "structure_profile.fuyi_elements",
+                    "structure_profile.tiaohou_elements",
+                    "structure_profile.tongguan_elements",
+                    "structure_profile.useful_ten_gods",
+                ),
+                purpose="展开工程加权身强模型参数、扶抑/通关/喜用忌神裁定及阈值特殊格局。",
+            ),
             "shensha": OmitView(
                 paths=("shensha", "shensha_triggered", "three_origins_shensha"),
                 purpose="查看全部神煞条目、已触发神煞及三垣胎息神煞。",
+            ),
+            "three_origins": OmitView(
+                paths=("three_origins", "taixi", "kongwang"),
+                purpose="查看三垣（胎元/命宫/身宫）、胎息与空亡明细。",
+            ),
+            "timing_overview": OmitView(
+                paths=("timing_overview",),
+                purpose="查看当前或指定分析日期的大运、流年、流月、流日、流时运势概略。",
+                unomit_when=_has_analysis_date,
+            ),
+            "structure_details": OmitView(
+                paths=(
+                    "intra_month_duty",
+                    "element_seasonal_phase",
+                    "day_master.life_stages",
+                    "day_master.changsheng_school",
+                    "structure_profile.month_pattern",
+                    "structure_profile.recognized_structures",
+                    "structure_profile.seasonal_climate",
+                ),
+                purpose="展开人元司令分野、五行四时旺衰、十二长生及月令/调候明细。",
             ),
         },
         batch_policy=BatchInputPolicy(subject_mode="birth_fields"),

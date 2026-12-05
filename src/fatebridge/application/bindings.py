@@ -64,6 +64,7 @@ def request_model_ref(module: str, name: str) -> Callable[[], type[BaseModel]]:
 
 PERSON_FIELDS = frozenset(
     {
+        "birth_date",
         "birth_year",
         "birth_month",
         "birth_day",

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import MAXYEAR, MINYEAR
 from typing import Annotated, ClassVar
 
@@ -19,6 +20,7 @@ from fatebridge.utils.birth_input import (
     MIN_PERSON_BIRTH_YEAR,
     Gender,
 )
+from fatebridge.utils.civil_time import parse_strict_date_text
 
 
 class BirthClockBase(FateBridgeBaseRequest):
@@ -39,6 +41,14 @@ class BirthClockBase(FateBridgeBaseRequest):
         default=None,
         description="姓名（可选，仅用于结果标识，不参与计算）",
     )
+    gender: Gender | None = Field(
+        default=None,
+        description="性别（可选；规范值：male / female / unknown；不参与性别区分的星占或印占工具自动忽略）。",
+    )
+    birth_date: str | None = Field(
+        default=None,
+        description="出生公历日期简写 YYYY-MM-DD（可选；自动补全 birth_year/birth_month/birth_day，若同时提供则须一致）。",
+    )
     birth_year: int = Field(description="Birth year")
     birth_month: int = Field(ge=1, le=12, description="Birth month (1-12)")
     birth_day: int = Field(ge=1, le=31, description="Birth day (1-31)")
@@ -51,6 +61,49 @@ class BirthClockBase(FateBridgeBaseRequest):
     birth_longitude: float | None = Field(
         default=None, ge=-180, le=180, description="Birth longitude (optional)"
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _expand_birth_date(cls, data: object) -> object:
+        if not isinstance(data, Mapping):
+            return data
+        raw_date = data.get("birth_date")
+        if raw_date is None or not isinstance(raw_date, str):
+            return data
+        try:
+            parsed = parse_strict_date_text(raw_date)
+        except ValueError as exc:
+            if "格式" in str(exc):
+                raise PydanticCustomError(
+                    "invalid_birth_date_format",
+                    "birth_date 须为 YYYY-MM-DD 格式",
+                    {"path": "birth_date"},
+                ) from exc
+            raise PydanticCustomError(
+                "invalid_calendar_date",
+                "birth_date 不是有效的公历日期",
+                {"path": "birth_date"},
+            ) from exc
+        updated = dict(data)
+        for field_name, expected in (
+            ("birth_year", parsed.year),
+            ("birth_month", parsed.month),
+            ("birth_day", parsed.day),
+        ):
+            existing = updated.get(field_name)
+            if existing is None:
+                updated[field_name] = expected
+            elif not isinstance(existing, bool) and isinstance(existing, int):
+                if existing != expected:
+                    raise PydanticCustomError(
+                        "conflicting_birth_date",
+                        f"birth_date 与 {field_name} 不一致",
+                        {"path": "birth_date"},
+                    )
+        return updated
+
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"birth_date"})
 
 
 class FateBridgeRequest(BirthClockBase):
@@ -240,6 +293,9 @@ class AstroBirthBase(BirthClockBase):
     )
     birth_place: str | None = Field(default=None, description="Birth place")
 
+    def service_inputs(self) -> dict[str, object]:
+        return self.model_dump(exclude={"gender", "birth_date"})
+
 
 class RequiredBirthLocationMixin(BaseModel):
     """Require birth_place OR (birth_longitude and birth_latitude) at request validation."""
@@ -298,4 +354,6 @@ class AstroBirthRequest(RequiredBirthLocationMixin, AstroBirthBase):
     def service_inputs(self) -> dict[str, object]:
         from fatebridge.core.astro.birth import resolve_astro_birth_request_inputs
 
-        return resolve_astro_birth_request_inputs(self.model_dump())
+        return resolve_astro_birth_request_inputs(
+            self.model_dump(exclude={"gender", "birth_date"})
+        )

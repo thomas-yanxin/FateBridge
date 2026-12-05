@@ -882,3 +882,159 @@ def calculate_jaynesprog(
         natal_reference=natal_reference,
         payload=payload,
     )
+
+
+def calculate_western_lifespan_technique(
+    *,
+    technique: str,
+    house_system: str = "placidus",
+    zodiac_type: str = "tropical",
+    analysis_year: int | None = None,
+    analysis_month: int | None = None,
+    analysis_day: int | None = None,
+    window_start: str | None = None,
+    window_end: str | None = None,
+    division: str = "thirds",
+    time_key: str = "ptolemy",
+    start_planet: str = "sun",
+    mode: str = "nearest",
+    release_mode: str = "soul",
+    arc_source: str = "moon",
+    max_age_years: float | None = None,
+    max_age_explicit: bool = False,
+    orb_limit: float | None = None,
+    max_hits: int | None = None,
+    **birth_kwargs: object,
+) -> dict[str, object]:
+    """Dispatch a unified western_lifespan_technique call to the matching domain implementation."""
+    explicit_max_age = max_age_explicit or (max_age_years is not None)
+    if technique == "planetary_ages":
+        return calculate_planetary_ages(
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            **birth_kwargs,
+        )
+    if technique == "triplicity_ruler_periods":
+        return calculate_triplicity_rulers(
+            max_age_years=75.0 if max_age_years is None else float(max_age_years),
+            division=division,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            **birth_kwargs,
+        )
+    if technique == "lunar_phase_progressions":
+        return calculate_lunation_phase(
+            max_age_years=90.0 if max_age_years is None else float(max_age_years),
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "bounds_directions":
+        return calculate_distributions(
+            time_key=time_key,
+            max_age_years=90.0 if max_age_years is None else float(max_age_years),
+            max_age_explicit=explicit_max_age,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "balbillus_periods":
+        return calculate_balbillus(
+            start_planet=start_planet,
+            mode=mode,
+            max_age_years=120.0 if max_age_years is None else float(max_age_years),
+            max_age_explicit=explicit_max_age,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "numeric_aspect_periods":
+        return calculate_keypoints(
+            release_mode=release_mode,
+            max_age_years=120 if max_age_years is None else int(max_age_years),
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "planetary_periods_129_years":
+        return calculate_yearsystem129(
+            start_planet=start_planet,
+            max_age_years=129.0 if max_age_years is None else float(max_age_years),
+            max_age_explicit=explicit_max_age,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "planetary_arc_directions":
+        return calculate_planetary_arc(
+            arc_source=arc_source,
+            orb_limit=1.0 if orb_limit is None else float(orb_limit),
+            max_hits=max_hits,
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "persian_directions":
+        return calculate_persian_directed(
+            max_age_years=90.0 if max_age_years is None else float(max_age_years),
+            max_age_explicit=explicit_max_age,
+            max_hits=max_hits,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "age_point":
+        return calculate_age_point(
+            max_age_years=72.0 if max_age_years is None else float(max_age_years),
+            max_age_explicit=explicit_max_age,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "sidereal_progressions":
+        return calculate_vedicprog(
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            orb_limit=1.5 if orb_limit is None else float(orb_limit),
+            max_hits=max_hits,
+            house_system=house_system,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    if technique == "declination_progressions":
+        return calculate_jaynesprog(
+            analysis_year=analysis_year,
+            analysis_month=analysis_month,
+            analysis_day=analysis_day,
+            orb_limit=1.0 if orb_limit is None else float(orb_limit),
+            max_hits=max_hits,
+            house_system=house_system,
+            zodiac_type=zodiac_type,
+            window_start=window_start,
+            window_end=window_end,
+            **birth_kwargs,
+        )
+    raise ValueError(f"Unsupported western lifespan technique: {technique!r}")

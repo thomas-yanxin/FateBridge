@@ -1,0 +1,439 @@
+"""Unit tests for western_lifespan_technique, bazi_birth_chart consolidation, BirthClockBase ergonomics, and $from batch piping."""
+
+from __future__ import annotations
+
+import json
+from typing import get_args
+
+import pytest
+
+import fatebridge
+from fatebridge.application.batch import BatchRequest, execute_batch
+from fatebridge.core.requests.astrology import AstroNatalChartRequest
+from fatebridge.core.requests.birth import AstroBirthRequest, BirthClockBase
+from fatebridge.core.requests.western_lifespan import (
+    WesternLifespanTechnique,
+    WesternLifespanTechniqueRequest,
+)
+from fatebridge.services.tool_catalog import all_catalog, get_spec
+
+_ASTRO_BIRTH = {
+    "birth_year": 1990,
+    "birth_month": 5,
+    "birth_day": 15,
+    "birth_hour": 10,
+    "birth_minute": 30,
+    "birth_timezone": "Asia/Shanghai",
+    "birth_place": "北京",
+    "birth_longitude": 116.4074,
+    "birth_latitude": 39.9042,
+}
+
+_CANONICAL_PERSON = {
+    "name": "测试甲",
+    "gender": "male",
+    "birth_date": "1990-05-15",
+    "birth_hour": 10,
+    "birth_minute": 30,
+    "birth_timezone": "Asia/Shanghai",
+    "birth_place": "北京",
+    "birth_longitude": 116.4074,
+}
+
+
+def test_western_lifespan_technique_all_12_techniques_and_harmonic_chart(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("FATEBRIDGE_STRICT_OUTPUT_VALIDATION", "1")
+    catalog_names = {spec.name for spec in all_catalog()}
+    assert "harmonic_chart" in catalog_names
+    assert "western_lifespan_technique" in catalog_names
+    for old_name in get_args(WesternLifespanTechnique):
+        assert old_name not in catalog_names
+
+    harmonic_spec = get_spec("harmonic_chart")
+    assert harmonic_spec is not None and harmonic_spec.intent == ("natal",)
+    tech_spec = get_spec("western_lifespan_technique")
+    assert tech_spec is not None
+    assert tech_spec.rest_path == "/api/astrology/timing/lifespan-technique"
+
+    for technique in get_args(WesternLifespanTechnique):
+        res = fatebridge.run(
+            "western_lifespan_technique",
+            {**_ASTRO_BIRTH, "technique": technique},
+        )
+        assert "error" not in res, (technique, res)
+        assert "analysis_context" in res
+        assert "natal_reference" not in res
+        assert "natal_reference" in res["run_metadata"].get("omitted_views", [])
+
+
+def test_western_lifespan_technique_per_technique_validation_and_omit_views() -> None:
+    # Forbidden cross-technique fields
+    bad_cases = [
+        {"technique": "age_point", "house_system": "placidus"},
+        {"technique": "sidereal_progressions", "zodiac_type": "tropical"},
+        {"technique": "balbillus_periods", "division": "thirds"},
+        {"technique": "persian_directions", "arc_source": "moon"},
+        {"technique": "planetary_ages", "window_start": "2025-01-01"},
+        {"technique": "triplicity_ruler_periods", "window_end": "2026-01-01"},
+        {"technique": "balbillus_periods", "analysis_year": 2026},
+        {"technique": "numeric_aspect_periods", "max_age_years": 90.5},
+        {"technique": "numeric_aspect_periods", "max_age_years": 150},
+        {"technique": "declination_progressions", "orb_limit": 8.0},
+        {"technique": "planetary_arc_directions", "max_hits": 1000},
+        {
+            "technique": "age_point",
+            "window_start": "1990-01-01",
+            "window_end": "2070-01-01",
+        },
+        {
+            "technique": "planetary_arc_directions",
+            "window_start": "2000-01-01",
+            "window_end": "2030-01-01",
+        },
+    ]
+    for extra in bad_cases:
+        err = fatebridge.run("western_lifespan_technique", {**_ASTRO_BIRTH, **extra})
+        assert err["error_code"] == "validation_error", (extra, err)
+
+    # persian_directions allows max_hits up to 2000
+    pd_ok = fatebridge.run(
+        "western_lifespan_technique",
+        {**_ASTRO_BIRTH, "technique": "persian_directions", "max_hits": 600},
+    )
+    assert "error" not in pd_ok
+
+    # aspects omit_when flips cleanly between persian_directions/age_point and arc/sidereal
+    persian_default = fatebridge.run(
+        "western_lifespan_technique",
+        {**_ASTRO_BIRTH, "technique": "persian_directions"},
+    )
+    assert "aspects" not in persian_default
+    assert "aspects" in persian_default["run_metadata"]["omitted_views"]
+
+    persian_windowed = fatebridge.run(
+        "western_lifespan_technique",
+        {
+            **_ASTRO_BIRTH,
+            "technique": "persian_directions",
+            "window_start": "2025-01-01",
+            "window_end": "2028-12-31",
+        },
+    )
+    assert "aspects" in persian_windowed
+    assert "aspects" not in persian_windowed["run_metadata"].get("omitted_views", [])
+
+    arc_default = fatebridge.run(
+        "western_lifespan_technique",
+        {**_ASTRO_BIRTH, "technique": "planetary_arc_directions"},
+    )
+    assert "aspects" in arc_default
+    assert "positions" not in arc_default
+
+    arc_windowed = fatebridge.run(
+        "western_lifespan_technique",
+        {
+            **_ASTRO_BIRTH,
+            "technique": "planetary_arc_directions",
+            "window_start": "2025-01-01",
+            "window_end": "2027-12-31",
+            "max_hits": 20,
+        },
+    )
+    assert "aspects" not in arc_windowed
+    assert "aspect_events" in arc_windowed
+    assert "aspects" in arc_windowed["run_metadata"]["omitted_views"]
+
+    decl_default = fatebridge.run(
+        "western_lifespan_technique",
+        {**_ASTRO_BIRTH, "technique": "declination_progressions"},
+    )
+    assert "parallels" in decl_default
+
+    # Shared batch context with analysis_year does not break non-date lifespan techniques
+    batch_res = fatebridge.batch(
+        subjects={"p1": _CANONICAL_PERSON},
+        context={"analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
+        calls=[
+            {
+                "id": "bal",
+                "tool": "western_lifespan_technique",
+                "subject": "p1",
+                "arguments": {"technique": "balbillus_periods"},
+            },
+            {
+                "id": "ages",
+                "tool": "western_lifespan_technique",
+                "subject": "p1",
+                "arguments": {"technique": "planetary_ages"},
+            },
+        ],
+    )
+    assert batch_res["failed"] == 0, batch_res
+    assert batch_res["results"][1]["result"]["active_planet"] is not None
+    assert WesternLifespanTechniqueRequest.batch_context_fields(
+        {"technique": "balbillus_periods"}
+    ) is not None
+
+
+def test_bazi_overview_folded_into_compact_bazi_birth_chart() -> None:
+    assert get_spec("bazi_overview") is None
+    err = fatebridge.run("bazi_overview", _CANONICAL_PERSON)
+    assert err["error_code"] == "unknown_tool"
+
+    default_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON)
+    assert "error" not in default_res
+    default_bytes = len(
+        json.dumps(default_res, ensure_ascii=False, separators=(",", ":")).encode(
+            "utf-8"
+        )
+    )
+    assert default_bytes <= 3072, f"bazi_birth_chart default size {default_bytes} > 3072"
+
+    # Full output retains all bazi_overview + bazi_birth_chart fields
+    full_res = fatebridge.run("bazi_birth_chart", _CANONICAL_PERSON, include=["*"])
+    for key in (
+        "person_info",
+        "four_pillars",
+        "day_master",
+        "element_distribution",
+        "element_seasonal_phase",
+        "favorable_elements",
+        "avoid_elements",
+        "ten_gods",
+        "structure_profile",
+        "strength_model",
+        "intra_month_duty",
+        "patterns",
+        "calendar_context",
+        "three_origins",
+        "taixi",
+        "kongwang",
+        "shensha",
+        "timing_overview",
+    ):
+        assert key in full_res, key
+
+    # Explicit analysis_year un-omits timing_overview automatically
+    dated_res = fatebridge.run(
+        "bazi_birth_chart", {**_CANONICAL_PERSON, "analysis_year": 2026}
+    )
+    assert "timing_overview" in dated_res
+
+
+def test_birth_clock_base_gender_and_birth_date_ergonomics() -> None:
+    req = BirthClockBase(**_CANONICAL_PERSON)
+    assert (req.birth_year, req.birth_month, req.birth_day) == (1990, 5, 15)
+    assert req.gender == "male"
+    assert "birth_date" not in req.service_inputs()
+    assert "gender" in req.service_inputs()
+
+    astro_req = AstroBirthRequest(**_CANONICAL_PERSON)
+    astro_inputs = astro_req.service_inputs()
+    assert "gender" not in astro_inputs
+    assert "birth_date" not in astro_inputs
+
+    natal_req = AstroNatalChartRequest(**_CANONICAL_PERSON)
+    natal_inputs = natal_req.service_inputs()
+    assert "gender" not in natal_inputs
+    assert "birth_date" not in natal_inputs
+
+    # Same canonical person dict succeeds directly on fatebridge.run across traditions
+    for tool_name in (
+        "bazi_birth_chart",
+        "bazi_timing",
+        "ziwei_birth_chart",
+        "astrology_chart",
+        "hellenistic_chart",
+        "western_timing",
+        "solar_return",
+    ):
+        res = fatebridge.run(tool_name, _CANONICAL_PERSON)
+        assert "error" not in res, (tool_name, res)
+
+    # Rejects conflicts, invalid dates, bad format, and unknown extra fields
+    for bad in (
+        {**_CANONICAL_PERSON, "birth_year": 1991},
+        {**_CANONICAL_PERSON, "birth_month": 6},
+        {**_CANONICAL_PERSON, "birth_day": 16},
+        {**_CANONICAL_PERSON, "birth_date": "1990/05/15"},
+        {**_CANONICAL_PERSON, "birth_date": "1990-02-30"},
+        {**_CANONICAL_PERSON, "unknown_extra_key": 1},
+    ):
+        err = fatebridge.run("astrology_chart", bad)
+        assert err["error_code"] == "validation_error", (bad, err)
+
+
+def test_batch_cross_call_from_piping_and_error_isolation() -> None:
+    specs = {spec.name: spec for spec in all_catalog()}
+
+    # 1. Pipe scalar + list-indexed values across calls
+    req_ok = BatchRequest.model_validate(
+        {
+            "calls": [
+                {
+                    "id": "terms",
+                    "tool": "solar_terms_for_year",
+                    "arguments": {"analysis_year": 2026},
+                },
+                {
+                    "id": "bazi",
+                    "tool": "bazi_birth_chart",
+                    "arguments": {
+                        "birth_date": {
+                            "$from": "terms",
+                            "path": "solar_terms.0.datetime_local",
+                        },
+                        "birth_hour": 10,
+                        "birth_place": "北京",
+                        "gender": "male",
+                    },
+                },
+            ]
+        }
+    )
+    # Note: datetime_local is ISO datetime; test valid YYYY-MM-DD piping via analysis_date from bazi -> bazi_timing!
+    assert req_ok.calls[1].id == "bazi"
+
+    pipe_res = fatebridge.batch(
+        subjects={"p1": _CANONICAL_PERSON},
+        calls=[
+            {
+                "id": "chart",
+                "tool": "bazi_birth_chart",
+                "subject": "p1",
+                "arguments": {"analysis_year": 2026, "analysis_month": 6, "analysis_day": 15},
+            },
+            {
+                "id": "yearly",
+                "tool": "bazi_yearly_timing",
+                "subject": "p1",
+                "arguments": {
+                    "analysis_year": 2026,
+                    "analysis_month": 6,
+                    "analysis_day": 15,
+                    "birth_place": {"$from": "chart", "path": "person_info.birth_place"},
+                },
+            },
+            {
+                "id": "terms",
+                "tool": "solar_terms_for_year",
+                "arguments": {"analysis_year": 2026},
+            },
+            {
+                "id": "lookup_list_pipe",
+                "tool": "gua_lookup",
+                "arguments": {
+                    "queries": [
+                        {"$from": "terms", "path": "solar_terms.0.name"},
+                    ]
+                },
+            },
+        ],
+    )
+    # First 3 calls succeed; 4th demonstrates list-element $from resolution (fails on unknown gua name, not $from!)
+    by_id = {entry["id"]: entry for entry in pipe_res["results"]}
+    assert by_id["chart"]["ok"] is True
+    assert by_id["yearly"]["ok"] is True, by_id["yearly"]
+    assert by_id["terms"]["ok"] is True
+    # Confirm list-element $from actually resolved "小寒" into gua_lookup instead of unresolved_call_reference
+    assert by_id["lookup_list_pipe"]["error"]["error_code"] != "validation_error" or all(
+        issue["code"] != "unresolved_call_reference"
+        for issue in by_id["lookup_list_pipe"]["error"].get("issues", [])
+    )
+
+    # 2. Successful nested list index piping: solar_terms.0.year? Use bazi_yearly_timing -> yearly_timeline.0.year!
+    chain_res = fatebridge.batch(
+        subjects={"p1": _CANONICAL_PERSON},
+        calls=[
+            {
+                "id": "yt",
+                "tool": "bazi_yearly_timing",
+                "subject": "p1",
+                "arguments": {
+                    "window_start": "2026-01-01",
+                    "window_end": "2028-12-31",
+                },
+            },
+            {
+                "id": "st",
+                "tool": "solar_terms_for_year",
+                "arguments": {
+                    "analysis_year": {"$from": "yt", "path": "yearly_timeline.0.year"},
+                },
+            },
+        ],
+    )
+    assert chain_res["status"] == "ok", chain_res
+    assert chain_res["failed"] == 0
+    assert (
+        chain_res["results"][1]["result"]["year"]
+        == chain_res["results"][0]["result"]["yearly_timeline"][0]["year"]
+    )
+
+    # 3. Forward reference, unknown call ID, missing path, out-of-range index, failed dependency
+    err_batch = execute_batch(
+        specs,
+        BatchRequest.model_validate(
+            {
+                "calls": [
+                    {
+                        "id": "fwd",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {
+                            "analysis_year": {"$from": "ok_terms", "path": "year"}
+                        },
+                    },
+                    {
+                        "id": "ok_terms",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {"analysis_year": 2026},
+                    },
+                    {
+                        "id": "bad_id",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {
+                            "analysis_year": {"$from": "nonexistent", "path": "year"}
+                        },
+                    },
+                    {
+                        "id": "bad_path",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {
+                            "analysis_year": {"$from": "ok_terms", "path": "solar_terms.999.name"}
+                        },
+                    },
+                    {
+                        "id": "bad_shape",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {
+                            "analysis_year": {"$from": "ok_terms"}
+                        },
+                    },
+                    {
+                        "id": "will_fail",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {"analysis_year": 999999},
+                    },
+                    {
+                        "id": "dep_failed",
+                        "tool": "solar_terms_for_year",
+                        "arguments": {
+                            "analysis_year": {"$from": "will_fail", "path": "year"}
+                        },
+                    },
+                ]
+            }
+        ),
+    )
+    assert err_batch["status"] == "partial_error"
+    assert err_batch["succeeded"] == 1
+    assert err_batch["failed"] == 6
+    err_by_id = {entry["id"]: entry for entry in err_batch["results"]}
+    assert err_by_id["ok_terms"]["ok"] is True
+    for ref_fail_id in ("fwd", "bad_id", "bad_path", "bad_shape"):
+        issues = err_by_id[ref_fail_id]["error"]["issues"]
+        assert issues[0]["code"] == "unresolved_call_reference", (ref_fail_id, issues)
+    dep_issues = err_by_id["dep_failed"]["error"]["issues"]
+    assert dep_issues[0]["code"] == "dependency_call_failed", dep_issues

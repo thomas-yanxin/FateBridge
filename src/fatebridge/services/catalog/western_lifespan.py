@@ -2,87 +2,34 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fatebridge.application.bindings import (
-    ServiceRef,
     bind_kwargs,
     request_model_ref,
     service_ref,
 )
 from fatebridge.application.tool_spec import (
     BatchInputPolicy,
-    InputMode,
-    Intent,
     OmitView,
+    OutputContractError,
+    ServiceResult,
     ToolSpec,
     has_time_window,
 )
+
+if TYPE_CHECKING:
+    from pydantic import BaseModel
 
 _REQ_MODULE = "fatebridge.core.requests.western_lifespan"
 _OUT_MODULE = "fatebridge.core.contracts.western_lifespan"
 
 
-calculate_age_point = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_age_point"
-)
-
-
-calculate_balbillus = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_balbillus"
-)
-
-
-calculate_distributions = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_distributions"
-)
-
-
 calculate_harmonic_chart = service_ref(
     "fatebridge.services.western_lifespan", "calculate_harmonic_chart"
 )
-
-
-calculate_jaynesprog = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_jaynesprog"
-)
-
-
-calculate_keypoints = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_keypoints"
-)
-
-
-calculate_lunation_phase = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_lunation_phase"
-)
-
-
-calculate_persian_directed = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_persian_directed"
-)
-
-
-calculate_planetary_ages = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_planetary_ages"
-)
-
-
-calculate_planetary_arc = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_planetary_arc"
-)
-
-
-calculate_triplicity_rulers = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_triplicity_rulers"
-)
-
-
-calculate_vedicprog = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_vedicprog"
-)
-
-
-calculate_yearsystem129 = service_ref(
-    "fatebridge.services.western_lifespan", "calculate_yearsystem129"
+calculate_western_lifespan_technique = service_ref(
+    "fatebridge.services.western_lifespan", "calculate_western_lifespan_technique"
 )
 
 
@@ -92,56 +39,54 @@ _NATAL_REFERENCE_VIEW = OmitView(
 )
 
 
-def _natal_omit_views(extra: dict[str, OmitView] | None = None) -> dict[str, OmitView]:
-    views: dict[str, OmitView] = {"natal_reference": _NATAL_REFERENCE_VIEW}
-    if extra:
-        views.update(extra)
-    return views
+def _lifespan_aspects_omitted(request: BaseModel) -> bool:
+    technique = getattr(request, "technique", None)
+    if technique in {"planetary_arc_directions", "sidereal_progressions"}:
+        return has_time_window(request)
+    if technique in {"persian_directions", "age_point"}:
+        return not has_time_window(request)
+    return False
 
 
-def _western_lifespan_spec(
-    name: str,
-    service: ServiceRef,
-    model_name: str,
-    output_model_name: str,
-    label: str,
-    *,
-    summary: str | None = None,
-    rest_path: str | None = None,
-    intent: tuple[Intent, ...] = ("timing",),
-    input_modes: tuple[InputMode, ...] = ("birth_timed",),
-    keywords: tuple[str, ...] = (),
-    omit_views: dict[str, OmitView] | None = None,
-) -> ToolSpec:
-    """Register a single-natal-chart western lifespan technique tool."""
-    return ToolSpec(
-        name=name,
-        bind=bind_kwargs(service),
-        request_model_loader=request_model_ref(_REQ_MODULE, model_name),
-        output_model_loader=request_model_ref(_OUT_MODULE, output_model_name),
-        summary=summary or f"{label}：古典全生命周期技法（不需目标时刻）。",
-        operation_label_zh=label,
-        tradition="western",
-        intent=intent,
-        input_modes=input_modes,
-        keywords=keywords,
-        cpu_bound=True,
-        rest_path=rest_path or "/api/astrology/timing/" + name.replace("_", "-"),
-        omit_views=omit_views if omit_views is not None else _natal_omit_views(),
-        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
+def _validate_lifespan_technique_output(
+    _spec: ToolSpec,
+    result: ServiceResult,
+    request: BaseModel | None,
+    _validated: BaseModel | None,
+) -> None:
+    if request is None:
+        return
+    technique = getattr(request, "technique", None)
+    if not isinstance(technique, str):
+        return
+    from pydantic import ValidationError
+
+    from fatebridge.core.contracts.western_lifespan import (
+        WESTERN_LIFESPAN_TECHNIQUE_OUTPUT_MODELS,
     )
+
+    model = WESTERN_LIFESPAN_TECHNIQUE_OUTPUT_MODELS.get(technique)
+    if model is None:
+        return
+    try:
+        model.model_validate(result, context={"full_result": True})
+    except ValidationError as exc:
+        raise OutputContractError(
+            f"western_lifespan_technique ({technique}) 输出未通过契约校验"
+        ) from exc
 
 
 SPECS: list[ToolSpec] = [
-    # --- Western lifespan techniques (single natal chart, whole-life) ------
-    _western_lifespan_spec(
-        "harmonic_chart",
-        calculate_harmonic_chart,
-        "AstroHarmonicRequest",
-        "HarmonicChartOutput",
-        "调波盘",
-        rest_path="/api/astrology/harmonic-chart",
+    ToolSpec(
+        name="harmonic_chart",
+        bind=bind_kwargs(calculate_harmonic_chart),
+        request_model_loader=request_model_ref(_REQ_MODULE, "AstroHarmonicRequest"),
+        output_model_loader=request_model_ref(_OUT_MODULE, "HarmonicChartOutput"),
+        summary="调波盘：古典调波盘（本命黄经 × 调波数）与同频合相。",
+        operation_label_zh="调波盘",
+        tradition="western",
         intent=("natal",),
+        input_modes=("birth_timed",),
         keywords=(
             "调波盘",
             "谐波盘",
@@ -151,302 +96,102 @@ SPECS: list[ToolSpec] = [
             "harmonic chart",
             "natal",
         ),
+        cpu_bound=True,
+        rest_path="/api/astrology/harmonic-chart",
+        omit_views={"natal_reference": _NATAL_REFERENCE_VIEW},
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
-    _western_lifespan_spec(
-        "planetary_ages",
-        calculate_planetary_ages,
-        "AstroPlanetaryAgesRequest",
-        "PlanetaryAgesOutput",
-        "行星年龄",
+    ToolSpec(
+        name="western_lifespan_technique",
+        bind=bind_kwargs(calculate_western_lifespan_technique),
+        request_model_loader=request_model_ref(
+            _REQ_MODULE, "WesternLifespanTechniqueRequest"
+        ),
+        output_model_loader=request_model_ref(
+            _OUT_MODULE, "WesternLifespanTechniqueOutput"
+        ),
+        summary=(
+            "西占全生命周期推运技法（统一参数化入口）：支持行星年龄、三分主星、次限月相、"
+            "界推运、Balbillus、数字相位、129年系统、行星弧、波斯向运、Huber年龄点、"
+            "恒星二次推运与赤纬平行推运。"
+        ),
+        operation_label_zh="西占生命周期技法",
+        tradition="western",
+        intent=("timing",),
+        input_modes=("birth_timed",),
         keywords=(
+            "生命周期",
+            "古典占星",
+            "推运",
+            "西占",
             "行星年龄",
-            "托勒密七年龄段",
-            "生命周期",
-            "推运",
-            "西占",
-            "planetary ages",
-            "lifespan",
-            "timing",
-        ),
-    ),
-    _western_lifespan_spec(
-        "triplicity_ruler_periods",
-        calculate_triplicity_rulers,
-        "AstroTriplicityRulersRequest",
-        "TriplicityRulerPeriodsOutput",
-        "三分主星推运",
-        keywords=(
-            "三分主星推运",
             "三分主星",
-            "生命周期",
-            "古典占星",
-            "推运",
-            "西占",
-            "triplicity rulers",
-            "lifespan",
-            "timing",
-        ),
-    ),
-    _western_lifespan_spec(
-        "lunar_phase_progressions",
-        calculate_lunation_phase,
-        "AstroLunationPhaseRequest",
-        "LunarPhaseProgressionsOutput",
-        "月相推运",
-        summary="月相推运：按出生后实际日月八相交点推演象征年龄阶段。",
-        keywords=(
             "月相推运",
-            "次限月相",
-            "日月八相",
-            "生命周期",
-            "推运",
-            "西占",
-            "lunar phase progressions",
-            "lunation",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "phase_ingresses": OmitView(
-                    paths=("phase_ingresses",),
-                    purpose="展开全生命周期或窗口期次限月相转换时间轴。",
-                    unomit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "bounds_directions",
-        calculate_distributions,
-        "AstroDistributionsRequest",
-        "BoundsDirectionsOutput",
-        "界推运",
-        keywords=(
             "界推运",
-            "埃及界",
-            "上升界限",
-            "生命周期",
-            "古典占星",
-            "推运",
-            "西占",
-            "bounds directions",
-            "distributions",
-            "timing",
-        ),
-    ),
-    _western_lifespan_spec(
-        "balbillus_periods",
-        calculate_balbillus,
-        "AstroBalbillusRequest",
-        "BalbillusPeriodsOutput",
-        "Balbillus 129年系统",
-        keywords=(
             "Balbillus",
             "129年系统",
-            "主限",
-            "生命周期",
-            "希腊占星",
-            "推运",
-            "西占",
-            "balbillus periods",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "subperiods": OmitView(
-                    paths=("periods.*.subperiods",),
-                    purpose="展开 Balbillus 主限下含子限的完整周期链。",
-                    unomit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "numeric_aspect_periods",
-        calculate_keypoints,
-        "AstroKeypointsRequest",
-        "NumericAspectPeriodsOutput",
-        "数字相位推运",
-        keywords=(
             "数字相位推运",
-            "行星年数",
-            "生命周期",
-            "推运",
-            "西占",
-            "numeric aspect periods",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "activations": OmitView(
-                    paths=("activations",),
-                    purpose="展开 120 年数字相位推运逐年激活明细。",
-                    unomit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "planetary_periods_129_years",
-        calculate_yearsystem129,
-        "AstroYearSystem129Request",
-        "PlanetaryPeriods129YearsOutput",
-        "129年系统",
-        keywords=(
-            "129年系统",
-            "行星小年",
-            "生命周期",
-            "希腊占星",
-            "推运",
-            "西占",
-            "planetary periods 129",
-            "year system",
-            "timing",
-        ),
-    ),
-    _western_lifespan_spec(
-        "planetary_arc_directions",
-        calculate_planetary_arc,
-        "AstroPlanetaryArcRequest",
-        "PlanetaryArcDirectionsOutput",
-        "行星弧方向",
-        keywords=(
-            "行星弧方向",
             "行星弧",
-            "次限弧",
-            "生命周期",
-            "推运",
-            "西占",
-            "planetary arc",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "positions": OmitView(
-                    paths=("positions",),
-                    purpose="查看行星弧推进后的全部点位黄经坐标。",
-                ),
-                "aspects": OmitView(
-                    paths=("aspects",),
-                    purpose="查看当前分析日期的行星弧对本命相位列表。",
-                    omit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "persian_directions",
-        calculate_persian_directed,
-        "AstroPersianDirectedRequest",
-        "PersianDirectionsOutput",
-        "波斯向运",
-        keywords=(
             "波斯向运",
-            "七政向运",
-            "生命周期",
-            "古典占星",
-            "推运",
-            "西占",
-            "persian directions",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "aspects": OmitView(
-                    paths=("aspects",),
-                    purpose="展开波斯向运应期命中时间表。",
-                    unomit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "age_point",
-        calculate_age_point,
-        "AstroAgePointRequest",
-        "AgePointOutput",
-        "年龄推进点",
-        keywords=(
             "年龄推进点",
-            "Huber年龄点",
-            "科赫宫",
-            "生命周期",
-            "推运",
-            "西占",
-            "age point",
-            "huber",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "points": OmitView(
-                    paths=("points",),
-                    purpose="展开 Huber 年龄推进点逐年宫位与度数轨迹。",
-                    unomit_when=has_time_window,
-                ),
-                "aspects": OmitView(
-                    paths=("aspects",),
-                    purpose="展开 Huber 年龄推进点全部七类相位（0/30/60/90/120/150/180°）命中列表。",
-                    unomit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "sidereal_progressions",
-        calculate_vedicprog,
-        "AstroVedicProgRequest",
-        "SiderealProgressionsOutput",
-        "恒星推运",
-        keywords=(
+            "Huber",
             "恒星推运",
-            "恒星黄道二次推运",
-            "生命周期",
-            "推运",
-            "西占",
-            "sidereal progressions",
-            "timing",
-        ),
-        omit_views=_natal_omit_views(
-            {
-                "positions": OmitView(
-                    paths=("positions",),
-                    purpose="查看恒星二次推运各星体黄道坐标。",
-                ),
-                "aspects": OmitView(
-                    paths=("aspects",),
-                    purpose="查看当前分析日期的恒星推运对本命相位列表。",
-                    omit_when=has_time_window,
-                ),
-            }
-        ),
-    ),
-    _western_lifespan_spec(
-        "declination_progressions",
-        calculate_jaynesprog,
-        "AstroJaynesProgRequest",
-        "DeclinationProgressionsOutput",
-        "赤纬推运",
-        keywords=(
             "赤纬推运",
-            "平行",
-            "反平行",
-            "二次推运",
-            "生命周期",
-            "推运",
-            "西占",
+            "western lifespan",
+            "planetary ages",
+            "triplicity rulers",
+            "lunar phase progressions",
+            "bounds directions",
+            "balbillus periods",
+            "numeric aspect periods",
+            "planetary periods 129",
+            "planetary arc",
+            "persian directions",
+            "age point",
+            "sidereal progressions",
             "declination progressions",
-            "parallel",
             "timing",
         ),
-        omit_views=_natal_omit_views(
-            {
-                "parallels": OmitView(
-                    paths=("parallels",),
-                    purpose="查看当前分析日期的赤纬平行与反平行列表。",
-                    omit_when=has_time_window,
-                ),
-            }
-        ),
+        cpu_bound=True,
+        rest_path="/api/astrology/timing/lifespan-technique",
+        output_validators=(_validate_lifespan_technique_output,),
+        omit_views={
+            "natal_reference": _NATAL_REFERENCE_VIEW,
+            "phase_ingresses": OmitView(
+                paths=("phase_ingresses",),
+                purpose="展开 lunar_phase_progressions 全生命周期或窗口期次限月相转换时间轴。",
+                unomit_when=has_time_window,
+            ),
+            "subperiods": OmitView(
+                paths=("periods.*.subperiods",),
+                purpose="展开 balbillus_periods 主限下含子限的完整周期链。",
+                unomit_when=has_time_window,
+            ),
+            "activations": OmitView(
+                paths=("activations",),
+                purpose="展开 numeric_aspect_periods 120 年数字相位推运逐年激活明细。",
+                unomit_when=has_time_window,
+            ),
+            "positions": OmitView(
+                paths=("positions",),
+                purpose="查看 planetary_arc_directions / sidereal_progressions 推进后的全部点位黄经坐标。",
+            ),
+            "points": OmitView(
+                paths=("points",),
+                purpose="展开 age_point 年龄推进点逐年宫位与度数轨迹。",
+                unomit_when=has_time_window,
+            ),
+            "aspects": OmitView(
+                paths=("aspects",),
+                purpose="查看或展开推运对本命相位列表。",
+                omit_when=_lifespan_aspects_omitted,
+            ),
+            "parallels": OmitView(
+                paths=("parallels",),
+                purpose="查看 declination_progressions 当前分析日期的赤纬平行与反平行列表。",
+                omit_when=has_time_window,
+            ),
+        },
+        batch_policy=BatchInputPolicy(subject_mode="birth_fields"),
     ),
 ]

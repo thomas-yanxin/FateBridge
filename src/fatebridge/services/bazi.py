@@ -181,22 +181,6 @@ def _build_timing_overview(
     return overview
 
 
-def calculate_bazi_overview(
-    person: PersonInfo,
-    *,
-    zi_hour_policy: ZiHourPolicy = "day_rollover_at_23",
-    changsheng_school: ChangshengSchool = "fire_earth_same_palace",
-    duty_profile: DutyProfile = "sanming",
-) -> dict[str, Any]:
-    context = build_birth_computation_context(
-        person,
-        zi_hour_policy=zi_hour_policy,
-        changsheng_school=changsheng_school,
-        duty_profile=duty_profile,
-    )
-    return build_destiny_payload(context, analysis_type="bazi_overview")
-
-
 def _guard_birth_chart_derivations(
     birth_context: BirthComputationContext,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
