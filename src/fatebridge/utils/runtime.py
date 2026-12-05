@@ -6,6 +6,7 @@ import logging
 import os
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 LOGGER = logging.getLogger(__name__)
 
@@ -134,6 +135,43 @@ def get_api_port(default: int = 8010) -> int:
 def get_mcp_families() -> str | None:
     raw = os.getenv("FATEBRIDGE_MCP_FAMILIES", "").strip()
     return raw or None
+
+
+McpTransport = Literal["stdio", "streamable-http"]
+
+
+def get_mcp_transport(default: McpTransport = "stdio") -> McpTransport:
+    raw = os.getenv("FATEBRIDGE_MCP_TRANSPORT", default).strip().lower()
+    if not raw:
+        return default
+    if raw == "stdio":
+        return "stdio"
+    if raw == "streamable-http":
+        return "streamable-http"
+    raise ValueError(
+        f"Unsupported FATEBRIDGE_MCP_TRANSPORT: {raw!r}; expected 'stdio' or 'streamable-http'"
+    )
+
+
+def get_mcp_host(default: str = "127.0.0.1") -> str:
+    return os.getenv("FATEBRIDGE_MCP_HOST", default).strip() or default
+
+
+def get_mcp_port(default: int = 8001) -> int:
+    raw = os.getenv("FATEBRIDGE_MCP_PORT")
+    if raw is None or not raw.strip():
+        return default
+    port = int(raw)
+    if not 1 <= port <= 65535:
+        raise ValueError(f"FATEBRIDGE_MCP_PORT must be between 1 and 65535, got {port}")
+    return port
+
+
+def get_mcp_path(default: str = "/mcp") -> str:
+    raw = os.getenv("FATEBRIDGE_MCP_PATH", default).strip()
+    if not raw:
+        return default
+    return raw if raw.startswith("/") else f"/{raw}"
 
 
 def is_strict_output_validation_enabled() -> bool:

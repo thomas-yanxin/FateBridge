@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """FateBridge MCP discovery and deterministic calculation."""
 
+import argparse
 import logging
+from collections.abc import Sequence
 from functools import cache
 from typing import TYPE_CHECKING, Annotated, get_args
 
@@ -12,21 +14,33 @@ from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
 from mcp.types import CallToolRequestParams, ToolAnnotations
 from pydantic import Field, ValidationError
+from starlette.applications import Starlette
+from starlette.middleware import Middleware as ASGIMiddleware
+from starlette.requests import Request
+from starlette.responses import JSONResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from fatebridge import __version__ as APP_VERSION
 from fatebridge.application.tool_spec import InputMode, Intent, Tradition
 from fatebridge.core.ephemeris_download import ALL_DATASETS, is_auto_download_enabled
-from fatebridge.utils.errors import error_response_payload
+from fatebridge.transports.http_runtime import ApiKeyAuthenticator
+from fatebridge.utils.errors import AUTH_ERROR_CODE, error_response_payload
 from fatebridge.utils.runtime import (
     ensure_runtime_env_loaded,
+    get_api_key_header_name,
     get_log_level,
     get_mcp_families,
+    get_mcp_host,
+    get_mcp_path,
+    get_mcp_port,
+    get_mcp_transport,
+    parse_api_keys,
 )
 
 if TYPE_CHECKING:
     from fatebridge.application.tool_spec import ServiceResult, ToolSpec
 
-__all__ = ["app", "create_mcp_app", "main"]
+__all__ = ["app", "create_mcp_app", "create_mcp_http_app", "main"]
 
 app: FastMCP
 
@@ -38,7 +52,8 @@ MCP_INSTRUCTIONS = (
     "FateBridge 是覆盖 14 体系、6 意图与 8 输入形态的本地确定性计算引擎，只产出结构化计算事实，不替代 Agent 解读。"
     "通过 discover_tools 查目录与 tradition_profiles，支持按 intent、tradition、input_mode（birth_timed/birth_date_only/pair_birth/event_clock/explicit_casting/spatial/questionnaire/reference_lookup）或体系/技术关键词 q（如八字/紫微/西占/印占/命盘/合盘/推运/占卜/风水等）筛选。"
     "已知契约直接 run_calculation；未知参数传 tool/tools 统一返回 tools[] 列表信封（默认零盲猜 brief 契约，含入参类型/默认值、input_models、窗口上限、output_shape 与视图；部分无效名在 unknown_tools 提示，批量契约同样查 tool='batch'）；仅需完整 JSON Schema 时传 detail='full'。"
-    '多体系或多人合盘优先 run_batch，通过 subjects、context（自动透传至 analysis_*）、defaults 与 calls[].arguments 共享 as_of 执行，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
+    "未知出生时刻传 birth_time_unknown=true（严禁猜测），或用 birth_time_rectification 校正；农历先调 lunar_to_solar；择吉窗用 almanac_window；跨体系年表用 cross_tradition_timeline。"
+    '多体系、多人合盘或跨步依赖优先 run_batch，通过 subjects、context（自动透传至 analysis_*）、defaults 与 calls[].arguments 共享 as_of 执行，支持 {"$from": "<prior_call_id>", "path": "..."} 跨调用传参，重复子树提升至顶层 shared（{"$ref": "#/shared/<key>"}）。'
     "默认返回确定性核心字段，省略视图见 run_metadata.omitted_views（含 audit 学术溯源与执行回执；局部见 omitted_fields）；用 include 追加视图/路径/'audit'/'*'，或用 fields 仅取指定路径/视图名（二者可组合）。isError=true 时按 error_code 与 issues 修正，仅 retryable=true 重试。"
 )
 
@@ -301,6 +316,65 @@ def create_mcp_app(families: str | None = None) -> FastMCP:
     return server
 
 
+class _McpApiKeyMiddleware:
+    """Enforce FateBridge API key authentication on standalone MCP HTTP routes."""
+
+    def __init__(self, app: ASGIApp, authenticator: ApiKeyAuthenticator) -> None:
+        self.app = app
+        self.authenticator = authenticator
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or not self.authenticator.is_enabled:
+            await self.app(scope, receive, send)
+            return
+        method = str(scope.get("method", "")).upper()
+        if method == "OPTIONS":
+            await self.app(scope, receive, send)
+            return
+        if self.authenticator.authenticate(Request(scope)) is None:
+            response = JSONResponse(
+                status_code=401,
+                content={
+                    "error": "缺少或无效的 API key",
+                    "error_code": AUTH_ERROR_CODE,
+                    "retryable": False,
+                },
+                headers={"WWW-Authenticate": "APIKey"},
+            )
+            await response(scope, receive, send)
+            return
+        await self.app(scope, receive, send)
+
+
+def create_mcp_http_app(
+    families: str | None = None,
+    *,
+    path: str = "/mcp",
+    apply_auth: bool = True,
+) -> Starlette:
+    """Create a Streamable HTTP ASGI app for FateBridge MCP with API key auth parity."""
+    normalized_path = path.strip() or "/mcp"
+    if not normalized_path.startswith("/"):
+        normalized_path = f"/{normalized_path}"
+    server = create_mcp_app(families)
+    middleware: list[ASGIMiddleware] = []
+    if apply_auth:
+        authenticator = ApiKeyAuthenticator(
+            header_name=get_api_key_header_name(),
+            api_keys=parse_api_keys(),
+        )
+        if authenticator.is_enabled:
+            middleware.append(
+                ASGIMiddleware(_McpApiKeyMiddleware, authenticator=authenticator)
+            )
+    http_app: Starlette = server.http_app(
+        path=normalized_path,
+        middleware=middleware or None,
+        transport="streamable-http",
+    )
+    return http_app
+
+
 @cache
 def _default_mcp_app() -> FastMCP:
     _configure_runtime()
@@ -315,8 +389,58 @@ def __getattr__(name: str) -> FastMCP:
         raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
-def main() -> None:
-    _default_mcp_app().run(show_banner=False)
+def _parse_mcp_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        prog="fatebridge-mcp",
+        description="Run FateBridge MCP server over stdio or Streamable HTTP.",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("stdio", "streamable-http"),
+        default=None,
+        help="MCP transport protocol (default: FATEBRIDGE_MCP_TRANSPORT or stdio)",
+    )
+    parser.add_argument(
+        "--host",
+        default=None,
+        help="Bind host for streamable-http transport (default: FATEBRIDGE_MCP_HOST or 127.0.0.1)",
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Bind port for streamable-http transport (default: FATEBRIDGE_MCP_PORT or 8001)",
+    )
+    parser.add_argument(
+        "--path",
+        default=None,
+        help="HTTP endpoint path for streamable-http transport (default: FATEBRIDGE_MCP_PATH or /mcp)",
+    )
+    return parser.parse_args(list(argv) if argv is not None else None)
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    _configure_runtime()
+    args = _parse_mcp_args(argv)
+    transport = args.transport or get_mcp_transport()
+    if transport == "stdio":
+        _default_mcp_app().run(show_banner=False)
+        return
+
+    import uvicorn
+
+    host = args.host or get_mcp_host()
+    port = args.port if args.port is not None else get_mcp_port()
+    path = args.path or get_mcp_path()
+    raw_level = get_log_level().lower()
+    uvicorn_level = {"warn": "warning", "fatal": "critical"}.get(raw_level, raw_level)
+    uvicorn.run(
+        create_mcp_http_app(families=get_mcp_families(), path=path),
+        host=host,
+        port=port,
+        log_level=uvicorn_level,
+        access_log=False,
+    )
 
 
 if __name__ == "__main__":
